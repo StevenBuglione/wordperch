@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/native_session.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/music/replies.dart';
 
 class Shelf implements CookieVault {
   final values = <String, String>{};
@@ -17,17 +18,29 @@ class Shelf implements CookieVault {
 }
 
 class Member {
-  Member(this.id, this.name, {this.asks = false, this.library = 'standard'});
+  Member(
+    this.id,
+    this.name, {
+    this.asks = false,
+    this.library = 'standard',
+    this.music,
+    this.own,
+  });
   final String id, name, library;
   bool asks, resting = false, said = false, refused = false, there = true;
-  late final http.Client books = _client(library);
+  final SampleMusic? music;
+  final Future<http.Response?> Function(http.Request request)? own;
+  late final http.Client books = _client(library, music);
   final seen = <String>[];
   Completer<void>? holds;
   int held = 0;
 
-  static http.Client _client(String state) {
+  static http.Client _client(String state, SampleMusic? music) {
     late http.Client found;
-    StudioLibrary(state).open(tv: true, wrap: (inner) => found = inner);
+    StudioLibrary(
+      state,
+      music: music,
+    ).open(tv: true, wrap: (inner) => found = inner);
     return found;
   }
 
@@ -114,6 +127,7 @@ class TvHousehold {
       member.held++;
       await holds.future;
     }
+    if (await member.own?.call(request) case final own?) return own;
     final reply = await http.Response.fromStream(
       await member.books.send(_copy(request)),
     );

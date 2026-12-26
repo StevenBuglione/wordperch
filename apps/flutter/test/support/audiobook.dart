@@ -41,7 +41,7 @@ class AudiobookServer {
 
   late final api = Api(
     Uri.parse('https://library.example'),
-    client: MockClient(_answer),
+    client: MockClient(answer),
     isDisplay: display,
     device: Future.value(const {'X-WordPerch-Device-Name': 'Kitchen%20phone'}),
   );
@@ -71,7 +71,7 @@ class AudiobookServer {
   http.Response _json(Object body, [int status = 200]) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
-  Future<http.Response> _answer(http.Request request) async {
+  Future<http.Response> answer(http.Request request) async {
     if (away) throw http.ClientException('away');
     final path = request.url.pathSegments;
     if (path.last == 'night-ferry') {

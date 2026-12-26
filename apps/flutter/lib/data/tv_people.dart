@@ -77,6 +77,8 @@ class TvPeople extends ChangeNotifier {
   final Future<void> Function() clear;
   final Future<void> Function({String? owner}) covers;
   final Duration again;
+  Future<void> Function()? leaving;
+  static const patience = Duration(seconds: 3);
 
   List<TvPerson> _all = const [];
   final _owed = <int>{};
@@ -193,6 +195,8 @@ class TvPeople extends ChangeNotifier {
 
   Future<void> show(TvPerson person) async {
     if (person.place == _at) return;
+    await _rest();
+    if (person.place == _at) return;
     final from = _at;
     _at = person.place;
     _from = null;
@@ -208,7 +212,15 @@ class TvPeople extends ChangeNotifier {
     }
   }
 
+  Future<void> _rest() async {
+    try {
+      await leaving?.call().timeout(patience);
+    } on Object catch (_) {}
+  }
+
   Future<void> add() async {
+    if (adding) return;
+    await _rest();
     if (adding) return;
     _from = _at;
     _at = _free();

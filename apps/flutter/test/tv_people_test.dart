@@ -180,6 +180,21 @@ void main() {
     expect(house.log.take(2), ['Alex left', 'Alex asked']);
   });
 
+  test('what is playing rests before the TV changes hands', () async {
+    final people = await start();
+    await people.met();
+    await pair(people, sam);
+    await people.take(people.all.first);
+    final during = <String?>[];
+    people.leaving = () async {
+      during.add(people.now?.name);
+      throw StateError('its place was not kept');
+    };
+    await people.show(people.all.first);
+    expect(during, ['Sam']);
+    expect(people.now?.name, 'Alex');
+  });
+
   test('someone with a lock comes in only after their yes', () async {
     final people = await start();
     await people.met();

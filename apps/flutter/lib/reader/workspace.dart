@@ -11,6 +11,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
+import '../data/tv_people.dart';
 import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
@@ -84,6 +85,7 @@ import 'resume_strip.dart';
 import 'search/library_tab.dart';
 import 'search/search_route.dart';
 import 'search_groups.dart';
+import 'session_host.dart';
 import 'settings/account_menu.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
@@ -350,6 +352,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     wasPaged = paged;
     _offerTv(on: paged);
     if (!session.api.isDisplay) _turns ??= TvTurns(session, _navigator);
+    _sharing = SessionHost.peopleOf(context)?..leaving = _leaveTv;
+  }
+
+  TvPeople? _sharing;
+
+  Future<void> _leaveTv() async {
+    await door.rest();
+    final docked = listening.item?.player;
+    docked?.pause();
+    await docked?.save();
   }
 
   NavigatorState? _navigator() => mounted ? Navigator.of(context) : null;
@@ -717,6 +729,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();
+    if (_sharing?.leaving == _leaveTv) _sharing?.leaving = null;
     door.dispose();
     listening.dispose();
     typeHint?.dispose();
