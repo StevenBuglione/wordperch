@@ -1,7 +1,7 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
-use wordperch_manager_api::{Code, Problem, Service, Step};
+use wordperch_manager_api::{Code, Note, Problem, Service, Step};
 use wordperch_store::DATABASE_FILE;
 use wordperch_store::compare;
 
@@ -9,6 +9,7 @@ use super::mirror::{Pass, copy_program, mirror};
 use super::old::Old;
 use super::{TookOver, settings};
 use crate::files::{remove_file, sync_folder, write_whole};
+use crate::install::note;
 use crate::operation::Operation;
 use crate::record::Installation;
 use crate::{Host, Installer, OLD_SERVICE, OLD_TIMER, SERVICE, failed, remove};
@@ -198,7 +199,16 @@ impl<H: Host> Installer<H> {
         self.host.passed(Step::Keep, "timer");
         let notes = self.finish_installing(record)?;
         operation.notes.extend(notes);
+        operation.notes.push(self.keep_the_key());
         self.settle_running(operation, record)
+    }
+
+    fn keep_the_key(&self) -> Note {
+        let words = format!(
+            "Copy one file to another place, such as a USB stick: {}. The nightly backups don't hold it, and without it the sign-ins and connections saved in them can't be read. Copy the file as it is, and never show or send anyone what is in it.",
+            self.place.key().display()
+        );
+        note(words, None, true)
     }
 
     fn leave_old(
@@ -247,7 +257,7 @@ impl<H: Host> Installer<H> {
             if operation.kept.is_none()
                 && let Err(why) = self.hand_data_back(operation, record, old)
             {
-                operation.notes.push(crate::install::note(
+                operation.notes.push(note(
                     format!("What changed after the switch wasn't brought back: {}", why.message),
                     None,
                     true,

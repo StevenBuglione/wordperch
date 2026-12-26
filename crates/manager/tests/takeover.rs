@@ -68,6 +68,12 @@ fn a_takeover_moves_everything_and_the_old_server_cannot_start_beside_it() {
     home.someone_reads_at(Step::Copy, "copied");
     let change = home.takeover(&build(2).upgrading(), false).unwrap();
     assert_eq!(change.outcome, Outcome::TookOver);
+    let key = home.root().join("data/key.tink").display().to_string();
+    assert!(
+        change.notes.iter().any(|note| note.message.contains(&key)),
+        "{:?}",
+        change.notes
+    );
     assert_eq!(change.address.as_deref(), Some("https://books.example.com/reader/"));
     assert_eq!(home.running(), 2);
     assert_eq!(home.place(), LAST_PLACE, "what a reader did during the copy came along");
