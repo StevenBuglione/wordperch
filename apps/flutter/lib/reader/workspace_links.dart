@@ -46,6 +46,7 @@ class WorkspaceLinks {
     this.session,
     this.open,
     this.read,
+    this.hear,
     this.select,
     this.ask,
     this.settings,
@@ -56,6 +57,7 @@ class WorkspaceLinks {
   final LibrarySession session;
   final BookAction open;
   final Future<void> Function(CatalogBook, [String?]) read;
+  final Future<void> Function(CatalogBook) hear;
   final void Function(ReaderLocation) select;
   final void Function(ReaderLocation, CatalogBook?) ask;
   final Widget Function({String? initial}) settings;
@@ -127,11 +129,14 @@ class WorkspaceLinks {
           if (id != null) page(FinishedBook(session, id), 'Finished');
         case 'book':
         case 'reader':
+        case 'listen':
           if (id == null) return;
           final book = await session.catalog.book(id);
           if (!active()) return;
           if (route.key == 'book') {
             open(book);
+          } else if (route.key == 'listen') {
+            unawaited(hear(book));
           } else {
             unawaited(read(book, route.parts.elementAtOrNull(2)));
           }

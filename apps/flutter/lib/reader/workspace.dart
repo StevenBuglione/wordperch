@@ -153,6 +153,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session,
     open,
     read,
+    hear,
     selectLink,
     askLink,
     settings,

@@ -8211,6 +8211,22 @@
     "en": "Last seen",
     "es": "Última vez"
   },
+  "couchFinishedToday": {
+    "en": "Finished today",
+    "es": "Terminado hoy"
+  },
+  "couchReadNext": {
+    "en": "Read next",
+    "es": "Leer después"
+  },
+  "couchNextIn": {
+    "en": "Next in %1$s",
+    "es": "Lo siguiente en %1$s"
+  },
+  "couchNextInSeries": {
+    "en": "Next in the series",
+    "es": "Lo siguiente en la serie"
+  },
   "withTvRemoteClose": {
     "en": "Close the remote",
     "es": "Cerrar el mando"
