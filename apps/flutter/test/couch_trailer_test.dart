@@ -289,8 +289,9 @@ void main() {
     await still(couch);
   }, replies: _replies(percent: 41));
 
-  sofa('the switch turns it off', (couch) async {
+  sofa('the switch turns it off and asks for no window', (couch) async {
     await still(couch);
+    expect(host.wanted, isFalse);
   }, settings: {'appearance.v1': '{"trailers":false}'});
 
   sofa('a metered connection or a solid app window shows none', (couch) async {

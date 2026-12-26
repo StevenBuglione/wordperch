@@ -64,6 +64,7 @@ class _HomeTrailerState extends State<HomeTrailer>
     _share = CouchStage.filmOf(context);
     _front = ModalRoute.isCurrentOf(context) ?? true;
     _seenHere = TickerMode.valuesOf(context).enabled;
+    session.trailers.choose(on: _chosen);
     if (_front && _seenHere && !session.offline) {
       unawaited(session.trailers.look());
     }

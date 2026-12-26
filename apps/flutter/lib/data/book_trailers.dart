@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'api.dart';
@@ -15,10 +17,18 @@ class HomeTrailers extends ChangeNotifier {
   static const _fresh = Duration(minutes: 5);
   Map<String, String> _works = const {};
   Stopwatch? _asked;
-  bool _asking = false, _closed = false;
+  bool _asking = false, _closed = false, _chosen = true;
 
   bool get any => _works.isNotEmpty;
   String? workOf(String book) => _works[book];
+
+  void choose({required bool on}) {
+    if (on == _chosen) return;
+    _chosen = on;
+    if (_asked != null) unawaited(_want());
+  }
+
+  Future<void> _want() => screen.want(films: any && _chosen);
 
   Future<void> look() async {
     final asked = _asked;
@@ -30,10 +40,10 @@ class HomeTrailers extends ChangeNotifier {
       if (_closed) return;
       _asked = Stopwatch()..start();
       final works = {for (final one in found.books) one.book: one.work};
-      await screen.want(films: works.isNotEmpty);
-      if (_closed || mapEquals(works, _works)) return;
+      final changed = !mapEquals(works, _works);
       _works = works;
-      notifyListeners();
+      await _want();
+      if (!_closed && changed) notifyListeners();
     } on ApiFailure catch (_) {
     } finally {
       _asking = false;
