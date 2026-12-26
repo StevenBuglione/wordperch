@@ -29,6 +29,7 @@ use wordperch_reading_api::{account, marks, stats};
 use wordperch_store::Error;
 
 use super::Api;
+use super::changes;
 use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private_json};
 use crate::Services;
 use crate::api::access::Token;
@@ -278,17 +279,20 @@ pub(super) async fn act<S: Services, T: Send + 'static>(
     write: bool,
     block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
-    Ok(api
+    let (grant, done) = api
         .db(move |store| {
             let now = wordperch_store::now();
             if !write {
                 let read = |db: &Connection, grant: &Grant, _: String| block(db, grant, now);
-                return S::AccountsReader::reading(store, token.as_deref(), display, now, read).map(|(_, found)| found);
+                return S::AccountsReader::reading(store, token.as_deref(), display, now, read);
             }
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
-            S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
+            let done = S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))?;
+            Ok((grant, done))
         })
-        .await?)
+        .await?;
+    changes::by(&grant.id);
+    Ok(done)
 }
 
 pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {

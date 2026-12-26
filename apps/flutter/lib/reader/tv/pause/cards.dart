@@ -136,25 +136,27 @@ class PausePane extends StatelessWidget {
   final EdgeInsets padding;
   final Widget child;
 
-  static const _corner = 30.0;
+  static const _corner = 30.0, _grows = 16.0;
 
   @override
   Widget build(BuildContext context) => Standing(
     lit,
-    child: Lifted(
-      radius: _corner,
-      by: 1.06,
-      tilt: .5,
-      child: CouchGlass(
+    child: LayoutBuilder(
+      builder: (context, box) => Lifted(
         radius: _corner,
-        child: AnimatedContainer(
-          duration: motion(context, 180),
-          padding: padding,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: lit ? .22 : 0),
-            borderRadius: BorderRadius.circular(_corner),
+        by: math.min(1.06, 1 + _grows / box.maxWidth),
+        tilt: .5,
+        child: CouchGlass(
+          radius: _corner,
+          child: AnimatedContainer(
+            duration: motion(context, 180),
+            padding: padding,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: lit ? .22 : 0),
+              borderRadius: BorderRadius.circular(_corner),
+            ),
+            child: child,
           ),
-          child: child,
         ),
       ),
     ),

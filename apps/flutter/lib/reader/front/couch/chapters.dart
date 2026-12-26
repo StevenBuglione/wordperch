@@ -13,6 +13,7 @@ import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../chapter_name.dart';
+import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import 'chapter_place.dart';
@@ -231,7 +232,7 @@ class ChapterCard extends StatelessWidget {
         : read
         ? words.couchChapterRead
         : null;
-    final pace = voicePace(context);
+    final pace = StyleScope.pace(context);
     final minutes = current
         ? place!.minutes(pace, details)
         : pace.section(chapter);

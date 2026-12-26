@@ -494,7 +494,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         dimension: 48,
         child: Center(
           child: WpGlyph(
-            _pad ? Icons.close : Icons.phonelink,
+            _pad ? Icons.close : Icons.settings_remote,
             size: 22,
             color: Tones.of(context).ink,
           ),

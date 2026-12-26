@@ -27,6 +27,7 @@ import '../data/notes.dart';
 import '../data/offline/cards.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/font_cache.dart';
+import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
@@ -39,7 +40,9 @@ import '../data/shelf_repository.dart';
 import '../data/system_shelf.dart';
 import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
+import '../data/tv_covers.dart';
 import '../data/waiting_places.dart';
+import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
 import 'music/desk.dart';
@@ -123,6 +126,7 @@ class LibrarySession extends ChangeNotifier {
         TaskFeed(
             Conversations(api, reader.id),
             memory: api.isDisplay ? null : const SeenActivity(),
+            changed: elsewhere.heard,
           )
           ..addListener(_attend)
           ..start();
@@ -193,6 +197,10 @@ class LibrarySession extends ChangeNotifier {
   final _covers = <String, Future<MemoryImage?>>{};
   final _coverWeights = <String, int>{};
   late final _coverLine = CoverLine<Uint8List?>();
+  late final _tvCovers = TvCovers(
+    catalog,
+    keptCovers(ownerKey(api.server, reader.id, display: true)),
+  );
   static const _coversOnTv = 40 << 20;
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
@@ -205,7 +213,9 @@ class LibrarySession extends ChangeNotifier {
   void Function(RemoteNow tv)? takeHanded;
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
-  late final tvs = TvWatch(api);
+  late final tvs = TvWatch(api)
+    ..known = (() => elsewhere.marks.known)
+    ..changed = elsewhere.heard;
   late final tvOffer = TvOffer(tvs);
   final _pages =
       <Object, ({String book, String href, int offset}) Function()>{};
@@ -213,7 +223,11 @@ class LibrarySession extends ChangeNotifier {
     Object page,
     ({String book, String href, int offset}) Function() place,
   ) => _pages[page] = place;
-  void closePage(Object page) => _pages.remove(page);
+  void closePage(Object page) {
+    final open = _pages.remove(page);
+    if (open != null && _pages.isEmpty) elsewhere.stoppedReading();
+  }
+
   ({String href, int offset})? pageOf(String book) {
     for (final place in _pages.values.toList().reversed) {
       final now = place();
@@ -270,6 +284,41 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
+  Future<bool> _unsent(ReadingSpot? spot) async {
+    final book = spot?.book.id;
+    if (book == null) return false;
+    try {
+      return await waiting?.of(book) != null ||
+          (await downloads?.books.open(book))?.waiting == true;
+    } on Object catch (_) {
+      return true;
+    }
+  }
+
+  late final elsewhere = ChangesElsewhere(
+    _returned,
+    reading: () => _pages.isNotEmpty,
+    onTv: api.isDisplay,
+  );
+  bool _quietly = false;
+  bool get quietly => _quietly;
+
+  Future<void> _returned() async {
+    if (_disposed || offline || _home == null) return;
+    if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
+      hasOpenedBook = false;
+    }
+    await lookAgain();
+  }
+
+  bool _holds(CatalogBook book) => switch (readingSpot.value) {
+    final spot? =>
+      spot.book.id == book.id &&
+          spot.chapter == book.chapter &&
+          spot.percent == book.percent,
+    null => false,
+  };
+
   Future<void> lookAgain() async {
     final before = _home;
     final Discovery found;
@@ -284,7 +333,9 @@ class LibrarySession extends ChangeNotifier {
     await _show(Future.value(found));
     if (_disposed) return;
     _personal.clear();
+    _quietly = true;
     notifyListeners();
+    _quietly = false;
   }
 
   Future<Discovery> _show(Future<Discovery> loaded) {
@@ -304,10 +355,15 @@ class LibrarySession extends ChangeNotifier {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
+        _readingOrder = List.unmodifiable({
+          ?result.featured?.id,
+          for (final book in result.reading) book.id,
+        });
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {
           final book = result.askBook;
+          if (book != null && _holds(book)) return result;
           if (book != null && book.percent < 100) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
             _ways.putIfAbsent(book.id, () => settings.then((s) => s.way));
@@ -345,10 +401,6 @@ class LibrarySession extends ChangeNotifier {
             readingSpot.value = null;
           }
         }
-        _readingOrder = List.unmodifiable({
-          ?result.featured?.id,
-          for (final book in result.reading) book.id,
-        });
       }
       return result;
     });
@@ -440,7 +492,7 @@ class LibrarySession extends ChangeNotifier {
       final bytes = await (offline
           ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
           : api.isDisplay
-          ? _coverLine.ask(() => catalog.cover(id))
+          ? _coverLine.ask(() => _tvCovers.cover(id))
           : catalog.cover(id));
       if (_covers.containsKey(id)) _coverWeights[id] = bytes?.length ?? 0;
       return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
@@ -451,6 +503,7 @@ class LibrarySession extends ChangeNotifier {
 
   void refresh() {
     if (_disposed) return;
+    elsewhere.marks.caughtUp();
     _ways.clear();
     _home = null;
     _readingOrder = const [];
@@ -461,6 +514,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    elsewhere.close();
     _adding?.dispose();
     music.dispose();
     _focusProfile?.dispose();
@@ -476,6 +530,7 @@ class LibrarySession extends ChangeNotifier {
     _onTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
+    if (api.isDisplay) _tvCovers.close();
     _covers.clear();
     _visibleCovers.clear();
     super.dispose();

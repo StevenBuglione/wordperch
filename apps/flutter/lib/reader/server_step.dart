@@ -18,11 +18,12 @@ class ServerStep extends StatelessWidget {
     this.alternate,
     this.problem,
     this.focusButton = false,
+    this.calm = false,
     this.typed,
     super.key,
   });
   final TextEditingController? typed;
-  final bool tv, focusButton;
+  final bool tv, focusButton, calm;
   final String title, body, button;
   final String? problem;
   final VoidCallback? submit, alternate;

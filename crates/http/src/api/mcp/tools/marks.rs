@@ -15,6 +15,7 @@ use wordperch_store::Error;
 use super::super::super::Api;
 use super::super::super::book::{in_edition, with_book_titled};
 use super::super::super::catalog::for_agent;
+use super::super::super::changes::Change;
 use super::{Fail, failure, find_read, is_high_surrogate, open_to_ai, unit};
 use crate::Services;
 
@@ -66,6 +67,7 @@ pub(super) async fn create_note<S: Services>(
     })
     .await?;
     api.space_changed(&reader.grant.id, &made.book_id);
+    let _nobody_waits = api.live.changed(&reader.grant.id, Change::Shelf);
     let mut out = Map::new();
     out.insert("id".into(), made.id.into());
     out.insert("bookId".into(), made.book_id.into());
@@ -138,6 +140,7 @@ pub(super) async fn bookmark<S: Services>(
         Ok(mark)
     })
     .await?;
+    let _nobody_waits = api.live.changed(&reader.grant.id, Change::Shelf);
     let mut out = Map::new();
     out.insert("id".into(), mark.id.into());
     out.insert("bookId".into(), mark.book_id.into());

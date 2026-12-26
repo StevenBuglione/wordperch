@@ -89,6 +89,7 @@ pub trait Devices<D: Db> {
     -> Result<(), D::Failure>;
     fn list(db: &D::Conn, principal: &str, current: Option<&[u8; 32]>, now: i64) -> Result<Vec<SignedIn>, D::Failure>;
     fn id_of(db: &D::Conn, session: &[u8; 32]) -> Result<Option<String>, D::Failure>;
+    fn name_of(db: &D::Conn, session: &[u8; 32]) -> Result<Option<String>, D::Failure>;
     fn session_of(db: &D::Conn, principal: &str, id: &str, now: i64) -> Result<Option<[u8; 32]>, D::Failure>;
     fn rename(tx: &D::Tx<'_>, principal: &str, id: &str, name: &str, now: i64) -> Result<(), D::Failure>;
     fn end(tx: &D::Tx<'_>, principal: &str, id: &str, now: i64) -> Result<Option<[u8; 32]>, D::Failure>;

@@ -15,7 +15,14 @@ import 'front/couch/connect.dart';
 import 'i18n/language.dart';
 
 class PairScreen extends StatefulWidget {
-  const PairScreen(this.api, this.connected, this.changeServer, {super.key});
+  const PairScreen(
+    this.api,
+    this.connected,
+    this.changeServer, {
+    this.lost = false,
+    super.key,
+  });
+  final bool lost;
   final Api api;
   final VoidCallback connected;
   final VoidCallback? changeServer;
@@ -123,6 +130,7 @@ class _PairScreen extends State<PairScreen> {
                 child: _Instructions(
                   error,
                   ended: ended,
+                  lost: widget.lost,
                   buttons: [
                     CouchButton(
                       words.setupPairNewCode,
@@ -169,7 +177,7 @@ class _PairScreen extends State<PairScreen> {
         27,
         color: Tones.of(context).secondary,
         align: TextAlign.center,
-        lines: 2,
+        lines: 3,
       ),
       gap(16),
       Semantics(
@@ -193,9 +201,14 @@ class _PairScreen extends State<PairScreen> {
 }
 
 class _Instructions extends StatelessWidget {
-  const _Instructions(this.error, {required this.ended, required this.buttons});
+  const _Instructions(
+    this.error, {
+    required this.ended,
+    required this.lost,
+    required this.buttons,
+  });
   final String? error;
-  final bool ended;
+  final bool ended, lost;
   final List<Widget> buttons;
 
   @override
@@ -218,7 +231,11 @@ class _Instructions extends StatelessWidget {
           ),
         ),
         gap(16),
-        text(words.setupPairCamera, 31, color: tones.secondary),
+        text(
+          lost ? words.tvSignInLost : words.setupPairCamera,
+          31,
+          color: lost ? tones.ink : tones.secondary,
+        ),
         gap(40),
         for (final (i, step) in [
           words.setupPairStepPoint,

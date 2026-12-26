@@ -135,7 +135,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                     continue;
                 }
             }
-            let serves = api.serves_library().await;
+            let serves = api.serves_books().await;
             if serves && let Err(error) = diagnostics::round("home_edition", run(&api)).await {
                 tracing::warn!(error = %error, "Home edition");
             }

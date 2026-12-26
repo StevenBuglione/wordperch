@@ -91,7 +91,7 @@ impl Home {
     }
 }
 
-fn lamp(title: &str, author: &str, number: &str, whose: &str) -> Vec<u8> {
+pub(super) fn lamp(title: &str, author: &str, number: &str, whose: &str) -> Vec<u8> {
     let more = format!("<dc:description>{whose}</dc:description>");
     volume(title, author, Some(("The Lantern", number)), &more)
 }

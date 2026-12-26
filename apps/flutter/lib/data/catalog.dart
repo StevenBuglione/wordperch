@@ -280,4 +280,19 @@ class Catalog {
     );
     return result.status == 404 ? null : result.bytes;
   }
+
+  Future<({Reply reply, String? tag})> sizedCover(
+    String id,
+    String size, {
+    String? known,
+  }) async {
+    final reply = await api.call(
+      Operation.bookCover,
+      path: {'id': id},
+      query: {'size': size},
+      known: known,
+      allow: {404, if (known != null) 304},
+    );
+    return (reply: reply, tag: reply.headers['etag']);
+  }
 }

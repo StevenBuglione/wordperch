@@ -190,4 +190,10 @@ pub struct RemoteScreens {
     #[wire(description = "Send it back as after to wait for the next change.")]
     pub version: String,
     pub devices: Vec<RemoteScreen>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
+    )]
+    pub changed: Option<String>,
 }
