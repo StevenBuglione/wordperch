@@ -228,12 +228,12 @@ class NotesPane extends StatelessWidget {
     data: Theme.of(context).copyWith(
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: _Crossing(),
-          TargetPlatform.iOS: _Crossing(),
-          TargetPlatform.linux: _Crossing(),
-          TargetPlatform.macOS: _Crossing(),
-          TargetPlatform.windows: _Crossing(),
-          TargetPlatform.fuchsia: _Crossing(),
+          TargetPlatform.android: _AtOnce(),
+          TargetPlatform.iOS: _AtOnce(),
+          TargetPlatform.linux: _AtOnce(),
+          TargetPlatform.macOS: _AtOnce(),
+          TargetPlatform.windows: _AtOnce(),
+          TargetPlatform.fuchsia: _AtOnce(),
         },
       ),
     ),
@@ -297,8 +297,13 @@ class PagesMoved extends NavigatorObserver {
   }
 }
 
-class _Crossing extends PageTransitionsBuilder {
-  const _Crossing();
+class _AtOnce extends PageTransitionsBuilder {
+  const _AtOnce();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
 
   @override
   Widget buildTransitions<T>(
@@ -307,16 +312,7 @@ class _Crossing extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => FadeTransition(
-    opacity: CurvedAnimation(parent: animation, curve: const Interval(.4, 1)),
-    child: FadeTransition(
-      opacity: CurvedAnimation(
-        parent: ReverseAnimation(secondaryAnimation),
-        curve: const Interval(.6, 1),
-      ),
-      child: child,
-    ),
-  );
+  ) => child;
 }
 
 class FoundBeside extends StatelessWidget {

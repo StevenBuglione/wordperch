@@ -72,6 +72,12 @@ class _WideGroupsState extends State<WideGroups> {
     setState(() => _kept[widget.type] = one.id);
   }
 
+  void _enter(BuildContext context) {
+    if (query.isEmpty) return;
+    final first = _entries(context).whereType<CollectionRef>().firstOrNull;
+    if (first != null) _choose(first);
+  }
+
   bool _matches(CollectionRef one) {
     final sought = query.toLowerCase();
     return one.name.toLowerCase().contains(sought) ||
@@ -149,6 +155,7 @@ class _WideGroupsState extends State<WideGroups> {
               child: FindField(
                 authors ? words.wideFindAuthors : words.wideFindSeries,
                 changed: (now) => setState(() => query = now),
+                entered: () => _enter(context),
               ),
             ),
             ?widget.sorts,

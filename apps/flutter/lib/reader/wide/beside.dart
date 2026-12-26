@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/top_middle.dart';
 import '../i18n/language.dart';
@@ -234,14 +235,16 @@ class ListName extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: RidingTitle(
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Semantics(
-                    header: true,
-                    child: PhoneTitle(name, landscape: false),
+            child: BesideGlass(
+              RidingTitle(
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Semantics(
+                      header: true,
+                      child: PhoneTitle(name, landscape: false),
+                    ),
                   ),
                 ),
               ),

@@ -231,6 +231,11 @@ void main() {
           await tour.settle();
           expect(line('Ada Reed'), findsOneWidget);
           expect(line('Mae Linden'), findsNothing);
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tour.settle();
+          expect(chosen('Ada Reed'), isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+          await tour.settle();
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tour.settle();
           expect(line('Mae Linden'), findsOneWidget);
