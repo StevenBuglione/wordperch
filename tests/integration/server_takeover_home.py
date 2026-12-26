@@ -219,7 +219,7 @@ class Household:
         ask("PUT", "admin/speech", {"address": "http://127.0.0.1:5098", "key": "made-up"}, owner)
         for label in ("kept script", "withdrawn script"):
             self.keys[label] = ask("POST", "admin/keys", {"label": label, "scopes": ["admin"]}, owner)[0]
-        for screen, name in (("Living room", "bob"), ("Bedroom", "bob"), ("Kitchen", "ada")):
+        for screen, name in (("Living room", "bob"), ("Bedroom", "dora"), ("Kitchen", "ada")):
             self.screens[screen] = self.pairs(screen, name)
         run("python3 -", stdin=FILL, timeout=300)
 
