@@ -58,7 +58,7 @@ pub(super) fn listed(db: &Connection, copy: &str) -> rusqlite::Result<Option<Lis
             AND b.copy_id=c.id
          JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
          LEFT JOIN folder_entry f ON c.connection_id='native-folders' AND f.id=c.upstream_chapter
-         LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,c.connection_id)
+         LEFT JOIN library_member m ON m.connection_id=COALESCE(f.connection_id,CASE WHEN c.connection_id='native-folders' THEN s.library_id END,c.connection_id)
          WHERE c.id=?1",
     )?
     .query_row([copy, FIRST_LIBRARY], |row| {

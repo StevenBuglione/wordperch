@@ -3,8 +3,25 @@ import 'package:flutter/widgets.dart';
 
 import '../data/catalog.dart';
 import 'listen_controller.dart';
+import 'listening/heard_book.dart';
+import 'player_seat.dart';
 
-typedef ListeningItem = ({CatalogBook book, ListenController player});
+typedef ListeningItem = ({CatalogBook book, HeardBook player});
+
+extension ListeningKind on ListeningItem {
+  ListenController? get voice => switch (player) {
+    final ListenController voice => voice,
+    _ => null,
+  };
+  bool get heard => voice == null;
+  Size get seat => PlayerSeat.barOf(heard: heard);
+
+  void end() {
+    final read = voice?.r;
+    player.dispose();
+    read?.dispose();
+  }
+}
 
 class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
   ListeningItem? _item, _departing;
@@ -51,13 +68,17 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> finish() async {
-    final player = _item?.player;
-    if (player == null) return true;
+    final item = _item;
+    if (item == null) return true;
+    final player = item.player;
     if (_saving) return false;
     _saving = true;
     player.pause();
     try {
-      if (!await player.save() || player != _item?.player) return false;
+      final saved = item.heard
+          ? await player.save().then((_) => true, onError: (Object _) => true)
+          : await player.save();
+      if (!saved || player != _item?.player) return false;
       _stop();
       return true;
     } finally {
@@ -71,15 +92,12 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     final last = _item;
     _departing = null;
     _item = null;
-    last?.player.dispose();
-    last?.player.r.dispose();
+    last?.end();
     super.dispose();
   }
 
   void _stop() {
     if (_item == null) return;
-    final player = take().player;
-    player.dispose();
-    player.r.dispose();
+    take().end();
   }
 }

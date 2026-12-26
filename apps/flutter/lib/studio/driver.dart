@@ -25,6 +25,7 @@ import '../reader/front/author_page.dart';
 import '../reader/front/home_page.dart';
 import '../reader/front/series_page.dart';
 import '../reader/listen_view.dart';
+import '../reader/listening_dock.dart';
 import '../reader/live/stage.dart';
 import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
@@ -1245,7 +1246,7 @@ class Driver {
     final player = c['@listen'];
     final route = player == null ? null : ModalRoute.of(player);
     final listening =
-        (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.player.r;
+        (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.voice?.r;
     return jsonEncode({
       'display': display(),
       'controls': c.keys

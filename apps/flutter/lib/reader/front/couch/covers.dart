@@ -6,6 +6,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../shelves.dart';
 import '../parts.dart';
@@ -160,6 +161,7 @@ class BookLane extends StatelessWidget {
 
 String bookName(BuildContext context, CatalogBook book, CoverWords says) => [
   book.title,
+  if (book.recorded) context.words.libraryAudiobook,
   if (says == CoverWords.place) ?placeStanding(context, book) else ?book.author,
   if (says == CoverWords.time) ?readingLength(context, book),
 ].join(', ');
@@ -192,6 +194,7 @@ String? posterLine(
     context,
     book,
   ),
+  CoverWords.author when book.recorded => readingLength(context, book),
   CoverWords.author => BookTales.of(session).now(book).length(context),
 };
 

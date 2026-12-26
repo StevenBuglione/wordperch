@@ -90,11 +90,20 @@ pub struct Tidied {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decision {
     Join { stays: usize },
+    JoinItself { stays: usize },
     KeepApart,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Namesakes {
+    pub suggestion: Suggestion,
+    pub libraries: Vec<Place>,
 }
 
 pub trait Tidy<D: Db> {
     fn look(db: &D::Conn, active: &str, recorded: &[Recorded]) -> Result<Tidied, D::Failure>;
+    fn namesakes(db: &D::Conn, active: &str, recorded: &[Recorded]) -> Result<Vec<Namesakes>, D::Failure>;
+    fn shown_to(db: &D::Conn, library: &Place, readers: Vec<String>) -> Result<Option<Vec<String>>, D::Failure>;
     fn decide(db: &D::Conn, suggestion: &Suggestion, decision: Decision, now: i64) -> Result<(), D::Failure>;
     fn undo(db: &D::Conn, step: &str) -> Result<bool, D::Failure>;
 }

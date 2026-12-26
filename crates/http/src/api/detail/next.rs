@@ -204,7 +204,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                     _ => Vec::new(),
                 };
                 let mut found = next.map(|(book, _)| shelf_book(book, &libraries, states.get(&book.id)));
-                add_own_facts::<S>(db, &p, found.as_mut_slice())?;
+                add_own_facts::<S>(db, &view, &p, found.as_mut_slice())?;
                 Ok(NextIssue { book: found, skipped })
             })
         })

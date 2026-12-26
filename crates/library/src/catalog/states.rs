@@ -12,6 +12,8 @@ pub use wordperch_library_api::catalog::states::{
     BookState, CHAPTER_MIN_CHARS, LibraryProgress, LivePlace, Position, SectionWords, Summary,
 };
 
+use crate::recordings;
+
 pub fn minutes_for(chars: i64) -> i32 {
     i32::try_from((chars + 1499) / 1500).unwrap_or(i32::MAX)
 }
@@ -245,7 +247,12 @@ fn known_state(db: &Connection, principal: &str, book: &str) -> rusqlite::Result
         Some(()) => summaries(db, principal, &[book.to_owned()])?.remove(book),
         None => None,
     };
-    if let Some(summary) = summary.filter(|summary| summary.checkpoint) {
+    let summary = summary.filter(|summary| summary.checkpoint);
+    let heard = recordings::heard_of(db, principal, book)?;
+    if let Some(heard) = heard.filter(|heard| heard.saved_at >= summary.as_ref().map_or(0, |read| read.saved_at)) {
+        return heard.state(db, principal).map(Some);
+    }
+    if let Some(summary) = summary {
         return Ok(Some(checkpoint_state(&summary)));
     }
     library_place::kept_of(db, principal, book)?
@@ -271,6 +278,10 @@ pub fn opened(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(String,
                  FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
                  LEFT JOIN work_alias a ON a.alias=e.series_id WHERE c.principal_id=?1
              UNION ALL SELECT book_id, opened_at FROM reader_open_edition WHERE principal_id=?1
+             UNION ALL SELECT b.book_id, p.saved_at FROM audiobook_place p
+                 CROSS JOIN audiobook_recording r ON r.id=p.recording_id
+                 CROSS JOIN library_copy c ON c.connection_id='native-folders' AND c.upstream_chapter=r.audiobook_id
+                 CROSS JOIN catalog_book b ON b.copy_id=c.id WHERE p.principal_id=?1
              UNION ALL SELECT b.book_id, unixepoch(substr(p.last_read_at, 1, 19))
                  FROM catalog_progress p JOIN catalog_book b ON b.connection_id=p.connection_id
                      AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
@@ -319,6 +330,15 @@ pub fn reading_states_ordered(
         };
         put.push(id.clone());
         states.insert(id, checkpoint_state(summary));
+    }
+    let mut heard: Vec<_> = recordings::heard(db, principal)?.into_iter().collect();
+    heard.sort_by(|(a, _), (b, _)| a.cmp(b));
+    for (id, heard) in heard {
+        let read = summaries.get(&id).filter(|read| read.checkpoint);
+        if read.is_none_or(|read| heard.saved_at >= read.saved_at) {
+            states.insert(id.clone(), heard.state(db, principal)?);
+            put.push(id);
+        }
     }
     let finished: Vec<String> = db
         .prepare_cached("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?

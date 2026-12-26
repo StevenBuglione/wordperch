@@ -1,4 +1,5 @@
 # [derive (Debug , Clone , Copy)] pub struct Job < 'a > { pub root : & 'a Path , pub originals : & 'a Path , pub connection : & 'a str , }
+# [derive (Debug , Clone , PartialEq)] pub struct Shelved { pub section : String , pub series : Option < String > , pub listing : BookListing , pub revision : String , pub added_at : i64 , }
 # [derive (Debug , Clone , Serialize , Default)] # [serde (rename_all = "camelCase")] pub struct Report { pub found : usize , pub indexed : usize , pub unchanged : usize , pub removed : usize , pub remaining : usize , pub refused : usize , }
 # [derive (Debug , Clone , Serialize , Deserialize , Default , PartialEq)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Metadata { pub title : String , pub authors : Vec < String > , pub series : Option < String > , pub language : Option < String > , pub publisher : Option < String > , pub isbn : Option < String > , pub cover : Option < String > , pub words : u64 , # [serde (default , skip_serializing_if = "Option::is_none")] pub number : Option < f64 > , # [serde (default , skip_serializing_if = "Option::is_none")] pub description : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub date : Option < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub identifiers : Vec < Identifier > , }
 # [derive (Debug , Clone , Serialize , Deserialize , PartialEq , Eq , PartialOrd , Ord , Hash)] # [serde (deny_unknown_fields)] pub struct Identifier { pub kind : String , pub value : String , }
@@ -76,6 +77,16 @@ adding::trait Adding< D : Db >::fn tidy (store : & D :: Store , places : & Place
 adding::trait Adding< D : Db >::fn unfitted (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn waiting (db : & D :: Conn) -> Result < Vec < (String , String) > , D :: Failure >
 adding::trait Adding< D : Db >::fn writer (name : & str) -> String
+audio::# [derive (Debug , Clone , PartialEq , Eq)] pub struct AudioFile { pub path : String , pub stamp : String , }
+audio::const PLAYABLE: [& str ; 8]
+audio::const PROTECTED: [& str ; 3]
+audio::fn is_audio (name : & str) -> bool
+audio::fn is_cover (name : & str) -> bool
+audio::fn is_protected (name : & str) -> bool
+audio::trait Audio< D : Db >
+audio::trait Audio< D : Db >::fn audio_file (folder : & File , path : & str) -> Result < (File , String) , D :: Failure >
+audio::trait Audio< D : Db >::fn audio_files (folder : & File) -> Result < Vec < AudioFile > , D :: Failure >
+audio::trait Audio< D : Db >::fn audio_folder (db : & D :: Conn , job : Job < '_ >) -> Result < File , D :: Failure >
 const NATIVE: & str
 const UPLOAD_LIMIT: usize
 contract::fn a_fresh_database_is_ready < D : Db , T : Folders < D > > (db : & D :: Conn) -> Result < () , String > where D :: Failure : Debug ,
@@ -97,5 +108,5 @@ trait Folders< D : Db >::fn sections (db : & D :: Conn) -> Result < Vec < Librar
 trait Folders< D : Db >::fn upload (root : & Path , name : & str , bytes : & [u8]) -> Result < () , D :: Failure >
 trait NativeProvider< D : Db >
 trait NativeProvider< D : Db >::fn listings (& self) -> Vec < SeriesListing >
-trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , files : Files , principal : & str , allowed : & [LibrarySection] ,) -> Result < Self , D :: Failure >
+trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , files : Files , principal : & str , allowed : & [LibrarySection] , recorded : Vec < Shelved > ,) -> Result < Self , D :: Failure >
 trait NativeProvider< D : Db >::fn volumes (& self , series : & str) -> Vec < BookListing >

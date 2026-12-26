@@ -18,19 +18,23 @@ abstract final class BookGlow {
     LibrarySession session,
     CoverRef book, {
     Duration after = Duration.zero,
+    bool picked = false,
   }) {
     if (StyleScope.of(context)?.settings.chrome.enabled('ambient') == false) {
       return;
     }
-    CouchStage.glowOf(
-      context,
-    )?.show(book.id, () => _read(session, book), after: after);
+    CouchStage.glowOf(context)?.show(
+      picked ? 'picked:${book.id}' : book.id,
+      () => _read(session, book, picked: picked),
+      after: after,
+    );
   }
 
   static Future<GlowSource?> _read(
     LibrarySession session,
-    CoverRef book,
-  ) async {
+    CoverRef book, {
+    required bool picked,
+  }) async {
     final cover = book.drawn
         ? null
         : await session.cover(book.id, CoverSize.tint);
@@ -48,7 +52,9 @@ abstract final class BookGlow {
         stream.removeListener(listener);
         final colors = await CoverColors.resolve(cover, info.image);
         done.complete(
-          colors == null ? cloth : GlowSource(colors, info.image.clone()),
+          colors == null
+              ? cloth
+              : GlowSource(colors, picked ? null : info.image.clone()),
         );
         info.dispose();
       },
@@ -63,10 +69,17 @@ abstract final class BookGlow {
 }
 
 class BookSky extends StatefulWidget {
-  const BookSky(this.session, this.book, {this.veil = 0, super.key});
+  const BookSky(
+    this.session,
+    this.book, {
+    this.veil = 0,
+    this.picked = false,
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook? book;
   final double veil;
+  final bool picked;
 
   @override
   State<BookSky> createState() => _BookSkyState();
@@ -77,7 +90,12 @@ class _BookSkyState extends State<BookSky> {
 
   void _ask() {
     if (widget.book case final book? when _here) {
-      BookGlow.show(context, widget.session, CoverRef.of(book));
+      BookGlow.show(
+        context,
+        widget.session,
+        CoverRef.of(book),
+        picked: widget.picked,
+      );
     }
   }
 

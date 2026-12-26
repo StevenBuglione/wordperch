@@ -49,6 +49,7 @@ import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
 import 'held_covers.dart';
+import 'listening/heard_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
@@ -219,6 +220,8 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
+  void Function(HeardBook book)? playRecording;
+  final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api)
@@ -462,6 +465,10 @@ class LibrarySession extends ChangeNotifier {
   );
   ResizeImage? lastCover(String id) => _covers.last(id);
 
+  final _lent = <String, Future<Uint8List?> Function(CoverSize)>{};
+  void lendCover(String id, Future<Uint8List?> Function(CoverSize) read) =>
+      _lent[id] = read;
+
   void rememberCover(String id, ResizeImage image) {
     if (!_disposed) _covers.remember(id, image);
   }
@@ -476,6 +483,9 @@ class LibrarySession extends ChangeNotifier {
       _covers.cover(id, pixels);
 
   Future<SizedCover> _fetchCover(String id, CoverSize size) async {
+    if (_lent[id] case final lent?) {
+      return (bytes: await lent(size), size: size);
+    }
     if (!offline && !api.isDisplay) return catalog.coverAt(id, size);
     final bytes = await (offline
         ? downloads?.books.cover(id) ?? Future<Uint8List?>.value()
@@ -503,6 +513,7 @@ class LibrarySession extends ChangeNotifier {
     sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
+    heard.dispose();
     alerts.dispose();
     _pageDesk?.dispose();
     _feed?.dispose();

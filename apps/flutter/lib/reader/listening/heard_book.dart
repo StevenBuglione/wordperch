@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/catalog.dart';
 import '../../domain/narration.dart';
+import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../music/reading_music.dart';
 
@@ -10,22 +12,46 @@ typedef HeardTime = ({
   Duration left,
   Duration whole,
 });
-typedef HeardChapter = ({int number, String? name});
-typedef HeardElsewhere = ({String device, DateTime at});
+typedef HeardChapter = ({int number, String? name, Duration? length});
+typedef HeardElsewhere = ({
+  String? device,
+  DateTime at,
+  int? chapter,
+  Duration? gone,
+});
 
 enum HeardMoves { sentences, seconds }
 
 enum HeardRefusal { protected, unreadable }
 
 mixin HeardBook implements Listenable {
+  String get id;
+  Future<Uint8List?> cover(int size) async => null;
   String get title;
   String? get author;
   String? get readBy => null;
+  String? get about => null;
+  CatalogBook? get shelved => null;
+  CatalogBook? get written => switch (shelved?.recording) {
+    final copy? when !copy.alone => shelved,
+    _ => null,
+  };
+  int? get year => null;
+  Duration? get bookLength => null;
   String? chapterIn(ReaderStrings words);
+  String? shortIn(ReaderStrings words) => switch (chapterHere) {
+    final here? when here < chapters.length => shortChapter(
+      words,
+      chapters[here].number,
+      chapters[here].name,
+    ),
+    _ => chapterIn(words),
+  };
 
   bool get playing;
   bool get canPause;
   bool get preparing;
+  bool get keepsPlaying => canPause;
   String? get error;
   HeardRefusal? get refusal => null;
   int get leftOut => 0;
@@ -34,6 +60,8 @@ mixin HeardBook implements Listenable {
   void pause();
 
   HeardMoves get moves;
+  int get backBy => 15;
+  int get aheadBy => 15;
   void skip(int sign);
   void jump(double seconds);
 
@@ -57,10 +85,12 @@ mixin HeardBook implements Listenable {
 
   HeardElsewhere? get elsewhere => null;
   Future<void> goThere() async {}
+  Future<void> goBack() async {}
   void stayHere() {}
   Future<bool> save();
 
   ReadingMusic? get music;
+  void dispose();
 }
 
 extension HeardAloud on HeardBook {

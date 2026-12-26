@@ -3,88 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/corners/middles.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/listen_menu.dart';
-import 'package:wordperch_playground/reader/listening/heard_book.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/listening_timeline.dart';
-import 'package:wordperch_playground/reader/music/reading_music.dart';
 
-class Recording extends ChangeNotifier with HeardBook {
-  Recording({this.length = const Duration(minutes: 30), this.stops = true});
-  Duration? length;
-  final bool stops;
-  Duration at = const Duration(minutes: 12);
-  final asked = <Object>[];
-
-  @override
-  String get title => 'The Night Ferry';
-  @override
-  String? get author => 'Mara Ellison';
-  @override
-  String? get readBy => 'Jonah Reed';
-  @override
-  String? chapterIn(ReaderStrings words) => words.libraryChapter(3);
-  @override
-  bool playing = false;
-  @override
-  bool get canPause => playing;
-  @override
-  bool get preparing => false;
-  @override
-  String? get error => null;
-  @override
-  void toggle() {
-    playing = !playing;
-    notifyListeners();
-  }
-
-  @override
-  void pause() => playing = false;
-  @override
-  HeardMoves get moves => HeardMoves.seconds;
-  @override
-  void skip(int sign) => asked.add(sign);
-  @override
-  void jump(double seconds) => asked.add(seconds);
-  @override
-  Object get stretch => 3;
-  @override
-  Object get moment => at;
-  @override
-  HeardTime? timeAt([double? share]) {
-    final whole = length;
-    if (whole == null) return null;
-    final gone = share == null ? at : whole * share;
-    return (
-      share: gone.inMicroseconds / whole.inMicroseconds,
-      gone: gone,
-      left: whole - gone,
-      whole: whole,
-    );
-  }
-
-  @override
-  void seek(double share) => asked.add(share);
-  @override
-  double rate = 1;
-  @override
-  List<double> get rates => const [.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3];
-  @override
-  void chooseRate(double next) {
-    rate = next;
-    notifyListeners();
-  }
-
-  @override
-  int sleep = 0;
-  @override
-  List<int> get timers => stops ? super.timers : const [0, 15, 30, 60];
-  @override
-  void setTimer(int choice) => sleep = choice;
-  @override
-  Future<bool> save() async => true;
-  @override
-  ReadingMusic? get music => null;
-}
+import 'support/recording.dart';
 
 Future<void> show(WidgetTester t, Widget child) => t.pumpWidget(
   MaterialApp(

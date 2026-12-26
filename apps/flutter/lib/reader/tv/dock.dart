@@ -10,7 +10,11 @@ import '../listen_controller.dart';
 import '../tv_controls.dart';
 import '../tv_places.dart';
 
-class TvDock {
+abstract interface class DockedOnTv {
+  void dispose();
+}
+
+class TvDock implements DockedOnTv {
   TvDock(this.session, this.player, ReaderStrings Function() words, this.awake)
     : controls = TvControls(player.r, words: words, voice: player) {
     session.showOnTv(controls);
@@ -63,6 +67,7 @@ class TvDock {
     return true;
   }
 
+  @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_key);
     player.removeListener(_sounds);

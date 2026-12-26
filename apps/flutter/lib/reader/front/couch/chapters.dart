@@ -226,7 +226,9 @@ class ChapterCard extends StatelessWidget {
         chapter['completed'] == true ||
         here != null && at < here;
     final standing = current
-        ? words.couchChapterNow
+        ? details.book.recorded
+              ? words.couchChapterPlaying
+              : words.couchChapterNow
         : here != null && at == here + 1
         ? words.couchChapterNext
         : read

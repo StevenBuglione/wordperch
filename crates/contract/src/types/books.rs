@@ -3,6 +3,7 @@ mod ask;
 pub(super) mod catch_up;
 pub(super) mod chapter_question;
 mod printed;
+mod shelf_counts;
 mod study;
 pub(super) mod test_me;
 mod words;
@@ -23,6 +24,7 @@ pub use chapter_question::{
     ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack, ChapterQuestionShown, ChapterQuestions,
 };
 pub use printed::PrintedStart;
+pub use shelf_counts::ShelfCounts;
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
     StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, TrialChoice,
@@ -38,7 +40,7 @@ pub use xray::{
 
 use serde::{Deserialize, Serialize};
 
-use super::{BorrowedLoan, HomeBook, HomeNote, ProviderId};
+use super::{BookRecording, BorrowedLoan, HomeBook, HomeNote, ProviderId};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -497,6 +499,10 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub first_published: Option<i64>,
+    #[wire(description = "The recording of the book, when the library has one.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub recording: Option<BookRecording>,
     #[wire(
         description = "Left out while the library's cover is fine or unchecked. none: there is no cover file. replaced: the file is a printed page, a blank sheet or a picture shared by unrelated books, so a cover is drawn instead. original: it would be replaced, but this reader chose the file."
     )]
@@ -551,19 +557,6 @@ pub enum ShelfBookStatus {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
-pub struct ShelfCounts {
-    #[wire(minimum = 0)]
-    pub all: i64,
-    #[wire(minimum = 0)]
-    pub reading: i64,
-    #[wire(minimum = 0)]
-    pub unread: i64,
-    #[wire(minimum = 0)]
-    pub finished: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
 pub struct Suggestion {
     pub plugin: String,
     pub source: String,
@@ -590,7 +583,11 @@ pub struct Suggestions {
     pub suggestions: Vec<Suggestion>,
 }
 
-pub(super) fn register_words(registry: &mut crate::wire::Registry) {
+pub(super) fn register_questions_and_words(registry: &mut crate::wire::Registry) {
+    catch_up::register(registry);
+    registry.include::<ShelfCounts>();
+    test_me::register(registry);
+    chapter_question::register(registry);
     words::register(registry);
     xray::register(registry);
 }

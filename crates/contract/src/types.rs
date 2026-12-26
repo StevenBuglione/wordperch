@@ -1,6 +1,7 @@
 mod admin;
 mod agent_requests;
 mod assistant;
+mod audiobooks;
 mod auth;
 mod authors;
 mod books;
@@ -77,6 +78,10 @@ pub use admin::{
 pub use agent_requests::{AgentApproval, AgentAsk, AgentCode, AgentExchange, AgentOffer, AgentRequest};
 pub use assistant::{
     AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
+};
+pub use audiobooks::{
+    Audiobook, AudiobookChapter, AudiobookDetails, AudiobookList, AudiobookPart, AudiobookPlace, AudiobookPlaceSave,
+    AudiobookState, BookRecording, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
 pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
@@ -252,10 +257,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
     register_se_to_sp(registry);
-    books::catch_up::register(registry);
-    books::test_me::register(registry);
-    books::chapter_question::register(registry);
-    books::register_words(registry);
+    books::register_questions_and_words(registry);
     editions::register(registry);
     folders::register(registry);
     home::register(registry);
@@ -265,6 +267,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
+    audiobooks::register(registry);
     plugin_views::register(registry);
     setup::register(registry);
     signed_in::register(registry);
@@ -288,12 +291,7 @@ fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AgentTokenInput>();
     registry.include::<AgentTokenList>();
     me::register_ai(registry);
-    registry.include::<ApiKey>();
-    registry.include::<ApiKeyCreated>();
-    registry.include::<ApiKeyInput>();
-    registry.include::<ApiKeyLibrary>();
-    registry.include::<ApiKeyList>();
-    registry.include::<ApiKeyUse>();
+    admin::register_keys(registry);
 }
 
 fn register_as_to_de(registry: &mut crate::wire::Registry) {
@@ -552,7 +550,6 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<ShelfBook>();
     registry.include::<ShelfBooksChange>();
     registry.include::<LetterAt>();
-    registry.include::<ShelfCounts>();
     registry.include::<ShelfInput>();
     registry.include::<ShelfLibrary>();
     registry.include::<ShelfOrder>();

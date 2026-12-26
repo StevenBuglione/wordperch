@@ -8,14 +8,17 @@ import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../listen_controller.dart';
+import '../listening/heard_book.dart';
+import '../listening/heard_cover.dart';
+import '../listening_dock.dart';
 import '../navigation.dart';
 
 class TvPlaying extends StatelessWidget {
-  const TvPlaying(this.session, this.book, this.player, {super.key});
+  const TvPlaying(this.session, this.item, {super.key});
   final LibrarySession session;
-  final CatalogBook book;
-  final ListenController player;
+  final ListeningItem item;
+  CatalogBook get book => item.book;
+  HeardBook get player => item.player;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +67,9 @@ class TvPlaying extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: 14,
               children: [
-                BookCover(session, book, 54),
+                item.heard
+                    ? HeardCover(session, book, const Size(54, 54))
+                    : BookCover(session, book, 54),
                 Builder(
                   builder: (context) => playing
                       ? CustomPaint(

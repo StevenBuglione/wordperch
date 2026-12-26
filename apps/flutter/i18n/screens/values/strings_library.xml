@@ -57,6 +57,8 @@
     <string name="library_filter_reading">Reading</string>
     <string name="library_filter_unread">Not started</string>
     <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_listening">Listening</string>
+    <string name="library_audiobook">Audiobook</string>
     <string name="library_filter_saved">Saved</string>
     <string name="library_filter_lists">Lists</string>
     <string name="library_status_finished">Finished</string>

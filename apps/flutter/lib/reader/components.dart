@@ -50,6 +50,9 @@ String humanError(Object e) {
     if (e.code == 'installation_key_required') {
       return 'Your server can’t open its key. Its messages say what to fix.';
     }
+    if (e.code == 'audio_unplayable') {
+      return 'This file won’t play here. Try another chapter.';
+    }
     if (e.code == 'file_exists') {
       return 'A book with this file name is already there.';
     }

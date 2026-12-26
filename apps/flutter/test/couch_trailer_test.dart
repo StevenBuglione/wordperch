@@ -15,6 +15,7 @@ import 'package:wordperch_playground/studio/library.dart' show jsonReply;
 import 'package:wordperch_playground/ui/couch/film_window.dart';
 
 import 'support/couch.dart';
+import 'support/recording.dart';
 
 class _Host {
   _Host(this.tester) {
@@ -302,6 +303,26 @@ void main() {
       });
     }
   }
+
+  sofa('an audiobook stops it, and a paused one lets it run', (couch) async {
+    final dock = ListeningDock(), recording = Recording();
+    session(couch).sounding
+      ..leave()
+      ..follow(dock, _Calling());
+    dock.park((
+      book: CatalogBook.fromJson(_book(9, 'Aloud')),
+      player: recording,
+    ));
+    await rested(couch);
+    recording.toggle();
+    await couch.settle();
+    expect(session(couch).sounding.on, isTrue);
+    expect(host.playing, isFalse);
+    expect(share(couch), 0);
+    recording.pause();
+    expect(session(couch).sounding.on, isFalse);
+    dock.take();
+  });
 
   sofa('reduced motion shows no trailer', (couch) async {
     await still(couch);

@@ -9,6 +9,7 @@ import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'book_labels.dart';
 import 'collection_chrome.dart';
 import 'collection_filter.dart';
 import 'collection_sheet.dart';
@@ -280,7 +281,7 @@ class _CollectionPage extends State<CollectionPage>
                           gap(16),
                           action(
                             (next ?? reading)!.status == 'reading'
-                                ? context.words.libraryContinueReading
+                                ? continues(context.words, (next ?? reading)!)
                                 : context.words.clientReadNext,
                             Icons.menu_book,
                             () => widget.open((next ?? reading)!),

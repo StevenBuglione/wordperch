@@ -125,7 +125,7 @@ fn an_empty_account_exports_every_file() {
                 "Ann",
                 NOW,
                 &Options::default(),
-                export::Notebook::default(),
+                export::Others::default(),
             )
         })
         .unwrap();
@@ -214,7 +214,7 @@ fn notes_export_as_markdown_and_json() {
                 "Ann",
                 NOW,
                 &Options::default(),
-                export::Notebook::default(),
+                export::Others::default(),
             )
         })
         .unwrap();
@@ -240,7 +240,7 @@ fn notes_export_as_markdown_and_json() {
     let markdown = options(json!({"format": "markdown", "folder": "Vault"}));
     let file = store
         .read(|db| {
-            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Notebook::default())
+            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Others::default())
         })
         .unwrap();
     assert_eq!(file.name, "wordperch-data-markdown.zip");
@@ -262,9 +262,7 @@ fn notes_export_as_markdown_and_json() {
 
     let one = options(json!({"format": "json", "book": "b1"}));
     let file = store
-        .read(|db| {
-            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &one, export::Notebook::default())
-        })
+        .read(|db| export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &one, export::Others::default()))
         .unwrap();
     assert_eq!(
         (file.name.as_str(), file.zip),
@@ -278,7 +276,7 @@ fn markdown_without_notes_says_so() {
     let markdown = options(json!({"format": "markdown"}));
     let file = store
         .read(|db| {
-            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Notebook::default())
+            export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &markdown, export::Others::default())
         })
         .unwrap();
     assert_eq!(

@@ -20,7 +20,6 @@ import 'library_changes.dart';
 import 'library_order.dart';
 import 'library_page.dart';
 import 'library_words.dart';
-import 'matches.dart';
 import 'place.dart';
 import 'tidy_up.dart';
 import 'waiting_files.dart';
@@ -284,12 +283,6 @@ class _Shelves extends StatelessWidget {
             await openPreference<void>(context, WaitingFiles(api, targets));
             if (page.mounted) await page.reload();
           },
-        ),
-      if (libraries.length > 1)
-        SettingsLine(
-          w.ownerLibraryTwice,
-          leading: const PlainTile(WpSymbol.copy, _grey),
-          open: () => openPreference<void>(context, LibraryMatches(api)),
         ),
     ];
     return [if (lines.isNotEmpty) SettingsGroup(lines)];

@@ -12,6 +12,8 @@ enum MusicSignal {
   pause,
   toggle,
   next,
+  back,
+  ahead,
 }
 
 typedef MusicShown = ({
@@ -26,6 +28,8 @@ typedef MusicShown = ({
   String play,
   String pause,
   String heading,
+  String? back,
+  String? ahead,
 });
 
 abstract interface class MusicSound {
@@ -39,12 +43,14 @@ abstract interface class MusicOutput {
   bool get adjusts;
   set onSignal(void Function(MusicSignal signal)? heard);
   set onPlace(void Function(double seconds, double? length)? heard);
+  set onSeek(void Function(double seconds)? asked);
   Future<bool> othersPlaying();
   Future<bool> load(MusicSound sound);
   void play();
   void pause();
   void seek(double seconds);
   void volume(double level);
+  void rate(double times);
   void clear();
   void show(MusicShown? shown);
   void dispose();

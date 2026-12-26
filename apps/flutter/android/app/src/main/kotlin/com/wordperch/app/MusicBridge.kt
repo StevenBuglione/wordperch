@@ -69,6 +69,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
             }
             "seek" -> call.argument<Number>("seconds")?.let { voice?.seek(it.toDouble()) }
             "volume" -> call.argument<Number>("level")?.let { voice?.volume(it.toFloat()) }
+            "rate" -> call.argument<Number>("times")?.let { voice?.rate(it.toFloat()) }
             "clear" -> {
                 voice?.clear()
                 restSoon()
@@ -141,7 +142,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         listening = false
     }
 
-    private fun tell(name: String) = channel.invokeMethod(name, emptyMap<String, Any>())
+    private fun tell(name: String, values: Map<String, Any> = emptyMap()) = channel.invokeMethod(name, values)
 
     fun dispose() {
         channel.setMethodCallHandler(null)

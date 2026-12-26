@@ -11,6 +11,7 @@ import '../../ui/couch/standing.dart';
 import '../../ui/cover_lift.dart';
 import '../artwork.dart';
 import '../library_session.dart';
+import '../listening/heard_mark.dart';
 import 'cover_faces.dart';
 import 'covers_once_still.dart';
 
@@ -22,13 +23,14 @@ class SeatedCover extends StatelessWidget {
     this.widest,
     this.framed = false,
     this.seat,
+    this.marked = true,
     super.key,
   });
   final LibrarySession session;
   final CoverRef book;
   final double height;
   final double? widest;
-  final bool framed;
+  final bool framed, marked;
   final Size? seat;
 
   static const _trim = .09;
@@ -42,7 +44,12 @@ class SeatedCover extends StatelessWidget {
   Size _size(CoverFace? face) => seat != null
       ? seat!
       : framed
-      ? CoverShape.whole(face?.shape, height)
+      ? book.recorded
+            ? CoverShape.standing(
+                face?.shape,
+                Size(height * CoverShape.widest, height),
+              )
+            : CoverShape.whole(face?.shape, height)
       : measure(face, height, widest);
 
   static Size measure(CoverFace? face, double height, double? widest) {
@@ -81,17 +88,21 @@ class SeatedCover extends StatelessWidget {
         size,
         height,
         ground: fills ? null : face!.tint(context, book.title),
-        child: book.drawn
-            ? plain
-            : CoverImage(
-                session,
-                book.id,
-                width: size.width,
-                height: size.height,
-                reveal: true,
-                fit: fills ? BoxFit.cover : BoxFit.contain,
-                fallback: plain,
-              ),
+        child: HeardMark.over(
+          size.width,
+          shown: marked && book.recorded,
+          book.drawn
+              ? plain
+              : CoverImage(
+                  session,
+                  book.id,
+                  width: size.width,
+                  height: size.height,
+                  reveal: true,
+                  fit: fills ? BoxFit.cover : BoxFit.contain,
+                  fallback: plain,
+                ),
+        ),
       );
     },
   );
@@ -219,7 +230,12 @@ class CoverPile extends StatelessWidget {
             start: i == 0 ? 0 : null,
             end: i == 0 ? null : step * (shown.length - 1 - i),
             bottom: 0,
-            child: SeatedCover(session, book, height * (1 - i * .09)),
+            child: SeatedCover(
+              session,
+              book,
+              height * (1 - i * .09),
+              marked: false,
+            ),
           ),
       ],
     ),

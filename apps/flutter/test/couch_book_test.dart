@@ -114,6 +114,17 @@ void main() {
     expect(couch.focused, isNot(startsWith('Chapter')));
   });
 
+  testWidgets('a chapter of a recording plays', (tester) async {
+    final json = _book();
+    json['book'] = {
+      ...json['book'] as Json,
+      'recording': {'id': 'a', 'alone': true, 'playable': true, 'latest': true},
+    };
+    await open(tester, json);
+    expect(card('PLAYING NOW'), findsOneWidget);
+    expect(card('READING NOW'), findsNothing);
+  });
+
   testWidgets('a book with parts has a tab for each', (tester) async {
     Json line(String title, int depth, int at) => {
       'title': title,

@@ -14,11 +14,15 @@ mixin SpokenBook on HeardBook {
   static const wordsAMinute = ReadingPace.voice;
 
   @override
+  String get id => r.book?.id ?? '';
+  @override
   String get title => r.book?.title ?? '';
   @override
   String? get author => r.book?.author;
   @override
   String? chapterIn(ReaderStrings words) => chapterLine(words, r);
+  @override
+  String? shortIn(ReaderStrings words) => chapterShort(words, r);
   @override
   ReadingMusic? get music => r.music;
   @override

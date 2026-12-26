@@ -75,7 +75,6 @@ const _said = {
   'Review new library': ['Move to another Kavita'],
   'Review the new connection first. Your current library stays active during review.':
       ['You check the new one first. Until then, everything stays as it is.'],
-  'Review duplicates': ['Books you have twice'],
   'Review inbox': [_files],
   'Scan now': ['Look for new books'],
   'Edit book details': [_books],
@@ -86,12 +85,13 @@ const _said = {
   '89 KB': ['91 KB'],
 };
 
-const _onlyOpenedOrClosedAPart = {
+const _notAlwaysThere = {
   'More',
   'Close',
   'Close inbox',
   'Hide books',
   'Connection details',
+  'Review duplicates',
 };
 
 const _did = {
@@ -99,7 +99,6 @@ const _did = {
   'Add Stump': ('Add, Stump', 'Add Stump'),
   'Add WordPerch': ('Add, Your own files', 'Your own files'),
   'Add Read-only folder': ('Add, A folder on your server', 'Which folder?'),
-  'Review duplicates': ('Books you have twice', 'Review duplicates'),
   'Review inbox': (_files, _files),
   'Choose books': ('Choose books', _files),
   'Review new library': ('Move to another Kavita', 'Replace Kavita'),
@@ -170,12 +169,12 @@ void main() {
       expect(
         now.facts,
         containsAll({
-          for (final fact in before.facts.difference(_onlyOpenedOrClosedAPart))
+          for (final fact in before.facts.difference(_notAlwaysThere))
             ...(_said[fact] ?? [fact]),
         }),
       );
       for (final MapEntry(key: name, value: old) in before.actions.entries) {
-        if (_onlyOpenedOrClosedAPart.contains(name)) continue;
+        if (_notAlwaysThere.contains(name)) continue;
         final (newName, opens) = did[name] ?? (name, old.opens);
         final after = now.actions[newName];
         expect(after?.calls, old.calls, reason: name);

@@ -409,6 +409,18 @@ health
             (method:GET) *
             {id}
               (method:POST) *
+        audiobooks
+          (method:GET) *
+          {id}
+            (method:GET) *
+            cover
+              (method:GET) *
+            parts
+              {part}
+                (method:GET) *
+            place
+              (method:GET) *
+              (method:PUT) *
         music
           (method:GET) *
           {source}
@@ -870,6 +882,18 @@ health
           diagnostics
             reports
               (method:POST) *
+          audiobooks
+            (method:GET) *
+            {id}
+              (method:GET) *
+              cover
+                (method:GET) *
+              parts
+                {part}
+                  (method:GET) *
+              place
+                (method:GET) *
+                (method:PUT) *
           music
             (method:GET) *
             {source}

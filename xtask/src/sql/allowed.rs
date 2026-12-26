@@ -212,6 +212,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the whole library's visible-libraries condition",
     ),
     allow(
+        "crates/audiobooks/src/places.rs",
+        "erase",
+        "the names of four fixed tables that keep a reader's own rows",
+    ),
+    allow(
         "crates/library/src/tidy/decisions.rs",
         "pairs",
         "one of three fixed statements that each give two places",
@@ -275,6 +280,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "crates/library/src/notes/drafts.rs",
         "save_draft",
         "a closure given each note table's name",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "found",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "with_text",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "recorded",
+        "the reader's visible-libraries condition",
     ),
     allow(
         "crates/reading/src/account.rs",

@@ -21,6 +21,7 @@ mod own_covers;
 mod own_details;
 pub mod people;
 mod reading;
+pub mod recordings;
 pub mod shelves;
 pub mod showcase;
 pub mod source;

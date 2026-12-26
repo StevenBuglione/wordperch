@@ -212,7 +212,7 @@ pub(super) async fn author_of<S: Services>(
                     .iter()
                     .map(|b| shelf_book(b, &libraries, states.get(&b.id)))
                     .collect();
-                add_own_facts::<S>(db, &p, &mut books)?;
+                add_own_facts::<S>(db, &view, &p, &mut books)?;
                 let name = first
                     .writers
                     .iter()

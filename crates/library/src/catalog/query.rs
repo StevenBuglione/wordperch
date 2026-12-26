@@ -248,7 +248,7 @@ fn view_condition(this: &View, query: &Query, added: &Added) -> Option<Sql> {
     Some(sql)
 }
 
-const PREFERENCE: &str = "COALESCE((SELECT p.rank FROM library_priority p WHERE p.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),(SELECT m.position FROM library_member m WHERE m.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),0), b.copy_id";
+const PREFERENCE: &str = "b.recorded, COALESCE((SELECT p.rank FROM library_priority p WHERE p.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),(SELECT m.position FROM library_member m WHERE m.connection_id=CASE WHEN b.connection_id='native-folders' THEN s.library_id ELSE b.connection_id END),0), b.copy_id";
 
 fn preferred(this: &View) -> String {
     let visible = view_visible(this);
@@ -453,7 +453,7 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
     } else {
         ""
     };
-    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id, s.sort_name
+    let sql = format ! ("SELECT s.upstream_id, s.name, count(DISTINCT b.book_id), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id, s.sort_name
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}

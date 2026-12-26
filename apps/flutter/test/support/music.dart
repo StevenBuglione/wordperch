@@ -66,6 +66,8 @@ class FakeOutput implements MusicOutput {
   void Function(MusicSignal signal)? onSignal;
   @override
   void Function(double seconds, double? length)? onPlace;
+  @override
+  void Function(double seconds)? onSeek;
 
   String? get song => sounds.lastOrNull?.pathSegments.reversed.elementAt(1);
   void signal(MusicSignal signal) => onSignal?.call(signal);
@@ -96,6 +98,8 @@ class FakeOutput implements MusicOutput {
   void seek(double seconds) => log.add('seek $seconds');
   @override
   void volume(double level) => this.level = level;
+  @override
+  void rate(double times) => log.add('rate $times');
   @override
   void clear() {
     playing = false;
