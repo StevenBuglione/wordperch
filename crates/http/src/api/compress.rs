@@ -18,7 +18,10 @@ const LEVEL: u32 = 4;
 pub(super) const fn readable(route: &Route) -> bool {
     match route {
         Route::Library(library) => shown(library),
-        Route::Assisted(Assisted::Assistant(route)) => matches!(route, assistant::Route::Xray { .. }),
+        Route::Assisted(Assisted::Assistant(route)) => matches!(
+            route,
+            assistant::Route::Xray { .. } | assistant::Route::ChapterPeople { .. }
+        ),
         Route::Assisted(Assisted::Ai(route)) => {
             matches!(route, ai::Route::Threads { .. } | ai::Route::Thread { .. })
         }

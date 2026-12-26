@@ -130,6 +130,26 @@ fn read_aids(cx: &Context<'_>, who: As<'_>, base: &str, href: &str) -> anyhow::R
             "invalid_xray",
         )?;
     }
+    let people = format!("{book}/chapter-people");
+    let told = cx
+        .client
+        .get(who, &format!("{people}?href={href}&at=40"))?
+        .expect(200)?;
+    let told = told.json()?;
+    ensure!(
+        told == &json!({"state": "unsure", "people": []}),
+        "a few lines aren't enough to know anybody: {told}"
+    );
+    for query in [
+        "",
+        "?href=x",
+        "?at=4",
+        "?href=x&at=-1",
+        "?href=x&at=y",
+        &format!("?at=4&href={long}"),
+    ] {
+        refused(&cx.client.get(who, &format!("{people}{query}"))?, 422, "invalid_xray")?;
+    }
     let first = cx.client.get(who, &format!("{book}/debrief?chapter=1"))?.expect(200)?;
     ensure!(
         first.json()?.at("moments").as_array().is_some_and(|m| !m.is_empty()),
