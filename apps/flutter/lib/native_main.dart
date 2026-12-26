@@ -128,7 +128,7 @@ class _NativeReader extends State<NativeReader> {
   Api? api;
   String? waiting, invitation, setupCode;
   DeviceStyle get style => widget.style;
-  bool tv = false, busy = true, locked = false, restored = false;
+  bool tv = false, busy = true, locked = false, restored = false, calm = false;
   String Function(ReaderStrings)? error;
   @override
   void initState() {
@@ -158,7 +158,7 @@ class _NativeReader extends State<NativeReader> {
       setState(() {
         busy = true;
         error = null;
-        locked = false;
+        locked = calm = false;
       });
     }
     try {
@@ -180,6 +180,7 @@ class _NativeReader extends State<NativeReader> {
         server.text = install.server.toString();
         api = buildApi(install.server!);
       } else if (installations.lost(lastServer)) {
+        calm = true;
         error = (w) => w.tvSignInLostAddress;
       }
     } on Object catch (_) {
@@ -256,11 +257,14 @@ class _NativeReader extends State<NativeReader> {
     setState(() {
       busy = true;
       error = null;
+      calm = false;
     });
     try {
       await work();
     } on Object catch (e) {
-      error = await _barrier(e, address()) ?? trouble(e, address());
+      final barrier = await _barrier(e, address());
+      calm = barrier != null;
+      error = barrier ?? trouble(e, address());
     } finally {
       if (error != null) perch.refuse();
       if (mounted) setState(() => busy = false);
@@ -465,6 +469,7 @@ class _NativeReader extends State<NativeReader> {
       typed: locked ? null : server,
       content: ServerField(server, tv: tv, go: busy || locked ? null : connect),
       problem: error?.call(w),
+      calm: calm,
       button: locked
           ? w.commonTryAgain
           : busy

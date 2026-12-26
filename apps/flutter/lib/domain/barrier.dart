@@ -1,9 +1,10 @@
-enum Barrier { offline, tailscaleOff, tailscaleMissing }
+enum Barrier { offline, tailscaleOff, tailscaleMissing, tailscaleNoStore }
 
 typedef Standing = ({
   bool connected,
   bool online,
   bool tailscale,
+  bool store,
   List<List<int>> tunnels,
 });
 
@@ -28,5 +29,6 @@ Barrier? barrierTo(String host, List<List<int>> found, Standing now) {
       found.any(insideTailscale) ||
       found.isEmpty && now.online && _tailscaleName(host);
   if (!needs) return null;
-  return now.tailscale ? Barrier.tailscaleOff : Barrier.tailscaleMissing;
+  if (now.tailscale) return Barrier.tailscaleOff;
+  return now.store ? Barrier.tailscaleMissing : Barrier.tailscaleNoStore;
 }

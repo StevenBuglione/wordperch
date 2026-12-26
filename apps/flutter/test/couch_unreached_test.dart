@@ -12,12 +12,14 @@ import 'support/couch.dart';
 
 class _Reach implements Reach {
   Barrier? now;
-  int tailscale = 0, network = 0;
+  int tailscale = 0, store = 0, network = 0;
   final heard = <void Function()>{};
   @override
   Future<Barrier?> barrier(Uri server) async => now;
   @override
   Future<void> openTailscale() async => tailscale++;
+  @override
+  Future<void> openStore() async => store++;
   @override
   Future<void> openNetwork() async => network++;
   @override
@@ -74,20 +76,39 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('without Tailscale or a network the settings open', (
+  testWidgets('one press opens the store or the network settings', (
     tester,
   ) async {
-    for (final (barrier, title) in [
-      (Barrier.tailscaleMissing, 'Tailscale isn’t on this TV'),
-      (Barrier.offline, 'This TV isn’t connected'),
+    for (final (barrier, title, button) in [
+      (Barrier.tailscaleMissing, 'Tailscale isn’t on this TV', 'Get Tailscale'),
+      (Barrier.offline, 'This TV isn’t connected', 'Network settings'),
     ]) {
       reach.now = barrier;
       await show(tester);
       expect(find.text(title), findsOneWidget);
+      expect(find.text(button), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.select);
       await tester.pumpWidget(const SizedBox());
     }
-    expect((reach.tailscale, reach.network), (0, 2));
+    expect((reach.tailscale, reach.store, reach.network), (0, 1, 1));
+  });
+
+  testWidgets('without a store only the words and the way out stay', (
+    tester,
+  ) async {
+    reach.now = Barrier.tailscaleNoStore;
+    var changed = 0;
+    await show(tester, other: () => changed++);
+    expect(find.text('Tailscale isn’t on this TV'), findsOneWidget);
+    expect(find.text('Get Tailscale'), findsNothing);
+    expect(find.text('Try again'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(changed, 1);
+    await show(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(carriedOn, 1);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('it goes on by itself once the server answers', (tester) async {
@@ -130,10 +151,8 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    expect(
-      find.text('Can’t reach your server. Check the connection and try again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Can’t reach your server'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     answers = true;
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();

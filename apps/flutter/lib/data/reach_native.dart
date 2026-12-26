@@ -37,6 +37,7 @@ class DeviceReach implements Reach {
         connected: state['connected'] == true,
         online: state['online'] == true,
         tailscale: state['tailscale'] == true,
+        store: state['store'] == true,
         tunnels: [
           for (final one in state['tunnels'] as List? ?? const [])
             if (one is List<int>) one,
@@ -61,6 +62,9 @@ class DeviceReach implements Reach {
 
   @override
   Future<void> openTailscale() => _open('tailscale');
+
+  @override
+  Future<void> openStore() => _open('store');
 
   @override
   Future<void> openNetwork() => _open('network');

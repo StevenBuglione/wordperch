@@ -7,6 +7,7 @@ abstract interface class Reach {
   factory Reach() => platform.create();
   Future<Barrier?> barrier(Uri server);
   Future<void> openTailscale();
+  Future<void> openStore();
   Future<void> openNetwork();
   void Function() listen(void Function() changed);
 }

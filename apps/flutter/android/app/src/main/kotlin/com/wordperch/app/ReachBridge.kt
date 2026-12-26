@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -32,6 +33,7 @@ class ReachBridge(private val activity: Activity, messenger: BinaryMessenger) {
             when (call.method) {
                 "state" -> reply.success(state())
                 "tailscale" -> reply.success(open(tailscale()))
+                "store" -> reply.success(open(store()))
                 "network" -> reply.success(
                     open(Intent(Settings.ACTION_WIFI_SETTINGS)) || open(Intent(Settings.ACTION_SETTINGS)),
                 )
@@ -58,12 +60,15 @@ class ReachBridge(private val activity: Activity, messenger: BinaryMessenger) {
             "online" to (now?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true),
             "tunnels" to addresses.map { it.address.address },
             "tailscale" to (tailscale() != null),
+            "store" to (store().resolveActivity(activity.packageManager) != null),
         )
     }
 
     private fun tailscale(): Intent? = with(activity.packageManager) {
         getLeanbackLaunchIntentForPackage(TAILSCALE) ?: getLaunchIntentForPackage(TAILSCALE)
     }
+
+    private fun store() = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$TAILSCALE"))
 
     private fun open(place: Intent?): Boolean = try {
         if (place != null) activity.startActivity(place)

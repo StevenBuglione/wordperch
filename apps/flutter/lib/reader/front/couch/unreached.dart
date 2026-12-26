@@ -12,26 +12,38 @@ import '../../components.dart';
 import '../../i18n/language.dart';
 import 'look.dart';
 
+typedef _Action = ({String name, VoidCallback run});
+
 extension BarrierWords on Barrier {
   String title(ReaderStrings words) => switch (this) {
     Barrier.offline => words.tvReachOffline,
     Barrier.tailscaleOff => words.tvReachTailscaleOff,
-    Barrier.tailscaleMissing => words.tvReachTailscaleMissing,
+    Barrier.tailscaleMissing ||
+    Barrier.tailscaleNoStore => words.tvReachTailscaleMissing,
   };
 
   String note(ReaderStrings words) => switch (this) {
     Barrier.offline => words.tvReachOfflineNote,
     Barrier.tailscaleOff => words.tvReachTailscaleOffNote,
-    Barrier.tailscaleMissing => words.tvReachTailscaleMissingNote,
+    Barrier.tailscaleMissing ||
+    Barrier.tailscaleNoStore => words.tvReachTailscaleMissingNote,
   };
 
-  String help(ReaderStrings words) => this == Barrier.tailscaleOff
-      ? words.addressOpenTailscale
-      : words.tvReachNetworkSettings;
-
-  void open(Reach reach) => unawaited(
-    this == Barrier.tailscaleOff ? reach.openTailscale() : reach.openNetwork(),
-  );
+  _Action? _help(ReaderStrings words, Reach reach) => switch (this) {
+    Barrier.offline => (
+      name: words.tvReachNetworkSettings,
+      run: () => unawaited(reach.openNetwork()),
+    ),
+    Barrier.tailscaleOff => (
+      name: words.addressOpenTailscale,
+      run: () => unawaited(reach.openTailscale()),
+    ),
+    Barrier.tailscaleMissing => (
+      name: words.tvReachGetTailscale,
+      run: () => unawaited(reach.openStore()),
+    ),
+    Barrier.tailscaleNoStore => null,
+  };
 }
 
 class CouchFailure extends StatelessWidget {
@@ -180,89 +192,97 @@ class _UnreachedState extends State<Unreached> {
   }
 
   @override
-  Widget build(BuildContext context) => switch (_barrier) {
-    final barrier? => _Card(barrier, _reach, widget.other, first: widget.first),
-    _ when widget.asking => const Center(
-      child: CircularProgressIndicator.adaptive(),
-    ),
-    _ when !_known => const CouchWaiting(),
-    _ => Notice(
-      humanError(const ApiFailure(0, 'network')),
-      retry: widget.again,
-      alternative: widget.other,
-    ),
-  };
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final barrier = _barrier;
+    if (barrier == null && widget.asking) {
+      return const Center(child: CircularProgressIndicator.adaptive());
+    }
+    if (!_known) return const CouchWaiting();
+    final again = (name: words.commonTryAgain, run: widget.again);
+    final help = barrier == null ? again : barrier._help(words, _reach);
+    final change = switch (widget.other) {
+      final run? => (name: words.appChangeServer, run: run),
+      null => null,
+    };
+    return _Card(
+      title: barrier?.title(words) ?? words.serverUnreachable,
+      note: barrier?.note(words) ?? words.serverUnreachableNote,
+      actions: help == null && change == null ? [again] : [?help, ?change],
+      first: widget.first,
+    );
+  }
 }
 
 class _Card extends StatelessWidget {
-  const _Card(this.barrier, this.reach, this.other, {required this.first});
+  const _Card({
+    required this.title,
+    required this.note,
+    required this.actions,
+    required this.first,
+  });
+  final String title, note;
+  final List<_Action> actions;
   final bool first;
-  final Barrier barrier;
-  final Reach reach;
-  final VoidCallback? other;
 
   @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 48),
-        child: SizedBox(
-          width: 820,
-          child: CouchGlass(
-            radius: 48,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(44, 48, 44, 44),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: text(
-                              barrier.title(words),
-                              44,
-                              weight: FontWeight.w700,
-                              tracking: -.6,
-                              height: 1.15,
-                            ),
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: SizedBox(
+        width: 820,
+        child: CouchGlass(
+          radius: 48,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(44, 48, 44, 44),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: text(
+                            title,
+                            44,
+                            weight: FontWeight.w700,
+                            tracking: -.6,
+                            height: 1.15,
                           ),
-                          gap(16),
-                          text(
-                            barrier.note(words),
-                            CouchSize.body,
-                            color: Tones.of(context).secondary,
-                            height: 1.36,
-                          ),
-                        ],
-                      ),
+                        ),
+                        gap(16),
+                        text(
+                          note,
+                          CouchSize.body,
+                          color: Tones.of(context).secondary,
+                          height: 1.36,
+                        ),
+                      ],
                     ),
                   ),
-                  gap(40),
+                ),
+                gap(40),
+                for (final (i, action) in actions.indexed) ...[
+                  if (i > 0) gap(18),
                   CouchButton(
-                    barrier.help(words),
+                    action.name,
                     null,
-                    () => barrier.open(reach),
-                    first: first,
+                    action.run,
+                    first: first && i == 0,
                     wide: true,
                   ),
-                  if (other case final run?) ...[
-                    gap(18),
-                    CouchButton(words.appChangeServer, null, run, wide: true),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

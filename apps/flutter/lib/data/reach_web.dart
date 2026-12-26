@@ -10,6 +10,8 @@ class _NoReach implements Reach {
   @override
   Future<void> openTailscale() async {}
   @override
+  Future<void> openStore() async {}
+  @override
   Future<void> openNetwork() async {}
   @override
   void Function() listen(void Function() changed) => () {};

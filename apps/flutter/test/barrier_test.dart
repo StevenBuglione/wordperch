@@ -8,7 +8,22 @@ import 'package:wordperch_playground/domain/barrier.dart';
 
 const _tailnet = [100, 101, 7, 9];
 const _tailnetSix = [
-  0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+  0xfd,
+  0x7a,
+  0x11,
+  0x5c,
+  0xa1,
+  0xe0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
 ];
 const _public = [203, 0, 113, 5];
 const _home = [192, 168, 1, 20];
@@ -17,11 +32,13 @@ Standing standing({
   bool connected = true,
   bool online = true,
   bool tailscale = true,
+  bool store = true,
   List<List<int>> tunnels = const [],
 }) => (
   connected: connected,
   online: online,
   tailscale: tailscale,
+  store: store,
   tunnels: tunnels,
 );
 
@@ -53,6 +70,10 @@ void main() {
       expect(
         barrierTo(name, const [], standing(tailscale: false)),
         Barrier.tailscaleMissing,
+      );
+      expect(
+        barrierTo(name, const [], standing(tailscale: false, store: false)),
+        Barrier.tailscaleNoStore,
       );
     });
     test('any name that leads into Tailscale', () {

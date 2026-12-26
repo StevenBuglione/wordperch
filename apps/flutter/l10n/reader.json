@@ -7648,11 +7648,15 @@
     "es": "Tailscale no está en esta tele"
   },
   "tvReachTailscaleMissingNote": {
-    "en": "This TV reaches your server through Tailscale. Install Tailscale from the TV’s app store and sign in. WordPerch then carries on by itself.",
-    "es": "Esta tele llega a tu servidor a través de Tailscale. Instala Tailscale desde la tienda de aplicaciones de la tele e inicia sesión. Después, WordPerch continúa solo."
+    "en": "This TV reaches your server through Tailscale. Install Tailscale on this TV and sign in. WordPerch then carries on by itself.",
+    "es": "Esta tele llega a tu servidor a través de Tailscale. Instala Tailscale en esta tele e inicia sesión. Después, WordPerch continúa solo."
+  },
+  "tvReachGetTailscale": {
+    "en": "Get Tailscale",
+    "es": "Obtener Tailscale"
   },
   "tvReachNetworkSettings": {
-    "en": "Network Settings",
+    "en": "Network settings",
     "es": "Ajustes de red"
   },
   "tvSignInLost": {
