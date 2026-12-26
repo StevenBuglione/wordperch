@@ -18,6 +18,7 @@ struct Row {
     isbn: Option<String>,
     connection: String,
     writers: Vec<String>,
+    recorded: bool,
 }
 
 fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
@@ -33,7 +34,7 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             .push(r.get(3)?);
     }
     let mut query = db.prepare_cached(
-        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
+        "SELECT c.work_id, b.title, b.isbn, b.connection_id, b.upstream_series,b.upstream_chapter,b.recorded FROM catalog_book b JOIN library_copy c ON c.id=b.copy_id
          WHERE NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id) ORDER BY b.rowid",
     )?;
     let rows = query.query_map([], |r| {
@@ -44,6 +45,7 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
             isbn: r.get(2)?,
             writers: writers.get(&key).cloned().unwrap_or_default(),
             connection: key.0,
+            recorded: r.get(6)?,
         })
     })?;
     rows.collect()
@@ -68,6 +70,11 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             first.len() - 1
         });
     }
+    let texts: HashSet<&str> = all
+        .iter()
+        .filter(|row| !row.recorded)
+        .map(|row| row.work.as_str())
+        .collect();
     let mut libraries: HashMap<&str, HashSet<&str>> = HashMap::new();
     for row in &all {
         libraries.entry(&row.work).or_default().insert(&row.connection);
@@ -79,12 +86,14 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
                 title: String::new(),
                 library: String::new(),
                 writers: Vec::new(),
+                recording: false,
             },
             |row| MatchBook {
                 work: work.to_owned(),
                 title: row.title.clone(),
                 library: name_of(&row.connection),
                 writers: row.writers.clone(),
+                recording: !texts.contains(work),
             },
         )
     };
@@ -110,7 +119,8 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         .into_iter()
         .map(|p| {
             let (a, b) = (libraries.get(p.a.as_str()), libraries.get(p.b.as_str()));
-            let same_library = a.is_some_and(|a| a.len() == 1) && a == b;
+            let one_is_text = texts.contains(p.a.as_str()) != texts.contains(p.b.as_str());
+            let same_library = !one_is_text && a.is_some_and(|a| a.len() == 1) && a == b;
             Suggestion {
                 a: book(&p.a),
                 b: book(&p.b),

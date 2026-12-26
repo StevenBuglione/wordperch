@@ -1,4 +1,5 @@
--- Audiobooks among the files of a folder library (#127). They are listed on their own. Nothing here joins one to an ebook.
+-- Audiobooks among the files of a folder library (#127). Each one is also a copy in the catalogue, where its
+-- `upstream_chapter` is the audiobook's ID and `recorded` is 1. Which book a copy belongs to is decided there.
 
 -- Each audio file and what was read in it, so a file is only read again after it changed. `told` is JSON, or NULL when
 -- the file couldn't be read. `mark` names the content, so a renamed or moved file is recognised.
@@ -26,6 +27,7 @@ CREATE TABLE audiobook (
     language TEXT,
     about TEXT,
     year INTEGER,
+    isbn TEXT,
     -- The file whose cover is shown: a picture, or audio with a picture inside.
     cover TEXT,
     added_at INTEGER NOT NULL,
@@ -95,3 +97,8 @@ CREATE TABLE audiobook_place_receipt (
     PRIMARY KEY (principal_id, operation_id)
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX audiobook_place_receipt_age ON audiobook_place_receipt(recording_id, principal_id, revision);
+
+-- The few recordings among all the copies, and a folder's copy by its own ID.
+ALTER TABLE catalog_book ADD COLUMN recorded INTEGER NOT NULL DEFAULT 0 CHECK (recorded IN (0, 1));
+CREATE INDEX catalog_book_recording ON catalog_book(book_id) WHERE recorded = 1;
+CREATE INDEX library_copy_native ON library_copy(upstream_chapter) WHERE connection_id = 'native-folders';

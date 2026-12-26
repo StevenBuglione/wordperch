@@ -3,10 +3,12 @@ mod lending;
 
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_reading_api::feedback::Feedback as _;
 use wordperch_reading_api::marks::MarksCalls as _;
 use wordperch_reading_api::stats::StatsCalls as _;
@@ -398,6 +400,8 @@ async fn start_over<S: Services>(
         with_book(api, &reader, &book).await?;
     }
     act(api, token, display, true, move |db, g, _| {
+        let recorded = S::LibraryRecordings::audiobooks_of(db, &book)?;
+        S::Audiobooks::start_over(db, &g.id, &recorded)?;
         Ok(S::ReadingMarks::start_over(db, &g.id, &book)?)
     })
     .await?;

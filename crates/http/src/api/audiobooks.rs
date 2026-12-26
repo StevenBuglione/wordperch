@@ -1,4 +1,4 @@
-mod covers;
+pub(super) mod covers;
 mod places;
 pub(super) mod scanning;
 mod streaming;

@@ -7494,6 +7494,50 @@ final class BookPrivacy {
   };
 }
 
+final class BookRecording {
+  const BookRecording({
+    required this.id,
+    required this.alone,
+    required this.playable,
+    this.narrator,
+    this.lengthMs,
+    this.leftMs,
+    this.percent,
+    required this.latest,
+  });
+
+  factory BookRecording.fromJson(Json json) => BookRecording(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    alone: switch (json['alone']) { final v? => v as bool, _ => throw const FormatException('alone') },
+    playable: switch (json['playable']) { final v? => v as bool, _ => throw const FormatException('playable') },
+    narrator: switch (json['narrator']) { null => null, final v => v as String },
+    lengthMs: switch (json['lengthMs']) { null => null, final v => (v as num).toInt() },
+    leftMs: switch (json['leftMs']) { null => null, final v => (v as num).toInt() },
+    percent: switch (json['percent']) { null => null, final v => (v as num).toInt() },
+    latest: switch (json['latest']) { final v? => v as bool, _ => throw const FormatException('latest') },
+  );
+
+  final String id;
+  final bool alone;
+  final bool playable;
+  final String? narrator;
+  final int? lengthMs;
+  final int? leftMs;
+  final int? percent;
+  final bool latest;
+
+  Json toJson() => {
+    'id': id,
+    'alone': alone,
+    'playable': playable,
+    if (narrator != null) 'narrator': narrator!,
+    if (lengthMs != null) 'lengthMs': lengthMs!,
+    if (leftMs != null) 'leftMs': leftMs!,
+    if (percent != null) 'percent': percent!,
+    'latest': latest,
+  };
+}
+
 final class BookSeries {
   const BookSeries({
     required this.id,
@@ -11579,6 +11623,7 @@ final class HomeBook {
     this.finishedAt,
     this.authors,
     this.firstPublished,
+    this.recording,
     this.coverState,
     this.startedIn,
     this.estimate,
@@ -11608,6 +11653,7 @@ final class HomeBook {
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
+    recording: switch (json['recording']) { null => null, final v => BookRecording.fromJson(v as Json) },
     coverState: switch (json['coverState']) { null => null, final v => HomeBookCoverState.fromJson(v) },
     startedIn: switch (json['startedIn']) { null => null, final v => v as String },
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
@@ -11636,6 +11682,7 @@ final class HomeBook {
   final int? finishedAt;
   final List<BookAuthor>? authors;
   final int? firstPublished;
+  final BookRecording? recording;
   final HomeBookCoverState? coverState;
   final String? startedIn;
   final bool? estimate;
@@ -11664,6 +11711,7 @@ final class HomeBook {
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
+    if (recording != null) 'recording': recording!.toJson(),
     if (coverState != null) 'coverState': coverState!.toJson(),
     if (startedIn != null) 'startedIn': startedIn!,
     if (estimate != null) 'estimate': estimate!,
@@ -13130,6 +13178,7 @@ final class MatchBook {
     required this.title,
     required this.library,
     this.writers,
+    this.recording,
   });
 
   factory MatchBook.fromJson(Json json) => MatchBook(
@@ -13137,18 +13186,21 @@ final class MatchBook {
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     library: switch (json['library']) { final v? => v as String, _ => throw const FormatException('library') },
     writers: switch (json['writers']) { null => null, final v => [for (final e in v as List) e as String] },
+    recording: switch (json['recording']) { null => null, final v => v as bool },
   );
 
   final String work;
   final String title;
   final String library;
   final List<String>? writers;
+  final bool? recording;
 
   Json toJson() => {
     'work': work,
     'title': title,
     'library': library,
     if (writers != null) 'writers': writers!,
+    if (recording != null) 'recording': recording!,
   };
 }
 
@@ -21868,6 +21920,7 @@ final class ShelfBook {
     this.finishedAt,
     this.authors,
     this.firstPublished,
+    this.recording,
     this.coverState,
     this.startedIn,
     this.estimate,
@@ -21891,6 +21944,7 @@ final class ShelfBook {
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
+    recording: switch (json['recording']) { null => null, final v => BookRecording.fromJson(v as Json) },
     coverState: switch (json['coverState']) { null => null, final v => ShelfBookCoverState.fromJson(v) },
     startedIn: switch (json['startedIn']) { null => null, final v => v as String },
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
@@ -21913,6 +21967,7 @@ final class ShelfBook {
   final int? finishedAt;
   final List<BookAuthor>? authors;
   final int? firstPublished;
+  final BookRecording? recording;
   final ShelfBookCoverState? coverState;
   final String? startedIn;
   final bool? estimate;
@@ -21935,6 +21990,7 @@ final class ShelfBook {
     if (finishedAt != null) 'finishedAt': finishedAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
+    if (recording != null) 'recording': recording!.toJson(),
     if (coverState != null) 'coverState': coverState!.toJson(),
     if (startedIn != null) 'startedIn': startedIn!,
     if (estimate != null) 'estimate': estimate!,
@@ -21969,6 +22025,7 @@ final class ShelfCounts {
     required this.reading,
     required this.unread,
     required this.finished,
+    this.listening,
   });
 
   factory ShelfCounts.fromJson(Json json) => ShelfCounts(
@@ -21976,18 +22033,21 @@ final class ShelfCounts {
     reading: switch (json['reading']) { final v? => (v as num).toInt(), _ => throw const FormatException('reading') },
     unread: switch (json['unread']) { final v? => (v as num).toInt(), _ => throw const FormatException('unread') },
     finished: switch (json['finished']) { final v? => (v as num).toInt(), _ => throw const FormatException('finished') },
+    listening: switch (json['listening']) { null => null, final v => (v as num).toInt() },
   );
 
   final int all;
   final int reading;
   final int unread;
   final int finished;
+  final int? listening;
 
   Json toJson() => {
     'all': all,
     'reading': reading,
     'unread': unread,
     'finished': finished,
+    if (listening != null) 'listening': listening!,
   };
 }
 

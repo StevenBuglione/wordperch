@@ -83,6 +83,9 @@ fn note(book: &mut Recording, people: &mut People, tag: &Tag) {
     if let Some(name) = labelled(tag, "series") {
         book.series = audio::text(name).or(book.series.take());
     }
+    if let Some(isbn) = labelled(tag, "isbn") {
+        book.isbn = audio::text(isbn).or(book.isbn.take());
+    }
     let Some(known) = &tag.std else {
         return;
     };

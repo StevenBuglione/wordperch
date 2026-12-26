@@ -77,7 +77,7 @@ pub(super) fn shelf_ask(parts: &Parts) -> Option<Ask> {
     };
     let sort = get("sort").unwrap_or_else(|| if shelf.is_some() { "shelf" } else { "added" }.into());
     if utf16::utf16_len(&query) > 100
-        || !["all", "reading", "unread", "finished"].contains(&status.as_str())
+        || !["all", "reading", "unread", "finished", LISTENING].contains(&status.as_str())
         || !sorts.contains(&sort.as_str())
     {
         return None;
@@ -112,6 +112,7 @@ pub(super) fn shelf_ask(parts: &Parts) -> Option<Ask> {
     })
 }
 
+pub(super) const LISTENING: &str = "listening";
 const MOST_MINUTES: i64 = 600_000;
 
 impl Ask {

@@ -21,6 +21,7 @@ wordperch-audiobooks-api = { path = "../audiobooks-api" }
 wordperch-content = { path = "../content" }
 wordperch-core = { path = "../core" }
 wordperch-folders-api = { path = "../folders-api" }
+wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

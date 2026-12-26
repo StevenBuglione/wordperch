@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_folders_api::{Files, Folders as _, NATIVE, NativeProvider as _, adding::Adding as _};
 use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
@@ -110,6 +111,17 @@ pub(in crate::api) fn sections<S: Services>(db: &rusqlite::Connection, principal
     Ok(allowed::<S>(db, principal, None)?.0)
 }
 
+pub(in crate::api) fn provider<S: Services>(
+    db: &rusqlite::Connection,
+    api: &Api<S>,
+    principal: &str,
+    sections: &[LibrarySection],
+) -> Result<S::FolderProvider> {
+    let ids: Vec<String> = sections.iter().map(|section| section.id.clone()).collect();
+    let recorded = S::Audiobooks::shelved(db, &ids)?;
+    S::FolderProvider::open(db, api.store()?, api.library_files(), principal, sections, recorded)
+}
+
 fn listed<S: Services>(
     api: &Api<S>,
     store: &Store,
@@ -124,7 +136,7 @@ fn listed<S: Services>(
         return Ok((hit.snapshot.clone(), false));
     }
     let snapshot = store.write(|tx| -> Result<_> {
-        let snapshot = S::FolderProvider::open(tx, api.store()?, api.library_files(), principal, sections)?;
+        let snapshot = provider::<S>(tx, api, principal, sections)?;
         project::<S>(tx, &snapshot, principal, sections)?;
         Ok(snapshot)
     })?;

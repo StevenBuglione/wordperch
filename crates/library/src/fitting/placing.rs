@@ -115,7 +115,7 @@ fn identifiers(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<Known>>>
 }
 
 pub(crate) fn seen(view: &View, private: bool) -> String {
-    let mut visible = view_visible(view);
+    let mut visible = view_visible(view) + " AND b.recorded=0";
     if !private {
         visible.push_str(" AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=b.copy_id)");
     }

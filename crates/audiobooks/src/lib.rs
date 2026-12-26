@@ -1,5 +1,6 @@
 use workspace_hack as _;
 
+mod entries;
 mod grouping;
 mod places;
 mod scan;
@@ -10,8 +11,8 @@ use std::path::PathBuf;
 
 use rusqlite::{Connection, Transaction};
 use wordperch_audiobooks_api::{Asked, Audiobook, Listed, NewPlace, Page, Report, Saved, Stored, StoredPart, Told};
-use wordperch_folders_api::Job;
 use wordperch_folders_api::audio::Audio;
+use wordperch_folders_api::{Job, Shelved};
 use wordperch_store::{Result, Sqlite, Store};
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -32,6 +33,21 @@ impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
     #[inline]
     fn list(db: &Connection, asked: Asked<'_>, page: Page) -> Result<(Vec<Listed>, u32)> {
         shelf::list(db, asked, page)
+    }
+
+    #[inline]
+    fn shelved(db: &Connection, libraries: &[String]) -> Result<Vec<Shelved>> {
+        entries::shelved(db, libraries)
+    }
+
+    #[inline]
+    fn start_over(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+        places::start_over(db, reader, audiobooks)
+    }
+
+    #[inline]
+    fn is_one(db: &Connection, id: &str) -> rusqlite::Result<bool> {
+        entries::is_one(db, id)
     }
 
     #[inline]

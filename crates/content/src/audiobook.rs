@@ -28,6 +28,8 @@ pub struct Recording {
     pub language: Option<String>,
     pub about: Option<String>,
     pub year: Option<u32>,
+    #[serde(default)]
+    pub isbn: Option<String>,
     pub disc: Option<u32>,
     pub number: Option<u32>,
     pub cover: bool,

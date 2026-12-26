@@ -7,6 +7,8 @@ pub struct MatchBook {
     pub title: String,
     pub library: String,
     pub writers: Vec<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub recording: bool,
 }
 
 #[derive(Debug, Serialize)]

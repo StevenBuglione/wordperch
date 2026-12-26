@@ -12,6 +12,7 @@ use wordperch_reading_api::position::Position as _;
 
 use rusqlite::Connection;
 use wordperch_core::reading::kavita::ProgressLocator;
+use wordperch_folders_api::NATIVE;
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::catalog::Series;
 use wordperch_library_api::loans::Loan;
@@ -20,6 +21,7 @@ use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::Stop;
+use super::audiobooks::covers;
 use super::catalog::{Opening, Reader, Upstream, current, library_failed, with_upstream_and};
 use super::own_cover::{self, Chosen};
 use super::prepare::access::{lent_copy, lost};
@@ -310,11 +312,22 @@ pub(super) async fn book_cover<S: Services>(
         return closed(api, reader, loan.as_ref(), cover).await;
     }
     let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
-    let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
-        Ok(cover) => {
-            super::cover_checks::served(api, copy, cover.clone());
-            Ok(super::prepare::covers::whole_cover(api, book, cover).await)
-        }
+    let recorded = match chapter {
+        Some(chapter) if upstream.source.connection == NATIVE => covers::of_copy(api, chapter).await,
+        _ => None,
+    };
+    let found = match recorded {
+        Some(found) => found,
+        None => match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
+            Ok(cover) => {
+                super::cover_checks::served(api, copy, cover.clone());
+                Ok(super::prepare::covers::whole_cover(api, book, cover).await)
+            }
+            Err(failure) => Err(failure),
+        },
+    };
+    let cover = match found {
+        Ok(cover) => Ok(cover),
         Err(Failure("upstream_not_found")) => Err(hidden()),
         Err(Failure(code)) => {
             let account = &upstream.source;

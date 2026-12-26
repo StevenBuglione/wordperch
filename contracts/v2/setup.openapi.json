@@ -4524,7 +4524,11 @@
           {
             "name": "status",
             "in": "query",
-            "schema": {"type": "string", "enum": ["all", "reading", "unread", "finished"], "default": "all"}
+            "schema": {
+              "type": "string",
+              "enum": ["all", "reading", "unread", "finished", "listening"],
+              "default": "all"
+            }
           },
           {
             "name": "sort",
@@ -8011,7 +8015,11 @@
           {
             "name": "status",
             "in": "query",
-            "schema": {"type": "string", "enum": ["all", "reading", "unread", "finished"], "default": "all"}
+            "schema": {
+              "type": "string",
+              "enum": ["all", "reading", "unread", "finished", "listening"],
+              "default": "all"
+            }
           },
           {
             "name": "sort",
@@ -17233,6 +17241,31 @@
         "required": ["revision", "private"],
         "properties": {"revision": {"type": "integer"}, "private": {"type": "boolean"}}
       },
+      "BookRecording": {
+        "type": "object",
+        "required": ["id", "alone", "playable", "latest"],
+        "properties": {
+          "id": {"type": "string", "description": "The audiobook to ask for and to play"},
+          "alone": {
+            "type": "boolean",
+            "description": "True when the library has no text of the book, so that it can only be listened to"
+          },
+          "playable": {"type": "boolean", "description": "False when its files are copy-protected or can't be read"},
+          "narrator": {"type": "string"},
+          "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
+          "leftMs": {"type": "integer", "description": "What this reader has yet to hear"},
+          "percent": {
+            "type": "integer",
+            "description": "How much this reader has heard. Left out before they begin.",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "latest": {
+            "type": "boolean",
+            "description": "True when the reader last used the recording rather than the text"
+          }
+        }
+      },
       "BookSeries": {
         "type": "object",
         "required": ["id", "name", "books"],
@@ -18913,6 +18946,10 @@
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
           },
+          "recording": {
+            "$ref": "#/components/schemas/BookRecording",
+            "description": "The recording of the book, when the library has one."
+          },
           "coverState": {
             "type": "string",
             "enum": ["none", "replaced", "original"],
@@ -19553,7 +19590,8 @@
           "work": {"type": "string"},
           "title": {"type": "string"},
           "library": {"type": "string", "description": "The library of the work's first entry, in the owner's order."},
-          "writers": {"type": "array", "items": {"type": "string"}, "default": []}
+          "writers": {"type": "array", "items": {"type": "string"}, "default": []},
+          "recording": {"type": "boolean", "description": "True when it is a recording without a text."}
         }
       },
       "MetadataBatchList": {
@@ -23348,6 +23386,10 @@
             "type": "integer",
             "description": "The year the work first came out, negative for BC; year is the edition's."
           },
+          "recording": {
+            "$ref": "#/components/schemas/BookRecording",
+            "description": "The recording of the book, when the library has one."
+          },
           "coverState": {
             "type": "string",
             "enum": ["none", "replaced", "original"],
@@ -23386,7 +23428,12 @@
           "all": {"type": "integer", "minimum": 0},
           "reading": {"type": "integer", "minimum": 0},
           "unread": {"type": "integer", "minimum": 0},
-          "finished": {"type": "integer", "minimum": 0}
+          "finished": {"type": "integer", "minimum": 0},
+          "listening": {
+            "type": "integer",
+            "description": "Books with a recording. Left out when there are none.",
+            "minimum": 1
+          }
         }
       },
       "ShelfInput": {

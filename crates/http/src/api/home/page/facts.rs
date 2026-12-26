@@ -5,6 +5,7 @@ use wordperch_library_api::catalog::query::{QueryCalls as _, Writers};
 use wordperch_library_api::cover_checks::CoverChecks as _;
 use wordperch_library_api::first_published::FirstPublished as _;
 use wordperch_library_api::home::cinema::Home;
+use wordperch_library_api::recordings::Recordings as _;
 use wordperch_reading_api::marks::MarksCalls as _;
 
 use super::super::super::browse::book_authors;
@@ -63,6 +64,14 @@ pub(super) fn with_facts<S: Services>(
     for (id, state) in S::LibraryCoverChecks::cover_states(db, principal, &ids)? {
         for book in home.each_book().filter(|book| book.id == id) {
             book.cover_state = Some(state.name());
+        }
+    }
+    if let Some((_, ask)) = catalog {
+        let recordings = S::LibraryRecordings::recordings(db, &ask.view, principal, &ids)?;
+        for book in home.each_book() {
+            if let Some(recording) = recordings.get(&book.id) {
+                *book = book.clone().recorded(recording.clone());
+            }
         }
     }
     let (writers, moved) = match catalog {

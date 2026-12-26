@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 use wordperch_content::audiobook::Recording;
 use wordperch_core::db::Db;
-use wordperch_folders_api::Job;
 use wordperch_folders_api::audio::Audio;
+use wordperch_folders_api::{Job, Shelved};
 
 pub type Told = Option<Vec<Option<Recording>>>;
 
@@ -155,6 +155,9 @@ pub trait Audiobooks<D: Db> {
         now: i64,
     ) -> Result<Report, D::Failure>;
     fn list(db: &D::Conn, asked: Asked<'_>, page: Page) -> Result<(Vec<Listed>, u32), D::Failure>;
+    fn shelved(db: &D::Conn, libraries: &[String]) -> Result<Vec<Shelved>, D::Failure>;
+    fn start_over(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<(), D::Error>;
+    fn is_one(db: &D::Conn, id: &str) -> Result<bool, D::Error>;
     fn audiobook(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>, D::Failure>;
     fn part(db: &D::Conn, asked: Asked<'_>, id: &str, part: u32) -> Result<Option<StoredPart>, D::Failure>;
     fn cover(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Stored>, D::Failure>;

@@ -165,6 +165,36 @@ pub struct StaleAudiobookPlace {
     pub current: Option<AudiobookPlace>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct BookRecording {
+    #[wire(description = "The audiobook to ask for and to play")]
+    pub id: String,
+    #[wire(description = "True when the library has no text of the book, so that it can only be listened to")]
+    pub alone: bool,
+    #[wire(description = "False when its files are copy-protected or can't be read")]
+    pub playable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub narrator: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "Left out while the length of a part isn't known")]
+    pub length_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "What this reader has yet to hear")]
+    pub left_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        minimum = 0,
+        maximum = 100,
+        description = "How much this reader has heard. Left out before they begin."
+    )]
+    pub percent: Option<i64>,
+    #[wire(description = "True when the reader last used the recording rather than the text")]
+    pub latest: bool,
+}
+
 pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<Audiobook>();
     registry.include::<AudiobookChapter>();
@@ -174,6 +204,7 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<AudiobookPlace>();
     registry.include::<AudiobookPlaceSave>();
     registry.include::<AudiobookState>();
+    registry.include::<BookRecording>();
     registry.include::<DisplayAudiobookPlaceSave>();
     registry.include::<DisplayAudiobookPlaceSaved>();
     registry.include::<StaleAudiobookPlace>();

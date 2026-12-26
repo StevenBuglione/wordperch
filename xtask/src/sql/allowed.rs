@@ -277,6 +277,21 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a closure given each note table's name",
     ),
     allow(
+        "crates/library/src/recordings.rs",
+        "found",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "with_text",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
+        "crates/library/src/recordings.rs",
+        "recorded",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/reading/src/account.rs",
         "count",
         "a helper given whole statements: its callers' literals are checked where they are written",

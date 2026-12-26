@@ -110,6 +110,21 @@ fn outdated(guard: Guard<'_>, current: Option<&Place>) -> bool {
     }
 }
 
+pub(crate) fn start_over(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+    for audiobook in audiobooks {
+        for table in ["audiobook_place_receipt", "audiobook_place"] {
+            db.execute(
+                &format!(
+                    "DELETE FROM {table} WHERE principal_id=?
+                     AND recording_id IN (SELECT id FROM audiobook_recording WHERE audiobook_id=?)"
+                ),
+                [reader, audiobook],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn save(db: &Connection, asked: Asked<'_>, id: &str, new: NewPlace<'_>, now: i64) -> Result<Saved> {
     let Some(playing) = shelf::playing(db, asked, id)? else {
         return Ok(Saved::NotFound);

@@ -134,6 +134,15 @@ impl Files {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Shelved {
+    pub section: String,
+    pub series: Option<String>,
+    pub listing: BookListing,
+    pub revision: String,
+    pub added_at: i64,
+}
+
 pub trait NativeProvider<D: Db>: LibraryProvider + Clone + 'static {
     fn open(
         db: &D::Conn,
@@ -141,6 +150,7 @@ pub trait NativeProvider<D: Db>: LibraryProvider + Clone + 'static {
         files: Files,
         principal: &str,
         allowed: &[LibrarySection],
+        recorded: Vec<Shelved>,
     ) -> Result<Self, D::Failure>;
     fn listings(&self) -> Vec<SeriesListing>;
     fn volumes(&self, series: &str) -> Vec<BookListing>;

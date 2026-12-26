@@ -54,6 +54,7 @@ impl wordperch_http::Services for Wired {
     type LibraryOwnCovers = wordperch_library::Library;
     type LibraryOwnDetails = wordperch_library::Library;
     type LibraryFirstPublished = wordperch_library::Library;
+    type LibraryRecordings = wordperch_library::Library;
     type LibraryFitting = wordperch_library::Library;
     type LibraryPlacing = wordperch_library::Library;
     type LibraryTidy = wordperch_library::Library;

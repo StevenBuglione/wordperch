@@ -80,7 +80,7 @@ pub use assistant::{
 };
 pub use audiobooks::{
     Audiobook, AudiobookChapter, AudiobookDetails, AudiobookList, AudiobookPart, AudiobookPlace, AudiobookPlaceSave,
-    AudiobookState, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
+    AudiobookState, BookRecording, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
 pub use auth::{
     AccountEnrollment, AccountFinish, AccountInvitationRequest, AccountLogin, AccountRecovery, AccountRecoveryCode,
@@ -549,7 +549,6 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<ShelfBook>();
     registry.include::<ShelfBooksChange>();
     registry.include::<LetterAt>();
-    registry.include::<ShelfCounts>();
     registry.include::<ShelfInput>();
     registry.include::<ShelfLibrary>();
     registry.include::<ShelfOrder>();

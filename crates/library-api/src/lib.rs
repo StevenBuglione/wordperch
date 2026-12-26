@@ -21,6 +21,7 @@ pub mod offline;
 pub mod own_covers;
 pub mod own_details;
 pub mod people;
+pub mod recordings;
 pub mod shelves;
 pub mod showcase;
 pub mod source;

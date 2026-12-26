@@ -26,6 +26,8 @@ pub(in crate::api) async fn look<S: Services>(api: &Arc<Api<S>>, library: String
     match looked {
         Ok(Some(report)) => {
             if report.changed {
+                api.folders.clear();
+                api.home.libraries_changed();
                 tracing::info!(
                     library = named,
                     files = report.found,

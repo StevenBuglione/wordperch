@@ -1,4 +1,5 @@
 # [derive (Debug , Clone , Copy)] pub struct Job < 'a > { pub root : & 'a Path , pub originals : & 'a Path , pub connection : & 'a str , }
+# [derive (Debug , Clone , PartialEq)] pub struct Shelved { pub section : String , pub series : Option < String > , pub listing : BookListing , pub revision : String , pub added_at : i64 , }
 # [derive (Debug , Clone , Serialize , Default)] # [serde (rename_all = "camelCase")] pub struct Report { pub found : usize , pub indexed : usize , pub unchanged : usize , pub removed : usize , pub remaining : usize , pub refused : usize , }
 # [derive (Debug , Clone , Serialize , Deserialize , Default , PartialEq)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Metadata { pub title : String , pub authors : Vec < String > , pub series : Option < String > , pub language : Option < String > , pub publisher : Option < String > , pub isbn : Option < String > , pub cover : Option < String > , pub words : u64 , # [serde (default , skip_serializing_if = "Option::is_none")] pub number : Option < f64 > , # [serde (default , skip_serializing_if = "Option::is_none")] pub description : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub date : Option < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub identifiers : Vec < Identifier > , }
 # [derive (Debug , Clone , Serialize , Deserialize , PartialEq , Eq , PartialOrd , Ord , Hash)] # [serde (deny_unknown_fields)] pub struct Identifier { pub kind : String , pub value : String , }
@@ -107,5 +108,5 @@ trait Folders< D : Db >::fn sections (db : & D :: Conn) -> Result < Vec < Librar
 trait Folders< D : Db >::fn upload (root : & Path , name : & str , bytes : & [u8]) -> Result < () , D :: Failure >
 trait NativeProvider< D : Db >
 trait NativeProvider< D : Db >::fn listings (& self) -> Vec < SeriesListing >
-trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , files : Files , principal : & str , allowed : & [LibrarySection] ,) -> Result < Self , D :: Failure >
+trait NativeProvider< D : Db >::fn open (db : & D :: Conn , store : std :: sync :: Arc < D :: Store > , files : Files , principal : & str , allowed : & [LibrarySection] , recorded : Vec < Shelved > ,) -> Result < Self , D :: Failure >
 trait NativeProvider< D : Db >::fn volumes (& self , series : & str) -> Vec < BookListing >

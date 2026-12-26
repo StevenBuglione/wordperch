@@ -21,7 +21,10 @@ pub type Told = Option < Vec < Option < Recording > > > ;
 trait Audiobooks< D : Db >
 trait Audiobooks< D : Db >::fn audiobook (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Audiobook > , D :: Failure >
 trait Audiobooks< D : Db >::fn cover (db : & D :: Conn , asked : Asked < '_ > , id : & str) -> Result < Option < Stored > , D :: Failure >
+trait Audiobooks< D : Db >::fn is_one (db : & D :: Conn , id : & str) -> Result < bool , D :: Error >
 trait Audiobooks< D : Db >::fn list (db : & D :: Conn , asked : Asked < '_ > , page : Page) -> Result < (Vec < Listed > , u32) , D :: Failure >
 trait Audiobooks< D : Db >::fn part (db : & D :: Conn , asked : Asked < '_ > , id : & str , part : u32) -> Result < Option < StoredPart > , D :: Failure >
 trait Audiobooks< D : Db >::fn save (tx : & D :: Tx < '_ > , asked : Asked < '_ > , id : & str , place : NewPlace < '_ > , now : i64) -> Result < Saved , D :: Failure >
 trait Audiobooks< D : Db >::fn scan < F : Audio < D > > (store : & D :: Store , job : Job < '_ > , read : impl Fn (Vec < PathBuf >) -> Told , budget : usize , now : i64 ,) -> Result < Report , D :: Failure >
+trait Audiobooks< D : Db >::fn shelved (db : & D :: Conn , libraries : & [String]) -> Result < Vec < Shelved > , D :: Failure >
+trait Audiobooks< D : Db >::fn start_over (db : & D :: Conn , reader : & str , audiobooks : & [String]) -> Result < () , D :: Error >

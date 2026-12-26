@@ -86,7 +86,7 @@ fn seed(db: &Connection) {
     .unwrap();
 }
 
-fn answers() -> String {
+pub(super) fn answers(isbn: Option<&str>) -> String {
     let told = Recording {
         format: Some(AudioFormat::Mp3),
         length_ms: Some(60_000),
@@ -94,6 +94,7 @@ fn answers() -> String {
         author: Some("A. Writer".to_owned()),
         narrator: Some("N. Reader".to_owned()),
         cover: true,
+        isbn: isbn.map(str::to_owned),
         ..Recording::default()
     };
     let done = |result| serde_json::to_string(&Reply::Done { result }).unwrap();
@@ -127,7 +128,7 @@ impl World {
         let state = tempfile::tempdir().unwrap();
         seed(&migrated(state.path()));
         let program = state.path().join("answers");
-        fs::write(&program, answers()).unwrap();
+        fs::write(&program, answers(None)).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         let mut server = api(state.path(), true, None);
         server.config.identity.allow_http = true;
