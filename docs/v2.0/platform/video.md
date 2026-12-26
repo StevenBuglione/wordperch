@@ -657,11 +657,16 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **The picture is a surface beneath the app.** Flutter leaves an opening in Home's background and draws the shade and
   the words over it. A texture was tried first: the app then redraws the whole screen for every picture of the film.
   With the surface it draws nothing while the trailer plays.
-- **The app's window must be see-through for that.** The app switches it over by itself as soon as the server has a
-  trailer and *Trailers on Home* is on, and back when either stops being so. Nobody has to restart anything. Flutter's
-  own surface takes both states: a surface format and an order. A filmed simulated TV showed the same brightness in
-  every frame across six switches. A server without a trailer keeps today's solid window, and so does a TV with the
-  switch off. The TV remembers the last state for its next start.
+- **The app's window must be see-through for that, and only on Home.** The app always starts with a solid window. It
+  opens the window when the server has a trailer, *Trailers on Home* is on and Home has been in front for half a second,
+  so the change happens at rest. Another tab, a book, Focus or any page over Home makes it solid again at once. Flutter's
+  own surface takes both states: a surface format and an order. A server without a trailer never opens it. A film that
+  is watched full screen opens it too, for as long as its player is there. `couch_trailer_test.dart` walks the pages and
+  names the one place that may ask.
+- **Why only on Home.** On a real TV (Android 12, 32-bit), five rounds with each window: Home 12.8 % late frames
+  see-through and 21.7 % solid, the Library 8.2 % and 1.4 %, Focus no difference. The rule set beforehand was at most 5
+  points more. One round holds 109 of the Library's 158 late frames, so the number is rough. No trailer played in that
+  measurement: what a playing trailer costs there, and how one starts, is still unmeasured.
 - **When it stays still.** Besides the cases above: with a light theme or more contrast, and when the film doesn't start
   within 12 seconds. The decoder is given back when the light moves, Home is left or the app goes to the background.
 - **The connection.** The TV asks Android right before a trailer starts, and none starts on a metered connection. On a
@@ -743,6 +748,6 @@ Unproven:
   how a stopped conversion is cleaned up.
 - YouTube documents its player's script, not the messages below it.
 - What licence fees, if any, apply to a free, self-hosted converter.
-- HDR under Flutter on a real TV, and what the see-through window costs on a TV with a weak chip.
+- HDR under Flutter on a real TV, and what a playing trailer costs there.
 - Stage 2 on a real TV, iPhone and iPad.
 - Everything after stage 2. Those drafts parse together with today's plugin API, and that is all.
