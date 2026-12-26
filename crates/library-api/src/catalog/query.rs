@@ -242,6 +242,7 @@ pub trait QueryCalls<D: Db> {
     fn qualify(id: &str) -> String;
     fn parse(id: &str) -> Option<&str>;
     fn view_visible_books(this: &View, db: &D::Conn, ids: &[String]) -> Result<Vec<String>, D::Error>;
+    fn view_whole_books(this: &View, db: &D::Conn, ids: &[String]) -> Result<Vec<String>, D::Error>;
     fn fts_query(text: &str, columns: Option<&str>) -> Option<String>;
     fn view_books(this: &View, db: &D::Conn, query: &Query) -> Result<Page, D::Error>;
     fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;

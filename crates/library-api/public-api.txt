@@ -60,6 +60,7 @@ catalog::query::trait QueryCalls< D : Db >::fn view_permits (this : & View , boo
 catalog::query::trait QueryCalls< D : Db >::fn view_series (this : & View , db : & D :: Conn , matched : Option < & str >) -> Result < Vec < Series > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_shown (this : & View , db : & D :: Conn) -> Result < Shown , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_visible_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
+catalog::query::trait QueryCalls< D : Db >::fn view_whole_books (this : & View , db : & D :: Conn , ids : & [String]) -> Result < Vec < String > , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn view_writers (this : & View , db : & D :: Conn , books : & [& str]) -> Result < Writers , D :: Error >
 catalog::query::trait QueryCalls< D : Db >::fn writers_of (this : & View , db : & D :: Conn , books : & [String]) -> Result < HashMap < String , Vec < String > > , D :: Error >
 catalog::search::trait Search< D : Db >
@@ -103,6 +104,7 @@ catalog::sync::trait Sync< D : Db >::fn browsable (db : & D :: Conn , principal 
 catalog::sync::trait Sync< D : Db >::fn done (db : & D :: Conn , principal : & str , connection : & str , done : usize) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn fill_isbn13 (db : & D :: Conn , connection : & str) -> Result < usize , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , sync : Finish < '_ > , now : i64) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn libraries (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < Vec < String > > , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn listed (db : & D :: Conn , principal : & str , connection : & str , series : & [SeriesListing] , limit : Option < AgeLimit > ,) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn outdated (db : & D :: Conn , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >

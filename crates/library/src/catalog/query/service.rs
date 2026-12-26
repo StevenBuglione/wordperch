@@ -21,6 +21,11 @@ impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Librar
     }
 
     #[inline]
+    fn view_whole_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+        super::view_whole_books(this, db, ids)
+    }
+
+    #[inline]
     fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
         super::fts_query(text, columns)
     }
