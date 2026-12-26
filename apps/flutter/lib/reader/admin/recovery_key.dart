@@ -85,7 +85,7 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
         autocorrect: false,
         enableSuggestions: false,
         textCapitalization: TextCapitalization.characters,
-        textInputAction: TextInputAction.done,
+        textInputAction: TextInputAction.go,
         maxLength: _length,
         decoration: InputDecoration(
           labelText: w.copiesKeyEnd,
