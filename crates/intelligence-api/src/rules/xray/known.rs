@@ -12,10 +12,10 @@ const CONNECTIONS: usize = 8;
 const FEWEST_TIMES: usize = 3;
 
 #[derive(Debug)]
-pub(super) struct Entry<'a> {
-    pub(super) name: String,
-    pub(super) kind: &'static str,
-    pub(super) mentions: Vec<Mention>,
+pub(in crate::rules) struct Entry<'a> {
+    pub(in crate::rules) name: String,
+    pub(in crate::rules) kind: &'static str,
+    pub(in crate::rules) mentions: Vec<Mention>,
     person: Option<&'a Person>,
 }
 
@@ -23,7 +23,8 @@ pub(super) struct Entry<'a> {
 pub(in crate::rules) struct Known<'a> {
     cast: &'a Cast,
     up_to: Option<i32>,
-    pub(super) entries: Vec<Entry<'a>>,
+    numbered: bool,
+    pub(in crate::rules) entries: Vec<Entry<'a>>,
 }
 
 impl<'a> Known<'a> {
@@ -40,16 +41,23 @@ impl<'a> Known<'a> {
         Self {
             cast,
             up_to: scope.up_to,
+            numbered: scope.numbered,
             entries,
         }
     }
 
-    pub(super) fn passage(&self, mention: &Mention) -> Option<&Passage> {
+    pub(in crate::rules) fn passage(&self, mention: &Mention) -> Option<&Passage> {
         self.cast.passages.get(mention.passage)
     }
 
-    pub(super) fn first_chapter(&self, entry: &Entry<'_>) -> Option<i32> {
-        self.passage(entry.mentions.first()?).map(|passage| passage.chapter)
+    pub(super) fn first_numbered(&self, entry: &Entry<'_>) -> i32 {
+        let mut chapters = entry.mentions.iter().filter_map(|one| Some(self.passage(one)?.chapter));
+        chapters.find(|&chapter| chapter > 0).unwrap_or(0)
+    }
+
+    fn first_printed(&self, entry: &Entry<'_>) -> Option<i32> {
+        let first = self.passage(entry.mentions.first()?)?.chapter;
+        Some(first).filter(|&chapter| self.numbered && chapter > 0)
     }
 
     pub(super) fn called(&self, name: &str) -> Option<XrayPerson> {
@@ -87,7 +95,7 @@ impl<'a> Known<'a> {
         let moments = spread(&lines).into_iter().filter_map(|line| {
             let (from, to) = line.at;
             Some(XrayMoment {
-                chapter: line.passage.chapter,
+                chapter: line.passage.chapter.max(0),
                 quote: string(line.passage.text.get(from..to)?),
                 href: line.passage.href.clone(),
                 start: line.passage.start + int(from),
@@ -99,7 +107,7 @@ impl<'a> Known<'a> {
             kind: entry.kind,
             up_to: Some(up_to),
             total: int(entry.mentions.len()),
-            first_chapter: self.first_chapter(entry),
+            first_chapter: self.first_printed(entry),
             chapters,
             connections: self.connections(entry),
             moments: moments.collect(),

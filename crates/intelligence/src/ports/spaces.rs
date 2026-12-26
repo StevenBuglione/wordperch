@@ -122,6 +122,11 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
     }
 
     #[inline]
+    fn answers_ahead(db: &Connection, thread: &str, fence: &Fence) -> Result<std::collections::HashSet<String>> {
+        spaces::answers_ahead(db, thread, fence)
+    }
+
+    #[inline]
     fn private_since(db: &Connection, reader: &str) -> Result<Option<i64>> {
         spaces::private_since(db, reader)
     }

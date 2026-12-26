@@ -4,6 +4,7 @@ class FocusTurn {
     required this.lengths,
     required this.title,
     this.label,
+    this.heading,
     this.minutes,
     this.waits = false,
     this.canLookBack = false,
@@ -12,7 +13,7 @@ class FocusTurn {
   final int section;
   final List<int> lengths;
   final String title;
-  final String? label;
+  final String? label, heading;
   final int? minutes;
   final bool waits, canLookBack, ending;
 

@@ -197,7 +197,12 @@ impl<'a> Names<'a> {
                 number: int(every.len() + 1),
                 title: None,
             });
-            divisions.push(Division { at: first.at, chapter });
+            divisions.push(Division {
+                at: first.at,
+                title: name.as_ref().map_or(&first.entry.title, |name| &name.title).clone(),
+                listed: name.is_some(),
+                chapter,
+            });
             every.extend(name);
         }
         let parts: HashSet<&Option<String>> = every

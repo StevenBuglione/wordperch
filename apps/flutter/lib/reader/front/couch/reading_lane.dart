@@ -52,16 +52,15 @@ class ReadingLane extends StatelessWidget {
           name: (i) => [books[i].title, ?books[i].author].join(', '),
           open: (i) => start(books[i]),
           hold: (cell, i) => showHoldMenu(cell, session, books[i], open),
-          cell: (context, i) =>
-              HoldHint(child: _ReadingCard(session, books[i])),
+          cell: (context, i) => HoldHint(child: ReadingCard(session, books[i])),
         ),
       ],
     ),
   );
 }
 
-class _ReadingCard extends StatelessWidget {
-  const _ReadingCard(this.session, this.book);
+class ReadingCard extends StatelessWidget {
+  const ReadingCard(this.session, this.book, {super.key});
   final LibrarySession session;
   final CatalogBook book;
 

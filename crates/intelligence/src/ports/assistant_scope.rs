@@ -30,6 +30,20 @@ impl wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::S
         crate::assistant::unread(db, edition, read)
     }
     #[inline]
+    fn last_printed<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        edition: &str,
+    ) -> Result<Option<i32>> {
+        crate::assistant::last_printed::<C>(db, edition)
+    }
+    #[inline]
+    fn chapters<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        edition: &str,
+    ) -> Result<i32> {
+        crate::assistant::chapters::<C>(db, edition)
+    }
+    #[inline]
     fn recap<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
         db: &Connection,
         principal: &str,

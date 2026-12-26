@@ -43,6 +43,8 @@ pub struct Highlight {
     pub edition: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter_title: Option<String>,
+    #[serde(skip)]
+    pub place: (i64, i32),
 }
 
 #[derive(Debug, Clone, Serialize)]

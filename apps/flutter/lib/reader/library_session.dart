@@ -65,6 +65,9 @@ class LibrarySession extends ChangeNotifier {
   }
 
   void Function()? cancelReconnect;
+  double _screenPixels() =>
+      PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
+
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
       await rememberOwner(store, null);
@@ -75,6 +78,7 @@ class LibrarySession extends ChangeNotifier {
       if (await downloads!.books.connect() && !_disposed) {
         await downloads?.sendPlaces();
       }
+      if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }
 

@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
 use super::*;
-use crate::rules::scope::ask_scope;
+use crate::rules::scope::tests::one_in_each_file;
 use wordperch_core::utf16;
 
 const FILLER: &str = "The rain went on over the roofs and nobody in the street looked up at the sky. ";
@@ -19,8 +17,8 @@ fn book() -> Vec<(String, String)> {
         section(
             1,
             "The Stair",
-            "Wren Hale climbed the stair and Odile Marsh waved from the boat. Wren Hale waved back at Odile Marsh.",
-            "Odile Marsh rowed off, and Wren Hale never asked Odile Marsh where to.",
+            "Wren Hale climbed the stair. Odile Marsh laughed from the boat. Wren Hale waved back at Odile Marsh.",
+            "Odile Marsh left, and Wren Hale never asked Odile Marsh where to.",
         ),
         section(
             2,
@@ -41,8 +39,8 @@ fn read_to(chapter: usize, words: &str) -> Scope {
     let sections = book();
     let (href, text) = &sections[chapter - 1];
     let offset = utf16::utf16_len(text.split(words).next().unwrap());
-    let place = Some((href.as_str(), i32::try_from(offset).unwrap()));
-    ask_scope(&sections, &HashMap::new(), place, &[]).unwrap()
+    let place = (href.as_str(), i32::try_from(offset).unwrap());
+    one_in_each_file(&sections, place)
 }
 
 fn told(scope: &Scope, since: Since) -> String {
@@ -69,7 +67,7 @@ fn it_holds_the_place_the_last_sitting_and_the_words_up_to_the_page() {
     );
     assert!(told.contains("### chapter 1, The Stair"), "{told}");
     assert!(
-        told.contains("Odile Marsh waved from the boat"),
+        told.contains("Odile Marsh laughed from the boat"),
         "how it starts:\n{told}"
     );
     assert!(
@@ -105,7 +103,7 @@ fn only_the_chapters_of_the_last_sitting_are_told_again() {
 
 #[test]
 fn a_page_past_a_skipped_part_is_said_to_be_past_it() {
-    let scope = read_to(1, "Odile Marsh rowed off");
+    let scope = read_to(1, "Odile Marsh left");
     let skipped = Since { from: None, past: true };
     let told = told(&scope, skipped);
     assert!(told.contains("some pages before it weren't read"), "{told}");
@@ -119,8 +117,8 @@ fn a_long_book_still_makes_a_short_brief() {
         .map(|chapter| section(chapter, "Rain", &"Wren Hale waited. ".repeat(400), "Wren Hale slept."))
         .collect();
     let last = sections.last().unwrap();
-    let place = Some((last.0.as_str(), i32::MAX));
-    let scope = ask_scope(&sections, &HashMap::new(), place, &[]).unwrap();
+    let place = (last.0.as_str(), i32::MAX);
+    let scope = one_in_each_file(&sections, place);
     let told = told(&scope, since(1));
     assert!(told.contains("### chapter 36, Rain") && !told.contains("### chapter 35, Rain"));
     assert!(utf16::utf16_len(&told) < 20_000, "{}", utf16::utf16_len(&told));

@@ -276,7 +276,7 @@ pub(crate) fn spread_passages(reading: &Reading, scraps: &[NoteScrap]) -> Vec<Ex
 
 fn excerpts(reading: &Reading, scraps: &[NoteScrap], fresh: &[usize]) -> Vec<Excerpt> {
     let mut chosen: BTreeMap<usize, i64> = BTreeMap::new();
-    for scrap in scraps {
+    for scrap in scraps.iter().filter(|scrap| scrap.kind != "question") {
         let (Some(href), Some(start)) = (&scrap.href, scrap.start) else {
             continue;
         };

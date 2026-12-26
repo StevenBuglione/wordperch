@@ -813,8 +813,8 @@ final class ApiCalls {
     return _decode(() => ChapterMarkup.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> readerBookImage({required String edition, required String path, String? reader}) async {
-    return api.call(Operation.readerBookImage, path: {'edition': edition}, query: {'path': path}, reader: reader);
+  Future<Reply> readerBookImage({required String edition, required String path, int? width, String? reader}) async {
+    return api.call(Operation.readerBookImage, path: {'edition': edition}, query: {'path': path, 'width': ?width?.toString()}, reader: reader);
   }
 
   Future<ReadingReach> getEditionsEditionReadRangesReach({required String edition, String? reader}) async {
@@ -1594,8 +1594,8 @@ final class ApiCalls {
     return _decode(() => ChapterMarkup.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> displayReaderBookImage({required String edition, required String path, String? reader}) async {
-    return api.call(Operation.displayReaderBookImage, path: {'edition': edition}, query: {'path': path}, reader: reader);
+  Future<Reply> displayReaderBookImage({required String edition, required String path, int? width, String? reader}) async {
+    return api.call(Operation.displayReaderBookImage, path: {'edition': edition}, query: {'path': path, 'width': ?width?.toString()}, reader: reader);
   }
 
   Future<DisplayDevices> listDisplays({String? reader}) async {

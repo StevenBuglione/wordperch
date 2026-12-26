@@ -448,18 +448,21 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
             Ok((r.get(0)?, text.map_or(0, |t| utf16::utf16_len(&t))))
         })?
         .collect::<rusqlite::Result<_>>()?;
-    let read = reach.place().and_then(|p| up_to(&sections, &p.href)).unwrap_or(0);
-    let saved: Option<String> = db
+    let chapter = |href: &str, offset: i32| {
+        let printed = crate::printed::reached(db, &edition, (href, offset))?;
+        Ok::<_, Error>(printed.or_else(|| up_to(&sections, href)).unwrap_or(0))
+    };
+    let read = reach
+        .place()
+        .map_or(Ok(0), |place| chapter(&place.href, reach.offset))?;
+    let saved: Option<(String, i32)> = db
         .query_row_cached(
-            "SELECT href FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
+            "SELECT href, utf16_offset FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
             [principal, &edition],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    let place = match saved {
-        Some(href) => up_to(&sections, &href).unwrap_or(0),
-        None => read,
-    };
+    let place = saved.map_or(Ok(read), |(href, offset)| chapter(&href, offset))?;
     Ok(Some((read, read.max(place))))
 }
 

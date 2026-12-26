@@ -229,8 +229,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     if open.purpose.is_some() && recap.is_none() {
         return refused::<S>(socket, purpose::NOTHING_READ).await;
     }
-    let place = found.read.as_ref().and_then(|read| read.up_to);
-    let past = match chat::past(api, &reader, &open, place, picked.found.agent.as_ref()).await {
+    let past = match chat::past(api, &reader, &open, picked.found.agent.as_ref()).await {
         Ok(past) => past,
         Err(Stop::Fail(Error::Failure(code))) => return refused::<S>(socket, code).await,
         Err(_) => return failed(socket, "the chat so far").await,

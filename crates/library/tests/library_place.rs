@@ -77,7 +77,17 @@ fn uneven() -> impl Iterator<Item = usize> {
 }
 
 fn listed(db: &Connection, book: &str) -> BookState {
-    Library::reading_states(db, "ann").unwrap().remove(book).unwrap()
+    let state = Library::reading_states(db, "ann").unwrap().remove(book).unwrap();
+    same_alone(db);
+    state
+}
+
+fn same_alone(db: &Connection) {
+    let all = Library::reading_states(db, "ann").unwrap();
+    for book in ["lantern", "harbour", "joined", "nothing"] {
+        let alone = Library::reading_state(db, "ann", book).unwrap();
+        assert_eq!(alone.as_ref(), all.get(book), "{book}");
+    }
 }
 
 fn progress(db: &Connection, book: &str, edition: Option<&str>) -> LibraryProgress {
@@ -295,4 +305,36 @@ fn a_place_saved_here_is_what_lists_show() {
     .unwrap();
     let state = listed(&db, "lantern");
     assert_eq!((state.percent, state.started_in, state.estimate), (10, None, false));
+}
+
+#[test]
+fn one_book_alone_reads_the_same_as_among_all() {
+    let db = library();
+    same_alone(&db);
+    reading(&db, "lantern", 12, "2026-01-02T10:00:00Z");
+    reading(&db, "harbour", 100, "2026-01-03T10:00:00Z");
+    same_alone(&db);
+    let lantern = prepared(&db, "lantern", "wp-text-1", [10, 10, 10]);
+    opened(&db, "lantern", &lantern, 5);
+    same_alone(&db);
+    db.execute(
+        "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at) VALUES('ann',?,'c1',3,1,9)",
+        [&lantern],
+    )
+    .unwrap();
+    same_alone(&db);
+    assert_eq!(listed(&db, "lantern").status, "reading");
+    db.execute_batch(
+        "INSERT INTO library_series(id) VALUES('joined');
+         INSERT INTO work_alias(alias,work_id) VALUES('lantern','joined'),('harbour','joined');",
+    )
+    .unwrap();
+    same_alone(&db);
+    assert_eq!(listed(&db, "joined").status, "reading");
+    db.execute_batch(
+        "INSERT INTO reader_book_mark(principal_id,book_id,mark,at) VALUES('ann','joined','finished',7),('ann','nothing','next',8),('ann','harbour','finished',9);",
+    )
+    .unwrap();
+    same_alone(&db);
+    assert_eq!(listed(&db, "joined").percent, 100);
 }

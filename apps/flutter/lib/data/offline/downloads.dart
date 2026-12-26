@@ -4,15 +4,27 @@ import 'dart:convert';
 import '../api.dart';
 import '../catalog.dart';
 import '../edition.dart';
+import '../network.dart';
 import '../print_pages.dart';
 import '../progress.dart';
+import 'picture_keeper.dart';
 import 'saved_books.dart';
 import 'saved_copy.dart';
 
 typedef Fraction = void Function(double value);
 
+const _textShare = .6;
+
 class Downloads {
-  Downloads(this.books, this.api, this.reader, {required this.allowed});
+  Downloads(
+    this.books,
+    this.api,
+    this.reader, {
+    required this.allowed,
+    Network? network,
+  }) : network = network ?? Network();
+  final Network network;
+  late final _pictures = PictureKeeper(books, api);
   final SavedBooks books;
   final Api api;
   final String reader;
@@ -20,8 +32,45 @@ class Downloads {
   final _saving = <String>{};
   int _window = 0;
   bool _active = true;
+  void Function()? _unwatch;
+  double Function()? _pixels;
+  bool _filling = false, _again = false;
+
   void dispose() {
     _active = false;
+    _unwatch?.call();
+  }
+
+  bool get _keepsPictures => allowed && _active && !api.isDisplay;
+
+  void watchPictures(double Function() pixels) {
+    if (!_keepsPictures || _unwatch != null) return;
+    _pixels = pixels;
+    _unwatch = network.listen(() => unawaited(fillPictures(pixels())));
+    unawaited(fillPictures(pixels()));
+  }
+
+  Future<bool> _quietly() async => _keepsPictures && await network.unmetered();
+
+  Future<void> fillPictures(double pixels) async {
+    _again = true;
+    if (_filling) return;
+    _filling = true;
+    while (_again) {
+      _again = false;
+      try {
+        await _fillLacking(pictureWidth(pixels));
+      } on Object catch (_) {}
+    }
+    _filling = false;
+  }
+
+  Future<void> _fillLacking(int width) async {
+    if (!await _quietly()) return;
+    for (final entry in (await books.list()).where((e) => e.lacksPictures)) {
+      if (_saving.contains(entry.id)) continue;
+      await _pictures.fill(entry.id, entry.edition, width, _quietly);
+    }
   }
 
   Future<void> save(CatalogBook book, double pixels, Fraction progress) async {
@@ -34,10 +83,26 @@ class Downloads {
       if (copy.layout == 'pdf-scan') throw const ApiFailure(422, 'scan');
       final place = await _optional(Progress(api, copy.id, reader).current);
       final data = await _base(book, copy, place, notice: copy.placeNotice);
-      final kept = copy.layout == 'comic'
+      final comic = copy.layout == 'comic';
+      final kept = comic
           ? await _comic(book, copy, data, pixels, progress)
-          : await _text(copy, data, copy.chapters, progress);
+          : await _text(
+              copy,
+              data,
+              copy.chapters,
+              (done) => progress(done * _textShare),
+            );
       if (!kept) throw const ApiFailure(409, 'saved_change');
+      if (!comic) {
+        await _pictures.fill(
+          book.id,
+          copy.id,
+          pictureWidth(pixels),
+          () async => _keepsPictures,
+          workers: 4,
+          progress: (done) => progress(_textShare + done * (1 - _textShare)),
+        );
+      }
     } finally {
       _saving.remove(book.id);
     }
@@ -80,6 +145,7 @@ class Downloads {
     final texts = <String, String>{};
     final marks = <String, List<Json>>{};
     final blocks = chapters.expand(copy.blocks).toList();
+    var listed = true;
     await _batch(blocks, current == null ? 6 : 1, (block) async {
       if (current != null && !current()) throw const ApiFailure(0, 'cancelled');
       final cached = previous?.text(block.id);
@@ -93,12 +159,14 @@ class Downloads {
           ? previous!.marks(href)
           : null;
       final values = old ?? await _optional(() => client.markup(copy.id, href));
+      if (values == null) listed = false;
       if (values != null && values.isNotEmpty) marks[href] = values;
     }
     if (!_active) return false;
     return books.keep(
       {...data, 'texts': texts, if (marks.isNotEmpty) 'markup': marks},
       automatic: current != null,
+      listed: listed,
       current: current,
     );
   }
@@ -169,6 +237,27 @@ class Downloads {
   }
 
   Future<void> keepCurrent(
+    CatalogBook book,
+    Edition edition,
+    Checkpoint place, {
+    String? source,
+    Future<Json?>? details,
+    Future<List<Json>?>? markup,
+    bool placed = false,
+  }) async {
+    await _keepWindow(
+      book,
+      edition,
+      place,
+      source: source,
+      details: details,
+      markup: markup,
+      placed: placed,
+    );
+    if (_pixels case final pixels?) unawaited(fillPictures(pixels()));
+  }
+
+  Future<void> _keepWindow(
     CatalogBook book,
     Edition edition,
     Checkpoint place, {

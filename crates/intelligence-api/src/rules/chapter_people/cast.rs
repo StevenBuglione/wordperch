@@ -1,24 +1,15 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use super::evidence::a_persons_title;
 use super::line::{Line, quoted};
-use super::{Told, YOUNG, clear_of, named_politely, title};
+use super::{Told, YOUNG, clear_of, title};
 use crate::rules::ask::sentences;
 use crate::rules::numbers::in_paragraphs;
-use crate::rules::scope::{Passage, Scope};
-use crate::rules::test_me::people::{Name, names_in};
+use crate::rules::scope::{Passage, Scope, order};
+use crate::rules::test_me::people::{Name, name_at, names_in};
 
 const FEWEST_TIMES: usize = 3;
-const RANKS: &[&str] = &[
-    "Captain",
-    "Colonel",
-    "Major",
-    "Lieutenant",
-    "Sergeant",
-    "Professor",
-    "Doctor",
-    "Reverend",
-];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::rules) struct Mention {
@@ -42,8 +33,8 @@ pub(in crate::rules) struct Cast {
 impl Cast {
     pub(in crate::rules) fn new(limit: &Scope) -> Self {
         let passages = in_paragraphs(limit).passages;
-        let told = Told::new(&passages);
-        let people = people(&told, &passages);
+        let (told, sure) = read(&passages);
+        let people = people(&told, &passages, &sure);
         Self { passages, people, told }
     }
 
@@ -52,8 +43,25 @@ impl Cast {
         let units: Vec<u16> = name.encode_utf16().collect();
         shown(name).or_else(|| {
             let (_, met) = names_in(&units).into_iter().next()?;
-            shown(&self.told.known_as(met.name).shown)
+            let name = self.told.known_as(met.name);
+            let same = |one: &&Person| self.told.same_person(&one.name, &name);
+            shown(&name.shown).or_else(|| self.people.iter().find(same))
         })
+    }
+
+    pub(in crate::rules) fn written(&self) -> HashMap<String, String> {
+        let mut written: HashMap<String, String> = HashMap::new();
+        for person in &self.people {
+            let met = person.mentions.iter().filter_map(|mention| {
+                let passage = self.passages.get(mention.passage)?;
+                name_at(&passage.text, mention.at)
+            });
+            for form in met.map(|met| met.name.not_owning().shown) {
+                written.entry(form).or_insert_with(|| person.name.shown.clone());
+            }
+            written.insert(person.name.shown.clone(), person.name.shown.clone());
+        }
+        written
     }
 
     pub(in crate::rules) fn best(&self, person: &Person) -> Vec<Line<'_>> {
@@ -105,16 +113,40 @@ impl Cast {
 pub(in crate::rules) fn has_a_persons_title(name: &str) -> bool {
     let units: Vec<u16> = name.encode_utf16().collect();
     let met = names_in(&units).into_iter().next();
-    met.is_some_and(|(_, met)| named_politely(&met.name) || title(&met.name).is_some_and(|one| RANKS.contains(&one)))
+    met.is_some_and(|(_, met)| a_persons_title(&met.name))
 }
 
 fn in_order(best: HashMap<i32, Line<'_>>) -> Vec<Line<'_>> {
     let mut best: Vec<Line<'_>> = best.into_values().collect();
-    best.sort_by_key(|line| line.passage.chapter);
+    best.sort_by_key(|line| order(line.passage.chapter));
     best
 }
 
-fn people(told: &Told, passages: &[Passage]) -> Vec<Person> {
+fn read(passages: &[Passage]) -> (Told, Vec<Name>) {
+    let mut told = Told::default();
+    let mut times: HashMap<Name, usize> = HashMap::new();
+    let mut sure: Vec<Name> = Vec::new();
+    let mut settled: HashSet<Name> = HashSet::new();
+    for (at, passage) in passages.iter().enumerate() {
+        told.read(at, passage);
+        for (_, met) in names_in(&passage.text) {
+            let name = told.known_as(met.name);
+            let count = times.entry(name.clone()).or_default();
+            *count += 1;
+            let ready = *count >= FEWEST_TIMES && !settled.contains(&name) && told.a_person(&name);
+            let count = *count;
+            let more = |one: &&Name| times.get(*one).is_some_and(|&other| other >= count);
+            if ready && !sure.iter().filter(more).any(|one| told.may_be_one(one, &name)) {
+                settled.insert(name.clone());
+                sure.push(name);
+            }
+        }
+    }
+    (told, sure)
+}
+
+fn people(told: &Told, passages: &[Passage], sure: &[Name]) -> Vec<Person> {
+    let sure: HashSet<Name> = sure.iter().map(|name| told.known_as(name.clone())).collect();
     let mut met: Vec<Person> = Vec::new();
     let mut known: HashMap<Name, usize> = HashMap::new();
     for (passage, one) in passages.iter().enumerate() {
@@ -132,11 +164,16 @@ fn people(told: &Told, passages: &[Passage]) -> Vec<Person> {
             }
         }
     }
-    met.retain(|one| one.mentions.len() >= FEWEST_TIMES && told.a_person(&one.name));
+    met.retain(|one| one.mentions.len() >= FEWEST_TIMES && (told.a_person(&one.name) || sure.contains(&one.name)));
     met.sort_by_key(|one| Reverse(one.mentions.len()));
     let mut kept: Vec<Person> = Vec::new();
     for one in met {
-        if !kept.iter().any(|known| told.may_be_one(&known.name, &one.name)) {
+        let certain = |name: &Name| sure.contains(name);
+        let stays = |known: &Person| certain(&known.name) && certain(&one.name) && !told.alike(&known.name, &one.name);
+        if !kept
+            .iter()
+            .any(|known| told.may_be_one(&known.name, &one.name) && !stays(known))
+        {
             kept.push(one);
         }
     }
@@ -144,14 +181,17 @@ fn people(told: &Told, passages: &[Passage]) -> Vec<Person> {
 }
 
 impl Told {
+    fn alike(&self, a: &Name, b: &Name) -> bool {
+        let young = |name: &Name| title(name).is_some_and(|title| YOUNG.contains(&title));
+        young(a) || young(b) || (self.a_woman(a).is_some() && self.a_woman(b).is_some())
+    }
+
     fn a_family(&self, word: &str) -> bool {
-        let grown =
-            |one: &Name| title(one).is_some_and(|title| !YOUNG.contains(&title)) && one.words.as_slice() == [word];
-        self.whole.iter().any(|(_, last)| last == word) || self.said.keys().chain(self.did.keys()).any(grown)
+        self.family.contains(word) || self.grown.contains(word)
     }
 
     pub(super) fn known_as(&self, name: Name) -> Name {
-        let name = self.whose(name.not_owning());
+        let name = self.joined(self.whose(name.not_owning()));
         if let [word] = name.words.as_slice() {
             let plain = Name {
                 shown: word.clone(),
@@ -172,3 +212,6 @@ impl Told {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -8,10 +8,11 @@ use super::numbers::{Numbers, in_paragraphs};
 use super::scope::{Passage, Scope};
 use super::test_me::people::{Name, names_in};
 use super::test_me::voice::spoken;
-use super::text::{any_of, int, is, is_letter, string, trim_end, words};
+use super::text::{any_of, int, string, trim_end};
 use line::{Line, quoted, subject};
 
 pub(super) mod cast;
+mod evidence;
 mod line;
 #[cfg(test)]
 mod tests;
@@ -22,10 +23,6 @@ const FEWEST_LINES: usize = 8;
 const FEWEST_DEEDS: usize = 2;
 const APART: usize = 2;
 const ANSWERS: usize = 2;
-const PRONOUNS: usize = 2;
-const CLEARLY: usize = 4;
-const HERS: &[&str] = &["she", "her", "hers", "herself"];
-const HIS: &[&str] = &["he", "him", "his", "himself"];
 const OPENING: &str = "“‘\"'«—:";
 const PLACES: &[&str] = &["St"];
 const MEN: &[&str] = &["Mr", "Mister", "Sir", "Master", "Lord", "Monsieur"];
@@ -76,6 +73,16 @@ struct Told {
     styled: HashMap<String, HashSet<String>>,
     women: HashMap<Name, usize>,
     men: HashMap<Name, usize>,
+    children: HashSet<String>,
+    pieces: HashSet<String>,
+    initialled: HashMap<String, usize>,
+    times: HashMap<Name, usize>,
+    same: HashSet<(String, Name)>,
+    voices: Vec<Name>,
+    misters: HashMap<String, Name>,
+    grown: HashSet<String>,
+    given: HashSet<String>,
+    family: HashSet<String>,
 }
 
 #[derive(Debug)]
@@ -105,15 +112,19 @@ fn count_pairs(pairs: &mut HashMap<(Name, Name), usize>, names: &HashSet<Name>) 
 impl Told {
     fn new(passages: &[Passage]) -> Self {
         let mut told = Self::default();
-        let mut last: Vec<Name> = Vec::new();
         for (at, passage) in passages.iter().enumerate() {
-            let voices = told.hear(at, passage);
-            if let ([one], [other]) = (last.as_slice(), voices.as_slice()) {
-                count_pairs(&mut told.answered, &HashSet::from([one.clone(), other.clone()]));
-            }
-            last = voices;
+            told.read(at, passage);
         }
         told
+    }
+
+    fn read(&mut self, at: usize, passage: &Passage) {
+        let voices = self.hear(at, passage);
+        if let ([one], [other]) = (self.voices.as_slice(), voices.as_slice()) {
+            count_pairs(&mut self.answered, &HashSet::from([one.clone(), other.clone()]));
+        }
+        self.voices = voices;
+        self.weigh(passage);
     }
 
     fn hear(&mut self, at: usize, passage: &Passage) -> Vec<Name> {
@@ -122,6 +133,7 @@ impl Told {
             if !voices.contains(&one.by) {
                 voices.push(one.by.clone());
             }
+            self.acted(&one.by);
             *self.said.entry(one.by).or_default() += 1;
         }
         let quotes = quoted(&passage.text);
@@ -134,16 +146,26 @@ impl Told {
             if !clear_of(&quotes, (from, to)) {
                 continue;
             }
-            if let Some(found) = subject(text).filter(|_| names.len() == 1) {
-                self.pronoun(found.name, text);
-            }
             if let Some(found) = subject(text).filter(|found| found.human || named_politely(&found.name)) {
+                self.acted(&found.name);
                 *self.did.entry(found.name).or_default() += 1;
             }
             let names = names.into_iter().map(|(_, met)| met.name);
             count_pairs(&mut self.together, &names.collect());
         }
         voices
+    }
+
+    fn acted(&mut self, name: &Name) {
+        let (Some(title), [word]) = (title(name), name.words.as_slice()) else {
+            return;
+        };
+        if title == "Mr" && !self.misters.contains_key(word) {
+            self.misters.insert(word.clone(), name.clone());
+        }
+        if !YOUNG.contains(&title) && !self.grown.contains(word) {
+            self.grown.insert(word.clone());
+        }
     }
 
     fn meet(&mut self, text: &[u16], start: usize, name: &Name) {
@@ -155,35 +177,12 @@ impl Told {
             let styles = self.styled.entry(first.trim_end_matches("’s").to_owned()).or_default();
             styles.insert(title.to_owned());
         }
-        if let [first, .., last] = name.words.as_slice() {
-            self.whole.insert((first.clone(), last.clone()));
+        if let [first, .., last] = name.words.as_slice()
+            && self.whole.insert((first.clone(), last.clone()))
+        {
+            self.given.insert(first.clone());
+            self.family.insert(last.clone());
         }
-    }
-
-    fn pronoun(&mut self, name: Name, text: &[u16]) {
-        let mut plain = words(text).into_iter().filter_map(|word| {
-            let end = word.iter().position(|&unit| !is_letter(unit.into()));
-            word.get(..end.unwrap_or(word.len()))
-        });
-        let first = plain.find_map(|word| {
-            let of = |all: &[&str]| all.iter().any(|one| is(word, one));
-            (of(HERS) || of(HIS)).then(|| of(HERS))
-        });
-        match first {
-            Some(true) => *self.women.entry(name).or_default() += 1,
-            Some(false) => *self.men.entry(name).or_default() += 1,
-            None => {}
-        }
-    }
-
-    fn a_woman(&self, name: &Name) -> Option<bool> {
-        if let Some(title) = title(name).filter(|title| MEN.contains(title) || WOMEN.contains(title)) {
-            return Some(WOMEN.contains(&title));
-        }
-        let count = |of: &HashMap<Name, usize>| of.get(name).copied().unwrap_or_default();
-        let (hers, his) = (count(&self.women), count(&self.men));
-        let clear = |more: usize, less: usize| more >= PRONOUNS && more >= less * CLEARLY;
-        (clear(hers, his) || clear(his, hers)).then_some(hers > his)
     }
 
     fn a_story(&self) -> bool {
@@ -203,25 +202,29 @@ impl Told {
         if name.titled {
             return name;
         }
-        let known = self.said.keys().chain(self.did.keys());
-        let mut men = known.filter(|one| title(one) == Some("Mr") && one.words.as_slice() == [word.as_str()]);
-        match men.next() {
+        match self.misters.get(word) {
             Some(man) if !self.apart(&name, man) => man.clone(),
-            _ => name,
+            Some(_) => name,
+            None => self.ranked(word).filter(|one| !self.apart(&name, one)).unwrap_or(name),
         }
     }
 
     fn a_person(&self, name: &Name) -> bool {
+        if self.a_piece(name) {
+            return false;
+        }
+        if self.proven(name) {
+            return true;
+        }
         match title(name) {
             Some(title) => self.deeds(name) >= if PLACES.contains(&title) { FEWEST_DEEDS } else { 1 },
-            None => {
-                self.deeds(name) >= FEWEST_DEEDS
-                    && name
-                        .words
-                        .iter()
-                        .all(|word| !not_name(word) && self.capital.contains(word))
-            }
+            None => self.deeds(name) >= FEWEST_DEEDS && self.named_within(name),
         }
+    }
+
+    fn named_within(&self, name: &Name) -> bool {
+        let mut words = name.words.iter();
+        words.all(|word| !not_name(word) && self.capital.contains(word))
     }
 
     fn apart(&self, a: &Name, b: &Name) -> bool {
@@ -230,23 +233,18 @@ impl Told {
             || self.answered.get(&pair).is_some_and(|&times| times >= ANSWERS)
     }
 
-    fn only_young(&self, name: &Name) -> bool {
-        let [word] = name.words.as_slice() else {
-            return false;
-        };
-        let styles = self.styled.get(word).filter(|_| !name.titled);
-        styles.is_some_and(|styles| styles.iter().all(|one| YOUNG.contains(&one.as_str())))
-    }
-
     fn may_be_one(&self, a: &Name, b: &Name) -> bool {
         let grown = |name: &Name| title(name).is_some_and(|title| !YOUNG.contains(&title));
-        if (self.only_young(a) && grown(b)) || (self.only_young(b) && grown(a)) {
+        if grown(b) && self.a_child(a) || grown(a) && self.a_child(b) {
             return false;
         }
         if let (Some(one), Some(two)) = (self.a_woman(a), self.a_woman(b))
             && one != two
         {
             return false;
+        }
+        if self.same_person(a, b) || self.same_person(b, a) {
+            return true;
         }
         let shared = a.words.iter().any(|word| b.words.contains(word));
         if let (Some(one), Some(two)) = (title(a), title(b)) {

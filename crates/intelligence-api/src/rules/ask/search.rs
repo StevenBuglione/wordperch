@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::super::pattern::{Case, P, Regex, alt};
-use super::super::scope::{Passage, Scope};
+use super::super::scope::{Passage, Scope, order};
 use super::super::text::{
     any_of, index_of, index_of_any, int, last_index_of_any, lower, remove_suffix, round, squeeze, take, trim, trim_by,
     trim_end, trim_end_by, trimmed, u, unit_is_control, words,
@@ -11,8 +11,8 @@ use wordperch_core::numeric::Approx;
 use wordperch_core::utf16;
 
 pub(crate) fn reading_order(a: &Passage, b: &Passage) -> std::cmp::Ordering {
-    a.chapter
-        .cmp(&b.chapter)
+    order(a.chapter)
+        .cmp(&order(b.chapter))
         .then_with(|| utf16::compare(&a.href, &b.href))
         .then(a.start.cmp(&b.start))
 }

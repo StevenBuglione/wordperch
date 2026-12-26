@@ -249,6 +249,7 @@ async fn image<S: Services>(
 ) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let entry = bounded(parts, "path")?;
+    let width = param(parts, "width").map(|raw| drawn_width(Some(&raw))).transpose()?;
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
     let (state, digest) = (Arc::clone(api), prepared.digest.clone());
@@ -262,6 +263,10 @@ async fn image<S: Services>(
     .await
     .map_err(super::internal)??;
     let (bytes, media) = found.ok_or_else(|| refused("image_not_found"))?;
+    let (bytes, media) = match width {
+        Some(width) => pages::fitted(api, bytes, media, width).await.map_err(unread)?,
+        None => (bytes, media),
+    };
     let mut reply = (StatusCode::OK, Body::from(bytes)).into_response();
     private(reply.headers_mut());
     let media = HeaderValue::from_str(&media).map_err(super::internal)?;
@@ -287,6 +292,13 @@ fn number(raw: Option<&str>) -> Result<i32, Stop> {
         .ok_or_else(|| refused("invalid_page_request"))
 }
 
+fn drawn_width(raw: Option<&str>) -> Result<u32, Stop> {
+    u32::try_from(number(raw)?)
+        .ok()
+        .filter(|w| pdf::PAGE_WIDTHS.contains(w))
+        .ok_or_else(|| refused("invalid_page_request"))
+}
+
 async fn page_image<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
@@ -296,11 +308,7 @@ async fn page_image<S: Services>(
 ) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let page = number(Some(page))?;
-    let width = number(param(parts, "width").as_deref())?;
-    let width = u32::try_from(width)
-        .ok()
-        .filter(|w| pdf::PAGE_WIDTHS.contains(w))
-        .ok_or_else(|| refused("invalid_page_request"))?;
+    let width = drawn_width(param(parts, "width").as_deref())?;
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
     let layout = pages::layout(api, &prepared.digest).await.map_err(unread)?;

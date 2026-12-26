@@ -7,6 +7,7 @@ mod groups;
 mod letters;
 pub(in crate::api) mod linked;
 mod older;
+mod printed;
 mod stocked;
 mod whole_covers;
 

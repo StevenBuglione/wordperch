@@ -108,6 +108,7 @@ pub trait States<D: Db> {
         live: LivePlace<'_>,
     ) -> Result<(), D::Error>;
     fn reading_states(db: &D::Conn, principal: &str) -> Result<HashMap<String, BookState>, D::Error>;
+    fn reading_state(db: &D::Conn, principal: &str, book: &str) -> Result<Option<BookState>, D::Error>;
     fn opened(db: &D::Conn, principal: &str) -> Result<Vec<(String, i64)>, D::Error>;
     fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String>;
     fn reading_states_ordered(db: &D::Conn, principal: &str) -> Result<OrderedStates, D::Error>;
