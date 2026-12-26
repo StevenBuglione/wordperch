@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
-import '../../ui/named_line.dart';
 
 class QuietCapsule extends StatelessWidget {
   const QuietCapsule(this.label, {this.tap, this.name, super.key});
@@ -67,30 +66,4 @@ class QuietCapsule extends StatelessWidget {
       feel: true,
     );
   }
-}
-
-class FittingCapsule extends StatelessWidget {
-  const FittingCapsule(this.full, this.short, {this.tap, super.key});
-  final String full, short;
-  final VoidCallback? tap;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.5,
-      child: Builder(
-        builder: (context) {
-          final cut = nameWithin(
-            context,
-            full,
-            13,
-            room: box.maxWidth - 24,
-            height: 1.2,
-            lines: 1,
-          );
-          return QuietCapsule(cut == full ? full : short, tap: tap);
-        },
-      ),
-    ),
-  );
 }

@@ -21,6 +21,10 @@ const _long =
     'be a stranger to one of your parents. Your mother will never see you '
     'again if you do not marry Mr. Collins, and I will never see you again if '
     'you do.”';
+const _shortened =
+    'Mrs. Bennet and her daughters apologized most civilly for Lydia’s '
+    'interruption, and promised that it should not occur again, if he would '
+    'resume his book; but Mr. Collins, after assuring them that he…';
 const _three = [
   ('Mr. Wickham, Elizabeth and Lydia', _first, 0),
   ('Jane', _second, 400),
@@ -132,6 +136,26 @@ void main() {
       expect(quote.top, greaterThan(area.top));
       expect(quote.height, lessThan(area.height * .72));
     }),
+  );
+
+  testWidgets(
+    'A shortened passage doesn’t end on a line with one word',
+    (tester) => _open(
+      tester,
+      moments: [('Mrs. Bennet and Mr. Collins', _shortened, 0)],
+      (tour, read) async {
+        await tour.loadPictures();
+        await tour.settle(10);
+        if (_pictures.isNotEmpty) {
+          await tour.photograph('$_pictures/tv-cut.png');
+        }
+        expect(
+          find.textContaining('after assuring them that…'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('he…'), findsNothing);
+      },
+    ),
   );
 
   testWidgets(

@@ -34,6 +34,9 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).counted;
 
+int? chapterCounted(ReadingSession r) =>
+    r.printed == null ? r.chapter(r.href) : chapterNumber(r);
+
 int? chapterHeard(ReadingSession r, (int section, int offset) place) {
   final (:number, :name, counted: _) = _chapter(r, place);
   return chapterHeading(name)?.number ?? number;

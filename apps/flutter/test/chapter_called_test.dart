@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/chapter_name.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
@@ -80,6 +81,20 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('2'), findsNothing);
+        Color bar(String label) {
+          final box = tester.widget<Container>(
+            find.descendant(
+              of: find.byWidgetPredicate(
+                (one) => one is Semantics && one.properties.label == label,
+              ),
+              matching: find.byType(Container),
+            ),
+          );
+          return (box.decoration! as BoxDecoration).color!;
+        }
+
+        expect(bar('The Crossing, One mention'), gold);
+        expect(bar('The House on the Far Bank, 2 mentions'), isNot(gold));
       },
       replies: {
         'books/test/xray/person': {
@@ -103,7 +118,7 @@ void main() {
     );
   });
 
-  testWidgets('A place read further elsewhere is named, not counted', (
+  testWidgets('A place read further elsewhere isn’t called by a bare name', (
     tester,
   ) async {
     Json? further;
@@ -125,7 +140,8 @@ void main() {
         await r.stopped.lookElsewhere();
         await tour.settle(20);
         await picture(tour, 'further-short');
-        expect(find.text('Go to Jory, from another device'), findsOneWidget);
+        expect(find.text('Go to your place on another device'), findsOneWidget);
+        expect(find.textContaining('Jory, from'), findsNothing);
       },
       replies: {
         '*': (http.BaseRequest asked) => switch (further) {

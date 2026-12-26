@@ -380,6 +380,7 @@ class _Counts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final peak = counts.fold(1, (a, b) => a > b ? a : b);
+    final tone = Tones.of(context), here = chapterCounted(reader);
     return SizedBox(
       height: 48,
       child: ListView.builder(
@@ -400,7 +401,11 @@ class _Counts extends StatelessWidget {
                       height: 2 + 24 * counts[i] / peak,
                       width: 20,
                       decoration: BoxDecoration(
-                        color: counts[i] > 0 ? gold : glass,
+                        color: i + 1 == here
+                            ? gold
+                            : tone.ink.withValues(
+                                alpha: counts[i] > 0 ? .5 : .14,
+                              ),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),

@@ -8,6 +8,7 @@ import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../domain/test_me.dart';
 import '../kit.dart';
+import '../ui/cut_words.dart';
 import 'asking_page.dart';
 import 'components.dart';
 import 'front/couch/look.dart';
@@ -171,17 +172,16 @@ class _Debrief extends State<Debrief> {
             bold: true,
           ),
           gap(short ? 6 : 12),
-          text(
+          CutWords(
             (item['shown'] ?? item['quote']) as String,
-            tv
-                ? 28
-                : displayOf(context).mobile
-                ? 22
-                : 18,
+            typeOn(
+              context,
+              tv ? 28 : 18,
+              book: true,
+              height: 1.45,
+              phone: PhoneText.lead,
+            ),
             lines: 6,
-            book: true,
-            height: 1.45,
-            phone: PhoneText.lead,
           ),
           gap(short ? 8 : 16),
           Wrap(

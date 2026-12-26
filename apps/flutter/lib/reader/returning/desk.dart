@@ -134,16 +134,10 @@ class ReturnDesk extends ChangeNotifier {
         tap: go,
       );
     }
-    final name = chapterTitleOf(r, place);
-    final short = device == null
-        ? words.catchUpElsewhere
-        : words.catchUpElsewhereNamed(device);
-    if (name.isEmpty) return QuietCapsule(short, tap: go);
-    return FittingCapsule(
+    return QuietCapsule(
       device == null
-          ? words.catchUpPlace(name)
-          : words.catchUpPlaceNamed(name, device),
-      short,
+          ? words.catchUpElsewhere
+          : words.catchUpElsewhereNamed(device),
       tap: go,
     );
   }
