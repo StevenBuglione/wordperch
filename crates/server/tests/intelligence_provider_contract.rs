@@ -11,6 +11,7 @@ mod contract {
     pub(crate) mod codex;
     pub(crate) mod common;
     pub(crate) mod opencode;
+    mod whole_server;
 }
 
 mod qualification {
