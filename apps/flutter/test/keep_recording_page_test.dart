@@ -115,7 +115,7 @@ void main() {
       tour,
       phone,
     ) async {
-      expect(find.textContaining("A browser can’t keep recordings"), findsOne);
+      expect(find.textContaining('A browser can’t keep recordings'), findsOne);
       expect(tour.tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
     }),
   );
@@ -173,7 +173,7 @@ void main() {
       );
       await tour.settle();
       expect(
-        find.text("You can still read and hear what’s saved on this device."),
+        find.text('You can still read and hear what’s saved on this device.'),
         findsOne,
       );
       phone.server.away = true;
