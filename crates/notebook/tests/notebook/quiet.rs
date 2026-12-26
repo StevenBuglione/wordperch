@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use wordperch_notebook::Notebook;
-use wordperch_notebook_api::{Asks, ComesBack, Notebook as _, Offered, Packet, QUESTION_GONE, Tidied};
+use wordperch_notebook_api::{Asks, ComesBack, Notebook as _, Offered, Packet, QUESTION_GONE, Tidied, Wonder};
 
 use crate::bench::{Bench, Shelf, code};
 use crate::tidying::{note, packet, scrap, tidy, with};
@@ -137,6 +137,41 @@ fn only_a_finished_chapter_with_enough_read_is_asked_about() {
     );
     let asking = Notebook::asking(&packet(&short).unwrap());
     assert!(asking.schema["properties"]["chapter_question"].is_null());
+}
+
+#[test]
+fn without_a_question_the_request_is_the_notes_own_and_nothing_else() {
+    let (bench, _) = answered();
+    let packet = reads(&bench, "n2", 5);
+    assert!(packet.wonder.chapter.is_some() && !packet.wonder.unsettled.is_empty());
+    let with = Notebook::asking(&packet);
+    let without = Notebook::asking(&Packet {
+        wonder: Wonder::default(),
+        ..packet
+    });
+    let kept = |text: &str, parts: [&str; 2]| {
+        let paragraphs = text
+            .split("\n\n")
+            .filter(|text| !parts.iter().any(|part| text.contains(part)));
+        paragraphs.collect::<Vec<_>>().join("\n\n")
+    };
+    assert_eq!(
+        kept(&with.instructions, ["- chapter_question:", "- settled:"]),
+        without.instructions
+    );
+    assert!(with.prompt.contains("What they thought about earlier chapters"));
+    assert!(!without.prompt.contains("What they thought"));
+    assert!(with.prompt.starts_with(&without.prompt));
+    let mut schema = with.schema;
+    for name in with.extras {
+        schema["properties"].as_object_mut().unwrap().remove(*name).unwrap();
+        schema["required"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|required| required != name);
+    }
+    assert_eq!(schema, without.schema);
+    assert_eq!(without.extras, [""; 0]);
 }
 
 #[test]
