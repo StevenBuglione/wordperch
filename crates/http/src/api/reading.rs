@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::display::Display as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
@@ -270,12 +271,16 @@ async fn save_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition:
         return Err(Stop::Fail(Error::Failure("checkpoint_reader_changed")));
     }
     checked_edition(api, &reader, &edition, false).await?;
-    let request = CheckpointRequest {
-        href: body.href,
-        offset: body.offset,
-        device: body.device,
-    };
+    let session = reader.grant.digest;
     let saved = in_edition(api, &reader, move |db, user, _| {
+        let request = CheckpointRequest {
+            href: body.href,
+            offset: body.offset,
+            device: match body.device {
+                Some(name) => Some(name),
+                None => S::AccountsDevices::name_of(db, &session)?,
+            },
+        };
         S::ReadingPosition::save(db, user, &edition, &operation, expected, &request)
     })
     .await?;

@@ -39,6 +39,11 @@ impl wordperch_accounts_api::devices::Devices<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn name_of(db: &Connection, session: &[u8; 32]) -> Result<Option<String>> {
+        super::name_of(db, session)
+    }
+
+    #[inline]
     fn session_of(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Option<[u8; 32]>> {
         super::session_of(db, principal, id, now)
     }
