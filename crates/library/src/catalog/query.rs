@@ -25,7 +25,7 @@ use credits::{Credits, Rows, credits};
 pub use genres::{genre_spellings, view_genres};
 pub use groups::{view_briefs, view_groups, view_ids, view_writers};
 use lettered::{Lettered, lettered};
-pub use lookup::{book, book_by_copy, series_of, writers_of};
+pub use lookup::{book, book_by_copy, book_of, series_of, view_book, writers_of};
 use order::{COPY, Direction, Part, Sql, key_read, order_of};
 use placements::Placements;
 pub(crate) use placements::placements;

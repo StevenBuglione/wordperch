@@ -108,9 +108,9 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     loan: &Loan,
 ) -> Result<(Own<S::KavitaClient>, Order, Reader), Stop> {
     let view = combined(api, reader).await?.view();
-    let (b, c) = (loan.book.clone(), reader.connection.clone());
+    let (b, l) = (loan.book.clone(), loan.lender.clone());
     let allowed = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &l, &b)?)))
         .await?;
     if !allowed {
         return Err(refused("book_not_found"));

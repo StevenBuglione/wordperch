@@ -3,7 +3,10 @@ use std::collections::BTreeSet;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_library_api::catalog::query::{Listed, Scope, resolve, scoped, section};
+use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::CachedReads as _;
+
+use crate::fitting::NATIVE;
 
 use super::super::sync::sql_list;
 use super::{Book, JOINED, Shown, View, lookup};
@@ -151,31 +154,41 @@ pub fn view_shown(this: &View, db: &Connection) -> rusqlite::Result<Shown> {
     Ok(shown)
 }
 
-pub fn view_borrows(this: &View, db: &Connection, connection: &str, book: &str) -> rusqlite::Result<bool> {
+pub fn view_borrows(this: &View, db: &Connection, lender: &str, book: &str) -> rusqlite::Result<bool> {
     let Some(limit) = this.sources.iter().find_map(|source| source.age) else {
         return Ok(true);
     };
-    let Some(book) = lookup::book(db, connection, book)? else {
-        return Ok(false);
-    };
+    let copies = lookup::copies_open_to(db, lender, book)?;
+    for (connection, copy) in &copies {
+        if !copy_borrows(this, db, limit, (connection, copy))? {
+            return Ok(false);
+        }
+    }
+    Ok(!copies.is_empty())
+}
+
+fn copy_borrows(
+    this: &View,
+    db: &Connection,
+    limit: AgeLimit,
+    (connection, book): (&str, &Book),
+) -> rusqlite::Result<bool> {
     if !limit.allows(book.age_rating) {
         return Ok(false);
     }
-    if connection == "native-folders" {
+    if connection == NATIVE {
         return Ok(true);
     }
-    if scope_of(this, &book).is_some() {
-        return view_allows(this, db, &book);
+    if scope_of(this, book).is_some() {
+        return view_allows(this, db, book);
     }
-    let highest: Option<i64> = resolve(connection, &book.upstream_series)
-        .map(|(source, series)| {
-            db.query_row_cached(
-                "SELECT max(age_rating) FROM catalog_book WHERE connection_id=? AND upstream_series=?",
-                params![source, series],
-                |r| r.get(0),
-            )
-        })
-        .transpose()?
-        .flatten();
+    let Some((_, series)) = resolve(connection, &book.upstream_series) else {
+        return Ok(false);
+    };
+    let highest: Option<i64> = db.query_row_cached(
+        "SELECT max(age_rating) FROM catalog_book WHERE connection_id=? AND upstream_series=?",
+        params![connection, series],
+        |r| r.get(0),
+    )?;
     Ok(highest.is_some_and(|rating| limit.allows(rating)))
 }
