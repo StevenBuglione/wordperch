@@ -7,7 +7,7 @@ use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::{LibraryProgress, LivePlace, Located};
 use wordperch_store::CachedReads as _;
 
-use crate::catalog::query::opened_by;
+use crate::catalog::query::limited;
 
 use super::{position_in, section_words};
 
@@ -69,15 +69,15 @@ pub(super) fn all_kept(
     within: Option<&View>,
 ) -> rusqlite::Result<Vec<(String, Kept)>> {
     let rows: Vec<(String, Kept)> = db
-        .prepare_cached(&format!(
-            "SELECT COALESCE(a.work_id,b.book_id), p.connection_id, COALESCE(m.name,?2), p.pages_read, b.pages, p.last_read_at, p.anchor
+        .prepare_cached(&limited(
+"SELECT COALESCE(a.work_id,b.book_id), p.connection_id, COALESCE(m.name,?2), p.pages_read, b.pages, p.last_read_at, p.anchor
              FROM catalog_progress p
              JOIN catalog_book b ON b.connection_id=p.connection_id AND b.upstream_series=p.upstream_series AND b.upstream_chapter=p.upstream_chapter
              LEFT JOIN work_alias a ON a.alias=b.book_id
              LEFT JOIN library_member m ON m.connection_id=p.connection_id
-             WHERE p.principal_id=?1 AND p.pages_read > 0 AND {}",
-            opened_by(within)
-        ))?
+             WHERE p.principal_id=?1 AND p.pages_read > 0",
+within,
+))?
         .query_map(params![principal, FIRST_LIBRARY], Kept::read)?
         .collect::<rusqlite::Result<_>>()?;
     let mut newest: Vec<(String, Kept)> = Vec::new();
@@ -102,29 +102,29 @@ pub(super) fn kept_of(
     within: Option<&View>,
 ) -> rusqlite::Result<Option<Kept>> {
     let copies: Vec<Kept> = db
-        .prepare_cached(&format!(
-            "SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
+        .prepare_cached(&limited(
+"SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
              FROM catalog_book b
              CROSS JOIN catalog_progress p ON p.principal_id=?1 AND p.connection_id=b.connection_id AND p.upstream_series=b.upstream_series AND p.upstream_chapter=b.upstream_chapter
              LEFT JOIN library_member m ON m.connection_id=p.connection_id
-             WHERE b.book_id IN (SELECT ?2 UNION SELECT alias FROM work_alias WHERE work_id=?2) AND p.pages_read > 0 AND {}",
-            opened_by(within)
-        ))?
+             WHERE b.book_id IN (SELECT ?2 UNION SELECT alias FROM work_alias WHERE work_id=?2) AND p.pages_read > 0",
+within,
+))?
         .query_map(params![principal, book, FIRST_LIBRARY], |r| Kept::read(r).map(|(_, kept)| kept))?
         .collect::<rusqlite::Result<_>>()?;
     Ok(copies.into_iter().max_by_key(Kept::at))
 }
 
 fn kept_for(db: &Connection, principal: &str, book: &str, within: Option<&View>) -> rusqlite::Result<Vec<Kept>> {
-    db.prepare_cached(&format!(
-        "SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
+    db.prepare_cached(&limited(
+"SELECT b.book_id, p.connection_id, COALESCE(m.name,?3), p.pages_read, b.pages, p.last_read_at, p.anchor
          FROM catalog_book b
          CROSS JOIN catalog_progress p ON p.principal_id=?1 AND p.connection_id=b.connection_id AND p.upstream_series=b.upstream_series AND p.upstream_chapter=b.upstream_chapter
          LEFT JOIN library_member m ON m.connection_id=p.connection_id
          WHERE b.book_id IN (SELECT ?2 UNION SELECT alias FROM work_alias WHERE work_id=?2 UNION SELECT work_id FROM work_alias WHERE alias=?2)
-           AND p.pages_read > 0 AND {}",
-        opened_by(within)
-    ))?
+           AND p.pages_read > 0",
+within,
+))?
     .query_map(params![principal, book, FIRST_LIBRARY], |r| Kept::read(r).map(|(_, kept)| kept))?
     .collect()
 }

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -16,15 +17,20 @@ pub fn view_visible(this: &View) -> String {
 }
 
 pub(crate) fn opened_by(within: Option<&View>) -> String {
-    within.map_or_else(
-        || "1".to_owned(),
-        |view| {
-            format!(
-                "EXISTS (SELECT 1 FROM catalog_series s WHERE s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series AND {})",
-                view_visible(view)
-            )
-        },
+    let Some(view) = within else {
+        return String::new();
+    };
+    format!(
+        " AND EXISTS (SELECT 1 FROM catalog_series s WHERE s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series AND {})",
+        view_visible(view)
     )
+}
+
+pub(crate) fn limited(all: &'static str, within: Option<&View>) -> Cow<'static, str> {
+    if within.is_none() {
+        return Cow::Borrowed(all);
+    }
+    Cow::Owned(format!("{all}{}", opened_by(within)))
 }
 
 fn scope_visible(this: &Scope) -> String {
