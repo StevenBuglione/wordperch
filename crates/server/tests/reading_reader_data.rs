@@ -123,6 +123,17 @@ fn note_rules(db: &Connection) -> rusqlite::Result<()> {
             [who],
         )?;
         db.execute(
+            "INSERT INTO notebook_question(id, principal_id, book_id, chapter, text, choices, source, place, created_at)
+             VALUES(?1||'-asked', ?1, 'lantern', 1, 'Is it lit?', '[]', '{}', '{}', 1),
+                   (?1||'-elsewhere', ?1, 'harbour', 1, 'Is it deep?', '[]', '{}', '{}', 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO notebook_question_settled(question_id, text, source, place, created_at)
+             VALUES(?1||'-asked', 'It is.', '{}', '{}', 2)",
+            [who],
+        )?;
+        db.execute(
             "INSERT INTO notebook_trial(principal_id, id, page_id, revision, book_id, rule_id, place, created_at)
              VALUES(?1, ?1, 'page-'||?1||'-lantern', 1, 'lantern', ?1||'-lantern', '{}', 1)",
             [who],
@@ -246,6 +257,10 @@ fn forgetting_a_book_keeps_the_rest() {
             assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='ann'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='bob'"), 2);
             assert_eq!(count(db, "SELECT count(*) FROM notebook_trial"), 1);
+            let asked = "SELECT group_concat(id, ' ') FROM (SELECT id FROM notebook_question ORDER BY id)";
+            let asked: String = db.query_row(asked, [], |r| r.get(0))?;
+            assert_eq!(asked, "ann-elsewhere bob-asked bob-elsewhere");
+            assert_eq!(count(db, "SELECT count(*) FROM notebook_question_settled"), 1);
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
@@ -299,6 +314,7 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "notebook_page",
                 "notebook_change",
                 "notebook_way",
+                "notebook_question",
                 "notebook_rule",
                 "notebook_trial",
             ] {

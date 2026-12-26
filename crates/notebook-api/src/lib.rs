@@ -4,6 +4,7 @@ mod change;
 #[cfg(feature = "contract")]
 pub mod contract;
 mod ports;
+mod quiet;
 mod tidy;
 mod way;
 mod whole;
@@ -11,6 +12,9 @@ mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
 pub use ports::{Asked, NotedBook, Ports, Spot};
+pub use quiet::{
+    Asks, Choice, ComesBack, Offered, Passed, QUESTION_GONE, Settled, Unsettled, Wonder, Wondered, Wonders,
+};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
@@ -83,6 +87,26 @@ pub trait Notebook<D: Db> {
         tidying: &Tidying,
         now: i64,
     ) -> Result<Tidied, D::Failure>;
+
+    fn chapter_question<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Option<Offered>, D::Failure>;
+    fn answer_chapter_question<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        question: &str,
+        choice: Option<u8>,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn chapter_question_shown<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        question: &str,
+        operation: &str,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn chapter_questions_passed_over(db: &D::Conn, reader: &str) -> Result<bool, D::Failure>;
+    fn start_counting_chapter_questions_again(db: &D::Conn, reader: &str) -> Result<(), D::Failure>;
 
     fn whole<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str, finished: i64) -> Result<Option<Whole>, D::Failure>;
     fn asking_whole(whole: &Whole) -> Asking;

@@ -265,6 +265,8 @@
     {"type":"table","name":"notebook_page_search_data","tbl_name":"notebook_page_search_data","sql":"CREATE TABLE 'notebook_page_search_data'(id INTEGER PRIMARY KEY, block BLOB)"},
     {"type":"table","name":"notebook_page_search_docsize","tbl_name":"notebook_page_search_docsize","sql":"CREATE TABLE 'notebook_page_search_docsize'(id INTEGER PRIMARY KEY, sz BLOB)"},
     {"type":"table","name":"notebook_page_search_idx","tbl_name":"notebook_page_search_idx","sql":"CREATE TABLE 'notebook_page_search_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID"},
+    {"type":"table","name":"notebook_question","tbl_name":"notebook_question","sql":"CREATE TABLE notebook_question (\n    id TEXT PRIMARY KEY,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    book_id TEXT NOT NULL,\n    chapter INTEGER NOT NULL,\n    text TEXT NOT NULL,\n    choices TEXT NOT NULL,\n    source TEXT NOT NULL,\n    place TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    shown_at INTEGER,\n    shown_by TEXT,\n    passed_by INTEGER NOT NULL DEFAULT 0 CHECK (passed_by IN (0, 1)),\n    answer INTEGER CHECK (answer IN (0, 1)),\n    answered_at INTEGER,\n    CHECK ((answer IS NULL) = (answered_at IS NULL)),\n    UNIQUE (principal_id, book_id, chapter)\n) STRICT"},
+    {"type":"table","name":"notebook_question_settled","tbl_name":"notebook_question_settled","sql":"CREATE TABLE notebook_question_settled (\n    question_id TEXT PRIMARY KEY REFERENCES notebook_question(id) ON DELETE CASCADE,\n    text TEXT NOT NULL,\n    source TEXT NOT NULL,\n    place TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    shown_at INTEGER,\n    shown_by TEXT\n) STRICT"},
     {"type":"table","name":"notebook_rule","tbl_name":"notebook_rule","sql":"CREATE TABLE notebook_rule (\n    id TEXT PRIMARY KEY,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    book_id TEXT,\n    words TEXT NOT NULL,\n    author TEXT NOT NULL CHECK (author IN ('reader','agent')),\n    sort INTEGER NOT NULL,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"notebook_rule_clash","tbl_name":"notebook_rule_clash","sql":"CREATE TABLE notebook_rule_clash (\n    older_id TEXT NOT NULL REFERENCES notebook_rule(id) ON DELETE CASCADE,\n    newer_id TEXT NOT NULL REFERENCES notebook_rule(id) ON DELETE CASCADE,\n    PRIMARY KEY (older_id, newer_id)\n) WITHOUT ROWID"},
     {"type":"table","name":"notebook_source","tbl_name":"notebook_source","sql":"CREATE TABLE notebook_source (\n    page_id TEXT NOT NULL,\n    block_id TEXT NOT NULL,\n    position INTEGER NOT NULL,\n    kind TEXT NOT NULL CHECK (kind IN ('note','message','passage')),\n    source_id TEXT,\n    chapter INTEGER,\n    PRIMARY KEY (page_id, block_id, position),\n    FOREIGN KEY (page_id, block_id) REFERENCES notebook_block(page_id, id) ON DELETE CASCADE\n) WITHOUT ROWID"},
@@ -535,6 +537,7 @@
     {"version":"136","sha256":"b0e0eb6771a3eb601bd29575814bdf9de08222816c9a82fe6fc7cc2079283fc2"},
     {"version":"137","sha256":"ef8441131ffd7e49164e834cb8d6207d6ea9adf86e97a7b397e62bd167918f27"},
     {"version":"138","sha256":"724c19dd0e7b2fbbcf4f3f8a488945dba6e604337f138d5cde957aebd634acff"},
-    {"version":"139","sha256":"a3227d354a939869c573e4b79b7a1a17a7ec1117155276ad3c65b374ee0d8dcc"}
+    {"version":"139","sha256":"a3227d354a939869c573e4b79b7a1a17a7ec1117155276ad3c65b374ee0d8dcc"},
+    {"version":"140","sha256":"84ce082019501329f39d557451a765a633e83a826fe05b44eefedb5538e74eb0"}
   ]
 }

@@ -2,15 +2,14 @@ use serde::{Deserialize, Serialize};
 
 pub const QUESTION_GONE: &str = "chapter_question_not_found";
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Choice {
     pub text: String,
     pub thought: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passed {
-    pub chapter: i64,
     pub href: String,
     pub start: i64,
     pub end: i64,
@@ -56,7 +55,7 @@ pub struct Asks {
     pub id: String,
     pub chapter: i64,
     pub text: String,
-    pub choices: Vec<String>,
+    pub choices: [String; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +64,7 @@ pub struct ComesBack {
     pub chapter: i64,
     pub thought: String,
     pub text: String,
+    pub said_in: i64,
     pub source: Passed,
     pub quote: String,
 }

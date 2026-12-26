@@ -21,6 +21,8 @@ mod markdown;
 mod measuring;
 #[path = "notebook/places.rs"]
 mod places;
+#[path = "notebook/quiet.rs"]
+mod quiet;
 #[path = "notebook/random.rs"]
 mod random;
 #[path = "notebook/reading.rs"]

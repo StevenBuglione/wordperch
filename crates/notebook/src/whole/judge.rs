@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Value, json};
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KeptNote, Place, Tidying, Whole};
+use wordperch_notebook_api::{Edits, KeptNote, Place, Tidying, Whole, Wonders};
 
 use super::answer::{self, Answer, Changed, Meets, Moment, Said, Thing, Tie, Wondered};
 use super::{BOOK, PAGES, PART};
@@ -395,6 +395,7 @@ impl<'a> Judge<'a> {
             asked: false,
             clashes: Vec::new(),
             dropped: Vec::new(),
+            wonders: Wonders::default(),
         })
     }
 }

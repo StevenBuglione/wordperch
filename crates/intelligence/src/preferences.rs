@@ -41,10 +41,23 @@ pub fn favor_chat_models(db: &Connection, reader: &str, favorites: &[ModelChoice
         chat_favorites: favorites.to_vec(),
         ..current.settings
     };
+    put(db, reader, &settings, current.revision)
+}
+
+pub fn stop_asking_about_chapters(db: &Connection, reader: &str) -> Result<()> {
+    let current = read(db, reader)?;
+    let settings = Preferences {
+        ask_about_chapters: Some(false),
+        ..current.settings
+    };
+    put(db, reader, &settings, current.revision)
+}
+
+fn put(db: &Connection, reader: &str, settings: &Preferences, revision: i64) -> Result<()> {
     let changed = db.execute(
         "INSERT INTO ai_preference VALUES(?,1,?)
             ON CONFLICT(principal_id) DO UPDATE SET revision=revision+1,settings=excluded.settings WHERE revision=?",
-        rusqlite::params![reader, settings.encode(), current.revision],
+        rusqlite::params![reader, settings.encode(), revision],
     )?;
     if changed == 1 {
         Ok(())
