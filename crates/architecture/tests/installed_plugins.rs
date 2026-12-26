@@ -7,7 +7,15 @@ use wordperch_architecture::{Workspace, tracked_rust_files};
 const RULE: &str = "Every plugin is installed from the Plugins page. See docs/v2.0/platform/plugin-kit.md#every-plugin-is-on-the-plugins-page";
 const RUNS_PACKAGES: &str = "crates/plugins/src/host/package.rs";
 const TOOLING: [&str; 3] = ["crates/architecture/", "crates/conformance/", "crates/testkit/"];
-const NOT_PLUGINS: [&str; 6] = ["contract-fixtures", "fixtures", "samples", "sdk", "shelf", "wit"];
+const NOT_PLUGINS: [&str; 7] = [
+    "contract-fixtures",
+    "draft",
+    "fixtures",
+    "samples",
+    "sdk",
+    "shelf",
+    "wit",
+];
 const OPENS: [&str; 7] = [
     "Component::new(",
     "Component::from_file(",
@@ -56,6 +64,7 @@ fn embedded(path: &str, source: &str, component: &impl Fn(&Path) -> bool) -> Vec
 fn from_the_repository(path: &str, source: &str) -> Vec<String> {
     let kept = [
         "wit",
+        "draft",
         "sdk/",
         "fixtures/SHA256SUMS",
         "shelf/blocked.json",
@@ -138,6 +147,7 @@ fn a_package_built_into_the_server_is_found() {
         r#"static PLUGINS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/kept");"#,
         r#"let bytes = std::fs::read("../../plugins/shelf/wordperch-kavita.wasm");"#,
         r#"let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/shelf");"#,
+        r#"let bytes = std::fs::read("../../plugins/draft/wordperch-video-files.wasm");"#,
         "let component = Component::new(&engine, bytes)?;",
         "let component = Component::from_file(&engine, path)?;",
     ] {
@@ -146,6 +156,7 @@ fn a_package_built_into_the_server_is_found() {
     for allowed in [
         r#"const BUILDS: &str = include_str!("../../../../plugins/fixtures/SHA256SUMS");"#,
         r#"path: "../../plugins/wit","#,
+        r#"path: "../../plugins/draft","#,
         r#"#[path = "../../../../plugins/sdk/rust/src/manifest/music.rs"]"#,
         r#"self.directory.join(format!("{id}.wasm"))"#,
     ] {
@@ -279,6 +290,17 @@ fn every_plugin_in_the_repository_is_on_the_shelf() {
     assert!(shelved(&root.join("plugins")).len() > 5, "the shelf can't be read");
     let found = off_the_shelf(&root.join("plugins"));
     assert!(found.is_empty(), "{RULE}\n{found:#?}");
+}
+
+#[test]
+fn the_draft_folder_holds_interfaces_and_digests_only() {
+    let root = Workspace::load().expect("cargo metadata").root;
+    let mut held: Vec<String> = std::fs::read_dir(root.join("plugins/draft"))
+        .expect("the drafts")
+        .map(|entry| entry.expect("a file").file_name().to_string_lossy().into_owned())
+        .collect();
+    held.sort();
+    assert_eq!(held, ["allowed.sha256", "video.wit"], "{RULE}");
 }
 
 #[test]

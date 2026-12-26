@@ -39,6 +39,7 @@ mod plugins;
 mod providers;
 mod reader;
 mod release;
+mod screen;
 mod search;
 mod series;
 mod setup;
@@ -127,6 +128,7 @@ const PATHS: &[&[PathItem]] = &[
     showcase::PATHS,
     speech::PATHS,
     music::PATHS,
+    screen::PATHS,
     voice::PATHS,
     release::PATHS,
     jobs::PATHS,

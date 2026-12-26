@@ -103,6 +103,37 @@ contract::reading_assistant::fn an_unknown_assistant_is_refused < P : Plugin + D
 contract::reading_assistant::fn questions_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn summaries_quote_the_passage < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::reading_assistant::fn the_passage_is_never_kept < P : Plugin + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn a_file_that_is_gone_is_told < P : Plugin + Video + VideoFile + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn a_restart_changes_no_id < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn an_unknown_item_is_left_out < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn every_file_can_be_opened < P : Plugin + Video + VideoFile + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn every_item_can_be_shown < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+contract::video::fn the_manifest_declares_it < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
+draft::video::const FILE: & str
+draft::video::const LONGEST_ID: usize
+draft::video::const LONGEST_TITLE: usize
+draft::video::const MOST_ITEMS: usize
+draft::video::const MOST_LISTED: usize
+draft::video::file::const fn exported < T : exports :: Guest > ()
+draft::video::file::impl < T : Exports >T : exports :: Guest
+draft::video::file::impl < T : Exports >T::fn file (item : String , version : String) -> Result < FilePlace , VideoFailure >
+draft::video::file::trait VideoFile
+draft::video::file::trait VideoFile::fn file (& self , item : & str , version : & str) -> Result < FilePlace , VideoFailure >
+draft::video::impl VideoFailure : From < FolderFailure >
+draft::video::impl VideoFailure::fn from (failure : FolderFailure) -> Self
+draft::video::listing::const fn exported < T : exports :: Guest > ()
+draft::video::listing::impl < T : Exports >T : exports :: Guest
+draft::video::listing::impl < T : Exports >T::fn catalogue (after : Option < String >) -> Result < Listing , VideoFailure >
+draft::video::listing::impl < T : Exports >T::fn items (ids : Vec < String >) -> Result < Vec < Item > , VideoFailure >
+draft::video::listing::impl < T : Exports >T::fn sections () -> Result < Vec < Section > , VideoFailure >
+draft::video::listing::pub use exports :: { Listed , Listing } ;
+draft::video::listing::trait Video
+draft::video::listing::trait Video::fn catalogue (& self , after : Option < & str >) -> Result < Listing , VideoFailure >
+draft::video::listing::trait Video::fn items (& self , ids : & [String]) -> Result < Vec < Item > , VideoFailure >
+draft::video::listing::trait Video::fn sections (& self) -> Result < Vec < Section > , VideoFailure >
+draft::video::pub use file :: VideoFile ;
+draft::video::pub use listing :: bindings :: wordperch :: draft :: video_types :: { ClipKind , FilePlace , Identifier , Item , Kind , Section , Version , VideoFailure , } ;
+draft::video::pub use listing :: { Listed , Listing , Video } ;
 facts::const LONGEST_NOTE: usize
 facts::const MOST_CANDIDATES: usize
 facts::const MOST_STEPS: usize
@@ -153,15 +184,16 @@ macro export
 macro facts_contract
 macro reading_aloud_contract
 macro reading_assistant_contract
+macro video_contract
 manifest::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum SettingType { # [default] Text , Secret , Boolean , }
 manifest::# [derive (Clone , Debug , Default , PartialEq , Eq)] pub struct Report { pub problems : Vec < String > , pub advice : Vec < String > , }
 manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct SettingSpec { pub key : String , pub label : String , # [serde (default , rename = "type" , skip_serializing_if = "is_default")] pub kind : SettingType , # [serde (default , skip_serializing_if = "std::ops::Not::not")] pub required : bool , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
-manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub folders : Option < FoldersSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub backup_storage : Option < BackupStorageSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub facts : Option < FactsSpec > , }
+manifest::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Manifest { pub id : String , pub name : String , pub version : String , pub api : i32 , # [serde (default , skip_serializing_if = "is_default")] pub api_minor : i32 , # [serde (default , skip_serializing_if = "String::is_empty")] pub description : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub author : String , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub permissions : Vec < String > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub settings : Vec < SettingSpec > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub provides : Vec < Provided > , # [serde (default , skip_serializing_if = "Option::is_none")] pub service : Option < ServiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub data : Option < DataUse > , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub reads : Vec < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub harness : Option < HarnessSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub voice : Option < VoiceSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub music : Option < MusicSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub folders : Option < FoldersSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub backup_storage : Option < BackupStorageSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub facts : Option < FactsSpec > , # [serde (default , skip_serializing_if = "Option::is_none")] pub video : Option < VideoSpec > , }
 manifest::const API_MAJOR: i32
 manifest::const API_MINOR: i32
 manifest::const EVENTS_PREFIX: & str
 manifest::const EVENT_KINDS: [& str ; 6]
-manifest::const FIELDS: [& str ; 19]
+manifest::const FIELDS: [& str ; 20]
 manifest::const LIBRARY_READ: & str
 manifest::const NETWORK_PREFIX: & str
 manifest::const STORAGE: & str
@@ -170,7 +202,7 @@ manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq ,
 manifest::declared::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum KeyUse { # [default] Optional , Required , None , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum Payer { Nobody , Owner , Reader , }
 manifest::declared::# [derive (Clone , Copy , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "SCREAMING_SNAKE_CASE")] pub enum SignIn { None , OwnerKey , Reader , }
-manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub folders : Option < & 'a FoldersSpec > , pub backup_storage : Option < & 'a BackupStorageSpec > , pub facts : Option < & 'a FactsSpec > , pub settings : & 'a [& 'a str] , }
+manifest::declared::# [derive (Clone , Copy , Debug)] pub struct Declared < 'a > { pub api_minor : i32 , pub permissions : & 'a [String] , pub provides : & 'a [Provided] , pub service : Option < & 'a ServiceSpec > , pub data : Option < & 'a DataUse > , pub reads : & 'a [String] , pub harness : Option < & 'a HarnessSpec > , pub voice : Option < & 'a VoiceSpec > , pub music : Option < & 'a MusicSpec > , pub folders : Option < & 'a FoldersSpec > , pub backup_storage : Option < & 'a BackupStorageSpec > , pub facts : Option < & 'a FactsSpec > , pub video : Option < & 'a VideoSpec > , pub settings : & 'a [& 'a str] , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct FoldersSpec { pub label : String , # [serde (default , skip_serializing_if = "String::is_empty")] pub help : String , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Provided { pub contract : String , pub version : u32 , }
 manifest::declared::# [derive (Clone , Debug , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct DataUse { pub sends : String , pub to : String , pub kept : String , pub paid_by : Payer , pub sign_in : SignIn , }
@@ -179,6 +211,7 @@ manifest::declared::const AGENT_HARNESS: & str
 manifest::declared::const BACKGROUND_MUSIC: & str
 manifest::declared::const BACKUP_STORAGE: & str
 manifest::declared::const CONTRACTS: [(& str , u32) ; 7]
+manifest::declared::const DRAFTS: [(& str , u32) ; 1]
 manifest::declared::const FACTS: & str
 manifest::declared::const FOLDERS: & str
 manifest::declared::const LIBRARY: & str
@@ -186,6 +219,7 @@ manifest::declared::const MOST_FILES_OPEN: usize
 manifest::declared::const READING_ALOUD: & str
 manifest::declared::const SERVICE: & str
 manifest::declared::const SINCE_MINOR: i32
+manifest::declared::const VIDEO: & str
 manifest::declared::const VOICE_AGENT: & str
 manifest::declared::fn network_host (permission : & str) -> Option < & str >
 manifest::declared::fn path (text : & str) -> bool
@@ -204,7 +238,7 @@ manifest::impl Manifest::fn to_json (& self) -> String
 manifest::impl Report::fn ok (& self) -> bool
 manifest::impl SettingSpec::fn problems (& self) -> Vec < String >
 manifest::pub use backup :: { BackupStorageSpec , FOLDER as BACKUP_FOLDER , StorageSigning , Turn } ;
-manifest::pub use declared :: { BACKGROUND_MUSIC , BACKUP_STORAGE , CONTRACTS , DataUse , Declared , FACTS , FOLDERS , FoldersSpec , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VOICE_AGENT , } ;
+manifest::pub use declared :: { BACKGROUND_MUSIC , BACKUP_STORAGE , CONTRACTS , DRAFTS , DataUse , Declared , FACTS , FOLDERS , FoldersSpec , KeyHeader , KeyUse , Payer , Provided , READING_ALOUD , SERVICE , ServiceSpec , SignIn , VIDEO , VOICE_AGENT , } ;
 manifest::pub use facts :: { BOOK_FIELDS , FactsAbout , FactsKey , FactsSpec , PERSON_FIELDS , identifier_kind } ;
 manifest::pub use harness :: { Argument , HarnessSpec , Launch , ToolServer , Values } ;
 manifest::pub use music :: { MusicCapability , MusicControl , MusicList , MusicPlays , MusicSpec } ;
@@ -213,6 +247,7 @@ manifest::pub use protocol :: { Guard , Protocol } ;
 manifest::pub use supply :: { LibrarySource , ProgramSignIn , Source , Supply , SupplyLimits } ;
 manifest::pub use terminal :: { OwnerOnly , Phrases , StatusReport , Terminal } ;
 manifest::pub use thinking :: Thinking ;
+manifest::pub use video :: { DRAFT , VideoSpec , VideoWay } ;
 manifest::pub use voice :: { ACTIONS , AgentName , MODEL_SETTING , VoiceName , VoiceSpec } ;
 media::# [derive (Debug)] pub struct Media { length : Option < u64 > , before : u64 , ended : bool , incoming : Incoming , }
 media::fn open (path : & str , offset : u64) -> Result < Media , ServiceError >
@@ -345,6 +380,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn chapter_summary (& se
 test_host::impl < P : Plugin + Default >TestHost < P >::fn deliver (& self , hook : & str , event : ReaderEvent) -> Result < () , HookFailure >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn destination (& self) -> String
 test_host::impl < P : Plugin + Default >TestHost < P >::fn handle (& self , request : Request) -> Result < Response , String >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn holds (& self , folder : & str , path : & str , stamp : & str) -> bool
 test_host::impl < P : Plugin + Default >TestHost < P >::fn logs (& self) -> Vec < Logged >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn lookup (& self , source : & str , query : BookQuery) -> Result < Vec < MetadataCandidate > , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn manifest (& self) -> Manifest

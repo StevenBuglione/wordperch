@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,12 @@ import 'support/phone_tour.dart';
 
 const _book = 'AS no objection was made, they set out at a suitable hour.';
 const _shown = 'As no objection was made, they set out at a suitable hour.';
+
+const _shortened =
+    'Jane listened with astonishment and concern: she knew not how to believe '
+    'that Mr. Darcy could be so unworthy of Mr. Bingley’s regard; and yet it '
+    'was not in her nature to question the veracity of a…';
+const _pictures = String.fromEnvironment('PICTURES');
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -56,6 +63,60 @@ void main() {
               'start': 0,
               'end': _book.length,
               'names': ['Mara', 'Jory', 'Ann'],
+            },
+          ],
+        },
+      },
+    );
+  });
+
+  testWidgets('A shortened quote doesn’t end on a line with one word', (
+    tester,
+  ) async {
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        await tour.show(
+          Debrief(
+            tour.session,
+            tour.book,
+            const PastChapter(1, number: 1),
+            (_, _) {},
+          ),
+        );
+        await tour.settle();
+        if (_pictures.isNotEmpty) await tour.photograph('$_pictures/cut.png');
+        final said = tester.widget<Text>(find.textContaining('Jane listened'));
+        expect(said.data, endsWith('…'));
+        final drawn = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.textContaining('Jane listened'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(drawn.didExceedMaxLines, isFalse);
+        final words = said.data!;
+        final last = drawn.getBoxesForSelection(
+          TextSelection(
+            baseOffset: words.lastIndexOf(' ') + 1,
+            extentOffset: words.length,
+          ),
+        );
+        expect(last.first.left, greaterThan(0));
+      },
+      screen: const Size(402, 874),
+      replies: {
+        'books/test/debrief': {
+          'met': <String>[],
+          'moments': [
+            {
+              'title': 'Jane and Mr. Darcy',
+              'kind': 'together',
+              'quote': _shortened,
+              'href': 'chapter-1',
+              'start': 0,
+              'end': _shortened.length,
+              'names': ['Jane', 'Mr. Darcy'],
             },
           ],
         },

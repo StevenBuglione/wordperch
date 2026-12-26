@@ -47,10 +47,10 @@ pub struct Profile {
 pub trait Reader<D: Db> {
     fn session_principal(db: &D::Conn, verifier: &[u8], now: i64) -> Result<Option<String>, D::Failure>;
     fn active_name(db: &D::Conn, reader: &str) -> Result<Option<String>, D::Failure>;
+    fn still_a_reader(db: &D::Conn, reader: &str) -> Result<bool, D::Failure>;
     fn active_on(db: &D::Conn, connection: &str) -> Result<Vec<String>, D::Failure>;
     fn installed(db: &D::Conn) -> Result<bool, D::Failure>;
     fn sources(db: &D::Conn, grant: &Grant, now: i64) -> Result<Vec<String>, D::Failure>;
-    fn sources_without_a_session(db: &D::Conn, principal: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn source_for(db: &D::Conn, grant: &Grant, now: i64) -> Result<Option<String>, D::Failure>;
     fn active_connection(db: &D::Conn) -> Result<Option<String>, D::Failure>;
     fn grant(db: &D::Conn, token: Option<&str>, connection: &str, now: i64) -> Result<Grant, D::Failure>;

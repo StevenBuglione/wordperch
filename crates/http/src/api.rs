@@ -79,6 +79,7 @@ mod reading;
 mod reading_apps;
 mod routes;
 mod running;
+mod screen;
 mod script_keys;
 mod search;
 mod serve;
@@ -218,6 +219,7 @@ pub struct Api<S: Services> {
     updating: marketplace::Updating,
     speech: speech::Held,
     music: music::State,
+    screen: screen::State,
     voice: voice::Held,
     queue: jobs::Queue,
     tidying: tidying::Turns,
@@ -266,6 +268,7 @@ impl<S: Services> Api<S> {
             identity: sign_in::Identity::default(),
             speech: speech::Held::default(),
             music: music::State::default(),
+            screen: screen::State::default(),
             voice: voice::Held::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
@@ -346,6 +349,7 @@ impl<S: Services> Api<S> {
         plugins::start(self);
         marketplace::start(self);
         helpers::spawn(self);
+        screen::spawn(self);
         home::spawn(self);
         people::spawn(self);
         catalog::native::start(self);

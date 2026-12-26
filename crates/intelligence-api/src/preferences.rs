@@ -57,7 +57,7 @@ impl Preferences {
     }
 
     pub fn asks_about_chapters(&self) -> bool {
-        self.ask_about_chapters == Some(true)
+        self.ask_about_chapters != Some(false)
     }
 
     pub fn encode(&self) -> String {

@@ -151,7 +151,7 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-const NATIVE: &str = "native-folders";
+pub(crate) const NATIVE: &str = "native-folders";
 
 pub(crate) fn native_access(db: &Connection, principal: &str) -> Result<bool> {
     if !crate::local::enrolled(db, principal)? {
@@ -215,23 +215,6 @@ pub fn sources(db: &Connection, grant: &Grant, now: i64) -> Result<Vec<String>> 
             result.push(NATIVE.to_owned());
         }
         result.extend(crate::upstream::members::linked_sources(db, &grant.id, now)?);
-    }
-    Ok(result)
-}
-
-pub fn sources_without_a_session(db: &Connection, principal: &str, now: i64) -> Result<Vec<String>> {
-    let mut result: Vec<String> = db
-        .prepare_cached(
-            "SELECT a.connection_id FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
-             WHERE r.id=? AND r.active=1",
-        )?
-        .query_map([principal], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    if crate::local::enrolled(db, principal)? {
-        if native_access(db, principal)? {
-            result.push(NATIVE.to_owned());
-        }
-        result.extend(crate::upstream::members::linked_sources(db, principal, now)?);
     }
     Ok(result)
 }
@@ -394,6 +377,15 @@ pub fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
             |r| r.get(0),
         )
         .optional()?)
+}
+
+pub fn still_a_reader(db: &Connection, reader: &str) -> Result<bool> {
+    Ok(db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM library_reader r WHERE r.id=?
+         AND (r.active=1 OR r.id IN (SELECT principal_id FROM reader_account)))",
+        [reader],
+        |row| row.get(0),
+    )?)
 }
 
 pub fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {

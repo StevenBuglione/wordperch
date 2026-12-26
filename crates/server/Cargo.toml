@@ -52,6 +52,7 @@ wordperch-net = { path = "../net" }
 wordperch-notify = { path = "../notify" }
 wordperch-permissions = { path = "../permissions" }
 wordperch-plugins = { path = "../plugins" }
+wordperch-video = { path = "../video" }
 wordperch-music = { path = "../music" }
 wordperch-notebook = { path = "../notebook" }
 wordperch-speech = { path = "../speech" }

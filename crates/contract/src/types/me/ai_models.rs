@@ -209,7 +209,7 @@ pub struct IntelligencePreferences {
     #[wire(optional, default = "true")]
     pub keep_notes: Option<bool>,
     #[wire(
-        description = "Now and then a quiet question about a finished chapter (#385). Off unless it is true, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
+        description = "Now and then a quiet question about a finished chapter (#385). On unless it is false, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

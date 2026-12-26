@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -51,8 +52,16 @@ class _PageTapsState extends State<PageTaps> {
     mirrored: widget.mirrored,
   );
 
+  static const _edge = 56.0;
+
+  bool _atEdge(Offset place) {
+    final across = MediaQuery.sizeOf(context).width - place.dx;
+    return math.min(place.dx, across) < _edge;
+  }
+
   bool _allowed(PointerDownEvent event) {
-    if (_zone(event.position) == PageZone.middle || OwnTap.under(event)) {
+    if (_zone(event.position) == PageZone.middle ||
+        !_atEdge(event.position) && OwnTap.under(event)) {
       return false;
     }
     _holding?.cancel();

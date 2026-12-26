@@ -3,7 +3,10 @@ use std::time::{Duration, Instant};
 
 use wordperch_creations_api::run::{Because, Language};
 use wordperch_helpers_api::{Cause, Due, Fate, Helpers as _, Message, Outcome, Settle, Settled, limits};
+use wordperch_library_api::catalog::query::View;
+use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::inbox::{Inbox as _, Post};
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Connection, Result, Store, now};
 
 use super::Opened;
@@ -11,7 +14,7 @@ use super::pages::{Made, zone};
 use crate::Services;
 use crate::api::account::Stop;
 use crate::api::browse::DEFAULT_WPM;
-use crate::api::{Api, catalog, diagnostics};
+use crate::api::{Api, catalog, diagnostics, served};
 
 const LOOK: Duration = Duration::from_secs(30);
 const AT_ONCE: usize = 200;
@@ -56,11 +59,26 @@ pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> R
 }
 
 async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> std::result::Result<Opened, Stop> {
-    let (reader, view) = catalog::library_of(api, principal).await?;
+    let reader = catalog::on_behalf(api, principal, Through::App, Permission::ReadLibrary).await?;
+    let mut view = catalog::combined(api, &reader).await?.view();
     let principal = principal.to_owned();
-    let told = api
-        .db(move |store| store.read(|db| S::Helpers::reader(db, &principal)))
+    let (told, known) = api
+        .db(move |store| {
+            store.read(|db| {
+                let mut known = Vec::with_capacity(view.sources.len());
+                for source in view.sources.drain(..) {
+                    let ready = source.connection == wordperch_folders_api::NATIVE
+                        || S::LibraryCatalogSync::browsable(db, &principal, &source.connection, source.age)?;
+                    known.extend(ready.then_some(source));
+                }
+                Ok((S::Helpers::reader(db, &principal)?, known))
+            })
+        })
         .await?;
+    if known.is_empty() {
+        return Err(served::unavailable());
+    }
+    let view = View { sources: known };
     Ok(Opened {
         reader,
         view,

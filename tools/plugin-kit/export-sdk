@@ -25,10 +25,11 @@ mv wordperch-harness-* harness
 mv wordperch-plugin-library-* library
 mv wordperch-plugin-cli-* cli
 cd - >/dev/null
-cp -R plugins/wit "$bundle/"
+cp -R plugins/wit plugins/draft "$bundle/"
 for crate in rust harness library; do
   diff -r plugins/wit "$bundle/sdk/$crate/wit"
 done
+diff -r plugins/draft "$bundle/sdk/rust/draft"
 cp -RL "$NIX_BUILD_TOP/cargo-vendor-dir" "$bundle/vendor"
 cp tools/plugin-kit/*.schema.json "$bundle/schemas/"
 cp LICENSE plugins/Cargo.lock "$bundle/"

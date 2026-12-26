@@ -20,6 +20,8 @@ use quote::{Quote, Written, listed};
 pub struct DebriefMoment {
     pub kind: &'static str,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written: Option<String>,
     pub quote: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shown: Option<String>,
@@ -53,6 +55,7 @@ fn moment(scope: &Scope, told: Told<'_>, quote: Quote) -> Option<DebriefMoment> 
     Some(DebriefMoment {
         kind: told.kind,
         title: told.title,
+        written: None,
         shown: quote.shown(&scope.passages),
         quote: quote.line,
         href: passage.href.clone(),
@@ -141,14 +144,20 @@ fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> Ch
     let noted = int(mine.len());
     mine.sort_by_key(|n| std::cmp::Reverse(utf16::utf16_len(&n.body)));
     for n in mine.into_iter().take(2) {
-        let title = if utf16::is_blank(&n.body) {
+        let written = if utf16::is_blank(&n.body) {
+            String::new()
+        } else {
+            clipped(&n.body, 80)
+        };
+        let title = if written.is_empty() {
             "You highlighted this".to_owned()
         } else {
-            format!("You wrote: {}", clipped(&n.body, 80))
+            format!("You wrote: {written}")
         };
         moments.push(DebriefMoment {
             kind: "note",
             title,
+            written: Some(written),
             shown: None,
             quote: clipped(&n.quote, LONGEST),
             href: n.href.clone(),

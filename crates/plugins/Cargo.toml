@@ -53,6 +53,7 @@ wordperch-net = { path = "../net" }
 wordperch-music-api = { path = "../music-api" }
 wordperch-sources-api = { path = "../sources-api" }
 wordperch-speech-api = { path = "../speech-api" }
+wordperch-video-api = { path = "../video-api" }
 wordperch-voice-api = { path = "../voice-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 wordperch-store = { path = "../store" }

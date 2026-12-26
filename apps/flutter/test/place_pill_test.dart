@@ -1,4 +1,4 @@
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -24,6 +24,7 @@ import 'package:wordperch_playground/ui/symbol_names.dart';
 
 import 'support/phone_tour.dart';
 
+const _pictures = String.fromEnvironment('PICTURES');
 const _screen = Size(402, 874);
 final _pill = find.byType(PlacePill);
 
@@ -79,6 +80,33 @@ void main() {
         _under(tester),
         matches(r'^The crossing · (Last page|(About )?\d+ pages? left)$'),
       );
+    });
+  });
+
+  testWidgets('A name too long for the pill is cut at a word', (tester) async {
+    const name = 'The House on the Far Bank of the Long Brown River';
+    await _reading(tester, (tour) async {
+      final r = tester.widget<PlacePill>(_pill).r;
+      r
+        ..contents = []
+        ..sections = [
+          for (final part in r.sections)
+            {...part, 'title': name, 'chapter': null},
+        ]
+        ..refresh();
+      await tour.settle(10);
+      final said = _lines(tester)[1];
+      expect(said, endsWith('…'));
+      final kept = said.substring(0, said.length - 1);
+      expect(name, startsWith('$kept '));
+      expect(kept, startsWith('The House'));
+      final drawn = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(said), matching: find.byType(RichText)),
+      );
+      expect(drawn.didExceedMaxLines, isFalse);
+      if (_pictures.isNotEmpty) {
+        await tour.photograph('$_pictures/pill-cut.png');
+      }
     });
   });
 

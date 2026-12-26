@@ -579,6 +579,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     super.initState();
     if (!session.api.isDisplay) recallMenu();
     session.readingSpot.addListener(changedSpot);
+    session.sounding.follow(listening, calling);
     session.elsewhere.watch();
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
@@ -708,6 +709,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
+    session.sounding.leave();
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();

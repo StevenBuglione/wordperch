@@ -51,6 +51,7 @@ const placeFiles = {
     '$admin/tidy_up.dart',
   ],
   OwnerPlace.music: ['$admin/music.dart'],
+  OwnerPlace.video: ['$admin/video.dart'],
   OwnerPlace.plugins: [
     '$market/plugins_page.dart',
     '$market/item_page.dart',

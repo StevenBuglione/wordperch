@@ -132,6 +132,18 @@ class ReviewedCollection(unittest.TestCase):
         target.symlink_to(ROOT / "plugins/shelf/wikipedia.wasm")
         self.verify("wikipedia.wasm")
 
+    def test_a_package_from_another_revision_names_its_source(self):
+        lock = self.folder / "shelf.lock"
+        good = json.loads(lock.read_text())
+        name, made = next(iter(good["apart"].items()))
+        for apart, error in (
+            ({name: made | {"revision": "main"}}, "Missing collection revision"),
+            ({name: {"revision": made["revision"]}}, "Unrecognized source"),
+            ({"unknown.wasm": made}, "A source for a package that isn't here"),
+        ):
+            lock.write_text(json.dumps(good | {"apart": apart}))
+            self.verify(error)
+
     def test_changed_metadata_is_also_rejected(self):
         (self.shelf / "blocked.json").write_bytes(b"[]")
         self.verify("Wrong digest")

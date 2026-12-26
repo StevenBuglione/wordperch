@@ -1,3 +1,4 @@
+import '../data/api.dart' show Json;
 import '../domain/book_outline.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -33,6 +34,14 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).counted;
 
+int? chapterCounted(ReadingSession r) =>
+    r.printed == null ? r.chapter(r.href) : chapterNumber(r);
+
+int? chapterHeard(ReadingSession r, (int section, int offset) place) {
+  final (:number, :name, counted: _) = _chapter(r, place);
+  return chapterHeading(name)?.number ?? number;
+}
+
 int? chapterSaid(ReadingSession r) => _chapter(r).number;
 
 String? chapterShort(
@@ -52,10 +61,40 @@ String? shortChapter(ReaderStrings words, int? number, String? title) {
   };
 }
 
+String chapterOfPassage(ReaderStrings words, ReadingSession r, Json passage) {
+  final section = r.edition.chapters.indexOf(passage['href'] as String);
+  final place = (section, passage['start'] as int);
+  return (section < 0 ? null : chapterShort(words, r, place)) ??
+      words.libraryChapter(passage['chapter']);
+}
+
 bool countsDown(ReadingSession r) {
   if (r.edition.chapters.length == 1) return true;
   final (:number, :name, counted: _) = _chapter(r);
   return number != null || name.isNotEmpty;
+}
+
+({int? number, String? name}) chapterCalled(ReadingSession r, int number) {
+  final printed = r.printed;
+  final place = printed == null
+      ? switch (r.edition.chapters.indexWhere(
+          (href) => r.chapter(href) == number,
+        )) {
+          < 0 => null,
+          final section => (section, 0),
+        }
+      : switch (printed.all
+            .where((one) => one.number == number)
+            .firstOrNull
+            ?.from) {
+          final from? => (from.section, from.offset),
+          null => null,
+        };
+  if (place == null) return (number: number, name: null);
+  final name = chapterTitleOf(r, place), heard = chapterHeard(r, place);
+  return heard == null && name.isNotEmpty
+      ? (number: null, name: name)
+      : (number: heard ?? number, name: null);
 }
 
 String? chapterLine(

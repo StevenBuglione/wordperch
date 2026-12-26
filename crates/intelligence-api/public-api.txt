@@ -270,7 +270,7 @@ rules::conversation::fn conversation_list (messages : & [Message] , before : Opt
 rules::conversation::fn conversation_message (messages : & [Message] , number : i32 , offset : i32 , page : i32) -> Result < Told , Failure >
 rules::conversation::fn message_text (message : & Message) -> String
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ChapterDebrief { pub chapter : i32 , pub moments : Vec < DebriefMoment > , pub met : Vec < String > , pub notes : i32 , }
-rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct DebriefMoment { pub kind : & 'static str , pub title : String , pub quote : String , # [serde (skip_serializing_if = "Option::is_none")] pub shown : Option < String > , pub href : String , pub start : i32 , pub end : i32 , pub names : Vec < String > , }
+rules::debrief::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct DebriefMoment { pub kind : & 'static str , pub title : String , # [serde (skip_serializing_if = "Option::is_none")] pub written : Option < String > , pub quote : String , # [serde (skip_serializing_if = "Option::is_none")] pub shown : Option < String > , pub href : String , pub start : i32 , pub end : i32 , pub names : Vec < String > , }
 rules::debrief::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Part { pub href : String , pub start : i32 , pub end : i32 , }
 rules::debrief::fn chapter_debrief (scope : & Scope , chapter : i32) -> ChapterDebrief
 rules::debrief::fn printed_debrief (scope : & Scope , chapter : i32 , parts : & [Part]) -> ChapterDebrief

@@ -121,6 +121,7 @@ impl wordperch_http::Services for Wired {
     type Music = wordperch_music::Music;
     type Creations = wordperch_creations::Creations;
     type Helpers = wordperch_helpers::Helpers<Self::Creations>;
+    type Video = wordperch_video::Video;
     type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
     type SpeechConnect = wordperch_speech::Speech;

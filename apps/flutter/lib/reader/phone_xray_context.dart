@@ -12,12 +12,14 @@ class PhoneXrayContext extends StatelessWidget {
     required this.jump,
     required this.select,
     required this.chart,
+    required this.chapter,
     super.key,
   });
   final List<Json> moments, links;
   final ValueChanged<Json> jump;
   final ValueChanged<String> select;
   final Widget? chart;
+  final String Function(Json passage) chapter;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +103,7 @@ class PhoneXrayContext extends StatelessWidget {
   }
 
   Widget passage(BuildContext context, Json m) {
-    final chapter = context.words.readerXrayChapter(m['chapter']);
+    final chapter = this.chapter(m);
     final quote = m['quote'] as String;
     final tone = Tones.of(context);
     return Press(

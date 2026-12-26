@@ -2,7 +2,7 @@ use super::super::Api;
 use super::super::account::{Call, Stop, early, id_in, ok};
 use super::super::annotations::Borrowed;
 use super::super::book::opens_own;
-use super::super::catalog::{Reader, reader, scheduled, with_upstream};
+use super::super::catalog::{Reader, combined, reader, scheduled};
 use crate::Services;
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -10,6 +10,7 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans;
 use wordperch_library_api::loans::Loans as _;
@@ -81,7 +82,7 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
                 let mut except: Vec<&str> = mine.iter().map(|l| l.borrower.as_str()).collect();
                 except.push(&p);
                 let candidates = if enabled {
-                    S::LibraryLoans::household(tx, &c, &except)?
+                    who_can_read::<S>(tx, S::LibraryLoans::household(tx, &c, &except)?, now)?
                 } else {
                     Vec::new()
                 };
@@ -102,6 +103,20 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
             })
         })
         .await?)
+}
+
+fn who_can_read<S: Services>(
+    db: &Connection,
+    household: Vec<loans::Candidate>,
+    now: i64,
+) -> wordperch_store::Result<Vec<loans::Candidate>> {
+    let mut found = Vec::with_capacity(household.len());
+    for person in household {
+        if !S::AccountsUpstream::sources_of(db, &person.id, now)?.is_empty() {
+            found.push(person);
+        }
+    }
+    Ok(found)
 }
 
 #[derive(Deserialize)]
@@ -131,7 +146,7 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
     if opens_own(api, &target, &book).await? {
         return Err(refused("borrower_has_book"));
     }
-    let view = with_upstream(api, &target).await?.view();
+    let view = combined(api, &target).await?.view();
     let (c, b) = (lender.connection.clone(), book.clone());
     let allowed = api
         .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::view_borrows(&view, db, &c, &b)?)))

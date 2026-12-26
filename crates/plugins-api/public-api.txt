@@ -41,6 +41,7 @@ host::# [derive (Debug , Clone , PartialEq , Eq , thiserror :: Error)] # [error 
 host::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Inspected { pub id : String , pub name : String , pub version : String , pub permissions : Vec < String > , pub sha256 : String , }
 host::# [derive (Debug , Clone)] pub struct PluginPlayer { pub id : String , pub name : String , pub destination : String , pub data : Option < PluginData > , pub source : Arc < dyn Source > , }
 host::# [derive (Debug , Clone)] pub struct PluginSpeaker { pub id : String , pub name : String , pub destination : String , pub data : Option < PluginData > , pub speaker : Arc < dyn Speaker > , }
+host::# [derive (Debug , Clone)] pub struct PluginVideo { pub id : String , pub name : String , pub source : Arc < dyn VideoSource > , }
 host::# [derive (Debug , thiserror :: Error)] pub enum HostError < F > { # [error ("no such plugin")] NotFound , # [error ("{0}")] Invalid (String) , # [error (transparent)] Package (# [from] InvalidPlugin) , # [error (transparent)] Store (F) , # [error ("the plugins folder: {0}")] Io (# [from] std :: io :: Error) , }
 host::const KAVITA: & str
 host::const S3_STORAGE: & str
@@ -75,6 +76,7 @@ host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool
 host::trait Host< D : Db >::fn sources (& self) -> Vec < Arc < dyn FactSource > >
 host::trait Host< D : Db >::fn speakers (& self) -> Vec < PluginSpeaker >
 host::trait Host< D : Db >::fn uninstall (& self , id : & str , keep_data : bool) -> impl Future < Output = Result < bool , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn video (& self) -> Vec < PluginVideo >
 host::trait Host< D : Db >::fn voice_format (& self , id : & str) -> Option < VoiceFormat >
 host::trait Host< D : Db >::fn voices (& self) -> Vec < Plugged >
 host::trait Host< D : Db >::fn watch (& self)

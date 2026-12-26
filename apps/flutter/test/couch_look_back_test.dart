@@ -21,6 +21,10 @@ const _long =
     'be a stranger to one of your parents. Your mother will never see you '
     'again if you do not marry Mr. Collins, and I will never see you again if '
     'you do.”';
+const _shortened =
+    'Mrs. Bennet and her daughters apologized most civilly for Lydia’s '
+    'interruption, and promised that it should not occur again, if he would '
+    'resume his book; but Mr. Collins, after assuring them that he…';
 const _three = [
   ('Mr. Wickham, Elizabeth and Lydia', _first, 0),
   ('Jane', _second, 400),
@@ -34,7 +38,7 @@ Json _moment(String title, String quote, int start) => {
   'href': 'chapter-1',
   'start': start,
   'end': start + quote.length,
-  'names': ['Elizabeth'],
+  'names': title.split(RegExp(', | and ')),
 };
 
 Future<void> _open(
@@ -135,6 +139,26 @@ void main() {
   );
 
   testWidgets(
+    'A shortened passage doesn’t end on a line with one word',
+    (tester) => _open(
+      tester,
+      moments: [('Mrs. Bennet and Mr. Collins', _shortened, 0)],
+      (tour, read) async {
+        await tour.loadPictures();
+        await tour.settle(10);
+        if (_pictures.isNotEmpty) {
+          await tour.photograph('$_pictures/tv-cut.png');
+        }
+        expect(
+          find.textContaining('after assuring them that…'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('he…'), findsNothing);
+      },
+    ),
+  );
+
+  testWidgets(
     'A long passage is whole and the lines beside it end on a word',
     (tester) => _open(tester, (tour, read) async {
       await tour.loadPictures();
@@ -207,9 +231,9 @@ void main() {
       expect(find.textContaining('Met in'), findsNothing);
       expect(find.text('Chapter 16'), findsOneWidget);
     });
-    await _open(tester, met: ['Elizabeth', 'Lydia'], (tour, _) async {
+    await _open(tester, met: ['Elizabeth', 'Mary'], (tour, _) async {
       expect(
-        find.text('Chapter 16  ·  Met in this chapter: Elizabeth, Lydia.'),
+        find.text('Chapter 16  ·  Met in this chapter: Elizabeth, Mary.'),
         findsOneWidget,
       );
     });

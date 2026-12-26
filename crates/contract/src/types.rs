@@ -28,6 +28,7 @@ mod plugin_views;
 mod providers;
 mod reader;
 mod release;
+mod screen;
 mod search;
 mod series;
 mod setup;
@@ -213,6 +214,11 @@ pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewAction
 pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
+pub use screen::{
+    AdminVideo, AdminVideoSource, BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed,
+    ScreenFilms, ScreenIdentifier, ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange,
+    ScreenLinkNew, ScreenLinks, ScreenRelation, VideoPart, VideoPlay, VideoPlayRequest, VideoReaders,
+};
 pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
 pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
@@ -265,8 +271,10 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     notebook::register(registry);
     speech::register(registry);
     music::register(registry);
+    plugin_views::register(registry);
     setup::register(registry);
     signed_in::register(registry);
+    screen::register(registry);
     tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
@@ -447,8 +455,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginRegistryList>();
     registry.include::<PluginRegistryListing>();
     registry.include::<PluginStatus>();
-    registry.include::<PluginViewOut>();
-    registry.include::<PluginViews>();
     registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
@@ -584,7 +590,6 @@ fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<UpNextOrder>();
     registry.include::<UsageSpend>();
     registry.include::<UsageSummary>();
-    registry.include::<ViewActionInput>();
     registry.include::<VoiceAvailability>();
     registry.include::<WorkMatches>();
     registry.include::<WorkPair>();

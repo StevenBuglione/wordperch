@@ -131,6 +131,7 @@ enum WpSymbol {
   micOff(drawMicOff),
   captions(drawCaptions),
   image(drawImage),
+  film(drawFilm),
   file(drawFile),
   fileUp(drawFileUp),
   note(drawNote),

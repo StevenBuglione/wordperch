@@ -410,6 +410,7 @@ class StudioLibrary {
           ))!,
         );
       }
+      if (path == 'admin/video') return jsonReply({'sources': <Object>[]});
       if (path == 'admin/plugins' && r.method == 'POST') {
         return _owner.plugins.upload(r.bodyBytes)
             ? jsonReply({})

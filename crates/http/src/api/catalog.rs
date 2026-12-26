@@ -205,7 +205,9 @@ pub(super) async fn reader<S: Services>(
 }
 
 mod scheduled;
-pub(super) use scheduled::{for_agent, library_of, on_behalf, scheduled};
+#[cfg(test)]
+pub(super) use scheduled::tests;
+pub(super) use scheduled::{for_agent, on_behalf, scheduled};
 pub(super) struct Upstream<K> {
     pub(super) source: Reader,
     pub(super) others: Vec<query::Scope>,

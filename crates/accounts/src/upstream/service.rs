@@ -20,6 +20,11 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
         super::members::allowed(allowed, connection, sections)
     }
     #[inline]
+    fn sources_of(db: &Connection, reader: &str, now: i64) -> Result<Vec<String>> {
+        super::sources_of(db, reader, now)
+    }
+
+    #[inline]
     fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
         super::scheduled(db, reader, connection)
     }

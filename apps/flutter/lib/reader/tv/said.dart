@@ -47,26 +47,30 @@ class TvSaid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
-    final spoken = this.spoken ?? now.length;
-    final span = TextSpan(
-      style: type(
-        size(now.length),
-        book: true,
-        weight: FontWeight.w500,
-        height: 1.2,
-        tracking: -.8,
-      ).copyWith(color: ink),
-      children: [
-        TextSpan(text: now.substring(0, spoken)),
-        TextSpan(
-          text: now.substring(spoken),
-          style: TextStyle(color: ink.withValues(alpha: waiting)),
-        ),
-      ],
-    );
+    final style = type(
+      size(now.length),
+      book: true,
+      weight: FontWeight.w500,
+      height: 1.2,
+      tracking: -.8,
+    ).copyWith(color: ink);
     return LayoutBuilder(
       builder: (context, box) {
         if (box.maxHeight <= 0) return const SizedBox.shrink();
+        final now = this.spoken == null
+            ? CutWords.on(context, this.now, style, room: box.maxWidth)
+            : this.now;
+        final spoken = this.spoken ?? now.length;
+        final span = TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: now.substring(0, spoken)),
+            TextSpan(
+              text: now.substring(spoken),
+              style: TextStyle(color: ink.withValues(alpha: waiting)),
+            ),
+          ],
+        );
         final painter = TextPainter(
           text: span,
           textDirection: TextDirection.ltr,

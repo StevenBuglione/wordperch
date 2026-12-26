@@ -552,6 +552,20 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::FILMS,
+        &[
+            "INSERT INTO screen_works VALUES('film-1','FILM',NULL,NULL,'The Harbour','the harbour',2020,12,1700008000)",
+            "INSERT INTO screen_identifiers VALUES('film-1','imdb','tt0000001'),('film-1','name','the harbour|2020')",
+            "INSERT INTO screen_links VALUES('link-1','harbor',NULL,NULL,'film-1','ADAPTATION','admin','CONFIRMED','alice',1700008000),('link-2',NULL,'kavita','series-1','film-1','ABOUT','admin','CONFIRMED',NULL,1700008100)",
+            "INSERT INTO video_sources VALUES('video.example',1700008000,1700008200)",
+            "INSERT INTO video_items VALUES('video.example','f-1','a','FILM',NULL,NULL,'The Harbour',2020,'',12,NULL),('video.example','t-1','a','CLIP','f-1',NULL,'Trailer',NULL,'',NULL,'TRAILER')",
+            "INSERT INTO video_item_identifiers VALUES('video.example','f-1','imdb','tt0000001')",
+            "INSERT INTO video_versions VALUES('video.example','t-1','file','folder-2','The Harbour (2020)/trailer.mp4','1:2:3')",
+            "INSERT INTO screen_copies VALUES('video.example','f-1','film-1')",
+            "INSERT INTO video_access VALUES('alice','video.example','',1700008300)",
+        ],
+    ),
+    (
         super::HELPERS,
         &[
             r#"INSERT INTO helper VALUES('helper-1','alice','sunday-pick','Sunday pick','moon','{"format":1}','{"evening":{"number":180}}',1,'on',1,1,'request-2',1700008000,1700008000)"#,
