@@ -160,6 +160,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
         _jacket,
         dim: .09,
         immersive: true,
+        picked: true,
         playing: book.playing,
         ceiling: HeardPage.ceiling,
         Stack(

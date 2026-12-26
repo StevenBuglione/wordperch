@@ -500,6 +500,7 @@ class BookLight extends StatelessWidget {
     this.playing = false,
     this.detailsScroll,
     this.navigation = false,
+    this.picked = false,
     this.ceiling,
   });
   final LibrarySession session;
@@ -507,7 +508,7 @@ class BookLight extends StatelessWidget {
   final Widget child;
   final double dim;
   final double? ceiling;
-  final bool immersive, playing, navigation;
+  final bool immersive, playing, navigation, picked;
   final ScrollController? detailsScroll;
   @override
   Widget build(BuildContext context) => Stack(
@@ -575,7 +576,8 @@ class BookLight extends StatelessWidget {
                         dim,
                         immersive: immersive,
                         colorSource:
-                            portrait && mobile && (spotlight || immersive)
+                            picked ||
+                                (portrait && mobile && (spotlight || immersive))
                             ? s.data
                             : null,
                         playing: playing,
