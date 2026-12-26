@@ -4,6 +4,7 @@ mod near;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
+mod turn;
 
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
@@ -43,6 +44,10 @@ pub(super) enum Route {
     Commands,
     Near,
     Screens,
+    Take,
+    Leave,
+    Answer(String),
+    AskFirst(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -54,10 +59,22 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "display/commands") => return Some(Route::Commands),
         (&Method::GET, "display/phone") => return Some(Route::Near),
         (&Method::GET, "devices/now") => return Some(Route::Screens),
+        (&Method::POST, "display/turn") => return Some(Route::Take),
+        (&Method::DELETE, "display/turn") => return Some(Route::Leave),
         _ => {}
     }
     if let Some(device) = local.strip_prefix("devices/").and_then(|d| d.strip_suffix("/commands")) {
         return (method == Method::POST).then(|| super::segment(device).map(Route::Request))?;
+    }
+    if method == Method::PUT
+        && let Some((device, asked)) = local.strip_prefix("devices/").and_then(|rest| rest.split_once('/'))
+    {
+        let device = super::segment(device)?;
+        return match asked {
+            "turn" => Some(Route::Answer(device)),
+            "ask-first" => Some(Route::AskFirst(device)),
+            _ => None,
+        };
     }
     let edition = super::segment(local.strip_prefix("editions/")?.strip_suffix("/display")?)?;
     match *method {
@@ -81,6 +98,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Commands => (Private::Before, held::commands(api, &call.parts).await),
         Route::Near => (Private::Before, held::near(api, &call.parts).await),
         Route::Screens => (Private::Before, held::devices(api, &call.parts).await),
+        Route::Take => (Private::Before, turn::take(api, &call.parts).await),
+        Route::Leave => (Private::Before, turn::leave(api, &call.parts).await),
+        Route::Answer(device) => (Private::Before, turn::answer(api, &mut call, device).await),
+        Route::AskFirst(device) => (Private::Before, turn::ask_first(api, &mut call, device).await),
     };
     Ok(finish(private, result))
 }

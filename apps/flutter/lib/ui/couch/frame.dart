@@ -23,6 +23,7 @@ class CouchFrame extends StatefulWidget {
     this.learned,
     this.dock,
     this.step,
+    this.people,
     super.key,
   });
   final List<CouchTab> tabs;
@@ -37,6 +38,7 @@ class CouchFrame extends StatefulWidget {
   final Widget? Function(Object tab, bool atTop) light;
   final Widget? dock;
   final bool Function()? step;
+  final Widget Function(FocusNode first, VoidCallback close)? people;
 
   static const pageTop = 136.0, dockRoom = 118.0;
 
@@ -70,7 +72,9 @@ class CouchFrameState extends State<CouchFrame> {
   final _scopes = <Object, FocusScopeNode>{};
   final _down = <Object, bool>{}, _far = <Object, bool>{};
   Timer? _entering;
-  bool _inBar = false, _opened = false;
+  final nameNode = FocusNode(debugLabel: 'Reader');
+  final _person = FocusNode(debugLabel: 'Who is reading');
+  bool _inBar = false, _opened = false, _asking = false;
 
   Object get _here => widget.tabs[widget.chosen].id;
 
@@ -94,7 +98,7 @@ class CouchFrameState extends State<CouchFrame> {
   @override
   void dispose() {
     _entering?.cancel();
-    for (final node in [_keys, _bar, _dock, _gate]) {
+    for (final node in [_keys, _bar, _dock, _gate, nameNode, _person]) {
       node.dispose();
     }
     for (final node in _nodes.values) {
@@ -111,6 +115,7 @@ class CouchFrameState extends State<CouchFrame> {
     if (inside == _inBar) return;
     setState(() {
       _inBar = inside;
+      _asking &= inside;
       _opened |= inside;
     });
     if (inside) widget.learned?.call();
@@ -120,6 +125,22 @@ class CouchFrameState extends State<CouchFrame> {
     _entering?.cancel();
     _bar.descendantsAreFocusable = true;
     _node(_here).requestFocus();
+  }
+
+  void whoReads() {
+    if (widget.people == null) return;
+    setState(() => _asking = true);
+    _bar.descendantsAreFocusable = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _asking) _person.requestFocus();
+    });
+  }
+
+  void _backToMenu() {
+    setState(() => _asking = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _inBar) nameNode.requestFocus();
+    });
   }
 
   void enter() {
@@ -237,6 +258,7 @@ class CouchFrameState extends State<CouchFrame> {
   }
 
   void _back() {
+    if (_asking) return _backToMenu();
     if (_inBar || (widget.step?.call() ?? false)) return;
     toBar();
   }
@@ -264,7 +286,7 @@ class CouchFrameState extends State<CouchFrame> {
     final still = MediaQuery.disableAnimationsOf(context);
     final time = still ? Duration.zero : const Duration(milliseconds: 260);
     return PopScope(
-      canPop: _inBar,
+      canPop: _inBar && !_asking,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _back();
       },
@@ -358,29 +380,32 @@ class CouchFrameState extends State<CouchFrame> {
     child: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.topLeft,
-      child: CouchMenu(
-        reader: widget.reader,
-        extra: widget.extra,
-        doors: [
-          for (final i
-              in widget.order ?? List.generate(widget.tabs.length, (i) => i))
-            (
-              title: widget.tabs[i].title,
-              icon: widget.tabs[i].icon,
-              here: i == widget.chosen,
-              node: _node(widget.tabs[i].id),
-              open: () => _openTab(i),
+      child: _asking && widget.people != null
+          ? widget.people!(_person, enter)
+          : CouchMenu(
+              reader: widget.reader,
+              extra: widget.extra,
+              doors: [
+                for (final i
+                    in widget.order ??
+                        List.generate(widget.tabs.length, (i) => i))
+                  (
+                    title: widget.tabs[i].title,
+                    icon: widget.tabs[i].icon,
+                    here: i == widget.chosen,
+                    node: _node(widget.tabs[i].id),
+                    open: () => _openTab(i),
+                  ),
+                for (final (:title, :icon, :run) in widget.more)
+                  (
+                    title: title,
+                    icon: icon,
+                    here: false,
+                    node: _node(title),
+                    open: run,
+                  ),
+              ],
             ),
-          for (final (:title, :icon, :run) in widget.more)
-            (
-              title: title,
-              icon: icon,
-              here: false,
-              node: _node(title),
-              open: run,
-            ),
-        ],
-      ),
     ),
   );
 
