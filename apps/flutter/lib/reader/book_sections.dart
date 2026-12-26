@@ -543,7 +543,7 @@ class _Chapter extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Expanded(
-                    flex: inline || wraps ? 3 : 2,
+                    flex: inline ? 3 : 2,
                     child: inline
                         ? Row(
                             children: [
@@ -577,9 +577,11 @@ class _Chapter extends StatelessWidget {
                             lines: wraps ? 2 : 1,
                           ),
                   ),
-                  if (!stacked)
+                  if (!stacked && wraps)
+                    meta
+                  else if (!stacked)
                     Flexible(
-                      flex: inline || wraps ? 1 : 2,
+                      flex: inline ? 1 : 2,
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: FittedBox(fit: BoxFit.scaleDown, child: meta),

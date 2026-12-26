@@ -116,6 +116,7 @@ class RecordedBook extends ChangeNotifier
   bool preparing = false;
   @override
   bool renewing = false;
+  bool _tried = false;
   @override
   String? error;
   @override
@@ -228,7 +229,7 @@ class RecordedBook extends ChangeNotifier
   }
 
   void _rest() {
-    _on = _interrupted = renewing = speaking.value = false;
+    _on = _interrupted = renewing = _tried = speaking.value = false;
     _saving?.cancel();
     _saving = null;
     _stop?.cancel();
@@ -293,8 +294,12 @@ class RecordedBook extends ChangeNotifier
       if (turn != _turn || _closed) return;
       final updated = refusal?.code == _updated.code;
       final away = refusal?.unavailable ?? false;
-      if (!updated && !waited) return _fail(away ? refusal! : failure);
+      if (!updated && !waited) {
+        if (away) return _fail(refusal!);
+        if (refusal != null || _tried) return _fail(failure);
+      }
       if (!updated && !away) {
+        _tried = true;
         return _reload(otherwise: _again);
       }
       if (!_on) return;
@@ -311,6 +316,7 @@ class RecordedBook extends ChangeNotifier
 
   Future<void> _broke() async {
     if (_loaded == null) return;
+    _drop();
     final turn = _turn;
     await _reload(
       otherwise: () {
@@ -351,6 +357,7 @@ class RecordedBook extends ChangeNotifier
       if (learned) _notify();
       return;
     }
+    _tried = false;
     final before = (chapterHere, _at.at ~/ 1000, preparing);
     _at = (part: part, at: at);
     if (_on) {

@@ -244,12 +244,17 @@ void main() {
   ) async {
     ear.loads = false;
     await play(t, book);
+    await t.pump();
     expect(book.playing, isFalse);
     expect(book.error, contains('won’t play here'));
+    expect(ear.sounds.length, 2, reason: 'it is tried twice, not for ever');
     ear.loads = true;
     await play(t, book);
     expect((book.playing, book.error), (true, null));
-    ear.signal(MusicSignal.failed);
+    ear
+      ..loads = false
+      ..signal(MusicSignal.failed);
+    await t.pump();
     await t.pump();
     await t.pump();
     expect(book.playing, isFalse);
@@ -280,6 +285,31 @@ void main() {
       expect((book.renewing, book.playing, book.error), (false, true, null));
       expect((book.title, ear.at), ('The Night Ferry, again', 12.0));
     }, on: server);
+  }
+
+  for (final (what, version) in [('same', 'v1'), ('new', 'v2')]) {
+    final quick = AudiobookServer();
+    recorded('A changed file that is read at once plays, $what version', (
+      t,
+      book,
+      ear,
+    ) async {
+      await play(t, book);
+      ear.hear(12);
+      quick.version = version;
+      final before = ear.sounds.length;
+      ear.signal(MusicSignal.failed);
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      expect(ear.sounds.length, before + 1);
+      expect((book.playing, book.error, ear.at), (true, null, 12.0));
+      ear.signal(MusicSignal.failed);
+      for (var i = 0; i < 6; i++) {
+        await t.pump();
+      }
+      expect(ear.sounds.length, before + (version == 'v1' ? 1 : 2));
+    }, on: quick);
   }
 
   final touched = AudiobookServer();

@@ -261,6 +261,22 @@ void main() {
     });
   });
 
+  testWidgets('the best match of a search is listened to', (tester) async {
+    final first = _recorded(1);
+    final shelf = _Shelf(first)..server.found['top'] = first;
+    await _open(tester, shelf, (tour) async {
+      final opened = await _watch(tour);
+      await tour.tap('Search');
+      await tester.enterText(find.byType(TextField).hitTestable(), 'tide');
+      await tour.settle(20);
+      expect(find.bySemanticsLabel(RegExp('best match')), findsOne);
+      expect(find.text('Read'), findsNothing);
+      await tester.tap(find.text('Listen'));
+      await tour.settle();
+      expect(opened, hasLength(1));
+    });
+  });
+
   testWidgets('a recording has a page with Listen and its chapters', (
     tester,
   ) async {
