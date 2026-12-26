@@ -247,6 +247,7 @@ class TvLink {
         ...can,
         'settle',
         if (_takes.contains('card')) 'card',
+        if (controls.value?.carded ?? false) 'uncard',
         if (able.step) ...['back', 'forward'],
         if (able.speed) 'speed',
         if (able.mode) 'mode',
@@ -479,10 +480,13 @@ class TvLink {
     final here = controls.value;
     if (here == null) return;
     final asking = here.r.openOver.asking.value;
-    if (_covered && !(asking && (word == 'play' || word == 'card'))) return;
+    const over = {'play', 'card', 'uncard'};
+    if (_covered && !(asking && over.contains(word))) return;
     switch (word) {
       case 'card':
         if (TvCard.read(rest) case final card?) here.shows?.call(card);
+      case 'uncard':
+        here.shows?.call(null);
       case 'next':
         here.nextPage();
       case 'previous':

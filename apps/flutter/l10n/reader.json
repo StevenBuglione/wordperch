@@ -8175,9 +8175,9 @@
     "en": "Show on TV",
     "es": "Mostrar en la TV"
   },
-  "remoteShownOn": {
-    "en": "Shown on %1$s",
-    "es": "Se ve en %1$s"
+  "remoteOnTheTv": {
+    "en": "On the TV",
+    "es": "En la TV"
   },
   "remoteHighlighted": {
     "en": "Highlighted",

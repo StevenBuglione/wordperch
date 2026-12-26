@@ -22,7 +22,7 @@ final _mara = _text.indexOf('Mara held it close');
 class _Den {
   int offset = _mara;
   String mode = 'focus';
-  bool cards = true;
+  bool cards = true, carded = false, deaf = false;
   final sent = <String>[];
   final notes = <Json>[];
   int _version = 0;
@@ -52,6 +52,7 @@ class _Den {
       ...['open', 'show', 'key', 'settle', 'back', 'forward'],
       ...['speed', 'mode', 'place', 'bookmark'],
       if (cards) 'card',
+      if (carded) 'uncard',
     ],
   };
 
@@ -63,7 +64,7 @@ class _Den {
 
   Map<String, Object> get replies => {
     'GET devices/now': () {
-      final facts = '$offset $mode';
+      final facts = '$offset $mode $carded';
       if (facts != _told) _version++;
       _told = facts;
       return _json({
@@ -73,7 +74,10 @@ class _Den {
     },
     'POST devices/den/commands': (http.BaseRequest request) {
       final body = jsonDecode((request as http.Request).body) as Json;
-      sent.add(body['action'] as String);
+      final action = body['action'] as String;
+      sent.add(action);
+      if (action.startsWith('card:')) carded = !deaf;
+      if (action == 'uncard') carded = false;
       return http.Response('', 202);
     },
     'POST books/test/word': {
@@ -235,10 +239,57 @@ void main() {
         (card.title, card.note, card.body),
         ('path', 'noun', 'A way made for walking.'),
       );
+      Future<void> hears() async {
+        await tester.pump(const Duration(seconds: 16));
+        await tour.settle(8);
+      }
+
+      expect(find.text('Show on TV'), findsNothing);
+      await hears();
+      expect(find.text('On the TV'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('On the TV')),
+        isSemantics(isToggled: true, isButton: true),
+      );
+      await tester.tap(find.text('On the TV'));
+      await tour.settle(8);
+      expect(den.sent.last, 'uncard');
+      await hears();
+      expect(find.text('Show on TV'), findsOneWidget);
+      await tester.tap(find.text('Show on TV'));
+      await tour.settle(8);
+      await hears();
+      den.carded = false;
+      await hears();
+      expect(find.text('Show on TV'), findsOneWidget);
+      expect(den.sent, hasLength(3));
+      Navigator.of(tester.element(find.text('Show on TV'))).pop();
+      await tour.settle(24);
       expect(
         tester.widget<RemoteWords>(find.byType(RemoteWords)).lines.said,
         contains('A single lamp'),
       );
+    });
+  });
+
+  testWidgets('a card that never came is not said to be there', (tester) async {
+    final den = _Den()..deaf = true;
+    await remote(tester, den, (tour) async {
+      await tester.tap(find.textContaining('Mara held it close').first);
+      await tour.settle(24);
+      await tapWord(tour, 'path');
+      await tester.tap(find.text('Show on TV'));
+      await tour.settle(4);
+      expect(find.text('On the TV'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('Show on TV'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the speed is said in full', (tester) async {
+    await remote(tester, _Den(), (tour) async {
+      expect(find.text('350 a minute'), findsOneWidget);
+      expect(find.bySemanticsLabel('350 words a minute'), findsOneWidget);
     });
   });
 

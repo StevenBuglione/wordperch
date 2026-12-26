@@ -4980,6 +4980,7 @@ class ReaderStrings {
   String remoteOnNamed(Object? v1) => _language == 'es' ? "En $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öñ $v1 ŏ⟧" : "On $v1";
   String get remoteOnSeconds => _language == 'es' ? "15 segundos adelante" : kDebugMode && _language == 'en-XA' ? "⟦Öñ 15 šéçöñđš ŏñé⟧" : "On 15 seconds";
   String get remoteOnSentence => _language == 'es' ? "Una frase adelante" : kDebugMode && _language == 'en-XA' ? "⟦Öñ å šéñţéñçé ŏñé⟧" : "On a sentence";
+  String get remoteOnTheTv => _language == 'es' ? "En la TV" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ţĥé ŢṼ ŏñé⟧" : "On the TV";
   String get remoteOnYourTv => _language == 'es' ? "En tu TV" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ýöûŕ ŢṼ ŏñé⟧" : "On your TV";
   String get remoteOnlyHere => _language == 'es' ? "Solo en este teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Öñļý öñ ţĥîš þĥöñé. ŏñé ţŵ⟧" : "Only on this phone.";
   String get remoteOpen => _language == 'es' ? "Abrir el mando" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ ţĥé ŕéɱöţé ŏñé⟧" : "Open the remote";
@@ -4989,7 +4990,6 @@ class ReaderStrings {
   String get remoteScan => _language == 'es' ? "Escanear el código" : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ţĥé çöđé ŏñé⟧" : "Scan the code";
   String get remoteScanWrong => _language == 'es' ? "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ îšñ’ţ å ŢṼ’š çöđé. Öþéñ ŴöŕđÞéŕçĥ öñ ýöûŕ ŢṼ åñđ þöîñţ åţ ţĥé çöđé ţĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.";
   String get remoteShowOnTv => _language == 'es' ? "Mostrar en la TV" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵ öñ ŢṼ ŏñé⟧" : "Show on TV";
-  String remoteShownOn(Object? v1) => _language == 'es' ? "Se ve en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šĥöŵñ öñ $v1 ŏñé⟧" : "Shown on $v1";
   String remoteSinceChapter(Object? v1) => _language == 'es' ? "Desde el capítulo $v1 · hasta donde va la TV" : kDebugMode && _language == 'en-XA' ? "⟦Šîñçé çĥåþţéŕ $v1 · ûþ ţö ŵĥéŕé ţĥé ŢṼ îš ŏñé ţŵŏ ţĥŕ⟧" : "Since chapter $v1 · up to where the TV is";
   String get remoteSlower => _language == 'es' ? "Más lento" : kDebugMode && _language == 'en-XA' ? "⟦Šļöŵéŕ ŏñ⟧" : "Slower";
   String get remoteSmallerText => _language == 'es' ? "Texto más pequeño" : kDebugMode && _language == 'en-XA' ? "⟦Šɱåļļéŕ ţéхţ ŏñé⟧" : "Smaller text";
