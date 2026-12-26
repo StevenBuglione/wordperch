@@ -141,6 +141,9 @@ class HeardDoor {
       heard.save().catchError((Object _) => false);
 
   void dispose() {
+    final open = _open;
+    _open = null;
+    open?.dispose();
     _resting?.removeListener(_keepOurs);
     dock.removeListener(_tell);
   }

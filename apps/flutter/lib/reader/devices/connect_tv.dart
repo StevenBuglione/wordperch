@@ -9,12 +9,12 @@ import '../../kit.dart';
 import '../../native/code_scanner.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
-import '../admin/decision.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../perch/scan_page.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'tv_question.dart';
 
 Future<bool> approveTv(
   BuildContext context,
@@ -25,15 +25,9 @@ Future<bool> approveTv(
   try {
     final target = await service.review(code);
     if (!context.mounted) return false;
-    final accepted = await ownerDecision(
-      context,
-      context.words.devicesConnectNamed(target['name'] as String),
-      context.words.clientThisTVWillBeAbleToShow,
-      context.words.devicesConnect,
-      destructive: false,
-    );
-    if (accepted != true) return false;
-    await service.approve(target['id'] as String, code);
+    final asks = await askToConnect(context, target['name'] as String);
+    if (asks == null) return false;
+    await service.approve(target['id'] as String, code, askFirst: asks);
     return true;
   } on Object catch (e) {
     if (context.mounted) {

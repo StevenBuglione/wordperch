@@ -29,6 +29,20 @@ If the books can't be deleted, the app keeps the old cookie and tries again at t
 
 **Sign out all other devices** asks for the account password first, so a stolen sign-in can't shut its owner out. `GET me/devices` says whether it is needed in `passwordToSignOutOthers`. A device trusted for administration doesn't need it. Neither does an account without a WordPerch password, because it has nothing to enter. Signing out a single device never asks.
 
+## Several people on one TV
+
+A TV keeps the people who have read on it. **Who's reading?** opens from the name in the side menu. Each person was added once with a code from their own phone, so an admin can't put someone on a TV.
+
+- **One row each.** Every person has a `display_device` row and a display cookie of their own on that TV. A switch uses the other cookie and never asks for a new code. `POST display/turn` begins a turn and `DELETE display/turn` ends one.
+- **Ask on this phone first.** The question is on the sheet that adds a TV and on the TV's page in **Settings → Devices**. It starts on when the app lock is on. Without it, anyone at the TV can switch to that person, and the sheet says so.
+- **A resting person.** With the question on, the end of a turn moves the row's verifier to `resting`. The TV's cookie then opens nothing until `PUT devices/{id}/turn` brings a yes from a phone signed in to the same account. A question ends six seconds after the TV stops asking. It is kept in memory only.
+- **A server out of reach.** The TV writes down whose turn it still has to end before it clears anything. It ends that turn before it asks for any other, so a person who wants to be asked is asked even when the server missed their leaving. Without the server nobody can be switched to.
+- **What leaves the TV.** A switch first keeps the place of what is playing, for at most three seconds. It then ends the book or recording with its music and its notification, and builds the app again for the next person. It clears search history, the remembered Home and the pictures in memory. Kept covers have one folder for each person, and taking someone off the TV deletes theirs.
+
+An open app waits on `GET devices/now` even while its reader has no TV. The first one is therefore known at once, wherever it was added, and can ask right away.
+
+A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
+
 ## Work without a request
 
 Phone notifications, automations, lending and AI tools open a reader's library without a sign-in to check. They open the same libraries as the app: the server's Kavita, folders, the reader's own library and any linked server, each only if the reader has it. The age limit, hidden libraries and permissions are the same too. While a library doesn't answer, the last age limit it gave still applies to the others, in the app as well.

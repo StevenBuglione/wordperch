@@ -11,6 +11,7 @@ import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
+import '../data/tv_people.dart';
 import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
@@ -43,6 +44,7 @@ import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
+import 'devices/tv_question.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
@@ -83,6 +85,7 @@ import 'resume_strip.dart';
 import 'search/library_tab.dart';
 import 'search/search_route.dart';
 import 'search_groups.dart';
+import 'session_host.dart';
 import 'settings/account_menu.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
@@ -175,6 +178,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   final calling = ValueNotifier(false);
   bool _offers = false;
   TvOffering? _offering;
+  TvTurns? _turns;
   late final shelfChanges = Listenable.merge([
     listening,
     session.readingSpot,
@@ -347,7 +351,20 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     wasPaged = paged;
     _offerTv(on: paged);
+    if (!session.api.isDisplay) _turns ??= TvTurns(session, _navigator);
+    _sharing = SessionHost.peopleOf(context)?..leaving = _leaveTv;
   }
+
+  TvPeople? _sharing;
+
+  Future<void> _leaveTv() async {
+    await door.rest();
+    final docked = listening.item?.player;
+    docked?.pause();
+    await docked?.save();
+  }
+
+  NavigatorState? _navigator() => mounted ? Navigator.of(context) : null;
 
   void showOlderNotes(bool show) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -703,6 +720,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.readingSpot.removeListener(changedSpot);
     if (_offers) session.tvOffer.removeListener(changedSpot);
     _offering?.dispose();
+    _turns?.dispose();
     _rooms?.dispose();
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
@@ -711,6 +729,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();
+    if (_sharing?.leaving == _leaveTv) _sharing?.leaving = null;
     door.dispose();
     listening.dispose();
     typeHint?.dispose();
@@ -867,9 +886,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _offers = on;
     session.tvs.input = on;
     _offering?.dispose();
-    _offering = on
-        ? TvOffering(session, () => mounted ? Navigator.of(context) : null)
-        : null;
+    _offering = on ? TvOffering(session, _navigator) : null;
     on
         ? session.tvOffer.addListener(changedSpot)
         : session.tvOffer.removeListener(changedSpot);
