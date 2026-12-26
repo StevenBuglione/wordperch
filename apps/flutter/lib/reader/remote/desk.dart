@@ -63,7 +63,7 @@ class RemoteDesk extends ChangeNotifier {
     _met |= _shown != null || next != null;
     _shown = next;
     _guess.removeWhere((key, value) => next?.data[key] == value);
-    if (_cardThere) _cardComes = false;
+    if (_cardThere == _cardWanted) _cardWanted = null;
     notifyListeners();
   }
 
@@ -71,6 +71,7 @@ class RemoteDesk extends ChangeNotifier {
     if (id == other) return;
     id = other;
     _carded = null;
+    _cardWanted = null;
     _guess.clear();
     _typed = null;
     _news();
@@ -86,7 +87,11 @@ class RemoteDesk extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> send(String action, {Json expect = const {}}) {
+  Future<void> send(
+    String action, {
+    Json expect = const {},
+    VoidCallback? refused,
+  }) {
     if (expect.isNotEmpty) _expect(expect);
     final to = id;
     return _queue = _queue.then((_) async {
@@ -97,6 +102,7 @@ class RemoteDesk extends ChangeNotifier {
         if (_closed || e.signedOut) return;
         _guess.clear();
         _trouble = e;
+        refused?.call();
         notifyListeners();
       }
     });
@@ -162,33 +168,33 @@ class RemoteDesk extends ChangeNotifier {
       unawaited(send('speed:$next', expect: {'speed': next}));
 
   String? _carded;
-  bool _cardComes = false;
+  bool? _cardWanted;
   Timer? _cardWait;
 
   bool get _cardThere => now?.can('uncard') ?? false;
 
-  bool carded(String title) => _carded == title && (_cardComes || _cardThere);
+  bool carded(String title) => _carded == title && (_cardWanted ?? _cardThere);
 
   void card(TvCard card) {
     _carded = card.title;
-    _cardComes = true;
-    _cardWait?.cancel();
-    _cardWait = Timer(_comes, _cardCame);
-    notifyListeners();
-    unawaited(send('card:${card.write()}'));
+    _wantCard('card:${card.write()}', there: true);
   }
 
-  void _cardCame() {
-    if (_closed || !_cardComes) return;
-    _cardComes = false;
+  void uncard() => _wantCard('uncard', there: false);
+
+  void _wantCard(String action, {required bool there}) {
+    _cardWanted = there;
     _cardWait?.cancel();
+    _cardWait = Timer(_comes, _cardAsItIs);
     notifyListeners();
+    unawaited(send(action, refused: _cardAsItIs));
   }
 
-  void uncard() {
-    _carded = null;
+  void _cardAsItIs() {
+    _cardWait?.cancel();
+    if (_closed || _cardWanted == null) return;
+    _cardWanted = null;
     notifyListeners();
-    unawaited(send('uncard'));
   }
 
   void goTo(String href, int offset) => unawaited(send('place:$offset:$href'));
