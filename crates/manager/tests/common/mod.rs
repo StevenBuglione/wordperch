@@ -1,10 +1,11 @@
 #![allow(dead_code, reason = "each test file uses its own part of the stand-in computer")]
 
 mod home;
+pub(crate) mod old;
 pub(crate) mod person;
 pub(crate) mod tailnet;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
@@ -17,10 +18,11 @@ use serde::{Deserialize, Serialize};
 use wordperch_address_api::program::{Said, Told};
 use wordperch_address_api::{KEPT_FILE, Kept};
 use wordperch_manager::{
-    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, Outside, Place, REQUEST_SERVICE, REQUEST_WATCH, Reach,
-    Run, SERVICE, UPDATER,
+    ADDRESS_SERVICE, ADDRESS_WATCH, Expected, Host, Installer, OLD_SERVICE, OLD_TIMER, Outside, Place, REQUEST_SERVICE,
+    REQUEST_WATCH, Reach, Run, SERVICE, UPDATER,
 };
 use wordperch_manager_api::{Bundle, Check, Code, Finding, LibraryState, Problem, Service, Step, Trust};
+use wordperch_store::replace::Access;
 use wordperch_store::snapshot::{self, Sources};
 use wordperch_store::{DATABASE_FILE, Migrator, Store, migrations};
 use wordperch_testkit::registry::Registry;
@@ -84,7 +86,10 @@ impl Build {
 #[derive(Debug, Default)]
 struct State {
     units: BTreeMap<String, Service>,
-    enabled: bool,
+    enabled: BTreeSet<String>,
+    reads_at: Option<(Step, String)>,
+    old_breaks: bool,
+    wont_run: Option<&'static str>,
     lingering: bool,
     root: bool,
     space: Option<u64>,
@@ -268,24 +273,37 @@ impl Host for Computer {
         Ok(())
     }
 
-    fn enable(&self, _: &str) -> Result<(), Problem> {
-        self.inner().enabled = true;
+    fn enable(&self, unit: &str) -> Result<(), Problem> {
+        self.inner().enabled.insert(unit.to_owned());
         Ok(())
     }
 
-    fn disable(&self, _: &str) -> Result<(), Problem> {
-        self.inner().enabled = false;
+    fn disable(&self, unit: &str) -> Result<(), Problem> {
+        self.inner().enabled.remove(unit);
         Ok(())
     }
 
     fn start(&self, unit: &str) -> Result<(), Problem> {
         if unit == UPDATER {
             self.run_updater();
-        } else if [ADDRESS_SERVICE, ADDRESS_WATCH, REQUEST_SERVICE, REQUEST_WATCH].contains(&unit) {
+        } else if unit == OLD_SERVICE {
+            self.start_old();
+        } else if [
+            OLD_TIMER,
+            ADDRESS_SERVICE,
+            ADDRESS_WATCH,
+            REQUEST_SERVICE,
+            REQUEST_WATCH,
+        ]
+        .contains(&unit)
+        {
             self.set(unit, Service::Running);
         } else if self.state(unit) != Service::Running
             && let Some(service) = self.serve()
         {
+            if service == Service::Running {
+                assert_ne!(self.state(OLD_SERVICE), Service::Running, "two servers at once");
+            }
             self.set(unit, service);
         }
         Ok(())
@@ -304,8 +322,8 @@ impl Host for Computer {
         self.inner().units.get(unit).copied().unwrap_or(Service::Stopped)
     }
 
-    fn is_enabled(&self, _: &str) -> bool {
-        self.inner().enabled
+    fn is_enabled(&self, unit: &str) -> bool {
+        self.inner().enabled.contains(unit)
     }
 
     fn starts_with_computer(&self) -> bool {
@@ -358,10 +376,25 @@ impl Host for Computer {
                     .map(drop)
                     .map_err(|error| said(&error))
             }
-            ["backup", "return-to", from, target] => {
-                wordperch_store::replace::prepare_return(&state, &assets, Path::new(from), Path::new(target))
-                    .map(drop)
-                    .map_err(|error| said(&error))
+            ["backup", "return-to", from, target] => wordperch_store::replace::prepare_return(
+                &state,
+                &assets,
+                Path::new(from),
+                Path::new(target),
+                Access::AsBackedUp,
+            )
+            .map(drop)
+            .map_err(|error| said(&error)),
+            ["backup", "hand-back", from, target] => {
+                return wordperch_store::replace::prepare_return(
+                    &state,
+                    &assets,
+                    Path::new(from),
+                    Path::new(target),
+                    Access::AsToday,
+                )
+                .map(|effects| format!(r#"{{"accessKept":{}}}"#, effects.access_kept))
+                .map_err(|error| said(&error));
             }
             ["admin", "link"] => return Ok(self.link(run)),
             ["admin", "setup"] => return Ok(self.setup_facts()),
@@ -380,6 +413,16 @@ impl Host for Computer {
             other => Err(format!("unknown: {other:?}")),
         }
         .map(|()| String::new())
+    }
+
+    fn starts(&self, program: &Path) -> Result<(), String> {
+        assert!(program.exists());
+        self.inner().wont_run.map_or(Ok(()), |why| Err(why.to_owned()))
+    }
+
+    fn served(&self, base: &str) -> Option<(String, i64)> {
+        assert_eq!(base, old::BASE);
+        (self.state(OLD_SERVICE) == Service::Running).then(|| ("0.1.0".to_owned(), i64::from(old::BUILD)))
     }
 
     fn trial(&self, run: &Run, expected: &Expected, _: Duration) -> Result<(), String> {
@@ -405,6 +448,9 @@ impl Host for Computer {
         if still_starting > 0 {
             self.inner().still_starting = still_starting - 1;
             return Err("it is still starting".to_owned());
+        }
+        if expected.page.is_none() {
+            return self.old_is_ready(expected);
         }
         let place = self.home.join("wordperch");
         let release = fs::read_link(place.join("current")).map_err(|error| error.to_string())?;
@@ -454,6 +500,10 @@ impl Host for Computer {
     fn passed(&self, step: Step, point: &'static str) {
         let here = (step, point.to_owned());
         let mut state = self.inner();
+        if state.reads_at.as_ref() == Some(&here) {
+            state.reads_at = None;
+            old::read_on(&self.home, old::LAST_PLACE);
+        }
         state.points.push(here.clone());
         if state.crash.as_ref() == Some(&here) {
             state.crash = None;

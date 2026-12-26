@@ -13,8 +13,8 @@ use common::tailnet::{Next, ORIGIN, SIGN_IN};
 use common::{Home, build, unsigned};
 use wordperch_address_api::{Phase, Reach, Trouble};
 use wordperch_manager_api::{
-    Books, Check, Code, Condition, Finding, Guide, Kind, Manager as _, Need, Part, PartState, Progress, Removal, Setup,
-    SetupState, Shelves, Tailscale, Watch,
+    Books, Check, Code, Condition, Finding, Guide, Kind, Manager as _, Need, Note, Part, PartState, Progress, Removal,
+    Setup, SetupState, Shelves, Tailscale, Watch,
 };
 
 #[derive(Default)]
@@ -193,6 +193,28 @@ fn an_agent_gets_each_link_as_its_answer_and_goes_on_from_there() {
 }
 
 #[test]
+fn books_given_with_the_address_are_connected_before_the_sign_in() {
+    let home = Home::with_tailscale();
+    home.tailscale(&steps());
+    let folder = home.path("Novels");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("lantern.epub"), "a book").unwrap();
+    let agent = Setup {
+        tailscale: Some(Tailscale::MyDevices),
+        books: Some(Books::Folder(folder)),
+        waits: false,
+        watched: false,
+        ..setup(&home)
+    };
+    let first = home.manager().setup(&agent, &()).unwrap();
+    assert_eq!(first.person.as_ref().unwrap().link, SIGN_IN);
+    assert_eq!(state_of(&first, Part::Books), PartState::Done, "{first:?}");
+    let next = Setup { books: None, ..agent };
+    let again = home.manager().setup(&next, &()).unwrap();
+    assert_eq!(state_of(&again, Part::Books), PartState::Done, "{again:?}");
+}
+
+#[test]
 fn an_agent_that_was_told_nothing_is_never_asked_and_chooses_nothing() {
     let home = Home::with_tailscale();
     let agent = Setup {
@@ -357,6 +379,14 @@ fn turning_it_off_and_uninstalling_leave_nothing_behind() {
     let state = home.manager().setup(&off, &()).unwrap();
     assert!(state.address.unwrap().starts_with("http://"));
     assert!(!home.holds_address());
+    let points = |notes: &[Note]| {
+        notes
+            .iter()
+            .any(|note| note.message.contains("https://login.tailscale.com/admin/machines"))
+    };
+    assert!(points(&state.notes), "{:?}", state.notes);
+    let again = home.manager().setup(&off, &()).unwrap();
+    assert!(!points(&again.notes), "it was off already");
 
     home.tailscale(&[(1, Next::Is(Phase::Ready))]);
     let on = Setup {
@@ -380,7 +410,8 @@ fn turning_it_off_and_uninstalling_leave_nothing_behind() {
         confirmed: Some("wordperch".to_owned()),
         dry_run: false,
     };
-    home.manager().uninstall(&gone).unwrap();
+    let change = home.manager().uninstall(&gone).unwrap();
+    assert!(points(&change.notes), "{:?}", change.notes);
     assert_eq!(home.turns().last(), Some(&None), "it signs out first");
     assert!(!home.root().exists());
 }

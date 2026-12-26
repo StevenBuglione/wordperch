@@ -156,6 +156,14 @@ impl Host for Computer {
         }
     }
 
+    fn starts(&self, _: &Path) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn served(&self, _: &str) -> Option<(String, i64)> {
+        None
+    }
+
     fn trial(&self, _: &Run, _: &Expected, _: Duration) -> Result<(), String> {
         Ok(())
     }

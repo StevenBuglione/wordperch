@@ -21,10 +21,7 @@ pub(crate) const OF_BLOCK: &str =
                 ORDER BY c.utf16_offset DESC LIMIT 1))
               FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=b.page_id AND k.id=b.id)";
 
-fn at(db: &Connection, source: &NoteSource) -> Result<Option<i64>> {
-    let (Some(edition), Some(href), Some(start)) = (&source.edition, &source.href, source.start) else {
-        return Ok(None);
-    };
+pub(crate) fn number(db: &Connection, edition: &str, href: &str, start: i64) -> Result<Option<i64>> {
     let number = db
         .query_row_cached(
             "SELECT number FROM reading_chapter WHERE edition_id=? AND href=? AND utf16_offset<=?
@@ -34,6 +31,13 @@ fn at(db: &Connection, source: &NoteSource) -> Result<Option<i64>> {
         )
         .optional()?;
     Ok(number.flatten())
+}
+
+fn at(db: &Connection, source: &NoteSource) -> Result<Option<i64>> {
+    let (Some(edition), Some(href), Some(start)) = (&source.edition, &source.href, source.start) else {
+        return Ok(None);
+    };
+    number(db, edition, href, start)
 }
 
 pub(crate) fn sources(db: &Connection, sources: &mut [NoteSource]) -> Result<()> {

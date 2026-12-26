@@ -27,21 +27,7 @@ impl<H: Host> Installer<H> {
     pub(crate) fn database(&self) -> Result<Option<u64>, Problem> {
         let version = wordperch_store::replace::applied(&self.place.state())
             .map_err(|error| Problem::new(Code::Failed, format!("WordPerch couldn't look at your data: {error}.")))?;
-        version
-            .map(|version| {
-                version
-                    .as_str()
-                    .split('.')
-                    .next()
-                    .and_then(|n| n.parse().ok())
-                    .ok_or_else(|| {
-                        Problem::new(
-                            Code::Failed,
-                            format!("Your data has a version WordPerch doesn't know: {version}."),
-                        )
-                    })
-            })
-            .transpose()
+        numbered(version)
     }
 
     fn check_database(&self, bundle: &Bundle) -> Result<(), Problem> {
@@ -170,6 +156,23 @@ impl<H: Host> Installer<H> {
         self.host.start(SERVICE).map_err(|problem| problem.message)?;
         self.become_ready(record, release)
     }
+}
+
+pub(crate) fn numbered(version: Option<wordperch_store::SchemaVersion>) -> Result<Option<u64>, Problem> {
+    let whole = |version: wordperch_store::SchemaVersion| {
+        let first = version
+            .as_str()
+            .split('.')
+            .next()
+            .and_then(|number| number.parse().ok());
+        first.ok_or_else(|| {
+            Problem::new(
+                Code::Failed,
+                format!("Your data has a version WordPerch doesn't know: {version}."),
+            )
+        })
+    };
+    version.map(whole).transpose()
 }
 
 pub(crate) fn trust(unsigned: bool) -> Trust {

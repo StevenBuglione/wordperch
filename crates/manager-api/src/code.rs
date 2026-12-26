@@ -180,6 +180,18 @@ codes! {
         cause: "Name a folder on this computer that holds WordPerch bundles and is apart from WordPerch's own.", fix: Some("wordperch updates --from <folder>") }
     UpdateFailed { WentBack, retry: true, person: true,
         cause: "The version before is running, and everyone's books and notes are safe. Open Updates to see why. WordPerch doesn't try that version again by itself.", fix: Some("wordperch status") }
+    ProgramsDontStart { NotReadyForIt, retry: false, person: true,
+        cause: "The bundle's programs need a standard Linux loader. NixOS has one only with programs.nix-ld.enable = true in its configuration. Nothing changed.", fix: None }
+    OldServerRefused { NotReadyForIt, retry: false, person: true,
+        cause: "The folder must hold a household server from before the manager, and its service must run from there. Nothing changed.", fix: None }
+    OldServerNotReady { NotRunning, retry: true, person: false,
+        cause: "WordPerch only takes over a server that works, so that it can compare the two. Start the old server first.", fix: Some("systemctl --user start wordperch-stable.service") }
+    TakeoverUndone { WentBack, retry: true, person: false,
+        cause: "The new server couldn't take its place, so the server from before is running again. Its folder and data are as they were.", fix: None }
+    NothingTakenOver { NotReadyForIt, retry: false, person: false,
+        cause: "This installation didn't take the place of another server, so there is none to give back to.", fix: Some("wordperch status") }
+    GiveBackUndone { WentBack, retry: true, person: false,
+        cause: "The server from before didn't become ready, so the new one is running again with its data.", fix: Some("wordperch doctor") }
     SettingRefused { NotRunning, retry: false, person: false,
         cause: "Each line of settings.env is a WORDPERCH_ setting, an equals sign and its value. WordPerch sets its own folders and port. Correct the line, then start the server.", fix: Some("wordperch start") }
     ChangeUnfinished { Busy, retry: true, person: false,

@@ -9,7 +9,7 @@ use crate::{Expected, Host, Installer, Run, failed};
 
 pub(crate) const ADDRESS_FOLDER: &str = "WORDPERCH_ADDRESS_DIR";
 pub(crate) const UPDATES_FOLDER: &str = "WORDPERCH_UPDATES_DIR";
-const MANAGED: [&str; 14] = [
+pub(crate) const MANAGED: [&str; 14] = [
     "WORDPERCH_STATE_DIR",
     "WORDPERCH_ASSETS_DIR",
     "WORDPERCH_PLUGINS_DIR",

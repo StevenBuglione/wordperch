@@ -36,6 +36,8 @@ pub enum Outcome {
     Updated,
     AlreadyCurrent,
     WentBack,
+    TookOver,
+    GaveBack,
     Started,
     AlreadyRunning,
     Stopped,
@@ -109,6 +111,8 @@ pub struct Status {
     pub starts_with_computer: bool,
     pub previous: Option<Release>,
     pub went_back_from: Option<Release>,
+    #[schemars(description = "The folder of the server from before the manager, while this one has its place.")]
+    pub took_over: Option<String>,
     pub operation: Option<Operation>,
     pub notes: Vec<Note>,
 }

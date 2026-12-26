@@ -5,8 +5,8 @@ use wordperch_contract::types::NoteScrap;
 use wordperch_core::utf16;
 use wordperch_notebook_api::{Asking, Excerpt, KeptRule, KnownBlock, PLAIN, Packet, StorySoFar};
 
-use super::may_be_replaced;
 use super::said::{LONGEST_NOTE, LONGEST_STORY, most_notes};
+use super::{may_be_replaced, wonder};
 use crate::model::clip;
 
 const BUDGET: i64 = 6_000;
@@ -107,7 +107,11 @@ fn instructions(packet: &Packet) -> String {
         (!packet.rules.is_empty()).then_some(THEIR_RULES),
         (packet.rules.len() > 1).then_some(CLASHES),
     ];
-    parts.into_iter().flatten().collect::<Vec<_>>().join("\n\n")
+    let parts = parts.into_iter().flatten().map(str::to_owned);
+    parts
+        .chain(wonder::instructions(&packet.wonder))
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 pub(crate) fn excerpt(at: usize, passage: &Excerpt) -> String {
@@ -198,6 +202,10 @@ fn prompt(packet: &Packet) -> String {
             }),
         ),
         ("The story so far", told(&packet.story)),
+        (
+            "What they thought about earlier chapters",
+            wonder::thoughts(&packet.wonder),
+        ),
     ];
     let shown = sections.into_iter().filter(|(_, text)| !utf16::is_blank(text));
     shown
@@ -254,6 +262,7 @@ fn schema(packet: &Packet) -> Value {
     if packet.rules.len() > 1 {
         fields.push(("clashes", list(&object(&[("older", text.clone()), ("newer", text)]))));
     }
+    fields.extend(wonder::fields(&packet.wonder));
     object(&fields)
 }
 

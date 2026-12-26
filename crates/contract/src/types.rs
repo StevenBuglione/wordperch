@@ -96,7 +96,8 @@ pub use books::{
     AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
     BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
     CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
-    ChapterPeople, ChapterPeopleState, ChapterPerson, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
+    ChapterPeople, ChapterPeopleState, ChapterPerson, ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack,
+    ChapterQuestionShown, ChapterQuestions, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
     LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
     ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
     ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
@@ -247,9 +248,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_ma_to_pu(registry);
     register_re_to_sa(registry);
     register_se_to_sp(registry);
-    books::catch_up::register(registry);
-    books::test_me::register(registry);
-    books::register_words(registry);
+    books::register_questions_and_words(registry);
     editions::register(registry);
     folders::register(registry);
     home::register(registry);

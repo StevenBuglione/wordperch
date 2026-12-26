@@ -1,11 +1,26 @@
-#![expect(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
+#![expect(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "tests fail by panicking"
+)]
 
+#[path = "registry/channel.rs"]
+mod channel;
+#[path = "registry/history.rs"]
+mod history;
 #[path = "registry/install.rs"]
 mod install;
+#[path = "registry/policy.rs"]
+mod policy;
 #[path = "registry/private.rs"]
 mod private;
+#[path = "registry/programs.rs"]
+mod programs;
 #[path = "registry/recovery.rs"]
 mod recovery;
+#[path = "registry/signed.rs"]
+mod signed;
 
 use std::sync::{Arc, Mutex};
 

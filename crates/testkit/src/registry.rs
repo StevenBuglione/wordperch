@@ -1,3 +1,5 @@
+mod signer;
+
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -5,26 +7,26 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use ring::rand::SystemRandom;
-use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair as _};
+use ring::signature::{EcdsaKeyPair, KeyPair as _};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+
+pub use signer::Role;
+use signer::{Staff, bundle, key_id, key_pair, pem};
 
 const MANIFEST: &str = "application/vnd.oci.image.manifest.v1+json";
 const INDEX: &str = "application/vnd.oci.image.index.v1+json";
 const EMPTY: &str = "application/vnd.oci.empty.v1+json";
 const BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
 const CATALOG: &str = "application/vnd.wordperch.plugin.catalog.v1+json";
+const WASM: &str = "application/wasm";
+const WASM_CONFIG: &str = "application/vnd.wasm.config.v0+json";
 const REPOSITORY: &str = "plugins";
 const TOKEN: &str = "stand-in-token";
-const P256: [u8; 26] = [
-    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce,
-    0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
-];
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signing {
     Registry,
+    By(Role),
     Foreign,
     Flipped,
     Another,
@@ -80,9 +82,9 @@ impl Entry {
         let config = if self.serving == Serving::Mislabelled {
             "application/vnd.oci.image.config.v1+json"
         } else {
-            "application/vnd.wasm.config.v0+json"
+            WASM_CONFIG
         };
-        manifest(config, "application/wasm", &self.bytes, None)
+        manifest(config, WASM, &self.bytes, None)
     }
 
     pub fn digest(&self) -> String {
@@ -100,10 +102,22 @@ pub struct Artifact {
     pub serving: Serving,
 }
 
+impl Artifact {
+    fn manifest(&self) -> Vec<u8> {
+        let config = if self.media == WASM { WASM_CONFIG } else { EMPTY };
+        manifest(config, &self.media, &self.bytes, None)
+    }
+
+    pub fn digest(&self) -> String {
+        digest(&self.manifest())
+    }
+}
+
 #[derive(Debug)]
 pub struct Registry {
     address: SocketAddr,
     key: EcdsaKeyPair,
+    staff: Staff,
     state: Arc<Mutex<State>>,
 }
 
@@ -125,12 +139,14 @@ type Answer = (u16, Vec<u8>, Vec<(&'static str, String)>);
 
 impl Registry {
     pub fn start(entries: Vec<Entry>) -> std::io::Result<Self> {
-        let key = key_pair().ok_or_else(|| std::io::Error::other("no P-256 key"))?;
+        let no_key = || std::io::Error::other("no P-256 key");
+        let (key, staff) = (key_pair().ok_or_else(no_key)?, Staff::hired().ok_or_else(no_key)?);
         let listener = TcpListener::bind("127.0.0.1:0")?;
         let address = listener.local_addr()?;
         let registry = Self {
             address,
             key,
+            staff,
             state: Arc::new(Mutex::new(State {
                 entries,
                 ..State::default()
@@ -170,6 +186,10 @@ impl Registry {
 
     pub fn public_key(&self) -> String {
         pem(self.key.public_key().as_ref())
+    }
+
+    pub fn public_key_of(&self, role: Role) -> String {
+        self.staff.public_key(role)
     }
 
     pub fn key_id(&self) -> String {
@@ -235,7 +255,7 @@ impl Registry {
     fn push_artifacts(&self, objects: &mut HashMap<String, Answer>, artifacts: &[Artifact]) {
         for artifact in artifacts {
             let how = (artifact.signing, artifact.serving);
-            let manifest = manifest(EMPTY, &artifact.media, &artifact.bytes, None);
+            let manifest = artifact.manifest();
             self.push_content(objects, &artifact.repository, &manifest, &artifact.bytes, how);
             let tagged = format!("/v2/{}/manifests/{}", artifact.repository, artifact.tag);
             objects.insert(tagged, found(MANIFEST, manifest));
@@ -287,6 +307,7 @@ impl Registry {
         };
         let bundle = match signing {
             Signing::Registry | Signing::Another => bundle(&self.key, &subject, false),
+            Signing::By(role) => bundle(self.staff.key(role), &subject, false),
             Signing::Flipped => bundle(&self.key, &subject, true),
             Signing::Foreign => key_pair().and_then(|key| bundle(&key, &subject, false)),
             Signing::Unsigned => None,
@@ -363,40 +384,6 @@ fn catalog(entries: &[Entry]) -> Value {
         })
         .collect();
     json!({"name": "Stand-in Registry", "plugins": plugins})
-}
-
-fn key_pair() -> Option<EcdsaKeyPair> {
-    let rng = SystemRandom::new();
-    let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng).ok()?;
-    EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng).ok()
-}
-
-fn bundle(key: &EcdsaKeyPair, subject: &str, flipped: bool) -> Option<Vec<u8>> {
-    let kind = "application/vnd.in-toto+json";
-    let payload = json!({
-        "_type": "https://in-toto.io/Statement/v1",
-        "subject": [{"digest": {"sha256": subject.strip_prefix("sha256:")?}}],
-        "predicateType": "https://sigstore.dev/cosign/sign/v1",
-        "predicate": {},
-    })
-    .to_string();
-    let message = format!("DSSEv1 {} {kind} {} {payload}", kind.len(), payload.len());
-    let mut signature = key
-        .sign(&SystemRandom::new(), message.as_bytes())
-        .ok()?
-        .as_ref()
-        .to_vec();
-    if let Some(last) = signature.last_mut().filter(|_| flipped) {
-        *last ^= 1;
-    }
-    let bundle = json!({
-        "mediaType": BUNDLE,
-        "verificationMaterial": {"publicKey": {"hint": ""}},
-        "dsseEnvelope": {
-            "payload": STANDARD.encode(payload), "payloadType": kind, "signatures": [{"sig": STANDARD.encode(signature)}],
-        },
-    });
-    Some(bundle.to_string().into_bytes())
 }
 
 fn accept(listener: &TcpListener, address: SocketAddr, state: &Arc<Mutex<State>>) {
@@ -499,16 +486,6 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer, stop_after: i
     drop(stream.flush());
     drop(stream.shutdown(std::net::Shutdown::Write));
     drop(stream.read(&mut [0; 1]));
-}
-
-fn pem(point: &[u8]) -> String {
-    let body = STANDARD.encode([&P256[..], point].concat());
-    let (first, second) = body.split_at(64);
-    format!("-----BEGIN PUBLIC KEY-----\n{first}\n{second}\n-----END PUBLIC KEY-----\n")
-}
-
-fn key_id(point: &[u8]) -> String {
-    hex(&Sha256::digest([&P256[..], point].concat()))[..16].to_owned()
 }
 
 fn digest(bytes: &[u8]) -> String {

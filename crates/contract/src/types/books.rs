@@ -1,6 +1,7 @@
 mod annotations;
 mod ask;
 pub(super) mod catch_up;
+pub(super) mod chapter_question;
 mod study;
 pub(super) mod test_me;
 mod words;
@@ -16,6 +17,9 @@ pub use ask::{
 pub use catch_up::{
     BookCatchUp, CatchUpAsk, CatchUpChapter, CatchUpLine, CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark,
     CatchUpState, CatchUpTold,
+};
+pub use chapter_question::{
+    ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack, ChapterQuestionShown, ChapterQuestions,
 };
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
@@ -578,7 +582,10 @@ pub struct Suggestions {
     pub suggestions: Vec<Suggestion>,
 }
 
-pub(super) fn register_words(registry: &mut crate::wire::Registry) {
+pub(super) fn register_questions_and_words(registry: &mut crate::wire::Registry) {
+    catch_up::register(registry);
+    test_me::register(registry);
+    chapter_question::register(registry);
     words::register(registry);
     xray::register(registry);
 }

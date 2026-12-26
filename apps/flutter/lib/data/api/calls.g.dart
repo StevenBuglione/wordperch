@@ -2007,6 +2007,19 @@ final class ApiCalls {
       .lines(Operation.displayJudgeTestMe, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
       .map((line) => _decode(() => TestJudged.fromJson(_line(line) as Json)));
 
+  Future<ChapterQuestions> readerChapterQuestion({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerChapterQuestion, path: {'id': id}, reader: reader);
+    return _decode(() => ChapterQuestions.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> readerAnswerChapterQuestion({required String id, required String question, required ChapterQuestionAnswer body, String? reader}) async {
+    await api.call(Operation.readerAnswerChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> readerSawChapterQuestion({required String id, required String question, required ChapterQuestionShown body, String? reader}) async {
+    await api.call(Operation.readerSawChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
+  }
+
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
     return _decode(() => [for (final e in _json(reply) as List) ModelOption.fromJson(e as Json)]);
@@ -3438,6 +3451,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.bookMetadataSuggestions, 200) => Suggestions.fromJson(json as Json),
     (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
+    (Operation.readerChapterQuestion, 200) => ChapterQuestions.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),

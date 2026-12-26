@@ -1113,6 +1113,12 @@ health
             (method:GET) *
             words
               (method:POST) *
+          question
+            {question}
+              shown
+                (method:POST) *
+              (method:POST) *
+            (method:GET) *
           next-issue
             (method:GET) *
           notes

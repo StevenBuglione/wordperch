@@ -26,6 +26,7 @@ mod shelves;
 mod source;
 mod status;
 mod steps;
+mod takeover;
 mod told;
 mod uninstall;
 mod units;
@@ -36,7 +37,7 @@ use std::path::PathBuf;
 
 use wordperch_manager_api::{
     Bundle, Change, Checkup, Code, Connection, Guide, Install, Logs, Manager, Problem, Removal, Setup, SetupState,
-    Source, Start, Status, Trust, Updates, Watch,
+    Source, Start, Status, Takeover, Trust, Updates, Watch,
 };
 
 pub use agent::Elsewhere;
@@ -48,6 +49,7 @@ pub use layout::{
     SERVER_PROGRAM, SERVICE, UPDATER,
 };
 pub use lock::Lock;
+pub use takeover::{BLOCK, OLD_SERVICE, OLD_TIMER};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outside {
@@ -83,6 +85,14 @@ impl<H: Host> Manager for Installer<H> {
 
     fn rollback(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem> {
         self.roll_back(dry_run, watch)
+    }
+
+    fn take_over(&self, request: &Takeover, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.take_over_from(request, watch)
+    }
+
+    fn give_back(&self, dry_run: bool, watch: &dyn Watch) -> Result<Change, Problem> {
+        self.give_back_to_old(dry_run, watch)
     }
 
     fn start(&self, request: Start) -> Result<Change, Problem> {

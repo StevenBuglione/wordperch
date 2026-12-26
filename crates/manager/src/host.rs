@@ -12,6 +12,8 @@ use wordperch_manager_api::{Code, Problem, Service, Step};
 use crate::health::{self, Expected, Reach};
 
 const LAST_WORDS: usize = 2000;
+const NOT_STARTED: i32 = 126;
+const NOT_FOUND: i32 = 127;
 const STOP_LIMIT: Duration = Duration::from_secs(30);
 const PAUSE: Duration = Duration::from_millis(250);
 
@@ -36,6 +38,8 @@ pub trait Host {
     fn starts_with_computer(&self) -> bool;
     fn start_with_computer(&self) -> bool;
     fn server(&self, run: &Run) -> Result<String, String>;
+    fn starts(&self, program: &Path) -> Result<(), String>;
+    fn served(&self, base: &str) -> Option<(String, i64)>;
     fn trial(&self, run: &Run, expected: &Expected, limit: Duration) -> Result<(), String>;
     fn ready(&self, expected: &Expected) -> Result<(), String>;
     fn reach(&self, expected: &Expected) -> Result<(), Reach>;
@@ -96,6 +100,23 @@ fn command(run: &Run) -> Command {
     }
     command.envs(run.environment.iter().map(|(name, value)| (name, value)));
     command
+}
+
+pub(crate) fn read_settings(script: &str, folder: &Path, build: u32) -> io::Result<std::process::Output> {
+    let mut shell = Command::new("sh");
+    shell.env_clear();
+    for name in ["HOME", "PATH"] {
+        if let Some(value) = std::env::var_os(name) {
+            shell.env(name, value);
+        }
+    }
+    shell
+        .args(["-c", script, "sh"])
+        .arg(folder)
+        .arg(build.to_string())
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
 }
 
 pub fn become_server(run: &Run) -> io::Error {
@@ -208,6 +229,23 @@ impl Host for System {
         } else {
             Err(last_words(&output.stderr))
         }
+    }
+
+    fn starts(&self, program: &Path) -> Result<(), String> {
+        let output = Command::new(program)
+            .arg("--version")
+            .env_clear()
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| error.to_string())?;
+        match output.status.code() {
+            None | Some(NOT_STARTED..=NOT_FOUND) => Err(last_words(&output.stderr)),
+            Some(_) => Ok(()),
+        }
+    }
+
+    fn served(&self, base: &str) -> Option<(String, i64)> {
+        health::served(base)
     }
 
     fn trial(&self, run: &Run, expected: &Expected, limit: Duration) -> Result<(), String> {

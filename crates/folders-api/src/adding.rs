@@ -304,3 +304,6 @@ pub trait Adding<D: Db> {
     fn free(places: &Path) -> Result<u64, D::Failure>;
     fn writer(name: &str) -> String;
 }
+
+#[cfg(test)]
+mod tests;
