@@ -80,18 +80,43 @@ class SideBySide extends StatelessWidget {
   final List<int> shares;
   final double gap;
 
+  static const least = 330.0, alone = 680.0, under = 44.0;
+
   @override
   Widget build(BuildContext context) => WideRow(
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: gap,
-      children: [
-        for (final (i, child) in children.indexed)
-          Expanded(
-            flex: i < shares.length ? shares[i] : 1,
-            child: Measured(child),
-          ),
-      ],
+    LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+        final each =
+            (box.maxWidth - gap * (children.length - 1)) / children.length;
+        if (children.length == 1) {
+          return Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: alone * scale),
+              child: Measured(children.single),
+            ),
+          );
+        }
+        if (each < least * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: under,
+            children: [for (final child in children) Measured(child)],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: gap,
+          children: [
+            for (final (i, child) in children.indexed)
+              Expanded(
+                flex: i < shares.length ? shares[i] : 1,
+                child: Measured(child),
+              ),
+          ],
+        );
+      },
     ),
   );
 }
