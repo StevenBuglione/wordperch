@@ -9,6 +9,7 @@ clone = [
   "tests/integration/test_frozen_clients.py", # reads the whole history
   "tests/integration/test_git_hooks.py",      # needs Lefthook
   "tests/integration/test_household.py",      # six of its rehearsals need user namespaces, which the builders refuse
+  "tests/integration/test_managed.py",        # reads bundles, whose zstd needs Python 3.14 like the household's
   "tests/integration/test_remote_sync.py",    # tools/dev/remote asks Git which files to send
   "tools/dev/test_remote.py",                 # loads tools/dev/remote, which needs the clone
 ]
@@ -210,6 +211,10 @@ files = [
 [[by_hand]]
 why = "downloads and runs publishing tools and a registry"
 files = ["tests/integration/agent_recipes.py", "tests/integration/plugin_registry.py", "tests/integration/plugin_private.py"]
+
+[[by_hand]]
+why = "needs Flutter and a browser on one machine: flutter test --platform chrome test/browser"
+files = ["apps/flutter/test/browser/two_readers_test.dart"]
 
 [[by_hand]]
 why = "reads the archived Playground, which no build ships"

@@ -1768,10 +1768,19 @@ def batch_scope(server_only, dry_run):
     return "preview" if dry_run else "server" if server_only else "household"
 
 
-def status(check_iphone, expected=None):
+def running():
+    """The build the server runs and the commit it was made from: what the iPhone and the TV have to get."""
     if taken():
-        return managed.Managed(globals()).status(check_iphone, expected)
+        found = managed.Managed(globals()).release()
+        return {"build": found["build"], "commit": found["commit"]}
+    build = CURRENT.resolve(strict=True)
+    return {"build": int(build.name), "commit": json.loads((build / "release.json").read_text())["commit"]}
+
+
+def status(check_iphone, expected=None):
     with maintenance("status"):
+        if taken():
+            return managed.Managed(globals()).status(check_iphone, expected)
         # A standalone web patch can also be checked with plain status.
         number = int(CURRENT.resolve(strict=True).name)
         if check_iphone or expected is not None:
@@ -2072,13 +2081,15 @@ def maintenance(action):
             except BlockingIOError:
                 lock.seek(0)
                 phase = lock.read(128).decode("ascii", "ignore")
-                selected = CURRENT.resolve().name
+                # The manager names its folders <version>-<build>-<archive>, this tool <build>.
+                current = managed.root() / "current" if taken() else CURRENT
+                selected = re.search(r"(?:^|-)([0-9]+)(?=-|$)", current.resolve().name)
                 print("Maintenance in progress. Readiness has not been checked.")
                 if phase and phase.isprintable():
                     elapsed = max(0, int(time.time() - os.fstat(lock.fileno()).st_mtime))
                     print(f"{phase} ({elapsed // 60}m {elapsed % 60}s)")
-                if selected.isdecimal():
-                    print("Selected server build", selected)
+                if selected:
+                    print("Selected server build", selected[1])
                 raise SystemExit(os.EX_TEMPFAIL)
             yield None
             return
@@ -2111,6 +2122,7 @@ def main():
     cmd.add_parser("follow", help="Wait for a specific background batch and verify its targets without deploying").add_argument("batch")
     check = cmd.add_parser("status", help="Check server and browser health, or show maintenance progress and exit 75")
     check.add_argument("--iphone", action="store_true", help="Also compare the installed iPhone version without updating")
+    cmd.add_parser("release", help="Print the build the server runs and its commit as JSON, for scripts")
     web = cmd.add_parser("patch-web", help="Switch only the verified browser files on the current server")
     web.add_argument("--rollback", action="store_true", help="Use the original browser files for this build")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
@@ -2152,6 +2164,9 @@ def main():
             arg.codex_archive, opencode_archive=arg.opencode_archive)
     if arg.action == "status":
         return status(arg.iphone)
+    if arg.action == "release":
+        print(json.dumps(running()))
+        return
     if arg.action == "update" and (arg.background or arg.wait):
         # Only the worker acquires the maintenance lock.
         background_update(arg.server_only, arg.dry_run, wait=arg.wait)

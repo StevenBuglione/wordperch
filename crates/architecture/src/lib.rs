@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Package};
 use serde_json::Value;
 
+pub mod modules;
+
 pub const LAYERS: [&str; 6] = ["platform", "api", "domain", "adapter", "root", "tooling"];
 
 pub const BANNED: [(&str, &str); 4] = [

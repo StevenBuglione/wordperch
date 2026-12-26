@@ -13,7 +13,7 @@ const READING_TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "wo
 
 fn settings(p: &Preferences, display: bool) -> Value {
     let favorites: &[String] = if display { &[] } else { &p.favorites };
-    Obj::new(Mode::Full)
+    let settings = Obj::new(Mode::Full)
         .put("defaultModel", p.default_model.as_str())
         .put("tasks", Value::Object(p.tasks.clone()))
         .put("favorites", strings(favorites))
@@ -23,9 +23,12 @@ fn settings(p: &Preferences, display: bool) -> Value {
         .opt("openRouterFreeModel", p.open_router_free_model.as_deref())
         .opt("openRouterFreeAcceptedAt", p.open_router_free_accepted_at)
         .put("chatFavorites", p.chat_favorites.wire(Mode::Full))
-        .put("keepNotes", p.keeps_notes())
-        .put("askAboutChapters", p.asks_about_chapters())
-        .done()
+        .put("keepNotes", p.keeps_notes());
+    match p.ask_about_chapters {
+        Some(chosen) => settings.put("askAboutChapters", chosen),
+        None => settings,
+    }
+    .done()
 }
 
 fn option(o: &ModelOption) -> Value {
