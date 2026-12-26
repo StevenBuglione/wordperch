@@ -14,12 +14,18 @@ import '../contents/names.dart';
 import '../contents/sheet.dart' show ContentsTab;
 import '../highlights/passage.dart' show withoutTags;
 import '../i18n/language.dart';
+import '../past_chapter.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
 import 'panel.dart';
 
-typedef TvPlace = ({int section, int offset, ReadingWay? way, int? review});
-typedef HasReview = Future<bool> Function(int number);
+typedef TvPlace = ({
+  int section,
+  int offset,
+  ReadingWay? way,
+  PastChapter? review,
+});
+typedef HasReview = Future<bool> Function(PastChapter chapter);
 
 Future<TvPlace?> showTvContents(
   BuildContext context,
@@ -130,7 +136,7 @@ class _TvContentsState extends State<TvContents> {
     });
   }
 
-  void _go(int section, int offset, {ReadingWay? way, int? review}) =>
+  void _go(int section, int offset, {ReadingWay? way, PastChapter? review}) =>
       Navigator.pop(context, (
         section: section,
         offset: offset,
@@ -139,9 +145,9 @@ class _TvContentsState extends State<TvContents> {
       ));
 
   Future<void> _hold(OutlineEntry row) async {
-    final href = r.edition.chapters[row.section], number = r.chapter(href);
-    final asks = number != null && r.completed.contains(href)
-        ? widget.reviewed?.call(number)
+    final past = r.pastAt(row.section, row.offset);
+    final asks = past != null && r.chapters.finishedAt(row.section, row.offset)
+        ? widget.reviewed?.call(past)
         : null;
     final chosen = await showTvPanel<_Held>(context, (context) {
       final w = context.words;
@@ -177,7 +183,7 @@ class _TvContentsState extends State<TvContents> {
         _Held.listen => ReadingWay.listen,
         _Held.review => null,
       },
-      review: chosen == _Held.review ? number : null,
+      review: chosen == _Held.review ? past : null,
     );
   }
 

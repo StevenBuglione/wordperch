@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::reading::sentences;
 use wordperch_core::utf16;
 
 use crate::catalog::states;
@@ -142,12 +143,11 @@ pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> ru
 }
 
 fn passage(t: &[u16], offset: i32) -> Option<String> {
-    const CLOSERS: [u16; 4] = [0x22, 0x201d, 0x2019, 0x29];
     let n = t.len();
     let white = |u: u16| char::from_u32(u32::from(u)).is_some_and(utf16::is_whitespace);
     let is_end = |i: usize| {
-        t.get(i).is_some_and(|u| matches!(u, 0x2e | 0x21 | 0x3f | 0x0a))
-            && t.get(i + 1).is_none_or(|&next| white(next) || CLOSERS.contains(&next))
+        sentences::is_end(t, i)
+            || t.get(i) == Some(&0x0a) && t.get(i + 1).is_none_or(|&next| white(next) || sentences::closes(next))
     };
     let at = usize::try_from(offset.max(0)).unwrap_or(0).min(n);
     let mut start = at;
@@ -161,13 +161,17 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
     if end < n {
         end += 1;
     }
-    while t.get(end).is_some_and(|u| CLOSERS.contains(u)) {
+    while t.get(end).is_some_and(|u| sentences::closes(*u)) {
         end += 1;
     }
     let collapsed = collapse(t.get(start..end).unwrap_or_default());
     let mut passage = trim_units(&collapsed).to_vec();
     if passage.len() > 240 {
-        let mut cut = before_last_space(passage.get(..240).unwrap_or_default()).to_vec();
+        let mut cut = before_last_space(passage.get(..240).unwrap_or_default());
+        while cut.strip_suffix(&[0x2e]).is_some_and(sentences::ends_shortened) {
+            cut = before_last_space(cut);
+        }
+        let mut cut = cut.to_vec();
         cut.push(0x2026);
         passage = cut;
     }
@@ -212,5 +216,28 @@ mod tests {
             Some("The second sentence is where we stopped reading today.")
         );
         assert_eq!(passage(&"Short.".encode_utf16().collect::<Vec<_>>(), 0), None);
+    }
+
+    fn last_words(text: &str, near: &str) -> Option<String> {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let before = text.split(near).next().unwrap().encode_utf16().count();
+        passage(&units, i32::try_from(before).unwrap())
+    }
+
+    #[test]
+    fn a_title_or_an_initial_does_not_end_the_last_words() {
+        let text = "The lamps were lit early. She had long expected to meet the famous Mr. Pell and \
+                    his cousin J. Marsh there. Nobody came.";
+        let whole = "She had long expected to meet the famous Mr. Pell and his cousin J. Marsh there.";
+        for near in ["She had", "famous", "Pell", "Marsh"] {
+            assert_eq!(last_words(text, near).as_deref(), Some(whole), "from {near}");
+        }
+    }
+
+    #[test]
+    fn last_words_cut_for_length_do_not_stop_at_a_title() {
+        let text = format!("{}Mr. Pell{}.", "tide ".repeat(47), " waited".repeat(20));
+        let told = last_words(&text, "Pell").unwrap();
+        assert!(told.ends_with("tide…"), "{told}");
     }
 }

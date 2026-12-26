@@ -2,6 +2,7 @@ mod annotations;
 mod ask;
 pub(super) mod catch_up;
 pub(super) mod chapter_question;
+mod printed;
 mod study;
 pub(super) mod test_me;
 mod words;
@@ -21,6 +22,7 @@ pub use catch_up::{
 pub use chapter_question::{
     ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack, ChapterQuestionShown, ChapterQuestions,
 };
+pub use printed::PrintedStart;
 pub use study::{
     Challenge, ChapterDebrief, DebriefMoment, PreparedStudy, RecapBoundary, RecapScopes, StudyBlock, StudyCost,
     StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat, StudySource, TrialChoice,
@@ -87,6 +89,12 @@ pub struct BookDetail {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub contents: Option<Vec<ContentsEntry>>,
+    #[wire(
+        description = "Where each chapter the book prints begins, in order. When two listed ones begin in one file, count these and not the sections. Absent when they aren't known yet."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub printed_chapters: Option<Vec<PrintedStart>>,
     pub enrichments: Vec<BookEnrichment>,
     pub notes: Vec<HomeNote>,
     #[serde(default)]

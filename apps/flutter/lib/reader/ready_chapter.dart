@@ -93,6 +93,7 @@ class ReadyChapter {
           contents: (details?['contents'] as List? ?? []).cast<Json>(),
           sections: sections,
           files: edition.chapters,
+          told: (details?['printedChapters'] as List?)?.cast<Json>(),
         ),
         markup: ChapterStyle(source, copy.marks(place.href), href: place.href),
       );

@@ -34,7 +34,8 @@ class TvNote extends StatefulWidget {
   });
   final Notebook notebook;
   final String book, href, quote;
-  final int chapter, start;
+  final int start;
+  final int? chapter;
   final Dictation? speech;
   final ValueChanged<String>? handed;
   @override
@@ -106,7 +107,7 @@ class _TvNoteState extends State<TvNote> {
           'href': widget.href,
           'start': widget.start,
           'end': end,
-          'chapter': widget.chapter,
+          'chapter': ?widget.chapter,
           'quote': quote,
           'body': words,
           'id': id,
@@ -155,7 +156,10 @@ class _TvNoteState extends State<TvNote> {
                 Semantics(
                   header: true,
                   child: text(
-                    w.tvNoteTitleChapter(widget.chapter),
+                    switch (widget.chapter) {
+                      final chapter? => w.tvNoteTitleChapter(chapter),
+                      null => w.tvNoteTitle,
+                    },
                     26,
                     bold: true,
                   ),

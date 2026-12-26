@@ -80,18 +80,31 @@ fn empty(chapter: i32) -> ChapterDebrief {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+}
+
 pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
-    let Some(up_to) = scope.up_to else {
-        return empty(chapter);
-    };
-    if !(1..=up_to).contains(&chapter) {
+    if scope.up_to.is_none_or(|up_to| !(1..=up_to).contains(&chapter)) {
         return empty(chapter);
     }
+    debrief(scope, chapter, &|p| p.chapter == chapter)
+}
+
+pub fn printed_debrief(scope: &Scope, chapter: i32, parts: &[Part]) -> ChapterDebrief {
+    let holds = |p: &Passage, part: &Part| part.href == p.href && (part.start..part.end).contains(&p.start);
+    debrief(scope, chapter, &|p| parts.iter().any(|part| holds(p, part)))
+}
+
+fn debrief(scope: &Scope, chapter: i32, inside: &dyn Fn(&Passage) -> bool) -> ChapterDebrief {
     let book = BookNames::new(scope);
     let counts: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let count = |name: &str| counts.get(name).copied().unwrap_or(0);
     let hits: Vec<&Hit> = book.people().collect();
-    let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(|p| p.chapter == chapter);
+    let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(inside);
     let mut firsts: Vec<&Hit> = Vec::new();
     let mut first_of: HashMap<&str, usize> = HashMap::new();
     for &h in &hits {
@@ -126,7 +139,7 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     }
     let within = |note: &super::scope::Note| {
         let holds = |p: &&Passage| p.href == note.href && p.start < note.end && note.start < p.end;
-        scope.passages.iter().find(holds).is_some_and(|p| p.chapter == chapter)
+        scope.passages.iter().find(holds).is_some_and(inside)
     };
     let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|note| within(note)).collect();
     let noted = int(mine.len());

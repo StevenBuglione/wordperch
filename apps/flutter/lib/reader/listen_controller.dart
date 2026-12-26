@@ -565,7 +565,9 @@ class ListenController extends ChangeNotifier
       if (!current(turn)) return;
       await r.load(r.nextFile, 0);
       if (_closed) return;
-      if (current(turn)) await _play();
+      if (current(turn)) {
+        await _play(carriesOn: !waits);
+      }
     } on Object catch (e) {
       if (current(turn)) {
         error = humanError(e);

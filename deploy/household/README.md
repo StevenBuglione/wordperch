@@ -59,6 +59,7 @@ The command serializes maintenance, chooses the next private build number and re
 | Situation | Command |
 | --- | --- |
 | Check the active build, browser files and latest backup | `./tools/release/household status` |
+| Print the running build and its commit for a script | `./tools/release/household release` |
 | Also confirm the configured iPhone has the server's build and version | `./tools/release/household status --iphone` |
 | Update just the server and browser | `./tools/release/household update --server-only` |
 | Go back to the build the active one replaced, keeping the data. After a schema change it names the backup to restore instead | `./tools/release/household rollback` |

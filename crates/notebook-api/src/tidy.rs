@@ -88,6 +88,7 @@ pub struct Asking {
     pub instructions: String,
     pub prompt: String,
     pub schema: Value,
+    pub extras: &'static [&'static str],
     pub budget: i64,
     pub passages: Vec<String>,
 }

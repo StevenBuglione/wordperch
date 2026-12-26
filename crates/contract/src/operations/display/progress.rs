@@ -1,3 +1,4 @@
+use crate::operations::books::xray::{WITHIN_AT, WITHIN_HREF};
 use crate::operations::{
     Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
 };
@@ -563,6 +564,8 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer"}"#),
                 },
+                WITHIN_HREF,
+                WITHIN_AT,
             ],
             body: None,
             responses: &[

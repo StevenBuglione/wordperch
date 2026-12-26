@@ -15,7 +15,7 @@ use printed::printed;
 pub use stretches::Size;
 use stretches::beside;
 
-pub const RULE: i64 = 1;
+pub const RULE: i64 = 2;
 const DEEPEST: u8 = 2;
 const FEWEST: usize = 2;
 const SHORTEST: usize = 2;

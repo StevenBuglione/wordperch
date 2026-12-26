@@ -1,6 +1,34 @@
-const _shortened =
-    'Mr|Mrs|Ms|Dr|St|Sr|Sra|Srta|Jr|vs|Prof|Rev|Hon|Messrs|Mme|Mlle|'
-    'Col|Capt|Gen|Lt|Sgt|Maj|Esq|Dña|Ud|Uds|etc|viz|[A-HJ-Z]';
+const shortenedWords = [
+  'Mr',
+  'Mrs',
+  'Ms',
+  'Dr',
+  'St',
+  'Sr',
+  'Sra',
+  'Srta',
+  'Jr',
+  'vs',
+  'Prof',
+  'Rev',
+  'Hon',
+  'Messrs',
+  'Mme',
+  'Mlle',
+  'Col',
+  'Capt',
+  'Gen',
+  'Lt',
+  'Sgt',
+  'Maj',
+  'Esq',
+  'Dña',
+  'Ud',
+  'Uds',
+  'etc',
+  'viz',
+];
+final _shortened = '${shortenedWords.join('|')}|[A-HJ-Z]';
 final _end = RegExp(
   '(?<!(?<![\\p{L}\\p{N}])(?:$_shortened))[.!?…]["”’)]*\\s+(?!\\p{Ll})',
   unicode: true,

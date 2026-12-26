@@ -7,6 +7,10 @@ import 'reading_session.dart';
   (int section, int offset)? place,
 ]) {
   final (here, offset) = place ?? (r.section, r.offset);
+  if (r.printed?.at(here, offset) case final printed?
+      when printed.title.isNotEmpty) {
+    return (number: printed.number, name: printed.title);
+  }
   final chapters = r.edition.chapters;
   final rows = outlineOf(r.contents, chapters);
   final at = outlineAt(rows, here, offset);
@@ -17,7 +21,7 @@ import 'reading_session.dart';
   final said = facts?['title'];
   final name = at < 0 ? (said is String ? said.trim() : '') : rows[at].title;
   final printed = at < 0 ? null : numberSaidBy(rows[at]);
-  final counted = facts == null ? section + 1 : facts['chapter'] as int?;
+  final counted = facts?['chapter'] as int?;
   final number = printed ?? (r.printed == null ? counted : null);
   return (number: number, name: name);
 }
@@ -25,17 +29,28 @@ import 'reading_session.dart';
 int? chapterNumber(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).number;
 
+String? chapterShort(
+  ReaderStrings words,
+  ReadingSession r, [
+  (int section, int offset)? place,
+]) {
+  final (:number, :name) = _chapter(r, place);
+  return shortChapter(words, number, name);
+}
+
+String? shortChapter(ReaderStrings words, int? number, String? title) {
+  final name = title?.trim() ?? '';
+  return switch (chapterHeading(name)?.number ?? number) {
+    final said? => words.libraryChapter(said),
+    null => name.isEmpty ? null : name,
+  };
+}
+
 bool countsDown(ReadingSession r) {
   if (r.edition.chapters.length == 1) return true;
   final (:number, :name) = _chapter(r);
   return number != null || name.isNotEmpty;
 }
-
-String? chapterShort(ReaderStrings words, ReadingSession r) =>
-    switch (_chapter(r)) {
-      (:final int number, name: _) => words.libraryChapter(number),
-      (number: null, :final name) => name.isEmpty ? null : name,
-    };
 
 String? chapterLine(
   ReaderStrings words,

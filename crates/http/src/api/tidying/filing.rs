@@ -327,6 +327,7 @@ async fn asked<S: Services>(
             instructions: asking.instructions,
             prompt: asking.prompt,
             schema: asking.schema,
+            extras: asking.extras,
             budget: asking.budget,
         },
         passages: asking.passages,

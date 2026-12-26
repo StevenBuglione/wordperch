@@ -99,13 +99,13 @@ pub use books::{
     ChapterPeople, ChapterPeopleState, ChapterPerson, ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack,
     ChapterQuestionShown, ChapterQuestions, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
     LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
-    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookRating,
-    ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave,
-    StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TestChapter, TestChoice, TestJudge,
-    TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan, TrialChoice, WordLocation, WordLookup,
-    WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer,
-    XrayPerson,
+    PrintedStart, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes,
+    ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
+    ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest,
+    StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TestChapter,
+    TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan, TrialChoice,
+    WordLocation, WordLookup, WordMoment, WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink,
+    XrayMoment, XrayOffer, XrayPerson,
 };
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
@@ -523,6 +523,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
     registry.include::<ContentsEntry>();
+    registry.include::<PrintedStart>();
     registry.include::<SeriesDetail>();
     registry.include::<SeriesGroup>();
     registry.include::<SeriesGroups>();

@@ -67,22 +67,6 @@ fn whole(request: &TaskRequest) -> String {
     )
 }
 
-fn without_a_quiet_question(mut form: Value, request: &TaskRequest) -> Value {
-    let wanted = request.written.as_ref().map(|written| &written.schema["properties"]);
-    let empty = [
-        ("chapter_question", json!({"text": "", "choices": [], "quote": ""})),
-        ("settled", json!([])),
-    ];
-    for (name, nothing) in empty {
-        if wanted.is_some_and(|fields| fields.get(name).is_some())
-            && let Some(form) = form.as_object_mut()
-        {
-            form.entry(name).or_insert(nothing);
-        }
-    }
-    form
-}
-
 #[derive(Debug, Default)]
 pub(in crate::api) struct Script {
     pub(in crate::api) steps: Mutex<VecDeque<Step>>,
@@ -127,7 +111,7 @@ impl Scripted {
     async fn step(&self, token: &str, request: &TaskRequest, step: Step) -> String {
         match step {
             Step::Nothing => String::new(),
-            Step::Fill(form) => without_a_quiet_question(form, request).to_string(),
+            Step::Fill(form) => form.to_string(),
             Step::OwnNotes => {
                 let off = r#"INSERT INTO ai_preference VALUES(?,1,'{"keepNotes":false}')"#;
                 let store = self.api.upgrade().unwrap().store().unwrap();
