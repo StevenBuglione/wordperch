@@ -9,7 +9,6 @@ import '../../../ui/couch/big_letter.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/side_list.dart';
 import '../../collection_page.dart' show showGroup;
-import '../../components.dart';
 import '../../library_session.dart';
 import '../../looks_again.dart';
 import '../../rereads.dart';
@@ -24,6 +23,7 @@ import 'library_views.dart';
 import 'look.dart';
 import 'missed_shelf.dart';
 import 'shelved_grid.dart';
+import 'unreached.dart';
 
 class CouchLibrary extends StatefulWidget {
   const CouchLibrary(this.session, this.open, {required this.find, super.key});
@@ -153,6 +153,7 @@ class _CouchLibraryState extends State<CouchLibrary>
 
   Widget _grid(LibraryContents contents) => switch (_view) {
     _ when _empty(contents) => MissedShelf(
+      session.api,
       contents.missed(_view),
       _retries(_load),
       node: _again,
@@ -173,7 +174,7 @@ class _CouchLibraryState extends State<CouchLibrary>
       memory: _view,
       handle: _handle,
       missed: (problem, retry) =>
-          MissedShelf(problem, _retries(retry), node: _again),
+          MissedShelf(session.api, problem, _retries(retry), node: _again),
     ),
   };
 
@@ -192,7 +193,7 @@ class _CouchLibraryState extends State<CouchLibrary>
     if (contents == null) {
       return _problem == null
           ? const CouchWaiting()
-          : Center(child: Notice(humanError(_problem!), retry: _load));
+          : CouchFailure(session.api, _problem!, _load);
     }
     final shelf = contents.shelf;
     return LooksAgain(

@@ -162,6 +162,7 @@ class Api {
     String? surface,
     String? idempotencyKey,
     int? revision,
+    String? known,
     ({int from, int to})? span,
     Set<int> allow = const {},
     Completer<void>? cancellation,
@@ -251,6 +252,7 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    if (known != null) headers['If-None-Match'] = known;
     if (span != null) headers['Range'] = 'bytes=${span.from}-${span.to}';
     final trace = watch?.trace();
     if (trace != null) {
