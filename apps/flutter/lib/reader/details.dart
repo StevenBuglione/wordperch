@@ -474,8 +474,11 @@ class _BookDetails extends State<BookDetails> {
                           : PortraitDock.edge(d.w),
                       bottom: gapBelowBar,
                       child: Builder(
-                        builder: (c) =>
-                            NestedPhoneBar(widget.navigation!(c), widget.dock),
+                        builder: (c) => NestedPhoneBar(
+                          widget.session,
+                          widget.navigation!(c),
+                          widget.dock,
+                        ),
                       ),
                     ),
                 ],

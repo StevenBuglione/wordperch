@@ -844,6 +844,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     return ListenableBuilder(
       listenable: shelfChanges,
       builder: (context, _) => NestedPhoneBar(
+        session,
         nestedNavigation(context),
         shelfPlayer(context, key: localDock),
       ),

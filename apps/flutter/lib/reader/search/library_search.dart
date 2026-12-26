@@ -198,12 +198,13 @@ class _LibrarySearch extends State<LibrarySearch> {
     final d = displayOf(context), w = context.words;
     final book = widget.last ?? active;
     final profile = PhoneChrome.accountOf(context);
-    final inset = profile == null
+    final front = profile != null || d.roomy;
+    final inset = !front
         ? libraryInset(context)
         : d.short
         ? 16.0
         : d.discoveryEdge;
-    Widget padded(Widget sliver) => profile == null
+    Widget padded(Widget sliver) => !front
         ? sliver
         : SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: inset),
@@ -222,7 +223,7 @@ class _LibrarySearch extends State<LibrarySearch> {
             child: Notice(humanError(model.error!), retry: refresh),
           );
         }
-        final upright = profile != null && !d.short;
+        final upright = front && !d.short;
         VoidCallback? askTerm() => session.reader.canAsk
             ? () => widget.ask(book, w.librarySearchAskQuestion(model.query))
             : null;
@@ -445,7 +446,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         ),
       );
     }
-    if (profile != null) {
+    if (front) {
       return PhoneSearchView(
         controller: input,
         account: profile,

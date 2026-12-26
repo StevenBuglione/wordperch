@@ -4,7 +4,9 @@ import '../data/location.dart';
 import '../ui/adaptive.dart';
 import 'dock_scroll.dart';
 import 'landscape_dock.dart';
+import 'phone_chrome.dart';
 import 'portrait_dock.dart';
+import 'wide/nested.dart';
 
 class CollectionChrome extends InheritedWidget {
   const CollectionChrome(
@@ -47,6 +49,9 @@ class CollectionClearance extends StatelessWidget {
     if (!display.mobile || MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
+    if (display.roomy) {
+      return SizedBox(height: PhoneChrome.clearanceOf(context) + 24);
+    }
     if (CollectionChrome.of(context) == null) return SizedBox(height: safe);
     return SizedBox(
       height: display.short
@@ -56,7 +61,7 @@ class CollectionClearance extends StatelessWidget {
   }
 }
 
-class CollectionDock extends StatelessWidget {
+class CollectionDock extends StatefulWidget {
   static Widget browse(
     BuildContext context,
     Widget child, {
@@ -73,8 +78,23 @@ class CollectionDock extends StatelessWidget {
   final Widget child;
 
   @override
+  State<CollectionDock> createState() => _CollectionDockState();
+}
+
+class _CollectionDockState extends State<CollectionDock> {
+  final _page = GlobalKey();
+  WidgetBuilder get bar => widget.bar;
+
+  @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
+    final child = KeyedSubtree(key: _page, child: widget.child);
+    if (display.roomy) {
+      return CollectionChrome(
+        bar,
+        child: WideBody(child, child: Builder(builder: bar)),
+      );
+    }
     final visible =
         display.mobile && MediaQuery.viewInsetsOf(context).bottom == 0;
     final safe = MediaQuery.paddingOf(context);

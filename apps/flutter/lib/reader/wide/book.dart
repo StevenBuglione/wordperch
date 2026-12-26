@@ -112,7 +112,7 @@ class WideBook extends StatelessWidget {
               SliverToBoxAdapter(child: SizedBox(height: status + 78)),
               SliverToBoxAdapter(child: _opening(context, detail)),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
-              if (width < 900) ...[
+              if (width < WideRoom.columns) ...[
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: side),
                   sliver: chapters(detail),

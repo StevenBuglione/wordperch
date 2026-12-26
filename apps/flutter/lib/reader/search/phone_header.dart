@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/top_middle.dart';
+import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../wide/column.dart';
 
 class PhoneSearchView extends StatefulWidget {
   const PhoneSearchView({
@@ -22,7 +25,8 @@ class PhoneSearchView extends StatefulWidget {
   });
 
   final TextEditingController controller;
-  final Widget account, results;
+  final Widget? account;
+  final Widget results;
   final double inset;
   final VoidCallback back;
   final ValueChanged<String> edit, submit;
@@ -33,6 +37,16 @@ class PhoneSearchView extends StatefulWidget {
 
 class _PhoneSearchViewState extends State<PhoneSearchView> {
   final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (heldScreen()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && displayOf(context).roomy) focus.requestFocus();
+    });
+  }
+
   @override
   void dispose() {
     focus.dispose();
@@ -117,6 +131,69 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
     );
   }
 
+  void _escape() => widget.controller.text.isEmpty ? widget.back() : clear();
+
+  Widget _wide(BuildContext context) {
+    final account = widget.account;
+    final under = TopMiddle.of(context) > 0;
+    final side = WideColumn.side(context);
+    final field = CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+      child: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) => GlassSurface(
+          child: _input(
+            context,
+            editing: false,
+            filled: widget.controller.text.isNotEmpty,
+          ),
+        ),
+      ),
+    );
+    return ReachTop(
+      heading: Padding(
+        padding: EdgeInsets.fromLTRB(side, 6, side, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 12,
+          children: [
+            if (under) SizedBox(height: TopRow.least, child: account),
+            Row(
+              spacing: 16,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: WideColumn.words,
+                      ),
+                      child: field,
+                    ),
+                  ),
+                ),
+                if (!under) ?account,
+              ],
+            ),
+          ],
+        ),
+      ),
+      (context, status) => CustomScrollView(
+        clipBehavior: Clip.none,
+        slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: status + 10)),
+          ...WideColumn.slivers(context, [
+            widget.results,
+          ], most: WideColumn.whole),
+          SliverToBoxAdapter(
+            child: SizedBox(height: PhoneChrome.clearanceOf(context) + 20),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -134,6 +211,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
       widget.back,
       flat: true,
     );
+    if (display.roomy) return _wide(context);
     return ListenableBuilder(
       listenable: Listenable.merge([focus, widget.controller]),
       builder: (context, _) {
@@ -168,7 +246,7 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                             children: [
                               if (short && active && !editing) back,
                               Expanded(child: title),
-                              widget.account,
+                              ?widget.account,
                             ],
                           ),
                         ),

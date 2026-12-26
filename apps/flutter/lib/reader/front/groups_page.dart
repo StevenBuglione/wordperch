@@ -12,6 +12,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'authors_list.dart';
 import 'group_parts.dart';
 import 'lettered_list.dart';
@@ -168,10 +169,16 @@ class _FrontGroupsState extends State<FrontGroups> {
     return [
       if (begun.isNotEmpty) ...[
         FrontHeading(context.words.libraryInProgress),
-        for (final one in begun) ...[
-          OpenSeries(widget.session, one, () => _open(one)),
-          gap(12),
-        ],
+        if (displayOf(context).roomy)
+          WideTiles([
+            for (final one in begun)
+              OpenSeries(widget.session, one, () => _open(one), edge: 0),
+          ])
+        else
+          for (final one in begun) ...[
+            OpenSeries(widget.session, one, () => _open(one)),
+            gap(12),
+          ],
       ],
       gap(14),
     ];
@@ -224,7 +231,6 @@ class _FrontGroupsState extends State<FrontGroups> {
   Widget build(BuildContext context) {
     final words = context.words;
     final title = authors ? words.libraryAuthors : words.librarySeries;
-    final width = MediaQuery.sizeOf(context).width;
     final list = Builder(
       builder: (context) => LetteredList<CollectionRef>(
         heading: GroupTop(title, back: !widget.tab, trailing: _sorts()),
@@ -233,7 +239,7 @@ class _FrontGroupsState extends State<FrontGroups> {
         row: (group, {required last}) => authors
             ? WriterRow(widget.session, group, () => _open(group), last: last)
             : SeriesRow(widget.session, group, () => _open(group), last: last),
-        extent: (ruler, group) => authors
+        extent: (ruler, group, width) => authors
             ? WriterRow.extent(
                 ruler,
                 group,

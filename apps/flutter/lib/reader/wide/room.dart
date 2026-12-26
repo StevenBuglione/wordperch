@@ -15,7 +15,7 @@ class WideRoom {
 
   static const _sideways = 1000.0, _broad = 1400.0, _three = 1500.0;
   static const _menu = 252.0, inset = 10.0, talk = 392.0;
-  static const _widest = 1560.0;
+  static const _widest = 1560.0, columns = 900.0;
 
   static double menuWidth(BuildContext context) =>
       _menu * (MediaQuery.textScalerOf(context).scale(17) / 17).clamp(1, 1.4);

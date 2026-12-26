@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -80,43 +82,124 @@ class SideBySide extends StatelessWidget {
   final List<int> shares;
   final double gap;
 
+  @override
+  Widget build(BuildContext context) =>
+      WideRow(Abreast(children, shares: shares, gap: gap));
+}
+
+class Abreast extends StatelessWidget {
+  const Abreast(
+    this.children, {
+    this.shares = const [],
+    this.gap = 16,
+    super.key,
+  });
+  final List<Widget> children;
+  final List<int> shares;
+  final double gap;
+
   static const least = 330.0, alone = 680.0, under = 44.0;
 
   @override
-  Widget build(BuildContext context) => WideRow(
-    LayoutBuilder(
-      builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
-        final each =
-            (box.maxWidth - gap * (children.length - 1)) / children.length;
-        if (children.length == 1) {
-          return Align(
-            alignment: AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: alone * scale),
-              child: Measured(children.single),
-            ),
-          );
-        }
-        if (each < least * scale) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: under,
-            children: [for (final child in children) Measured(child)],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: gap,
-          children: [
-            for (final (i, child) in children.indexed)
-              Expanded(
-                flex: i < shares.length ? shares[i] : 1,
-                child: Measured(child),
-              ),
-          ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+      final each =
+          (box.maxWidth - gap * (children.length - 1)) / children.length;
+      if (children.length == 1) {
+        return Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: alone * scale),
+            child: Measured(children.single),
+          ),
         );
-      },
-    ),
+      }
+      if (each < least * scale) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: under,
+          children: [for (final child in children) Measured(child)],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: gap,
+        children: [
+          for (final (i, child) in children.indexed)
+            Expanded(
+              flex: i < shares.length ? shares[i] : 1,
+              child: Measured(child),
+            ),
+        ],
+      );
+    },
   );
+}
+
+class WideTiles extends StatelessWidget {
+  const WideTiles(this.tiles, {super.key});
+  final List<Widget> tiles;
+
+  static const least = 380.0, most = 620.0, gap = 14.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+      final room = box.maxWidth - 2 * UiEdge.page;
+      final across = ((room + gap) / (least * scale + gap)).floor().clamp(1, 3);
+      final each = math.min((room - gap * (across - 1)) / across, most * scale);
+      final around = MediaQuery.of(context);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: MediaQuery(
+          data: around.copyWith(
+            size: Size(each + 2 * UiEdge.page, around.size.height),
+          ),
+          child: Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final tile in tiles) SizedBox(width: each, child: tile),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class FrontBeside extends StatelessWidget {
+  const FrontBeside(this.picture, this.words, {super.key});
+  final Widget? picture;
+  final Widget words;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final side = WideRoom.side(width);
+    final shown = picture;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: shown == null ? side - UiEdge.page : side,
+        end: side - UiEdge.page,
+      ),
+      child: Row(
+        spacing: width >= WideRoom.columns ? 32 : 20,
+        children: [
+          ?shown,
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 700),
+                child: Measured(words),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

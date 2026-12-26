@@ -5,6 +5,7 @@ import '../../ui/eased_text.dart';
 import '../collection_chrome.dart';
 import '../phone_chrome.dart';
 import '../portrait_dock.dart';
+import '../wide/nested.dart';
 
 class PushedPage extends StatelessWidget {
   const PushedPage(this.child, {super.key});
@@ -12,6 +13,7 @@ class PushedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (WideBody.of(context) != null) return EasedText(child);
     final edge = MediaQuery.paddingOf(context);
     return Scaffold(
       backgroundColor: Tones.of(context).canvas,

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
@@ -14,6 +16,9 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
+import '../wide/opening.dart';
+import '../wide/parts.dart';
+import '../wide/room.dart';
 import 'about_sheet.dart';
 import 'fact_strip.dart';
 import 'group_light.dart';
@@ -34,6 +39,7 @@ class SeriesFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final order = SeriesOrder.of(series);
     final facts = seriesFacts(context, series, order);
+    final roomy = displayOf(context).roomy;
     return ReachTop(
       heading: GroupTop(series.name),
       (context, status) => GroupLight(
@@ -43,31 +49,84 @@ class SeriesFace extends StatelessWidget {
           key: PageStorageKey(('front-series', series.id)),
           clipBehavior: Clip.none,
           padding: EdgeInsets.only(
-            top: status - 36,
+            top: roomy ? status + 22 : status - 36,
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
-          children: [
-            if (order.books.isNotEmpty) ...[
-              CoverFan(session, order.front, 178),
-              gap(18),
-            ] else
-              gap(44),
-            _Opening(session, series, order, open),
-            if (_about(context, order) case final about?) ...[gap(22), about],
-            if (facts.length > 1) ...[gap(22), FactStrip(facts)],
-            gap(26),
-            ReadingSteps(
-              session,
-              order,
-              open,
-              nextSummary: series.nextSummary == series.summary
-                  ? null
-                  : series.nextSummary,
-            ),
-          ],
+          children: roomy
+              ? _wide(context, order, facts)
+              : [
+                  if (order.books.isNotEmpty) ...[
+                    CoverFan(session, order.front, 178),
+                    gap(18),
+                  ] else
+                    gap(44),
+                  _Opening(session, series, order, open),
+                  if (_about(context, order) case final about?) ...[
+                    gap(22),
+                    about,
+                  ],
+                  if (facts.length > 1) ...[gap(22), FactStrip(facts)],
+                  gap(26),
+                  _steps(order),
+                ],
         ),
       ),
     );
+  }
+
+  Widget _steps(SeriesOrder order) => ReadingSteps(
+    session,
+    order,
+    open,
+    nextSummary: series.nextSummary == series.summary
+        ? null
+        : series.nextSummary,
+  );
+
+  List<Widget> _wide(
+    BuildContext context,
+    SeriesOrder order,
+    List<FactCell> facts,
+  ) {
+    final page = MediaQuery.sizeOf(context);
+    final about = _about(context, order);
+    final told = [
+      ?about,
+      if (about != null && facts.length > 1) gap(28),
+      if (facts.length > 1) FactStrip(facts),
+    ];
+    final side = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: told,
+    );
+    final beside = page.width >= WideRoom.columns;
+    return [
+      FrontBeside(
+        CoverFan.fitting(
+          session,
+          order.front,
+          tall: WideOpening.coverHeight(page) * .8,
+          wide: (page.width - 2 * WideRoom.side(page.width)) * .45,
+        ),
+        _Opening(
+          session,
+          series,
+          order,
+          open,
+          large: WideOpening.name(context),
+        ),
+      ),
+      gap(44),
+      if (told.isEmpty)
+        SideBySide([_steps(order)])
+      else if (beside)
+        SideBySide([_steps(order), side], shares: const [11, 8], gap: 28)
+      else ...[
+        WideRow(side),
+        gap(30),
+        WideRow(_steps(order)),
+      ],
+    ];
   }
 
   Widget? _about(BuildContext context, SeriesOrder order) {
@@ -118,6 +177,26 @@ class CoverFan extends StatelessWidget {
     (-.74, .68),
   ];
 
+  static Widget? fitting(
+    LibrarySession session,
+    List<CatalogBook> books, {
+    required double tall,
+    required double wide,
+  }) {
+    if (books.isEmpty) return null;
+    final across = switch (books.length) {
+      1 => .7,
+      2 => 1.24,
+      3 => 1.46,
+      _ => 1.94,
+    };
+    final height = math.min(tall, wide / across);
+    return SizedBox(
+      width: height * across,
+      child: CoverFan(session, books, height),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = books.take(_places.length).toList();
@@ -145,11 +224,21 @@ class CoverFan extends StatelessWidget {
 }
 
 class _Opening extends StatelessWidget {
-  const _Opening(this.session, this.series, this.order, this.open);
+  const _Opening(
+    this.session,
+    this.series,
+    this.order,
+    this.open, {
+    this.large,
+  });
   final LibrarySession session;
   final CollectionDetail series;
   final SeriesOrder order;
   final BookAction open;
+  final double? large;
+
+  bool get beside => large != null;
+  TextAlign get _align => beside ? TextAlign.start : TextAlign.center;
 
   String? _label(BuildContext context, SeriesVolume next) {
     final words = context.words;
@@ -168,25 +257,28 @@ class _Opening extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 32),
+    padding: EdgeInsets.symmetric(horizontal: beside ? UiEdge.page : 32),
     child: Column(
+      crossAxisAlignment: beside
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         LargeTitle(
           Semantics(
             header: true,
             child: WholeWords(
               series.name,
-              PhoneText.title.size,
-              room: pageRoom(context, 24),
+              large ?? PhoneText.title.size,
+              room: pageRoom(context, beside ? 0 : 24),
               weight: FontWeight.w700,
-              tracking: -.85,
+              tracking: beside ? -1.4 : -.85,
               height: 1.09,
-              align: TextAlign.center,
+              align: _align,
             ),
           ),
         ),
         if (series.author case final author? when author.isNotEmpty)
-          _Author(author, switch (series.authorId) {
+          _Author(author, beside: beside, switch (series.authorId) {
             final id? => () => unawaited(
               showGroup(context, session, open, GroupType.author, id),
             ),
@@ -208,7 +300,7 @@ class _Opening extends StatelessWidget {
             words.librarySeriesAllFinished,
             PhoneText.body.size,
             tracking: -.3,
-            align: TextAlign.center,
+            align: _align,
           ),
       ];
     }
@@ -235,19 +327,20 @@ class _Opening extends StatelessWidget {
     PhoneText.second.size,
     color: quietOnTint(context),
     tracking: -.2,
-    align: TextAlign.center,
+    align: _align,
   );
 }
 
 class _Author extends StatelessWidget {
-  const _Author(this.name, this.open);
+  const _Author(this.name, this.open, {this.beside = false});
+  final bool beside;
   final String name;
   final VoidCallback? open;
 
   @override
   Widget build(BuildContext context) {
     final line = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      padding: EdgeInsetsDirectional.fromSTEB(beside ? 0 : 10, 8, 10, 8),
       child: Text.rich(
         TextSpan(
           children: [

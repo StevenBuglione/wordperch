@@ -15,12 +15,23 @@ abstract final class WideColumn {
     return math.max(WideRoom.side(width), (width - most) / 2);
   }
 
+  static EdgeInsets bar(BuildContext context) {
+    final edge = displayOf(context).roomy ? side(context) : 16.0;
+    return EdgeInsets.fromLTRB(edge, 6, edge, 3);
+  }
+
   static List<Widget> slivers(
     BuildContext context,
     List<Widget> slivers, {
     double most = reading,
+  }) => built(context, (_) => slivers, most: most);
+
+  static List<Widget> built(
+    BuildContext context,
+    List<Widget> Function(BuildContext context) slivers, {
+    double most = reading,
   }) {
-    if (!displayOf(context).roomy) return slivers;
+    if (!displayOf(context).roomy) return slivers(context);
     final side = WideColumn.side(context, most: most) - UiEdge.page;
     final around = MediaQuery.of(context);
     return [
@@ -30,7 +41,10 @@ abstract final class WideColumn {
         ),
         child: SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: side),
-          sliver: SliverMainAxisGroup(slivers: slivers),
+          sliver: Builder(
+            builder: (context) =>
+                SliverMainAxisGroup(slivers: slivers(context)),
+          ),
         ),
       ),
     ];

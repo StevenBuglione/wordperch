@@ -6,6 +6,7 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../domain/portrait_place.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/whole_words.dart';
 import '../artwork.dart';
 import '../collection_page.dart';
@@ -15,6 +16,7 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
+import '../wide/parts.dart';
 import 'about_sheet.dart';
 import 'author_desk.dart';
 import 'author_hero.dart';
@@ -41,6 +43,7 @@ class AuthorFace extends StatelessWidget {
   Widget _page(BuildContext context, AuthorChanges? changes) {
     final shelf = AuthorShelf(author, readingOrder: session.readingOrder);
     final next = shelf.next((book) => readingMinutes(context, book));
+    final roomy = displayOf(context).roomy;
     return AuthorPortraitWatch(
       session,
       author,
@@ -58,7 +61,7 @@ class AuthorFace extends StatelessWidget {
         (context, status) => GroupLight(
           session,
           next?.book ?? shelf.books.firstOrNull,
-          below: portrait.place == PortraitPlace.across,
+          below: !roomy && portrait.place == PortraitPlace.across,
           child: ListView(
             key: PageStorageKey(('front-author', author.id)),
             clipBehavior: Clip.none,
@@ -73,8 +76,12 @@ class AuthorFace extends StatelessWidget {
                 authorStanding(context, shelf),
                 status: status,
                 changes: changes,
+                beside: roomy ? _told(context, shelf, changes) : null,
               ),
-              ..._sections(context, shelf, next, portrait.place, changes),
+              if (roomy)
+                ..._wide(context, shelf, next)
+              else
+                ..._sections(context, shelf, next, portrait.place, changes),
             ],
           ),
         ),
@@ -82,52 +89,70 @@ class AuthorFace extends StatelessWidget {
     );
   }
 
-  List<Widget> _sections(
+  List<FactCell> _facts(BuildContext context, AuthorShelf shelf) => [
+    ?livedFact(context, author),
+    ?readingTimeFact(context, shelf.books),
+  ];
+
+  Widget? _about(BuildContext context, AuthorChanges? changes) =>
+      switch (author.biography) {
+        final life? => AboutText(
+          life.text,
+          name: context.words.readerAboutTitle(author.name),
+          open: () =>
+              unawaited(showLife(context, session, author, changes: changes)),
+        ),
+        null => null,
+      };
+
+  List<Widget> _told(
+    BuildContext context,
+    AuthorShelf shelf,
+    AuthorChanges? changes,
+  ) {
+    final facts = _facts(context, shelf);
+    return [
+      if (_about(context, changes) case final about?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 18, UiEdge.page, 0),
+          child: about,
+        ),
+      if (facts.length > 1) ...[gap(22), FactStrip(facts)],
+    ];
+  }
+
+  List<Widget> _wide(
     BuildContext context,
     AuthorShelf shelf,
     AuthorNext? next,
-    PortraitPlace portrait,
-    AuthorChanges? changes,
+  ) => [
+    if (next != null) SideBySide([_NextBook(session, next, open)]),
+    for (final (i, part) in _shelves(context, shelf, next).indexed) ...[
+      if (i > 0 || next != null) gap(44),
+      WideRow(part, bleeds: part is! LongShelf),
+    ],
+  ];
+
+  List<Widget> _shelves(
+    BuildContext context,
+    AuthorShelf shelf,
+    AuthorNext? next,
   ) {
     final words = context.words;
-    final biography = author.biography;
-    final facts = [
-      ?livedFact(context, author),
-      ?readingTimeFact(context, shelf.books),
-    ];
     final rest = [
       for (final book in shelf.alone)
         if (book != next?.book) book,
     ];
     return [
-      if (next != null)
-        if (shelf.only != null && portrait != PortraitPlace.across)
-          _OnlyBook(
-            session,
-            next.book,
-            open,
-            small: portrait == PortraitPlace.round,
-          )
-        else
-          _NextBook(session, next, open, compact: biography != null),
-      if (biography != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(UiEdge.page, 24, UiEdge.page, 0),
-          child: AboutText(
-            biography.text,
-            name: words.readerAboutTitle(author.name),
-            open: () =>
-                unawaited(showLife(context, session, author, changes: changes)),
-          ),
+      if (shelf.series.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FrontHeading(words.librarySeries),
+            SeriesStacks(session, shelf.series, open),
+          ],
         ),
-      if (facts.length > 1) ...[gap(24), FactStrip(facts)],
-      if (shelf.series.isNotEmpty) ...[
-        gap(36),
-        FrontHeading(words.librarySeries),
-        SeriesStacks(session, shelf.series, open),
-      ],
-      if (rest.isNotEmpty) ...[
-        if (next != null || shelf.series.isNotEmpty) gap(36),
+      if (rest.isNotEmpty)
         LongShelf(
           session,
           shelf.series.isNotEmpty
@@ -139,6 +164,37 @@ class AuthorFace extends StatelessWidget {
           open,
           wide: next == null && rest.length < 3,
         ),
+    ];
+  }
+
+  List<Widget> _sections(
+    BuildContext context,
+    AuthorShelf shelf,
+    AuthorNext? next,
+    PortraitPlace portrait,
+    AuthorChanges? changes,
+  ) {
+    final facts = _facts(context, shelf);
+    return [
+      if (next != null)
+        if (shelf.only != null && portrait != PortraitPlace.across)
+          _OnlyBook(
+            session,
+            next.book,
+            open,
+            small: portrait == PortraitPlace.round,
+          )
+        else
+          _NextBook(session, next, open, compact: author.biography != null),
+      if (_about(context, changes) case final about?)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 24, UiEdge.page, 0),
+          child: about,
+        ),
+      if (facts.length > 1) ...[gap(24), FactStrip(facts)],
+      for (final (i, part) in _shelves(context, shelf, next).indexed) ...[
+        if (i > 0 || next != null || shelf.series.isNotEmpty) gap(36),
+        part,
       ],
     ];
   }

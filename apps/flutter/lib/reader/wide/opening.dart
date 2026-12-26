@@ -34,12 +34,17 @@ class WideOpening extends StatelessWidget {
   static double coverHeight(Size page) =>
       page.height > page.width ? 372 : (page.height * .475).clamp(300.0, 470.0);
 
+  static bool large(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= WideRoom.columns;
+
+  static double name(BuildContext context) => large(context) ? 46 : 38;
+
   @override
   Widget build(BuildContext context) {
     final page = MediaQuery.sizeOf(context);
     final side = WideRoom.side(page.width);
     final height = coverHeight(page);
-    final large = page.width >= 900;
+    final large = page.width >= WideRoom.columns;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, large ? 22 : 26, side, 0),
       child: Row(
