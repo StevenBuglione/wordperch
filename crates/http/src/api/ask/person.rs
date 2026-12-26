@@ -18,6 +18,7 @@ use super::super::book::with_book_titled;
 use super::super::catalog::reader;
 use super::super::reading::param;
 use super::super::running::{self, Calls};
+use super::super::tv::lent;
 use super::{Description, answered, checked, choose, read_current, refused, scope_of, write_request};
 use crate::Services;
 use crate::api::access::Token;
@@ -65,6 +66,7 @@ async fn person<S: Services>(
                 None => (Value::Null, serde_json::to_value(&made).unwrap_or_default()),
                 Some(request) if request.offer != made => return Err(refused("intelligence_conflict")),
                 Some(request) => {
+                    lent::begin(api, &calls.reader, &request.operation_id).await?;
                     let about = described(api, &calls, &choice, (&clean, person.kind), &request.operation_id).await?;
                     (about, Value::Null)
                 }

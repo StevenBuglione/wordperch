@@ -43,6 +43,18 @@ An open app waits on `GET devices/now` even while its reader has no TV. The firs
 
 A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_people.dart` has the client rules.
 
+### A reader's AI account on a TV
+
+A TV may use a reader's AI account only because that reader allowed it on their own phone. **Use my AI on this TV** is on the sheet that adds a TV and on the TV's page in **Settings → Devices**.
+
+- **Where it is kept.** `display_device.own_ai`, one value for each person on each TV. `PUT devices/{id}/ai` changes it and only that reader's own sign-in may call it.
+- **What it starts as.** On when every AI account the reader has connected is a plan. Off when one is paid by use with an API key, and off when none is connected. A yes from an app too old to ask counts as off. A TV added before the switch existed keeps what it could do. An account connected later changes nothing on a TV.
+- **What off means.** The server answers `403 tv_ai_off` before anything is sent, for chats, explanations, X-Ray, catch-up, quizzes and a voice the reader pays for. It checks again just before the text leaves. Turning it off stops an answer that is running on that TV and drops one that arrives afterwards. The same reader's phone goes on as before, and so does another person on the TV.
+- **What the TV says.** "Turn this on from your phone." The TV hears a change at once through `GET display/commands`.
+- **What needs no switch.** Answers that are already kept, the dictionary, and a voice the server's owner pays for.
+
+`crates/http/src/api/tv/lent.rs` has the server's rules and `lib/reader/couch/ai_off.dart` the TV's page.
+
 ## Work without a request
 
 Phone notifications, automations, lending and AI tools open a reader's library without a sign-in to check. They open the same libraries as the app: the server's Kavita, folders, the reader's own library and any linked server, each only if the reader has it. The age limit, hidden libraries and permissions are the same too. While a library doesn't answer, the last age limit it gave still applies to the others, in the app as well.

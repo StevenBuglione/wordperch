@@ -18,6 +18,7 @@ use crate::api::account::{Call, Stop, trusted, untrusted};
 use crate::api::book::{checked_edition, in_edition};
 use crate::api::reading::signed_in;
 use crate::api::support::{error, private};
+use crate::api::tv::lent;
 
 const SLOWEST: u32 = 50;
 const FASTEST: u32 = 200;
@@ -72,6 +73,10 @@ pub(super) async fn begin<S: Services>(
     let agreed = allowed(api, &reader.grant.id, std::slice::from_ref(&found)).await?;
     if agreed != [true] {
         return Err(Stop::Reply(error(StatusCode::FORBIDDEN, "speech_consent_required")));
+    }
+    let lent = lent::may_ask(api, reader.device.as_deref()).await;
+    if super::withheld(found.paid_by, lent.is_ok()) {
+        lent?;
     }
     checked_edition(api, &reader, &asked.edition, false).await?;
     let voice = asked.voice.clone();

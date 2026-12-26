@@ -1014,6 +1014,10 @@ final class ApiCalls {
     await api.call(Operation.setDisplayAskFirst, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
+  Future<void> setDisplayAi({required String id, required DisplayAi body, String? reader}) async {
+    await api.call(Operation.setDisplayAi, path: {'id': id}, body: body.toJson(), reader: reader);
+  }
+
   Future<AgentOffer> askForAgentAccess({required AgentAsk body, String? reader}) async {
     final reply = await api.call(Operation.askForAgentAccess, body: body.toJson(), reader: reader);
     return _decode(() => AgentOffer.fromJson(_json(reply) as Json));

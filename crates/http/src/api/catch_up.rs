@@ -22,6 +22,7 @@ use super::catalog::{Reader, reader};
 use super::filling::{self, Asking, Owned, stream};
 use super::prepare::contents;
 use super::support::{json, private};
+use super::tv::lent;
 use crate::{Ports, Services};
 
 mod making;
@@ -206,8 +207,9 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let Some(choice) = filling::choice(api, &owned, making::TASK).await? else {
         return Ok(stream(&page.state(Written::None), None));
     };
-    let turn = making::turn(api, &owned);
     let operation = asked.operation_id;
+    lent::begin(api, &reader, &operation).await?;
+    let turn = making::turn(api, &owned);
     if matches!(turn, making::Turn::Ours(_)) && filling::known(api, &owned.reader, &operation).await? {
         return Ok(stream(&page.state(Written::Failed), None));
     }
@@ -222,6 +224,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
                 choice,
                 title,
                 operation,
+                tv: reader.device,
             },
         );
         let page = match Box::pin(ended).await {

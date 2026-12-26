@@ -18,6 +18,7 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::catalog::Reader;
 use super::super::running;
+use super::super::tv::lent;
 use super::{choose, read_current, refused};
 use crate::hosts::{Gated, Runner};
 use crate::{Ports, Services};
@@ -37,6 +38,7 @@ impl<S: Services> Library<wordperch_store::Sqlite> for SignedIn<S> {
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
+        lent::lent::<S>(db, self.reader.device.as_deref())?;
         if S::AccountsReader::still_current(db, &self.reader.grant, &self.reader.connection, now())? {
             Ok(())
         } else {
@@ -74,6 +76,7 @@ pub(in crate::api) async fn talk<S: Services>(
     if !choice.prose() {
         return Err(refused("provider_task_unsupported"));
     }
+    lent::begin(api, reader, asked.operation).await?;
     let tasks = running::tasks(api)?;
     let library = SignedIn::<S> {
         reader: reader.clone(),

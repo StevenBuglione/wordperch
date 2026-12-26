@@ -11,8 +11,8 @@ use wordperch_accounts_api::display;
 use wordperch_core::utf16;
 use wordperch_store::Error;
 
-use super::Api;
 use super::support::{Cookie, body, cookie, error, failure, private, private_json, text};
+use super::{Api, tv};
 use crate::Services;
 
 pub(super) const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -76,6 +76,8 @@ struct Approval {
     code: String,
     #[serde(default)]
     ask_first: bool,
+    #[serde(default)]
+    ai: bool,
 }
 
 #[derive(Deserialize)]
@@ -169,11 +171,16 @@ pub(super) async fn review<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     if let Err(e) = pairing_code(&approval.code) {
         return failure(&e);
     }
-    let found = manage(api, token, move |tx, _, now| {
-        S::AccountsDisplay::inspect(tx, &approval.code, now)
+    let found = manage(api, token, move |tx, user, now| {
+        Ok((S::AccountsDisplay::inspect(tx, &approval.code, now)?, user.to_owned()))
     })
     .await;
-    reply(found.map(|candidate| private_json(StatusCode::OK, &candidate)))
+    let (candidate, reader) = match found {
+        Ok(found) => found,
+        Err(refused) => return failure(&refused),
+    };
+    let ai = tv::lent::starts_on(api, &reader).await;
+    private_json(StatusCode::OK, &display::Candidate { ai, ..candidate })
 }
 
 pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
@@ -192,8 +199,12 @@ pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id
         return failure(&e);
     }
     let reader_token = token.clone();
+    let wishes = display::Wishes {
+        ask_first: approval.ask_first,
+        ai: approval.ai,
+    };
     let done = manage(api, token, move |tx, user, now| {
-        S::AccountsDisplay::approve(tx, user, &id, &approval.code, approval.ask_first, now)?;
+        S::AccountsDisplay::approve(tx, user, &id, &approval.code, wishes, now)?;
         if let Some(token) = reader_token {
             S::AccountsDisplay::record_provider_sign_in(tx, &token, &id)?;
         }
