@@ -53,7 +53,10 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
   late final _jacket = heardJacket(widget.session, widget.book);
   HeardBook get book => widget.book;
 
-  VoidCallback get _leave => widget.minimize ?? widget.close;
+  VoidCallback get _leave => switch (widget.minimize) {
+    final rest? when book.refusal == null => rest,
+    _ => widget.close,
+  };
 
   @override
   void initState() {

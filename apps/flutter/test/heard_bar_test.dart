@@ -218,6 +218,9 @@ void main() {
       expect(find.textContaining('left in the book'), findsNothing);
       expect(find.bySemanticsLabel('More'), findsNothing);
       expect(find.bySemanticsLabel('Chapters'), findsNothing);
+      await leave(tour);
+      expect(find.byType(MiniPlayer), findsNothing);
+      expect(book.gone, isTrue);
     });
   });
 

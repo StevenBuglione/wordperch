@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/listening/heard_book.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/tv/playing.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
@@ -46,6 +47,25 @@ void main() {
       await sofa.tour.settle(20);
       expect(book.gone, isTrue);
       expect(find.byType(TvPlaying), findsNothing);
+    }),
+  );
+
+  testWidgets(
+    'a recording that can’t be played leaves nothing behind',
+    (tester) => TvSofa.run(tester, (sofa) async {
+      final session =
+          (tester.state(find.byType(Workspace)) as dynamic).session
+              as LibrarySession;
+      final book = Recording(names: const ['Harbour', 'Open sea'])
+        ..refusal = HeardRefusal.protected;
+      session.playRecording!(book);
+      await sofa.tour.settle(20);
+      expect(find.byType(HeardPage), findsOneWidget);
+      await sofa.press(LogicalKeyboardKey.escape);
+      await sofa.tour.settle(20);
+      expect(find.byType(HeardPage), findsNothing);
+      expect(find.byType(TvPlaying), findsNothing);
+      expect(book.gone, isTrue);
     }),
   );
 }
