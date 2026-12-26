@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../api.dart';
+import '../catalog.dart';
 import '../edition.dart';
 import 'saved_books.dart';
 import 'saved_copy.dart';
@@ -43,7 +44,7 @@ class PictureKeeper {
     final entry = (await books.list())
         .where((e) => e.id == id && e.edition == edition && e.pages == 0)
         .firstOrNull;
-    if (entry == null || entry.listsPictures) return entry;
+    if (entry == null || entry.listed) return entry;
     final copy = await books.open(id);
     if (copy == null || copy.edition != edition) return null;
     final whole = Edition.fromJson({
@@ -100,6 +101,10 @@ class PictureKeeper {
   }
 
   Future<String?> _picture(SavedEntry entry, String path, int width) async {
+    if (path == coverPath) {
+      final cover = await Catalog(api).cover(entry.id, size: 'medium');
+      return base64Encode(cover ?? const []);
+    }
     try {
       final bytes = await _prepared(
         entry.id,

@@ -57,6 +57,7 @@ class _Phone {
   }
   final bool allowed;
   bool closed = false, dropped = false;
+  String? jacket = 'jacket';
   final store = _TurnStore();
   final files = _Files();
   final net = _Net();
@@ -113,6 +114,11 @@ class _Phone {
     }
     if (path.endsWith('/manifest')) return json(manifest);
     if (path.endsWith('/progress')) return http.Response('', 204);
+    if (path.endsWith('/cover')) {
+      return jacket == null
+          ? refused(404, 'cover_not_found')
+          : http.Response(jacket!, 200);
+    }
     if (closed && path.contains('/editions/')) {
       return refused(404, 'reading_not_found');
     }
@@ -157,6 +163,11 @@ class _Phone {
     return bytes == null ? null : utf8.decode(bytes);
   }
 
+  Future<String?> get jacketKept async {
+    final bytes = await books.cover('harbor');
+    return bytes == null ? null : utf8.decode(bytes);
+  }
+
   Future<void> savedBefore({Map<String, List<Json>> markup = const {}}) async {
     final data = {
       'bookId': 'harbor',
@@ -194,6 +205,34 @@ void main() {
     expect(seen, orderedEquals([...seen]..sort()));
   });
 
+  test('a saved book has its cover without a server', () async {
+    final phone = _Phone();
+    await phone.downloads.save(_book, 400, (_) {});
+    expect(phone.asked.where((name) => name == 'cover'), hasLength(1));
+    expect(await phone.jacketKept, 'jacket');
+    await phone.books.remove('harbor');
+    expect(await phone.jacketKept, isNull);
+    expect(phone.files.contents, isEmpty);
+  });
+
+  test('a book saved before gets its cover on Wi-Fi', () async {
+    final phone = _Phone();
+    await phone.savedBefore();
+    expect(await phone.jacketKept, isNull);
+    await phone.downloads.fillPictures(400);
+    expect(await phone.jacketKept, isNull, reason: 'not on mobile data');
+    phone.net.free = true;
+    await phone.downloads.fillPictures(400);
+    expect(await phone.jacketKept, 'jacket');
+  });
+
+  test('a book without a cover is not asked for one again', () async {
+    final phone = _Phone()..jacket = null;
+    await phone.downloads.save(_book, 400, (_) {});
+    expect(await phone.jacketKept, isNull);
+    expect((await phone.entry).lacksPictures, isFalse);
+  });
+
   test('the size of a saved book counts its pictures', () async {
     final plain = _Phone()..drawn.clear();
     await plain.downloads.save(_book, 400, (_) {});
@@ -207,7 +246,7 @@ void main() {
   test('removing a saved book removes its pictures', () async {
     final phone = _Phone();
     await phone.downloads.save(_book, 400, (_) {});
-    expect(phone.files.pictures, hasLength(2));
+    expect(phone.files.pictures, hasLength(3));
     await phone.books.remove('harbor');
     expect(phone.files.contents, isEmpty);
   });
@@ -260,7 +299,7 @@ void main() {
     final after = (await phone.books.open('harbor'))!.data;
     expect({...after}..remove('markup'), before);
     expect((await phone.entry).waiting, isTrue);
-    expect(phone.asked.toSet(), {'markup', 'image'});
+    expect(phone.asked.toSet(), {'markup', 'image', 'cover'});
     phone.asked.clear();
     phone.net.changed!();
     await pumpEventQueue();
@@ -304,7 +343,7 @@ void main() {
     final entry = await phone.books.listPictures('harbor', 'new', {
       'a': phone.marks('a'),
     });
-    expect(entry!.missing, ['cover.jpg']);
+    expect(entry!.missing, ['cover.jpg', coverPath]);
     await phone.books.remove('harbor');
     expect(
       await phone.books.keepPicture('harbor', 'new', 'cover.jpg', 'late'),
@@ -331,13 +370,13 @@ void main() {
     }
 
     await read('a');
-    expect(phone.files.pictures, hasLength(2));
+    expect(phone.files.pictures, hasLength(3));
     phone.asked.clear();
     await read('b');
     expect(await phone.shown('map.png'), 'map');
     expect(await phone.shown('end.png'), 'end');
     expect(phone.asked.where((name) => name == 'image'), hasLength(1));
     await read('c');
-    expect(phone.files.pictures, hasLength(1));
+    expect(phone.files.pictures, hasLength(2));
   });
 }

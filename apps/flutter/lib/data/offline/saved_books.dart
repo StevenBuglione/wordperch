@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../api.dart';
 import '../progress.dart';
@@ -210,6 +211,7 @@ class SavedBooks {
     final wanted = {
       for (final marks in ((data['markup'] as Json?) ?? const {}).values)
         ...picturePaths((marks as List).cast<Json>()),
+      if (count == 0) coverPath,
     };
     try {
       final size = source.length + (await pages?.call() ?? 0);
@@ -270,6 +272,17 @@ class SavedBooks {
     await _removePictures(entry.id, entry.pictures.keys);
   }
 
+  Future<Uint8List?> cover(String id) async {
+    try {
+      final entry = (await list()).where((e) => e.id == id).firstOrNull;
+      if (entry == null) return null;
+      final file = entry.pages > 0 ? 'page-$id-1' : pictureFile(id, coverPath);
+      final encoded = await files.read(file);
+      if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
+    } on Object catch (_) {}
+    return null;
+  }
+
   Future<SavedEntry?> listPictures(
     String id,
     String edition,
@@ -287,6 +300,7 @@ class SavedBooks {
         for (final chapter in markup.values)
           for (final path in picturePaths((chapter as List).cast<Json>()))
             path: before[path],
+        coverPath: before[coverPath],
       },
       'listsPictures': true,
     });

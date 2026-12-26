@@ -47,7 +47,7 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
         state == AppLifecycleState.detached) {
       if (!player.keepsPlaying) player.pause();
     }
-    if (!_saving) unawaited(player.r.save().catchError((Object _) => false));
+    if (!_saving) unawaited(player.save().catchError((Object _) => false));
   }
 
   Future<bool> finish() async {
@@ -57,7 +57,7 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     _saving = true;
     player.pause();
     try {
-      if (!await player.r.save() || player != _item?.player) return false;
+      if (!await player.save() || player != _item?.player) return false;
       _stop();
       return true;
     } finally {

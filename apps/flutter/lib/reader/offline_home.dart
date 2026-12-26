@@ -8,10 +8,11 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/saved_copy.dart';
 import '../data/offline/storage.dart';
-import '../ui/tokens.dart';
+import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'front/book_shelf.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_page.dart';
@@ -124,13 +125,19 @@ class _OfflineHome extends State<OfflineHome> {
             context.words.libraryHomeSavedHere,
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          for (final e in widget.library.books)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(e.book.title),
-              subtitle: Text(entryLabel(e)),
-              trailing: const WpGlyph(Icons.chevron_right),
-              onTap: () => read(e.book),
+          for (final (i, e) in widget.library.books.indexed)
+            Press(
+              '${e.book.title}, ${entryLabel(e)}',
+              () => read(e.book),
+              ShelfLine(
+                session,
+                e.book,
+                standing: sizeLabel(e.bytes),
+                last: i == widget.library.books.length - 1,
+                edge: 0,
+              ),
+              radius: UiCorner.cell,
+              grow: false,
             ),
         ],
       ),

@@ -175,15 +175,16 @@ void drawForward(SymbolPen pen) => pen
     (13.1, 17.3, 1),
   ], ink: SymbolInk.solid);
 
-void drawAhead15(SymbolPen pen) => _fifteen(pen, 1);
-void drawBack15(SymbolPen pen) => _fifteen(pen, -1);
+void drawAhead15(SymbolPen pen) => _seconds(pen, 1, interFifteen);
+void drawBack15(SymbolPen pen) => _seconds(pen, -1, interFifteen);
+void drawAhead30(SymbolPen pen) => _seconds(pen, 1, interThirty);
 
-void _fifteen(SymbolPen pen, int way) {
+void _seconds(SymbolPen pen, int way, String digits) {
   double x(double at) => 12 + way * at;
   pen
     ..arc(12, 12.9, 7.9, way > 0 ? -34 : -90, 304)
     ..shape([(x(-2.2), 2.3, 0), (x(.5), 5, .3), (x(-2.2), 7.7, 0)], open: true)
-    ..add(decodeVector([interFifteen]), ink: SymbolInk.solid, weight: .22);
+    ..add(decodeVector([digits]), ink: SymbolInk.solid, weight: .22);
 }
 
 void drawSentenceBack(SymbolPen pen) => _sentence(pen, 1);
