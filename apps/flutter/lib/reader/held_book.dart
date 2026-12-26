@@ -68,7 +68,7 @@ class HeldBook {
     spot.book,
     spot.way,
     (words) => [
-      ?namedChapter(words, spot.chapter, spot.chapterTitle),
+      ?namedChapter(words, spot.chapterSaid, spot.chapterTitle),
       ?switch (spot.ready) {
         final ready? => _chapterLeft(
           words,

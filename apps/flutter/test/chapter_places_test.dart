@@ -56,8 +56,8 @@ void main() {
         ],
         [
           'Opening pages',
-          'Chapter 1, The Tern',
-          'Chapter 1, The Tern, continued',
+          'The Tern',
+          'The Tern, continued',
           'Chapter 2',
           'Chapter 3',
           'Chapter 3, continued',
@@ -134,7 +134,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Chapter 1, The Tern  →  Chapter 2'), findsOneWidget);
+      expect(find.text('The Tern  →  Chapter 2'), findsOneWidget);
     });
   });
 
@@ -156,10 +156,7 @@ void main() {
         );
         await tour.settle(20);
         final strip = find.byType(ResumeStrip);
-        final named = find.descendant(
-          of: strip,
-          matching: find.text('Chapter 12, $name'),
-        );
+        final named = find.descendant(of: strip, matching: find.text(name));
         final share = find.descendant(of: strip, matching: find.text(' · 41%'));
         expect(named, findsOneWidget);
         final read = tester.renderObject<RenderParagraph>(

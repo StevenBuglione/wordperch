@@ -1,3 +1,4 @@
+import '../../domain/book_outline.dart' show chapterHeading;
 import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
@@ -53,7 +54,9 @@ extension HeardWords on HeardBook {
     final who = there.device ?? words.tvPlaceAnother;
     final chapter = there.chapter, gone = there.gone;
     if (chapter != null && chapter != chapterHere && _has(chapter)) {
-      return words.tvPlaceInChapter(who, chapters[chapter].number);
+      final (:number, :name, length: _) = chapters[chapter];
+      final said = chapterHeading(name ?? '')?.number ?? number;
+      return words.tvPlaceInChapter(who, said);
     }
     return chapter == null && gone != null
         ? words.tvPlaceAtTime(who, spelledTime(words, _minutes(gone)))

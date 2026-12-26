@@ -113,6 +113,17 @@ void main() {
     },
   );
 
+  sofa(
+    'a chapter that says its own number keeps it',
+    () => Recording(names: const ['Prologue', 'Chapter 7: Lights'])
+      ..chapterHere = 0
+      ..playing = true,
+    (sofa, book) async {
+      await meet(sofa, book, chapter: 1);
+      expect(find.text('Kitchen iPad is in chapter 7'), findsOneWidget);
+    },
+  );
+
   sofa('further on in the same chapter is only further on', named, (
     sofa,
     book,
