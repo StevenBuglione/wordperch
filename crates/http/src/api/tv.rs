@@ -1,4 +1,5 @@
 mod held;
+pub(super) mod lent;
 pub(super) mod live;
 mod near;
 #[cfg(test)]
@@ -48,6 +49,7 @@ pub(super) enum Route {
     Leave,
     Answer(String),
     AskFirst(String),
+    Lend(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -73,6 +75,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return match asked {
             "turn" => Some(Route::Answer(device)),
             "ask-first" => Some(Route::AskFirst(device)),
+            "ai" => Some(Route::Lend(device)),
             _ => None,
         };
     }
@@ -102,6 +105,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Leave => (Private::Before, turn::leave(api, &call.parts).await),
         Route::Answer(device) => (Private::Before, turn::answer(api, &mut call, device).await),
         Route::AskFirst(device) => (Private::Before, turn::ask_first(api, &mut call, device).await),
+        Route::Lend(device) => (Private::Before, lent::lend(api, &mut call, device).await),
     };
     Ok(finish(private, result))
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart' show Json;
 import '../../data/free_models.dart';
+import '../../domain/ai_problems.dart';
 import '../../domain/answer_source.dart';
 import '../../domain/chat_answer.dart';
 import '../../domain/reader_citation.dart';
@@ -18,6 +19,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
 import '../thinking/one_line.dart';
+import 'ai_off.dart';
 import 'answer.dart';
 import 'ask_bar.dart';
 import 'opening.dart';
@@ -219,13 +221,20 @@ class CouchTalkState extends State<CouchTalk> {
     child: _talk(),
   );
 
+  String? get _problem => chat.error == aiNotOnThisTv ? null : chat.error;
+
   Widget _talk() => ListenableBuilder(
-    listenable: Listenable.merge([chat, widget.session.activity, _phone]),
+    listenable: Listenable.merge([
+      chat,
+      widget.session.activity,
+      _phone,
+      widget.session.tv?.ai,
+    ]),
     builder: (context, _) {
       final words = context.words;
       if (chat.thread == null && chat.messages.isEmpty) {
         if (chat.busy && !_answering) return const _Waiting();
-        if (chat.error case final problem? when !_answering) {
+        if (_problem case final problem? when !_answering) {
           return CouchNote(problem, null);
         }
         return CouchOpening(
@@ -287,7 +296,7 @@ class CouchTalkState extends State<CouchTalk> {
                   ),
                 ),
               ),
-            if (chat.error case final problem?)
+            if (_problem case final problem?)
               Padding(
                 padding: const EdgeInsets.all(ReadStep.inset),
                 child: Semantics(
@@ -300,7 +309,9 @@ class CouchTalkState extends State<CouchTalk> {
               padding: EdgeInsets.symmetric(
                 horizontal: chat.canAsk ? 0 : ReadStep.inset,
               ),
-              child: chat.canAsk
+              child: chat.canAsk && !widget.session.lendsAi
+                  ? CouchAiOff(focusNode: _ask)
+                  : chat.canAsk
                   ? CouchAsk(
                       ask,
                       ideas: newest == turns.length - 1 && newest >= 0

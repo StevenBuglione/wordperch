@@ -9656,23 +9656,43 @@ final class DeviceReportsTaken {
   };
 }
 
+final class DisplayAi {
+  const DisplayAi({
+    required this.on,
+  });
+
+  factory DisplayAi.fromJson(Json json) => DisplayAi(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final bool on;
+
+  Json toJson() => {
+    'on': on,
+  };
+}
+
 final class DisplayApproval {
   const DisplayApproval({
     required this.code,
     this.askFirst,
+    this.ai,
   });
 
   factory DisplayApproval.fromJson(Json json) => DisplayApproval(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
     askFirst: switch (json['askFirst']) { null => null, final v => v as bool },
+    ai: switch (json['ai']) { null => null, final v => v as bool },
   );
 
   final String code;
   final bool? askFirst;
+  final bool? ai;
 
   Json toJson() => {
     'code': code,
     if (askFirst != null) 'askFirst': askFirst!,
+    if (ai != null) 'ai': ai!,
   };
 }
 
@@ -9981,6 +10001,7 @@ final class DisplayDevice {
     required this.name_,
     required this.expiresAt,
     this.permissions,
+    this.ai,
   });
 
   factory DisplayDevice.fromJson(Json json) => DisplayDevice(
@@ -9988,18 +10009,21 @@ final class DisplayDevice {
     name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
     expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
     permissions: switch (json['permissions']) { null => null, final v => ReaderPermissions.fromJson(v as Json) },
+    ai: switch (json['ai']) { null => null, final v => v as bool },
   );
 
   final String id;
   final String name_;
   final int expiresAt;
   final ReaderPermissions? permissions;
+  final bool? ai;
 
   Json toJson() => {
     'id': id,
     'name': name_,
     'expiresAt': expiresAt,
     if (permissions != null) 'permissions': permissions!.toJson(),
+    if (ai != null) 'ai': ai!,
   };
 }
 
@@ -10458,6 +10482,7 @@ final class DisplayWaiting {
     required this.server,
     this.takes,
     this.changed,
+    this.ai,
   });
 
   factory DisplayWaiting.fromJson(Json json) => DisplayWaiting(
@@ -10465,18 +10490,21 @@ final class DisplayWaiting {
     server: switch (json['server']) { final v? => v as String, _ => throw const FormatException('server') },
     takes: switch (json['takes']) { null => null, final v => [for (final e in v as List) e as String] },
     changed: switch (json['changed']) { null => null, final v => v as String },
+    ai: switch (json['ai']) { null => null, final v => v as bool },
   );
 
   final List<RemoteCommand> commands;
   final String server;
   final List<String>? takes;
   final String? changed;
+  final bool? ai;
 
   Json toJson() => {
     'commands': [for (final e in commands) e.toJson()],
     'server': server,
     if (takes != null) 'takes': takes!,
     if (changed != null) 'changed': changed!,
+    if (ai != null) 'ai': ai!,
   };
 }
 
@@ -20116,6 +20144,7 @@ final class RemoteScreen {
     this.updatedAt,
     required this.asks,
     required this.askFirst,
+    this.ai,
   });
 
   factory RemoteScreen.fromJson(Json json) => RemoteScreen(
@@ -20147,6 +20176,7 @@ final class RemoteScreen {
     updatedAt: switch (json['updatedAt']) { null => null, final v => (v as num).toInt() },
     asks: switch (json['asks']) { final v? => v as bool, _ => throw const FormatException('asks') },
     askFirst: switch (json['askFirst']) { final v? => v as bool, _ => throw const FormatException('askFirst') },
+    ai: switch (json['ai']) { null => null, final v => v as bool },
   );
 
   final String deviceId;
@@ -20177,6 +20207,7 @@ final class RemoteScreen {
   final int? updatedAt;
   final bool asks;
   final bool askFirst;
+  final bool? ai;
 
   Json toJson() => {
     'deviceId': deviceId,
@@ -20207,6 +20238,7 @@ final class RemoteScreen {
     if (updatedAt != null) 'updatedAt': updatedAt!,
     'asks': asks,
     'askFirst': askFirst,
+    if (ai != null) 'ai': ai!,
   };
 }
 
@@ -23270,6 +23302,7 @@ final class SpeechSpeaker {
     this.kept,
     required this.paidBy,
     required this.allowed,
+    this.notOnThisTv,
     this.wordTimes,
   });
 
@@ -23280,6 +23313,7 @@ final class SpeechSpeaker {
     kept: switch (json['kept']) { null => null, final v => v as String },
     paidBy: switch (json['paidBy']) { final v? => PluginPayer.fromJson(v), _ => throw const FormatException('paidBy') },
     allowed: switch (json['allowed']) { final v? => v as bool, _ => throw const FormatException('allowed') },
+    notOnThisTv: switch (json['notOnThisTv']) { null => null, final v => v as bool },
     wordTimes: switch (json['wordTimes']) { null => null, final v => v as bool },
   );
 
@@ -23289,6 +23323,7 @@ final class SpeechSpeaker {
   final String? kept;
   final PluginPayer paidBy;
   final bool allowed;
+  final bool? notOnThisTv;
   final bool? wordTimes;
 
   Json toJson() => {
@@ -23298,6 +23333,7 @@ final class SpeechSpeaker {
     if (kept != null) 'kept': kept!,
     'paidBy': paidBy.toJson(),
     'allowed': allowed,
+    if (notOnThisTv != null) 'notOnThisTv': notOnThisTv!,
     if (wordTimes != null) 'wordTimes': wordTimes!,
   };
 }

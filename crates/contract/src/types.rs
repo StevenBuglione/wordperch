@@ -209,8 +209,8 @@ pub use notes::{
     NoteSuggestions, ReaderNoteChange, SuggestionsAccepted,
 };
 pub use pairings::{
-    DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest,
-    DisplayTurn, DisplayTurnAnswer,
+    DisplayAi, DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange,
+    DisplayRequest, DisplayTurn, DisplayTurnAnswer,
 };
 pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewActionInput, ViewActionInputSlot};
 pub use providers::ProviderDescriptor;

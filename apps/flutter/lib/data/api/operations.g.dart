@@ -209,6 +209,7 @@ enum Operation {
   leaveDisplayTurn('DELETE', '/api/v2/display/turn'),
   answerDisplayTurn('PUT', '/api/v2/devices/{id}/turn'),
   setDisplayAskFirst('PUT', '/api/v2/devices/{id}/ask-first'),
+  setDisplayAi('PUT', '/api/v2/devices/{id}/ai'),
   askForAgentAccess('POST', '/api/v2/agent-requests'),
   exchangeAgentAccess('POST', '/api/v2/agent-requests/{id}/exchange'),
   reviewAgentAccess('POST', '/api/v2/admin/agent-requests/review'),
