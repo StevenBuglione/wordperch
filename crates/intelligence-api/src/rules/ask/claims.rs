@@ -11,7 +11,7 @@ const TITLES: &[&str] = &["mr", "mrs", "ms", "dr", "st", "prof", "capt", "col", 
 
 pub(crate) type Span = (usize, usize);
 
-pub(crate) fn sentences(text: &[u16]) -> Vec<Span> {
+pub fn sentences(text: &[u16]) -> Vec<Span> {
     let mut out = Vec::new();
     let mut from = 0;
     let mut at = 0;

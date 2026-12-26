@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::names::NameIndex;
+use super::super::book_names::{BookNames, fitting};
 use super::super::scope::{Scope, order};
 use super::super::text::int;
 use super::super::xray::tally;
@@ -12,6 +12,8 @@ use wordperch_core::reading::{Failure, at};
 
 const EXCERPT: i32 = 360;
 const LEAST: i32 = 40;
+const PEOPLE: usize = 5;
+const LETTERS: usize = 54;
 const USUAL_ROOM: i32 = 60_000;
 
 pub fn recap(
@@ -36,10 +38,10 @@ pub fn recap(
     let usual = bytes.map_or(USUAL_ROOM, |bytes| USUAL_ROOM.min(int(at_most(bytes)) / 10 * 9));
     let beside = unnumbered(scope);
     let excerpt = excerpt(int(range.len()), room - beside, usual - beside)?;
-    let index = NameIndex::new(&scope.passages);
+    let names = BookNames::new(scope);
     let listed: Vec<Value> = range
         .iter()
-        .map(|&chapter| one(scope, &index, chapter, excerpt, Some(chapter) == scope.current()))
+        .map(|&chapter| one(scope, &names, chapter, excerpt, Some(chapter) == scope.current()))
         .collect();
     let mut json = json!({ "from": from, "to": to, "place": up_to, "chapters": listed, "untrusted": UNTRUSTED });
     put_unnumbered(&mut json, scope);
@@ -67,18 +69,17 @@ fn excerpt(chapters: i32, room: i32, usual: i32) -> Result<usize, Failure> {
     Ok(at(each))
 }
 
-fn one(scope: &Scope, index: &NameIndex, chapter: i32, excerpt: usize, current: bool) -> Value {
+fn one(scope: &Scope, names: &BookNames, chapter: i32, excerpt: usize, current: bool) -> Value {
     let text = chapter_text(scope, chapter);
     let mut people = tally(
-        index
-            .hits
-            .iter()
+        names
+            .people()
             .filter(|hit| scope.passages.get(hit.passage).is_some_and(|p| p.chapter == chapter))
-            .filter(|hit| index.kind(&hit.name) != "place")
             .map(|hit| hit.name.as_str()),
     );
     people.sort_by_key(|&(_, mentions)| std::cmp::Reverse(mentions));
-    let people: Vec<&str> = people.into_iter().take(5).map(|(name, _)| name).collect();
+    let people = people.into_iter().map(|(name, _)| name).take(PEOPLE);
+    let people: Vec<&str> = fitting(people, LETTERS).collect();
     let mut json = json!({ "chapter": chapter });
     put_title(&mut json, scope, chapter);
     put(&mut json, "opens", slice(&text, 0, cut(&text, 0, excerpt)).into());
