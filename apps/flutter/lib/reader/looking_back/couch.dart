@@ -5,6 +5,7 @@ import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/couch/button.dart';
+import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -167,10 +168,16 @@ class _CouchLookBackState extends State<CouchLookBack> {
         if (moments.length > 1)
           Padding(
             padding: const EdgeInsets.only(bottom: 22),
-            child: TestSteps(
-              _at,
-              moments.length,
-              name: words.readerPagePlace(_at + 1, moments.length),
+            child: Row(
+              spacing: 20,
+              children: [
+                _UpDown(up: _at > 0, down: _at < moments.length - 1),
+                TestSteps(
+                  _at,
+                  moments.length,
+                  name: words.readerPagePlace(_at + 1, moments.length),
+                ),
+              ],
             ),
           ),
       ],
@@ -203,6 +210,32 @@ class _CouchLookBackState extends State<CouchLookBack> {
           if (acts.recap case final recap?)
             CouchButton(words.libraryHomeRecap, null, recap),
           if (acts.test case final test?) CouchButton(words.testMe, null, test),
+        ],
+      ),
+    );
+  }
+}
+
+class _UpDown extends StatelessWidget {
+  const _UpDown({required this.up, required this.down});
+  final bool up, down;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Tones.of(context).ink;
+    return ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (icon, more) in [
+            (Icons.keyboard_arrow_up, up),
+            (Icons.keyboard_arrow_down, down),
+          ])
+            WpGlyph(
+              icon,
+              size: 40,
+              color: ink.withValues(alpha: more ? .9 : .3),
+            ),
         ],
       ),
     );
