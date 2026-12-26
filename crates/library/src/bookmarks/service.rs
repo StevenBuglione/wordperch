@@ -29,6 +29,11 @@ impl wordperch_library_api::bookmarks::Bookmarks<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn book_of(db: &Connection, principal: &str, id: &str) -> Result<String> {
+        super::book_of(db, principal, id)
+    }
+
+    #[inline]
     fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
         super::delete(db, principal, id)
     }

@@ -41,5 +41,6 @@ pub trait Bookmarks<D: Db> {
         chapter: Option<i32>,
         now: i64,
     ) -> Result<Bookmark, D::Failure>;
+    fn book_of(db: &D::Conn, principal: &str, id: &str) -> Result<String, D::Failure>;
     fn delete(db: &D::Conn, principal: &str, id: &str) -> Result<(), D::Failure>;
 }

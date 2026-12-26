@@ -67,7 +67,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         reading: without(reading, featured.as_ref()),
         featured,
         books: list,
-        notes: S::LibraryNotebook::brief(db, &reader.grant.id, 24)?,
+        notes: S::LibraryNotebook::brief(db, &reader.grant.id, 24, None)?,
         presentation: None,
         up_next: Vec::new(),
         catch_up: Vec::new(),

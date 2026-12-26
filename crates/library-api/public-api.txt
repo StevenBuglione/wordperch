@@ -3,6 +3,7 @@ bookmarks::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_field
 bookmarks::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Bookmark { pub id : String , pub book_id : String , pub href : String , pub offset : i32 , pub excerpt : String , pub chapter : Option < i32 > , pub created_at : i64 , # [serde (skip)] pub edition : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter_title : Option < String > , }
 bookmarks::const SCAN_PAGE_DEPTH: usize
 bookmarks::trait Bookmarks< D : Db >
+bookmarks::trait Bookmarks< D : Db >::fn book_of (db : & D :: Conn , principal : & str , id : & str) -> Result < String , D :: Failure >
 bookmarks::trait Bookmarks< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Failure >
 bookmarks::trait Bookmarks< D : Db >::fn for_book (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < Bookmark > , D :: Error >
 bookmarks::trait Bookmarks< D : Db >::fn insert (db : & D :: Conn , at : ReaderEdition < '_ > , input : & Input , chapter : Option < i32 > , now : i64 ,) -> Result < Bookmark , D :: Failure >
@@ -239,10 +240,10 @@ highlights::trait Highlights< D : Db >
 highlights::trait Highlights< D : Db >::fn bring_back (db : & D :: Conn , principal : & str , day : Date , note : Option < & str >) -> Result < () , D :: Error >
 highlights::trait Highlights< D : Db >::fn brought_back (db : & D :: Conn , principal : & str , day : Date) -> Result < Option < Option < Older > > , D :: Error >
 highlights::trait Highlights< D : Db >::fn export_request_checked (this : & ExportRequest) -> Result < ExportRequest , D :: Failure >
-highlights::trait Highlights< D : Db >::fn file (db : & D :: Conn , principal : & str , request : & ExportRequest , now : i64) -> Result < (Vec < u8 > , String) , D :: Failure >
+highlights::trait Highlights< D : Db >::fn file (db : & D :: Conn , principal : & str , request : & ExportRequest , now : i64 , within : Within < '_ > ,) -> Result < (Vec < u8 > , String) , D :: Failure >
 highlights::trait Highlights< D : Db >::fn filter_checked (this : & Filter) -> Result < Filter , D :: Failure >
 highlights::trait Highlights< D : Db >::fn older (db : & D :: Conn , principal : & str , now : i64 , day : Date) -> Result < Vec < Older > , D :: Error >
-highlights::trait Highlights< D : Db >::fn page (db : & D :: Conn , principal : & str , filter : & Filter , after : Option < & str >) -> Result < Page , D :: Failure >
+highlights::trait Highlights< D : Db >::fn page (db : & D :: Conn , principal : & str , filter : & Filter , after : Option < & str > , within : Within < '_ > ,) -> Result < Page , D :: Failure >
 home::admin::# [derive (Debug , Clone , Default , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Change { # [serde (default)] pub ai : Option < bool > , # [serde (default)] pub frozen : Option < bool > , # [serde (default)] pub pin : Option < String > , # [serde (default)] pub turn_off : Option < String > , # [serde (default)] pub turn_on : Option < String > , }
 home::admin::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct DateInput { pub title : String , pub starts : String , pub ends : String , pub words : Vec < String > , }
 home::admin::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Home { pub ai : bool , pub ai_available : bool , pub frozen : Option < String > , pub pinned : Option < String > , pub themes : Vec < Theme > , pub dates : Vec < OwnerDate > , pub today : Preview , pub tomorrow : Preview , }
@@ -371,23 +372,27 @@ members::trait Members< D : Db >::fn provider (db : & D :: Conn , connection : &
 members::trait Members< D : Db >::fn register (db : & D :: Conn , name : & str , location : & str , provider : & str , now : i64) -> Result < String , D :: Failure >
 members::trait Members< D : Db >::fn remove (db : & D :: Conn , id : & str , now : i64) -> Result < () , D :: Failure >
 members::trait Members< D : Db >::fn unlink_account (db : & D :: Conn , reader : & str , key : & str , now : i64) -> Result < () , D :: Failure >
+notebook::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Span < 'a > { pub limit : i64 , pub before : i64 , pub after : & 'a str , }
 notebook::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Grade { pub review_id : String , pub revision : i32 , pub recalled : bool , pub operation_id : String , }
 notebook::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Review { pub id : String , pub revision : i32 , pub streak : i32 , pub due_at : i64 , pub due : bool , }
+notebook::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Noted { pub book : String , pub edition : String , }
 notebook::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Entry { pub id : String , pub title : String , pub book_title : String , pub chapter : String , pub body : String , pub created_at : i64 , pub kind : & 'static str , pub quote : Option < String > , pub book_id : Option < String > , pub href : Option < String > , pub revision : Option < i32 > , pub review : Option < Review > , pub placement : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub author : Option < String > , }
 notebook::# [derive (Debug , Clone , Serialize)] pub struct Page { pub notes : Vec < Entry > , pub more : bool , pub forms : serde_json :: Value , }
 notebook::impl Entry::fn own (n : Note , book_title : String , review : Option < Review >) -> Self
 notebook::impl Entry::fn study (id : String , title : String , book_title : String , chapter : String , body : String , created_at : i64 ,) -> Self
 notebook::pub type Card = (String , String , Option < i32 > , String , String , i32 , i64) ;
 notebook::pub type NoteText = (String , String , Option < i32 >) ;
+notebook::pub type Within < 'a > = Option < & 'a [String] > ;
 notebook::trait Notebook< D : Db >
 notebook::trait Notebook< D : Db >::fn book_of_review (db : & D :: Conn , principal : & str , review : & str) -> Result < Option < String > , D :: Failure >
-notebook::trait Notebook< D : Db >::fn brief (db : & D :: Conn , principal : & str , limit : i64) -> Result < Vec < Entry > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn brief (db : & D :: Conn , principal : & str , limit : i64 , within : Within < '_ >) -> Result < Vec < Entry > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn cards (db : & D :: Conn , principal : & str , due : bool , limit : i32 , now : i64) -> Result < Vec < Card > , D :: Failure >
-notebook::trait Notebook< D : Db >::fn cards_due (db : & D :: Conn , principal : & str , now : i64) -> Result < i64 , D :: Failure >
-notebook::trait Notebook< D : Db >::fn entries (db : & D :: Conn , principal : & str , limit : i64 , before : i64 , after : & str , now : i64 ,) -> Result < Vec < Entry > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn cards_due (db : & D :: Conn , principal : & str , now : i64 , within : Within < '_ >) -> Result < i64 , D :: Failure >
+notebook::trait Notebook< D : Db >::fn entries (db : & D :: Conn , principal : & str , span : Span < '_ > , now : i64 , within : Within < '_ > ,) -> Result < Vec < Entry > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn forms () -> serde_json :: Value
 notebook::trait Notebook< D : Db >::fn grade (db : & D :: Conn , principal : & str , input : & Grade , now : i64) -> Result < Review , D :: Failure >
 notebook::trait Notebook< D : Db >::fn note_counts (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < (String , i32) > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn noted (db : & D :: Conn , principal : & str) -> Result < Vec < Noted > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn notes_due (db : & D :: Conn , principal : & str , book : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn notes_in_order (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < NoteText > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn recent_notes (db : & D :: Conn , principal : & str , limit : i32) -> Result < Vec < Note > , D :: Failure >
@@ -408,6 +413,7 @@ notes::trait Notes< D : Db >::fn change (db : & D :: Conn , principal : & str , 
 notes::trait Notes< D : Db >::fn chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
 notes::trait Notes< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str , expected : Option < i32 >) -> Result < () , D :: Failure >
 notes::trait Notes< D : Db >::fn discard_draft (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Error >
+notes::trait Notes< D : Db >::fn draft_book (db : & D :: Conn , principal : & str , id : & str) -> Result < Option < String > , D :: Error >
 notes::trait Notes< D : Db >::fn drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
 notes::trait Notes< D : Db >::fn edition_for (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < String > , D :: Error >
 notes::trait Notes< D : Db >::fn for_book (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < Note > , D :: Error >

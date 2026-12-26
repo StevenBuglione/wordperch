@@ -34,6 +34,7 @@ use super::adding::book as details;
 use super::book::with_book;
 use super::catalog::{Reader, library_failed, reader, with_upstream};
 use super::chapter_names;
+use super::key_limit;
 use super::lists::{is_book, summaries, upstream_of};
 use super::own_cover;
 use super::support::private_json;
@@ -268,9 +269,18 @@ async fn add_note<S: Services>(
     }
     with_book(api, &reader, &book).await?;
     let edition = edition(api, &reader, &book).await?;
+    let limit = key_limit::of_request(api, &call.parts).await?;
     let note = in_book(api, &reader, true, move |db, g, now| {
+        let within = |book: String| limit.checks::<S>(db, "invalid_note", |_| Ok(book));
+        if let Some(id) = &input.id
+            && let Some(drafted) = S::LibraryNotes::draft_book(db, &g.id, id)?
+        {
+            within(drafted)?;
+        }
         let input = placed::<S>(db, &edition, &input)?;
-        S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)
+        let note = S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)?;
+        within(note.book_id.clone())?;
+        Ok(note)
     })
     .await?;
     api.space_changed(&reader.grant.id, &note.book_id);

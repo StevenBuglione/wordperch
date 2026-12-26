@@ -68,6 +68,11 @@ impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn draft_book(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<String>> {
+        super::draft_book(db, principal, id)
+    }
+
+    #[inline]
     fn validate(input: &Input) -> Result<()> {
         super::validate(input)
     }

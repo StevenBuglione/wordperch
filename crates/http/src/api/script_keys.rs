@@ -75,6 +75,10 @@ impl KeyUse {
         self.access.principal.is_some().then(|| self.token.clone())
     }
 
+    pub(super) fn is_limited(&self) -> bool {
+        self.access.libraries.is_some()
+    }
+
     pub(super) fn principal(&self) -> Option<String> {
         self.access.principal.clone()
     }

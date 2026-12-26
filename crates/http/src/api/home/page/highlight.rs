@@ -19,7 +19,7 @@ pub(super) fn brought_back<S: Services>(store: &Store, ask: &Ask) -> Result<Opti
     let principal = &ask.reader.grant.id;
     let kept = |db: &Connection| -> Result<_> { Ok(S::LibraryHighlights::brought_back(db, principal, ask.day)?) };
     let mut note = store.read(kept)?;
-    if note.is_none() {
+    if note.is_none() && ask.reader.key_libraries.is_none() {
         let older = store.read(|db| Ok::<_, Error>(S::LibraryHighlights::older(db, principal, now(), ask.day)?))?;
         if older.is_empty() {
             return Ok(None);

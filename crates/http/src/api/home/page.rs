@@ -35,6 +35,7 @@ use super::super::account::{Stop, early, ok, token};
 use super::super::browse::joined;
 use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
 use super::super::chapter_names;
+use super::super::key_limit::{Kept, KeyLimit};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::{Ports, Services};
@@ -141,7 +142,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     };
     let (upstream, (rows, authors)) = match listed {
         Ok(listed) => listed,
-        Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) => {
+        Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) && reader.key_libraries.is_none() => {
             return offline_home(api, reader, code).await;
         }
         Err(stop) => return Err(stop),
@@ -376,7 +377,8 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
     };
-    catch_up.extend(cards_due::<S>(tx, principal, now)?);
+    let kept = KeyLimit::of(&ask.reader, &ask.view).kept::<S>(tx, principal)?;
+    catch_up.extend(cards_due::<S>(tx, principal, now, &kept)?);
     let rows = shelves::<S>(
         tx,
         ask,
@@ -390,7 +392,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         reader_name: ask.reader.grant.name.clone(),
         can_read: ask.can_read,
         books: listed.books.iter().filter(|b| shown(b)).cloned().collect(),
-        notes: S::LibraryNotebook::brief(tx, principal, 24)?,
+        notes: S::LibraryNotebook::brief(tx, principal, 24, kept.books())?,
         presentation: None,
         reading: without(reading, featured.as_ref()),
         up_next: without(up_next, featured.as_ref()),
@@ -461,8 +463,13 @@ fn reading_order(
         .collect()
 }
 
-fn cards_due<S: Services>(tx: &Connection, principal: &str, now: i64) -> wordperch_store::Result<Option<CatchUp>> {
-    let due = S::LibraryNotebook::cards_due(tx, principal, now)?;
+fn cards_due<S: Services>(
+    tx: &Connection,
+    principal: &str,
+    now: i64,
+    kept: &Kept,
+) -> wordperch_store::Result<Option<CatchUp>> {
+    let due = S::LibraryNotebook::cards_due(tx, principal, now, kept.books())?;
     Ok((due > 0).then(|| CatchUp {
         kind: "cards",
         title: if due == 1 {

@@ -3,7 +3,7 @@ mod review;
 mod revisions;
 mod service;
 
-pub use drafts::{drafts, save_draft};
+pub use drafts::{draft_book, drafts, save_draft};
 pub use review::reviews;
 pub(crate) use revisions::Absorbed;
 pub use revisions::{Kept, Revised, change, commit, restore, revisions};
