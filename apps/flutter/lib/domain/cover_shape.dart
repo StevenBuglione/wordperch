@@ -22,6 +22,12 @@ abstract final class CoverShape {
       ? Size(room.height * shape, room.height)
       : Size(room.width, room.width / shape);
 
+  static bool record(double? shape) => shape != null && shape > widest;
+
+  static Size standing(double? shape, Size room) => record(shape)
+      ? inside(shape!, room)
+      : whole(shape, room.height, most: room.aspectRatio);
+
   static Size seated(double? shape, double height) {
     final own = frame(shape);
     final width = height * math.min(own, seat);

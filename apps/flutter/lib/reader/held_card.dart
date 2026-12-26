@@ -9,12 +9,13 @@ import 'held_book.dart';
 import 'held_catch_up.dart';
 import 'held_title.dart';
 import 'i18n/language.dart';
+import 'player_seat.dart';
 
 abstract final class HeldCardSize {
   static const corner = 31.0;
   static const head = 88.0;
   static const jacket = Rect.fromLTWH(16, 16, 37.8, 56);
-  static const words = 16 + 37.8 + 12;
+  static const beside = 12.0;
   static const cover = 95.0;
   static const plainText = 1.35;
 }
@@ -209,8 +210,8 @@ class _Head extends StatelessWidget {
           open,
           Container(
             constraints: const BoxConstraints(minHeight: HeldCardSize.head),
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              HeldCardSize.words,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              PlayerSeat.wordsOf(heard: facts.heard),
               14,
               14,
               14,

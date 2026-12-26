@@ -69,7 +69,9 @@ class _ChaptersState extends State<_Chapters> {
                     14,
                     0,
                     14,
-                    24 + MediaQuery.paddingOf(context).bottom,
+                    book.leftOut > 0
+                        ? 0
+                        : 24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   itemCount: book.chapters.length,
                   separatorBuilder: (_, _) => const ContentsLine(),
@@ -87,6 +89,16 @@ class _ChaptersState extends State<_Chapters> {
                   ),
                 ),
               ),
+              if (book.leftOutIn(words) case final left?)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    28,
+                    12,
+                    28,
+                    16 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: text(left, 15, color: muted, height: 1.3),
+                ),
             ],
           ),
         ),

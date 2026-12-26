@@ -306,7 +306,11 @@ The player's controls, timeline, speed, sleep timer and lock screen don't know w
 - **`refusal`** says why there is nothing to play, and **`leftOut`** counts files that were left out of a book that still plays.
 - A screen that needs the text, such as the passage, the voice choices or X-Ray, asks whether the source is a `SpokenBook` or a `ListenController`.
 
-A source without text is shown by `HeardPage` (`lib/reader/listening/heard_page.dart`). It takes the session and the `HeardBook`, and draws `TvHeard` on a TV. Whoever opens the page owns the source and releases it.
+A source without text is shown by `HeardPage` (`lib/reader/listening/heard_page.dart`). It takes the session and the `HeardBook`, and draws `TvHeard` on a TV. Open one with `LibrarySession.playRecording`, never by pushing the page. [`HeardDoor`](../../apps/flutter/lib/reader/listening/heard_door.dart) then owns the source: it stops what was playing, keeps the source in the bar when the page is minimized, and saves and disposes it when it is closed. If the same book is already playing, the door disposes the new source and shows the one that plays. `LibrarySession.heard` holds the recording that is open or in the bar, or null.
+
+If another device is further on, the page asks whether to go there. A recording that plays in the bar keeps its own place, as the voice does. A source with a `refusal` shows the reason and no player.
+
+[`PlayerSeat`](../../apps/flutter/lib/reader/player_seat.dart) decides how a cover sits in the bar, the held card and the open page. A recording's cover stands whole; a book's fills its seat.
 
 `test/heard_book_test.dart` plays a recording without words through the same controls.
 

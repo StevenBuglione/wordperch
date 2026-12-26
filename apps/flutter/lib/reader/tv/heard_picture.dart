@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/cover_shape.dart';
 import '../../kit.dart';
 import '../front/cover_faces.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening/heard_book.dart';
 import '../listening/heard_cover.dart';
+import '../listening/heard_words.dart';
 import 'pause/stage.dart';
 import 'side.dart';
 
@@ -32,7 +34,7 @@ class TvHeardPicture extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: CoverFaces.of(session).watch(CoverRef.of(jacket)),
     builder: (context, face, _) {
-      final record = HeardCover.isRecord(face);
+      final record = CoverShape.record(face?.shape);
       final room = record ? _record : _large;
       final large = HeardCover.sizeIn(face, room);
       final small =
@@ -102,6 +104,10 @@ class TvHeardPicture extends StatelessWidget {
                 color: white.withValues(alpha: .84),
                 lines: 1,
               ),
+            ],
+            if (book.refused(context.words) ?? book.error case final why?) ...[
+              gap(28),
+              text(why, 30, height: 1.35, lines: 4),
             ],
           ],
         ),

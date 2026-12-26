@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
@@ -21,23 +19,15 @@ class HeardCover extends StatelessWidget {
   final CatalogBook jacket;
   final Size room;
 
-  static bool isRecord(CoverFace? face) =>
-      face != null && !face.missing && face.shape > CoverShape.widest;
-
-  static Size sizeIn(CoverFace? face, Size room) => isRecord(face)
-      ? CoverShape.inside(face!.shape, room)
-      : CoverShape.whole(
-          face?.shape,
-          room.height,
-          most: room.width / room.height,
-        );
+  static Size sizeIn(CoverFace? face, Size room) =>
+      CoverShape.standing(face?.shape, room);
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: CoverFaces.of(session).watch(CoverRef.of(jacket)),
     builder: (context, face, _) => face == null
         ? SizedBox.fromSize(size: sizeIn(null, room))
-        : isRecord(face)
+        : CoverShape.record(face.shape)
         ? _record(context, sizeIn(face, room))
         : BookCover(
             session,
@@ -50,7 +40,7 @@ class HeardCover extends StatelessWidget {
   );
 
   Widget _record(BuildContext context, Size size) {
-    final corner = math.min(14.0, size.shortestSide * .045);
+    final corner = (size.shortestSide * .045).clamp(4.0, 14.0);
     return CoverStanding(
       radius: corner,
       child: ExcludeSemantics(

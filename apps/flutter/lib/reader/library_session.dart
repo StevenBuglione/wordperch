@@ -42,6 +42,7 @@ import '../data/test_rounds.dart';
 import '../data/waiting_places.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
+import 'listening/heard_book.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
@@ -203,6 +204,8 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   void Function(RemoteNow tv)? takeHanded;
+  void Function(HeardBook book)? playRecording;
+  final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api);
@@ -472,6 +475,7 @@ class LibrarySession extends ChangeNotifier {
     music.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
+    heard.dispose();
     alerts.dispose();
     _pageDesk?.dispose();
     _feed?.dispose();

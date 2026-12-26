@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/held_book.dart';
 import 'package:wordperch_playground/reader/held_card.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/listening_dock.dart';
 import 'package:wordperch_playground/reader/listening_stage.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -54,7 +55,7 @@ void main() {
         bar.item,
       ).told(const ReaderStrings('en')).single;
       expect(told(), matches(r'^Chapter 1.* · .+$'));
-      unnamePart(bar.item.player.r);
+      unnamePart(bar.item.voice!.r);
       expect(told(), isEmpty);
     }),
   );

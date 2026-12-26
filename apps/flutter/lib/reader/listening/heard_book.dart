@@ -31,6 +31,7 @@ mixin HeardBook implements Listenable {
   bool get playing;
   bool get canPause;
   bool get preparing;
+  bool get keepsPlaying => canPause;
   String? get error;
   HeardRefusal? get refusal => null;
   int get leftOut => 0;
@@ -66,6 +67,7 @@ mixin HeardBook implements Listenable {
   Future<bool> save();
 
   ReadingMusic? get music;
+  void dispose();
 }
 
 extension HeardAloud on HeardBook {

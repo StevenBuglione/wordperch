@@ -11,36 +11,95 @@ import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_menu.dart';
+import '../listening_arrival.dart';
 import '../listening_controls.dart';
 import '../listening_layout.dart';
 import '../page_room.dart';
+import '../player_pull.dart';
+import '../player_seat.dart';
 import '../themes/listen.dart';
 import '../tv/heard.dart';
 import 'heard_book.dart';
 import 'heard_chapters.dart';
 import 'heard_corners.dart';
 import 'heard_cover.dart';
+import 'heard_elsewhere.dart';
 import 'heard_jacket.dart';
+import 'heard_refused.dart';
 import 'heard_words.dart';
 
 class HeardPage extends StatefulWidget {
-  const HeardPage(this.session, this.book, {required this.close, super.key});
+  const HeardPage(
+    this.session,
+    this.book, {
+    required this.close,
+    this.minimize,
+    this.contents = false,
+    super.key,
+  });
   final LibrarySession session;
   final HeardBook book;
   final VoidCallback close;
+  final VoidCallback? minimize;
+  final bool contents;
+
+  static const ceiling = .25;
 
   @override
   State<HeardPage> createState() => _HeardPageState();
 }
 
-class _HeardPageState extends State<HeardPage> {
+class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
   late final _jacket = heardJacket(widget.session, widget.book);
   HeardBook get book => widget.book;
 
-  static const _ceiling = .25, _column = 455.0;
-  static const _wrapped = (19 + 15 + 15) * 1.26;
+  VoidCallback get _leave => widget.minimize ?? widget.close;
 
-  VoidCallback? get _chapters => book.chapters.length < 2
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+      ..addObserver(this)
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.contents) _chapters?.call();
+        _meet();
+      });
+    book.addListener(_meet);
+  }
+
+  bool _asking = false;
+
+  void _meet() {
+    if (_asking || book.elsewhere == null) return;
+    if (ModalRoute.isCurrentOf(context) == false) return;
+    _asking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await askElsewhere(context, book);
+      _asking = false;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    if (!book.keepsPlaying) book.pause();
+    unawaited(book.save().catchError((Object _) => false));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    book.removeListener(_meet);
+    super.dispose();
+  }
+
+  VoidCallback? get _chapters =>
+      book.chapters.length < 2 || book.refusal != null
       ? null
       : () => unawaited(showHeardChapters(context, book));
 
@@ -50,9 +109,15 @@ class _HeardPageState extends State<HeardPage> {
 
   Widget _page(BuildContext context) {
     if (displayOf(context).couch) {
-      return TvHeard(widget.session, book, _jacket, close: widget.close);
+      return TvHeard(
+        widget.session,
+        book,
+        _jacket,
+        close: widget.close,
+        leave: _leave,
+      );
     }
-    return ListenableBuilder(
+    final page = ListenableBuilder(
       listenable: book,
       builder: (context, _) => CallbackShortcuts(
         bindings: {
@@ -65,10 +130,19 @@ class _HeardPageState extends State<HeardPage> {
             (LogicalKeyboardKey.arrowRight, 1),
           ])
             SingleActivator(key): () => book.skip(sign),
-          const SingleActivator(LogicalKeyboardKey.escape): widget.close,
+          const SingleActivator(LogicalKeyboardKey.escape): _leave,
         },
         child: Focus(autofocus: true, child: _lit(context)),
       ),
+    );
+    return PopScope(
+      canPop: widget.minimize == null,
+      onPopInvokedWithResult: (gone, _) {
+        if (!gone) _leave();
+      },
+      child: widget.minimize == null
+          ? page
+          : PlayerPull(minimize: _leave, child: page),
     );
   }
 
@@ -84,7 +158,7 @@ class _HeardPageState extends State<HeardPage> {
         dim: .09,
         immersive: true,
         playing: book.playing,
-        ceiling: _ceiling,
+        ceiling: HeardPage.ceiling,
         Stack(
           fit: StackFit.expand,
           children: [HeardCloth(widget.session, _jacket), stage],
@@ -97,14 +171,19 @@ class _HeardPageState extends State<HeardPage> {
         widget.session,
         _jacket,
         () => StyleScope.of(context)!.settings,
-        ceiling: _ceiling,
+        ceiling: HeardPage.ceiling,
         child: Stack(
           fit: StackFit.expand,
           children: [
             HeardCloth(widget.session, _jacket),
             const HeardShade(),
             stage,
-            HeardCorners(book, close: widget.close, chapters: _chapters),
+            HeardCorners(
+              book,
+              close: widget.close,
+              leave: _leave,
+              chapters: _chapters,
+            ),
           ],
         ),
       ),
@@ -119,43 +198,50 @@ class _HeardPageState extends State<HeardPage> {
       screenHeight: MediaQuery.sizeOf(context).height,
       mobile: d.mobile,
       typeScale: MediaQuery.textScalerOf(context).scale(1),
-      wrapped: _wrapped,
+      wrapped: ListeningMetrics.credited,
     );
+    final route = switch (ModalRoute.of(context)) {
+      final ReaderRoute<Object?> route when !route.reduced => route,
+      _ => null,
+    };
+    final flight = d.readerChrome ? route?.motion : null;
     final cover = AnimatedScale(
       scale: book.playing ? 1 : .91,
       duration: motion(context, 420),
       curve: Curves.easeOutCubic,
       child: Hero(
-        tag: ('listening', book.id),
+        tag: ('listening', _jacket.id),
+        curve: flight == null ? Curves.fastOutSlowIn : route!.jacketCurve,
+        reverseCurve: flight,
+        flightShuttleBuilder: flight?.jacket,
+        createRectTween: route?.jacket ?? (a, b) => RectTween(begin: a, end: b),
         child: HeardCover(
           widget.session,
           _jacket,
-          Size(
-            layout.landscape
-                ? math.min(box.maxWidth * .36, 260)
-                : math.min(
-                    _column,
-                    math.min(layout.broadest, 1) * layout.height,
-                  ),
-            layout.height,
-          ),
+          layout.landscape
+              ? Size(math.min(box.maxWidth * .36, 260), layout.height)
+              : PlayerSeat.room(layout),
         ),
       ),
     );
-    final controls = ListeningControls(
-      book,
-      title: book.title,
-      credit: book.credit(context.words),
-      bookLeft: cornered ? null : book.bookLeft(context.words),
-      more: cornered
-          ? null
-          : (anchor) => unawaited(
-              listenTools(anchor, book, book.title, close: widget.close),
-            ),
-      contents: _chapters,
-      short: layout.short && !layout.landscape,
-      gapY: layout.gapY,
-    );
+    final refused = book.refused(context.words);
+    Widget controls(double lift) => refused != null
+        ? HeardRefused(book, refused)
+        : ListeningControls(
+            book,
+            lift: lift,
+            title: book.title,
+            credit: book.credit(context.words),
+            bookLeft: cornered ? null : book.bookLeft(context.words),
+            more: cornered
+                ? null
+                : (anchor) => unawaited(
+                    listenTools(anchor, book, book.title, close: widget.close),
+                  ),
+            contents: _chapters,
+            short: layout.short && !layout.landscape,
+            gapY: layout.gapY,
+          );
     final body = layout.landscape
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -167,12 +253,14 @@ class _HeardPageState extends State<HeardPage> {
               SizedBox(width: box.maxWidth * .045),
               SizedBox(
                 width: math.min(348, box.maxWidth * .49),
-                child: controls,
+                child: controls(1),
               ),
             ],
           )
         : ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _column),
+            constraints: const BoxConstraints(
+              maxWidth: ListeningMetrics.column,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -187,7 +275,20 @@ class _HeardPageState extends State<HeardPage> {
                     child: Center(child: cover),
                   ),
                 SizedBox(height: layout.gapY),
-                controls,
+                if (route != null &&
+                    flight != null &&
+                    (route.dockBounds != null || route.lifted != null))
+                  ArrivingControls(
+                    route: route,
+                    phone: layout.phone,
+                    distance: math.min(
+                      MediaQuery.sizeOf(context).height * .65,
+                      layout.height * 1.42,
+                    ),
+                    buildControls: controls,
+                  )
+                else
+                  controls(1),
               ],
             ),
           );
@@ -206,8 +307,10 @@ class _HeardPageState extends State<HeardPage> {
           Align(
             alignment: Alignment.topCenter,
             child: Press(
-              context.words.clientCloseBook,
-              widget.close,
+              widget.minimize == null
+                  ? context.words.clientCloseBook
+                  : context.words.studyMinimize,
+              _leave,
               SizedBox(
                 width: 100,
                 height: 44,

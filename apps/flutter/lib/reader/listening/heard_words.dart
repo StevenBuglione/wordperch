@@ -36,6 +36,28 @@ extension HeardWords on HeardBook {
     null => null,
   };
 
+  String? whereNow(ReaderStrings words) => [
+    ?chapterIn(words) ?? bookLeft(words),
+    if (chapterIn(words) != null)
+      if (timeAt() case final time?)
+        switch ((time.left.inSeconds / rate / 60).floor()) {
+          < 1 => words.readerHoldAlmost,
+          final minutes => words.readerHoldMinutesLeft(minutes),
+        },
+  ].join(' · ').nullIfEmpty;
+
+  String? refused(ReaderStrings words) => switch (refusal) {
+    HeardRefusal.protected => words.listenProtected,
+    HeardRefusal.unreadable => words.listenUnreadable,
+    null => null,
+  };
+
+  String? leftOutIn(ReaderStrings words) => switch (leftOut) {
+    0 => null,
+    1 => words.listenLeftOutOne,
+    final many => words.listenLeftOut(many),
+  };
+
   String chapterNamed(ReaderStrings words, HeardChapter chapter) =>
       namedChapter(words, chapter.number, chapter.name)!;
 }
