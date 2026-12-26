@@ -66,7 +66,7 @@ def verify(engine, width, height):
             expect(toggle).not_to_be_checked()
             assert not calls and not page.evaluate("alertLog.subscriptions")
             toggle.click()
-            device = "phone" if width < 600 else "(tablet|computer)"
+            device = "phone" if width < 600 else "device"
             expect(page.get_by_role("button", name=re.compile(
                 f"^Send a test alert Checks that news reaches this {device} while")).first).to_be_attached()
             assert len(calls) == 1 and calls[0][0] == "PUT"
