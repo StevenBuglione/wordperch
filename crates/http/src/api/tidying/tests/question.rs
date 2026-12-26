@@ -10,6 +10,7 @@ use super::super::super::chapter_question::{route, serve};
 use super::{HOUR, Session, answer, note};
 
 const ON: &str = r#"{"askAboutChapters":true}"#;
+const OFF: &str = r#"{"askAboutChapters":false}"#;
 
 fn question() -> Value {
     json!({
@@ -177,12 +178,30 @@ async fn a_later_chapter_brings_the_answer_back_once() {
 }
 
 #[tokio::test]
-async fn a_reader_who_never_chose_or_said_no_is_neither_asked_nor_shown_one() {
-    for settings in [None, Some("{}"), Some(r#"{"askAboutChapters":false}"#)] {
+async fn a_reader_who_never_chose_is_asked() {
+    for settings in [None, Some("{}")] {
         let session = Session::new();
         if let Some(settings) = settings {
             session.chooses(settings);
         }
+        session.will(vec![Step::Fill(asking())]);
+        session.passes(0).await;
+        assert!(
+            session.last_request().contains("- chapter_question: "),
+            "nothing asked with {settings:?}"
+        );
+        assert!(
+            session.question(ANN).await["ask"].is_object(),
+            "nothing offered with {settings:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_reader_who_said_no_is_neither_asked_nor_shown_one() {
+    for settings in [OFF, r#"{"askAboutChapters":false,"keepNotes":true}"#] {
+        let session = Session::new();
+        session.chooses(settings);
         session.will(vec![Step::Fill(answer())]);
         session.passes(0).await;
         let request = session.last_request();
@@ -192,7 +211,7 @@ async fn a_reader_who_never_chose_or_said_no_is_neither_asked_nor_shown_one() {
             "one quiet question",
             "What they thought about",
         ] {
-            assert!(!request.contains(word), "{word} with {settings:?}");
+            assert!(!request.contains(word), "{word} with {settings}");
         }
         assert_eq!(session.titles().len(), 3, "the notes are written all the same");
         session.chooses(ON);
@@ -217,7 +236,7 @@ async fn three_in_a_row_without_an_answer_turn_the_questions_off_until_the_reade
     session.will(vec![Step::Fill(answer())]);
     session.passes(0).await;
     assert!(!session.last_request().contains("- chapter_question: "));
-    assert_eq!(session.setting(), r#"{"askAboutChapters":false}"#);
+    assert_eq!(session.setting(), OFF);
     session.chooses(ON);
     session.reads_on();
     let mut asking = asking();

@@ -18684,7 +18684,7 @@
           },
           "askAboutChapters": {
             "type": "boolean",
-            "description": "Now and then a quiet question about a finished chapter (#385). Off unless it is true, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
+            "description": "Now and then a quiet question about a finished chapter (#385). On unless it is false, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
           }
         }
       },
