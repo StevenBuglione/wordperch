@@ -68,6 +68,30 @@ String findHint(ReaderStrings words, FindIn within) => within.whole
     ? words.findTheseCollections
     : words.findTheseBooks;
 
+String? findPlace(ReaderStrings words, FindIn within) =>
+    switch (within.status) {
+      'reading' => words.libraryFilterReading,
+      'unread' => words.libraryUnreadShort,
+      'finished' => words.libraryFilterFinished,
+      'listening' => words.libraryFilterListening,
+      'lists' => words.libraryFilterLists,
+      'shelves' => words.libraryFilterShelves,
+      'collections' => words.libraryCollections,
+      'series' => words.librarySeries,
+      'authors' => words.libraryAuthors,
+      _ => within.genre,
+    };
+
+String findNothing(ReaderStrings words, LibraryFind find, String term) {
+  if (find.within.whole || find.found?.elsewhere == 0) {
+    return words.librarySearchNoMatchesFor(term);
+  }
+  return switch (findPlace(words, find.within)) {
+    final place? => words.findNothingIn(place, term),
+    null => words.findNothingHere(term),
+  };
+}
+
 class LibraryFound {
   const LibraryFound(
     this.term, {
@@ -78,13 +102,14 @@ class LibraryFound {
     this.count,
     this.cursor,
     this.suggestion,
+    this.elsewhere,
     this.kept = false,
   });
   final String term;
   final List<CatalogBook> books;
   final List<CollectionRef> authors, series;
   final List<NamedShelf> collections;
-  final int? count;
+  final int? count, elsewhere;
   final String? cursor, suggestion;
   final bool kept;
 
@@ -124,9 +149,9 @@ class LibraryFind extends ChangeNotifier {
   String _term = '';
   double _place = 0;
   int _run = 0;
-  bool _adding = false, _closed = false;
+  bool _adding = false, _closed = false, _wide = false;
 
-  FindIn get within => _within;
+  FindIn get within => _wide ? const FindIn.library() : _within;
   String get term => _term;
   bool get searching => _term.isNotEmpty;
   bool get waiting => searching && _found == null && _problem == null;
@@ -136,6 +161,14 @@ class LibraryFind extends ChangeNotifier {
   void look(FindIn within) {
     if (within == _within) return;
     _within = within;
+    _wide = false;
+    _found = null;
+    if (searching) _ask();
+  }
+
+  void widen() {
+    if (within.whole) return;
+    _wide = true;
     _found = null;
     if (searching) _ask();
   }
@@ -173,6 +206,7 @@ class LibraryFind extends ChangeNotifier {
     _term = next;
     if (next.isEmpty) {
       _run++;
+      _wide = false;
       _found = null;
       _problem = null;
       notifyListeners();
@@ -210,7 +244,8 @@ class LibraryFind extends ChangeNotifier {
     try {
       final found = await _find(asked);
       if (_late(run)) return;
-      _found = found;
+      _found = found.empty ? await _beyond(asked, found) : found;
+      if (_late(run)) return;
     } on Object catch (error) {
       if (_late(run)) return;
       _found = null;
@@ -219,11 +254,21 @@ class LibraryFind extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<LibraryFound> _beyond(String asked, LibraryFound found) async {
+    if (within.whole || session.offline) return found;
+    try {
+      final page = await session.catalog.page(query: asked, sort: 'title');
+      return LibraryFound(asked, elsewhere: page.total, kept: found.kept);
+    } on Object catch (_) {
+      return found;
+    }
+  }
+
   Future<LibraryFound> _find(String asked) async {
-    if (_within.books case final books?) {
+    if (within.books case final books?) {
       return _matching(asked, books, away: false);
     }
-    if (_within.onDevice) return _fromDevice(asked, away: false);
+    if (within.onDevice) return _fromDevice(asked, away: false);
     if (session.offline) return _fromDevice(asked, away: true);
     try {
       return await _fromServer(asked);
@@ -235,13 +280,13 @@ class LibraryFind extends ChangeNotifier {
   }
 
   Future<LibraryFound> _fromServer(String asked) async {
-    if (_within.named) {
+    if (within.named) {
       return LibraryFound(asked, collections: await _named(asked));
     }
-    if (_within.group case final type?) {
+    if (within.group case final type?) {
       return _groups(asked, await session.browse.search(asked), only: type);
     }
-    if (!_within.whole) {
+    if (!within.whole) {
       final page = await _page(asked);
       return _books(asked, page);
     }
@@ -286,9 +331,9 @@ class LibraryFind extends ChangeNotifier {
       session.catalog.page(
         query: asked,
         cursor: cursor,
-        status: _within.status,
-        genre: _within.genre,
-        shelf: _within.shelf,
+        status: within.status,
+        genre: within.genre,
+        shelf: within.shelf,
         sort: 'title',
       );
 
@@ -296,7 +341,7 @@ class LibraryFind extends ChangeNotifier {
     final all = await (_shelves ??= LibraryShelf.named(session));
     return [
       for (final one in all)
-        if (switch (_within.status) {
+        if (switch (within.status) {
           'lists' => one.list,
           'shelves' => !one.list,
           _ => true,
@@ -333,7 +378,7 @@ class LibraryFind extends ChangeNotifier {
   }) {
     final books = [
       for (final book in kept)
-        if (_within.holds(book))
+        if (within.holds(book))
           if (wordsFind(asked, [
             book.title,
             book.author,

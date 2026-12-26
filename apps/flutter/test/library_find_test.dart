@@ -20,6 +20,7 @@ typedef Asked = ({String query, String status, String? cursor});
 class _Catalog extends Fake implements Catalog {
   final asked = <Asked>[];
   final held = <String, Completer<void>>{};
+  final bare = <String>{};
   bool away = false;
 
   @override
@@ -42,7 +43,7 @@ class _Catalog extends Fake implements Catalog {
     return ShelfPage(
       wire.Shelf.fromJson({
         'books': [
-          for (var i = 0; i < 2; i++)
+          for (var i = 0; i < (bare.contains(status) ? 0 : 2); i++)
             {
               'id': '$query-${cursor ?? 'first'}-$i',
               'title': '$query $i',
@@ -50,7 +51,7 @@ class _Catalog extends Fake implements Catalog {
             },
         ],
         'libraries': ['Books'],
-        'total': 4,
+        'total': bare.contains(status) ? 0 : 4,
         if (cursor == null) 'nextCursor': 'second',
       }),
     );
@@ -205,6 +206,30 @@ void main() {
     expect(find.found!.authors, isEmpty);
     expect(find.found!.series, isEmpty);
     expect(find.found!.collections, isEmpty);
+  });
+
+  testWidgets('a filter without a match counts the whole library', (
+    tester,
+  ) async {
+    final session = _Session()..catalog.bare.add('reading');
+    final find = start(session, const FindIn.shelf('reading'))
+      ..type('tide', now: true);
+    await tester.pump();
+    expect((find.found!.empty, find.found!.elsewhere), (true, 4));
+    find.widen();
+    await tester.pump();
+    expect((find.within.whole, find.found!.books.length), (true, 2));
+    find.clear();
+    expect(find.within, const FindIn.shelf('reading'));
+  });
+
+  testWidgets('the whole library is not counted when the filter has a match', (
+    tester,
+  ) async {
+    final session = _Session();
+    start(session, const FindIn.shelf('reading')).type('tide', now: true);
+    await tester.pump();
+    expect(session.catalog.asked, hasLength(1));
   });
 
   testWidgets('more books follow until there are none', (tester) async {

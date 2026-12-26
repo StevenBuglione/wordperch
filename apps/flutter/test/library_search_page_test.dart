@@ -108,6 +108,21 @@ void main() {
     });
   });
 
+  testWidgets('a shelf without a match offers the whole library', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server, (tour) async {
+      await tour.tapStarting('Unread, ');
+      await _type(tour, 'lights');
+      expect(find.text('Nothing in Unread for “lights”.'), findsOneWidget);
+      await tour.tap('1 in your whole library');
+      expect(server.searched, ['unread lights', 'all lights', 'all lights']);
+      expect(find.text('Harbour Lights').hitTestable(), findsWidgets);
+      expect(find.textContaining('in your whole library'), findsNothing);
+    });
+  });
+
   testWidgets('nothing found is one line, and Search takes the words on', (
     tester,
   ) async {

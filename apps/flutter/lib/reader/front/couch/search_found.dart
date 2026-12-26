@@ -47,6 +47,8 @@ class CouchFound extends StatefulWidget {
     this.shelves = const [],
     this.shelf,
     this.near,
+    this.nothing,
+    this.wider,
     super.key,
   });
   final LibrarySession session;
@@ -58,7 +60,8 @@ class CouchFound extends StatefulWidget {
   final ValueChanged<Json>? person, note;
   final ValueChanged<String> complete;
   final VoidCallback? ask, near;
-  final String? heading;
+  final String? heading, nothing;
+  final ({String label, VoidCallback run})? wider;
   final List<NamedShelf> shelves;
   final ValueChanged<NamedShelf>? shelf;
 
@@ -198,12 +201,17 @@ class CouchFoundState extends State<CouchFound> {
 
   List<Widget> _above(BuildContext context) {
     final completions = _completions, words = context.words;
+    final wider = _empty ? widget.wider : null;
     return [
       SliverToBoxAdapter(
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.only(left: _edge),
-          child: completions.isEmpty
+          child: wider != null
+              ? SearchChips([
+                  SearchCompletion('', '', wider.label),
+                ], (_) => wider.run())
+              : completions.isEmpty
               ? null
               : SearchChips(completions, widget.complete),
         ),
@@ -216,7 +224,7 @@ class CouchFoundState extends State<CouchFound> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     text(
-                      words.tvSearchNoMatches(widget.term),
+                      widget.nothing ?? words.tvSearchNoMatches(widget.term),
                       CouchSize.heading,
                       weight: FontWeight.w700,
                       lines: 1,

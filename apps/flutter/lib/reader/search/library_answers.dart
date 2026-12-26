@@ -154,7 +154,9 @@ class _Nothing extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Line(words.librarySearchNoMatchesFor(found.term)),
+        _Line(findNothing(words, find, found.term)),
+        if (found.elsewhere case final more? when more > 0)
+          MoreFound(words.findInWholeLibrary(more), find.widen),
         if (found.suggestion case final near?)
           MoreFound(
             words.librarySearchDidYouMean(near),

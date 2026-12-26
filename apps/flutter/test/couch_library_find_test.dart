@@ -123,6 +123,28 @@ void main() {
     });
   });
 
+  testWidgets('a shelf without a match offers the whole library', (
+    tester,
+  ) async {
+    await _library(tester, (couch, server) async {
+      await couch.along(Remote.arrowDown, 'Finished');
+      await couch.settle(30);
+      await couch.press(Remote.arrowRight);
+      await couch.press(Remote.arrowUp);
+      await couch.press(Remote.select);
+      await couch.settle();
+      final typing = TvTyping()..start();
+      addTearDown(typing.dispose);
+      typing.write(typing.value!.id, 'bell 11');
+      await couch.settle();
+      expect(find.text('Nothing in Finished for “bell 11”.'), findsOneWidget);
+      await couch.along(Remote.arrowRight, '1 in your whole library');
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.text('Bell 11'), findsWidgets);
+    });
+  });
+
   testWidgets('the phone types into it', (tester) async {
     await _library(tester, (couch, server) async {
       await couch.press(Remote.arrowUp);

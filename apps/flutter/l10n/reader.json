@@ -9383,6 +9383,18 @@
     "en": "Search these collections",
     "es": "Busca en estas colecciones"
   },
+  "findNothingIn": {
+    "en": "Nothing in %1$s for “%2$s”.",
+    "es": "Nada en %1$s para “%2$s”."
+  },
+  "findNothingHere": {
+    "en": "Nothing here for “%1$s”.",
+    "es": "Nada aquí para “%1$s”."
+  },
+  "findInWholeLibrary": {
+    "en": "%1$d in your whole library",
+    "es": "%1$d en toda tu biblioteca"
+  },
   "findEverywhere": {
     "en": "Look for “%1$s” in books, notes and chats",
     "es": "Buscar “%1$s” en libros, notas y chats"
