@@ -196,13 +196,15 @@ class MiniPlayer extends ShelfPlayer {
                                           : d.short
                                           ? 13
                                           : portrait
-                                          ? 17 - collapse
+                                          ? 14
                                           : 15,
-                                      height: portrait ? 1.15 : 1.26,
+                                      height: portrait ? 1.16 : 1.26,
                                       lines: 1,
-                                      tracking: portrait ? -.35 : 0,
                                       color: portrait
-                                          ? Tones.of(context).ink
+                                          ? GlassSurface.quiet(
+                                              context,
+                                              Tones.of(context).coverCaption,
+                                            )
                                           : muted,
                                     ),
                                   ),
