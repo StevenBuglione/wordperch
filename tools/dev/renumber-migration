@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Give a new migration another number, and record it in the store fixtures.
+
+    tools/dev/renumber-migration FILE NUMBER
+
+FILE is a migration that isn't on main yet, by path or by name. When two branches took the same number, merge main
+first, then give the branch's migration the next free one. With several new migrations, move the last one first.
+
+It renames the file and its .conf, changes the migration's constant in crates/store/tests/common/readers.rs and every
+mention of its full name, and writes flyway-history.json, flyway-table.json and schema.json in tests/fixtures/store.
+Those three may be in conflict from a merge. With the number a migration already has, it only writes the fixtures.
+
+The fixtures record what existing installations hold, so nothing recorded may change: it stops, before it writes
+anything, if an older migration's checksum or the schema it leaves is another one than both sides of the merge say.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import zlib
+
+MIGRATIONS, FIXTURES = Path("crates/store/migrations"), Path("tests/fixtures/store")
+CONSTANTS = Path("crates/store/tests/common/readers.rs")
+HISTORY, TABLE, SCHEMA = "flyway-history.json", "flyway-table.json", "schema.json"
+NAME = re.compile(r"V(\d+)__(\w+)\.sql")
+
+
+def git(*arguments, check=True):
+    done = subprocess.run(["git", *arguments], capture_output=True, text=True)
+    if check and done.returncode:
+        sys.exit(f"renumber-migration: git {arguments[0]} failed: {done.stderr.strip()}")
+    return done.stdout if not done.returncode else None
+
+
+def stop(problem):
+    sys.exit(f"renumber-migration: {problem}")
+
+
+def version(name):
+    return int(NAME.fullmatch(name)[1])
+
+
+def checksum(text):
+    """Flyway's: the CRC32 of the lines without their ends, as a signed number."""
+    value = zlib.crc32("".join(re.split(r"\r\n|\r|\n", text)).encode())
+    return value - 2**32 if value >= 2**31 else value
+
+
+def lines(rows, tight):
+    marks = (",", ":") if tight else (", ", ": ")
+    return ",\n".join("    " + json.dumps(row, ensure_ascii=False, separators=marks) for row in rows)
+
+
+def written(history, table, schema):
+    settings = json.dumps(schema["database"], indent=2).replace("\n", "\n  ")
+    return {
+        HISTORY: f'{{\n  "rows": [\n{lines(history["rows"], False)}\n  ]\n}}\n',
+        TABLE: f'{{\n  "flyway": {json.dumps(table["flyway"])},\n  "schema": [\n{lines(table["schema"], True)}\n  ],\n'
+               f'  "rows": [\n{lines(table["rows"], True)}\n  ]\n}}\n',
+        SCHEMA: f'{{\n  "database": {settings},\n  "schema": [\n{lines(schema["schema"], True)}\n  ],\n'
+                f'  "steps": [\n{lines(schema["steps"], True)}\n  ]\n}}\n',
+    }
+
+
+def recorded():
+    """The fixtures as each side of a merge has them, or as the last commit does."""
+    sides = []
+    for revision in ("HEAD", "MERGE_HEAD"):
+        texts = {name: git("show", f"{revision}:{FIXTURES / name}", check=False) for name in (HISTORY, TABLE, SCHEMA)}
+        if None in texts.values():
+            continue
+        side = [json.loads(texts[name]) for name in (HISTORY, TABLE, SCHEMA)]
+        if written(*side) != texts:
+            stop(f"the store fixtures of {revision} are laid out in another way than this tool writes them")
+        sides.append(side)
+    if not sides:
+        stop("found no store fixtures in the last commit")
+    return sides
+
+
+def schema_of(database):
+    rows = database.execute(r"SELECT type, name, tbl_name, sql FROM sqlite_master "
+                            r"WHERE name NOT LIKE 'sqlite\_%' ESCAPE '\' ORDER BY type, name")
+    return [dict(zip(("type", "name", "tbl_name", "sql"), row)) for row in rows]
+
+
+def digest(rows):
+    found = hashlib.sha256()
+    for row in rows:
+        found.update(b"".join((row[key] or "").encode() + b"\0" for key in ("type", "name", "tbl_name", "sql")) + b"\n")
+    return found.hexdigest()
+
+
+def record(migrations, sides):
+    """The fixtures for these (name, text) pairs, in order, having compared them with what is recorded."""
+    _, table, schema = sides[0]
+    known = {row["script"]: row["checksum"] for side in sides for row in side[0]["rows"]}
+    database = sqlite3.connect(":memory:", isolation_level=None)
+    for row in reversed(table["schema"]):
+        database.execute(row["sql"])
+    rows, steps = [], []
+    for rank, (name, text) in enumerate(migrations, 1):
+        number, words = NAME.fullmatch(name).groups()
+        if known.get(name, checksum(text)) != checksum(text):
+            stop(f"{name} isn't the migration that is recorded. A released migration never changes")
+        try:
+            database.executescript(text)
+        except sqlite3.Error as problem:
+            stop(f"{name} fails: {problem}")
+        rows.append({"installed_rank": rank, "version": number, "description": words.replace("_", " "), "type": "SQL",
+                     "script": name, "checksum": checksum(text), "success": True})
+        steps.append({"version": number, "sha256": digest(schema_of(database))})
+    for history, _, before in sides:
+        for new, old, step, was in zip(rows, history["rows"], steps, before["steps"]):
+            if new["script"] != old["script"]:
+                break
+            if new != old or step != was:
+                stop(f"{new['script']} no longer leaves the schema that is recorded")
+    shape = table["rows"][-1]
+    return written({"rows": rows},
+                   {**table, "rows": [{**shape, **{key: row[key] for key in shape if key in row and key != "success"}}
+                                      for row in rows]},
+                   {**schema, "schema": schema_of(database), "steps": steps})
+
+
+def constant(text, old, new, words, shared):
+    """The tests' constant with this migration's number: the one named after it, or the only one there is."""
+    named = re.compile(rf"^(const {words.upper()}: u64 = ){old};", re.M)
+    if named.search(text):
+        return named.sub(rf"\g<1>{new};", text)
+    any_name = re.compile(rf"^(const \w+: u64 = ){old};", re.M)
+    if not shared and len(any_name.findall(text)) == 1:
+        return any_name.sub(rf"\g<1>{new};", text)
+    if any_name.search(text):
+        print(f"{CONSTANTS}: more than one migration had {old}. Change the constant of this one by hand.")
+    return text
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("file")
+    parser.add_argument("number", type=int)
+    asked = parser.parse_args()
+    top = Path(git("rev-parse", "--show-toplevel").strip())
+    os.chdir(top)
+
+    old = Path(asked.file).name
+    if not NAME.fullmatch(old) or not (MIGRATIONS / old).is_file():
+        stop(f"{asked.file} is not a migration in {MIGRATIONS}")
+    number, words = NAME.fullmatch(old).groups()
+    new = f"V{asked.number}__{words}.sql"
+    released = (git("ls-tree", "--name-only", "origin/main", f"{MIGRATIONS}/", check=False) or "").split()
+    released = [Path(name).name for name in released if NAME.fullmatch(Path(name).name)]
+    if old in released and new != old:
+        stop(f"{old} is on main. A migration on main keeps its number")
+    others = [path.name for path in MIGRATIONS.iterdir() if NAME.fullmatch(path.name) and path.name != old]
+    taken = [name for name in others if version(name) == asked.number]
+    if taken:
+        stop(f"{asked.number} belongs to {taken[0]}")
+    last = max(map(version, released), default=0)
+    if new not in released and asked.number <= last:
+        stop(f"main is at {last}. Take a higher number")
+
+    after = sorted([*others, new], key=version)
+    numbers = [version(name) for name in after]
+    twice = sorted({one for one in numbers if numbers.count(one) > 1})
+    missing = sorted(set(range(last + 1, max(numbers) + 1)) - set(numbers)) if last else []
+    fixtures = None
+    if not twice and not missing:
+        fixtures = record([(name, (MIGRATIONS / (old if name == new else name)).read_text()) for name in after],
+                          recorded())
+
+    if new != old:
+        for end in ("", ".conf"):
+            if (MIGRATIONS / (old + end)).exists():
+                git("mv", str(MIGRATIONS / (old + end)), str(MIGRATIONS / (new + end)))
+        if CONSTANTS.is_file():
+            shared = any(version(name) == int(number) for name in others)
+            CONSTANTS.write_text(constant(CONSTANTS.read_text(), number, asked.number, words, shared))
+        stem = f"V{number}__{words}"
+        mentions = git("grep", "-lIwF", stem, "--", ".", f":!{FIXTURES}", check=False) or ""
+        for name in mentions.splitlines():
+            Path(name).write_text(re.sub(rf"\b{stem}\b", f"V{asked.number}__{words}", Path(name).read_text()))
+        print(f"{old} is now {new}")
+        for line in (git("grep", "-nIwE", f"V{number}", "--", "*.md", "*.rs", "*.py", "*.sql", check=False)
+                     or "").splitlines():
+            print(f"Look at this mention of V{number}: {line[:160]}")
+
+    if fixtures is None:
+        if twice:
+            print(f"Two migrations have {twice[0]}. Renumber the other new one too; the fixtures follow then.")
+        else:
+            print(f"No migration has {missing[0]}. Move this one down, or another one there; the fixtures follow then.")
+        return 1
+    for name, text in fixtures.items():
+        (FIXTURES / name).write_text(text)
+    print(f"Recorded {len(after)} migrations in {FIXTURES}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
