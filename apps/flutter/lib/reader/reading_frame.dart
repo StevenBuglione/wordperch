@@ -42,6 +42,30 @@ Map<ShortcutActivator, VoidCallback> focusKeys(ReadingSession r) => {
   const SingleActivator(LogicalKeyboardKey.arrowRight): () => r.sentence(1),
 };
 
+class CornerKeys extends StatelessWidget {
+  const CornerKeys(this.r, {required this.child, super.key});
+  final ReadingSession r;
+  final Widget child;
+
+  static final _press = {
+    const SingleActivator(LogicalKeyboardKey.space),
+    const SingleActivator(LogicalKeyboardKey.space, shift: true),
+  };
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: r.openOver,
+    child: child,
+    builder: (context, child) => CallbackShortcuts(
+      bindings: r.openOver.any || r.listening
+          ? const {}
+          : ((r.focus ? focusKeys(r) : pageKeys(context, r))
+              ..removeWhere((key, _) => _press.contains(key))),
+      child: child!,
+    ),
+  );
+}
+
 class ReadingFrame extends StatelessWidget {
   const ReadingFrame(
     this.r,

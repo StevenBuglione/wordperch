@@ -1254,12 +1254,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           ),
           child: view,
         ),
-        CallbackShortcuts(
-          bindings: r.focus
-              ? focusKeys(r)
-              : r.listening
-              ? const {}
-              : pageKeys(c, r),
+        CornerKeys(
+          r,
           child: CornersHost(
             widget.session,
             widget.book,
