@@ -185,6 +185,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   });
   @override
   void dispose() {
+    widget.session.removeListener(refresh);
     chapterTimer?.cancel();
     answers.dispose();
     scroll.dispose();
