@@ -63,8 +63,10 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
         (question.text.as_str(), question.thread.as_deref(), question.chapter),
         ("Why does the lantern swing?", Some("chat-1"), Some(1))
     );
+    assert_eq!((question.href.as_deref(), question.start), (Some("one"), Some(100)));
     let mut used = words("b1", "The wind, she thinks.");
-    used["sources"] = json!([{"kind": "message", "id": "chat-1-1", "thread": "chat-1", "chapter": 3}]);
+    used["sources"] = json!([{"kind": "message", "id": "chat-1-1", "thread": "chat-1", "chapter": 3,
+        "edition": "e1", "href": "one", "start": 100}]);
     let prompt = json!({"id": "b2", "kind": "prompt", "text": "What will Mara do?"});
     post(&world, ANN, PAGES, &page("page-wind", Some(BOOK), &[used, prompt])).await;
     let journal: BookJournal = get(&world, ANN, &path).await;
@@ -72,7 +74,10 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
         journal.scraps.iter().map(|scrap| scrap.id.as_str()).collect::<Vec<_>>(),
         ["note-near"]
     );
-    assert_eq!((journal.pages[0].chapter, journal.questions[0].chapter), (None, None));
+    assert_eq!(
+        (journal.pages[0].chapter, journal.questions[0].chapter),
+        (Some(1), Some(1))
+    );
     let empty: BookJournal = get(&world, BOB, &path).await;
     assert_eq!(empty.scrap_count, 0);
 }

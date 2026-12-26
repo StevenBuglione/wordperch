@@ -25,7 +25,10 @@ pub use test_me::{
     TestChapter, TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan,
 };
 pub use words::{WordLocation, WordLookup, WordMoment, WordRequest};
-pub use xray::{XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson};
+pub use xray::{
+    ChapterPeople, ChapterPeopleState, ChapterPerson, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink,
+    XrayMoment, XrayOffer, XrayPerson,
+};
 
 use serde::{Deserialize, Serialize};
 

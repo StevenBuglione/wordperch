@@ -62,8 +62,7 @@ async fn an_agent_moves_the_reader_once_and_hears_only_what_the_app_confirmed() 
     talk.nothing_more().await;
     assert!(!answer.is_finished(), "the app hasn't said it is there");
     assert_eq!(talk.performs(&action, false).await["state"], "done");
-    let done =
-        json!({"action": "back", "state": "done", "readingAloud": false, "canBeUndone": true, "listedChapter": 1});
+    let done = json!({"action": "back", "state": "done", "readingAloud": false, "canBeUndone": true});
     assert_eq!(answer.await.unwrap(), Ok(done.clone()));
     assert_eq!(
         repeated.await.unwrap(),

@@ -3,6 +3,7 @@ pub mod ask;
 pub mod book_tools;
 pub mod brief;
 pub mod catch_up;
+pub mod chapter_people;
 pub mod conversation;
 pub mod debrief;
 mod forms;

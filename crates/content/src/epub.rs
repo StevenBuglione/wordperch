@@ -160,6 +160,10 @@ impl Book {
         Ok(bytes)
     }
 
+    pub(crate) fn holds(&self, path: &str) -> bool {
+        self.archive.entry(path).is_some_and(|entry| !entry.is_directory())
+    }
+
     pub(crate) fn picture(&self, path: &str) -> Option<Vec<u8>> {
         let entry = self.archive.entry(path)?;
         if !(1..=MAX_IMAGE_BYTES).contains(&entry.size) {

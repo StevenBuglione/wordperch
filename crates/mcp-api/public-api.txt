@@ -102,7 +102,7 @@ turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget {
 turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct OpenPage { pub page : String , pub line : Option < String > , }
 turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Said { pub now : String , pub before : String , pub question : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
-turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : Option < Limit > , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub numbered : bool , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : Option < Limit > , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Wrote { pub page : String , pub change : String , pub revision : i64 , }
 turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub drawing : Option < Drawing > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub result_bytes : Option < u32 > , }

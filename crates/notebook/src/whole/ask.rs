@@ -87,10 +87,7 @@ fn prompt(whole: &Whole) -> String {
     let sections = [
         ("The book", book),
         ("How this reader likes notes kept", theirs(&whole.rules)),
-        (
-            "Passages from the book",
-            numbered(&whole.excerpts, |at, passage| excerpt(at, passage)),
-        ),
+        ("Passages from the book", numbered(&whole.excerpts, excerpt)),
         (
             "What the reader marked, wrote and asked",
             numbered(&whole.scraps, scrap_line),

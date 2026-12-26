@@ -73,6 +73,8 @@ impl<S: Services> wordperch_notebook_api::Ports<Sqlite> for Ports<S> {
                 message: asked.message,
                 thread: asked.thread,
                 text: asked.text,
+                href: asked.href,
+                start: asked.start,
                 chapter: asked.chapter,
                 created_at: asked.created_at,
             })

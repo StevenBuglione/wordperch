@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use wordperch_content::contents::Contents;
@@ -60,10 +60,10 @@ pub(super) async fn keep_chapters<S: Services>(api: &Arc<Api<S>>, edition: Strin
     let looked = api
         .db(move |store| store.read(|db| S::ReadingPrinted::looked(db, &asked, RULE)))
         .await;
-    if matches!(looked, Ok(None | Some(false))) {
-        if let Some(chapters) = measured(api, &edition, contents).await {
-            keep(api, edition, Some(chapters)).await;
-        }
+    if matches!(looked, Ok(None | Some(false)))
+        && let Some(chapters) = measured(api, &edition, contents).await
+    {
+        keep(api, edition, Some(chapters)).await;
     }
 }
 
@@ -81,22 +81,21 @@ pub(super) async fn next<S: Services>(api: &Arc<Api<S>>) -> bool {
     true
 }
 
+async fn in_a_quiet_moment<S: Services>(api: &Weak<Api<S>>, wait: Duration) -> Option<Duration> {
+    tokio::time::sleep(wait).await;
+    let api = api.upgrade()?;
+    if !quiet_for(&api, now_ms(), QUIET_FOR).await {
+        return Some(LOOK_EVERY);
+    }
+    next(&api).await.then_some(BETWEEN)
+}
+
 pub(in crate::api::prepare) fn start<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::downgrade(api);
     tokio::spawn(async move {
-        loop {
-            tokio::time::sleep(LOOK_EVERY).await;
-            loop {
-                let Some(api) = api.upgrade() else { return };
-                if !quiet_for(&api, now_ms(), QUIET_FOR).await {
-                    break;
-                }
-                if !next(&api).await {
-                    return;
-                }
-                drop(api);
-                tokio::time::sleep(BETWEEN).await;
-            }
+        let mut wait = LOOK_EVERY;
+        while let Some(after) = in_a_quiet_moment(&api, wait).await {
+            wait = after;
         }
     });
 }

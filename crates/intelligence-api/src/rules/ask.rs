@@ -214,6 +214,17 @@ fn asked_of(q: &str, position: Option<&Position>, numbered: bool) -> String {
     }
 }
 
+fn no_such_number(q: &str, number: i32) -> AskAnswer {
+    AskAnswer::nothing(
+        q,
+        None,
+        format!("Chapter {number}"),
+        format!(
+            "Ask doesn't know where Chapter {number} is in this book. Say its title, or something that happens in it."
+        ),
+    )
+}
+
 pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
     let q = wordperch_core::utf16::trim(question).to_owned();
     if scope.up_to.is_none() {
@@ -225,14 +236,7 @@ pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
         )));
     }
     if let Some(number) = terms::chapter_asked(&q).filter(|_| !scope.numbered) {
-        return Asked::Done(Box::new(AskAnswer::nothing(
-            &q,
-            None,
-            format!("Chapter {number}"),
-            format!(
-                "Ask doesn't know where Chapter {number} is in this book. Say its title, or something that happens in it."
-            ),
-        )));
+        return Asked::Done(Box::new(no_such_number(&q, number)));
     }
     let so_far = scope
         .reached()

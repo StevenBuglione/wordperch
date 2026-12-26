@@ -7,7 +7,7 @@ use super::super::text::{any_of, is, is_letter, trim_end, words};
 use super::people::{Met, Name, People, name_at, word_end};
 use super::{Kind, Question, choices, marked};
 
-const SPOKEN: &[&str] = &[
+pub(in crate::rules) const SPOKEN: &[&str] = &[
     "said",
     "asked",
     "cried",
@@ -45,11 +45,11 @@ const OTHERS: usize = 2;
 const FEWEST_LINES: usize = 2;
 
 #[derive(Debug, Clone)]
-pub(super) struct Spoken {
-    pub(super) passage: usize,
-    pub(super) said: (usize, usize),
-    pub(super) shown: (usize, usize),
-    pub(super) by: Name,
+pub(in crate::rules) struct Spoken {
+    pub(in crate::rules) passage: usize,
+    pub(in crate::rules) said: (usize, usize),
+    pub(in crate::rules) shown: (usize, usize),
+    pub(in crate::rules) by: Name,
 }
 
 fn speaks(text: &[u16], at: usize) -> Option<usize> {
@@ -86,7 +86,7 @@ fn opened(text: &[u16], close: usize, (open, shut): (u16, u16)) -> Option<usize>
     (even && clean && fresh).then_some(from + 1)
 }
 
-pub(super) fn spoken(passage: usize, text: &[u16]) -> Vec<Spoken> {
+pub(in crate::rules) fn spoken(passage: usize, text: &[u16]) -> Vec<Spoken> {
     let mut out = Vec::new();
     for (close, unit) in text.iter().enumerate() {
         let Some(&marks) = QUOTES.iter().find(|(_, shut)| shut == unit) else {

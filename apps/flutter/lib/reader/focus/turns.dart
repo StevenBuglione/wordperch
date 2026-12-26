@@ -6,6 +6,7 @@ import '../chapter_name.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
+import '../words_ahead.dart';
 
 List<int> _lengths(ReadingSession r) => [
   for (final href in r.edition.chapters) r.edition.lengthOf(href) ?? 1,
@@ -21,7 +22,7 @@ FocusTurn turnToNext(
   required int pace,
   bool waits = false,
 }) {
-  final at = r.section, next = r.edition.chapters[at + 1];
+  final at = r.following ?? r.section + 1, next = r.edition.chapters[at];
   final facts = r.sections.where((s) => s['href'] == next).firstOrNull;
   final printed = r.printed, begun = printed?.at(at + 1, 0);
   final chapter = switch (begun) {
@@ -34,7 +35,7 @@ FocusTurn turnToNext(
   final count = chapter == null ? null : words.libraryChapter(chapter);
   final title = named.isEmpty ? count ?? words.readerChapterNext : named;
   return FocusTurn(
-    section: at + 1,
+    section: at,
     lengths: _lengths(r),
     title: title,
     label: title == count ? null : count,

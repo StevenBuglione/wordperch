@@ -8,6 +8,7 @@ import '../data/notes.dart';
 import '../domain/print_layout.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/shown_picture.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'places.dart';
@@ -180,8 +181,11 @@ class _PrintImage extends State<PrintImage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.memory(
-                    bytes,
+                  Image(
+                    image: shownPicture(
+                      bytes,
+                      Size(target.toDouble(), target / page.ratio),
+                    ),
                     fit: BoxFit.fill,
                     key: ValueKey((widget.reader, widget.index)),
                     gaplessPlayback: true,

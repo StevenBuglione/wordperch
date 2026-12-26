@@ -15,6 +15,7 @@ import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
 import 'ready_chapter.dart';
+import 'words_ahead.dart';
 
 typedef _Place = ({String href, int offset});
 
@@ -127,10 +128,13 @@ Future<void> _start(
   if (r.book case final book? when target == null) {
     r.stopped.lookBack(book, place);
   }
-  r.changed = false;
   if (target == null && !r.original) {
     r.focus = r.look.way == ReadingWay.focus;
     r.listening = r.look.way == ReadingWay.listen;
+    await r.toWords();
+  }
+  r.changed = false;
+  if (target == null && !r.original) {
     r.saving.keep(
       place ??
           (href: r.href, offset: r.offset, revision: 0, device: null, at: null),

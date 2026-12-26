@@ -1,12 +1,19 @@
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 
+use super::chapter_people::cast::{Cast, Mention};
 use super::names::NameIndex;
+use super::numbers::in_stored_parts;
 use super::scope::{Passage, Scope};
+use super::text::{int, string};
+use known::Known;
 use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::reading::Failure;
 use wordperch_core::utf16;
+
+pub(super) mod known;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,37 +95,28 @@ pub fn xray_index(
             behind: false,
         });
     };
-    let book = NameIndex::new(&scope.passages);
-    let totals = tally(book.hits.iter().map(|h| h.name.as_str()));
-    let total: HashMap<&str, i32> = totals.iter().copied().collect();
-    let mut firsts: HashMap<&str, i32> = HashMap::new();
-    for h in &book.hits {
-        if let Some(p) = scope.passages.get(h.passage).filter(|p| p.chapter > 0) {
-            firsts.entry(h.name.as_str()).or_insert(p.chapter);
-        }
-    }
     let (keep, chapter) = scoped(scope, kind, href, from, to);
-    let here = if kind == "book" {
-        totals
-    } else {
-        tally(
-            book.hits
-                .iter()
-                .filter(|h| scope.passages.get(h.passage).is_some_and(&keep))
-                .map(|h| h.name.as_str()),
-        )
+    let cast = Cast::new(scope);
+    let known = Known::new(scope, &cast);
+    let parts = in_stored_parts(scope).passages;
+    let shown: Vec<&Passage> = parts.iter().filter(|part| keep(part)).collect();
+    let within = |own: &Passage, at: usize| {
+        let place = own.start + int(at);
+        let holds = |part: &&Passage| part.href == own.href && part.start <= place && place < part.end;
+        shown.iter().any(holds)
     };
-    let mut entries: Vec<XrayEntry> = here
-        .into_iter()
-        .filter(|(name, _)| total.get(name).is_some_and(|&n| n >= 3))
-        .map(|(name, n)| XrayEntry {
-            name: name.to_owned(),
-            kind: book.kind(name),
-            mentions: n,
-            total: total.get(name).copied().unwrap_or(n),
-            first_chapter: firsts.get(name).copied().unwrap_or(0),
-        })
-        .collect();
+    let here = |mention: &&Mention| {
+        let own = known.passage(mention);
+        kind == "book" || own.is_some_and(|own| within(own, mention.at))
+    };
+    let entries = known.entries.iter().map(|entry| XrayEntry {
+        name: entry.name.clone(),
+        kind: entry.kind,
+        mentions: int(entry.mentions.iter().filter(here).count()),
+        total: int(entry.mentions.len()),
+        first_chapter: known.first_numbered(entry),
+    });
+    let mut entries: Vec<XrayEntry> = entries.filter(|entry| entry.mentions > 0).collect();
     entries.sort_by(|a, b| {
         b.mentions
             .cmp(&a.mentions)
@@ -194,7 +192,18 @@ pub struct XrayPerson {
 }
 
 pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
-    person_in(scope, &NameIndex::new(&scope.passages), name)
+    let cast = Cast::new(scope);
+    let met = Known::new(scope, &cast).called(name);
+    met.unwrap_or_else(|| XrayPerson {
+        name: name.to_owned(),
+        kind: "person",
+        up_to: scope.up_to,
+        total: 0,
+        first_chapter: None,
+        chapters: Vec::new(),
+        connections: Vec::new(),
+        moments: Vec::new(),
+    })
 }
 
 pub(crate) fn person_in(scope: &Scope, book: &NameIndex, name: &str) -> XrayPerson {
@@ -224,7 +233,7 @@ pub(crate) fn person_in(scope: &Scope, book: &NameIndex, name: &str) -> XrayPers
         }
     }
     person.kind = book.kind(name);
-    person.total = crate::rules::text::int(mine.len());
+    person.total = int(mine.len());
     person.first_chapter = chapter_of(scope, first).filter(|&chapter| scope.prints(chapter));
     person.chapters = chapters;
     person.connections = connections(book, name, &mine);
@@ -254,7 +263,7 @@ fn connections(book: &NameIndex, name: &str, mine: &[&super::names::Hit]) -> Vec
             together,
         })
         .collect();
-    links.sort_by_key(|l| std::cmp::Reverse(l.together));
+    links.sort_by_key(|l| Reverse(l.together));
     links.truncate(8);
     links
 }
@@ -288,7 +297,7 @@ fn moments(scope: &Scope, mine: &[&super::names::Hit]) -> Vec<XrayMoment> {
             let (line, start, end) = super::debrief::quoted(p, h.at, 160);
             Some(XrayMoment {
                 chapter: p.chapter.max(0),
-                quote: crate::rules::text::string(&line),
+                quote: string(&line),
                 href: p.href.clone(),
                 start,
                 end,
@@ -298,98 +307,4 @@ fn moments(scope: &Scope, mine: &[&super::names::Hit]) -> Vec<XrayMoment> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn passage(chapter: i32, href: &str, start: i32, end: i32, text: &str) -> Passage {
-        Passage {
-            chapter,
-            href: href.to_owned(),
-            start,
-            end,
-            text: text.encode_utf16().collect(),
-        }
-    }
-
-    fn passages() -> Vec<Passage> {
-        vec![
-            passage(
-                1,
-                "c1.xhtml",
-                0,
-                120,
-                "Wren Hale kept the lantern at Saltmere. Every night Wren climbed the stair while the harbour slept.",
-            ),
-            passage(
-                1,
-                "c1.xhtml",
-                121,
-                220,
-                "Old Tobias Finch watched her from the quay. Tobias had kept the light before her.",
-            ),
-            passage(
-                2,
-                "c2.xhtml",
-                0,
-                100,
-                "A storm came in from Greyhaven. Wren and Tobias carried oil up the stair together.",
-            ),
-            passage(
-                2,
-                "c2.xhtml",
-                101,
-                200,
-                "In Saltmere the boats stayed in. The night was long, and the lantern held.",
-            ),
-            passage(
-                3,
-                "c3.xhtml",
-                0,
-                110,
-                "Tobias Finch told Wren about the ships lost off Greyhaven. Wren listened, and said nothing.",
-            ),
-            passage(
-                3,
-                "c3.xhtml",
-                111,
-                190,
-                "By morning Wren Hale had made up her mind to stay in Saltmere.",
-            ),
-        ]
-    }
-
-    #[test]
-    fn search_finds_only_people_met_so_far() {
-        let scope = Scope {
-            up_to: Some(3),
-            numbered: true,
-            passages: passages(),
-            notes: Vec::new(),
-        };
-        let wren = people_matching(&scope, "wren", "b1", "The Lantern");
-        assert_eq!(wren.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Wren Hale"]);
-        assert_eq!((wren[0].mentions, wren[0].first_chapter), (6, 1));
-        assert_eq!(
-            (wren[0].book_id.as_str(), wren[0].book_title.as_str()),
-            ("b1", "The Lantern")
-        );
-        assert_eq!(people_matching(&scope, "Morrow", "b1", "The Lantern"), []);
-        let mut further = scope.passages.clone();
-        further.push(passage(
-            4,
-            "c4.xhtml",
-            0,
-            120,
-            "Captain Morrow came ashore at Saltmere. Morrow asked for Wren, and Wren told Morrow to wait.",
-        ));
-        let further = Scope {
-            up_to: Some(4),
-            numbered: true,
-            passages: further,
-            notes: Vec::new(),
-        };
-        let morrow = people_matching(&further, "morrow", "b1", "The Lantern");
-        assert!(!morrow.is_empty() && morrow.iter().all(|p| p.name.ends_with("Morrow")));
-        assert_eq!(people_matching(&Scope::default(), "wren", "b1", "The Lantern"), []);
-    }
-}
+mod tests;

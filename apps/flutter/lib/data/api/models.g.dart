@@ -7771,6 +7771,78 @@ final class ChapterMusic {
   };
 }
 
+enum ChapterPeopleState {
+  known('known'),
+  nobody('nobody'),
+  unsure('unsure');
+
+  const ChapterPeopleState(this.wire);
+  final String wire;
+
+  static ChapterPeopleState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ChapterPeopleState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class ChapterPeople {
+  const ChapterPeople({
+    required this.state,
+    required this.people,
+  });
+
+  factory ChapterPeople.fromJson(Json json) => ChapterPeople(
+    state: switch (json['state']) { final v? => ChapterPeopleState.fromJson(v), _ => throw const FormatException('state') },
+    people: switch (json['people']) { final v? => [for (final e in v as List) ChapterPerson.fromJson(e as Json)], _ => throw const FormatException('people') },
+  );
+
+  final ChapterPeopleState state;
+  final List<ChapterPerson> people;
+
+  Json toJson() => {
+    'state': state.toJson(),
+    'people': [for (final e in people) e.toJson()],
+  };
+}
+
+final class ChapterPerson {
+  const ChapterPerson({
+    required this.name_,
+    required this.quote,
+    required this.href,
+    required this.start,
+    required this.end,
+    required this.here,
+  });
+
+  factory ChapterPerson.fromJson(Json json) => ChapterPerson(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
+    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
+    here: switch (json['here']) { final v? => v as bool, _ => throw const FormatException('here') },
+  );
+
+  final String name_;
+  final String quote;
+  final String href;
+  final int start;
+  final int end;
+  final bool here;
+
+  Json toJson() => {
+    'name': name_,
+    'quote': quote,
+    'href': href,
+    'start': start,
+    'end': end,
+    'here': here,
+  };
+}
+
 final class Checkpoint {
   const Checkpoint({
     required this.href,

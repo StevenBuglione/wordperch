@@ -206,25 +206,20 @@ pub(super) struct Facts {
     pub(super) shelf: Vec<ShelfBook>,
 }
 
-pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>, view: View, id: &str) -> Result<Option<Book>, Stop> {
     let b = id.to_owned();
     Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(S::LibraryCatalogQuery::view_books(
-                    &view,
-                    db,
-                    &Query {
-                        only: Some(vec![b]),
-                        limit: 1,
-                        ..Query::default()
-                    },
-                )?
-                .rows
-                .pop())
-            })
-        })
+        .db(move |store| store.read(|db| listed_in::<S>(db, &view, &b)))
         .await?)
+}
+
+pub(super) fn listed_in<S: Services>(db: &Connection, view: &View, id: &str) -> wordperch_store::Result<Option<Book>> {
+    let only = Query {
+        only: Some(vec![id.to_owned()]),
+        limit: 1,
+        ..Query::default()
+    };
+    Ok(S::LibraryCatalogQuery::view_books(view, db, &only)?.rows.pop())
 }
 
 pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {

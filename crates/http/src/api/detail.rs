@@ -24,7 +24,7 @@ use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, unt
 use super::adding::shared;
 use super::book::{any_copy, with_book};
 use super::browse::{ShelfBook, add_own_facts};
-use super::catalog::{Reader, combined, reader};
+use super::catalog::{Reader, combined_with, reader};
 use super::own_cover;
 use super::prepare;
 use crate::Services;
@@ -94,20 +94,21 @@ struct Told {
 async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     let own = any_copy(api, &reader, &book).await?;
-    let view = combined(api, &reader).await?.view();
-    let listed = page::listed(api, view, &book).await?;
     let (p, c, b) = (
         reader.grant.id.clone(),
         own.upstream.source.connection.clone(),
         book.clone(),
     );
     let book = ShelfBook::named(book, own.title.clone(), own.label());
+    let view = combined_with(api, &reader, Some(own.opened())).await?.view();
     let known = api
         .db(move |store| {
             store.read(|db| {
-                let found = S::LibraryCatalogQuery::book(db, &c, &b)?;
+                let about = match page::listed_in::<S>(db, &view, &b)? {
+                    Some(listed) => Some(listed),
+                    None => S::LibraryCatalogQuery::book(db, &c, &b)?,
+                };
                 let state = S::LibraryCatalogStates::reading_states(db, &p)?.remove(&b);
-                let about = listed.or(found);
                 let mut known = book.known(about.as_ref(), state.as_ref());
                 add_own_facts::<S>(db, &p, std::slice::from_mut(&mut known))?;
                 Ok(Told {

@@ -237,10 +237,12 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let mut notes = format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n");
-    let mut statement = db.prepare_cached(
-        "SELECT book_id, chapter, quote, body, created_at, id, href, start_offset, end_offset, author FROM reader_note
-         WHERE principal_id=? ORDER BY book_id, href, start_offset",
-    )?;
+    let mut statement = db.prepare_cached(concat!(
+        "SELECT book_id, ",
+        printed!("reader_note", "start_offset"),
+        ", quote, body, created_at, id, href, start_offset, end_offset, author FROM reader_note
+         WHERE principal_id=? ORDER BY book_id, href, start_offset"
+    ))?;
     let mut rows = statement.query([principal])?;
     let mut current: Option<String> = None;
     while let Some(r) = rows.next()? {

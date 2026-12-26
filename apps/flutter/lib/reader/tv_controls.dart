@@ -275,7 +275,7 @@ class TvControls extends ChangeNotifier {
     r.turns.clear();
     pause();
     await r.load(section, offset);
-    if (resumes && !_closed && r.section == section) play();
+    if (resumes && !_closed && r.section >= section) play();
   }
 
   void largerText() => _resize(1);

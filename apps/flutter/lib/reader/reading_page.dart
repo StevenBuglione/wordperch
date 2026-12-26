@@ -86,6 +86,7 @@ import 'tv_places.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'word_sheet.dart';
+import 'words_ahead.dart';
 import 'xray.dart';
 
 Future<CatalogBook?> openCitedPassage(
@@ -627,8 +628,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         advance: () async {
           if (r.section != at || busy) return false;
           unawaited(r.complete('focus', automatic: true));
-          await load(at + 1, 0);
-          if (!mounted || r.section != at + 1) return false;
+          await load(next.section, 0);
+          if (!mounted || r.section != next.section) return false;
           passTitle(r, next.title);
           return true;
         },
@@ -716,8 +717,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (result != NextChoice.proceed) return;
       unawaited(r.complete('focus', automatic: true));
     }
-    await load(at + 1, 0);
-    if (current() && r.section == at + 1 && r.offset == 0 && !r.playing) {
+    final next = r.following ?? at + 1;
+    await load(next, 0);
+    if (current() && r.section == next && r.offset == 0 && !r.playing) {
       r.toggle();
     }
   }

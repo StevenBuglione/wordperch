@@ -40,6 +40,7 @@ import 'reading_opening.dart';
 import 'ready_chapter.dart';
 import 'saved_reading.dart';
 import 'stopped_place.dart';
+import 'words_ahead.dart';
 
 class ReadingSession extends ChangeNotifier {
   ReadingSession(
@@ -262,6 +263,7 @@ class ReadingSession extends ChangeNotifier {
     listening = true;
     look.chooseWay(ReadingWay.listen);
     notifyListeners();
+    unawaited(toWords());
   }
 
   bool focus = false, changed = false, _closed = false;
@@ -281,7 +283,7 @@ class ReadingSession extends ChangeNotifier {
     look,
     changed: notifyListeners,
     done: () {
-      if (section + 1 < edition.chapters.length) {
+      if (following != null) {
         onFocusBoundary?.call();
       } else {
         unawaited(complete('focus', automatic: true));
@@ -365,6 +367,7 @@ class ReadingSession extends ChangeNotifier {
   Future<void> load(int chapter, int at, {PageLayout? ready}) async {
     pause();
     if (chapter < 0 || chapter >= edition.chapters.length) return;
+    if (ready == null) (chapter, at) = worded.landing(chapter, at);
     if (imageOnly) {
       final page = print!.pageOf(edition.chapters[chapter], 0);
       if (page < 0) throw const ApiFailure(409, 'edition_changed');
@@ -512,6 +515,7 @@ class ReadingSession extends ChangeNotifier {
     focus = next;
     look.chooseWay(next ? ReadingWay.focus : ReadingWay.page);
     notifyListeners();
+    if (next) unawaited(toWords());
   }
 
   void sentence(int sign) {
@@ -538,7 +542,8 @@ class ReadingSession extends ChangeNotifier {
       pause();
       return;
     }
-    if (!focus || text.isEmpty) return;
+    if (!focus) return;
+    if (text.isEmpty) return unawaited(toWords().then((_) => start()));
     if (offset == text.length) seek(0);
     playback.play();
     notifyListeners();
