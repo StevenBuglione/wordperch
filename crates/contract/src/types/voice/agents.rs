@@ -72,6 +72,12 @@ pub struct VoiceAgentInfo {
         description = "Only for the server's owner, for a voice that is off and whose account they have connected: what to read and agree to. setAdminOwnerVoice then turns it on."
     )]
     pub turn_on: Option<OwnerVoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The AI account that answers questions about books in a call with this voice, by name, for a voice that leaves them to it. Absent when the voice answers them itself."
+    )]
+    pub answered_by: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[wire(
         optional,

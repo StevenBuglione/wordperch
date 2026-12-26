@@ -333,8 +333,7 @@ async fn backing<S: Services>(
     picked: &Picked,
     past: &chat::Past<S>,
 ) -> Option<Arc<dyn voice::session::Backing>> {
-    let able = picked.found.agent.abilities();
-    if !able.functions || able.hands_off {
+    if !helper::answers_for(picked.found.agent.abilities()) {
         return None;
     }
     let about = helper::About {

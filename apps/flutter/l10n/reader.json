@@ -6227,6 +6227,10 @@
     "en": "When you talk, your voice and passages you’ve read go to %1$s.",
     "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
   },
+  "talkAnsweredBy": {
+    "en": "Questions about your books are answered by your %1$s account.",
+    "es": "Las preguntas sobre tus libros las responde tu cuenta de %1$s."
+  },
   "talkService": {
     "en": "Voice service",
     "es": "Servicio de voz"
