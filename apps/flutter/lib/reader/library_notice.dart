@@ -47,6 +47,12 @@ String arrivingTitle(ReaderStrings w, Arrival arriving) =>
     switch ((arriving.state, arriving.from)) {
       (Arriving.loading, [final one]) => w.libraryLoadingFrom(one),
       (Arriving.loading, _) => w.libraryLoadingBooks,
+      (Arriving.slow, []) when arriving.silentForAWhile => w.librarySilent,
+      (Arriving.slow, [final one]) when arriving.silentForAWhile =>
+        w.librarySilentOne(one),
+      (Arriving.slow, [final one, final two]) when arriving.silentForAWhile =>
+        w.librarySilentTwo(one, two),
+      (Arriving.slow, _) when arriving.silentForAWhile => w.librarySilentSome,
       (Arriving.slow, []) => w.librarySlow,
       (Arriving.slow, [final one]) => w.librarySlowOne(one),
       (Arriving.slow, [final one, final two]) => w.librarySlowTwo(one, two),

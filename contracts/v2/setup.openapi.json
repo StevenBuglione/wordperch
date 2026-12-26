@@ -19414,6 +19414,10 @@
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
           },
+          "silentForAWhile": {
+            "type": "boolean",
+            "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
+          },
           "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
@@ -24014,6 +24018,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "The libraries `arriving` is about, by name. Left out when the reader has only one library."
+          },
+          "silentForAWhile": {
+            "type": "boolean",
+            "description": "Whether the libraries `arriving` is about haven't answered for a minute or longer."
           },
           "letters": {
             "type": "array",

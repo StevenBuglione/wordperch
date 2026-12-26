@@ -28,6 +28,7 @@ pub(super) async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader,
                 Ok(Home {
                     arriving: first.arriving,
                     arriving_from: first.from,
+                    silent_for_a_while: first.silent_for_a_while,
                     ..page
                 })
             })
@@ -78,6 +79,7 @@ fn offline_page<S: Services>(db: &Connection, reader: &Reader, originals: &Path)
         no_library: false,
         arriving: None,
         arriving_from: Vec::new(),
+        silent_for_a_while: false,
     };
     with_facts::<S>(db, &reader.grant.id, None, home)
 }
