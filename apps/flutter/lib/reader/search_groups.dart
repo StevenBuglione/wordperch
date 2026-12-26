@@ -40,7 +40,10 @@ class GroupRow extends StatelessWidget {
         child: cover == null
             ? icon
             : FutureBuilder(
-                future: session.cover(cover),
+                future: session.cover(
+                  cover,
+                  (54 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                ),
                 builder: (c, s) => s.data == null
                     ? icon
                     : CoverSlot(

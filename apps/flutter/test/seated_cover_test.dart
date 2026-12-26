@@ -19,7 +19,7 @@ class _Session extends Fake implements LibrarySession {
   final asked = <String>[];
 
   @override
-  Future<MemoryImage?> cover(String id) async {
+  Future<MemoryImage?> cover(String id, int pixels) async {
     asked.add(id);
     return pictures[id];
   }

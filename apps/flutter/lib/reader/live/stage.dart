@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/cover_size.dart';
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart' show VoicePurpose;
 import '../../kit.dart';
@@ -97,7 +98,7 @@ class _LiveStageState extends State<LiveStage>
     if (talk.book case final book?) {
       cover = talk.desk.session.lastCover(book.id)?.imageProvider;
       unawaited(
-        talk.desk.session.cover(book.id).then((found) {
+        talk.desk.session.cover(book.id, CoverSize.tint).then((found) {
           if (mounted && found != null) setState(() => cover = found);
         }),
       );
