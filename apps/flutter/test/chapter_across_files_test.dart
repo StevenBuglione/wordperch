@@ -15,6 +15,27 @@ class _Quiet implements Speaker {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _Aloud implements Speaker {
+  final phrases = <String>[];
+
+  @override
+  Future<bool> speak(
+    String text,
+    double rate,
+    String? voice,
+    Boundary word, {
+    bool deviceOnly = false,
+  }) async {
+    phrases.add(text);
+    word(0, text.length);
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 Future<void> _open(
   WidgetTester tester,
   Future<void> Function(PhoneTour tour, ReadingSession r) body,
@@ -42,20 +63,25 @@ Future<void> _open(
   settings: {'reader.turn': 'slide', 'reader.layout': 'pages'},
 );
 
-void _shareFiles(ReadingSession r) {
+Future<int> _paragraphNearMiddle(ReadingSession r, String href) async {
+  final text = await r.editions.chapter(r.edition, href);
+  return text.indexOf('\n', text.length ~/ 2) + 1;
+}
+
+Future<void> _shareFiles(ReadingSession r) async {
   final [first, second, ...] = r.edition.chapters;
   r.contents = [
     {'title': 'Chapter 1', 'href': first, 'offset': 0, 'depth': 0},
     {
       'title': 'Chapter 2',
       'href': first,
-      'offset': r.edition.lengthOf(first)! ~/ 2,
+      'offset': await _paragraphNearMiddle(r, first),
       'depth': 0,
     },
     {
       'title': 'Chapter 3',
       'href': second,
-      'offset': r.edition.lengthOf(second)! ~/ 2,
+      'offset': await _paragraphNearMiddle(r, second),
       'depth': 0,
     },
   ];
@@ -98,7 +124,7 @@ void main() {
     tester,
   ) async {
     await _open(tester, (tour, r) async {
-      _shareFiles(r);
+      await _shareFiles(r);
       final player = ListenController(r, engine: _Quiet());
       r.seek(r.printed!.all[1].from.offset);
       expect(player.position, 0);
@@ -117,9 +143,74 @@ void main() {
     });
   });
 
+  Future<_Aloud> hear(
+    PhoneTour tour,
+    ReadingSession r, {
+    bool Function({required bool stops})? atEnd,
+  }) async {
+    final voice = _Aloud();
+    final player = ListenController(r, engine: voice)..atEnd = atEnd;
+    player.setTimer(-1);
+    player.toggle();
+    for (var i = 0; i < 400 && player.canPause; i++) {
+      await tour.tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(player.playing, isFalse);
+    expect(player.sleep, 0);
+    player.dispose();
+    return voice;
+  }
+
+  testWidgets('The timer stops at the next heading inside a file', (
+    tester,
+  ) async {
+    await _open(tester, (tour, r) async {
+      await _shareFiles(r);
+      final end = r.printed!.all[0].to;
+      final voice = await hear(tour, r);
+      expect(r.section, 0);
+      expect(r.offset, lessThanOrEqualTo(end.offset));
+      expect(r.text.substring(r.offset, end.offset).trim(), isEmpty);
+      expect(voice.phrases, isNotEmpty);
+    });
+  });
+
+  testWidgets('The timer carries the chapter into the next file', (
+    tester,
+  ) async {
+    await _open(tester, (tour, r) async {
+      await _shareFiles(r);
+      final second = r.printed!.all[1];
+      r.seek(second.from.offset);
+      var cards = 0;
+      await hear(
+        tour,
+        r,
+        atEnd: ({required stops}) {
+          cards++;
+          return true;
+        },
+      );
+      expect(cards, 0);
+      expect(r.section, 1);
+      expect(r.printed!.at(r.section, r.offset)?.number, 2);
+      expect(r.text.substring(r.offset, second.to.offset).trim(), isEmpty);
+    });
+  });
+
+  testWidgets('In a book of files the timer stops with the file', (
+    tester,
+  ) async {
+    await _open(tester, (tour, r) async {
+      r.contents = [];
+      await hear(tour, r);
+      expect((r.section, r.offset), (0, r.text.length));
+    });
+  });
+
   testWidgets('The slider and the share cross files both ways', (tester) async {
     await _open(tester, (tour, r) async {
-      _shareFiles(r);
+      await _shareFiles(r);
       r.seek(r.printed!.all[1].from.offset);
       expect(r.chapterShare, 0);
       await r.goToShare(.8);
@@ -137,7 +228,7 @@ void main() {
     tester,
   ) async {
     await _open(tester, (tour, r) async {
-      _shareFiles(r);
+      await _shareFiles(r);
       final pages = r.numbered, third = r.printed!.all[2].from;
       r.seek(r.printed!.all[1].from.offset);
       await tour.settle(20);

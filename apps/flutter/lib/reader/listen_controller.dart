@@ -7,6 +7,7 @@ import '../data/server_speech.dart';
 import '../domain/aloud_time.dart';
 import '../domain/chapter_span.dart';
 import '../domain/narration.dart';
+import '../domain/printed_chapters.dart';
 import '../domain/server_voice.dart';
 import '../domain/text_anchor.dart';
 import '../speech/audio.dart';
@@ -439,7 +440,7 @@ class ListenController extends ChangeNotifier implements Speaks {
     );
   }
 
-  Future<void> _play({bool carriesOn = false}) async {
+  Future<void> _play({bool carriesOn = false, BookPoint? within}) async {
     if (playing || track.sentences.isEmpty || _closed) return;
     SoundFloor.shared.take(this);
     final heard = carriesOn || _heard;
@@ -457,6 +458,9 @@ class ListenController extends ChangeNotifier implements Speaks {
       var reported = r.offset;
       for (int i = track.sentence(r.offset); i < track.sentences.length; i++) {
         final range = track.sentences[i];
+        final begun = _chapterAt(range.start);
+        if (sleep == -1 && within != null && begun != within) return _rest();
+        within = begun;
         final base = r.offset.clamp(range.start, range.end);
         final phrase = source.substring(base, range.end);
         if (phrase.isEmpty) continue;
@@ -497,6 +501,7 @@ class ListenController extends ChangeNotifier implements Speaks {
       playing = false;
       highlight = null;
       r.spoken(r.text.length);
+      if (_goesOn) return unawaited(advance(within: within));
       final stops = sleep == -1;
       if (atEnd?.call(stops: stops) ?? false) {
         if (stops) setTimer(0);
@@ -532,13 +537,28 @@ class ListenController extends ChangeNotifier implements Speaks {
     if (current(turn)) _notify();
   }
 
+  BookPoint? _chapterAt(int offset) => r.printed?.at(r.section, offset)?.from;
+
+  bool get _goesOn {
+    final printed = r.printed, next = r.section + 1;
+    if (printed == null || next >= r.edition.chapters.length) return false;
+    return printed.at(next, 0)?.from.section != next;
+  }
+
+  void _rest() {
+    _still();
+    playing = false;
+    highlight = null;
+    setTimer(0);
+  }
+
   Future<void> _complete() async {
     try {
       await r.complete('listen', automatic: true);
     } on Object catch (_) {}
   }
 
-  Future<void> advance() async {
+  Future<void> advance({BookPoint? within}) async {
     pause();
     final turn = _turn;
     try {
@@ -546,7 +566,9 @@ class ListenController extends ChangeNotifier implements Speaks {
       if (!current(turn)) return;
       await r.load(r.section + 1, 0);
       if (_closed) return;
-      if (current(turn)) await _play();
+      if (current(turn)) {
+        await _play(carriesOn: within != null, within: within);
+      }
     } on Object catch (e) {
       if (current(turn)) {
         error = humanError(e);
