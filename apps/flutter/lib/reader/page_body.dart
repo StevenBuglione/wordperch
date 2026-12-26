@@ -286,6 +286,12 @@ class _PageBody extends State<PageBody> {
                 ),
                 _ => null,
               };
+              r.copySelected = () {
+                final range = mounted ? picks() : null;
+                if (range == null) return false;
+                copyPassage(context, r.text, range, 0, r.text.length).ignore();
+                return true;
+              };
               final selected = selection;
               final pickedWord = picked(selected);
               void annotate() {

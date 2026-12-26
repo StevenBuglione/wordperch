@@ -106,6 +106,7 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
       focus ? wordAt(text, offset)?.sentence : _visiblePage;
   set visiblePage(ReadRange? value) => _visiblePage = value;
   ValueChanged<bool>? turnPage, setNarration;
+  bool Function()? copySelected;
   bool Function()? narrating;
   Future<void> Function(CatalogBook)? openAnother;
   ChapterStyle? markup;
