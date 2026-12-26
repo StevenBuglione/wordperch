@@ -174,6 +174,12 @@ class FilmBadge extends StatelessWidget {
       color: Tones.of(context).ink.withValues(alpha: .17),
       borderRadius: BorderRadius.circular(size * .52),
     ),
-    child: text(line, size, weight: FontWeight.w600, tracking: -.2, lines: 1),
+    child: text(
+      line,
+      size,
+      weight: FontWeight.w600,
+      tracking: -.2,
+      align: TextAlign.center,
+    ),
   );
 }

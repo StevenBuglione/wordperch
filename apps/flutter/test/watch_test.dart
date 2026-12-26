@@ -1,0 +1,449 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/films.dart';
+import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/shelves.dart';
+import 'package:wordperch_playground/reader/watch/open.dart';
+
+import 'support/couch.dart';
+import 'support/films.dart';
+import 'support/phone_tour.dart';
+
+const _phone = Size(402, 874), _tv = Size(1920, 1080);
+
+LibrarySession _session(WidgetTester tester) => tester
+    .widget<DiscoveryView>(find.byType(DiscoveryView, skipOffstage: false))
+    .session;
+
+typedef Scene = ({
+  PhoneTour tour,
+  FilmServer server,
+  PretendPlayer player,
+  LibrarySession session,
+});
+
+void _visit(
+  String name,
+  Future<void> Function(Scene scene) body, {
+  bool tv = false,
+  Size? screen,
+  double textScale = 1,
+  String appearance = 'DARK',
+  FilmServer Function()? made,
+  PretendPlayer Function()? plays,
+}) => testWidgets(name, (tester) async {
+  final server = made?.call() ?? FilmServer();
+  await PhoneTour.run(
+    tester,
+    (tour) async {
+      final player = plays?.call() ?? PretendPlayer();
+      final session = _session(tester);
+      session.films.player = () => player;
+      await tour.settle();
+      await body((
+        tour: tour,
+        server: server,
+        player: player,
+        session: session,
+      ));
+    },
+    screen: screen ?? (tv ? _tv : _phone),
+    edges: tv ? FakeViewPadding.zero : null,
+    tv: tv,
+    textScale: textScale,
+    appearance: appearance,
+    replies: server.replies,
+  );
+});
+
+extension on Scene {
+  WidgetTester get tester => tour.tester;
+
+  Future<void> press(LogicalKeyboardKey key, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.sendKeyEvent(key);
+      await tour.settle(4);
+    }
+  }
+
+  Future<void> library() async {
+    final couch = Couch(tester);
+    await couch.back();
+    await couch.along(LogicalKeyboardKey.arrowDown, 'Library');
+    await couch.press(LogicalKeyboardKey.select);
+    await tour.settle();
+  }
+
+  Future<void> play(String work, {bool trailer = false}) async {
+    playFilm(
+      tour.context,
+      session,
+      VideoCard.fromJson(server.card(work)),
+      (_) {},
+      trailer: trailer,
+    ).ignore();
+    await tour.settle();
+  }
+
+  Future<void> film(String work) async {
+    openFilm(
+      tour.context,
+      session,
+      VideoCard.fromJson(server.card(work)),
+      (_) {},
+    ).ignore();
+    await tour.settle();
+  }
+
+  Future<void> scroll(double by) async {
+    await tester.drag(
+      find
+          .byWidgetPredicate(
+            (one) =>
+                one is Scrollable && one.axisDirection == AxisDirection.down,
+          )
+          .hitTestable()
+          .first,
+      Offset(0, -by),
+    );
+    await tour.settle();
+  }
+
+  bool shows(String words) => find.textContaining(words).evaluate().isNotEmpty;
+}
+
+void main() {
+  setUpAll(PhoneTour.loadFonts);
+
+  group('the TV', () {
+    _visit('keeps watching from Home', tv: true, (scene) async {
+      expect(find.text('Continue Watching'), findsOneWidget);
+      expect(scene.shows('48 min left'), isTrue);
+    });
+
+    _visit(
+      'shows nothing of films where there are none',
+      tv: true,
+      made: () => FilmServer(films: false, series: false)..places.clear(),
+      (scene) async {
+        expect(find.text('Continue Watching'), findsNothing);
+        await scene.library();
+        expect(find.text('Recently Added'), findsWidgets);
+        expect(find.text('To Watch'), findsNothing);
+        expect(find.text('Films'), findsNothing);
+      },
+    );
+
+    _visit('has films and series under To Watch', tv: true, (scene) async {
+      await scene.library();
+      expect(find.text('To Watch'), findsOneWidget);
+      expect(find.text('TV Series'), findsOneWidget);
+      await scene.tour.tap('Films');
+      expect(find.bySemanticsLabel(RegExp('^Nine Doors')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^The Brass Hour')), findsNothing);
+      await scene.tour.tap('TV Series');
+      expect(find.bySemanticsLabel(RegExp('^The Brass Hour')), findsOneWidget);
+    });
+
+    _visit('starts an episode at the one to watch', tv: true, (scene) async {
+      await scene.film('brass');
+      await scene.press(LogicalKeyboardKey.arrowDown, 2);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.opened.single.path, endsWith('brass-3.mp4'));
+    });
+
+    _visit('pauses, steps ten seconds and goes on', tv: true, (scene) async {
+      await scene.play('lamp');
+      expect(scene.player.at, const Duration(minutes: 64));
+      await scene.press(LogicalKeyboardKey.arrowRight);
+      expect(scene.player.heard, ['seek ${64 * 60 + 10}']);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.state, FilmState.paused);
+      expect(find.text('The Lamp Room'), findsOneWidget);
+      await scene.press(LogicalKeyboardKey.arrowLeft, 2);
+      expect(find.text('Play from here'), findsOneWidget);
+      expect(find.text('1:03:50'), findsOneWidget);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.state, FilmState.playing);
+      expect(scene.player.heard.last, 'seek ${64 * 60 - 10}');
+      expect(scene.server.reports.last.$2['positionMs'], (64 * 60 - 10) * 1000);
+    });
+
+    _visit('keeps scenes ahead to a number and a time', tv: true, (
+      scene,
+    ) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      await scene.press(LogicalKeyboardKey.arrowDown);
+      expect(scene.shows('finds the lamp still being lit'), isTrue);
+      await scene.press(LogicalKeyboardKey.arrowRight);
+      expect(find.text('Low Water'), findsOneWidget);
+      expect(find.text('The Storm'), findsNothing);
+      expect(find.text('What Ines Saw'), findsNothing);
+      expect(find.text('1 h 8 min'), findsOneWidget);
+    });
+
+    _visit(
+      'asks which subtitles',
+      tv: true,
+      plays: () => PretendPlayer(
+        subtitles: const [(id: '0', name: null, language: 'eng')],
+      ),
+      (scene) async {
+        await scene.play('lamp');
+        await scene.press(LogicalKeyboardKey.select);
+        await scene.press(LogicalKeyboardKey.arrowUp);
+        await scene.press(LogicalKeyboardKey.select);
+        await scene.press(LogicalKeyboardKey.arrowDown);
+        await scene.press(LogicalKeyboardKey.select);
+        expect(scene.player.subtitle, '0');
+      },
+    );
+
+    _visit('goes to the next episode after ten seconds', tv: true, (
+      scene,
+    ) async {
+      await scene.play('brass-1');
+      scene.player.becomes(FilmState.ended);
+      await scene.tour.settle(2);
+      expect(scene.shows('Eleven Minutes'), isTrue);
+      expect(scene.player.opened, hasLength(1));
+      await scene.tester.pump(const Duration(seconds: 11));
+      await scene.tour.settle();
+      expect(scene.player.opened.last.path, endsWith('brass-2.mp4'));
+    });
+
+    _visit('Back stops the next episode', tv: true, (scene) async {
+      await scene.play('brass-1');
+      scene.player.becomes(FilmState.ended);
+      await scene.tour.settle(2);
+      await scene.press(LogicalKeyboardKey.escape);
+      await scene.tester.pump(const Duration(seconds: 20));
+      expect(scene.player.opened, hasLength(1));
+      expect(find.text('Play Now'), findsOneWidget);
+    });
+
+    _visit('never runs more than three episodes untouched', tv: true, (
+      scene,
+    ) async {
+      await scene.play('brass-1');
+      for (var i = 0; i < 3; i++) {
+        scene.player.becomes(FilmState.ended);
+        await scene.tester.pump();
+        await scene.tester.pump(const Duration(seconds: 11));
+        await scene.tour.settle();
+      }
+      expect(scene.player.opened, hasLength(4));
+      scene.player.becomes(FilmState.ended);
+      await scene.tester.pump(const Duration(seconds: 30));
+      expect(scene.player.opened, hasLength(4));
+      expect(find.text('Still watching?'), findsOneWidget);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.opened.last.path, endsWith('brass-5.mp4'));
+    });
+
+    _visit(
+      'says so when the TV cannot play it',
+      tv: true,
+      made: () => FilmServer()..refuses = 'video_cannot_play',
+      (scene) async {
+        await scene.play('lamp');
+        expect(find.text('This device can’t play this film.'), findsOneWidget);
+        await scene.press(LogicalKeyboardKey.escape);
+        expect(find.text('Continue Watching'), findsOneWidget);
+      },
+    );
+  });
+
+  group('the phone', () {
+    _visit('keeps watching from Home', (scene) async {
+      await scene.tour.tapStarting('The Lamp Room, ');
+      expect(scene.player.opened.single.path, endsWith('lamp.mp4'));
+      expect(scene.player.at, const Duration(minutes: 64));
+    });
+
+    _visit('has one row in the Library', (scene) async {
+      await scene.tour.tap('Library');
+      await scene.tour.tap('Films & Series');
+      expect(find.bySemanticsLabel(RegExp('^Nine Doors')), findsOneWidget);
+    });
+
+    _visit(
+      'shows nothing of films where there are none',
+      made: () => FilmServer(films: false, series: false)..places.clear(),
+      (scene) async {
+        expect(find.text('Continue Watching'), findsNothing);
+        await scene.tour.tap('Library');
+        expect(find.text('Films & Series'), findsNothing);
+      },
+    );
+
+    _visit('tells no story on the page of the book', (scene) async {
+      await scene.tour.visit(['book', '1']);
+      await scene.tour.tap('The Lamp Room, Film · 2019');
+      expect(scene.shows('finds the lamp still being lit'), isTrue);
+    });
+
+    _visit('opens a series at the episode to watch', (scene) async {
+      await scene.film('brass');
+      await scene.tour.tapStarting('Resume S1 E3');
+      expect(scene.player.opened.single.path, endsWith('brass-3.mp4'));
+    });
+
+    _visit('marks a film as watched and keeps it off the TV', (scene) async {
+      await scene.film('lamp');
+      await scene.tour.tap('More');
+      await scene.tour.tap('Don’t Show on the TV');
+      expect(scene.server.offTv, isTrue);
+      await scene.tour.tap('More');
+      expect(find.text('Show on the TV Again'), findsOneWidget);
+      await scene.tour.tap('Mark as Watched');
+      expect(scene.server.places['lamp']!['watched'], isTrue);
+    });
+  });
+
+  final out = Platform.environment['WATCH_OUT'];
+  final art = Platform.environment['WATCH_ART'];
+  if (out == null) return;
+  group('pictures', () {
+    FilmServer drawn() => FilmServer(art: art);
+    void shoot(
+      String name,
+      Future<void> Function(Scene scene) body, {
+      bool tv = false,
+      Size? screen,
+      double textScale = 1,
+      String appearance = 'DARK',
+    }) => _visit(
+      name,
+      tv: tv,
+      screen: screen,
+      textScale: textScale,
+      appearance: appearance,
+      made: drawn,
+      plays: () => PretendPlayer(
+        sounds: const [
+          (id: '0', name: null, language: 'eng'),
+          (id: '1', name: null, language: 'spa'),
+        ],
+        subtitles: const [(id: '0', name: null, language: 'eng')],
+      )..sound = '0',
+      (scene) async {
+        await scene.tour.loadPictures();
+        await body(scene);
+        await scene.tour.loadPictures();
+        await scene.tour.settle();
+        await scene.tour.photograph('$out/$name.png');
+        final still = scene.player.opened.lastOrNull?.pathSegments.last;
+        if (still != null) File('$out/$name.film').writeAsStringSync(still);
+      },
+    );
+
+    shoot('tv-home', tv: true, (scene) async {
+      await scene.press(LogicalKeyboardKey.arrowDown, 2);
+    });
+    shoot('tv-library', tv: true, (scene) async {
+      await scene.library();
+      await scene.tour.tap('Films');
+    });
+    shoot('tv-film', tv: true, (scene) => scene.film('lamp'));
+    shoot('tv-film-below', tv: true, (scene) async {
+      await scene.film('lamp');
+      await scene.press(LogicalKeyboardKey.arrowDown, 2);
+    });
+    shoot('tv-series', tv: true, (scene) => scene.film('brass'));
+    shoot('tv-series-below', tv: true, (scene) async {
+      await scene.film('brass');
+      await scene.press(LogicalKeyboardKey.arrowDown, 2);
+    });
+    shoot('tv-play', tv: true, (scene) async {
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.playing, line: 'Who lit the lamp?');
+      await scene.press(LogicalKeyboardKey.arrowRight);
+    });
+    shoot('tv-pause', tv: true, (scene) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+    });
+    shoot('tv-pause-info', tv: true, (scene) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      await scene.press(LogicalKeyboardKey.arrowDown);
+    });
+    shoot('tv-pause-scenes', tv: true, (scene) async {
+      await scene.play('lamp');
+      await scene.press(LogicalKeyboardKey.select);
+      await scene.press(LogicalKeyboardKey.arrowDown);
+      await scene.press(LogicalKeyboardKey.arrowRight);
+      await scene.press(LogicalKeyboardKey.arrowDown);
+    });
+    shoot('tv-next', tv: true, (scene) async {
+      await scene.play('brass-1');
+      scene.player.becomes(FilmState.ended);
+    });
+    shoot('tv-book', tv: true, (scene) async {
+      await scene.press(LogicalKeyboardKey.arrowDown, 3);
+      await scene.press(LogicalKeyboardKey.select);
+      await scene.press(LogicalKeyboardKey.arrowDown, 2);
+    });
+
+    shoot('phone-home', (scene) async {
+      await scene.scroll(420);
+    });
+    shoot('phone-library', (scene) async {
+      await scene.tour.tap('Library');
+      await scene.scroll(300);
+    });
+    shoot('phone-shelf', (scene) async {
+      await scene.tour.tap('Library');
+      await scene.tour.tap('Films & Series');
+    });
+    for (final look in ['DARK', 'PAPER']) {
+      final said = look.toLowerCase();
+      shoot(
+        'phone-film-$said',
+        appearance: look,
+        (scene) => scene.film('lamp'),
+      );
+      shoot(
+        'phone-series-$said',
+        appearance: look,
+        (scene) => scene.film('brass'),
+      );
+      shoot(
+        'phone-series-large-$said',
+        appearance: look,
+        textScale: 2.2,
+        (scene) => scene.film('brass'),
+      );
+    }
+    shoot('phone-film-below', (scene) async {
+      await scene.film('lamp');
+      await scene.scroll(560);
+    });
+    shoot('phone-play', (scene) async {
+      await scene.play('lamp');
+    });
+    shoot('phone-play-wide', screen: const Size(874, 402), (scene) async {
+      await scene.play('lamp');
+    });
+    shoot('phone-next', (scene) async {
+      await scene.play('brass-1');
+      scene.player.becomes(FilmState.ended);
+    });
+    shoot('phone-book', (scene) async {
+      await scene.tour.visit(['book', '1']);
+      await scene.scroll(1500);
+    });
+    shoot('ipad-film', screen: const Size(1180, 820), (scene) async {
+      await scene.film('brass');
+    });
+    shoot('ipad-home', screen: const Size(1180, 820), (scene) async {
+      await scene.scroll(500);
+    });
+  });
+}

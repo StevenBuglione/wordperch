@@ -47,6 +47,8 @@ class _CouchPlayerState extends State<CouchPlayer>
   late final watching = widget.watching;
   final desk = PauseDesk();
   final _node = FocusNode(debugLabel: 'the film');
+  final _nextNode = FocusScopeNode(debugLabel: 'the next episode');
+  bool _offers = false;
   final _held = HeldKey();
   late final _open = AnimationController(vsync: this);
   Timer? _brief;
@@ -108,12 +110,19 @@ class _CouchPlayerState extends State<CouchPlayer>
     _held.dispose();
     _open.dispose();
     _node.dispose();
+    _nextNode.dispose();
     super.dispose();
   }
 
   void _changed() {
     if (!mounted) return;
     if (watching.over && watching.next == null) return _leave();
+    if (_offers != _nextShown) {
+      _offers = _nextShown;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) (_offers ? _nextNode : _node).requestFocus();
+      });
+    }
     final paused = _paused;
     if (paused != desk.open) {
       desk.show(open: paused);
@@ -299,16 +308,19 @@ class _CouchPlayerState extends State<CouchPlayer>
           radius: 44,
           child: Padding(
             padding: const EdgeInsets.all(30),
-            child: NextCard(
-              watching,
-              next,
-              child: CouchButton(
-                watching.asks
-                    ? context.words.watchKeepGoing
-                    : context.words.watchPlayNow,
-                Icons.play_arrow,
-                () => unawaited(watching.playNext()),
-                first: true,
+            child: FocusScope(
+              node: _nextNode,
+              child: NextCard(
+                watching,
+                next,
+                child: CouchButton(
+                  watching.asks
+                      ? context.words.watchKeepGoing
+                      : context.words.watchPlayNow,
+                  Icons.play_arrow,
+                  () => unawaited(watching.playNext()),
+                  first: true,
+                ),
               ),
             ),
           ),

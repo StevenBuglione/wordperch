@@ -193,6 +193,7 @@ class FilmLane extends StatelessWidget {
     required this.cell,
     this.hold,
     this.start = 0,
+    this.keeps = false,
     this.room = 118,
     this.below = 80,
     this.memory,
@@ -200,6 +201,7 @@ class FilmLane extends StatelessWidget {
   });
   final String? title;
   final int count, start;
+  final bool keeps;
   final Size size;
   final double room, below;
   final String Function(int index) name;
@@ -220,6 +222,7 @@ class FilmLane extends StatelessWidget {
           CouchShelf(
             memory: memory ?? title!,
             start: start,
+            keeps: keeps,
             count: count,
             width: size.width,
             height: size.height,

@@ -152,7 +152,7 @@ class PhoneLane extends StatefulWidget {
     this.space = 12,
     super.key,
   });
-  final String title;
+  final String? title;
   final double width, space;
   final int count, start;
   final VoidCallback? all;
@@ -179,7 +179,7 @@ class _PhoneLaneState extends State<PhoneLane> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      FrontHeading(widget.title, open: widget.all),
+      if (widget.title case final line?) FrontHeading(line, open: widget.all),
       SingleChildScrollView(
         controller: _scroll,
         scrollDirection: Axis.horizontal,

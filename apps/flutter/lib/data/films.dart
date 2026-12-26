@@ -7,6 +7,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 import 'cover_line.dart';
+import 'watching.dart' show FilmPlayer;
 
 export 'api/models.g.dart'
     show
@@ -31,6 +32,7 @@ class Films extends ChangeNotifier {
   final Api api;
   final bool offline;
   final ApiCalls _calls;
+  FilmPlayer Function()? player;
 
   static const _fresh = Duration(minutes: 2);
   static const _room = 24 << 20;

@@ -305,7 +305,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
           ),
         PhoneLane(
           key: ValueKey(season.work),
-          seasonName(words, season),
+          found.seasons.length > 1 ? null : seasonName(words, season),
           width: _episode,
           count: episodes.length,
           start: math.max(0, next),
@@ -359,6 +359,38 @@ class _PhoneFilmState extends State<PhoneFilm> {
   }
 }
 
+class _Ground extends CustomPainter {
+  const _Ground(this.canvas, this.fade);
+  final Color canvas;
+  final double fade;
+
+  @override
+  void paint(Canvas on, Size size) {
+    final whole = Offset.zero & size, height = math.max(size.height, 1.0);
+    final settled = math.min(1.0, (fade + (height - fade) * .35) / height);
+    final edge = math.min(fade / height, settled);
+    on.drawRect(
+      whole,
+      Paint()
+        ..isAntiAlias = false
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            canvas.withValues(alpha: 0),
+            canvas.withValues(alpha: .6),
+            canvas.withValues(alpha: .92),
+            canvas,
+          ],
+          stops: [0, edge * .55, edge, settled],
+        ).createShader(whole),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ground old) => old.canvas != canvas || old.fade != fade;
+}
+
 class _Top extends StatelessWidget {
   const _Top(this.films, this.found, {required this.child});
   final Films films;
@@ -388,38 +420,17 @@ class _Top extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.only(top: clear - _fade),
-          child: Column(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      canvas.withValues(alpha: 0),
-                      canvas.withValues(alpha: .6),
-                      canvas.withValues(alpha: .92),
-                    ],
-                    stops: const [0, .55, 1],
-                  ),
-                ),
-                child: const SizedBox(width: double.infinity, height: _fade),
+          child: CustomPaint(
+            painter: _Ground(canvas, _fade),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                UiEdge.page,
+                _fade,
+                UiEdge.page,
+                0,
               ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [canvas.withValues(alpha: .92), canvas, canvas],
-                    stops: const [0, .35, 1],
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-                  child: Center(child: child),
-                ),
-              ),
-            ],
+              child: Center(heightFactor: 1, child: child),
+            ),
           ),
         ),
       ],
@@ -451,14 +462,14 @@ class _PlayKey extends StatelessWidget {
       run,
       Container(
         constraints: const BoxConstraints(minHeight: 50),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
         decoration: BoxDecoration(
           color: tones.ink,
           borderRadius: BorderRadius.circular(UiCorner.floating),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: 10,
+          spacing: 8,
           children: [
             WpGlyph(Icons.play_arrow, size: 20, color: face),
             Flexible(
@@ -472,7 +483,7 @@ class _PlayKey extends StatelessWidget {
               ),
             ),
             if (card.share case final part?)
-              FilmBar(part, width: 38, ink: face),
+              FilmBar(part, width: 32, ink: face),
             text(
               left,
               PhoneText.note.size,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/films.dart';
 import '../../data/watching.dart';
 import '../../kit.dart';
+import '../../ui/faded_glass.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/phone_transport.dart';
@@ -185,6 +186,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     }
     if (watching.over && next != null) {
       return [
+        const IgnorePointer(child: ColoredBox(color: Color(0xb3000000))),
         Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(24, top + 60, 24, edge.bottom + 24),
@@ -215,14 +217,14 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
         ignoring: !_shown,
         child: ExcludeSemantics(
           excluding: !_shown,
-          child: AnimatedOpacity(
-            opacity: _shown ? 1 : 0,
+          child: FadedGlass.towards(
+            _shown ? 1 : 0,
             duration: motion(context, 220),
             child: Stack(
               fit: StackFit.expand,
               children: [
                 const IgnorePointer(
-                  child: ColoredBox(color: Color(0x66000000)),
+                  child: BesideGlass(ColoredBox(color: Color(0x66000000))),
                 ),
                 Center(child: _transport(context, state, wide)),
                 close,
@@ -292,21 +294,23 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
           spacing: 10,
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (watching.trailer)
-                    text(words.watchTrailer, 13, color: _soft, lines: 1)
-                  else if (lead.isNotEmpty)
-                    text(lead.join(' · '), 13, color: _soft, lines: 1),
-                  text(
-                    filmName(words, card),
-                    23,
-                    weight: FontWeight.w700,
-                    tracking: -.6,
-                    lines: 2,
-                  ),
-                ],
+              child: BesideGlass(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (watching.trailer)
+                      text(words.watchTrailer, 13, color: _soft, lines: 1)
+                    else if (lead.isNotEmpty)
+                      text(lead.join(' · '), 13, color: _soft, lines: 1),
+                    text(
+                      filmName(words, card),
+                      23,
+                      weight: FontWeight.w700,
+                      tracking: -.6,
+                      lines: 2,
+                    ),
+                  ],
+                ),
               ),
             ),
             if (sounds.length > 1)
@@ -320,7 +324,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
           ],
         ),
         gap(8),
-        _line(context),
+        BesideGlass(_line(context)),
       ],
     );
   }
