@@ -50,9 +50,10 @@ class PageRoom extends InheritedWidget {
 
   factory PageRoom.behindBars(BuildContext context, {required Widget child}) {
     final corners = CornerRoom.of(context);
+    final air = displayOf(context).roomy ? 22.0 : 0.0;
     return PageRoom(
-      top: corners.top,
-      foot: corners.bottom,
+      top: corners.top + air,
+      foot: corners.bottom + air / 2,
       clear: corners.bottom,
       child: child,
     );

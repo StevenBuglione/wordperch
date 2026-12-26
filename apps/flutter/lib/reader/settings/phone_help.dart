@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../inbox.dart';
 import '../library_session.dart';
 import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
+import '../wide/keys.dart';
 import 'diagnostics.dart';
 import 'heading.dart';
 import 'phone_licences.dart';
@@ -63,6 +64,8 @@ class _PhoneHelpPageState extends State<PhoneHelpPage> {
           onTap: () =>
               openPreference<void>(context, FeedbackPage(session.account)),
         ),
+        if (WideKeys.listOf(context) case final show? when !heldScreen())
+          PhoneRow(w.wideShortcuts, onTap: show),
       ]),
       VersionDetails(session.api, key: const ValueKey(PhoneSetting.version)),
       if (!session.offline) DiagnosticsSettings(session.api),

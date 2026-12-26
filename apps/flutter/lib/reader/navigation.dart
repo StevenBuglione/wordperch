@@ -55,8 +55,15 @@ class ReaderNavigation extends NavigatorObserver {
     return leave != null;
   }
 
+  static bool settled(String? key) =>
+      const {'settings', 'admin', 'inbox'}.contains(key);
+
+  bool get inSettings => settled(_pages.values.lastOrNull?.key);
+
+  ReaderLocation get address => _addresses.last;
+
   bool showingBook(String id) {
-    final parts = _addresses.last.parts;
+    final parts = address.parts;
     return parts.length == 2 && parts.first == 'book' && parts.last == id;
   }
 
@@ -75,6 +82,17 @@ class ReaderNavigation extends NavigatorObserver {
     }
     _pages[_pages.keys.last] = value;
     _sync();
+  }
+
+  void step(Route<dynamic> route, ReaderLocation place) {
+    _pages[route] = place;
+    _sync();
+  }
+
+  void unstep(Iterable<Route<dynamic>> routes) {
+    final before = _pages.length;
+    [...routes].forEach(_pages.remove);
+    if (_pages.length != before) _sync();
   }
 
   @override

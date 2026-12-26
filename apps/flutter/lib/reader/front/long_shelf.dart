@@ -152,7 +152,13 @@ class TitledGrid extends StatelessWidget {
         );
 
   Widget _grid(BuildContext context, BoxConstraints box) {
-    final across = largeText(context) || wide ? 2 : 3;
+    final roomy = box.maxWidth >= 560;
+    final least = largeText(context) ? 220.0 : 150.0;
+    final across = roomy
+        ? ((box.maxWidth + 18) / (least + 18)).floor().clamp(2, 8)
+        : largeText(context) || wide
+        ? 2
+        : 3;
     final cell = (box.maxWidth - 18 * (across - 1)) / across;
     return Column(
       spacing: 24,

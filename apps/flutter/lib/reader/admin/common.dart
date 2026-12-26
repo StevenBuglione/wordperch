@@ -190,10 +190,12 @@ class OwnerSection extends StatefulWidget {
     this.pollWhile,
     this.idle,
     this.path = const {},
+    this.waiting,
   });
   final Api api;
   final Operation operation;
   final Map<String, String> path;
+  final Widget? waiting;
   final Widget Function(BuildContext c, Json data, OwnerSectionState page)
   builder;
   final Duration? poll, idle;
@@ -299,7 +301,8 @@ class OwnerSectionState extends State<OwnerSection>
   Widget build(BuildContext context) {
     if (data == null) {
       return failure == null
-          ? const Center(child: CircularProgressIndicator.adaptive())
+          ? widget.waiting ??
+                const Center(child: CircularProgressIndicator.adaptive())
           : Notice(failure!, retry: reload);
     }
     return Column(

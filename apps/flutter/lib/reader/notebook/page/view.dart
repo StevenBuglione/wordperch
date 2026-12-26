@@ -1668,10 +1668,20 @@ class NotePageViewState extends State<NotePageView>
           children: [
             Text(
               switch (trouble) {
-                PageTrouble.waiting => w.pagesSavedHere,
-                PageTrouble.full => w.pagesFull,
-                PageTrouble.crowded => w.pagesCrowded,
-                PageTrouble.refused => w.pagesNotSaved,
+                PageTrouble.waiting =>
+                  displayOf(context).roomy
+                      ? w.widePagesSavedHere
+                      : w.pagesSavedHere,
+                PageTrouble.full =>
+                  displayOf(context).roomy ? w.widePagesFull : w.pagesFull,
+                PageTrouble.crowded =>
+                  displayOf(context).roomy
+                      ? w.widePagesCrowded
+                      : w.pagesCrowded,
+                PageTrouble.refused =>
+                  displayOf(context).roomy
+                      ? w.widePagesNotSaved
+                      : w.pagesNotSaved,
                 PageTrouble.unkept => w.pagesNotKept,
               },
               style: type(

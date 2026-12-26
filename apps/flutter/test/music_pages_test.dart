@@ -121,13 +121,11 @@ void main() {
     });
   });
 
-  testWidgets('A tablet keeps what it shows today', (t) async {
+  testWidgets('A tablet asks for the music like a phone', (t) async {
     final music = RecordedMusic();
     await run(t, music: music, screen: tablet, (tour) async {
       await read(tour);
-      expect(find.byType(MusicButton), findsNothing);
-      expect(music.asked, isEmpty);
-      expect(outputs, isEmpty);
+      expect(music.asked, isNotEmpty);
     });
   });
 

@@ -58,9 +58,11 @@ ANDROID_ADB_SERVER_PORT=5941 ADB_VENDOR_KEYS=$PWD/keys device/sdk/platform-tools
   shell 'su 0 debuggerd -b $(pidof com.wordperch.app.preview)' >threads.txt
 ```
 
-It is the emulator's fault when `RenderThread`, which draws Android's own parts, stands in `qemu_pipe_read`, called from `vkQueueWaitIdle` and `vkQueueSubmit`, each time you look. Android is then waiting for an answer that the emulator doesn't give. The thread that draws the app, `1.raster`, is either idle or waits for a lock in `vulkan.ranchu.so`, the emulator's Vulkan driver. If `RenderThread` stands anywhere else, look for the cause in the app.
+It is the emulator's fault when `RenderThread`, which draws Android's own parts, stands in `qemu_pipe_read`, called from `vkQueueWaitIdle` and `vkQueueSubmit`, each time you look. Android is then waiting for an answer that the emulator doesn't give. The thread that draws the app, `1.raster`, is idle, waits for a lock in `vulkan.ranchu.so`, the emulator's Vulkan driver, or waits in that driver for the emulator too. If `RenderThread` stands anywhere else, look for the cause in the app.
 
 On 2026-12-24 two builds opened and closed the keyboard in Search 405 times each, on three machines. The older one, `80e4c31bc`, froze 9 times and the newer one, `bf84a849a`, 14 times. That difference can be chance. Of these freezes, 22 were recorded with their threads, and all 22 were this one. About 2.3 GB of the phone's memory was free each time.
+
+On 2026-12-26, 2 of 15 sign-ins froze the same way, during the fade to Home as the keyboard closed.
 
 No setting that was tried is better, so `look` keeps its own:
 

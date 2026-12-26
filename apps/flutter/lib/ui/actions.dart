@@ -149,6 +149,7 @@ Future<void> sheet(BuildContext context, String title, Widget child) {
   final tv = televisionOf(context);
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: Tones.of(context).raised,

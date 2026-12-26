@@ -36,11 +36,13 @@ import 'shelves.dart';
 import 'slots.dart';
 import 'tab_settings.dart';
 import 'typefaces.dart';
+import 'wide/settings.dart';
 
 class ReaderSettings extends StatefulWidget {
   const ReaderSettings(
     this.session, {
     this.initial,
+    this.start,
     required this.header,
     required this.notebook,
     required this.open,
@@ -48,6 +50,7 @@ class ReaderSettings extends StatefulWidget {
   });
   final LibrarySession session;
   final String? initial;
+  final SettingsStart? start;
   final Widget header;
   final BookAction open;
   final VoidCallback notebook;
@@ -57,15 +60,34 @@ class ReaderSettings extends StatefulWidget {
 
 class _ReaderSettingsState extends State<ReaderSettings> {
   LibrarySession get session => widget.session;
+  bool _framed = false;
   late final summary = SettingsSummary.load(
     session,
     StyleScope.of(context)?.settings,
   );
 
   @override
-  Widget build(BuildContext context) => displayOf(context).mobile
-      ? PhoneSettings(session, open: widget.open, initial: widget.initial)
-      : _wide(context);
+  Widget build(BuildContext context) {
+    final display = displayOf(context);
+    _framed =
+        _framed ||
+        display.roomy && ModalRoute.of(context) is! ModalBottomSheetRoute;
+    if (_framed) return _beside(context);
+    return display.mobile
+        ? PhoneSettings(session, open: widget.open, initial: widget.initial)
+        : _wide(context);
+  }
+
+  Widget _beside(BuildContext context) => WideSettings(
+    start: widget.start,
+    list: (chosen, choose) => PhoneSettings(
+      session,
+      open: widget.open,
+      beside: (chosen: chosen, choose: choose),
+    ),
+    page: (row) => row.page(session, widget.open),
+    place: (row) => row.location(context.words),
+  );
 
   Widget _wide(BuildContext context) {
     final w = context.words;

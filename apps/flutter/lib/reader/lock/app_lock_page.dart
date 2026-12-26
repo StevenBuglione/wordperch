@@ -108,7 +108,7 @@ class _AppLockPage extends State<AppLockPage> {
             keeper.on,
             change((on) => unawaited(on ? _turnOn() : _change(keeper.turnOff))),
           ),
-        ], footer: w.lockIntro),
+        ], footer: displayOf(context).roomy ? w.wideLockIntro : w.lockIntro),
         if (keeper.on) ...[
           PhoneGroup([
             if (keeper.kind != BiometricKind.none)
@@ -123,7 +123,9 @@ class _AppLockPage extends State<AppLockPage> {
                   ),
                 ),
                 subtitle: keeper.biometricsChanged
-                    ? w.lockBiometricsChanged
+                    ? (displayOf(context).roomy
+                          ? w.wideLockBiometricsChanged
+                          : w.lockBiometricsChanged)
                     : null,
               ),
             PhoneToggle(
@@ -132,21 +134,26 @@ class _AppLockPage extends State<AppLockPage> {
               change((on) => unawaited(_change(() => keeper.setAlways(on)))),
             ),
           ], footer: keeper.always ? w.lockAlwaysOn : w.lockAlwaysOff),
-          PhoneGroup([
-            SettingsItem(
-              w.lockChange,
-              onTap: busy
-                  ? null
-                  : () => unawaited(
-                      _change(
-                        () => openPreference<bool>(
-                          context,
-                          ChoosePasswordPage(keeper.changePassword),
+          PhoneGroup(
+            [
+              SettingsItem(
+                w.lockChange,
+                onTap: busy
+                    ? null
+                    : () => unawaited(
+                        _change(
+                          () => openPreference<bool>(
+                            context,
+                            ChoosePasswordPage(keeper.changePassword),
+                          ),
                         ),
                       ),
-                    ),
-            ),
-          ], footer: w.lockChangeNote),
+              ),
+            ],
+            footer: displayOf(context).roomy
+                ? w.wideLockChangeNote
+                : w.lockChangeNote,
+          ),
         ],
       ]);
     },

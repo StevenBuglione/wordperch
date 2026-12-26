@@ -15,6 +15,7 @@ import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 import 'settings/heading.dart';
 import 'settings/item.dart';
+import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
 
 String _problem(Object e) => switch (e) {
@@ -109,7 +110,9 @@ class _Typefaces extends State<Typefaces> {
         result,
         (data) => Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
+            constraints: BoxConstraints(
+              maxWidth: tv ? 960 : settingsColumn(context, 680),
+            ),
             child: displayOf(context).mobile
                 ? ListView(
                     padding:
@@ -329,7 +332,9 @@ class _FamilyState extends State<_Family> {
       name,
       (context) => Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
+          constraints: BoxConstraints(
+            maxWidth: tv ? 960 : settingsColumn(context, 680),
+          ),
           child: ListView(
             padding: flowInsets(context, const EdgeInsets.all(20)),
             children: [

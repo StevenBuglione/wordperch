@@ -14,6 +14,7 @@ import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'finished_parts.dart';
+import 'front/couch/finished.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_time.dart';
@@ -91,7 +92,23 @@ class _FinishedBook extends State<FinishedBook> {
       result,
       (raw) {
         final details = Details.fromJson(raw), book = details.book;
-        final d = displayOf(context), tv = d.couch;
+        final d = displayOf(context);
+        if (d.couch) {
+          return CouchFinished(
+            widget.session,
+            details,
+            today: widget.mark,
+            rating: rating,
+            busy: busy,
+            trouble: message,
+            rate: (choice) {
+              setState(() => busy = true);
+              unawaited(marks(choice: choice));
+            },
+            start: (next) =>
+                visit(ReaderLocation(['listen', next.id], next.title)),
+          );
+        }
         final series = booksIn(details.series, 'books');
         final next = series
             .skip(series.indexWhere((b) => b.id == widget.id) + 1)
@@ -104,7 +121,7 @@ class _FinishedBook extends State<FinishedBook> {
             ),
           );
         final stats = summary(details, StyleScope.pace(context));
-        final bodySize = tv ? 26.0 : onPhone(context, 17, 16);
+        final bodySize = onPhone(context, 17, 16);
         return BookLight(
           widget.session,
           book,
@@ -121,7 +138,7 @@ class _FinishedBook extends State<FinishedBook> {
                       padding:
                           EdgeInsets.symmetric(
                             horizontal: d.mobile ? 20 : 40,
-                            vertical: tv ? 64 : 52,
+                            vertical: 52,
                           ) +
                           (d.mobile
                               ? MediaQuery.paddingOf(
@@ -130,20 +147,14 @@ class _FinishedBook extends State<FinishedBook> {
                               : EdgeInsets.zero),
                       child: Center(
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: tv ? 1040 : 700,
-                          ),
+                          constraints: const BoxConstraints(maxWidth: 700),
                           child: Column(
                             children: [
                               if (!d.short) ...[
                                 BookCover(
                                   widget.session,
                                   book,
-                                  tv
-                                      ? 180
-                                      : d.mobile
-                                      ? 115
-                                      : 146,
+                                  d.mobile ? 115 : 146,
                                   cut: CoverCut.whole,
                                 ),
                                 gap(20),
@@ -152,20 +163,16 @@ class _FinishedBook extends State<FinishedBook> {
                                 header: true,
                                 child: text(
                                   context.words.settingsFinished,
-                                  tv ? 34 : 20,
+                                  20,
                                   bold: true,
                                 ),
                               ),
                               gap(8),
                               text(
                                 book.title,
-                                tv
-                                    ? 46
-                                    : d.mobile
-                                    ? 28
-                                    : 38,
-                                book: !d.mobile && !tv,
-                                weight: d.mobile || tv ? FontWeight.w700 : null,
+                                d.mobile ? 28 : 38,
+                                book: !d.mobile,
+                                weight: d.mobile ? FontWeight.w700 : null,
                                 tracking: d.mobile ? -.85 : 0,
                                 lines: 3,
                                 align: TextAlign.center,
@@ -187,18 +194,16 @@ class _FinishedBook extends State<FinishedBook> {
                                   color: muted,
                                 ),
                               ],
-                              if (kept.isNotEmpty && !d.short && !tv)
+                              if (kept.isNotEmpty && !d.short)
                                 _Kept(kept.first),
                               gap(22),
                               text(
-                                tv
-                                    ? context.words.couchHowWasIt
-                                    : context.words.libraryFinishedHowWasIt,
+                                context.words.libraryFinishedHowWasIt,
                                 bodySize,
                                 lines: 2,
                                 align: TextAlign.center,
                               ),
-                              gap(tv ? 24 : 8),
+                              gap(8),
                               RatingChoices(
                                 rating,
                                 (choice) {
@@ -214,9 +219,6 @@ class _FinishedBook extends State<FinishedBook> {
                                   child: Text(
                                     message!,
                                     textAlign: TextAlign.center,
-                                    style: tv
-                                        ? TextStyle(fontSize: bodySize)
-                                        : null,
                                   ),
                                 ),
                               if (next != null) ...[
@@ -230,36 +232,28 @@ class _FinishedBook extends State<FinishedBook> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    switch (details.series['name']) {
-                                      final String name =>
-                                        context.words.libraryFinishedNextIn(
-                                          name,
-                                        ),
-                                      _ =>
-                                        context
-                                            .words
-                                            .libraryFinishedNextInTheSeries,
-                                    },
-                                    style: tv
-                                        ? const TextStyle(fontSize: 24)
-                                        : null,
+                                  subtitle: Text(switch (details
+                                      .series['name']) {
+                                    final String name =>
+                                      context.words.libraryFinishedNextIn(name),
+                                    _ =>
+                                      context
+                                          .words
+                                          .libraryFinishedNextInTheSeries,
+                                  }),
+                                  onTap: () => visit(
+                                    ReaderLocation([
+                                      'book',
+                                      next.id,
+                                    ], next.title),
                                   ),
-                                  onTap: tv
-                                      ? null
-                                      : () => visit(
-                                          ReaderLocation([
-                                            'book',
-                                            next.id,
-                                          ], next.title),
-                                        ),
                                 ),
                               ],
-                              gap(tv ? 40 : 18),
+                              gap(18),
                               Wrap(
                                 alignment: WrapAlignment.center,
-                                spacing: tv ? 24 : 12,
-                                runSpacing: tv ? 24 : 10,
+                                spacing: 12,
+                                runSpacing: 10,
                                 children: [
                                   if (next == null)
                                     FinishedStep(
@@ -309,16 +303,15 @@ class _FinishedBook extends State<FinishedBook> {
                     ),
                   ),
                 ),
-                if (!tv)
-                  Positioned(
-                    left: 14,
-                    top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
-                    child: circle(
-                      context.words.commonClose,
-                      Icons.close,
-                      () => Navigator.maybePop(context),
-                    ),
+                Positioned(
+                  left: 14,
+                  top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
+                  child: circle(
+                    context.words.commonClose,
+                    Icons.close,
+                    () => Navigator.maybePop(context),
                   ),
+                ),
               ],
             ),
           ),
@@ -352,15 +345,14 @@ class _Kept extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = notePiece((note['body'] as String?) ?? ''),
         quote = (note['quote'] as String?) ?? '';
-    final tv = displayOf(context).couch;
     return Container(
       margin: const EdgeInsets.only(top: 18),
       width: double.infinity,
-      padding: EdgeInsets.all(tv ? 26 : 18),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Tones.of(context).control,
         borderRadius: BorderRadius.circular(
-          tv ? 22 : onPhone(context, UiCorner.card, 16),
+          onPhone(context, UiCorner.card, 16),
         ),
       ),
       child: Column(
@@ -370,14 +362,14 @@ class _Kept extends StatelessWidget {
             body.isEmpty
                 ? context.words.libraryFinishedLastPassage
                 : context.words.libraryFinishedLastNote,
-            tv ? 21 : 14,
+            14,
             color: muted,
             phone: PhoneText.second,
           ),
           gap(8),
           text(
             quote.isEmpty ? body : quote,
-            tv ? 28 : 19,
+            19,
             book: true,
             lines: 5,
             height: 1.36,
@@ -385,7 +377,7 @@ class _Kept extends StatelessWidget {
           ),
           if (quote.isNotEmpty && body.isNotEmpty) ...[
             gap(6),
-            text(body, tv ? 21 : 15, lines: 3),
+            text(body, 15, lines: 3),
           ],
         ],
       ),

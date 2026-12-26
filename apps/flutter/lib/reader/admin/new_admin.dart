@@ -126,7 +126,9 @@ class _NewAdminState extends State<NewAdmin> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: text(
                 possible
-                    ? w.newAdminNote(biometricName(w, widget.kind))
+                    ? displayOf(context).roomy
+                          ? w.wideNewAdminNote(biometricName(w, widget.kind))
+                          : w.newAdminNote(biometricName(w, widget.kind))
                     : w.newAdminOpenNote,
                 PhoneType.row,
                 height: 1.35,

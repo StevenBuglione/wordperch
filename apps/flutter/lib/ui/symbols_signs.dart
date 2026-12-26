@@ -142,6 +142,21 @@ final _star = <Corner>[
     ),
 ];
 
+void drawHeart(SymbolPen pen) => pen.trace(
+  'M12 20.2C7.2 16.7 3 13.2 3 8.9C3 6.1 5.1 4 7.7 4C9.5 4 11.1 5 12 6.6'
+  'C12.9 5 14.5 4 16.3 4C18.9 4 21 6.1 21 8.9C21 13.2 16.8 16.7 12 20.2Z',
+);
+
+void drawLike(SymbolPen pen) => pen
+  ..box(3, 10.6, 7.2, 20.4, 1.4)
+  ..trace(
+    'M7.2 11.6L11.1 4.3C11.4 3.7 12 3.4 12.6 3.5C13.8 3.7 14.6 4.8 14.4 6'
+    'L13.8 9.4H18.7C20.1 9.4 21.1 10.7 20.8 12.1L19.4 18.6'
+    'C19.2 19.7 18.3 20.4 17.2 20.4H9.4C8.3 20.4 7.2 19.6 7.2 18.6',
+  );
+
+void drawDislike(SymbolPen pen) => pen.turned(180, 12, 12, () => drawLike(pen));
+
 void drawStar(SymbolPen pen) => pen.shape(_star);
 void drawStarFilled(SymbolPen pen) => pen.shape(_star, ink: SymbolInk.solid);
 

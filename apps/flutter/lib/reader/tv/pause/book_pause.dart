@@ -115,7 +115,7 @@ class _BookPauseState extends State<BookPause> implements PauseTrack {
   }
 
   void _look() {
-    unawaited(_people.look(r.href, r.offset));
+    unawaited(_people.look(r.href, r.offset, again: true));
     unawaited(source.reach(again: true));
     if (_reading.isEmpty) unawaited(_others());
   }

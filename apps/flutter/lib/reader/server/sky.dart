@@ -119,10 +119,23 @@ class HomeSky {
     );
   }
 
-  void paintLights(Stage stage, double t, double shown) {
+  Iterable<(int, (Offset, double, double))> _across(double beyond) sync* {
+    yield* _stars.indexed;
+    if (beyond <= 0) return;
+    for (final (i, (at, size, light)) in _stars.indexed) {
+      for (final aside in const [-frameWidth, frameWidth]) {
+        final far = at.translate(aside, 0);
+        if (far.dx > -beyond && far.dx < frameWidth + beyond) {
+          yield (i, (far, size, light));
+        }
+      }
+    }
+  }
+
+  void paintLights(Stage stage, double t, double shown, {double beyond = 0}) {
     final hidden = moon;
     if (stars > 0) {
-      for (final (i, (at, size, light)) in _stars.indexed) {
+      for (final (i, (at, size, light)) in _across(beyond)) {
         if (hidden != null && (at - hidden).distance < moonSize + 2) continue;
         final low = 1 - smooth(seg(at.dy, horizon * .5, horizon * 1.03));
         final twinkle = 1 - .3 * math.max(0, math.sin(t * 1.7 + i * 2.4));

@@ -92,6 +92,13 @@ import 'tv/dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'wide/ask_field.dart';
+import 'wide/column.dart';
+import 'wide/composer_turn.dart';
+import 'wide/frame.dart';
+import 'wide/room.dart';
+import 'wide/settings.dart';
+import 'wide/steps.dart';
 import 'workspace_control.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -153,9 +160,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session,
     open,
     read,
+    hear,
     selectLink,
     askLink,
     settings,
+    framedSettings,
     collectionBar,
   );
   final search = SearchRoute();
@@ -564,6 +573,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   @override
   void initState() {
     super.initState();
+    if (!session.api.isDisplay) recallMenu();
     session.readingSpot.addListener(changedSpot);
     session.elsewhere.watch();
     session.api.onChanged = session.elsewhere.made;
@@ -745,6 +755,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: widget.reader.canAsk,
+      account: profile,
     );
   }
 
@@ -846,11 +857,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool get expandedEditor =>
       selected == Destination.notebook && inspectingNote && !highlights;
 
+  bool get _asksHere =>
+      selected == Destination.ask &&
+      session.reader.canAsk &&
+      newChatOn(context);
+
   Widget collectionBar(BuildContext context) {
     final localDock = GlobalKey();
     return ListenableBuilder(
       listenable: shelfChanges,
       builder: (context, _) => NestedPhoneBar(
+        session,
         nestedNavigation(context),
         shelfPlayer(context, key: localDock),
       ),
@@ -1148,8 +1165,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.elsewhere.turned();
   }
 
-  Widget settings({String? initial}) => ReaderSettings(
+  Widget settings({String? initial, SettingsStart? start}) => ReaderSettings(
     initial: initial,
+    start: start,
     session,
     open: open,
     notebook: () {
@@ -1170,7 +1188,23 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> couchSettings() =>
       showPage<void>(context, CouchSettings(session, leave: widget.exit));
 
+  Widget framedSettings([SettingsStart? start]) => CollectionDock.browse(
+    context,
+    settings(start: start),
+    bar: collectionBar,
+    seat: WideSettings.seat,
+  );
+
   Future<void> profile() async {
+    if (displayOf(context).roomy && !session.api.isDisplay) {
+      if (routes?.inSettings ?? false) return;
+      return showPage<void>(
+        context,
+        framedSettings(),
+        location: PageSteps.base,
+        allowSnapshotting: false,
+      );
+    }
     if (displayOf(context).mobile && !session.api.isDisplay) {
       return openSettingsMenu(
         context,
@@ -1338,7 +1372,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         history: showingHistory,
         toggleHistory: showHistory,
         safeBottom: widget.safeBottom,
-        raised: shelfPlayer(context) != null,
+        raised: shelfPlayer(context) != null && !displayOf(context).roomy,
         talk: (back) => ChatPage(
           hub.desk,
           active: selected == Destination.ask,
@@ -1503,6 +1537,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             sidebar: pinned,
             searching: selected == Destination.library && search.searching,
             search: findBooks,
+            account: profile,
           );
     final account = AccountBadge(
       widget.reader.name,
@@ -1565,6 +1600,54 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           settings: () => unawaited(couchSettings()),
           activity: activity,
           player: player is CallStrip ? player : null,
+        ),
+      );
+    }
+    if (d.roomy) {
+      return PopScope(
+        canPop: selected == Destination.home,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) back();
+        },
+        child: ComposerTurn(
+          chats ? hub.desk.writing : null,
+          (writing) => WideFrame(
+            nav: nav as PrimaryBar,
+            session: session,
+            account: account,
+            escape: stepBack,
+            light: WorkspaceLight(session, selected, homeScroll),
+            composer: writing && selected == Destination.ask
+                ? ListenableBuilder(
+                    listenable: Listenable.merge([rooms, hub.desk, calling]),
+                    builder: (context, _) => ChatDock(
+                      hub.desk,
+                      active: true,
+                      safeBottom: 0,
+                      talk: hub.talk,
+                      live: hub.live,
+                    ),
+                  )
+                : null,
+            heldWidth: _asksHere ? WideColumn.words : null,
+            held: _asksHere
+                ? AskField(hub.desk)
+                : player == null
+                ? null
+                : StepAside(
+                    PlayerAside(
+                      session,
+                      player,
+                      home: selected == Destination.home,
+                    ),
+                    0,
+                  ),
+            child: CollectionChrome(
+              collectionBar,
+              removedBook: removedBook,
+              child: body,
+            ),
+          ),
         ),
       );
     }
@@ -1648,30 +1731,40 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void back() {
+    if (!stepBack()) tab(Destination.home);
+  }
+
+  bool stepBack() {
     if (selected == Destination.ask && newChatOn(context)) {
-      if (!showingHistory && rooms.fromList) return showHistory(true);
-      if (showingHistory && rooms.room != null) return rooms.leave();
-      return tab(Destination.home);
+      if (!showingHistory && rooms.fromList) {
+        showHistory(true);
+        return true;
+      }
+      if (showingHistory && rooms.room != null) {
+        rooms.leave();
+        return true;
+      }
+      return false;
     }
     if (selected == Destination.ask && showingHistory) {
       showHistory(false);
-      return;
+      return true;
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
-      return;
+      return true;
     }
     if (selected == Destination.notebook && highlights) {
       if (highlightView.currentState?.clear() != true) {
         setHighlights(false);
       }
-      return;
+      return true;
     }
     if (selected == Destination.notebook &&
         (notebookKey.currentState?.back() == true ||
             notebookStage.currentState?.back() == true)) {
-      return;
+      return true;
     }
-    tab(Destination.home);
+    return false;
   }
 }

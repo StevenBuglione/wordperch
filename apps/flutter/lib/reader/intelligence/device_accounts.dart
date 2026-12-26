@@ -6,6 +6,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import 'device_capabilities.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
@@ -52,7 +53,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
         (context) => Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
+            constraints: BoxConstraints(maxWidth: settingsColumn(context, 720)),
             child: ListView(
               padding: flowInsets(context, const EdgeInsets.all(18)),
               children: [
