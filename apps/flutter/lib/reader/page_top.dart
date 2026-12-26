@@ -4,6 +4,7 @@ import '../ui/clear_top.dart';
 import '../ui/glass_surface.dart';
 import '../ui/riding_title.dart';
 import 'phone_chrome.dart';
+import 'settings/pane.dart';
 
 class ReachTop extends StatefulWidget {
   const ReachTop(
@@ -17,6 +18,10 @@ class ReachTop extends StatefulWidget {
   final Widget? heading, held;
   final bool fades;
 
+  static double roomOf(BuildContext context) => SettingsPane.of(context) == null
+      ? PhoneChrome.statusOf(context)
+      : MediaQuery.paddingOf(context).top;
+
   @override
   State<ReachTop> createState() => _ReachTopState();
 }
@@ -29,13 +34,17 @@ class _ReachTopState extends State<ReachTop> {
 
   @override
   Widget build(BuildContext context) {
-    final status = PhoneChrome.statusOf(context);
+    final pane = SettingsPane.of(context);
+    final status = ReachTop.roomOf(context);
     final page = switch (widget.heading) {
       final title? => _Headed(status, title, widget.held, _content),
-      _ when widget.fades => ClearTop(clock: status, child: _content(status)),
+      _ when widget.fades => ClearTop(
+        clock: pane?.clock ?? status,
+        child: _content(status),
+      ),
       _ => _content(status),
     };
-    if (status == 0) return page;
+    if (status == 0 || pane != null) return page;
     return LayoutBuilder(
       builder: (context, box) => OverflowBox(
         alignment: Alignment.bottomCenter,

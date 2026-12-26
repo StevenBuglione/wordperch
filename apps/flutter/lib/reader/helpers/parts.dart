@@ -66,6 +66,8 @@ Future<void> openHelperBook(
   }
 }
 
+const helperColumn = 792.0;
+
 class HelperTop extends StatelessWidget {
   const HelperTop(this.row, {super.key});
   final Widget row;

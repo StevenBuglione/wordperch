@@ -158,8 +158,9 @@ class _HelperPageState extends State<HelperPage> {
 
   @override
   Widget build(BuildContext context) => PushedPage(
+    most: helperColumn,
     ReachTop(
-      heading: HelperTop(GroupTop(_helper?.name_ ?? '')),
+      heading: HelperTop(GroupTop(_helper?.name_ ?? '', edge: 16)),
       (context, status) => switch (_helper) {
         final helper? => _shown(context, helper, status),
         null => Padding(
