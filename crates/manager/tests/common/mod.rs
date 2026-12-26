@@ -149,7 +149,8 @@ static OLDER: LazyLock<Vec<u8>> = LazyLock::new(|| {
 });
 
 fn open_data(build: &Build, state: &Path, assets: &Path) -> Result<(), String> {
-    if !state.join(DATABASE_FILE).exists() {
+    let has_what_older_holds = build.newest >= migrations().len() - 1;
+    if has_what_older_holds && !state.join(DATABASE_FILE).exists() {
         fs::write(state.join(DATABASE_FILE), &*OLDER).unwrap();
     }
     Migrator::new(state, assets)
@@ -387,10 +388,13 @@ impl Host for Computer {
             .map(drop)
             .map_err(|error| said(&error)),
             ["backup", "go-back", from, target, file] => {
-                let blocked = state.join("no such folder/writes.json");
-                let cannot = build.fault == Fault::CannotAddWrites;
-                let file = if cannot { &blocked } else { Path::new(file) };
-                return go_back((&state, &assets), Path::new(from), Path::new(target), file);
+                return go_back(
+                    build.fault,
+                    (&state, &assets),
+                    Path::new(from),
+                    Path::new(target),
+                    Path::new(file),
+                );
             }
             ["backup", "hand-back", from, target] => {
                 return wordperch_store::replace::prepare_return(
@@ -543,7 +547,19 @@ pub(crate) fn crashing<T>(action: impl FnOnce() -> T) -> Option<T> {
     }
 }
 
-fn go_back((state, assets): (&Path, &Path), from: &Path, target: &Path, file: &Path) -> Result<String, String> {
+fn go_back(
+    fault: Fault,
+    (state, assets): (&Path, &Path),
+    from: &Path,
+    target: &Path,
+    file: &Path,
+) -> Result<String, String> {
+    let blocked = state.join("no such folder/writes.json");
+    let file = if fault == Fault::CannotAddWrites {
+        &blocked
+    } else {
+        file
+    };
     let back = wordperch_store::replace::prepare_going_back(state, assets, from, target, file, &|| "now".into())
         .map_err(|error| error.to_string())?;
     let mut said = serde_json::json!({ "tvsSignedOut": back.tvs_signed_out });

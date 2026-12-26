@@ -407,6 +407,38 @@ fn a_choice_about_a_tv_that_the_older_version_lacks_is_named() {
     );
 }
 
+const EDITED_BOOK: &str = "
+    CREATE TABLE wider(copy_id TEXT NOT NULL, field TEXT NOT NULL CHECK (field IN
+        ('title','authors','series','number','description','date','language')), value TEXT NOT NULL,
+        edited_by TEXT, edited_at INTEGER NOT NULL, PRIMARY KEY (copy_id, field)) STRICT;
+    INSERT INTO wider SELECT * FROM own_detail;
+    DROP TABLE own_detail;
+    ALTER TABLE wider RENAME TO own_detail;
+    INSERT OR REPLACE INTO own_detail VALUES('diary','title','\"A Quiet Diary\"','alice',1800000000),
+        ('diary','series','\"Harbour Diaries\"','alice',1800000000),('diary','number','2','alice',1800000000)";
+
+#[test]
+fn details_of_a_book_that_the_older_version_can_hold_come_along_and_the_others_are_named() {
+    for schema in [146, 144] {
+        let trip = Trip::new(schema, Written::Everything).upgraded();
+        open(&trip.at("live")).execute_batch(EDITED_BOOK).unwrap();
+        let brought = trip.back().writes.unwrap();
+        assert_eq!(
+            brought.left_out,
+            ["own book details: this version can't store what was chosen (2)"],
+            "{schema}"
+        );
+        let edits = "SELECT field,value FROM own_detail WHERE copy_id='diary' AND edited_at=1800000000";
+        assert_eq!(
+            asked(&open(&trip.at("ready")), edits),
+            "title|\"A Quiet Diary\"",
+            "{schema}"
+        );
+        let file = fs::read_to_string(trip.at("writes.json")).unwrap();
+        assert!(file.contains("Harbour Diaries"), "{schema}");
+    }
+}
+
 const TVS: &str = "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,own_ai)
     VALUES('tv-no','alice','Den','verifier-1',9999999999,0),('tv-plans','alice','Hall','verifier-2',9999999999,2),
           ('tv-all','alice','Loft','verifier-3',9999999999,1)";

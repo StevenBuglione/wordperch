@@ -10,7 +10,7 @@ use std::path::Path;
 use common::{Build, Fault, Home, build, unsigned};
 use rusqlite::Connection;
 use wordperch_manager_api::{Code, Manager as _, Outcome};
-use wordperch_store::{Store, writes};
+use wordperch_store::{Migration, Store, migrations, writes};
 
 fn updated(to: &Build) -> Home {
     let home = Home::new();
@@ -144,7 +144,14 @@ fn a_dry_run_says_whether_writes_would_be_set_aside() {
 
 #[test]
 fn going_back_signs_out_the_tvs_that_may_not_use_all_ai() {
-    let home = updated(&build(2).upgrading());
+    let knows = |migration: &Migration| migration.version.as_str() == "146";
+    let home = Home::new();
+    home.install(&Build {
+        newest: migrations().iter().position(knows).unwrap(),
+        ..build(1)
+    });
+    let to = build(2).upgrading();
+    home.manager().update(&unsigned(&home.bundle(&to)), &()).unwrap();
     let database = home.root().join("data/state/wordperch.sqlite3");
     let tvs = || -> Vec<String> {
         let db = Connection::open(&database).unwrap();

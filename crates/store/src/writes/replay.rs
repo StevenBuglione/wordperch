@@ -149,7 +149,11 @@ impl<'a> Replaying<'a> {
             }
             Err(WritesError::Sqlite(refused)) => {
                 self.db.execute_batch("ROLLBACK TO replay; RELEASE replay")?;
-                Ok(Err(format!("refused by the database ({})", reason(&refused))))
+                Ok(Err(if self.wins == Wins::Incoming && cannot_hold(&refused) {
+                    "this version can't store what was chosen".to_owned()
+                } else {
+                    format!("refused by the database ({})", reason(&refused))
+                }))
             }
             Err(other) => Err(other),
         }
@@ -373,6 +377,12 @@ fn update(db: &Connection, table: &str, key: &[&str], values: &Row) -> Result<()
     let arguments = bound(updates.iter().map(|(_, value)| *value).chain(key_of(key, values)?))?;
     db.prepare(&sql)?.execute(params_from_iter(arguments))?;
     Ok(())
+}
+
+fn cannot_hold(error: &rusqlite::Error) -> bool {
+    error
+        .sqlite_error()
+        .is_some_and(|error| error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_CHECK)
 }
 
 fn reason(error: &rusqlite::Error) -> String {
