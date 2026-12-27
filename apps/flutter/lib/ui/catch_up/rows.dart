@@ -193,6 +193,56 @@ class LeafNote extends StatelessWidget {
   );
 }
 
+class LeafPerson extends StatelessWidget {
+  const LeafPerson(
+    this.met, {
+    required this.words,
+    required this.go,
+    super.key,
+  });
+  final CatchUpItem met;
+  final CatchUpWords words;
+  final ValueChanged<BookLine> go;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = LeafLook.of(context);
+    return _Opens(
+      met.from,
+      said: '${met.name}. ${met.words}',
+      words: words,
+      go: go,
+      named: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 1,
+        children: [
+          Text(
+            met.name,
+            style: type(
+              17,
+              weight: FontWeight.w600,
+              color: look.ink,
+              tracking: -.3,
+              height: 1.3,
+            ),
+          ),
+          Text(
+            met.words,
+            style: type(
+              17,
+              book: true,
+              optical: true,
+              color: look.quiet,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Opens extends StatelessWidget {
   const _Opens(
     this.line, {

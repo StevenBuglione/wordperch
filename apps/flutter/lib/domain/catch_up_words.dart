@@ -11,4 +11,8 @@ abstract interface class CatchUpWords {
   String get talk;
   String get test;
   String get leaf;
+  String get people;
+  String get ask;
+  String get asking;
+  String get failed;
 }

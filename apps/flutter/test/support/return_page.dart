@@ -84,17 +84,35 @@ Future<void> returning(
   Future<void> Function(PhoneTour tour, ReadingSession r) body, {
   String appearance = 'DARK',
   double textScale = 1,
+  Size screen = const Size(402, 874),
   Map<String, String> settings = const {},
   TestRounds? rounds,
   QuietQuestions? quiet,
   Map<String, Object> replies = const {},
 }) => PhoneTour.run(
   tester,
-  screen: const Size(402, 874),
+  screen: screen,
   appearance: appearance,
   textScale: textScale,
   settings: settings,
-  replies: replies,
+  replies: {
+    'me/intelligence': {
+      'settings': {'default': 'auto'},
+      'revision': 1,
+      'models': [
+        {
+          'id': 'account:sample',
+          'label': 'Claude Opus',
+          'service': 'Claude',
+          'destination': 'anthropic',
+          'billing': 'claude-plan',
+          'status': 'ready',
+          'tasks': ['recap'],
+        },
+      ],
+    },
+    ...replies,
+  },
   novel: SampleNovel(
     place: {
       ...SampleNovel.near(7, _stop),
