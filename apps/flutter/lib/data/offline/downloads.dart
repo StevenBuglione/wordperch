@@ -48,7 +48,7 @@ class Downloads {
   SoundKeeper? keeper;
   AudiobookShelf get recordings => keeper?.shelf ?? AudiobookShelf(api, reader);
   late final _pictures = PictureKeeper(books, api);
-  late final _left = LeftPlaces(books.store, books.owner, api, reader);
+  late final left = LeftPlaces(books.store, books.owner, api, reader);
   final SavedBooks books;
   final Api api;
   final String reader;
@@ -451,7 +451,7 @@ class Downloads {
   Future<void> _drop(SavedEntry entry) async {
     if (entry.waiting && !entry.unnamed) {
       final copy = await cached(entry.id, edition: entry.edition);
-      if (copy != null && copy.waiting) await _left.keep(copy);
+      if (copy != null && copy.waiting) await left.keep(copy);
     }
     await books.drop(entry.id);
   }
@@ -493,11 +493,25 @@ class Downloads {
     return sent + await sendHeard();
   }
 
+  Future<bool> waits(String book) async =>
+      await left.holds(book) || (await books.open(book))?.waiting == true;
+
+  Future<void> sendLeft(String book) async {
+    try {
+      if (api.isDisplay || !await left.holds(book)) return;
+      await books.store
+          .sendInTurn('places', () async {
+            await left.send(refused: _refused, mine: _signedIn, only: book);
+          })
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (_) {}
+  }
+
   Future<int> _sendPlaces() async {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
     try {
-      sent += await _left.send(refused: _refused, mine: _signedIn);
+      sent += await left.send(refused: _refused, mine: _signedIn);
     } on Object catch (_) {}
     var waiting = const <SavedEntry>[];
     try {

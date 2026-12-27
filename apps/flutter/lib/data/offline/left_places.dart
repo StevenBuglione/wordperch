@@ -33,31 +33,66 @@ class LeftPlaces {
 
   static void _put(List<Json> places, SavedCopy copy) {
     final place = copy.place!, order = copy.order;
-    places
-      ..removeWhere((left) => left['bookId'] == copy.id)
-      ..add({
-        'bookId': copy.id,
-        'editionId': copy.edition,
-        'operation': operationId(),
-        'href': place.href,
-        'offset': place.offset,
-        'revision': place.revision,
-        'order': order,
-        if (copy.layout != null && place.href == order.lastOrNull)
-          'finished': true,
-      });
+    _write(
+      places,
+      copy.id,
+      copy.edition,
+      place,
+      order: order,
+      finished: copy.layout != null && place.href == order.lastOrNull,
+    );
   }
+
+  static void _write(
+    List<Json> places,
+    String book,
+    String edition,
+    Checkpoint place, {
+    required List<String> order,
+    required bool finished,
+  }) => places
+    ..removeWhere((left) => left['bookId'] == book)
+    ..add({
+      'bookId': book,
+      'editionId': edition,
+      'operation': operationId(),
+      'href': place.href,
+      'offset': place.offset,
+      'revision': place.revision,
+      'order': order,
+      if (finished) 'finished': true,
+    });
 
   Future<void> keep(SavedCopy copy) =>
       _places.update((places) => _put(places, copy));
 
+  Future<void> leave(
+    String book,
+    String edition,
+    Checkpoint place, {
+    required List<String> order,
+    required bool finished,
+  }) => _places.update(
+    (places) =>
+        _write(places, book, edition, place, order: order, finished: finished),
+  );
+
+  Future<bool> holds(String book) =>
+      _places.update((places) => places.any((left) => left['bookId'] == book));
+
+  Future<void> arrived(String book) => _places.update(
+    (places) => places.removeWhere((left) => left['bookId'] == book),
+  );
+
   Future<int> send({
     required Future<bool> Function(String book) refused,
     required Future<bool> Function() mine,
+    String? only,
   }) async {
     await _places.refresh();
     var sent = 0;
     for (final place in _places.items) {
+      if (only != null && place['bookId'] != only) continue;
       if (await refused(place['bookId'] as String)) continue;
       if (!await mine()) return sent;
       try {
