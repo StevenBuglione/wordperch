@@ -52,6 +52,7 @@ class Films extends ChangeNotifier {
   static const _fresh = Duration(minutes: 2);
   static const _pauses = [3, 5, 8, 15, 30];
   static final _open = Expando<Films>();
+  static const _patience = Duration(seconds: 1);
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
@@ -67,6 +68,7 @@ class Films extends ChangeNotifier {
   bool get films => _films;
   bool get series => _series;
   bool get any => _films || _series;
+  bool get known => _asked != null;
   List<VideoCard> get newest => _newest;
   List<VideoCard> get going => _going;
 
@@ -124,19 +126,27 @@ class Films extends ChangeNotifier {
     });
   }
 
+  Future<T> together<T>(Future<T> page, {bool again = false}) async {
+    final asked = look(again: again).then((_) {}, onError: (_) {});
+    final found = await page;
+    await asked.timeout(_patience, onTimeout: () {});
+    return found;
+  }
+
   Future<void> _look() async {
     try {
-      final shelf = await this.shelf(order: FilmOrder.added, limit: 20);
-      final there = shelf.films || shelf.series;
-      final going = there ? (await _continue()).works : const <VideoCard>[];
+      final (shelf, going) = await (
+        this.shelf(order: FilmOrder.added, limit: 20),
+        _continue(),
+      ).wait;
       if (_closed) return;
       _asked = Stopwatch()..start();
       _films = shelf.films;
       _series = shelf.series;
       _newest = shelf.works;
-      _going = going;
+      _going = _films || _series ? going.works : const [];
       notifyListeners();
-    } on ApiFailure catch (_) {}
+    } on ParallelWaitError<Object?, Object?> catch (_) {}
   }
 
   Future<void> watched(String work, {required bool watched}) async {

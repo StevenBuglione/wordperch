@@ -32,6 +32,11 @@ pub(crate) const PLUGIN_FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM reader_ai_agreement ORDER BY principal_id, provider"),
     },
     Fact {
+        name: "AI access a reader still has to end",
+        since: super::AI_ACCESS_LEFT_OPEN,
+        sql: Sql::Same("SELECT * FROM reader_ai_unresolved ORDER BY principal_id, provider"),
+    },
+    Fact {
         name: "the owner's music folders",
         since: 110,
         sql: Sql::Same("SELECT * FROM music_folder ORDER BY id"),

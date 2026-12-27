@@ -1,4 +1,5 @@
 import '../../data/api/models.g.dart';
+import '../../data/plays_here.dart';
 import '../../domain/recording.dart';
 import '../i18n/language.dart';
 import 'heard_book.dart';
@@ -34,10 +35,19 @@ mixin RecordedFacts on HeardBook {
   HeardRefusal? get refusal => switch (audiobook.state) {
     AudiobookState.protected => HeardRefusal.protected,
     AudiobookState.unreadable => HeardRefusal.unreadable,
-    _ => book.parts.isEmpty ? HeardRefusal.unreadable : null,
+    _ when book.parts.isEmpty => HeardRefusal.unreadable,
+    _ when !book.parts.any(partPlaysHere) => HeardRefusal.format,
+    _ => null,
   };
   @override
+  String? get format => formatOf(book.parts.first.mediaType);
+  @override
   int get leftOut => book.leftOut;
+  @override
+  int get unheard => chaptersUnheard(book);
+  @override
+  bool playsChapter(int index) =>
+      partPlaysHere(book.parts[recording.chapters[index].part]);
 
   static Duration? _time(int? length) =>
       length == null ? null : Duration(milliseconds: length);

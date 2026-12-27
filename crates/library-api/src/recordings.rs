@@ -12,6 +12,8 @@ pub struct Recording {
     pub alone: bool,
     pub playable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub narrator: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub length_ms: Option<i64>,

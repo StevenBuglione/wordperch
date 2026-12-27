@@ -198,6 +198,7 @@ pub(super) async fn booth() -> Booth {
         aead: Arc::new(|| None),
         hosting,
         openrouter_api: String::new(),
+        codex_revoke: String::new(),
         relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
         keys: wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
         settings: wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
@@ -561,8 +562,5 @@ async fn a_chat_waits_its_turn_and_signing_out_ends_the_conversation() {
     live.close().await;
     leaving.await.unwrap().unwrap();
     assert_eq!(booth.refused(ANN).await, Some("signed_out"));
-    assert_eq!(
-        booth.agy.provider.disconnect(ANN).await.unwrap(),
-        Disconnection::Removed
-    );
+    assert_eq!(booth.agy.provider.disconnect(ANN).await.unwrap(), Disconnection::Absent);
 }

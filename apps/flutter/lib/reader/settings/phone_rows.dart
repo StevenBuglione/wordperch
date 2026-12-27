@@ -6,6 +6,7 @@ import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/row_ring.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../perch/look.dart';
@@ -260,6 +261,7 @@ class PhoneRow extends StatelessWidget {
             ],
           )
         : shown;
+    final beneath = endsBelow(context, trailing);
     final joined = menu && (value?.isNotEmpty ?? false);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,6 +294,7 @@ class PhoneRow extends StatelessWidget {
           ),
         if (below case final under?)
           Padding(padding: const EdgeInsets.only(top: 6), child: under),
+        if (beneath && !joined) EndBelow(trailing!),
       ],
     );
     return Semantics(
@@ -334,7 +337,7 @@ class PhoneRow extends StatelessWidget {
                 children: [
                   if (leading != null) ...[leading!, const SizedBox(width: 14)],
                   Expanded(child: content),
-                  if (trailing != null && !joined) ...[
+                  if (trailing != null && !joined && !beneath) ...[
                     const SizedBox(width: 10),
                     trailing!,
                   ],
@@ -431,6 +434,13 @@ class CountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (count == 0) return const SizedBox.shrink();
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Builder(builder: _badge),
+    );
+  }
+
+  Widget _badge(BuildContext context) {
     final tall = MediaQuery.textScalerOf(context).scale(24);
     return Container(
       constraints: BoxConstraints(minWidth: tall, minHeight: tall),

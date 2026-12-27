@@ -4,9 +4,9 @@
 
 Each system is its distribution's own cloud image, checked against the digest below, in a virtual machine that has no
 way to the internet. The person in it has no administrator rights. --bundle is a bundle from tools/release/bundle.
---newer is one with a higher build number and at least one more database migration; for a test, build it from a scratch
-copy of the source with an extra file in crates/store/migrations that makes a table named machine_test_marker. Its
-build number is at least two higher. The broken versions are made from it here.
+--newer is one with a higher build number and at least one more database migration, such as the next release; without one,
+build it from a scratch copy of the source with an extra file in crates/store/migrations. Its build number is at least
+two higher. The broken versions are made from it here.
 
 It needs /dev/kvm, a QEMU in /nix/store (from `nix shell nixpkgs#qemu`, or --qemu), ssh and zstd, and removes the machines
 it makes. Where only administrators may use /dev/kvm, QEMU runs in Docker. The images and the bundles made from the two
@@ -43,6 +43,7 @@ from uuid import uuid4
 
 import server_doctor
 import server_journey
+import server_mixed
 import server_nights
 import server_requests
 import server_secure
@@ -329,6 +330,9 @@ def bundles(args, work):
             for name, more, change in steps}}, {}
     newer = json.loads(subprocess.run(["tar", "-xOf", args.newer, "manifest.json"], check=True, capture_output=True).stdout)
     first, last = build["build"], newer["build"]
+    assert last > first, "--newer isn't newer enough"
+    if args.mixed_only:
+        return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
     made = {
         "one": (args.bundle, first),
@@ -430,8 +434,8 @@ def broken_versions(machine, wp, build):
 def goes_back(machine, wp, files):
     wp.read_on(900)
     kept = wp.ask("rollback")["kept"]
-    assert kept["writes"] == 1, kept
-    wp.healthy(files["two"][1], 40)
+    assert kept["brought"] >= 1 and not kept["leftOut"] and not kept["addBack"], kept
+    wp.healthy(files["two"][1], 900)
     machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(kept['file'])}")
     assert wp.place() == 900
     wp.read_on(40)
@@ -493,6 +497,10 @@ def check(system, args, files, bad):
             if args.journey_only:
                 with told(system, "went from setup to uninstall with one person's reading"):
                     server_journey.check(machine, wp, files, ORCHARD)
+                return
+            if args.mixed_only:
+                with told(system, "worked with an older and a newer app, and with a full disk or no network"):
+                    server_mixed.check(machine, wp, files, ORCHARD, Path(folder))
                 return
             if args.nights_only:
                 with told(system, "updated at night, waited for a reader and refused who may not ask"):
@@ -578,6 +586,7 @@ def main():
     parser.add_argument("--requests-only", action="store_true", help="check only the updates asked for in the app")
     parser.add_argument("--nights-only", action="store_true", help="check only updates at night and who may ask for one")
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
+    parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())

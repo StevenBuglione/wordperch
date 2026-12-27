@@ -8,6 +8,7 @@ mod note_rules;
 mod notebook;
 mod page;
 mod passages;
+mod picked;
 mod pictures;
 mod places;
 mod planted;

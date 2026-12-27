@@ -12,6 +12,7 @@ use wordperch_store::{Error, Result, Store, now};
 
 use super::super::Api;
 use super::super::account::Stop;
+use super::super::ai::connected::why_nobody_answers;
 use super::super::ai::space::{ai_on, settle};
 use super::filing::{Filing, ON_ONE_PAGE, PRIVATE, Work, chosen, filed, starting, whole_book};
 use super::{LATEST, Round, allowed, keeps_notes, stopped};
@@ -154,7 +155,9 @@ async fn written<S: Services>(api: &Arc<Api<S>>, handle: &Arc<Handle<S>>, reader
     allowed(api, reader, now()).await?;
     handle.running(StepKind::CheckingNotes, "Reading your notes", None);
     let choice = chosen(api, reader, work.book()).await?;
-    let choice = choice.ok_or(Error::Failure("ai_model_required"))?;
+    let Some(choice) = choice else {
+        return Err(why_nobody_answers(api, reader).await);
+    };
     let filing = Filing {
         work,
         choice: &choice,

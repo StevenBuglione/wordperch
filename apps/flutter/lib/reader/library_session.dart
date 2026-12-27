@@ -333,10 +333,13 @@ class LibrarySession extends ChangeNotifier {
     if (_home case final existing?) return existing;
     _asking = true;
     return _show(
-      Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
-        _arriving = Arrival.slow;
-        return _filled!;
-      }, test: (e) => e.unavailable && _filled != null),
+      films.together(
+        Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
+          _arriving = Arrival.slow;
+          return _filled!;
+        }, test: (e) => e.unavailable && _filled != null),
+        again: true,
+      ),
     );
   }
 
@@ -390,7 +393,7 @@ class LibrarySession extends ChangeNotifier {
     final before = _home;
     final Discovery found;
     try {
-      found = await Discovery.load(api, language: _language);
+      found = await films.together(Discovery.load(api, language: _language));
     } on Object catch (_) {
       return;
     }

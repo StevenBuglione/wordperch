@@ -83,7 +83,7 @@ A move counts as an edit of the block, so changing the words of a block that mov
 | History | The newest 500 changes of a page |
 | A deleted page | Can be brought back for 30 days |
 
-**Backups and exports.** A backup and a restore keep pages, links and history as they are. The account export holds them in `wordperch.json`, with one Markdown file for each page, and an import puts back the pages that aren't there. Forgetting a book deletes the pages that belong to it, and everything [tidying](#tidying) took from it, whatever page that is on. Other blocks on other pages that cite or quote it stay, because the reader wrote or asked for them and those pages are about something else. Deleting the account deletes them all. `backup export-since`, the [rollback tool](../WP-10-OPERATIONS.md), doesn't carry pages yet.
+**Backups and exports.** A backup and a restore keep pages, links and history as they are. The account export holds them in `wordperch.json`, with one Markdown file for each page, and an import puts back the pages that aren't there. Forgetting a book deletes the pages that belong to it, and everything [tidying](#tidying) took from it, whatever page that is on. Other blocks on other pages that cite or quote it stay, because the reader wrote or asked for them and those pages are about something else. Deleting the account deletes them all. `wordperch rollback` [brings pages along](../platform/server-manager.md#going-back). `backup export-since`, the [household's tool](../WP-10-OPERATIONS.md), doesn't carry them.
 
 ### Inside the server
 

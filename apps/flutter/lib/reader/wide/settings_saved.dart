@@ -6,6 +6,7 @@ import '../../data/offline/downloads.dart';
 import '../../ui/wp_symbol.dart';
 import '../download_controls.dart';
 import '../i18n/language.dart';
+import '../saved_settings.dart';
 import '../server/live_tile.dart';
 import '../server/settings_list.dart';
 import '../settings/heading.dart';
@@ -28,7 +29,7 @@ class _SavedLineState extends State<SavedLine> {
   }
 
   Future<void> _measure() async {
-    final saved = await widget.downloads.books.list();
+    final saved = await widget.downloads.stored();
     if (!mounted) return;
     setState(() => _bytes = saved.fold<int>(0, (sum, one) => sum + one.bytes));
   }

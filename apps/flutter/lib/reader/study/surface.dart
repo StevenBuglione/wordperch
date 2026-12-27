@@ -10,6 +10,7 @@ import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/missing_account.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
 import '../reading_page.dart';
@@ -56,6 +57,7 @@ class _StudySurfaceState extends State<StudySurface> {
   StudyPlan? plan;
   Json? scopes;
   String? error;
+  bool accountMissing = false;
   bool opening = false;
   bool originalNote = false;
   StudyPlace place = StudyPlace();
@@ -117,6 +119,7 @@ class _StudySurfaceState extends State<StudySurface> {
       returning = restore;
       canRestore = false;
       error = null;
+      accountMissing = false;
       scopes = null;
       result = null;
       plan = null;
@@ -172,6 +175,11 @@ class _StudySurfaceState extends State<StudySurface> {
               'storage_unavailable',
               'reader_unavailable',
             }.contains(e.code);
+        accountMissing =
+            restore == null &&
+            next['choice'] == null &&
+            e is ApiFailure &&
+            e.code == 'intelligence_account_required';
         error = canRestore
             ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
             : restore != null
@@ -281,10 +289,19 @@ class _StudySurfaceState extends State<StudySurface> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            liveRegion: true,
-            child: text(error ?? page!.message!, size),
-          ),
+          if (accountMissing)
+            PickedAccount(
+              widget.session,
+              request['mode'] as String,
+              changed: () => change(request),
+              otherwise: text(error!, size),
+              size: size,
+            )
+          else
+            Semantics(
+              liveRegion: true,
+              child: text(error ?? page!.message!, size),
+            ),
           gap(18),
           Wrap(
             spacing: 12,
@@ -298,12 +315,13 @@ class _StudySurfaceState extends State<StudySurface> {
                   tv: tv,
                 ),
               if (returning == null && failed) ...[
-                action(
-                  context.words.commonTryAgain,
-                  Icons.refresh,
-                  () => change(request),
-                  tv: tv,
-                ),
+                if (!accountMissing)
+                  action(
+                    context.words.commonTryAgain,
+                    Icons.refresh,
+                    () => change(request),
+                    tv: tv,
+                  ),
                 if (request['choice'] != 'source')
                   action(
                     context.words.studyUsePassages,

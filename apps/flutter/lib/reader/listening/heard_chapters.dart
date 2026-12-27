@@ -8,6 +8,7 @@ import '../contents/rows.dart';
 import '../i18n/language.dart';
 import 'heard_book.dart';
 import 'heard_words.dart';
+import 'recorded_line.dart';
 
 Future<void> showHeardChapters(BuildContext context, HeardBook book) =>
     showReaderSheet<void>(
@@ -43,6 +44,10 @@ class _ChaptersState extends State<_Chapters> {
   Widget build(BuildContext context) {
     final words = context.words, book = widget.book;
     final ground = Tones.of(context).raised;
+    final silent = [
+      ?unheardChaptersIn(context, book.unheard),
+      ?book.leftOutIn(words),
+    ];
     return FractionallySizedBox(
       heightFactor: .86,
       child: ClipRRect(
@@ -69,7 +74,7 @@ class _ChaptersState extends State<_Chapters> {
                     14,
                     0,
                     14,
-                    book.leftOut > 0
+                    silent.isNotEmpty
                         ? 0
                         : 24 + MediaQuery.paddingOf(context).bottom,
                   ),
@@ -77,7 +82,9 @@ class _ChaptersState extends State<_Chapters> {
                   separatorBuilder: (_, _) => const ContentsLine(),
                   itemBuilder: (context, i) => ChapterRow(
                     book.chapterNamed(words, book.chapters[i]),
-                    book.lengthOf(words, book.chapters[i]),
+                    book.playsChapter(i)
+                        ? book.lengthOf(words, book.chapters[i])
+                        : words.libraryChapterUnheard,
                     () {
                       Navigator.pop(context);
                       unawaited(book.goToChapter(i));
@@ -89,7 +96,7 @@ class _ChaptersState extends State<_Chapters> {
                   ),
                 ),
               ),
-              if (book.leftOutIn(words) case final left?)
+              if (silent.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.fromLTRB(
                     28,
@@ -97,7 +104,7 @@ class _ChaptersState extends State<_Chapters> {
                     28,
                     16 + MediaQuery.paddingOf(context).bottom,
                   ),
-                  child: text(left, 15, color: muted, height: 1.3),
+                  child: text(silent.join(' '), 15, color: muted, height: 1.3),
                 ),
             ],
           ),

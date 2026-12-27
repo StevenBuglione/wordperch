@@ -164,12 +164,28 @@ If the same change fails five times, for example because the disk is full, the u
 
 If the older release can open the database, only the program changes and everything written stays. If the update changed the database, the older release refuses it, so the data returns to the backup:
 
-1. The newer server's `backup export-since` writes what readers did since the backup to `kept/<time>/writes.json`: positions, bookmarks, notes and highlights. The answer says how many there were.
-2. The newer server's `backup return-to` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. It keeps what the older version has a place for.
-3. The whole newer database moves to `kept/<time>/` too, because the writes file doesn't cover everything, such as chats.
-4. The older database takes its place in one rename.
+1. The newer server's `backup go-back` copies the backup's database and brings over what must not go back in time: who is signed in, which devices are connected, where encrypted copies of backups go, and access withdrawn since. A reader removed since stays removed and a revoked device stays revoked.
+2. It keeps a copy of that older database as `kept/<time>/older.sqlite3`, and writes everything readers did since the backup to `kept/<time>/writes.json`.
+3. It adds those writes to the older database in one transaction. Only the newer version knows both databases, so it does this and not the older one.
+4. The whole newer database moves to `kept/<time>/` too.
+5. The older database takes its place in one rename.
 
-`wordperch backup import-writes <file>` adds the saved writes to the older version. The manager suggests it and never does it by itself. If the newer server can't run steps 1 and 2, the older one is asked. If neither can, the backup is put back as it was and the whole newer database is still kept.
+**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, places in films and what was watched, helpers with what they collected and did, dates an admin added to the home page, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
+
+**What doesn't come back:**
+
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider;
+- accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
+- agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn. Helpers an admin turned off since stay off, and helpers allowed again since have to be allowed again;
+- new loans and automations. They have to be set up again.
+
+Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
+
+**A TV that may not use a reader's AI, or only their plans,** is signed out when the older version doesn't know that choice, because that version would let it. The answer says how many TVs there were. They have to be connected again from the phone. TVs with everything allowed stay connected. This also holds if adding the writes fails.
+
+If adding the writes fails, the older database is exactly as it was in step 1. Going back still finishes, and the answer says what went wrong and where the writes are. The same happens when the newer release predates `backup go-back`: `backup export-since` then saves places, bookmarks, notes, highlights and study state, but not the Notebook or chats. In both cases the manager suggests `wordperch backup import-writes <file>` and doesn't run it. If the newer server can't run at all, the older one is asked. If neither can, the backup is put back as it was. The whole newer database is kept every time.
+
+An update that fails and goes back by itself uses `backup export-since` and `backup return-to` as before. Nobody could write in between.
 
 If the older version doesn't become ready, the rollback is undone: the newer database comes back from `kept/` and the newer version runs again. After a rollback that worked, the newer release is removed and there is nothing further to go back to.
 
@@ -307,7 +323,9 @@ A setup that isn't finished ends with status 8.
 
 With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
 
-With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database, and the kept file brings back what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+
+With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 

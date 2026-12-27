@@ -29,23 +29,40 @@ class ReadingModel {
       destination = v.destination,
       billing = v.billing ?? 'local',
       ready = (v.status ?? 'ready') == 'ready',
+      waking = v.status == 'offline',
       tasks = v.tasks;
   final String id, label, service, destination, billing;
-  final bool ready;
+  final bool ready, waking;
   final List<String> tasks;
-  bool supports(String task) {
-    if (!ready || !readingTasks.containsKey(task) || !tasks.contains(task)) {
-      return false;
-    }
-    return account &&
-        (programPayers.contains(billing) ||
-            _accountPayers.contains((destination, billing)));
-  }
+  bool supports(String task) => ready && _answers(task);
+  bool pickedFor(String task) => (ready || waking) && _answers(task);
+  bool _answers(String task) =>
+      readingTasks.containsKey(task) &&
+      tasks.contains(task) &&
+      account &&
+      (programPayers.contains(billing) ||
+          _accountPayers.contains((destination, billing)));
 
   bool get account => id.startsWith('account:') && id.length > 8;
   bool get asDefault => readingTasks.keys.every(supports);
   bool get usable => readingTasks.keys.any(supports);
 }
+
+enum ModelReason {
+  bookKeptPrivate,
+  chosenForTask,
+  chosenAsDefault,
+  automatic,
+  sourcesOnly,
+  choiceUnavailable,
+  nothingConnected,
+}
+
+typedef RunningModel = ({
+  ReadingModel? model,
+  ModelReason reason,
+  String? wanted,
+});
 
 class ModelSettings {
   ModelSettings(Json value) : this.from(wire.IntelligenceState.fromJson(value));
@@ -68,10 +85,7 @@ class ModelSettings {
   bool get connected => models.any((m) => m.account && m.ready);
   String get defaultModel {
     final stored = settings.defaultModel ?? 'auto';
-    final option = find(stored);
-    return connected && !(option?.account == true && option!.ready)
-        ? 'auto'
-        : stored;
+    return connected && !stored.startsWith('account:') ? 'auto' : stored;
   }
 
   String? get autoId {
@@ -85,16 +99,46 @@ class ModelSettings {
   }
 
   ReadingModel? answering(String task) {
-    final chosen = switch (tasks[task] ?? 'inherit') {
-      'inherit' => defaultModel,
-      final id => id,
-    };
-    final model = find(chosen == 'auto' ? autoId : chosen);
-    if (model?.supports(task) ?? false) return model;
-    return chosen == 'auto'
-        ? models.where((m) => m.account && m.supports(task)).firstOrNull
-        : null;
+    final chosen = tasks[task] ?? defaultModel;
+    if (chosen == 'auto') {
+      final model = find(autoId);
+      return model?.supports(task) ?? false
+          ? model
+          : models.where((m) => m.account && m.supports(task)).firstOrNull;
+    }
+    final picked = find(chosen);
+    return picked?.pickedFor(task) ?? false ? picked : null;
   }
+
+  RunningModel running(String task, {bool bookKeptPrivate = false}) {
+    if (bookKeptPrivate) {
+      return (model: null, reason: ModelReason.bookKeptPrivate, wanted: null);
+    }
+    final chosen = tasks[task] ?? defaultModel;
+    final model = answering(task);
+    final reason = switch (chosen) {
+      'source' => ModelReason.sourcesOnly,
+      'auto' when model == null => ModelReason.nothingConnected,
+      'auto' => ModelReason.automatic,
+      _ when model == null => ModelReason.choiceUnavailable,
+      _ when tasks.containsKey(task) => ModelReason.chosenForTask,
+      _ => ModelReason.chosenAsDefault,
+    };
+    return (
+      model: model,
+      reason: reason,
+      wanted: reason == ModelReason.choiceUnavailable ? chosen : null,
+    );
+  }
+
+  bool isMissing(String account) {
+    final option = find(account);
+    return option == null || !option.ready && !option.waking;
+  }
+
+  Json forget(String task) => tasks.containsKey(task)
+      ? {'tasks': Map.of(tasks)..remove(task)}
+      : {'defaultModel': 'auto'};
 
   bool get rankFavorites => settings.rankFavorites;
   List<String> get favorites => settings.favorites ?? const [];

@@ -100,7 +100,7 @@ class _Side extends StatelessWidget {
           child: Text(
             words,
             textAlign: TextAlign.center,
-            maxLines: head ? 3 : 2,
+            maxLines: head ? 3 : 4,
             overflow: TextOverflow.ellipsis,
             style: type(
               size,

@@ -27,9 +27,10 @@ const CHAPTER_QUESTION: u64 = 140;
 const FILMS: u64 = 141;
 const AUDIOBOOKS: u64 = 142;
 const CORRECTED_CHAPTERS: u64 = 145;
-const WATCHING: u64 = 149;
-const HELPERS: u64 = 150;
+pub(crate) const WATCHING: u64 = 149;
+pub(crate) const HELPERS: u64 = 150;
 const FILM_SUBTITLES: u64 = 151;
+const AI_ACCESS_LEFT_OPEN: u64 = 152;
 
 pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
     history::HISTORY.iter().chain(films::FILM_HISTORY).chain(helped::HELPED)

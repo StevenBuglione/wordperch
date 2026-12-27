@@ -119,7 +119,9 @@ struct Found {
 
 fn found(db: &Connection, view: &View, principal: &str, books: &str) -> rusqlite::Result<Vec<Found>> {
     let sql = format!(
-        "SELECT b.book_id,a.id,r.state='ready',r.narrator,r.length_ms,{HEARD},p.saved_at {JOINED}
+        "SELECT b.book_id,a.id,r.state='ready',r.narrator,r.length_ms,{HEARD},p.saved_at,
+         (SELECT CASE WHEN min(f.format)=max(f.format) THEN min(f.format) END FROM audiobook_part f
+          WHERE f.recording_id=r.id) {JOINED}
          CROSS JOIN library_copy c ON c.id=b.copy_id CROSS JOIN audiobook a ON a.id=c.upstream_chapter
          CROSS JOIN audiobook_recording r ON r.audiobook_id=a.id
          LEFT JOIN audiobook_place p ON p.recording_id=r.id AND p.principal_id=?1
@@ -136,6 +138,7 @@ fn found(db: &Connection, view: &View, principal: &str, books: &str) -> rusqlite
                     id: row.get(1)?,
                     alone: true,
                     playable: row.get(2)?,
+                    format: row.get(7)?,
                     narrator: row.get(3)?,
                     length_ms,
                     left_ms: length_ms.map(|length| (length - heard.unwrap_or(0)).max(0)),

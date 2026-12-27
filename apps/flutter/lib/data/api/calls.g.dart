@@ -479,6 +479,10 @@ final class ApiCalls {
     await api.call(Operation.answerAiQuestion, path: {'provider': provider}, body: body.toJson(), reader: reader);
   }
 
+  Future<void> settleAiAccess({required String provider, String? reader}) async {
+    await api.call(Operation.settleAiAccess, path: {'provider': provider}, reader: reader);
+  }
+
   Future<AiHandoff> startAiHandoff({required String provider, String? reader}) async {
     final reply = await api.call(Operation.startAiHandoff, path: {'provider': provider}, reader: reader);
     return _decode(() => AiHandoff.fromJson(_json(reply) as Json));
