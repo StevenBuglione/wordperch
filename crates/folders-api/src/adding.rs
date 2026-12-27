@@ -298,6 +298,7 @@ pub trait Adding<D: Db> {
     fn sought(db: &D::Conn, entry: &str) -> Result<Option<Sought>, D::Failure>;
     fn looked_up(db: &D::Conn, entry: &str, found: &[LookedUp], now: i64) -> Result<bool, D::Failure>;
     fn listed(db: &D::Conn) -> Result<Vec<Listed>, D::Failure>;
+    fn listed_since(db: &D::Conn, since: i64) -> Result<Vec<Listed>, D::Failure>;
     fn shared(db: &D::Conn, entry: &str) -> Result<Option<Shared>, D::Failure>;
     fn take_down(db: &D::Conn, entry: &str, now: i64) -> Result<(), D::Failure>;
     fn take_back(db: &D::Conn, entry: &str, field: &str, now: i64) -> Result<(), D::Failure>;

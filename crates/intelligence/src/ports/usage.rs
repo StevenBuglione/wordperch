@@ -22,6 +22,14 @@ impl wordperch_intelligence_api::usage::UsageCalls<wordperch_store::Sqlite, crat
         crate::usage::resting::<C>(db, reader, now)
     }
     #[inline]
+    fn may_place<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        now: i64,
+    ) -> Result<bool> {
+        crate::usage::may_place::<C>(db, reader, now)
+    }
+    #[inline]
     fn set_aside(db: &Connection, reader: &str, book: &str, heading: &str) -> Result<Option<i64>> {
         crate::usage::set_aside(db, reader, book, heading)
     }

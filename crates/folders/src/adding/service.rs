@@ -115,7 +115,11 @@ impl Adding<Sqlite> for Folders {
     }
     #[inline]
     fn listed(db: &Connection) -> Result<Vec<Listed>> {
-        library::listed(db)
+        library::listed_since(db, i64::MIN)
+    }
+    #[inline]
+    fn listed_since(db: &Connection, since: i64) -> Result<Vec<Listed>> {
+        library::listed_since(db, since)
     }
     #[inline]
     fn shared(db: &Connection, entry: &str) -> Result<Option<Shared>> {
