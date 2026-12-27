@@ -10,6 +10,7 @@ import '../../../ui/text_ruler.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../library_session.dart';
 import '../seated_cover.dart';
+import 'linked_cover.dart';
 import 'look.dart';
 import 'tales.dart';
 
@@ -31,6 +32,7 @@ class CouchHeroPage extends StatelessWidget {
     this.tale,
     this.mark,
     this.asks,
+    this.opened = false,
     super.key,
   });
   final LibrarySession session;
@@ -42,6 +44,7 @@ class CouchHeroPage extends StatelessWidget {
   final double height, floor, coverTop, cover;
   final int most;
   final BookTale? tale;
+  final bool opened;
 
   static const _gap = 24.0, _beside = 1140.0, _asks = 26.0;
 
@@ -65,7 +68,12 @@ class CouchHeroPage extends StatelessWidget {
                 Align(
                   key: ValueKey(book.id),
                   alignment: AlignmentDirectional.centerEnd,
-                  child: _Standing(session, CoverRef.of(book), cover),
+                  child: _Standing(
+                    session,
+                    CoverRef.of(book),
+                    cover,
+                    opened: opened,
+                  ),
                 ),
                 AlignmentDirectional.centerEnd,
               ),
@@ -139,7 +147,8 @@ class CouchHeroPage extends StatelessWidget {
 }
 
 class _Standing extends StatelessWidget {
-  const _Standing(this.session, this.book, this.height);
+  const _Standing(this.session, this.book, this.height, {required this.opened});
+  final bool opened;
   final LibrarySession session;
   final CoverRef book;
   final double height;
@@ -156,10 +165,16 @@ class _Standing extends StatelessWidget {
         ),
       ],
     ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SeatedCover(session, book, height, widest: 480, marked: false),
-    ),
+    child: opened
+        ? LinkedCover.opened(session, book, corner: _corner, child: _cover)
+        : _cover,
+  );
+
+  static const _corner = 14.0;
+
+  Widget get _cover => ClipRRect(
+    borderRadius: BorderRadius.circular(_corner),
+    child: SeatedCover(session, book, height, widest: 480, marked: false),
   );
 }
 

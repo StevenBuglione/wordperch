@@ -12,10 +12,19 @@ import '../../library_session.dart';
 import '../library_shelf.dart' show NamedShelf;
 import '../parts.dart' show bookCount;
 import '../seated_cover.dart';
+import 'linked_cover.dart';
 import 'shelved.dart';
 
 class FoundCard {
-  const FoundCard(this.title, this.facts, this.open, this.picture, {this.book});
+  const FoundCard(
+    this.title,
+    this.facts,
+    this.open,
+    this.picture, {
+    this.book,
+    this.session,
+  });
+  final LibrarySession? session;
   final String title;
   final String? facts;
   final VoidCallback open;
@@ -42,6 +51,7 @@ class FoundCard {
     open,
     (_) => _jacket(session, CoverRef.of(book)),
     book: book,
+    session: session,
   );
 
   factory FoundCard.ofGroup(
@@ -176,16 +186,34 @@ class FoundFace extends StatelessWidget {
                 : Tones.of(context).ink.withValues(alpha: .12),
             borderRadius: BorderRadius.circular(22),
           ),
-          child: LitInk(up, child: Builder(builder: _inside)),
+          child: LitInk(
+            up,
+            child: Builder(builder: (context) => _inside(context, up: up)),
+          ),
         ),
       ),
     );
   }
 
-  Widget _inside(BuildContext context) => Row(
+  Widget _picture(BuildContext context, {required bool up}) =>
+      switch ((card.session, card.book)) {
+        (final session?, final book?) => LinkedCover(
+          session,
+          CoverRef.of(book),
+          corner: 7,
+          up: up,
+          child: card.picture(context),
+        ),
+        _ => card.picture(context),
+      };
+
+  Widget _inside(BuildContext context, {required bool up}) => Row(
     spacing: 24,
     children: [
-      SizedBox(width: 120, child: Center(child: card.picture(context))),
+      SizedBox(
+        width: 120,
+        child: Center(child: _picture(context, up: up)),
+      ),
       Expanded(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

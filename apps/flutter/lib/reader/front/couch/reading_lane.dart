@@ -14,6 +14,7 @@ import '../seated_cover.dart';
 import 'here_time.dart';
 import 'hold_hint.dart';
 import 'hold_menu.dart';
+import 'linked_cover.dart';
 import 'look.dart';
 import 'poster.dart';
 
@@ -125,9 +126,14 @@ class ReadingCard extends StatelessWidget {
                 SizedBox(
                   height: _cover,
                   child: Center(
-                    child: Standing(
-                      false,
-                      child: SeatedCover(session, cover, _cover, widest: 128),
+                    child: LinkedCover(
+                      session,
+                      cover,
+                      corner: 4,
+                      child: Standing(
+                        false,
+                        child: SeatedCover(session, cover, _cover, widest: 128),
+                      ),
                     ),
                   ),
                 ),
