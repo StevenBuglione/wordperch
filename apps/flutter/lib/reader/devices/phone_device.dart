@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/devices.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/decision.dart';
 import '../admin/owner_form.dart';
@@ -100,8 +101,8 @@ class _PhoneDevice extends State<PhoneDevice> {
     );
     if (agreed != true || !mounted) return;
     await run(() async {
-      await service.signOut(device.id);
-      if (mounted) Navigator.pop(context);
+      await holdPage(context, () => service.signOut(device.id));
+      if (mounted) leavePage(context);
     });
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/leave_page.dart';
 import '../../ui/readable_text.dart';
 import '../i18n/language.dart';
 import 'common.dart';
@@ -158,7 +159,7 @@ class _GroupsState extends State<_Groups> {
 
   Future<void> leave() async {
     if (await confirmDiscard() && mounted && Navigator.canPop(context)) {
-      Navigator.pop(context);
+      leavePage(context);
     }
   }
 

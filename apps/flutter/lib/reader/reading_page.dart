@@ -16,6 +16,7 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
 import '../ui/ground.dart';
+import '../ui/leave_page.dart';
 import 'annotation_editor.dart';
 import 'awake.dart';
 import 'book_search.dart';
@@ -884,7 +885,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         );
         widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
-        Navigator.pop(context, next);
+        leavePage(context, next);
       }
     } on Object catch (e) {
       if (!mounted) return;
@@ -910,7 +911,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         widget.onReturn?.call(null);
         widget.session.returningToShelf(widget.book.id, r.look.way);
         destination?.call();
-        Navigator.pop(context);
+        leavePage(context);
       }
     } finally {
       if (mounted) setState(() => busy = false);

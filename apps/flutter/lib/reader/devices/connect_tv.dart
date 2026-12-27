@@ -8,6 +8,7 @@ import '../../domain/tv_code.dart';
 import '../../kit.dart';
 import '../../native/code_scanner.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -140,7 +141,7 @@ class _ConnectTvPage extends State<ConnectTvPage> {
     if (connected) {
       Haptics.success();
       toast(context, context.words.remoteConnected);
-      Navigator.pop(context, true);
+      leavePage(context, true);
     } else {
       setState(() => busy = scanned = false);
     }

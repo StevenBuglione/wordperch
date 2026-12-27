@@ -5,6 +5,7 @@ import '../../data/catalog.dart';
 import '../../data/edition.dart';
 import '../../domain/paragraphs.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../book_parts.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -42,7 +43,7 @@ class _PassagePickerState extends State<PassagePicker> {
       context,
       _Paragraphs(widget.api, edition, part),
     );
-    if (mounted && spot != null) Navigator.pop(context, spot);
+    if (mounted && spot != null) leavePage(context, spot);
   }
 
   @override

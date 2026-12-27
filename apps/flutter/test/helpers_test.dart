@@ -5,6 +5,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/helpers.dart';
+import 'package:wordperch_playground/reader/changes_elsewhere.dart';
 import 'package:wordperch_playground/reader/helpers/list_page.dart';
 import 'package:wordperch_playground/reader/helpers/on_home.dart';
 import 'package:wordperch_playground/reader/helpers/page.dart';
@@ -24,6 +27,8 @@ void _tour(
   String state = 'standard',
 }) => testWidgets(says, (tester) async {
   deviceIn(tester, 'America/New_York');
+  ChangesElsewhere.stopwatch = tester.binding.clock.stopwatch;
+  addTearDown(() => ChangesElsewhere.stopwatch = Stopwatch.new);
   await PhoneTour.run(
     tester,
     screen: _phone,
@@ -115,6 +120,34 @@ void main() {
     await tour.tap('Changes');
     await tour.tap('Take it back');
     expect(tour.labels, contains('Taken back'));
+  });
+
+  _tour('an open page shows what its helper picked meanwhile', (
+    tour,
+    helpers,
+  ) async {
+    final session = tour.session, id = helpers.keep('sunday-pick');
+    await _list(tour);
+    await tour.tapStarting('Sunday pick');
+    final elsewhere = session.elsewhere..heard('boot-1-0');
+    Future<String?> first() async =>
+        (await session.helpers.page(id)).card.books.first.title;
+    final before = (await first())!;
+    expect(find.text(before), findsOneWidget);
+    await session.api.call(
+      Operation.pressHelper,
+      path: {'id': id},
+      body: {'operationId': HelperDesk.newOperation(), 'rule': 'pick'},
+    );
+    final after = (await first())!;
+    expect(after, isNot(before));
+    await tour.settle();
+    expect(find.text(after), findsNothing);
+    elsewhere.heard('boot-2-0');
+    await tour.tester.pump(const Duration(seconds: 3));
+    await tour.settle();
+    expect(find.text(after), findsOneWidget);
+    expect(find.byType(HelperPage), findsOneWidget);
   });
 
   _tour('a helper is pressed, taken back, paused and removed', (

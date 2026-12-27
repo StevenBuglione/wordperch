@@ -35,7 +35,18 @@ class _HelperChangesPageState extends State<HelperChangesPage> {
   @override
   void initState() {
     super.initState();
+    _desk.addListener(_refresh);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _desk.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (!_busy) unawaited(_load());
   }
 
   Future<void> _load() async {

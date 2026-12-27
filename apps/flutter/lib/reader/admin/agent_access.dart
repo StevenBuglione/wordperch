@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/agent_access.dart';
 import '../../data/agent_link.dart';
 import '../../data/api/models.g.dart' show AgentRequest;
+import '../../ui/leave_page.dart';
 import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -142,9 +143,12 @@ class _AgentApprovalPage extends State<AgentApprovalPage> {
 
   Future<void> decide({required bool allow}) async {
     if (work.busy || work.decided) return;
-    final done = allow ? await work.allow(days: days) : await work.refuse();
+    final done = await holdPage(
+      context,
+      () => allow ? work.allow(days: days) : work.refuse(),
+    );
     if (!mounted) return;
-    if (done) return Navigator.pop(context, allow);
+    if (done) return leavePage(context, allow);
     if (work.failure case final failure?) {
       toast(context, _said(context, failure));
     }

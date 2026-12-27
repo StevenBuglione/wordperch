@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
@@ -123,7 +125,7 @@ class _PullState extends State<SheetHeaderPull> {
       if (mounted &&
           route.isCurrent &&
           route.animation?.status != AnimationStatus.reverse) {
-        route.navigator?.pop();
+        unawaited(route.navigator?.maybePop());
       }
     });
     WidgetsBinding.instance.scheduleFrame();

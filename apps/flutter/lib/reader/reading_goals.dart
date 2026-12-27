@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/activity.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
@@ -39,12 +40,15 @@ class _GoalsForm extends State<GoalsForm> {
       error = null;
     });
     try {
-      await widget.activity.goals(
-        widget.stats.revision,
-        books: int.tryParse(books.text.trim()),
-        minutes: int.tryParse(minutes.text.trim()),
+      await holdPage(
+        context,
+        () => widget.activity.goals(
+          widget.stats.revision,
+          books: int.tryParse(books.text.trim()),
+          minutes: int.tryParse(minutes.text.trim()),
+        ),
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) leavePage(context, true);
     } on Object catch (e) {
       if (mounted) {
         setState(() {

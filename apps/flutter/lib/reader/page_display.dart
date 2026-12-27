@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/leave_page.dart';
 import '../ui/reader_segments.dart';
 import '../ui/reader_sheet.dart';
 import '../ui/reader_slider.dart';
@@ -41,7 +42,7 @@ class _PageDisplayState extends State<PageDisplay> {
       ),
     );
     if (done == true && mounted && ModalRoute.isCurrentOf(context) == true) {
-      Navigator.pop(context);
+      leavePage(context);
     }
   }
 

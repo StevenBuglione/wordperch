@@ -8,6 +8,7 @@ import '../../data/ai_accounts.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/owner_voices.dart';
 import '../admin/provider_review.dart';
@@ -99,7 +100,7 @@ class _AgentsState extends State<AgentChoices> {
         Haptics.set();
         shown = agent.id;
         if (talk && mounted) {
-          Navigator.pop(context, true);
+          leavePage(context, true);
           return null;
         }
         return now;

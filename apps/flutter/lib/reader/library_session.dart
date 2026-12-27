@@ -385,6 +385,7 @@ class LibrarySession extends ChangeNotifier {
   Future<void> _returned() async {
     if (_disposed || offline) return;
     unawaited(downloads?.carryOn());
+    helpers.changedElsewhere();
     if (_home == null) return;
     if (_pages.isEmpty && !await _unsent(readingSpot.value)) {
       hasOpenedBook = false;

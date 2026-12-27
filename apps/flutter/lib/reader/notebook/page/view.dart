@@ -18,6 +18,7 @@ import '../../../ui/clear_top.dart';
 import '../../../ui/faded_glass.dart';
 import '../../../ui/glass_menu.dart';
 import '../../../ui/haptics.dart';
+import '../../../ui/leave_page.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/settle.dart';
 import '../../../ui/notebook/visuals/spoken_line.dart';
@@ -100,7 +101,7 @@ Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
       NotePageView(doors, writer),
       allowSnapshotting: false,
     );
-    if (deleted != null && context.mounted) Navigator.of(context).pop(deleted);
+    if (deleted != null && context.mounted) leavePage(context, deleted);
   }
 
   return NotePageDoor(

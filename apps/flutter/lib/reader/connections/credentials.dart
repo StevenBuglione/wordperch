@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/vault.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -187,12 +188,12 @@ class _DetailState extends State<_Detail> {
     }
     setState(() => busy = true);
     try {
-      await widget.vault.remove(entry);
+      await holdPage(context, () => widget.vault.remove(entry));
       if (!mounted) return;
       if (kavita) {
         SessionHost.finish(context);
       } else {
-        Navigator.pop(context, true);
+        leavePage(context, true);
       }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -240,7 +241,7 @@ class _DetailState extends State<_Detail> {
                     widget.vault,
                     list!,
                   );
-                  if (saved && context.mounted) Navigator.pop(context, true);
+                  if (saved && context.mounted) leavePage(context, true);
                 },
         ),
       if (phone)

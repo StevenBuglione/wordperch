@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -66,10 +67,13 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       failure = null;
     });
     try {
-      final result = await widget.api.get(op, path: path, body: body);
+      final result = await holdPage(
+        context,
+        () => widget.api.get(op, path: path, body: body),
+      );
       if (!mounted) return;
       if (exit) {
-        Navigator.pop(context);
+        leavePage(context);
         return;
       }
       if (op == Operation.useGroupPermissions) {
