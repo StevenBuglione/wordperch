@@ -595,10 +595,6 @@
     "en": "No feedback yet.",
     "es": "Aún no hay comentarios."
   },
-  "clientNoJobsYet": {
-    "en": "No jobs yet.",
-    "es": "Aún no hay tareas."
-  },
   "clientNoMatches": {
     "en": "No matches.",
     "es": "Sin coincidencias."
@@ -742,10 +738,6 @@
   "clientPreferences": {
     "en": "Preferences",
     "es": "Preferencias"
-  },
-  "clientPreparationJobs": {
-    "en": "Preparation jobs",
-    "es": "Tareas de preparación"
   },
   "clientPreparationScheduled": {
     "en": "Preparation scheduled",
@@ -4290,10 +4282,6 @@
   "serverAiPrograms": {
     "en": "AI programs and services",
     "es": "Programas y servicios de IA"
-  },
-  "serverAutomaticTasks": {
-    "en": "Automatic tasks",
-    "es": "Tareas automáticas"
   },
   "serverCompanySignIn": {
     "en": "Company sign-in and groups",
