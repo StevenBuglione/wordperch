@@ -114,11 +114,35 @@ fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Res
     }
     let key = DataKey::generate().map_err(|e| Error::Random(e.to_string()))?;
     let wrapped = vault::wrap_data_key(aead, principal, &key).map_err(|_| Error::Internal("wrap"))?;
-    tx.execute(
-        "INSERT INTO reader_vault_key VALUES(?,?,?)",
-        params![principal, wrapped, now],
+    let replaced = tx.execute(
+        "UPDATE reader_vault_key SET wrapped_key=?,created_at=? WHERE principal_id=?",
+        params![wrapped, now, principal],
     )?;
+    if replaced == 0 {
+        tx.execute(
+            "INSERT INTO reader_vault_key VALUES(?,?,?)",
+            params![principal, wrapped, now],
+        )?;
+    } else {
+        every_secret_needs_relinking(tx, principal, now)?;
+    }
     Ok(key)
+}
+
+fn every_secret_needs_relinking(tx: &Transaction<'_>, principal: &str, now: i64) -> Result<()> {
+    let unreadable: Vec<(String, String, String)> = tx
+        .prepare_cached(
+            "UPDATE reader_credential SET state='needs_relink',updated_at=? WHERE principal_id=? AND state='linked'
+             RETURNING handle,kind,provider",
+        )?
+        .query_map(params![now, principal], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    for (handle, kind, provider) in &unreadable {
+        audit(tx, principal, handle, (kind, provider), ("needs_relink", "server"), now)?;
+    }
+    Ok(())
 }
 
 pub fn link_labelled(tx: &Transaction<'_>, aead: &Aead, principal: &str, entry: Entry<'_>, now: i64) -> Result<String> {
@@ -379,6 +403,43 @@ mod tests {
         )
         .unwrap();
         db
+    }
+
+    #[test]
+    fn after_a_restore_with_another_installation_key_a_reader_links_again() {
+        let mut db = database();
+        let before = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let after = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let tx = db.transaction().unwrap();
+        link(&tx, &before, "ann", CODEX, "sign-in", 10).unwrap();
+        let handle = link(&tx, &before, "ann", OPENROUTER, "first key", 10).unwrap();
+        assert!(peek(&tx, &after, "ann", OPENROUTER, false, 11).unwrap().is_none());
+
+        assert_eq!(link(&tx, &after, "ann", OPENROUTER, "new key", 12).unwrap(), handle);
+
+        let kept = peek(&tx, &after, "ann", OPENROUTER, false, 13).unwrap().unwrap();
+        assert_eq!(kept.as_str(), "new key");
+        let states: Vec<_> = statuses(&tx, "ann", 13)
+            .unwrap()
+            .into_iter()
+            .map(|status| (status.provider, status.state))
+            .collect();
+        assert_eq!(
+            states,
+            [
+                ("codex".to_owned(), "needs_relink".to_owned()),
+                ("openrouter".to_owned(), "linked".to_owned())
+            ]
+        );
+        link(&tx, &after, "ann", CODEX, "new sign-in", 14).unwrap();
+        assert_eq!(
+            peek(&tx, &after, "ann", OPENROUTER, false, 15)
+                .unwrap()
+                .unwrap()
+                .as_str(),
+            "new key"
+        );
+        assert!(statuses(&tx, "ann", 15).unwrap().iter().all(|s| s.state == "linked"));
     }
 
     #[test]
