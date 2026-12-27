@@ -79,7 +79,6 @@ const scenes = <String, Entry>{
     ['admin', 'readers'],
   ),
   'adminIdentity': ('Administration', 'Sign-in', ['admin', 'sign-in']),
-  'adminHome': ('Administration', 'Home layout', ['admin', 'home']),
   'adminAi': ('Administration', 'AI and X-Ray', ['admin', 'ai']),
   'musicFolders': ('Administration', 'Music', ['admin']),
   'adminPlugins': ('Administration', 'Plugins', ['admin', 'plugins']),

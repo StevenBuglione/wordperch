@@ -122,6 +122,8 @@ impl wordperch_http::Services for Wired {
     type Audiobooks = wordperch_audiobooks::Audiobooks;
     type FolderAudio = wordperch_folders::Folders;
     type Music = wordperch_music::Music;
+    type Creations = wordperch_creations::Creations;
+    type Helpers = wordperch_helpers::Helpers<Self::Creations>;
     type Video = wordperch_video::Video;
     type Notebook = wordperch_notebook::Notebook;
     type SpeechChoices = wordperch_speech::Speech;
@@ -157,13 +159,12 @@ impl wordperch_http::Services for Wired {
         aead: std::sync::Arc<dyn Fn() -> Option<std::sync::Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
         harnesses: std::sync::Arc<dyn wordperch_harness_api::Harnesses>,
-        openrouter_api: String,
-        turns: std::sync::Arc<dyn wordperch_providers_api::turns::Turns>,
+        setup: wordperch_providers_api::accounts::Setup<'_, wordperch_providers::accounts::Accounts>,
     ) -> wordperch_providers::accounts::Accounts {
         wordperch_providers::wiring::accounts::<
             <Self as wordperch_http::Services>::AccountsVault,
             <Self as wordperch_http::Services>::Ai,
-        >(store, aead, host, harnesses, openrouter_api, turns)
+        >(store, aead, host, harnesses, setup)
     }
 
     fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {

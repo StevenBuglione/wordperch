@@ -1,5 +1,6 @@
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../data/films.dart';
 import '../../search/results_model.dart';
 
 abstract final class SearchOrder {
@@ -11,7 +12,11 @@ abstract final class SearchOrder {
     ];
   }
 
-  static List<Object> top(SearchResults hits, String term) {
+  static List<Object> top(
+    SearchResults hits,
+    String term, {
+    List<VideoCard> films = const [],
+  }) {
     final best = hits.collectionFor(term);
     List<Object> kind(List<CollectionRef> all) => [
       ?all.where((one) => one == best).firstOrNull,
@@ -27,8 +32,8 @@ abstract final class SearchOrder {
     const rounds = 2;
     return [
       for (var i = 0; i < rounds; i++)
-        for (final line in lines) ?line.elementAtOrNull(i),
-      for (final line in [books, series, authors]) ...line.skip(rounds),
+        for (final line in [...lines, films]) ?line.elementAtOrNull(i),
+      for (final line in [books, series, authors, films]) ...line.skip(rounds),
     ];
   }
 }

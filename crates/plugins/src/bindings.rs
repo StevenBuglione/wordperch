@@ -31,6 +31,14 @@ pub mod aloud {
     });
 }
 
+pub mod event_chapters {
+    wasmtime::component::bindgen!({
+        world: "event-chapters-host",
+        path: "../../plugins/wit",
+        exports: { default: async },
+    });
+}
+
 pub mod speech_times {
     wasmtime::component::bindgen!({
         world: "speech-times-host",
@@ -119,6 +127,39 @@ pub mod video {
 pub mod video_file {
     wasmtime::component::bindgen!({
         world: "video-file-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
+pub mod video_details {
+    wasmtime::component::bindgen!({
+        world: "video-details-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
+pub mod video_artwork {
+    wasmtime::component::bindgen!({
+        world: "video-artwork-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
+pub mod video_subtitles {
+    wasmtime::component::bindgen!({
+        world: "video-subtitles-host",
         path: "../../plugins/draft",
         exports: { default: async },
         with: {

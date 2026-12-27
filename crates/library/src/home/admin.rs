@@ -69,6 +69,7 @@ pub fn view(db: &Connection, connection: &str, today: Date, now: i64) -> Result<
             starts: d.starts.to_string(),
             ends: d.ends.to_string(),
             words: d.words,
+            yearly: d.yearly,
         })
         .collect();
     let first = editions::for_day(db, connection, today, now)?;
@@ -82,6 +83,7 @@ pub fn view(db: &Connection, connection: &str, today: Date, now: i64) -> Result<
         ai_available: false,
         frozen: s.frozen,
         pinned: s.pinned,
+        holidays: s.holidays,
         themes,
         dates,
         today: preview(first, &titles),
@@ -115,11 +117,11 @@ pub fn change(db: &Connection, connection: &str, today: Date, change: &Change, n
         s.pinned = (!id.is_empty()).then(|| id.clone());
         s.off.retain(|o| o != id);
     }
-    if let Some(ai) = change.ai {
-        if ai {
-            return Err(refused);
-        }
-        s.ai = false;
+    if change.ai == Some(true) {
+        return Err(refused);
+    }
+    if let Some(holidays) = change.holidays {
+        s.holidays = holidays;
     }
     if let Some(frozen) = change.frozen {
         s.frozen = if frozen {
@@ -129,7 +131,8 @@ pub fn change(db: &Connection, connection: &str, today: Date, change: &Change, n
         };
     }
     editions::save_settings(db, &s)?;
-    if change.turn_off.is_some() || change.turn_on.is_some() || change.pin.is_some() || change.frozen == Some(false) {
+    let rows = change.turn_off.is_some() || change.turn_on.is_some() || change.pin.is_some();
+    if rows || change.holidays.is_some() || change.frozen == Some(false) {
         editions::forget(db, today, today, None)?;
     }
     Ok(())

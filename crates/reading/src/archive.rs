@@ -35,6 +35,8 @@ pub struct Archive {
     pub recordings: Vec<wordperch_reading_api::recorded::Recording>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notebook: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub helpers: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -320,6 +322,7 @@ pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         music,
         recordings: Vec::new(),
         notebook: None,
+        helpers: None,
     })
 }
 

@@ -283,7 +283,7 @@ class PasswordEntryState extends State<PasswordEntry> {
           enableIMEPersonalizedLearning: false,
           keyboardType: TextInputType.visiblePassword,
           autofillHints: null,
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.go,
           onEditingComplete: _submit,
           style: type(17, color: Tones.of(context).ink),
           decoration: phoneCredential(context, context.words.lockPassword),

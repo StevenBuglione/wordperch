@@ -27,12 +27,37 @@ pub struct Candidate {
     pub expires_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ai: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_by_use: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Wishes {
     pub ask_first: bool,
-    pub ai: bool,
+    pub ai: Lending,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lending {
+    pub on: bool,
+    pub by_use: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lent {
+    Nothing,
+    Everything,
+    Plans,
+}
+
+impl Lent {
+    pub const fn any(self) -> bool {
+        !matches!(self, Self::Nothing)
+    }
+
+    pub const fn by_use(self) -> bool {
+        matches!(self, Self::Everything)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -72,8 +97,9 @@ pub trait Display<D: Db> {
     fn answer(db: &D::Tx<'_>, user: &str, id: &str, now: i64) -> Result<(), D::Failure>;
     fn ask_first(db: &D::Tx<'_>, user: &str, id: &str, first: bool, showing: bool, now: i64) -> Result<(), D::Failure>;
     fn asking_first(db: &D::Conn, user: &str) -> Result<Vec<String>, D::Failure>;
-    fn lend_ai(db: &D::Tx<'_>, user: &str, id: &str, on: bool, now: i64) -> Result<(), D::Failure>;
-    fn lends_ai(db: &D::Conn, id: &str) -> Result<Option<bool>, D::Failure>;
-    fn lending_ai(db: &D::Conn, user: &str) -> Result<Vec<String>, D::Failure>;
+    fn lend_ai(db: &D::Tx<'_>, user: &str, id: &str, wish: Lending, now: i64) -> Result<Lent, D::Failure>;
+    fn lends_ai(db: &D::Conn, id: &str) -> Result<Option<Lent>, D::Failure>;
+    fn lending_ai(db: &D::Conn, user: &str) -> Result<Vec<(String, Lent)>, D::Failure>;
+    fn pays_by_use(db: &D::Conn, user: &str) -> Result<bool, D::Failure>;
     fn sign_out(db: &D::Tx<'_>, token: &str) -> Result<(), D::Failure>;
 }

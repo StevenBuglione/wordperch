@@ -18,6 +18,7 @@ import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/pick_book.dart';
 import '../components.dart';
+import '../helpers/list_page.dart';
 import '../i18n/language.dart';
 import 'chips.dart';
 import 'desk.dart';
@@ -312,6 +313,12 @@ class _AddMenu extends StatelessWidget {
             leading: icon(Icons.auto_stories_outlined),
             run: () => then(() => pickBook(navigator, desk)),
           ),
+          if (desk.session.reader.helpers && !desk.offline)
+            PanelLine(
+              title: context.words.helpersTitle,
+              leading: icon(Icons.lightbulb_outline),
+              run: () => then(() => openHelpers(navigator, desk.session)),
+            ),
           if (files != null) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 18),

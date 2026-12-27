@@ -110,6 +110,16 @@ pub(in crate::api) async fn serve<S: Services>(
     Ok(finish(private, result))
 }
 
+pub(in crate::api) async fn fitted<S: Services>(
+    api: &Arc<Api<S>>,
+    bytes: Vec<u8>,
+    media: &str,
+    width: u32,
+) -> Result<Vec<u8>, Stop> {
+    let drawn = pages::fitted(api, bytes, media.to_owned(), width).await;
+    drawn.map(|(bytes, _)| bytes).map_err(unread)
+}
+
 fn unread(stop: Unread) -> Stop {
     match stop {
         Unread::Reader(code) => refused(code),

@@ -12,6 +12,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         .or_else(|| music(code))
         .or_else(|| screen(code))
         .or_else(|| notebook(code))
+        .or_else(|| helpers(code))
         .or_else(|| unreadable_books(code))
         .or_else(|| refused_requests(code))
         .or_else(|| unavailable(code))
@@ -28,6 +29,16 @@ fn a_providers_own(code: &str) -> Option<u16> {
         "sign_in_failed" | "sign_in_code_format" => 422,
         "busy" | "sign_in_busy" | "quota" => 429,
         "unavailable" | "failed" | "not_allowed" => 503,
+        _ => return None,
+    })
+}
+
+fn helpers(code: &str) -> Option<u16> {
+    Some(match code {
+        "helpers_off" => 403,
+        "helper_not_found" => 404,
+        "helpers_full" | "helper_changed" | "helper_enough" => 409,
+        "invalid_helper" => 422,
         _ => return None,
     })
 }
@@ -78,6 +89,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "book_not_in_turn"
         | "permission_denied"
         | "tv_ai_off"
+        | "tv_ai_by_use_off"
         | "sharing_denied"
         | "admin_device_not_trusted"
         | "admin_proof_rejected"

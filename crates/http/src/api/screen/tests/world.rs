@@ -1,3 +1,4 @@
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,8 +8,9 @@ use axum::http::{Request, header};
 use axum::response::Response;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
+use wordperch_content::helper::{Helper, Limits};
 use wordperch_testkit::library::FakeKavita;
-use wordperch_testkit::library::data::{OWNER, READER, SECTIONS};
+use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED, SECTIONS};
 
 use crate::Tested;
 use crate::api::Api;
@@ -18,10 +20,21 @@ use crate::api::served::tests::{api, migrated};
 pub(super) const BOOK: &str = "work-lantern";
 pub(super) const ANN: &str = "ann";
 pub(super) const BOB: &str = "bob";
+pub(super) const KIT: &str = "kit";
 pub(super) const TV: &str = "tv";
 pub(super) const FILES: &str = "hello-video";
 pub(super) const TRAILER: &[u8] = b"a drawn trailer, one frame after another";
 const ORIGIN: &str = "https://books.test";
+const READS: &str = r#"#!/bin/sh
+read -r asked
+case $asked in *film-read*) ;; *) exit 1 ;; esac
+films=
+while case $asked in */proc/*) true ;; *) false ;; esac; do
+  asked=${asked#*/proc/}
+  films="$films${films:+,}{\"duration_ms\":6000,\"picture\":\"avc1.640028\",\"width\":96,\"height\":54,\"sounds\":[\"mp4a.40.2\"],\"marks\":[{\"start_ms\":0,\"title\":\"The Crossing\"},{\"start_ms\":4500,\"title\":null}]}"
+done
+printf '{"status":"done","result":{"kind":"films","films":[%s]}}' "$films"
+"#;
 const PATIENCE: Duration = Duration::from_secs(60);
 
 pub(super) struct World {
@@ -35,7 +48,7 @@ fn token(who: &str) -> String {
     who.get(..1).unwrap().repeat(43)
 }
 
-fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 2]) {
+fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 3]) {
     db.execute_batch(&format!(
         "INSERT INTO installation VALUES(1,'installation','owner');
          INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'{base}');
@@ -100,13 +113,18 @@ impl World {
             let aad = wordperch_crypto::aad::kavita_key("c1", id, &upstream.to_string());
             key.encrypt(secret.as_bytes(), &aad).unwrap()
         };
-        let (ann, bob) = (i64::from(READER.id), i64::from(OWNER.id));
+        let (ann, bob, kit) = (i64::from(READER.id), i64::from(OWNER.id), i64::from(RESTRICTED.id));
         let keys = [
             (ANN, ann, sealed(ANN, ann, READER.secret)),
             (BOB, bob, sealed(BOB, bob, OWNER.secret)),
+            (KIT, kit, sealed(KIT, kit, RESTRICTED.secret)),
         ];
         seed(&db, kavita.base().trim_end_matches('/'), keys);
         server.config.identity.allow_http = true;
+        let program = state.path().join("reads");
+        std::fs::write(&program, READS).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        server.prepare.helper = Some(Helper::new(program, Limits::default()));
         server.config.plugins.folder = state.path().join("plugins");
         server.config.origins = vec![ORIGIN.to_owned()];
         let api = Arc::new(server);
@@ -120,9 +138,18 @@ impl World {
     }
 
     pub(super) async fn with_films() -> Self {
+        Self::having(&[
+            ("Tide (2020).mp4", b"a drawn film"),
+            ("Tide (2020)-trailer.mp4", TRAILER),
+        ])
+        .await
+    }
+
+    pub(super) async fn having(files: &[(&str, &[u8])]) -> Self {
         let world = Box::pin(Self::new()).await;
-        world.put("Tide (2020).mp4", b"a drawn film");
-        world.put("Tide (2020)-trailer.mp4", TRAILER);
+        for (name, bytes) in files {
+            world.put(name, bytes);
+        }
         world.install().await;
         world.look().await;
         world

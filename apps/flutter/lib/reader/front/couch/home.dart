@@ -17,6 +17,7 @@ import '../../library_notice.dart';
 import '../../library_session.dart';
 import '../../plugins/views.dart';
 import '../../shelves.dart';
+import '../../watch/couch_rows.dart';
 import '../home_feed.dart';
 import '../home_moments.dart' show WeekOfReading;
 import '../home_page.dart' show OpenPassage;
@@ -24,6 +25,7 @@ import '../home_sections.dart';
 import '../home_words.dart';
 import 'covers.dart';
 import 'evening_desk.dart';
+import 'helper_row.dart';
 import 'hold_menu.dart';
 import 'home_hero.dart';
 import 'look.dart';
@@ -258,6 +260,14 @@ class _CouchHomeState extends State<CouchHome> {
     final shown = {for (final one in first) one.book.id};
     final shelved = _all.any((row) => row.books.length >= _least);
     return [
+      if (home.helpers case final found? when !session.offline)
+        for (final helper in found.cards)
+          CouchHelper(
+            session,
+            helper,
+            widget.details,
+            key: ValueKey(helper.id),
+          ),
       ?_stopped(),
       if (!shelved && home.titles.length >= _least)
         _lane(
@@ -314,6 +324,7 @@ class _CouchHomeState extends State<CouchHome> {
               open: widget.details,
             ),
             gap(74),
+            CouchWatching(session, widget.details),
             ..._lanes(context, first),
           ],
         ),

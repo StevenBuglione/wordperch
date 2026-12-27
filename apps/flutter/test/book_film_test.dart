@@ -62,6 +62,8 @@ class _Server {
           'year': ?(link['film'] as Json)['year'],
           'relation': 'adaptation',
           'trailer': (link['film'] as Json)['trailers'] != 0,
+          'watchable': false,
+          'pictures': <Json>[],
         },
     ],
   });
@@ -125,6 +127,7 @@ class _Server {
         'id': 'wordperch-video-files',
         'name': 'Video files',
         'readers': ['r1'],
+        'sections': <Json>[],
       },
     ],
   });

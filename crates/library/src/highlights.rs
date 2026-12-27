@@ -13,7 +13,7 @@ use wordperch_store::{Error, Result};
 
 use crate::notebook::listed;
 
-pub use older::{bring_back, brought_back, older};
+pub use older::{bring_back, brought_back, newest, older};
 
 pub const PAGE: usize = 50;
 const NEWEST_FIRST: &str = " ORDER BY n.created_at DESC, n.id LIMIT 50000";

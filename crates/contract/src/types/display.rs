@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Checkpoint, RemoteField, RemoteHandoff};
+use super::{Checkpoint, RemoteField, RemoteFilm, RemoteHandoff};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -174,7 +174,9 @@ pub struct StudyOperation {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DisplayStateInput {
-    #[wire(description = "home, pages, focus or listen.")]
+    #[wire(
+        description = "home, pages, focus, listen or film. Send film only when DisplayWaiting.takes lists it, and film with it."
+    )]
     pub mode: String,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -245,6 +247,9 @@ pub struct DisplayStateInput {
         description = "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
     )]
     pub handoff: Option<RemoteHandoff>,
+    #[serde(default)]
+    #[wire(optional, nullable, description = "The film on screen, while mode is film.")]
+    pub film: Option<RemoteFilm>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -263,7 +268,7 @@ pub struct DisplayWaiting {
     #[serde(default)]
     #[wire(
         optional,
-        description = "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+        description = "What this server takes in DisplayStateInput beyond the first version: showing, handoff and film."
     )]
     pub takes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -278,4 +283,24 @@ pub struct DisplayWaiting {
         description = "Whether this reader lets this TV use their own AI account. While it is false, everything that would ask it answers 403 tv_ai_off."
     )]
     pub ai: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether that includes what the reader pays for by use. While it is false, a model that costs them money answers 403 tv_ai_by_use_off."
+    )]
+    pub ai_by_use: Option<bool>,
+}
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<DisplayBookOpen>();
+    registry.include::<DisplayNowInput>();
+    registry.include::<DisplayNowReply>();
+    registry.include::<DisplayPhone>();
+    registry.include::<DisplayProgressSave>();
+    registry.include::<DisplayReading>();
+    registry.include::<DisplaySaveReply>();
+    registry.include::<DisplaySectionContent>();
+    registry.include::<DisplaySectionInfo>();
+    registry.include::<DisplayStateInput>();
+    registry.include::<DisplayWaiting>();
 }

@@ -17,6 +17,7 @@ class Scrap {
   String get quote => json['quote'] as String? ?? '';
   String get text => notePiece(json['text'] as String? ?? '');
   int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get chapterTitle => json['chapterTitle'] as String?;
   String? get thread => json['thread'] as String?;
   int get made => (json['createdAt'] as num?)?.toInt() ?? 0;
   ({String href, int start, int end})? get spot => switch (json) {
@@ -36,6 +37,7 @@ class OpenQuestion {
   String get block => json['block'] as String;
   String get text => json['text'] as String? ?? '';
   int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get chapterTitle => json['chapterTitle'] as String?;
 }
 
 class Journal {
@@ -49,6 +51,7 @@ class Journal {
     this.scrapCount = 0,
     this.next,
     this.canMakeOnePage = false,
+    this.unnumbered = const {},
   });
 
   factory Journal.fromJson(Json json) => Journal(
@@ -63,6 +66,10 @@ class Journal {
     scrapCount: (json['scrapCount'] as num?)?.toInt() ?? 0,
     next: json['next'] as String?,
     canMakeOnePage: json['canMakeOnePage'] == true,
+    unnumbered: {
+      for (final chapter in items(json, 'unnumbered'))
+        chapter['title'] as String: (chapter['after'] as num?)?.toInt() ?? 0,
+    },
   );
 
   final String book, title;
@@ -72,6 +79,7 @@ class Journal {
   final int pageCount, scrapCount;
   final String? next;
   final bool canMakeOnePage;
+  final Map<String, int> unnumbered;
 
   PageCard? get onePage =>
       pages.where((page) => page.kind == PageKind.book).firstOrNull;
@@ -92,15 +100,27 @@ class Journal {
     scrapCount: scrapCount,
     next: more.next,
     canMakeOnePage: canMakeOnePage,
+    unnumbered: {...more.unnumbered, ...unnumbered},
   );
 }
 
+typedef JournalPlace = ({int? chapter, String? name});
+
 class JournalStretch {
-  JournalStretch(this.chapter);
-  final int? chapter;
+  JournalStretch(this.place);
+  final JournalPlace place;
+  int? get chapter => place.chapter;
   final pages = <PageCard>[];
   final questions = <OpenQuestion>[];
   final scraps = <Scrap>[];
+
+  String? get title => [
+    place.name,
+    for (final page in pages) page.chapterTitle,
+    for (final question in questions)
+      if (question.chapter == chapter) question.chapterTitle,
+    for (final scrap in scraps) scrap.chapterTitle,
+  ].nonNulls.firstOrNull;
 }
 
 typedef JournalThread = ({
@@ -111,26 +131,49 @@ typedef JournalThread = ({
 });
 
 JournalThread threadOf(Journal journal, {int? here}) {
-  final stretches = <int?, JournalStretch>{};
-  JournalStretch at(int? chapter) =>
-      stretches[chapter] ??= JournalStretch(chapter);
-  final chapters = {for (final page in journal.pages) page.id: page.chapter};
+  final stretches = <JournalPlace, JournalStretch>{};
+  JournalStretch at(int? chapter, String? title) {
+    final name = title?.trim() ?? '';
+    final place = (
+      chapter: chapter,
+      name: chapter != null || name.isEmpty ? null : name,
+    );
+    return stretches[place] ??= JournalStretch(place);
+  }
+
+  final pages = {for (final page in journal.pages) page.id: page};
   for (final page in journal.pages.reversed) {
     if (page.kind != PageKind.person && page.kind != PageKind.book) {
-      at(page.chapter).pages.add(page);
+      at(page.chapter, page.chapterTitle).pages.add(page);
     }
   }
   for (final question in journal.questions) {
-    at(question.chapter ?? chapters[question.page]).questions.add(question);
+    final own = question.chapter != null || question.chapterTitle != null;
+    final page = own ? null : pages[question.page];
+    at(
+      question.chapter ?? page?.chapter,
+      question.chapterTitle ?? page?.chapterTitle,
+    ).questions.add(question);
   }
   final scraps = [...journal.scraps]..sort(_inBook);
   for (final scrap in scraps) {
-    at(scrap.chapter).scraps.add(scrap);
+    at(scrap.chapter, scrap.chapterTitle).scraps.add(scrap);
   }
-  final placed = [
-    for (final stretch in stretches.values)
-      if (stretch.chapter != null) stretch,
-  ]..sort((a, b) => a.chapter!.compareTo(b.chapter!));
+  final loose = stretches.remove((chapter: null, name: null));
+  final order = journal.unnumbered.keys.toList();
+  (int, int) spot(JournalStretch stretch) => switch (stretch.place) {
+    (chapter: final int number, name: _) => (number, -1),
+    (chapter: _, name: final name) => (
+      journal.unnumbered[name] ?? 0,
+      order.indexOf(name ?? ''),
+    ),
+  };
+  final placed = stretches.values.toList()
+    ..sort((a, b) {
+      final (one, two) = (spot(a), spot(b));
+      final apart = one.$1.compareTo(two.$1);
+      return apart == 0 ? one.$2.compareTo(two.$2) : apart;
+    });
   return (
     people: [
       for (final page in journal.pages)
@@ -138,13 +181,13 @@ JournalThread threadOf(Journal journal, {int? here}) {
     ],
     read: [
       for (final stretch in placed)
-        if (here == null || stretch.chapter! <= here) stretch,
+        if (here == null || spot(stretch).$1 <= here) stretch,
     ],
     later: [
       for (final stretch in placed)
-        if (here != null && stretch.chapter! > here) stretch,
+        if (here != null && spot(stretch).$1 > here) stretch,
     ],
-    loose: stretches[null],
+    loose: loose,
   );
 }
 

@@ -9,6 +9,7 @@ import 'api/models.g.dart'
 import 'catalog.dart';
 import 'notes.dart';
 import 'pairing.dart';
+import 'watching.dart' show FilmTrack;
 
 bool olderServer(ApiFailure e) => e.status == 404 || e.status == 405;
 
@@ -21,6 +22,35 @@ typedef RemoteHanded = ({
   String? title,
   String? link,
 });
+
+class RemoteFilmNow {
+  const RemoteFilmNow(this.data);
+  final Json data;
+  String get work => data['work'] as String;
+  String get title => data['title'] as String;
+  String? get series => data['series'] as String?;
+  bool get trailer => data['trailer'] == true;
+  Duration get at =>
+      Duration(milliseconds: (data['positionMs'] as num?)?.toInt() ?? 0);
+  Duration? get length => switch (data['durationMs']) {
+    final num ms when ms > 0 => Duration(milliseconds: ms.toInt()),
+    _ => null,
+  };
+  List<FilmTrack> _tracks(String name) => [
+    for (final one in (data[name] as List?) ?? const [])
+      (
+        id: (one as Map)['id'] as String,
+        name: one['name'] as String?,
+        language: one['language'] as String?,
+        forced: one['forced'] == true,
+        sounds: one['sounds'] == true,
+      ),
+  ];
+  List<FilmTrack> get sounds => _tracks('sounds');
+  List<FilmTrack> get subtitles => _tracks('subtitles');
+  String? get sound => data['sound'] as String?;
+  String? get subtitle => data['subtitle'] as String?;
+}
 
 class RemoteNow {
   RemoteNow(this.data);
@@ -37,6 +67,7 @@ class RemoteNow {
   bool get asks => data['asks'] == true;
   bool get askFirst => data['askFirst'] == true;
   bool? get ai => data['ai'] as bool?;
+  bool? get aiByUse => data['aiByUse'] as bool?;
   bool get saved => data['saved'] == true;
   bool get bookmarked => data['bookmarked'] == true;
   int get updatedAt => (data['updatedAt'] as num?)?.toInt() ?? 0;
@@ -76,6 +107,11 @@ class RemoteNow {
       data['href'] != null &&
       data['passageStart'] != null &&
       data['passageEnd'] != null;
+  RemoteFilmNow? get film => switch (data['film']) {
+    final Map<dynamic, dynamic> film when live && mode == 'film' =>
+      RemoteFilmNow(film.cast()),
+    _ => null,
+  };
   bool get reading =>
       live && mode != null && mode != 'home' && data['bookId'] != null;
   CatalogBook get book => CatalogBook.fromJson({
@@ -155,10 +191,10 @@ class RemoteControl {
         body: DisplayAskFirst(on: on),
       );
 
-  Future<void> lendAi(String id, {required bool on}) =>
+  Future<void> lendAi(String id, {required bool on, bool? byUse}) =>
       ApiCalls(api).setDisplayAi(
         id: id,
-        body: DisplayAi(on: on),
+        body: DisplayAi(on: on, byUse: byUse),
       );
 
   Future<RemoteNow> now(String id) async =>

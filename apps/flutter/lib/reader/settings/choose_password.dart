@@ -7,10 +7,12 @@ import '../../data/admin_door.dart';
 import '../../data/biometrics.dart';
 import '../../domain/account_rules.dart';
 import '../../ui/haptics.dart';
+import '../../ui/takes_keyboard.dart';
 import '../account_enrollment.dart';
 import '../components.dart';
 import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
+import '../front/parts.dart' show largeText;
 import '../i18n/language.dart';
 import '../password_field.dart';
 import '../phone_sign_in.dart';
@@ -167,6 +169,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
         !loading &&
         password.text.isNotEmpty &&
         (here || current.text.isNotEmpty);
+    final takesKeyboard = !busy && !largeText(context);
     void typed(String _) => setState(() => problem = null);
     return SetupStepPage(
       title: w.choosePasswordTitle,
@@ -201,20 +204,28 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
                 decoration: phoneCredential(context, w.settingsUsername),
               ),
               if (!here)
-                PasswordField(
-                  current,
-                  label: w.currentPassword,
-                  known: true,
+                TakesKeyboard(
+                  ready: takesKeyboard,
+                  builder: (focus) => PasswordField(
+                    current,
+                    focus: focus,
+                    label: w.currentPassword,
+                    known: true,
+                    enabled: !busy,
+                    onChanged: typed,
+                  ),
+                ),
+              TakesKeyboard(
+                key: const ValueKey('new'),
+                ready: here && takesKeyboard,
+                builder: (focus) => PasswordField(
+                  password,
+                  focus: focus,
+                  label: w.newPassword,
                   enabled: !busy,
                   onChanged: typed,
+                  onSubmitted: () => unawaited(submit()),
                 ),
-              PasswordField(
-                password,
-                key: const ValueKey('new'),
-                label: w.newPassword,
-                enabled: !busy,
-                onChanged: typed,
-                onSubmitted: () => unawaited(submit()),
               ),
             ], footer: w.setupPhonePasswordRule),
           ),

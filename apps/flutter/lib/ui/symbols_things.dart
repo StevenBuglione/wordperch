@@ -12,6 +12,11 @@ void drawTv(SymbolPen pen) => pen
   ..box(2.6, 4.4, 21.4, 16.8, 2.6)
   ..line(8.2, 20.2, 15.8, 20.2);
 
+void drawTvOff(SymbolPen pen) {
+  drawTv(pen);
+  pen.slash();
+}
+
 void drawDevices(SymbolPen pen) => pen
   ..trace(
     'M10.6 17.4H5.4Q2.6 17.4 2.6 14.6V7Q2.6 4.2 5.4 4.2H16.2Q18.9 4.2 19 6.7',
@@ -174,6 +179,17 @@ void drawFilm(SymbolPen pen) => pen
   ..line(3, 14.6, 7.2, 14.6)
   ..line(16.8, 9.4, 21, 9.4)
   ..line(16.8, 14.6, 21, 14.6);
+
+void drawCalendar(SymbolPen pen) => pen
+  ..box(3.2, 4.8, 20.8, 20.6, 3.4)
+  ..line(8, 2.9, 8, 6.4)
+  ..line(16, 2.9, 16, 6.4)
+  ..line(3.4, 9.6, 20.6, 9.6)
+  ..trace(
+    'M12 18.1C10.2 16.8 8.7 15.6 8.7 14C8.7 12.9 9.5 12.1 10.5 12.1'
+    'C11.1 12.1 11.7 12.4 12 13C12.3 12.4 12.9 12.1 13.5 12.1'
+    'C14.5 12.1 15.3 12.9 15.3 14C15.3 15.6 13.8 16.8 12 18.1Z',
+  );
 
 const _sheet =
     'M13.2 2.8H8.2Q5.2 2.8 5.2 5.8V18.2Q5.2 21.2 8.2 21.2H15.8'

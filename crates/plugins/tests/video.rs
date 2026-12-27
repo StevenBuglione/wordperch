@@ -17,7 +17,7 @@ use wordperch_plugins::market::Market;
 use wordperch_plugins::registry::Registries;
 use wordperch_plugins::shelf::Shelf;
 use wordperch_plugins_api::host::{Host as _, PluginVideo};
-use wordperch_video_api::{ClipKind, Failure, Item, Kind, Source};
+use wordperch_video_api::{ClipKind, Failure, Item, Kind, PictureKind, Source};
 
 const SAMPLE: &str = "hello-video";
 const FILES: &str = "wordperch-video-files";
@@ -115,6 +115,46 @@ async fn a_film_and_its_trailer_are_found_and_the_server_opens_the_file_itself()
 }
 
 #[tokio::test]
+async fn what_a_film_is_about_and_its_pictures_come_from_the_plugin() {
+    let home = home();
+    home.put("Films/Tide (2020).mp4", FILM);
+    home.put("Films/Tide (2020).txt", b"A keeper waits.");
+    home.put("Films/Tide (2020).jpg", b"a drawn picture");
+    home.put("Films/Vale (2018).mp4", FILM);
+    home.install(SAMPLE, package()).await;
+    home.lab.host.choose_folder(SAMPLE, "Films").unwrap();
+    settled(&home, 4).await;
+    let source = found(&home).unwrap().source;
+    let films = items(&*source).await;
+    let id = |title: &str| films.iter().find(|film| film.title == title).unwrap().id.clone();
+    let asked = [id("Tide"), id("Vale"), "nobody".to_owned()];
+
+    let told = source.details(&asked).await.unwrap();
+    let told: Vec<_> = told
+        .iter()
+        .map(|one| (one.id.as_str(), one.summary.as_deref()))
+        .collect();
+    assert_eq!(told, [(asked[0].as_str(), Some("A keeper waits."))]);
+
+    let drawn = source.artwork(&asked).await.unwrap();
+    assert_eq!(drawn.len(), 1);
+    assert_eq!((&drawn[0].id, drawn[0].pictures.len()), (&asked[0], 1));
+    let picture = &drawn[0].pictures[0];
+    assert_eq!(
+        (picture.kind, picture.place.path.as_str()),
+        (PictureKind::Backdrop, "Tide (2020).jpg")
+    );
+    let mut bytes = Vec::new();
+    source
+        .open(&picture.place)
+        .unwrap()
+        .file
+        .read_to_end(&mut bytes)
+        .unwrap();
+    assert_eq!(bytes, b"a drawn picture");
+}
+
+#[tokio::test]
 async fn only_the_file_that_was_named_is_opened() {
     let (home, source) = films().await;
     let trailer = trailer(&*source).await;
@@ -141,12 +181,18 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
     wordperch_plugins::reviewed::set_developer(&home.lab.store, false).unwrap();
     home.put("Films/Tide (2020)/Tide (2020).mp4", FILM);
     home.put("Films/Tide (2020)/trailer.mp4", TRAILER);
+    home.put("Films/Tide (2020)/poster.jpg", b"a drawn poster");
+    home.put(
+        "Films/Tide (2020)/movie.nfo",
+        b"<movie><plot>A keeper waits.</plot></movie>",
+    );
+    home.put("Films/Tide (2020)/Subs/Tide (2020).en.forced.srt", b"words");
     home.put("Films/Vale (2018)/Vale (2018)-trailer.mp4", TRAILER);
     let market = plugins_page(&home);
     assert_eq!(state(&market).await, MarketplaceState::Get);
     let wanted = MarketplaceGet {
         receipt: None,
-        version: "1.0.0".to_owned(),
+        version: "1.2.0".to_owned(),
         permissions: vec!["folders:read".to_owned(), "storage".to_owned()],
         registry: None,
         terms: None,
@@ -158,7 +204,8 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
 
     home.lab.host.choose_folder(FILES, "Films").unwrap();
     settled_of(&home, FILES, 3).await;
-    let found = items(&*of(&home, FILES).unwrap().source).await;
+    let source = of(&home, FILES).unwrap().source;
+    let found = items(&*source).await;
     let named = |title: &str| {
         let film = found.iter().find(|item| item.kind == Kind::Film && item.title == title);
         film.unwrap().id.clone()
@@ -168,6 +215,17 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
         let mut clips = found.iter().filter(|item| item.parent.as_ref() == Some(&film));
         assert_eq!(clips.next().unwrap().clip, Some(ClipKind::Trailer), "{title}");
     }
+
+    let tide = [named("Tide")];
+    let told = source.details(&tide).await.unwrap();
+    assert_eq!(told[0].summary.as_deref(), Some("A keeper waits."));
+    let drawn = source.artwork(&tide).await.unwrap();
+    assert_eq!(drawn[0].pictures[0].kind, PictureKind::Poster);
+    assert_eq!(drawn[0].pictures[0].place.path, "Tide (2020)/poster.jpg");
+    let said = source.subtitles(&tide).await.unwrap();
+    let words = &said[0].files[0];
+    assert_eq!(words.place.path, "Tide (2020)/Subs/Tide (2020).en.forced.srt");
+    assert_eq!((words.language.as_deref(), words.forced), (Some("en"), true));
 
     home.lab.host.set_enabled(FILES, false).await.unwrap();
     assert!(of(&home, FILES).is_none(), "turned off");

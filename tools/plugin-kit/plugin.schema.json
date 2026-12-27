@@ -37,7 +37,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 9."
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 10."
     },
     "description": {
       "type": "string",
@@ -1921,6 +1921,18 @@
             ]
           },
           "description": "How its videos play. FILE is a file in a folder the owner chose, which WordPerch opens and sends itself."
+        },
+        "has": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "DETAILS",
+              "ARTWORK",
+              "SUBTITLES"
+            ]
+          },
+          "description": "What else it can tell. DETAILS is what a film is about and its genres, ARTWORK its posters and pictures, SUBTITLES the subtitle files beside it."
         }
       }
     }

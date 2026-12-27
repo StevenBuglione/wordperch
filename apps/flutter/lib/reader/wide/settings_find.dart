@@ -67,6 +67,7 @@ class SettingsFinder {
     for (final row in SettingsRow.visible(
       standing,
       asks: session.activity != null,
+      helped: session.reader.helpers && !session.offline,
     )) {
       yield _page(row);
       for (final (setting, name) in _settings(row)) {
@@ -91,6 +92,7 @@ class SettingsFinder {
     SettingsRow.inbox => w.wideFindInbox,
     SettingsRow.activity => w.wideFindActivity,
     SettingsRow.aiActivity => w.wideFindAiActivity,
+    SettingsRow.helpers => w.wideFindHelpers,
     SettingsRow.theme => w.wideFindTheme,
     SettingsRow.intelligence => w.wideFindAi,
     SettingsRow.devices => w.wideFindDevices,
@@ -165,6 +167,8 @@ class SettingsFinder {
         (PhoneSetting.newBooks, w.clientUpdateBooks),
         (PhoneSetting.xrayGuides, w.clientUpdateXray),
         (PhoneSetting.adminReplies, w.clientAdminReplies),
+        if (session.reader.helpers)
+          (PhoneSetting.helperMessages, w.helpersAlerts),
         (PhoneSetting.readingReminder, w.phoneReminder),
       ],
       SettingsRow.library => [
@@ -194,14 +198,14 @@ class SettingsFinder {
     ])
       if (_exists(place))
         (
-          name: place.title(w, phone: true),
+          name: place.title(w),
           others: _placeOthers(place),
           row: SettingsRow.server,
           setting: null,
           place: place,
           above: () =>
               OwnerPage(session.access, reader: true, initial: place.path),
-          location: place.location(w, phone: true),
+          location: place.location(w),
         ),
   ];
 
@@ -220,6 +224,7 @@ class SettingsFinder {
     OwnerPlace.updates => w.wideFindUpdates,
     OwnerPlace.problems => w.wideFindProblems,
     OwnerPlace.address => w.wideFindAddress,
+    OwnerPlace.specialDays => w.wideFindDays,
     _ => '',
   };
 }

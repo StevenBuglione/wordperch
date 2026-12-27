@@ -64,6 +64,8 @@ struct State {
     files: BTreeMap<String, Vec<u8>>,
     programs: Programs,
     creating: Option<std::time::Duration>,
+    holds_next: bool,
+    holding: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,6 +157,18 @@ impl FakeEngine {
 
     pub fn volumes(&self) -> Vec<String> {
         lock(&self.state).volumes.keys().cloned().collect()
+    }
+
+    pub fn hold_next_container(&self) {
+        lock(&self.state).holds_next = true;
+    }
+
+    pub fn holding(&self) -> bool {
+        lock(&self.state).holding
+    }
+
+    pub fn let_go(&self) {
+        lock(&self.state).holding = false;
     }
 
     pub fn slow_to_create(&self, delay: std::time::Duration) {

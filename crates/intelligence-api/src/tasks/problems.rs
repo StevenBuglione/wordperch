@@ -3,6 +3,7 @@ use wordperch_providers_api::codes;
 use super::model::{Refusal, Status, Task, TaskError};
 
 pub const TV_OFF: &str = "tv_ai_off";
+pub const TV_BY_USE_OFF: &str = "tv_ai_by_use_off";
 pub const STOPPED: &str = "ai_task_stopped";
 pub const UNUSABLE: &str = "ai_answer_unusable";
 pub const EMPTY: &str = "ai_answer_empty";
@@ -34,8 +35,9 @@ pub const RETRYABLE: [&str; 15] = [
 
 pub const BUSY: [&str; 2] = ["local_provider_busy", "openrouter_free_busy"];
 
-const REFUSALS: [&str; 18] = [
+const REFUSALS: [&str; 19] = [
     TV_OFF,
+    TV_BY_USE_OFF,
     NOTES_WAITED,
     NOTES_DAILY,
     "intelligence_limit_daily",
@@ -244,7 +246,7 @@ pub fn words(code: &str) -> &'static str {
         "ai_provider_not_found" => "Your server doesn't offer this AI account any more. Choose another in Settings.",
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",
         "permission_denied" => crate::voice::AI_OFF,
-        TV_OFF => "Turn this on from your phone.",
+        TV_OFF | TV_BY_USE_OFF => "Turn this on from your phone.",
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
         "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",
         "codex_voice_unavailable" => "Voice isn't available right now. Try again in a few minutes.",

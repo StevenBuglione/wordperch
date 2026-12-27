@@ -67,6 +67,15 @@ pub enum Job {
         size: u32,
         output: PathBuf,
     },
+    FilmRead {
+        files: Vec<PathBuf>,
+    },
+    FilmSubtitles {
+        file: PathBuf,
+    },
+    FilmWords {
+        files: Vec<crate::film::Words>,
+    },
     Audiobook {
         files: Vec<PathBuf>,
     },
@@ -118,6 +127,15 @@ pub enum JobResult {
     Comic(crate::comic::ComicBook),
     ComicPage(crate::pdf::DrawnPage),
     Audio(crate::audio::Answer),
+    Films {
+        films: Vec<Option<crate::film::Film>>,
+    },
+    FilmSubtitles {
+        tracks: Vec<crate::film::Subtitles>,
+    },
+    FilmWords {
+        files: Vec<Vec<crate::film::Line>>,
+    },
     Audiobook {
         recordings: Vec<Option<crate::audiobook::Recording>>,
     },

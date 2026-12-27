@@ -32,8 +32,17 @@ def verify(browser, width, height):
             for part in shown:
                 expect(part).to_be_visible()
 
-        def back(name):
+        def leave():
+            """One page back. A page takes no Back while it still slides in or away."""
+            page.wait_for_timeout(700)
             click(page, WORDS.commonBack)
+            page.wait_for_timeout(700)
+
+        def back(name):
+            """One page back, then up to its title, which scrolls away with the drawing above the rows."""
+            leave()
+            page.mouse.move(width / 2, height / 2)
+            page.mouse.wheel(0, -2000)
             expect(heading(name)).to_be_visible()
 
         def admin(path):
@@ -58,12 +67,16 @@ def verify(browser, width, height):
         reader = admin("readers")["readers"][0]["id"]
         permissions = admin(f"readers/{reader}/permissions")["permissions"]
         assert permissions["download"] is False and permissions["metadata"] is True
-        while not heading(WORDS.serverPeople).count():
-            click(page, WORDS.commonBack)
-            page.wait_for_timeout(600)
+        for _ in range(4):
+            if heading(WORDS.serverPeople).count():
+                break
+            leave()
+            page.mouse.wheel(0, -2000)
+            page.wait_for_timeout(700)
+        expect(heading(WORDS.serverPeople)).to_be_visible()
         row(WORDS.serverMessages).click()
         expect(page.get_by_text("No feedback yet.")).to_be_visible()
-        click(page, WORDS.commonBack)
+        leave()
         back(home)
         visit(WORDS.adminPlacePlugins, row("ChatGPT"))
         back(home)
@@ -97,7 +110,7 @@ def verify(browser, width, height):
         guest.context.close()
         assert not errors, errors
         page.context.close()
-        print(browser.browser_type.name, "owner navigation passed at", width, height, flush=True)
+        print(browser.browser_type.name, browser.version, "owner navigation passed at", width, height, flush=True)
 
 
 if __name__ == "__main__":

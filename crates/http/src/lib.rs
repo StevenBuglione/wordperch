@@ -276,12 +276,16 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         >;
     type Music: wordperch_music_api::Access<wordperch_store::Sqlite>
         + wordperch_music_api::Places<wordperch_store::Sqlite>;
+    type Creations: wordperch_creations_api::Creations + std::fmt::Debug;
+    type Helpers: wordperch_helpers_api::Helpers<wordperch_store::Sqlite> + std::fmt::Debug;
     type Audiobooks: wordperch_audiobooks_api::Audiobooks<wordperch_store::Sqlite>;
     type FolderAudio: wordperch_folders_api::audio::Audio<wordperch_store::Sqlite>;
     type Video: wordperch_video_api::Access<wordperch_store::Sqlite>
         + wordperch_video_api::Index<wordperch_store::Sqlite>
         + wordperch_video_api::Links<wordperch_store::Sqlite>
-        + wordperch_video_api::Trailers<wordperch_store::Sqlite>;
+        + wordperch_video_api::Trailers<wordperch_store::Sqlite>
+        + wordperch_video_api::Films<wordperch_store::Sqlite>
+        + wordperch_video_api::Watching<wordperch_store::Sqlite>;
     type Notebook: wordperch_notebook_api::Notebook<wordperch_store::Sqlite>;
     type SpeechChoices: wordperch_speech_api::Choices<wordperch_store::Sqlite>;
     type SpeechConnect: wordperch_speech_api::Connect;
@@ -315,8 +319,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
-        openrouter_api: String,
-        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+        setup: wordperch_providers_api::accounts::Setup<'_, hosts::Accounts<Self>>,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
@@ -462,6 +465,8 @@ impl Services for Tested {
     type PluginRegistries = wordperch_plugins::registry::Registries;
     type PluginMarket = wordperch_plugins::market::Market;
     type Music = wordperch_music::Music;
+    type Creations = wordperch_creations::Creations;
+    type Helpers = wordperch_helpers::Helpers<Self::Creations>;
     type Audiobooks = wordperch_audiobooks::Audiobooks;
     type FolderAudio = wordperch_folders::Folders;
     type Video = wordperch_video::Video;
@@ -499,16 +504,10 @@ impl Services for Tested {
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
-        openrouter_api: String,
-        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+        setup: wordperch_providers_api::accounts::Setup<'_, wordperch_providers::accounts::Accounts>,
     ) -> wordperch_providers::accounts::Accounts {
         wordperch_providers::wiring::accounts::<<Self as Services>::AccountsVault, <Self as Services>::Ai>(
-            store,
-            aead,
-            host,
-            harnesses,
-            openrouter_api,
-            turns,
+            store, aead, host, harnesses, setup,
         )
     }
 

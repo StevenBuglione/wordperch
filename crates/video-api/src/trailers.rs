@@ -15,6 +15,7 @@ pub struct Viewer<'a> {
     pub reader: &'a str,
     pub sources: &'a [String],
     pub ages: Option<Ages>,
+    pub shared: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

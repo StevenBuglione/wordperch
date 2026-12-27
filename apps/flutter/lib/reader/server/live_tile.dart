@@ -16,6 +16,7 @@ enum ServerPlace {
   music(WpSymbol.music, Color(0xffef3261)),
   video(WpSymbol.film, Color(0xff5856d6)),
   plugins(WpSymbol.puzzle, Color(0xff00a5b9)),
+  days(WpSymbol.calendar, Color(0xffff3c32)),
   backups(WpSymbol.cloud, Color(0xff28b856)),
   updates(WpSymbol.refresh, Color(0xff087fff)),
   problems(WpSymbol.alert, Color(0xffff3c32)),
@@ -33,6 +34,7 @@ enum ServerPlace {
   permissions(WpSymbol.shield, Color(0xff087fff)),
   ai(WpSymbol.sparkles, Color(0xff9b50ed)),
   setup(WpSymbol.flag, Color(0xffb25000)),
+  helpers(WpSymbol.idea, Color(0xffe8aa00)),
   aside(WpSymbol.clock, Color(0xff787880));
 
   const ServerPlace(this.symbol, this.color);

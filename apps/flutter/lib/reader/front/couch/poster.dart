@@ -150,11 +150,13 @@ class PosterFrame extends StatelessWidget {
     required this.child,
     this.height,
     this.says,
+    this.over,
     super.key,
   });
   final double width;
   final double? height;
   final String? says;
+  final Widget? over;
   final Widget child;
 
   @override
@@ -190,7 +192,10 @@ class PosterFrame extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ExcludeSemantics(child: child),
-                  if (says case final line?) _Said(line, width),
+                  if (says case final line?)
+                    _Said(line, width, lift: over == null ? 0 : 10),
+                  if (over case final line?)
+                    Positioned(left: 14, right: 14, bottom: 12, child: line),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       borderRadius: radius,
@@ -208,13 +213,14 @@ class PosterFrame extends StatelessWidget {
 }
 
 class _Said extends StatelessWidget {
-  const _Said(this.line, this.width);
+  const _Said(this.line, this.width, {this.lift = 0});
   final String line;
-  final double width;
+  final double width, lift;
 
   static const _shade = [
-    Color(0xeb000000),
-    Color(0xb8000000),
+    Color(0xf5000000),
+    Color(0xf0000000),
+    Color(0x99000000),
     Color(0x00000000),
   ];
 
@@ -228,7 +234,12 @@ class _Said extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              padding: EdgeInsets.fromLTRB(12, 64, 12, width * .07),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                width * .5,
+                12,
+                width * .07 + lift,
+              ),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -237,7 +248,7 @@ class _Said extends StatelessWidget {
                     for (final color in _shade)
                       color.withValues(alpha: color.a * shown),
                   ],
-                  stops: const [.1, .5, 1],
+                  stops: const [0, .4, .66, 1],
                 ),
               ),
               child: FittedBox(

@@ -277,6 +277,7 @@ class CouchShelf extends StatefulWidget {
     this.edge = 80,
     this.first = false,
     this.leads = false,
+    this.keeps = false,
     this.start = 0,
     super.key,
   });
@@ -287,7 +288,7 @@ class CouchShelf extends StatefulWidget {
   final CouchCell cell;
   final ValueChanged<int> open;
   final CouchHold? hold;
-  final bool first, leads;
+  final bool first, leads, keeps;
 
   @override
   State<CouchShelf> createState() => _CouchShelfState();
@@ -343,6 +344,10 @@ class _CouchShelfState extends LaneState<CouchShelf> {
         ? box.localToGlobal(Offset.zero).dy
         : view.getOffsetToReveal(box, 0).offset;
   }
+
+  @override
+  bool enter({double? across, bool down = true}) =>
+      super.enter(across: widget.keeps ? null : across, down: down);
 
   @override
   int nearest(double across, {required bool down}) {

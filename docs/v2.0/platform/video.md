@@ -1,8 +1,8 @@
 # Films, series and trailers
 
-**Approved on December 25, 2026.** [Stage 1](#stage-1-as-built) is built: a book's trailer on the TV's Home. The rest is
-a plan. It covers a plugin contract for video, links from books
-to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
+**Approved on December 25, 2026.** [Stage 1](#stage-1-as-built) is built: a book's trailer on the TV's Home. So is
+[stage 2](#stage-2-as-built): watching films and series from folders. The rest is a plan. It covers a plugin contract for
+video, links from books to their films, trailers on Home, and playing. Outside facts were looked up on December 25, 2026
 ([sources](#sources-and-what-is-unproven)). Names and numbers are drafts.
 
 Video comes from plugins, like music. **Video files**, the official example, plays films from folders the owner chose.
@@ -430,7 +430,8 @@ Nothing stores a path or address. A copy is *source plugin + item id*, and it is
 
 ### Server tables
 
-Migration number open until the join. `crates/video` owns all of them.
+This is the whole plan. Stage 1 made the tables for links, trailers and access, and stage 2 those for shelves and
+places. Numbers stay open until the join. `crates/video` owns all of them.
 
 ```sql
 screen_works(id, kind, parent, number, title, sort_title, year, minimum_age, added_at)
@@ -456,17 +457,19 @@ Each reader route has a `/api/v2/display/…` twin for a paired TV. Admin routes
 
 | Route | Does |
 | --- | --- |
-| `GET /api/v2/me/video?kind=&section=&after=` | A page of works. Search returns them as a group of its own |
+| `GET /api/v2/me/video?kind=&query=&order=&after=&limit=` | A page of films, series or both. With `query`, only those whose title has a word that starts with each word asked for, accents or not |
 | `GET /api/v2/me/video/works/{work}`, `…/artwork/{picture}` | One work: details, seasons, clips, copies, books |
 | `GET /api/v2/me/video/continue` | Continue Watching |
 | `GET /api/v2/me/books/{book}/screen` | The films of a book, and its trailer |
 | `POST /api/v2/me/video/works/{work}/play` | Starts playing: sends what the device can play, gets the answer below |
 | `POST /api/v2/me/video/plays/{play}/report`, `DELETE …/{play}` | State and place, and the end |
 | `GET /api/v2/play/{part}?ticket=…` | The bytes, with ranges |
-| `PUT /api/v2/me/video/works/{work}/watched` | Watched, not watched, keep off the TV |
+| `PUT /api/v2/me/video/works/{work}/watched` | Watched or not watched |
+| `PUT /api/v2/me/video/works/{work}/off-tv` | Keeps it off every TV. Only from the reader's own devices |
+| `GET, DELETE /api/v2/me/video/history` | What this reader watched. Only on their own devices |
 | `GET, POST, DELETE /api/v2/me/plugins/{plugin}/account` | The sign-in steps |
 | `GET, POST, PUT /api/v2/admin/screen/links` | Links and suggestions |
-| `GET, PUT /api/v2/admin/video/sources/{source}` | Who may watch what, the order, how far the index is |
+| `GET /api/v2/admin/video`, `PUT …/sources/{source}/readers` | Who may watch, for a whole plugin or one of its folders |
 
 ```json
 {
@@ -547,7 +550,7 @@ EMBED can't do any of this: YouTube allows nothing drawn over its player.
 
 Without a video source, none of this shows. Continue Watching is a row of its own on Home, below the reading rows.
 Watching never changes a reading place, and reading never changes a watching place. A work counts as watched when the
-credits begin, or at 95 percent.
+credits begin, or at 95 percent. Stage 2 knows only the 95 percent.
 
 - **Who may watch.** Nobody but the admin until the admin says so, per source and section, as with music. A film shows
   only to someone who may see one of its copies, with details from those copies only. A linked film without a copy shows
@@ -556,7 +559,8 @@ credits begin, or at 95 percent.
   is what they see here, narrowed further by WordPerch, never widened. A reader without one sees nothing of that source.
   An admin can connect a child to a managed profile.
 - **Children.** A reader can have a highest age. An unknown age counts as too high. If copies disagree, the higher age
-  wins.
+  wins. Kavita's "include unknowns" is about books and doesn't open a film. A film whose age is lost while it plays
+  stops, and nothing names it any more: no shelf, place, picture, trailer or line on a book's page.
 - **In step.** Connecting asks once: "Keep your place in step with Plex?" If yes, places go both ways. The newest change
   wins, except that an older place never undoes "watched". WordPerch recognises its own changes coming back. If no,
   WordPerch reads and writes no places there, as far as the service lets a film play without keeping one.
@@ -654,20 +658,107 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **The picture is a surface beneath the app.** Flutter leaves an opening in Home's background and draws the shade and
   the words over it. A texture was tried first: the app then redraws the whole screen for every picture of the film.
   With the surface it draws nothing while the trailer plays.
-- **The app's window must be see-through for that.** The app switches it over by itself as soon as the server has a
-  trailer and *Trailers on Home* is on, and back when either stops being so. Nobody has to restart anything. Flutter's
-  own surface takes both states: a surface format and an order. A filmed simulated TV showed the same brightness in
-  every frame across six switches. A server without a trailer keeps today's solid window, and so does a TV with the
-  switch off. The TV remembers the last state for its next start.
+- **The app's window must be see-through for that, and only on Home.** The app always starts with a solid window. It
+  opens the window when the server has a trailer, *Trailers on Home* is on and Home has been in front for half a second,
+  so the change happens at rest. Another tab, a book, Focus or any page over Home makes it solid again at once. Flutter's
+  own surface takes both states: a surface format and an order. A server without a trailer never opens it. A film that
+  is watched full screen opens it too, for as long as its player is there. `couch_trailer_test.dart` walks the pages and
+  names the one place that may ask.
+- **Why only on Home.** On a real TV (Android 12, 32-bit), five rounds with each window: Home 12.8 % late frames
+  see-through and 21.7 % solid, the Library 8.2 % and 1.4 %, Focus no difference. The rule set beforehand was at most 5
+  points more. One round holds 109 of the Library's 158 late frames, so the number is rough. No trailer played in that
+  measurement: what a playing trailer costs there, and how one starts, is still unmeasured.
 - **When it stays still.** Besides the cases above: with a light theme or more contrast, and when the film doesn't start
   within 12 seconds. The decoder is given back when the light moves, Home is left or the app goes to the background.
 - **The connection.** The TV asks Android right before a trailer starts, and none starts on a metered connection. On a
   simulated TV, one Wi-Fi network marked as metered kept the book's still card, and unmarked it played the trailer.
 - **The plugin** is on the Plugins page like every other one: get, turn off, remove. Removing it keeps the files, the
   links and who may watch.
+- **Which subtitle file belongs to which film.** *Video files* takes a file that starts with the film's name, such as
+  `Tide (2020).en.forced.srt`, in the film's folder or a folder called `Subs` or `Subtitles` there, also in a folder of
+  the film's name inside it. A film alone in its folder has every such file there, and an episode those with its number.
+  What stands after the name tells the language (a code or a name), `forced`, and `sdh` or `cc`. Files that could belong
+  to two films are left out. A film has at most 40.
 - **Who may use the contract.** `plugins/draft/video.wit` is offered only to builds listed in
   `plugins/draft/allowed.sha256`. A new version of Video files needs its digest
   there, on the [shelf](plugin-collection.md) and in the review ledger.
+
+## Stage 2, as built
+
+- **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
+  *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
+  settings exists only while a video plugin is installed.
+- **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for
+  the books, at the width of a cover, and the search field then looks among them only.
+- **Search on Library** finds films and series by the words of their titles, as rows such as *Film · 2019* after the
+  authors, series and collections. The server decides what the reader may watch. Films that can't be reached leave the
+  books' answer as it is, and a server without films isn't asked. The TV gives them a tab of their own and puts the
+  first two among the top results.
+- **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
+  stands in the line of facts.
+- **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the
+  trailers, so our own controls lie over it on every device. The phone offers a choice of sound where its system does.
+- **Subtitles inside a film.** The TV shows those Media3 finds in the file. For phone, iPad and web the server reads the
+  text tracks of an MP4 or MOV file (`tx3g` and `text`) in its isolated helper, and `GET
+  /api/v2/play/{part}/subtitles` sends them for the ticket of the film that plays, never longer than it plays. Other
+  kinds, and tracks inside Matroska and WebM files, are not read there yet.
+- **Subtitle files beside a film** (`.srt` and `.vtt`) work on every device and with every kind of film. The plugin says
+  which files there are, for which copy, in which language, and whether they are only for other languages (*forced*) or
+  also tell the sounds. The answer to starting a film names them, and `GET /api/v2/play/{part}/subtitles/{track}` sends
+  one as WebVTT, for the TV. Phone, iPad and web get them after the inner ones in the list above. Both ask for the film's
+  own ticket, so who may watch and up to which age is checked as for the film. A file that has gone since is sent empty,
+  so the film doesn't stop. Trailers have none.
+- **Older text encodings.** The helper turns every file into UTF-8. It looks for a byte order mark, then for UTF-8 and
+  UTF-16, and then takes the encoding its language was usually written in, such as Windows-1251 for Russian. Without a
+  language it guesses from the letters. Styles, positions and fonts are dropped.
+- **Subtitles are off until chosen**, for each film and episode.
+- **The pause view** has *Info*, *Scenes* and *Continue Watching*. Scenes are the chapters in the file. One the reader
+  hasn't reached shows its number and time, without a picture or a name.
+- **No spoilers from a film.** On the page of an unfinished book, its film shows a picture and title only. The film's
+  own page has the text.
+- **The next episode** starts after ten seconds unless Back stops it, and never more than three in a row without a
+  press.
+- **Off the TV.** A reader can keep a film or series off every TV from their phone. TVs can't undo it.
+- **Who can watch** is set for each folder when a plugin has several, else once for the plugin. A new folder belongs to
+  those who may watch everything the plugin has.
+- **Pictures** are a poster, backdrop or still beside the film. The server opens and shrinks them itself, so a plugin
+  never learns when somebody looks. Without one, the film shows its title on a drawn card.
+
+### Buttons outside the app
+
+While a film is open, the lock screen, the notification and the buttons on headphones belong to it: play, pause, ten
+seconds back and ahead, and the place. The track buttons on headphones go ten seconds too, because a double press is the
+only way to skip with some of them. Nothing pressed there reaches the book or its music, also before the film's first picture and while it is paused. When the film is closed, the book is
+shown again, paused at its place, if it was there before.
+
+- `FilmOutside` (`lib/reader/watch/film_outside.dart`) tells the phone about the film and does what is pressed. Both
+  players have one.
+- On Android it is `NativeMusic.film()`. While one exists, the other players' notifications wait and their presses go to it.
+  Taking the sound from a book arrives as `lost`, which a film never hears, so it can't pause itself.
+- On iPhone and iPad it is `FilmNowPlaying`, which takes the place of the book's `NowPlaying`. The book's own music gives up
+  the buttons through `NativeMusic.yieldToFilm`.
+- A film pauses when the app leaves the screen or headphones are pulled out. Pressing play on the lock screen goes on with
+  its sound.
+- In a browser the buttons are the browser's own.
+
+`test/native_music_test.dart`, `test/now_playing_test.dart` and `test/watch_test.dart` check this.
+
+### The phone and the TV
+
+The TV says what it plays in the same `PUT /api/v2/display/state` as its reading, with the mode `film` and a `film`: the
+work, title, place, length, sounds and subtitles. It sends that only to a server whose `takes` lists `film`. An older one
+hears `home`.
+
+| Command | Does |
+| --- | --- |
+| `watch:<work>` | Starts or goes on with a film. Allowed from any page of the TV, and kept for 30 seconds |
+| `seek:<seconds>` | Goes to a place |
+| `sound:<id>`, `subtitles:<id>`, `subtitles:off` | Chooses a track |
+| `pause`, `play`, `back`, `forward` | As for a book. Back and forward are ten seconds |
+| `settle` | Pauses and saves the place |
+
+*Watch here* sends `settle`, waits until the TV says the place is saved, and goes on from it on the phone. The TV stays
+paused on the film, as it does with a book. Moving a film the other way pauses the phone, saves the place and sends `watch`.
 
 ## Sources and what is unproven
 
@@ -701,5 +792,6 @@ Unproven:
   how a stopped conversion is cleaned up.
 - YouTube documents its player's script, not the messages below it.
 - What licence fees, if any, apply to a free, self-hosted converter.
-- HDR under Flutter on a real TV, and what the see-through window costs on a TV with a weak chip.
-- Everything after stage 1. Those drafts parse together with today's plugin API, and that is all.
+- HDR under Flutter on a real TV, and what a playing trailer costs there.
+- Stage 2 on a real TV, iPhone and iPad.
+- Everything after stage 2. Those drafts parse together with today's plugin API, and that is all.

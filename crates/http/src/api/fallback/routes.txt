@@ -107,12 +107,16 @@ health
                 (method:POST) *
               retry
                 (method:POST) *
+        helpers
+          (method:GET) *
+          (method:PUT) *
         home
           (method:GET) *
           (method:PUT) *
           dates
             (method:POST) *
             {id}
+              (method:PUT) *
               (method:DELETE) *
         marketplace
           (method:GET) *
@@ -722,6 +726,27 @@ health
               (method:DELETE) *
               keep
                 (method:POST) *
+        helpers
+          (method:GET) *
+          (method:POST) *
+          preview
+            (method:POST) *
+          clock
+            (method:PUT) *
+          offer
+            (method:DELETE) *
+          {id}
+            (method:GET) *
+            (method:PATCH) *
+            (method:DELETE) *
+            history
+              (method:GET) *
+            press
+              (method:POST) *
+            runs
+              {run}
+                undo
+                  (method:POST) *
         automations
           (method:GET) *
           (method:POST) *
@@ -735,9 +760,28 @@ health
             retry
               (method:POST) *
         video
+          (method:GET) *
+          continue
+            (method:GET) *
+          history
+            (method:GET) *
+            (method:DELETE) *
           works
             {work}
+              (method:GET) *
+              artwork
+                {picture}
+                  (method:GET) *
               play
+                (method:POST) *
+              watched
+                (method:PUT) *
+              off-tv
+                (method:PUT) *
+          plays
+            {play}
+              (method:DELETE) *
+              report
                 (method:POST) *
       display
         (method:GET) *
@@ -873,6 +917,10 @@ health
         intelligence
           (method:GET) *
         me
+          helpers
+            {id}
+              press
+                (method:POST) *
           notebook
             (method:GET) *
             books
@@ -998,11 +1046,25 @@ health
           feedback
             (method:POST) *
           video
+            (method:GET) *
+            continue
+              (method:GET) *
             trailers
               (method:GET) *
             works
               {work}
+                (method:GET) *
+                artwork
+                  {picture}
+                    (method:GET) *
                 play
+                  (method:POST) *
+                watched
+                  (method:PUT) *
+            plays
+              {play}
+                (method:DELETE) *
+                report
                   (method:POST) *
         jobs
           (method:GET) *
@@ -1289,6 +1351,8 @@ health
       play
         {part}
           (method:GET) *
+          subtitles
+            (method:GET) *
   (RateLimit reader-sign-in)
     api
       v2

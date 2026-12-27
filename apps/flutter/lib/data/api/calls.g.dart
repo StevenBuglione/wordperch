@@ -372,8 +372,8 @@ final class ApiCalls {
     return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 
-  Future<Inbox> readerInbox({String? reader}) async {
-    final reply = await api.call(Operation.readerInbox, reader: reader);
+  Future<Inbox> readerInbox({String? helpers, String? reader}) async {
+    final reply = await api.call(Operation.readerInbox, query: {'helpers': ?helpers}, reader: reader);
     return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
@@ -1074,8 +1074,8 @@ final class ApiCalls {
     await api.call(Operation.disconnectDisplay, reader: reader);
   }
 
-  Future<Home> displayHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
-    final reply = await api.call(Operation.displayHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
+  Future<Home> displayHome({String? query, int? wpm, int? utcOffset, String? language, String? reader}) async {
+    final reply = await api.call(Operation.displayHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString(), 'language': ?language}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
@@ -1379,8 +1379,8 @@ final class ApiCalls {
     return _decode(() => FeedbackItem.fromJson(_json(reply) as Json));
   }
 
-  Future<Inbox> displayInbox({String? reader}) async {
-    final reply = await api.call(Operation.displayInbox, reader: reader);
+  Future<Inbox> displayInbox({String? helpers, String? reader}) async {
+    final reply = await api.call(Operation.displayInbox, query: {'helpers': ?helpers}, reader: reader);
     return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
@@ -2045,6 +2045,73 @@ final class ApiCalls {
     await api.call(Operation.readerSawChapterQuestion, path: {'id': id, 'question': question}, body: body.toJson(), reader: reader);
   }
 
+  Future<Helpers> readerHelpers({String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelpers, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helpers.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> keepHelper({String? language, int? wpm, required HelperKeep body, String? reader}) async {
+    final reply = await api.call(Operation.keepHelper, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<HelperPreview> previewHelper({String? language, int? wpm, required HelperTry body, String? reader}) async {
+    final reply = await api.call(Operation.previewHelper, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => HelperPreview.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> setHelperClock({String? language, int? wpm, required HelperClock body, String? reader}) async {
+    await api.call(Operation.setHelperClock, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> closeHelperOffer({String? reader}) async {
+    await api.call(Operation.closeHelperOffer, reader: reader);
+  }
+
+  Future<Helper> readerHelper({required String id, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> changeHelper({required String id, String? language, int? wpm, required HelperEdit body, String? reader}) async {
+    final reply = await api.call(Operation.changeHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> removeHelper({required String id, String? reader}) async {
+    await api.call(Operation.removeHelper, path: {'id': id}, reader: reader);
+  }
+
+  Future<HelperHistory> readerHelperHistory({required String id, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.readerHelperHistory, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => HelperHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> pressHelper({required String id, String? language, int? wpm, required HelperPressed body, String? reader}) async {
+    final reply = await api.call(Operation.pressHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> displayPressHelper({required String id, String? language, int? wpm, required HelperPressed body, String? reader}) async {
+    final reply = await api.call(Operation.displayPressHelper, path: {'id': id}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<Helper> undoHelperRun({required String id, required String run, String? language, int? wpm, String? reader}) async {
+    final reply = await api.call(Operation.undoHelperRun, path: {'id': id, 'run': run}, query: {'language': ?language, 'wpm': ?wpm?.toString()}, reader: reader);
+    return _decode(() => Helper.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminHelpers> adminHelpers({String? reader}) async {
+    final reply = await api.call(Operation.adminHelpers, reader: reader);
+    return _decode(() => AdminHelpers.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminHelpers> turnHelpers({required AdminHelpersChange body, String? reader}) async {
+    final reply = await api.call(Operation.turnHelpers, body: body.toJson(), reader: reader);
+    return _decode(() => AdminHelpers.fromJson(_json(reply) as Json));
+  }
+
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
     return _decode(() => [for (final e in _json(reply) as List) ModelOption.fromJson(e as Json)]);
@@ -2349,6 +2416,11 @@ final class ApiCalls {
 
   Future<AdminHome> addAdminHomeDate({required AdminHomeDateInput body, String? reader}) async {
     final reply = await api.call(Operation.addAdminHomeDate, body: body.toJson(), reader: reader);
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminHome> changeAdminHomeDate({required String id, required AdminHomeDateInput body, String? reader}) async {
+    final reply = await api.call(Operation.changeAdminHomeDate, path: {'id': id}, body: body.toJson(), reader: reader);
     return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
@@ -2677,8 +2749,8 @@ final class ApiCalls {
     return _decode(() => PluginUpdates.fromJson(_json(reply) as Json));
   }
 
-  Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
-    final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
+  Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? language, String? reader}) async {
+    final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString(), 'language': ?language}, reader: reader);
     return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
@@ -2883,28 +2955,9 @@ final class ApiCalls {
     return _decode(() => ScreenFilms.fromJson(_json(reply) as Json));
   }
 
-  Future<AdminVideo> getAdminVideo({String? reader}) async {
-    final reply = await api.call(Operation.getAdminVideo, reader: reader);
-    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
-  }
-
-  Future<AdminVideo> setAdminVideoReaders({required String source, required VideoReaders body, String? reader}) async {
-    final reply = await api.call(Operation.setAdminVideoReaders, path: {'source': source}, body: body.toJson(), reader: reader);
-    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
-  }
-
   Future<BookScreen> getBookScreen({required String book, String? reader}) async {
     final reply = await api.call(Operation.getBookScreen, path: {'book': book}, reader: reader);
     return _decode(() => BookScreen.fromJson(_json(reply) as Json));
-  }
-
-  Future<VideoPlay> playVideo({required String work, required VideoPlayRequest body, String? reader}) async {
-    final reply = await api.call(Operation.playVideo, path: {'work': work}, body: body.toJson(), reader: reader);
-    return _decode(() => VideoPlay.fromJson(_json(reply) as Json));
-  }
-
-  Future<Reply> playPart({required String part, String? ticket, String? reader}) async {
-    return api.call(Operation.playPart, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
   }
 
   Future<BookScreen> displayBookScreen({required String book, String? reader}) async {
@@ -2917,9 +2970,112 @@ final class ApiCalls {
     return _decode(() => BookTrailers.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminVideo> getAdminVideo({String? reader}) async {
+    final reply = await api.call(Operation.getAdminVideo, reader: reader);
+    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
+  }
+
+  Future<AdminVideo> setAdminVideoReaders({required String source, required VideoReaders body, String? reader}) async {
+    final reply = await api.call(Operation.setAdminVideoReaders, path: {'source': source}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminVideo.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoShelf> getVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.getVideo, query: {'kind': ?kind, 'query': ?query, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
+    return _decode(() => VideoShelf.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoCards> getVideoContinue({String? reader}) async {
+    final reply = await api.call(Operation.getVideoContinue, reader: reader);
+    return _decode(() => VideoCards.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoWork> getVideoWork({required String work, String? reader}) async {
+    final reply = await api.call(Operation.getVideoWork, path: {'work': work}, reader: reader);
+    return _decode(() => VideoWork.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> getVideoArtwork({required String work, required String picture, int? width, String? v, String? reader}) async {
+    return api.call(Operation.getVideoArtwork, path: {'work': work, 'picture': picture}, query: {'width': ?width?.toString(), 'v': ?v}, reader: reader);
+  }
+
+  Future<VideoPlay> playVideo({required String work, required VideoPlayRequest body, String? reader}) async {
+    final reply = await api.call(Operation.playVideo, path: {'work': work}, body: body.toJson(), reader: reader);
+    return _decode(() => VideoPlay.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> setVideoWatched({required String work, required VideoWatchedChange body, String? reader}) async {
+    await api.call(Operation.setVideoWatched, path: {'work': work}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> reportVideo({required String play, required VideoReport body, String? reader}) async {
+    await api.call(Operation.reportVideo, path: {'play': play}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> endVideo({required String play, String? reader}) async {
+    await api.call(Operation.endVideo, path: {'play': play}, reader: reader);
+  }
+
+  Future<void> setVideoOffTv({required String work, required VideoOffTvChange body, String? reader}) async {
+    await api.call(Operation.setVideoOffTv, path: {'work': work}, body: body.toJson(), reader: reader);
+  }
+
+  Future<VideoHistory> getVideoHistory({int? before, String? reader}) async {
+    final reply = await api.call(Operation.getVideoHistory, query: {'before': ?before?.toString()}, reader: reader);
+    return _decode(() => VideoHistory.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetVideoHistory({String? reader}) async {
+    await api.call(Operation.forgetVideoHistory, reader: reader);
+  }
+
+  Future<Reply> playPart({required String part, String? ticket, String? reader}) async {
+    return api.call(Operation.playPart, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
+  }
+
+  Future<VideoSubtitles> playSubtitles({required String part, String? ticket, String? reader}) async {
+    final reply = await api.call(Operation.playSubtitles, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
+    return _decode(() => VideoSubtitles.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> playSubtitleFile({required String part, required String track, String? ticket, String? reader}) async {
+    return api.call(Operation.playSubtitleFile, path: {'part': part, 'track': track}, query: {'ticket': ?ticket}, reader: reader);
+  }
+
+  Future<VideoShelf> displayVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {
+    final reply = await api.call(Operation.displayVideo, query: {'kind': ?kind, 'query': ?query, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
+    return _decode(() => VideoShelf.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoCards> displayVideoContinue({String? reader}) async {
+    final reply = await api.call(Operation.displayVideoContinue, reader: reader);
+    return _decode(() => VideoCards.fromJson(_json(reply) as Json));
+  }
+
+  Future<VideoWork> displayVideoWork({required String work, String? reader}) async {
+    final reply = await api.call(Operation.displayVideoWork, path: {'work': work}, reader: reader);
+    return _decode(() => VideoWork.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> displayVideoArtwork({required String work, required String picture, int? width, String? v, String? reader}) async {
+    return api.call(Operation.displayVideoArtwork, path: {'work': work, 'picture': picture}, query: {'width': ?width?.toString(), 'v': ?v}, reader: reader);
+  }
+
   Future<VideoPlay> displayVideoPlay({required String work, required VideoPlayRequest body, String? reader}) async {
     final reply = await api.call(Operation.displayVideoPlay, path: {'work': work}, body: body.toJson(), reader: reader);
     return _decode(() => VideoPlay.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> displayVideoWatched({required String work, required VideoWatchedChange body, String? reader}) async {
+    await api.call(Operation.displayVideoWatched, path: {'work': work}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> displayVideoReport({required String play, required VideoReport body, String? reader}) async {
+    await api.call(Operation.displayVideoReport, path: {'play': play}, body: body.toJson(), reader: reader);
+  }
+
+  Future<void> displayVideoEnd({required String play, String? reader}) async {
+    await api.call(Operation.displayVideoEnd, path: {'play': play}, reader: reader);
   }
 
   Future<VoiceService> getAdminVoice({String? reader}) async {
@@ -3552,6 +3708,17 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.displayTestMe, 200) => TestRound.fromJson(json as Json),
     (Operation.readerChapterQuestion, 200) => ChapterQuestions.fromJson(json as Json),
+    (Operation.readerHelpers, 200) => Helpers.fromJson(json as Json),
+    (Operation.keepHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.previewHelper, 200) => HelperPreview.fromJson(json as Json),
+    (Operation.readerHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.changeHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.readerHelperHistory, 200) => HelperHistory.fromJson(json as Json),
+    (Operation.pressHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.displayPressHelper, 200) => Helper.fromJson(json as Json),
+    (Operation.undoHelperRun, 200) => Helper.fromJson(json as Json),
+    (Operation.adminHelpers, 200) => AdminHelpers.fromJson(json as Json),
+    (Operation.turnHelpers, 200) => AdminHelpers.fromJson(json as Json),
     (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
     (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
     (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),
@@ -3612,6 +3779,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.updateAdminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.addAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
+    (Operation.changeAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
     (Operation.removeAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
     (Operation.adminLibraries, 200) => AdminLibraries.fromJson(json as Json),
     (Operation.adminLibraryAdd, 201) => AdminLibraries.fromJson(json as Json),
@@ -3703,12 +3871,20 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminScreenLinkChange, 200) => ScreenLinks.fromJson(json as Json),
     (Operation.adminScreenLinkRemove, 200) => ScreenLinks.fromJson(json as Json),
     (Operation.adminScreenFilms, 200) => ScreenFilms.fromJson(json as Json),
-    (Operation.getAdminVideo, 200) => AdminVideo.fromJson(json as Json),
-    (Operation.setAdminVideoReaders, 200) => AdminVideo.fromJson(json as Json),
     (Operation.getBookScreen, 200) => BookScreen.fromJson(json as Json),
-    (Operation.playVideo, 200) => VideoPlay.fromJson(json as Json),
     (Operation.displayBookScreen, 200) => BookScreen.fromJson(json as Json),
     (Operation.displayTrailers, 200) => BookTrailers.fromJson(json as Json),
+    (Operation.getAdminVideo, 200) => AdminVideo.fromJson(json as Json),
+    (Operation.setAdminVideoReaders, 200) => AdminVideo.fromJson(json as Json),
+    (Operation.getVideo, 200) => VideoShelf.fromJson(json as Json),
+    (Operation.getVideoContinue, 200) => VideoCards.fromJson(json as Json),
+    (Operation.getVideoWork, 200) => VideoWork.fromJson(json as Json),
+    (Operation.playVideo, 200) => VideoPlay.fromJson(json as Json),
+    (Operation.getVideoHistory, 200) => VideoHistory.fromJson(json as Json),
+    (Operation.playSubtitles, 200) => VideoSubtitles.fromJson(json as Json),
+    (Operation.displayVideo, 200) => VideoShelf.fromJson(json as Json),
+    (Operation.displayVideoContinue, 200) => VideoCards.fromJson(json as Json),
+    (Operation.displayVideoWork, 200) => VideoWork.fromJson(json as Json),
     (Operation.displayVideoPlay, 200) => VideoPlay.fromJson(json as Json),
     (Operation.getAdminVoice, 200) => VoiceService.fromJson(json as Json),
     (Operation.setAdminVoice, 200) => VoiceService.fromJson(json as Json),

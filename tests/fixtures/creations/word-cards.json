@@ -1,0 +1,247 @@
+{
+  "format": 1,
+  "name": "Word cards",
+  "icon": "cards",
+  "choices": {
+    "day": {
+      "label": "Which day",
+      "kind": "weekday",
+      "start": "friday"
+    },
+    "many": {
+      "label": "How many cards",
+      "kind": "number",
+      "start": 3,
+      "least": 1,
+      "most": 20
+    }
+  },
+  "lists": {
+    "cards": {
+      "label": "Cards",
+      "fields": {
+        "word": "text",
+        "meaning": "text",
+        "sentence": "quote",
+        "gap": "number",
+        "due": "date",
+        "asked": "yes-no"
+      },
+      "once": [
+        "word"
+      ],
+      "most": 1000
+    }
+  },
+  "rules": [
+    {
+      "id": "keep",
+      "when": [
+        {
+          "event": "word.looked-up"
+        }
+      ],
+      "then": [
+        {
+          "put": {
+            "list": "cards",
+            "row": {
+              "word": {
+                "event": "word"
+              },
+              "meaning": {
+                "event": "meaning"
+              },
+              "sentence": {
+                "event": "sentence"
+              },
+              "gap": 1,
+              "due": {
+                "now": "today"
+              },
+              "asked": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "when": [
+        {
+          "time": {
+            "every": "week",
+            "day": {
+              "choice": "day"
+            },
+            "at": "18:00"
+          }
+        }
+      ],
+      "look": [
+        {
+          "as": "due",
+          "from": {
+            "list": "cards"
+          },
+          "where": [
+            {
+              "field": "due",
+              "at-most": {
+                "now": "today"
+              }
+            }
+          ],
+          "sort": {
+            "by": "due"
+          },
+          "most": {
+            "choice": "many"
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "count",
+          "count": "due"
+        },
+        {
+          "as": "some",
+          "compare": {
+            "left": {
+              "value": "count"
+            },
+            "at-least": 1
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "due",
+          "set": {
+            "list": "cards",
+            "row": {
+              "asked": true
+            }
+          }
+        },
+        {
+          "if": "some",
+          "message": {
+            "text": "Words to try again: {count}."
+          }
+        }
+      ]
+    },
+    {
+      "id": "knew",
+      "when": [
+        {
+          "press": "I knew it",
+          "on": "cards"
+        }
+      ],
+      "work": [
+        {
+          "as": "gap",
+          "step": {
+            "from": {
+              "row": "gap"
+            },
+            "along": [
+              1,
+              7,
+              21,
+              60,
+              180
+            ]
+          }
+        }
+      ],
+      "then": [
+        {
+          "set": {
+            "list": "cards",
+            "row": {
+              "asked": false,
+              "gap": {
+                "value": "gap"
+              },
+              "due": {
+                "days-from-today": {
+                  "value": "gap"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "again",
+      "when": [
+        {
+          "press": "Not yet",
+          "on": "cards"
+        }
+      ],
+      "then": [
+        {
+          "set": {
+            "list": "cards",
+            "row": {
+              "asked": false,
+              "gap": 1,
+              "due": {
+                "days-from-today": 7
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "asked",
+          "from": {
+            "list": "cards"
+          },
+          "where": [
+            {
+              "field": "asked",
+              "is": true
+            }
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "each": "asked",
+          "card": {
+            "front": {
+              "row": "word"
+            },
+            "back": {
+              "row": "meaning"
+            },
+            "quote": {
+              "row": "sentence"
+            },
+            "buttons": [
+              {
+                "press": "knew"
+              },
+              {
+                "press": "again"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

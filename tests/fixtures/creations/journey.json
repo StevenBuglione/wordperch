@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "name": "The journey",
+  "icon": "path",
+  "shows": [
+    {
+      "at": "book-page",
+      "look": [{ "as": "stops", "from": "places", "book": { "place": "book" }, "sort": { "by": "first-seen" }, "most": 40 }],
+      "parts": [{ "path": { "stops": "stops", "name": "name", "line": "chapter" } }],
+      "empty": "The first stop appears once you've read about it."
+    },
+    {
+      "at": "tv-pause",
+      "look": [{ "as": "stops", "from": "places", "book": { "place": "book" }, "sort": { "by": "first-seen" }, "most": 40 }],
+      "parts": [{ "path": { "stops": "stops", "name": "name", "line": "chapter" } }],
+      "empty": "The first stop appears once you've read about it."
+    }
+  ]
+}

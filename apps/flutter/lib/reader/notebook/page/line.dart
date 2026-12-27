@@ -7,6 +7,7 @@ import '../../../domain/notebook/picture_words.dart';
 import '../../../kit.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/wp_glyph.dart';
+import '../../chapter_name.dart' show chapterSpoken;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../page_cover.dart';
@@ -197,14 +198,15 @@ class PageLine extends StatelessWidget {
   );
 
   Widget _passage(BuildContext context) {
-    final chapter = block.chapter;
+    final place = chapterSpoken(
+      context.words,
+      block.chapter,
+      page.chapterTitles[block.id],
+    );
     final book = block.spot?.book ?? page.card.book;
     final visit = this.visit;
-    final from = chapter == null
-        ? visit == null
-              ? null
-              : context.words.pagesOpenPassage
-        : context.words.liveChapter(chapter);
+    final from =
+        place ?? (visit == null ? null : context.words.pagesOpenPassage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

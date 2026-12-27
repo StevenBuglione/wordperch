@@ -6782,6 +6782,7 @@ dependencies = [
 name = "wordperch-content-helper"
 version = "0.0.0"
 dependencies = [
+ "encoding_rs",
  "image",
  "pdfium-render",
  "rustix",
@@ -6817,6 +6818,22 @@ dependencies = [
  "sha2 0.11.3",
  "unicode-general-category",
  "unicode-normalization",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-creations"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-creations-api",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-creations-api"
+version = "0.0.0"
+dependencies = [
  "workspace-hack",
 ]
 
@@ -6882,6 +6899,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-helpers"
+version = "0.0.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "wordperch-core",
+ "wordperch-creations-api",
+ "wordperch-helpers-api",
+ "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-helpers-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wordperch-core",
+ "wordperch-creations-api",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-http"
 version = "0.0.0"
 dependencies = [
@@ -6920,10 +6960,14 @@ dependencies = [
  "wordperch-content",
  "wordperch-contract",
  "wordperch-core",
+ "wordperch-creations",
+ "wordperch-creations-api",
  "wordperch-crypto",
  "wordperch-folders",
  "wordperch-folders-api",
  "wordperch-harness-api",
+ "wordperch-helpers",
+ "wordperch-helpers-api",
  "wordperch-intelligence",
  "wordperch-intelligence-api",
  "wordperch-jobs",
@@ -7514,10 +7558,14 @@ dependencies = [
  "wordperch-backup-storage",
  "wordperch-content",
  "wordperch-core",
+ "wordperch-creations",
+ "wordperch-creations-api",
  "wordperch-crypto",
  "wordperch-folders",
  "wordperch-folders-api",
  "wordperch-harness-api",
+ "wordperch-helpers",
+ "wordperch-helpers-api",
  "wordperch-http",
  "wordperch-intelligence",
  "wordperch-intelligence-api",
@@ -7745,6 +7793,7 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tokio",
+ "wordperch-core",
  "wordperch-store",
  "wordperch-video-api",
  "workspace-hack",
@@ -7835,7 +7884,6 @@ dependencies = [
  "pkcs8",
  "proc-macro2",
  "quote",
- "rand 0.10.5",
  "regex",
  "regex-automata",
  "reqwest",

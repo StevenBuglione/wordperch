@@ -77,9 +77,65 @@ interface video-file {
     file: func(item: string, version: string) -> result<file-place, video-failure>;
 }
 
+/// DETAILS. Asked together with `items`, for the same ids, so a plugin never learns whose page is opened.
+interface video-details {
+    use video-types.{video-failure};
+
+    /// `summary` is plain text, at most 10,000 characters.
+    record description { id: string, summary: option<string>, genres: list<string> }
+
+    /// At most 100 ids. One nothing more is known about is left out.
+    details: func(ids: list<string>) -> result<list<description>, video-failure>;
+}
+
+/// ARTWORK. The plugin only says where a picture is. WordPerch opens it when somebody looks at it, and draws it smaller.
+interface video-artwork {
+    use video-types.{file-place, video-failure};
+
+    /// A poster stands, a backdrop and a still lie down. A still is a picture out of an episode.
+    enum picture-kind { poster, backdrop, still }
+    variant picture-place { file(file-place) }
+    /// JPEG, PNG or WebP, at most 10 MiB.
+    record picture { kind: picture-kind, place: picture-place }
+    record drawn { id: string, pictures: list<picture> }
+
+    /// At most 100 ids. One without a picture is left out.
+    artwork: func(ids: list<string>) -> result<list<drawn>, video-failure>;
+}
+
+/// SUBTITLES. Files with subtitles beside a film, in SubRip or WebVTT. WordPerch reads one only while the film plays,
+/// so a plugin never learns that.
+interface video-subtitles {
+    use video-types.{file-place, video-failure};
+
+    record spoken {
+        /// The version it was made for.
+        version: string,
+        place: file-place,
+        /// Such as `en` or `pt-BR`. None when the name doesn't say.
+        language: option<string>,
+        /// What else its name says, such as `Commentary`.
+        name: option<string>,
+        /// Only what is said or written in another language than the film's.
+        forced: bool,
+        /// With the sounds written out, for people who can't hear them.
+        sounds: bool,
+    }
+    record subtitled { id: string, files: list<spoken> }
+
+    /// At most 100 ids. One without such a file is left out.
+    subtitles: func(ids: list<string>) -> result<list<subtitled>, video-failure>;
+}
+
 world video-plugin { export video; }
 world video-file-plugin { export video-file; }
+world video-details-plugin { export video-details; }
+world video-artwork-plugin { export video-artwork; }
+world video-subtitles-plugin { export video-subtitles; }
 
 /// The same exports from the host's side.
 world video-host { export video; }
 world video-file-host { export video-file; }
+world video-details-host { export video-details; }
+world video-artwork-host { export video-artwork; }
+world video-subtitles-host { export video-subtitles; }

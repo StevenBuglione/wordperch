@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "A year of books",
+  "icon": "calendar",
+  "shows": [
+    {
+      "at": "page",
+      "look": [
+        {
+          "as": "done",
+          "from": "books",
+          "where": [
+            {
+              "field": "state",
+              "is": "finished"
+            },
+            {
+              "field": "finished",
+              "at-least": {
+                "days-from-today": -365
+              }
+            }
+          ],
+          "sort": {
+            "by": "finished",
+            "down": true
+          }
+        }
+      ],
+      "work": [
+        {
+          "as": "many",
+          "count": "done"
+        }
+      ],
+      "parts": [
+        {
+          "row": {
+            "label": "Books finished in the last year",
+            "value": "{many}"
+          }
+        },
+        {
+          "covers": {
+            "books": "done"
+          }
+        }
+      ]
+    }
+  ]
+}

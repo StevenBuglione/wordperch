@@ -1,14 +1,21 @@
+mod artwork;
+mod films;
 mod index;
 mod links;
+mod measure;
 mod owner;
 mod play;
 mod shown;
 mod streaming;
+mod subtitles;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
+mod watching;
+mod wire;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -27,6 +34,7 @@ use super::support::error;
 use crate::Services;
 
 pub(super) use index::spawn;
+use watching::Watch;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -40,7 +48,10 @@ pub(super) enum Route {
     OfBook { display: bool, book: String },
     Trailers,
     Play { display: bool, work: String },
+    Watch(Watch),
     Part(String),
+    Subtitles(String),
+    SubtitleFile { part: String, track: String },
 }
 
 fn administered(method: &Method, rest: &str) -> Option<Route> {
@@ -73,12 +84,17 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
         let book = super::segment(book)?;
         return (*method == Method::GET).then_some(Route::OfBook { display, book });
     }
-    let rest = rest.strip_prefix("video/")?;
-    if rest == "trailers" {
-        return (display && *method == Method::GET).then_some(Route::Trailers);
+    if let Some(work) = rest
+        .strip_prefix("video/works/")
+        .and_then(|rest| rest.strip_suffix("/play"))
+    {
+        let work = super::segment(work)?;
+        return (*method == Method::POST).then_some(Route::Play { display, work });
     }
-    let work = super::segment(rest.strip_prefix("works/")?.strip_suffix("/play")?)?;
-    (*method == Method::POST).then_some(Route::Play { display, work })
+    if display && *method == Method::GET && rest == "video/trailers" {
+        return Some(Route::Trailers);
+    }
+    watching::route(method, rest, display).map(Route::Watch)
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -86,6 +102,14 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return administered(method, rest);
     }
     if let Some(part) = local.strip_prefix("play/") {
+        if let Some((part, track)) = part.split_once("/subtitles/") {
+            let (part, track) = (super::segment(part)?, super::segment(track)?);
+            return (*method == Method::GET).then_some(Route::SubtitleFile { part, track });
+        }
+        if let Some(part) = part.strip_suffix("/subtitles") {
+            let part = super::segment(part)?;
+            return (*method == Method::GET).then_some(Route::Subtitles(part));
+        }
         let part = super::segment(part)?;
         return (*method == Method::GET).then_some(Route::Part(part));
     }
@@ -109,7 +133,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::OfBook { display, book } => shown::of_book(api, &call.parts, display, &book).await,
         Route::Trailers => shown::trailers(api, &call.parts).await,
         Route::Play { display, work } => play::start(api, &mut call, display, work).await,
+        Route::Watch(route) => watching::serve(api, &mut call, route).await,
         Route::Part(part) => streaming::part(api, &call.parts, &part).await,
+        Route::Subtitles(part) => subtitles::whole(api, &call.parts, &part).await,
+        Route::SubtitleFile { part, track } => subtitles::file(api, &call.parts, &part, &track).await,
     };
     Ok(finish(Private::Before, result))
 }
@@ -117,7 +144,9 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 #[derive(Debug, Default)]
 pub(super) struct State {
     playing: play::Playing,
+    pictures: artwork::Kept,
     look: Arc<Notify>,
+    missed: Mutex<Option<Instant>>,
 }
 
 fn invalid() -> Stop {
@@ -156,7 +185,7 @@ const fn below(limit: AgeLimit) -> u8 {
 fn ages(limit: Option<AgeLimit>, display: bool) -> Option<Ages> {
     let own = limit.map(|limit| Ages {
         below: below(limit),
-        unknown: limit.include_unrated,
+        unknown: false,
     });
     if !display {
         return own;
@@ -176,6 +205,7 @@ struct Watcher {
     reader: String,
     sources: Vec<String>,
     ages: Option<Ages>,
+    shared: bool,
 }
 
 impl Watcher {
@@ -184,11 +214,13 @@ impl Watcher {
             reader: &self.reader,
             sources: &self.sources,
             ages: self.ages,
+            shared: self.shared,
         }
     }
 
     async fn of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, display: bool) -> Result<Self, Stop> {
         let mut watcher = Self::unlimited(api, reader).await?;
+        watcher.shared = display;
         if !watcher.sources.is_empty() {
             watcher.ages = ages(combined(api, reader).await?.age, display);
         }
@@ -201,6 +233,7 @@ impl Watcher {
             reader: reader.grant.id.clone(),
             sources: found.into_iter().map(|plugin| plugin.id).collect(),
             ages: None,
+            shared: false,
         })
     }
 }
