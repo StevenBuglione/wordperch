@@ -361,7 +361,12 @@ class _ReaderApplication extends State<ReaderApplication>
             changeServer: widget.changeServer,
             people: widget.people,
             child: widget.api.isDisplay
-                ? Television(child: child!)
+                ? Television(
+                    child: EscapeCloses(
+                      pages: () => routes.navigator,
+                      child: child!,
+                    ),
+                  )
                 : ClockInk(
                     resting: tones == Tones.paper
                         ? Brightness.dark
