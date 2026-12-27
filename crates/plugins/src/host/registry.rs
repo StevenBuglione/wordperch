@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use wordperch_contract::types::{PluginChangeHow, PluginInfo, PluginStatus};
+use wordperch_core::language::Language;
 
 use super::{Host, HostError, state};
 use crate::asks::{Now, asks};
@@ -21,7 +22,7 @@ pub(crate) fn failure(error: HostError) -> Failure {
 }
 
 impl Host {
-    pub(crate) fn asked(&self, new: &Manifest) -> Result<Vec<String>, HostError> {
+    pub(crate) fn asked(&self, new: &Manifest, language: Language) -> Result<Vec<String>, HostError> {
         let Some(current) = self.manifest_of(&new.id) else {
             return Ok(Vec::new());
         };
@@ -32,19 +33,25 @@ impl Host {
                 granted: &granted,
             },
             new,
+            language,
         ))
     }
 
-    pub(crate) fn asked_permissions(&self, id: &str, permissions: &[String]) -> Result<Vec<String>, HostError> {
+    pub(crate) fn asked_permissions(
+        &self,
+        id: &str,
+        permissions: &[String],
+        language: Language,
+    ) -> Result<Vec<String>, HostError> {
         let Some(mut new) = self.manifest_of(id) else {
             return Ok(Vec::new());
         };
         permissions.clone_into(&mut new.permissions);
-        self.asked(&new)
+        self.asked(&new, language)
     }
 
     pub(crate) fn consented(&self, new: &Manifest, allow: bool) -> Result<Option<Failure>, HostError> {
-        let asked = self.asked(new)?;
+        let asked = self.asked(new, Language::English)?;
         Ok((!allow && !asked.is_empty()).then(|| {
             let detail = format!("This version asks for more: {}.", asked.join("; "));
             Failure::new(NEEDS_APPROVAL, 409, &detail)

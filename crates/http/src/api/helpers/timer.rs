@@ -195,6 +195,7 @@ fn tell<S: Services>(db: &Connection, helper: &str, principal: &str, message: &M
         kind: "helper",
         title: &message.title,
         body: &message.body,
+        told: None,
         source: &source,
         book: message.book.as_deref(),
         spoiler_chapter: None,

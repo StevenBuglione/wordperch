@@ -403,6 +403,10 @@ class LibrarySession extends ChangeNotifier {
   void speak(String language, int wpm) {
     helpers.speak(language, wpm);
     homeRest.pace(wpm);
+    if (api.language != language) {
+      api.language = language;
+      unawaited(alerts.languageChanged());
+    }
     final before = _language;
     _language = language;
     if (before != null && before != language && _home != null) {

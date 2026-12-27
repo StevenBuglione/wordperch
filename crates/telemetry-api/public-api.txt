@@ -25,8 +25,8 @@ trait Records::fn file (& self , content_of : Option < & str > , only : Option <
 trait Records::fn held (& self , reader : Option < & str >) -> Result < Held , Self :: Error >
 trait Records::fn named (& self) -> Result < Named , Self :: Error >
 trait Records::fn open (folder : & Path , version : & str) -> Result < Self , Self :: Error >
-trait Records::fn problem (& self , id : i64) -> Result < Option < Detail > , Self :: Error >
-trait Records::fn problems (& self , reader : Option < & str > , limit : u32) -> Result < Vec < Problem > , Self :: Error >
+trait Records::fn problem (& self , id : i64 , language : Language) -> Result < Option < Detail > , Self :: Error >
+trait Records::fn problems (& self , reader : Option < & str > , limit : u32 , language : Language) -> Result < Vec < Problem > , Self :: Error >
 trait Records::fn sweep (& self , now : i64) -> Result < () , Self :: Error >
 trait Records::fn take (& self , device : & str , batch : & str , entries : u32 , now : i64) -> Result < Taken , Self :: Error >
 trait Records::fn timings (& self) -> Result < Vec < Timing > , Self :: Error >

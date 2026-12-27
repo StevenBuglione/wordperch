@@ -305,6 +305,22 @@ void main() {
       expect(phone.due, isEmpty);
     },
   );
+  test('the server is told the language again when it changes', () async {
+    create();
+    await alerts.start();
+    await alerts.enable(true);
+    Iterable<String?> languages() => calls
+        .where((r) => r.method == 'PUT')
+        .map((r) => r.headers['Accept-Language']);
+    expect(languages(), [null]);
+    alerts.account.api.language = 'es';
+    await alerts.languageChanged();
+    expect(languages(), [null, 'es']);
+    expect(local['alerts.language'], 'es');
+    await alerts.account.inbox().then((_) {}, onError: (_) {});
+    expect(calls.last.url.path, '/api/v2/me/inbox');
+    expect(calls.last.headers['Accept-Language'], 'es');
+  });
   test('returning from a background notification does not repeat it', () async {
     create();
     await alerts.start();

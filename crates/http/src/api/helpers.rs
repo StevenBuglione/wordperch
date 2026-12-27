@@ -105,10 +105,7 @@ struct Opened {
 }
 
 fn asking(parts: &Parts) -> (Language, Option<i64>) {
-    let language = match param(&parts.uri, "language").as_deref() {
-        Some("es") => Language::Spanish,
-        Some(_) | None => Language::English,
-    };
+    let language = Language::of(param(&parts.uri, "language").as_deref());
     let pace = param(&parts.uri, "wpm").and_then(|pace| pace.parse().ok());
     (language, pace.filter(|pace| (60..=2_400).contains(pace)))
 }

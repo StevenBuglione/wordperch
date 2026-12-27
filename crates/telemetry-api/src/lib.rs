@@ -8,6 +8,7 @@ use std::io::Write;
 use std::path::Path;
 
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub const DEVELOPMENT_LASTS: i64 = 24 * 60 * 60 * 1000;
 pub const FILE: &str = "telemetry.sqlite3";
@@ -145,8 +146,8 @@ pub trait Records: fmt::Debug + Sized + Send + Sync + 'static {
     fn collect(&self, now: i64, gauges: Gauges) -> Result<Option<Batch>, Self::Error>;
     fn sweep(&self, now: i64) -> Result<(), Self::Error>;
     fn take(&self, device: &str, batch: &str, entries: u32, now: i64) -> Result<Taken, Self::Error>;
-    fn problems(&self, reader: Option<&str>, limit: u32) -> Result<Vec<Problem>, Self::Error>;
-    fn problem(&self, id: i64) -> Result<Option<Detail>, Self::Error>;
+    fn problems(&self, reader: Option<&str>, limit: u32, language: Language) -> Result<Vec<Problem>, Self::Error>;
+    fn problem(&self, id: i64, language: Language) -> Result<Option<Detail>, Self::Error>;
     fn timings(&self) -> Result<Vec<Timing>, Self::Error>;
     fn held(&self, reader: Option<&str>) -> Result<Held, Self::Error>;
     fn named(&self) -> Result<Named, Self::Error>;

@@ -61,6 +61,7 @@ host::trait Host< D : Db >::fn inspect (& self , bytes : Arc < [u8] >) -> impl F
 host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
 host::trait Host< D : Db >::fn library_provider (& self , id : & str , base : & str , ca : Option < & std :: path :: Path > ,) -> impl Future < Output = Option < Self :: Provider > > + Send
 host::trait Host< D : Db >::fn list (& self) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn list_in (& self , language : Language) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn look_again (& self , id : & str) -> Result < () , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn looks_up (& self , id : & str) -> Vec < String >
 host::trait Host< D : Db >::fn music (& self , reader : & str) -> Vec < PluginPlayer >
@@ -112,17 +113,17 @@ market::trait Market< D : Db >::fn forget_missing (& self , plugin : & str , kee
 market::trait Market< D : Db >::fn forget_setup (& self , plugin : & str) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn get (& self , id : & str , request : & MarketplaceGet , how : PluginChangeHow ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::fn go_back (& self , id : & str) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
-market::trait Market< D : Db >::fn need (& self , id : & str) -> Result < Option < PluginNeed > , Error < D :: Failure > >
+market::trait Market< D : Db >::fn need (& self , id : & str , language : Language) -> Result < Option < PluginNeed > , Error < D :: Failure > >
 market::trait Market< D : Db >::fn new (store : Arc < D :: Store > , host : Self :: Host , registries : Self :: Registries , shelf : ShelfSource) -> Self
 market::trait Market< D : Db >::fn note (& self , change : & Changed) -> Result < () , Error < D :: Failure > >
-market::trait Market< D : Db >::fn offers (& self) -> impl Future < Output = Result < Offers , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn offers (& self , language : Language) -> impl Future < Output = Result < Offers , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::fn recent (& self) -> Result < Vec < PluginChange > , Error < D :: Failure > >
 market::trait Market< D : Db >::fn refresh_blocks (& self) -> impl Future < Output = Result < () , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::fn save_setup (& self , setup : & Setup) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn set_automatic (& self , on : bool) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn settle (& self , parts : & [(& str , bool)]) -> Result < () , Error < D :: Failure > >
 market::trait Market< D : Db >::fn setups (& self) -> Result < Vec < Setup > , Error < D :: Failure > >
-market::trait Market< D : Db >::fn updates (& self) -> impl Future < Output = Result < Vec < PluginUpdate > , Error < D :: Failure > > > + Send
+market::trait Market< D : Db >::fn updates (& self , language : Language) -> impl Future < Output = Result < Vec < PluginUpdate > , Error < D :: Failure > > > + Send
 market::trait Market< D : Db >::type type Host ;
 market::trait Market< D : Db >::type type Registries ;
 pub use host :: { Host , HostError , Inspected , InvalidPlugin } ;

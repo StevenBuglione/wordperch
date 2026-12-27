@@ -1,4 +1,5 @@
-use serde_json::Value;
+use serde_json::{Value, json};
+use wordperch_core::language::Language;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{READER, RESTRICTED};
 
@@ -16,10 +17,11 @@ impl Shelves {
     }
 
     async fn news(&self, name: &str) -> Vec<String> {
-        let Ok(Reach::Inbox(inbox)) = reach(&self.house.server, &self.id(name)).await else {
+        let Ok(Reach::Inbox(inboxes)) = reach(&self.house.server, &self.id(name)).await else {
             panic!("{name}'s library did not open");
         };
-        let mut titles: Vec<String> = inbox.items.into_iter().map(|item| item.title).collect();
+        let items = inboxes.into_iter().flat_map(|(_, inbox)| inbox.items);
+        let mut titles: Vec<String> = items.map(|item| item.title).collect();
         titles.sort();
         titles
     }
@@ -195,4 +197,45 @@ async fn signing_out_one_device_ends_only_its_own_registration() {
             .count("SELECT count(*) FROM push_device WHERE device_id='phone-of-ada'"),
         1
     );
+}
+
+#[tokio::test]
+async fn every_phone_is_told_in_the_language_its_app_was_last_in() {
+    let home = Shelves::new();
+    home.library("Attic", "The Lantern Road", None);
+    let ada = home.enroll("ada").await;
+    home.phone("ada", &ada).await;
+    let phone =
+        |name: &str| json!({ "name": name, "transport": "relay", "endpoint": "b2".repeat(32), "form": "phone" });
+    let (path, name) = ("me/push/spanish-phone", "Teléfono");
+    let spoken = home.house.call_from(From::InSpanish, ("PUT", path), &ada, phone(name));
+    assert_eq!(spoken.await.status, 204);
+    let older = home.house.call_from(From::OldApp, ("PUT", path), &ada, phone(name));
+    assert_eq!(older.await.status, 204, "an older app says none");
+    let kept = |language: &str| {
+        let sql = format!("SELECT count(*) FROM push_device WHERE language IS {language}");
+        home.house.count(&sql)
+    };
+    assert_eq!(
+        (kept("NULL"), kept("'es'")),
+        (1, 1),
+        "a phone that says nothing keeps its language"
+    );
+
+    let Ok(Reach::Inbox(inboxes)) = reach(&home.house.server, &home.id("ada")).await else {
+        panic!("the library did not open");
+    };
+    let told: Vec<(Language, &str)> = inboxes
+        .iter()
+        .flat_map(|(language, inbox)| inbox.items.iter().map(|item| (*language, item.title.as_str())))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (Language::English, "The Lantern Road is in your library"),
+            (Language::Spanish, "The Lantern Road está en tu biblioteca"),
+        ]
+    );
+    home.change("UPDATE push_device SET pushed_through=0", []);
+    assert_eq!(home.rounds().await, (2, 2), "both phones are told");
 }

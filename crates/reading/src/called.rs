@@ -1,21 +1,28 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::language::Language;
 use wordperch_library_api::catalog::states::CHAPTER_MIN_CHARS;
-use wordperch_library_api::notes::called;
+use wordperch_library_api::notes::called_in;
 use wordperch_store::CachedReads as _;
 
 type Counted = HashMap<String, i32>;
 
 pub(crate) struct Called<'a> {
     db: &'a Connection,
+    language: Language,
     counted: HashMap<String, Counted>,
 }
 
 impl<'a> Called<'a> {
     pub(crate) fn new(db: &'a Connection) -> Self {
+        Self::in_language(db, Language::English)
+    }
+
+    pub(crate) fn in_language(db: &'a Connection, language: Language) -> Self {
         Self {
             db,
+            language,
             counted: HashMap::new(),
         }
     }
@@ -31,8 +38,8 @@ impl<'a> Called<'a> {
             )
             .optional()?;
         match listed {
-            Some((number, title)) => Ok(called(number, title.as_deref())),
-            None => Ok(called(self.count(edition)?.get(href).copied(), None)),
+            Some((number, title)) => Ok(called_in(self.language, number, title.as_deref())),
+            None => Ok(called_in(self.language, self.count(edition)?.get(href).copied(), None)),
         }
     }
 
@@ -41,11 +48,15 @@ impl<'a> Called<'a> {
             "SELECT number, title FROM reading_chapter WHERE edition_id=? AND href=? ORDER BY utf16_offset",
         )?;
         let listed = select.query_map([edition, href], |r| {
-            Ok(called(r.get(0)?, r.get::<_, Option<String>>(1)?.as_deref()))
+            Ok(called_in(
+                self.language,
+                r.get(0)?,
+                r.get::<_, Option<String>>(1)?.as_deref(),
+            ))
         })?;
         let listed: Vec<Option<String>> = listed.collect::<rusqlite::Result<_>>()?;
         if listed.is_empty() {
-            return Ok(called(self.count(edition)?.get(href).copied(), None)
+            return Ok(called_in(self.language, self.count(edition)?.get(href).copied(), None)
                 .into_iter()
                 .collect());
         }
@@ -100,7 +111,11 @@ mod tests {
             (None, Some("  "), None),
             (None, None, None),
         ] {
-            assert_eq!(called(number, title).as_deref(), said, "{number:?} {title:?}");
+            assert_eq!(
+                called_in(Language::English, number, title).as_deref(),
+                said,
+                "{number:?} {title:?}"
+            );
         }
     }
 }

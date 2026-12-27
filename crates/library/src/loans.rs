@@ -1,6 +1,8 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use wordperch_core::language::Language;
+use wordperch_library_api::inbox::told::{LoanEnd, Told};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -110,12 +112,14 @@ pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64,
         params![loan.id, book, lender, borrower, now, loan.due_at],
     )?;
     let title = title(db, book)?;
-    let headline = format!("{} lent you {title}", reader_name(db, lender)?);
-    let body = format!(
-        "It's yours to read until {}. Your place, notes and highlights stay yours after you give it back.",
-        day(loan.due_at, offset)
-    );
-    tell(db, borrower, &loan, &headline, &body, now)?;
+    let (month, day) = due_day(loan.due_at, offset);
+    let told = Told::Lent {
+        by: name_of(db, lender)?,
+        title,
+        month,
+        day,
+    };
+    tell(db, borrower, &loan, &told, now)?;
     Ok(loan)
 }
 
@@ -151,51 +155,27 @@ pub fn end(db: &Connection, loan: &Loan, reason: Reason, now: i64) -> Result<()>
         params![loan.borrower, loan.book],
     )?;
     let title = title(db, &loan.book)?;
-    let kept = "Your place, notes and highlights stay yours.";
+    let (lender, borrower) = (name_of(db, &loan.lender)?, name_of(db, &loan.borrower)?);
+    let ended = |why| Told::LoanEnded {
+        title: title.clone(),
+        why,
+    };
     match reason {
         Reason::Returned => {
-            let headline = format!("{} gave back {title}", reader_name(db, &loan.borrower)?);
-            tell(db, &loan.lender, loan, &headline, "It's no longer lent to anyone.", now)
+            let told = Told::GaveBack { by: borrower, title };
+            tell(db, &loan.lender, loan, &told, now)
         }
         Reason::Recalled => {
-            let headline = format!("{} asked for {title} back", reader_name(db, &loan.lender)?);
-            tell(db, &loan.borrower, loan, &headline, kept, now)
+            let told = Told::AskedBack { by: lender, title };
+            tell(db, &loan.borrower, loan, &told, now)
         }
         Reason::Expired => {
-            let body = format!("It went back to {}. {kept}", reader_name(db, &loan.lender)?);
-            tell(
-                db,
-                &loan.borrower,
-                loan,
-                &format!("Your loan of {title} has ended"),
-                &body,
-                now,
-            )?;
-            let body = format!("{}'s loan ended.", reader_name(db, &loan.borrower)?);
-            tell(db, &loan.lender, loan, &format!("{title} is back"), &body, now)
+            tell(db, &loan.borrower, loan, &ended(LoanEnd::WentBack(lender)), now)?;
+            let told = Told::LoanIsBack { by: borrower, title };
+            tell(db, &loan.lender, loan, &told, now)
         }
-        Reason::LenderLostAccess => {
-            let body = format!("{} can no longer open it. {kept}", reader_name(db, &loan.lender)?);
-            tell(
-                db,
-                &loan.borrower,
-                loan,
-                &format!("Your loan of {title} has ended"),
-                &body,
-                now,
-            )
-        }
-        Reason::LendingOff => {
-            let body = format!("Your server's owner turned lending off. {kept}");
-            tell(
-                db,
-                &loan.borrower,
-                loan,
-                &format!("Your loan of {title} has ended"),
-                &body,
-                now,
-            )
-        }
+        Reason::LenderLostAccess => tell(db, &loan.borrower, loan, &ended(LoanEnd::LenderLostIt(lender)), now),
+        Reason::LendingOff => tell(db, &loan.borrower, loan, &ended(LoanEnd::LendingOff), now),
     }
 }
 
@@ -206,11 +186,13 @@ pub fn end_all(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
+fn name_of(db: &Connection, id: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row_cached("SELECT name FROM library_reader WHERE id=?", [id], |r| r.get(0))
+        .optional()
+}
+
 pub fn reader_name(db: &Connection, id: &str) -> rusqlite::Result<String> {
-    Ok(db
-        .query_row_cached("SELECT name FROM library_reader WHERE id=?", [id], |r| r.get(0))
-        .optional()?
-        .unwrap_or_else(|| "A reader".to_owned()))
+    Ok(name_of(db, id)?.unwrap_or_else(|| "A reader".to_owned()))
 }
 
 pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite::Result<Vec<Candidate>> {
@@ -229,15 +211,17 @@ pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite
     Ok(all.into_iter().filter(|c| !except.contains(&c.id.as_str())).collect())
 }
 
-fn tell(db: &Connection, reader: &str, loan: &Loan, title: &str, body: &str, now: i64) -> Result<()> {
+fn tell(db: &Connection, reader: &str, loan: &Loan, told: &Told, now: i64) -> Result<()> {
+    let words = told.words(Language::English);
     let source = format!("loan:{}", loan.id);
     post(
         db,
         &Post {
             principal: reader,
             kind: "loan",
-            title,
-            body,
+            title: &words.title,
+            body: &words.body,
+            told: Some(told),
             source: &source,
             book: Some(&loan.book),
             spoiler_chapter: None,
@@ -246,25 +230,12 @@ fn tell(db: &Connection, reader: &str, loan: &Loan, title: &str, body: &str, now
     )
 }
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
-pub fn day(at: i64, offset: i32) -> String {
+fn due_day(at: i64, offset: i32) -> (u8, u8) {
     let (_, month, day) = wordperch_core::java::civil(wordperch_core::java::day_of(at, offset));
-    let index = usize::try_from(month).unwrap_or_default().saturating_sub(1) % 12;
-    format!("{} {day}", MONTHS.get(index).copied().unwrap_or_default())
+    (
+        u8::try_from(month).unwrap_or_default(),
+        u8::try_from(day).unwrap_or_default(),
+    )
 }
 
 #[cfg(test)]
@@ -274,8 +245,8 @@ mod tests {
     #[test]
     fn due_dates_are_written_in_the_servers_zone() {
         let at = 1_772_926_200;
-        assert_eq!(day(at, 0), "March 7");
-        assert_eq!(day(at, 3600), "March 8");
-        assert_eq!(day(at, -5 * 3600), "March 7");
+        assert_eq!(due_day(at, 0), (3, 7));
+        assert_eq!(due_day(at, 3600), (3, 8));
+        assert_eq!(due_day(at, -5 * 3600), (3, 7));
     }
 }

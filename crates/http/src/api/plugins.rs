@@ -321,7 +321,7 @@ async fn dispatch<S: Services>(
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
-        Route::List => admin::list(plugins).await,
+        Route::List => admin::list(plugins, super::support::language(&call.parts)).await,
         Route::Install => admin::install(api, plugins, call).await,
         Route::Developer => admin::developer(api, plugins, call).await,
         Route::Approve(id) => admin::approve(api, plugins, call, id).await,

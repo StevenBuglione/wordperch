@@ -7,7 +7,6 @@ use std::time::{Duration, SystemTime};
 
 use common::{LAB, LAB_PERMISSIONS, Lab, ann, fixture, get, lab_with, put};
 use wordperch_contract::types::PluginStatus;
-use wordperch_plugins::host::JAVA_PROBLEM;
 use wordperch_plugins::{Caller, HostError, InvalidPlugin};
 
 fn permissions(list: &[&str]) -> Vec<String> {
@@ -243,7 +242,7 @@ async fn the_folder_is_the_source_of_truth() {
                 "openlibrary".into(),
                 "openlibrary.jar".into(),
                 PluginStatus::Failed,
-                Some(JAVA_PROBLEM.into())
+                Some("Built for the Java plugin system. Install its WebAssembly version.".into())
             ),
         ]
     );

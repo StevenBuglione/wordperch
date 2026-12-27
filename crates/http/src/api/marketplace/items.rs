@@ -1,23 +1,22 @@
 use std::sync::Arc;
 
 use wordperch_agents::host::AgentHost;
-use wordperch_agents::updates::{Outcome, UpdateRecord};
 use wordperch_contract::types::{
     AgentRecipe, AgentRuntimeStatus, HarnessInstall, HarnessInstallPhase, HarnessReadiness, Marketplace,
     MarketplaceItem, MarketplaceProgram, MarketplaceProgress, MarketplaceState, MarketplaceStep, MarketplaceStepName,
     MarketplaceStepState,
 };
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Market as _, Offer, Setup, SetupState};
 
 use super::Plugins;
 use super::refused;
 use super::updates::rows::underway;
+use super::why::{Why, no_sandbox};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 
-const UNREADY: &str = "Its program has to be prepared again before it can answer.";
-pub(super) const NO_SANDBOX: &str = "This server can't run AI programs yet. Its sandbox isn't available.";
 const STEPS: [MarketplaceStepName; 5] = [
     MarketplaceStepName::Plugin,
     MarketplaceStepName::Download,
@@ -153,18 +152,8 @@ pub(super) fn stopped(problem: Option<String>) -> MarketplaceProgress {
     }
 }
 
-pub(super) fn why(record: &UpdateRecord, vendor: &str) -> Option<String> {
-    if record.outcome != Outcome::Failed {
-        return None;
-    }
-    let first = record.reasons.first().map_or("", String::as_str);
-    Some(if first.starts_with("The program could not be fetched") {
-        format!("The download from {vendor} didn't finish. Check this server's internet connection, then try again.")
-    } else if first.starts_with("The image could not be built") {
-        "The program couldn't be prepared on this server. Try again, and check that the disk isn't full.".to_owned()
-    } else {
-        "The program didn't pass WordPerch's check, so it wasn't turned on.".to_owned()
-    })
+fn told(setup: &Setup, language: Language) -> Option<String> {
+    Some(Why::read(setup.problem.as_deref()?, language))
 }
 
 fn overlay<S: Services>(
@@ -173,6 +162,7 @@ fn overlay<S: Services>(
     program: &str,
     programs: &Programs,
     setup: Option<&Setup>,
+    language: Language,
 ) {
     let Some(known) = programs.known(program) else {
         return;
@@ -192,7 +182,7 @@ fn overlay<S: Services>(
         let blocker = if programs.sandboxed() {
             recipe.unavailable.clone()
         } else {
-            Some(NO_SANDBOX.to_owned())
+            Some(no_sandbox(language).to_owned())
         };
         if blocker.is_some() {
             item.state = MarketplaceState::Unavailable;
@@ -215,29 +205,33 @@ fn overlay<S: Services>(
         item.progress = Some(installing(phase));
     } else if !programs.sandboxed() {
         item.state = MarketplaceState::Failed;
-        item.problem = Some(NO_SANDBOX.to_owned());
+        item.problem = Some(no_sandbox(language).to_owned());
     } else if !known.installed() {
-        let problem = setup.and_then(|setup| setup.problem.clone());
+        let problem = setup.and_then(|setup| told(setup, language));
         item.state = MarketplaceState::Stopped;
         item.progress = Some(stopped(problem));
     } else if !known.sound() {
-        let problem = setup.and_then(|setup| setup.problem.clone());
-        let problem = problem.or_else(|| api.updating.last_problem(program));
+        let problem = setup.and_then(|setup| told(setup, language));
+        let problem = problem.or_else(|| api.updating.last_problem(program, language));
         item.state = MarketplaceState::Stopped;
-        item.progress = Some(stopped(problem.or_else(|| Some(UNREADY.to_owned()))));
+        item.progress = Some(stopped(problem.or_else(|| Some(Why::Unready.words(language)))));
     } else if item.state == MarketplaceState::Update && item.problem.is_none() {
-        item.problem = api.updating.problem(program, &item.version);
+        item.problem = api.updating.problem(program, &item.version, language);
     }
 }
 
-pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -> Result<Marketplace, Stop> {
-    let found = plugins.market.offers().await.map_err(refused)?;
+pub(super) async fn list<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    language: Language,
+) -> Result<Marketplace, Stop> {
+    let found = plugins.market.offers(language).await.map_err(refused)?;
     let setups = plugins.market.setups().map_err(refused)?;
     let programs = Programs::read(api).await;
     let items = found
         .offers
         .into_iter()
-        .map(|offer| shown(api, offer, &programs, &setups))
+        .map(|offer| shown(api, offer, &programs, &setups, language))
         .collect();
     Ok(Marketplace {
         items,
@@ -245,13 +239,19 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -
     })
 }
 
-fn shown<S: Services>(api: &Api<S>, offer: Offer, programs: &Programs, setups: &[Setup]) -> MarketplaceItem {
+fn shown<S: Services>(
+    api: &Api<S>,
+    offer: Offer,
+    programs: &Programs,
+    setups: &[Setup],
+    language: Language,
+) -> MarketplaceItem {
     let Offer { mut item, program } = offer;
     if let Some(program) = program {
         let setup = setups.iter().find(|setup| setup.plugin == item.id);
-        overlay(api, &mut item, &program, programs, setup);
+        overlay(api, &mut item, &program, programs, setup, language);
     } else if item.program.is_some() && item.state == MarketplaceState::Get && !programs.sandboxed() {
-        (item.state, item.problem) = (MarketplaceState::Unavailable, Some(NO_SANDBOX.to_owned()));
+        (item.state, item.problem) = (MarketplaceState::Unavailable, Some(no_sandbox(language).to_owned()));
     }
     item
 }
@@ -260,8 +260,9 @@ pub(super) async fn offer<S: Services>(
     plugins: &Plugins<S>,
     id: &str,
     registry: Option<&str>,
+    language: Language,
 ) -> Result<Option<Offer>, Stop> {
-    let found = plugins.market.offers().await.map_err(refused)?.offers;
+    let found = plugins.market.offers(language).await.map_err(refused)?.offers;
     let mut matching = found.into_iter().filter(|offer| offer.item.id == id);
     Ok(match registry {
         Some(registry) => matching.find(|offer| offer.item.registry.as_deref() == Some(registry)),
@@ -273,9 +274,10 @@ pub(super) async fn one<S: Services>(
     api: &Arc<Api<S>>,
     plugins: &Plugins<S>,
     id: &str,
+    language: Language,
 ) -> Result<MarketplaceItem, Stop> {
-    let offer = offer(plugins, id, None).await?.ok_or_else(super::not_found)?;
+    let offer = offer(plugins, id, None, language).await?.ok_or_else(super::not_found)?;
     let setups = plugins.market.setups().map_err(refused)?;
     let programs = Programs::read(api).await;
-    Ok(shown(api, offer, &programs, &setups))
+    Ok(shown(api, offer, &programs, &setups, language))
 }

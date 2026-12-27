@@ -17,7 +17,7 @@ echo "$said" >>"$STEPS"
 [[ -z $FAILS || $said != *"$FAILS"* ]]
 """
 LINTS = ["fmt --all", "xtask comments", "ratchet", "xtask contract", "xtask dart", "xtask cards", "xtask sql-check",
-         "xtask lints", "deny --locked", "deny --manifest-path", "test --manifest-path", "advisories",
+         "server_texts.py", "xtask lints", "deny --locked", "deny --manifest-path", "test --manifest-path", "advisories",
          "wordperch-address-tests", "build --check", "test_plugin_kit.py", "hakari verify"]
 TESTS = ["nextest run", "test --workspace --doc", "test_storage_servers.py"]
 APP = ["catalog check", "flutter_catalog.py --check", "format", "dart-lints", "layers.dart", "glass.dart", "symbols.dart",

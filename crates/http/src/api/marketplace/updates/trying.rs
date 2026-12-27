@@ -2,14 +2,16 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use wordperch_contract::types::PluginUpdate;
+use wordperch_core::language::Language;
 
 use super::rows::Row;
+use crate::api::marketplace::why::Trouble;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Stage {
     Program,
     Plugin,
-    Stopped(String),
+    Stopped(Trouble),
     Cancelled,
 }
 
@@ -75,7 +77,7 @@ impl Updating {
         })
     }
 
-    pub(super) fn end(&self, program: &str, turn: u64, problem: Option<String>) {
+    pub(super) fn end(&self, program: &str, turn: u64, problem: Option<Trouble>) {
         let mut held = self.held();
         let Some(mine) = held.by_program.get_mut(program).filter(|one| one.turn == turn) else {
             return;
@@ -117,20 +119,25 @@ impl Updating {
         running.map(|(program, _)| program.clone()).collect()
     }
 
-    pub(in crate::api::marketplace) fn problem(&self, program: &str, version: &str) -> Option<String> {
+    pub(in crate::api::marketplace) fn problem(
+        &self,
+        program: &str,
+        version: &str,
+        language: Language,
+    ) -> Option<String> {
         let held = self.held();
         let stopped = held.by_program.get(program).filter(|one| one.shown.to == version)?;
-        stopped.problem()
+        stopped.problem(language)
     }
 
-    pub(in crate::api::marketplace) fn last_problem(&self, program: &str) -> Option<String> {
-        self.held().by_program.get(program)?.problem()
+    pub(in crate::api::marketplace) fn last_problem(&self, program: &str, language: Language) -> Option<String> {
+        self.held().by_program.get(program)?.problem(language)
     }
 
-    pub(super) fn problem_of(&self, program: &str, row: &Row) -> Option<String> {
+    pub(super) fn problem_of(&self, program: &str, row: &Row, language: Language) -> Option<String> {
         let held = self.held();
         let stopped = held.by_program.get(program).filter(|one| one.of == row.key())?;
-        stopped.problem()
+        stopped.problem(language)
     }
 }
 
@@ -139,9 +146,9 @@ impl Try {
         matches!(self.stage, Stage::Program | Stage::Plugin)
     }
 
-    fn problem(&self) -> Option<String> {
+    fn problem(&self, language: Language) -> Option<String> {
         match &self.stage {
-            Stage::Stopped(problem) => Some(problem.clone()),
+            Stage::Stopped(problem) => Some(problem.words(language)),
             Stage::Program | Stage::Plugin | Stage::Cancelled => None,
         }
     }
