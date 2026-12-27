@@ -56,10 +56,12 @@ void main() {
           ReaderStringsDelegate(),
           ...GlobalMaterialLocalizations.delegates,
         ],
-        home: LoanPage(
-          Lending(api, 'book'),
-          BookLoans(wire.BookLoans.fromJson(loans)),
-          () {},
+        home: Material(
+          child: LoanSheet(
+            Lending(api, 'book'),
+            BookLoans(wire.BookLoans.fromJson(loans)),
+            () {},
+          ),
         ),
       ),
     );
