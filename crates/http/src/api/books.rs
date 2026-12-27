@@ -38,6 +38,7 @@ use super::key_limit;
 use super::lists::{is_book, summaries, upstream_of};
 use super::own_cover;
 use super::served::sent_later;
+use super::starts;
 use super::support::private_json;
 use crate::Services;
 use lending::{book_loans, lend};
@@ -363,8 +364,14 @@ async fn mark<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool, bo
         let reader = reader(api, token.clone(), false).await?;
         with_book(api, &reader, &book).await?;
     }
+    let ended = starts::finished_at(&call.parts).filter(|_| change.finished == Some(true));
     let marked = act(api, token, display, true, move |db, g, now| {
-        S::ReadingMarks::mark(db, &g.id, &book, &change, now)
+        let Some(ended) = ended else {
+            return S::ReadingMarks::mark(db, &g.id, &book, &change, now);
+        };
+        let recorded = S::LibraryRecordings::audiobooks_of(db, &book)?;
+        let begun = S::Audiobooks::begun_at(db, &g.id, &recorded)?;
+        S::ReadingMarks::finished_on(db, &g.id, &book, marks::Ended { at: ended, begun }, now)
     })
     .await?;
     Ok(ok(&marked))

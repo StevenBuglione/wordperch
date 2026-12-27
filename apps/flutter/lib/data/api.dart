@@ -12,6 +12,7 @@ import 'request_watch.dart';
 import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
+import 'which_reading.dart';
 
 export '../domain/wire_values.dart' show ApiFailure, Json;
 export 'api/operations.g.dart';
@@ -159,6 +160,8 @@ class Api {
     String? surface,
     String? idempotencyKey,
     int? revision,
+    WhichReading reading = anyReading,
+    int? finishedAt,
     String? known,
     ({int from, int to})? span,
     Set<int> allow = const {},
@@ -251,6 +254,8 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    headers.addAll(reading.headers);
+    if (finishedAt != null) headers[finishedHeader] = '$finishedAt';
     if (known != null) headers['If-None-Match'] = known;
     if (span != null) headers['Range'] = 'bytes=${span.from}-${span.to}';
     final trace = watch?.trace();

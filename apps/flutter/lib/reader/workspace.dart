@@ -1194,7 +1194,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       _beginning = false;
     }
     if (!mounted) return;
-    if (recording) return playBook(context, session, book, chapter: 0);
+    if (recording) return playBook(context, session, book, again: true);
     if (way == ReadingWay.listen) return hear(book);
     if (way == null) return read(book);
     await readIn(session, book, way, () => unawaited(read(book)));

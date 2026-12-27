@@ -9,8 +9,14 @@ import 'api/models.g.dart';
 import 'decode.dart';
 import 'music_shelf.dart';
 import 'track_stream.dart';
+import 'which_reading.dart';
 
-typedef PlaceKept = ({bool saved, AudiobookPlace? place});
+typedef PlaceKept = ({bool saved, AudiobookPlace? place, int? began});
+typedef EarlierPlace = ({
+  RecordedPlace place,
+  int revision,
+  WhichReading reading,
+});
 
 class AudiobookShelf {
   AudiobookShelf(this.api, this.reader);
@@ -20,8 +26,21 @@ class AudiobookShelf {
 
   Future<AudiobookList> list({int offset = 0, int limit = 60}) =>
       _calls.getAudiobooks(offset: offset, limit: limit);
-  Future<AudiobookDetails> details(String id) =>
-      _calls.getAudiobook(audiobook: id);
+  final _began = <String, int?>{};
+  int? began(String id) => _began[id];
+  void learnBegan(String id, int? began) => _began[id] = began;
+
+  Future<AudiobookDetails> details(String id) async {
+    final reply = await api.call(
+      Operation.getAudiobook,
+      path: {'audiobook': id},
+    );
+    learnBegan(id, reply.began);
+    return reply.decode(AudiobookDetails.fromJson);
+  }
+
+  Future<EarlierPlace?> earlier(AudiobookDetails now) async => null;
+  Future<void> leaveEarlier(String id, AudiobookPlace? there) async {}
 
   static const _least = 64, _most = 1024;
   Future<Uint8List?> cover(String id, int size) async {
@@ -41,6 +60,7 @@ class AudiobookShelf {
       Operation.getAudiobookPlace,
       path: {'audiobook': id},
     );
+    learnBegan(id, reply.began);
     return reply.status == 204 ? null : reply.decode(AudiobookPlace.fromJson);
   }
 
@@ -56,18 +76,23 @@ class AudiobookShelf {
     required RecordedPlace place,
     required int revision,
     required String key,
+    WhichReading reading = anyReading,
   }) async {
     if (api.isDisplay) {
-      final reply = await _calls.displaySaveAudiobookPlace(
-        audiobook: id,
+      final answer = await api.call(
+        Operation.displaySaveAudiobookPlace,
+        path: {'audiobook': id},
+        reading: reading,
         body: DisplayAudiobookPlaceSave(
           version: version,
           part: place.part,
           atMs: place.at,
           expectedRevision: revision == 0 ? null : revision,
-        ),
+        ).toJson(),
       );
-      return (saved: reply.saved, place: reply.place);
+      learnBegan(id, answer.began);
+      final reply = answer.decode(DisplayAudiobookPlaceSaved.fromJson);
+      return (saved: reply.saved, place: reply.place, began: answer.began);
     }
     final reply = await api.call(
       Operation.saveAudiobookPlace,
@@ -75,6 +100,7 @@ class AudiobookShelf {
       reader: reader,
       idempotencyKey: key,
       revision: revision,
+      reading: reading,
       allow: {412},
       body: AudiobookPlaceSave(
         version: version,
@@ -83,12 +109,18 @@ class AudiobookShelf {
         device: await _device,
       ).toJson(),
     );
+    learnBegan(id, reply.began);
     return reply.status == 412
         ? (
             saved: false,
             place: reply.decode(StaleAudiobookPlace.fromJson).current,
+            began: reply.began,
           )
-        : (saved: true, place: reply.decode(AudiobookPlace.fromJson));
+        : (
+            saved: true,
+            place: reply.decode(AudiobookPlace.fromJson),
+            began: reply.began,
+          );
   }
 
   Future<TrackPart> part(String id, int part, int from, int to) async =>
@@ -134,33 +166,59 @@ class AudiobookFile implements MusicSound {
 }
 
 class AudiobookJournal {
-  AudiobookJournal(this.shelf, this.id, this.version, AudiobookPlace? saved)
-    : revision = saved?.revision ?? 0,
-      base = saved == null ? null : at(saved);
+  AudiobookJournal(
+    this.shelf,
+    this.id,
+    this.version,
+    AudiobookPlace? saved, {
+    EarlierPlace? earlier,
+  }) : revision = earlier?.revision ?? saved?.revision ?? 0,
+       reading = earlier?.reading ?? (known: shelf.began(id), begins: false),
+       base = earlier?.place ?? (saved == null ? null : at(saved)) {
+    if (earlier != null) meet(saved, earlier.place);
+  }
   final AudiobookShelf shelf;
   final String id;
   String version;
   int revision;
+  WhichReading reading;
   AudiobookPlace? ahead;
   RecordedPlace? base;
   bool Function(RecordedPlace place)? finishes;
-  ({RecordedPlace place, String key})? _attempt;
+  ({RecordedPlace place, String key, bool begins})? _attempt;
   Future<void> _queue = Future.value();
   static const _tries = 5;
 
   static RecordedPlace at(AudiobookPlace place) =>
       (part: place.part, at: place.atMs);
+  static RecordedPlace? placed(AudiobookPlace? place) =>
+      place == null ? null : at(place);
+
+  static const _beginning = AudiobookPlace(
+    part: 0,
+    atMs: 0,
+    revision: 0,
+    savedAt: 0,
+  );
+
+  bool get begun => reading.isOver(shelf.began(id), revision: revision);
+  void begin() => reading = reading.begun;
 
   Future<bool> save(RecordedPlace place) {
-    final result = _queue.then((_) => _save(place));
+    final begins = reading.begins;
+    final result = _queue.then((_) => _save(place, begins: begins));
     _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
-  Future<bool> _save(RecordedPlace place) async {
+  Future<bool> _save(RecordedPlace place, {required bool begins}) async {
     for (var i = 0; i < _tries; i++) {
       if (ahead != null) return false;
-      final attempt = _attempt ??= (place: place, key: operationId());
+      final attempt = _attempt ??= (
+        place: place,
+        key: operationId(),
+        begins: begins && reading.begins,
+      );
       final PlaceKept kept;
       try {
         kept = await shelf.keep(
@@ -169,6 +227,7 @@ class AudiobookJournal {
           place: attempt.place,
           revision: revision,
           key: attempt.key,
+          reading: (known: reading.known, begins: attempt.begins),
         );
       } on ApiFailure catch (failure) {
         if (!failure.unavailable) _attempt = null;
@@ -179,14 +238,26 @@ class AudiobookJournal {
       final arrived = kept.saved || there != null && at(there) == attempt.place;
       if (!arrived && meet(there, place)) return false;
       revision = there?.revision ?? 0;
-      if (arrived) base = attempt.place;
-      if (arrived && attempt.place == place) return true;
+      if (arrived) {
+        base = attempt.place;
+        reading = (
+          known: kept.began ?? reading.known,
+          begins: reading.begins && !attempt.begins,
+        );
+      }
+      final follows = begins && reading.begins;
+      if (arrived && attempt.place == place && !follows) return true;
     }
     throw const ApiFailure(412, 'checkpoint_changed');
   }
 
   bool meet(AudiobookPlace? there, RecordedPlace here) {
+    if (begun) {
+      ahead = there ?? _beginning;
+      return true;
+    }
     if (there == null ||
+        reading.begins ||
         there.revision <= revision ||
         !Recording.beyond(at(there), here) && !_startedAgain) {
       return false;
@@ -202,6 +273,7 @@ class AudiobookJournal {
 
   void settle({int? at}) {
     revision = at ?? ahead?.revision ?? revision;
+    reading = reading.joining(shelf.began(id));
     base = null;
     ahead = null;
     _attempt = null;

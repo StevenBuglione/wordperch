@@ -22,6 +22,7 @@ mod printed;
 pub mod remote;
 pub mod restore;
 pub mod shared;
+pub mod starts;
 pub mod stats;
 mod text;
 mod unzip;

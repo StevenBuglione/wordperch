@@ -591,7 +591,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           r,
           active,
           (there) => askWhichOfTwo(context, r, there),
-          followed: (place) => sayFollowed(context, r, place),
+          followed: (place, {required begun}) =>
+              sayFollowed(context, r, place, begun: begun),
           went: () => toast(context, context.words.tvPlaceBackReturns),
           failed: (e) => toast(context, humanError(e)),
         );
@@ -888,6 +889,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         restorePull();
         final decision = await askWhichPlace(context, r);
         if (!mounted || decision == null) return;
+        if (decision == WhichPlace.there && r.journal.begun) {
+          await r.saving.leave(r.journal.remote);
+        }
         if (decision == WhichPlace.here) {
           keepLocal = true;
           r.journal.acceptRevision();

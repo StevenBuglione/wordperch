@@ -52,6 +52,7 @@ extension HeardWords on HeardBook {
   bool _has(int chapter) => chapter >= 0 && chapter < chapters.length;
 
   String furtherOn(ReaderStrings words, HeardElsewhere there) {
+    if (there.begun) return words.placeBegun;
     final who = there.device ?? words.tvPlaceAnother;
     final chapter = there.chapter, gone = there.gone;
     if (chapter != null && chapter != chapterHere && _has(chapter)) {
@@ -71,7 +72,7 @@ extension HeardWords on HeardBook {
   }) => [
     if (there.chapter case final chapter? when _has(chapter))
       ?chapters[chapter].name,
-    placeAge(words, now.difference(there.at)),
+    if (there.at case final at?) placeAge(words, now.difference(at)),
   ];
 
   String? refused(ReaderStrings words) => switch (refusal) {

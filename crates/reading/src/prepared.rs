@@ -277,7 +277,8 @@ fn put(
 ) -> Result<()> {
     db.execute(
         "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by,section_only)
-         VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?,?)
+         VALUES(?1,?2,?3,?4,COALESCE((SELECT revision FROM reading_start WHERE principal_id=?1 AND edition_id=?2),1),
+            CAST(strftime('%s','now') AS INTEGER),?5,?6)
          ON CONFLICT(principal_id,edition_id) DO UPDATE SET href=excluded.href,utf16_offset=excluded.utf16_offset,
             revision=revision+1,saved_at=excluded.saved_at,saved_by=excluded.saved_by,section_only=excluded.section_only",
         params![principal, edition, href, offset, last.saved_by, section_only],
@@ -429,7 +430,8 @@ pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<
     };
     db.execute(
         "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
-         VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?)
+         VALUES(?1,?2,?3,?4,COALESCE((SELECT revision FROM reading_start WHERE principal_id=?1 AND edition_id=?2),1),
+            CAST(strftime('%s','now') AS INTEGER),?5)
          ON CONFLICT(principal_id,edition_id) DO UPDATE SET href=excluded.href, utf16_offset=excluded.utf16_offset,
             revision=reading_checkpoint.revision+1, saved_at=excluded.saved_at, saved_by=excluded.saved_by,
             section_only=0",

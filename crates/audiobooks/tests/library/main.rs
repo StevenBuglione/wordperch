@@ -13,6 +13,7 @@ use rusqlite::Connection;
 use wordperch_audiobooks::Audiobooks;
 use wordperch_audiobooks_api::{Audiobooks as _, Corrected, Correction, Guard, NewMusic, Saved, State};
 use wordperch_content::audiobook::{Mark, Recording};
+use wordperch_core::reading::checkpoint::Reading;
 use wordperch_reading_api::music::{Choice, Kind};
 use wordperch_store::Result;
 
@@ -96,6 +97,75 @@ fn a_place_is_kept_with_the_same_check_as_a_place_in_a_text() {
     assert!(matches!(home.save(&book, 0, 7, shown), Saved::Saved(place) if place.revision == 3));
     assert_eq!(home.save(&book, 9, 0, shown), Saved::OtherParts);
     assert_eq!(home.listed()[0].place.as_ref().map(|place| place.at_ms), Some(7));
+}
+
+#[test]
+fn a_place_from_before_a_new_reading_is_never_kept() {
+    let home = Home::new();
+    for number in 1..=2 {
+        home.put(&format!("Tide/{number}.mp3"), &chapter(number));
+    }
+    home.scan();
+    let book = home.only();
+    let knows = |known| {
+        home.reading.set(Reading {
+            known: Some(known),
+            begins: false,
+        });
+    };
+    let at = |expected, operation| Guard::Revision { expected, operation };
+    let began = || {
+        let books = ["books".to_owned()];
+        let asked = asked(&books);
+        home.store
+            .read(|db| Audiobooks::began(db, asked, &book.listed.id))
+            .unwrap()
+    };
+    let revision = |saved| match saved {
+        Saved::Saved(place) => Ok(place.revision),
+        Saved::Stale(place) => Err(place.map(|place| place.revision)),
+        Saved::NotFound | Saved::OtherParts | Saved::Reused => Err(None),
+    };
+    knows(0);
+    assert_eq!(revision(home.save(&book, 1, 5_000, at(0, "operation-0000001"))), Ok(1));
+    home.reading.set(Reading {
+        known: Some(0),
+        begins: true,
+    });
+    assert_eq!(revision(home.save(&book, 0, 0, at(1, "operation-0000002"))), Ok(2));
+    assert_eq!(began(), 2);
+    knows(0);
+    assert_eq!(
+        revision(home.save(&book, 1, 6_000, at(2, "operation-0000003"))),
+        Err(Some(2))
+    );
+    assert_eq!(
+        revision(home.save(&book, 1, 6_000, Guard::Shown { expected: None })),
+        Err(Some(2))
+    );
+
+    home.store
+        .write(|tx| {
+            Ok::<_, wordperch_store::Error>(Audiobooks::start_over(
+                tx,
+                "reader-1",
+                std::slice::from_ref(&book.listed.id),
+            )?)
+        })
+        .unwrap();
+    assert_eq!((began(), home.only().listed.place), (3, None));
+    knows(2);
+    assert_eq!(
+        revision(home.save(&book, 1, 7_000, at(0, "operation-0000004"))),
+        Err(None)
+    );
+    home.reading.set(Reading::default());
+    let shown = Guard::Shown { expected: Some(2) };
+    assert_eq!(revision(home.save(&book, 1, 7_000, shown)), Err(None));
+
+    assert_eq!(revision(home.save(&book, 1, 60_000, at(0, "operation-0000005"))), Ok(3));
+    assert_eq!(revision(home.save(&book, 0, 0, at(3, "operation-0000006"))), Ok(4));
+    assert_eq!(began(), 4, "an older app that listens again begins a new reading too");
 }
 
 #[test]

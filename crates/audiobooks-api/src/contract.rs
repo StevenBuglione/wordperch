@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use wordperch_core::db::Db;
+use wordperch_core::reading::checkpoint::Reading;
 
 use crate::{Asked, Audiobooks, Guard, Kept, NewMusic, NewPlace, Page, Saved};
 
@@ -46,6 +47,7 @@ where
             at_ms: 0,
             device: None,
             guard,
+            reading: Reading::default(),
         };
         assert_eq!(held("save", T::save(tx, NOBODY, "unknown", place, 1))?, Saved::NotFound);
     }

@@ -55,6 +55,16 @@ impl wordperch_audiobooks_api::Audiobooks<Sqlite> for Audiobooks {
     }
 
     #[inline]
+    fn began(db: &Connection, asked: Asked<'_>, id: &str) -> Result<i32> {
+        places::began_in(db, asked, id)
+    }
+
+    #[inline]
+    fn begun_at(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<Option<i64>> {
+        places::begun_at(db, reader, audiobooks)
+    }
+
+    #[inline]
     fn forget(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
         places::forget(db, reader, audiobooks)
     }

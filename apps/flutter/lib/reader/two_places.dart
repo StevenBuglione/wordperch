@@ -15,6 +15,9 @@ String _said(BuildContext context, ReadingSession r, Checkpoint there) {
   final words = context.words, names = BookNames(r, words);
   final far = names.chapterAt(names.section(there.href), there.offset);
   final near = names.chapterAt(r.section, r.offset);
+  if (r.journal.begun) {
+    return far == near ? words.placeBegunSaid : words.placeBegunBody(far, near);
+  }
   return switch ((there.device, far == near)) {
     (final device?, true) => words.tvPlaceOnNamed(device),
     (null, true) => words.tvPlaceOn,
@@ -31,7 +34,10 @@ Future<WhichPlace?> askWhichPlace(
   if (there == null) return WhichPlace.here;
   final words = context.words;
   return askPlace(context, _said(context, r, there), [
-    (words.placeKeepThere, WhichPlace.there),
+    (
+      r.journal.begun ? words.placeBegunGo : words.placeKeepThere,
+      WhichPlace.there,
+    ),
     (words.placeKeepHere, WhichPlace.here),
   ]);
 }
