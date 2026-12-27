@@ -117,4 +117,27 @@ void main() {
       ),
     );
   });
+
+  testWidgets('the large audiobook says its time once', (tester) async {
+    await Couch.app(
+      tester,
+      (couch) async {
+        expect(large(tester), 'Ropes at Night');
+        final hero = find.byType(CouchHeroPage);
+        Finder within(String said) =>
+            find.descendant(of: hero, matching: find.textContaining(said));
+        expect(within('1h 55m'), findsOneWidget);
+        expect(within('left'), findsNothing);
+        expect(within('Read by N. Reader'), findsOneWidget);
+      },
+      replies: _replies(
+        _book(
+          1,
+          'Ropes at Night',
+          percent: 4,
+          recording: _recording(playable: true),
+        ),
+      ),
+    );
+  });
 }
