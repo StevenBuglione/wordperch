@@ -258,6 +258,7 @@ files = [
   "tests/integration/server_agent.py",
   "tests/integration/server_manager.py",
   "tests/integration/server_takeover.py",
+  "tests/integration/sitting_machine.py",
 ]
 
 [[by_hand]]

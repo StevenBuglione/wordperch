@@ -44,6 +44,12 @@ in
       grep -qxF "$module" $out/share/wordperch/licences/wordperch-address.txt || { echo "$module has no licence" >&2; exit 1; }
     done <inside
   '';
+  # What tests/integration/sitting_machine.py puts in the place of all of them, for a whole machine. It ships nowhere.
+  rehearsal = pkgs.runCommand "wordperch-address-rehearsal" { } ''
+    ${prepared}
+    mkdir -p $out/bin
+    go build -tags "$tags" -trimpath -buildvcs=false -o $out/bin/rehearsal ./rehearsal
+  '';
   # Tailscale's service, its relay, the certificate authority and the server are stand-ins inside the build.
   tests = pkgs.runCommand "wordperch-address-tests" { } ''
     ${prepared}
