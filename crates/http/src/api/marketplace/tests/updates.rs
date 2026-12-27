@@ -35,7 +35,7 @@ impl World {
     async fn publish(&self, version: &str, sha256: &str) {
         self.vendor.registry.set_file(DOWNLOAD, NEXT);
         self.vendor.publish(version, sha256);
-        self.vendor.follow(&self.host.recipes).await;
+        self.vendor.follow("claude", &self.host.recipes).await;
     }
 
     async fn turn_on(&self) {
@@ -276,7 +276,7 @@ async fn a_program_that_went_back_is_left_alone_until_there_is_a_newer_one() {
     let newest = b"a program newer than the one left behind";
     world.vendor.registry.set_file(DOWNLOAD, newest);
     world.vendor.publish("9.2.0", &sha256(newest));
-    world.vendor.follow(&world.host.recipes).await;
+    world.vendor.follow("claude", &world.host.recipes).await;
     assert!(world.sleep_through(night(5)).await);
     assert_eq!(world.installed().await, "9.2.0");
 }
