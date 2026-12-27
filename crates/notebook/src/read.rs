@@ -8,7 +8,7 @@ use wordperch_store::{CachedReads as _, Connection, Result, Sqlite};
 
 use crate::check::INVALID;
 use crate::model::{Block, Page, author_of, blocks, clip, live_page, written};
-use crate::printed::{self, OF_PAGE};
+use crate::printed::{self, OF_PAGE, TITLE_OF_PAGE};
 use crate::way;
 
 const LISTED: usize = 60;
@@ -81,10 +81,7 @@ fn preview(db: &Connection, page: &str) -> Result<String> {
 pub(crate) fn card(db: &Connection, page: &Page) -> Result<NotePageCard> {
     let mut card = bare(page);
     card.chapter_title = db
-        .prepare_cached(&format!(
-            "SELECT {} FROM notebook_page p WHERE p.id=?",
-            printed::title_of_page()
-        ))?
+        .prepare_cached(&format!("SELECT {TITLE_OF_PAGE} FROM notebook_page p WHERE p.id=?"))?
         .query_row([&page.id], |r| r.get(0))?;
     card.preview = preview(db, &page.id)?;
     Ok(card)
@@ -253,10 +250,9 @@ pub(crate) struct Only<'a> {
 
 pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize) -> Result<NotePages> {
     let (at, id) = after(only.before)?;
-    let title = printed::title_of_page();
     let mut statement = if only.books.is_some() {
         db.prepare_cached(&format!(
-            "SELECT {CARD}, {OF_PAGE}, {title} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
+            "SELECT {CARD}, {OF_PAGE}, {TITLE_OF_PAGE} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND p.book_id IN (SELECT value FROM json_each(:books))
                 AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
@@ -264,7 +260,7 @@ pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize
         ))?
     } else {
         db.prepare_cached(&format!(
-            "SELECT {CARD}, {OF_PAGE}, {title} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
+            "SELECT {CARD}, {OF_PAGE}, {TITLE_OF_PAGE} FROM notebook_page p WHERE p.principal_id=:reader AND p.deleted_at IS NULL
                 AND :books IS NULL AND (:kind IS NULL OR p.kind=:kind)
                 AND (:rows IS NULL OR p.row IN (SELECT value FROM json_each(:rows)))
                 AND (p.updated_at, p.id)<(:at, :id) ORDER BY p.updated_at DESC, p.id DESC LIMIT :most"
