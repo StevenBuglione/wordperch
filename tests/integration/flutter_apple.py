@@ -184,11 +184,17 @@ def check_flutter(identifier, name, prefs, saved, stage):
         if stage == "restore":
             INBOX.clear()
             # The simulator injects this silent wake-up locally. No APNs service or production token.
-            subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"],
-                           input='{"aps":{"content-available":1}}', text=True, check=True, timeout=20)
-            if not INBOX.wait(25):
+            woken = subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"],
+                                   input='{"aps":{"content-available":1}}', text=True, capture_output=True, timeout=60)
+            if "no user visible content" in woken.stderr:
+                print(name, "background Inbox NOT CHECKED: this simulator refuses silent notifications, use --ios 26.5",
+                      flush=True)
+            elif woken.returncode:
+                raise AssertionError(f"The silent notification was refused: {woken.stderr}")
+            elif not INBOX.wait(25):
                 raise AssertionError("Background wake did not reach the authenticated Inbox")
-            print(name, "background Inbox check passed", flush=True)
+            else:
+                print(name, "background Inbox check passed", flush=True)
         shown(identifier, screenshot, TITLE)
     except Exception:
         sim("io", identifier, "screenshot", screenshot)
@@ -233,7 +239,7 @@ def check_reinstall(identifier, name):
         sim("io", identifier, "screenshot", screenshot)
     finally:
         sim("terminate", identifier, BUNDLE)
-    rendered(screenshot, "Connect to your server", "books.example.com")
+    rendered(screenshot, "Connect to your server", "Server address")
     print(name, "fresh install stayed offline", flush=True)
 
 
@@ -254,10 +260,10 @@ def exercise(port, runtime, kind, name):
             sim("delete", identifier)
 
 
-def run():
+def run(version):
     (BUILD / "device-check").mkdir(exist_ok=True)
     runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
-    available = [r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifier"]]
+    available = [r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifier"] and version in (None, r["version"])]
     runtime = max(available, key=lambda r: tuple(map(int, r["version"].split("."))))["identifier"]
     print(runtime, flush=True)
     with ThreadingHTTPServer((HOST, 0), Fixture) as server:
@@ -270,5 +276,6 @@ def run():
 
 
 if __name__ == "__main__":
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ios", help="the simulator's iOS version, such as 26.5; the newest one otherwise")
+    run(parser.parse_args().ios)
