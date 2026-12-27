@@ -27003,6 +27003,10 @@
           "preparing": {"type": "boolean"},
           "cached": {"type": "boolean"},
           "message": {"type": ["string", "null"]},
+          "code": {
+            "type": ["string", "null"],
+            "description": "What `message` says, for an app that words it in the reader's language."
+          },
           "requested": {"type": ["integer", "null"]},
           "from": {
             "type": ["integer", "null"],
@@ -28811,10 +28815,18 @@
           "definition": {"type": ["string", "null"]},
           "definedBy": {"type": ["string", "null"]},
           "defineReason": {"type": ["string", "null"]},
+          "defineCode": {
+            "type": ["string", "null"],
+            "description": "What `defineReason` says, for an app that words it in the reader's language."
+          },
           "translateTo": {"type": ["string", "null"]},
           "translation": {"type": ["string", "null"]},
           "sentenceTranslation": {"type": ["string", "null"]},
           "translateReason": {"type": ["string", "null"]},
+          "translateCode": {
+            "type": ["string", "null"],
+            "description": "What `translateReason` says, for an app that words it in the reader's language."
+          },
           "upTo": {"type": ["integer", "null"]},
           "count": {"type": "integer"},
           "firstChapter": {"type": ["integer", "null"]},

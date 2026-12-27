@@ -76,16 +76,16 @@ assistant::turns::trait TurnsCalls< D : Db , I : Hosts < D > >
 assistant::turns::trait TurnsCalls< D : Db , I : Hosts < D > >::fn run_turn < C : Config < D > > (db : & D :: Conn , principal : & str , request : & TurnRequest , now : i64 ,) -> Result < TurnResponse , D :: Failure >
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq , serde :: Deserialize)] # [serde (deny_unknown_fields)] pub struct Favorites { # [serde (default)] pub favorites : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Models { pub accounts : Vec < ModelAccount > , pub defaults : Vec < (String , ModelChoice) > , pub favorites : Vec < ModelChoice > , pub recent : Vec < ModelChoice > , }
-catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub options : & 'a [ModelOption] , pub settings : Option < & 'a Preferences > , pub automatic : Option < & 'a str > , pub chosen : & 'a [(String , ModelChoice)] , pub recent : & 'a [ModelChoice] , pub choosers : & 'a [String] , pub listed : Option < & 'a HashMap < String , Vec < Model > > > , pub open_router : & 'a [Model] , }
+catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub options : & 'a [ModelOption] , pub settings : Option < & 'a Preferences > , pub automatic : Option < & 'a str > , pub chosen : & 'a [(String , ModelChoice)] , pub recent : & 'a [ModelChoice] , pub choosers : & 'a [String] , pub listed : Option < & 'a HashMap < String , Vec < Model > > > , pub open_router : & 'a [Model] , pub language : Language , }
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub by_use : bool , pub models : Vec < Model > , }
-catalog::const PAID_OFF: & str
-catalog::fn account (option : & ModelOption) -> ModelAccount
+catalog::const fn paid_off (language : Language) -> & 'static str
+catalog::fn account (option : & ModelOption , language : Language) -> ModelAccount
 catalog::fn capitalized (text : & str) -> String
 catalog::fn destination (recipient : & str) -> String
-catalog::fn hint (status : & str) -> Option < String >
+catalog::fn hint (status : & str , language : Language) -> Option < String >
 catalog::fn monogram (service : & str) -> String
 catalog::fn of (inputs : & Inputs < '_ >) -> Models
-catalog::fn open_router_account (option : & ModelOption , settings : & Preferences , listed : & [Model]) -> ModelAccount
+catalog::fn open_router_account (option : & ModelOption , settings : & Preferences , listed : & [Model] , language : Language ,) -> ModelAccount
 catalog::impl Favorites : Wire
 catalog::impl Favorites::fn wire (& self , mode : Mode) -> Value
 catalog::impl Model : Wire
@@ -117,7 +117,7 @@ consents::const MAXIMUM: Bounds
 consents::impl Bounds::fn valid (self) -> bool
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn accept (db : & D :: Conn , reader : & str , provider : & str , change : & Change , now : i64) -> Result < Consent , D :: Failure >
-consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn terms (db : & D :: Conn , reader : & str , provider : & str) -> Result < Terms , D :: Failure >
+consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn terms (db : & D :: Conn , reader : & str , provider : & str , language : Language) -> Result < Terms , D :: Failure >
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn withdraw (db : & D :: Conn , reader : & str , provider : & str) -> Result < () , D :: Failure >
 contract::fn a_metered_consent_is_accepted_revised_and_withdrawn < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
 contract::fn a_reader_without_preferences_reads_the_defaults < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + PreferencesCalls < D , I > , D :: Failure : Debug ,
@@ -412,7 +412,7 @@ rules::spaces::fn without_note_words (parts : & mut [Part])
 rules::spaces::impl KeyFilter::fn finish (& mut self) -> String
 rules::spaces::impl KeyFilter::fn push (& mut self , piece : & str) -> String
 rules::study::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct StudyRecord { pub complete : i32 , pub correct : i32 , pub attempts : i32 , pub weak : Vec < String > , pub recent : Vec < String > , pub pending : i32 , pub total : i32 , }
-rules::study::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct StudyPage { pub mode : String , # [serde (default)] pub up_to : Option < i32 > , # [serde (default)] pub chapter : Option < i32 > , # [serde (default)] pub sources : Vec < StudySource > , # [serde (default)] pub blocks : Vec < StudyBlock > , # [serde (default)] pub questions : Vec < Challenge > , # [serde (default)] pub session : Option < String > , # [serde (default)] pub results : Vec < bool > , # [serde (default)] pub record : StudyRecord , # [serde (default)] pub preparing : bool , # [serde (default)] pub cached : bool , # [serde (default)] pub message : Option < String > , # [serde (default)] pub requested : Option < i32 > , # [serde (default)] pub from : Option < i32 > , # [serde (default)] pub person : Option < String > , # [serde (default)] pub withheld : i32 , }
+rules::study::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct StudyPage { pub mode : String , # [serde (default)] pub up_to : Option < i32 > , # [serde (default)] pub chapter : Option < i32 > , # [serde (default)] pub sources : Vec < StudySource > , # [serde (default)] pub blocks : Vec < StudyBlock > , # [serde (default)] pub questions : Vec < Challenge > , # [serde (default)] pub session : Option < String > , # [serde (default)] pub results : Vec < bool > , # [serde (default)] pub record : StudyRecord , # [serde (default)] pub preparing : bool , # [serde (default)] pub cached : bool , # [serde (default)] pub message : Option < String > , # [serde (default)] pub code : Option < String > , # [serde (default)] pub requested : Option < i32 > , # [serde (default)] pub from : Option < i32 > , # [serde (default)] pub person : Option < String > , # [serde (default)] pub withheld : i32 , }
 rules::study::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct StudyDraft { pub items : Vec < StudyLine > , }
 rules::study::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase" , default)] pub struct StudyRequest { pub mode : String , pub chapter : Option < i32 > , pub depth : String , pub count : i32 , pub note_id : Option < String > , pub lens : String , pub session : Option < String > , pub index : i32 , pub picks : Vec < i32 > , pub restart : bool , pub choice : Option < String > , pub operation_id : Option < String > , pub compare_to : Option < String > , pub resume_only : bool , pub from : Option < i32 > , pub person : Option < String > , }
 rules::study::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct StudyBlock { pub kind : String , pub sources : Vec < usize > , # [serde (default)] pub text : String , # [serde (default)] pub ai : bool , }
@@ -426,6 +426,7 @@ rules::study::impl StudyBlock::fn new (kind : & str , sources : Vec < usize > , 
 rules::study::impl StudyPage::fn authorized (& self , scope : & Scope) -> bool
 rules::study::impl StudyPage::fn generated (& self) -> bool
 rules::study::impl StudyPage::fn of (mode : & str) -> Self
+rules::study::impl StudyPage::fn saying (self , code : & str , message : impl Into < String >) -> Self
 rules::study::impl StudyPage::fn valid (& self) -> bool
 rules::study::impl StudyRequest : Default
 rules::study::impl StudyRequest::fn default () -> Self
@@ -469,7 +470,7 @@ rules::unread::impl Unread::fn unknown () -> Self
 rules::words::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct WordDraft { pub part_of_speech : String , pub definition : String , pub translation : String , pub sentence : String , }
 rules::words::# [derive (Debug , Clone , Default)] pub struct Dictionary { entries : HashMap < String , (String , String) > , }
 rules::words::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] pub struct WordLocation { pub edition : String , pub href : String , pub start : i32 , pub end : i32 , }
-rules::words::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct WordLookup { pub word : String , pub part_of_speech : Option < String > , pub definition : Option < String > , pub defined_by : Option < String > , pub define_reason : Option < String > , pub translate_to : Option < String > , pub translation : Option < String > , pub sentence_translation : Option < String > , pub translate_reason : Option < String > , pub needs_account : bool , pub up_to : Option < i32 > , pub count : i32 , pub first_chapter : Option < i32 > , pub moments : Vec < WordMoment > , }
+rules::words::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct WordLookup { pub word : String , pub part_of_speech : Option < String > , pub definition : Option < String > , pub defined_by : Option < String > , pub define_reason : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub define_code : Option < String > , pub translate_to : Option < String > , pub translation : Option < String > , pub sentence_translation : Option < String > , pub translate_reason : Option < String > , # [serde (skip_serializing_if = "Option::is_none")] pub translate_code : Option < String > , pub needs_account : bool , pub up_to : Option < i32 > , pub count : i32 , pub first_chapter : Option < i32 > , pub moments : Vec < WordMoment > , }
 rules::words::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct WordMoment { pub chapter : i32 , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , }
 rules::words::# [derive (Debug , Clone , PartialEq , Eq)] pub struct WordInput { pub word : String , pub sentence : Option < String > , pub translate_to : Option < String > , pub define : bool , pub location : Option < WordLocation > , }
 rules::words::# [derive (Debug , Clone)] pub struct Lookup { pub out : WordLookup , word : String , sentence : Option < String > , language : Option < & 'static str > , ask_define : bool , }

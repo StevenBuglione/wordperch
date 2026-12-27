@@ -8,6 +8,7 @@ use super::hosting::Hosting;
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::harness::Listening;
+use wordperch_core::told::Told;
 use wordperch_harness_api::{AccountState, Allowance, Model, OperationKind};
 use wordperch_providers_api::gate::{Plan, Usage};
 
@@ -126,14 +127,6 @@ impl ClaudeModel {
         }
     }
 
-    pub const fn about(self) -> &'static str {
-        match self {
-            Self::Haiku => "Fastest, for quick questions.",
-            Self::Sonnet => "Balanced speed and depth for most reading.",
-            Self::Opus => "Most capable, for long and careful answers.",
-        }
-    }
-
     pub fn of(alias: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.alias() == alias)
     }
@@ -169,10 +162,19 @@ pub fn declaration() -> Declaration {
         recipient: "anthropic".into(),
         payer: "claude-plan".into(),
         tasks: written_tasks(),
-        cost: "Counts against the reader's own Claude plan limits. WordPerch charges nothing.".into(),
-        data_handling:
-            "Your question and the passages it needs go to Anthropic, under your own Claude plan terms and settings."
-                .into(),
+        cost: Told::said(|language| {
+            language.pick(
+                "Counts against the reader's own Claude plan limits. WordPerch charges nothing.",
+                "Cuenta para los límites de tu propio plan de Claude. WordPerch no cobra nada.",
+            )
+        }),
+        data_handling: Told::said(|language| {
+            language.pick(
+                "Your question and the passages it needs go to Anthropic, under your own Claude plan terms and settings.",
+                "Tu pregunta y los pasajes que necesita van a Anthropic, según las condiciones y los ajustes de tu propio \
+                 plan de Claude.",
+            )
+        }),
         monogram: Some("CL".into()),
         via: None,
     }

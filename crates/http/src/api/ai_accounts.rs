@@ -241,7 +241,7 @@ struct Connection {
     tasks: Vec<String>,
     cost: Option<String>,
     data_handling: Option<String>,
-    reason: Option<&'static str>,
+    reason: Option<String>,
     harness: Option<String>,
     monogram: Option<String>,
     disclosure: Option<Disclosed>,
@@ -278,6 +278,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     if owns {
         super::marketplace::claim(api, &reader).await?;
     }
+    let language = super::support::language(parts);
     let accounts = accounts(api).await?;
     let asking = Arc::clone(&accounts);
     let entries = api.db(move |_| accounts.entries()).await?;
@@ -294,7 +295,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             .and_then(|slot| held.iter().find(|s| s.kind == slot.kind && s.provider == slot.provider));
         let not_for = (entry.not_for)(&reader);
         let agreement = entry.connections.agreement(&reader)?;
-        let state = match (not_for, kept.map(|k| k.state.as_str())) {
+        let state = match (&not_for, kept.map(|k| k.state.as_str())) {
             (Some(_), _) => "not_for_you".to_owned(),
             (None, Some("needs_relink" | "expired")) => "needs_sign_in".to_owned(),
             (None, _) if agreement == Agreement::Outdated => "needs_sign_in".to_owned(),
@@ -318,15 +319,16 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
                 .filter(|_| entry.method == "api_key")
                 .map(|slot| format!("{}/{}", slot.kind, slot.provider)),
             tasks: declared.task_names(),
-            cost: Some(entry.cost.as_ref().unwrap_or(&declared.cost).to_string()),
+            cost: Some(entry.cost.as_ref().unwrap_or(&declared.cost).pick(language).to_owned()),
             data_handling: Some(
                 entry
                     .data_handling
                     .as_ref()
                     .unwrap_or(&declared.data_handling)
-                    .to_string(),
+                    .pick(language)
+                    .to_owned(),
             ),
-            reason: not_for,
+            reason: not_for.map(|told| told.pick(language).to_owned()),
             harness: entry.harness.as_ref().map(ToString::to_string),
             monogram: declared.monogram.as_ref().map(ToString::to_string),
             disclosure: disclosed(entry.connections.disclosure(), agreement),

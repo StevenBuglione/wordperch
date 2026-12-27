@@ -20,9 +20,11 @@ Notifications, the inbox, the Problems page and what WordPerch says about a plug
 
 - **In a handler:** `support::language(&parts)` gives the [`Language`](../../crates/core/src/language.rs) of the request. Pass it to whatever builds the answer.
 - **The words:** both languages stand side by side where the sentence belongs, as `language.pick("English", "Español")` or, with values in it, as `match language { … }`. The server has no catalog files.
+- **Words that travel before the language is known**, such as an AI provider's terms, are a [`Told`](../../crates/core/src/told.rs): both languages, picked when the answer is written. A company's own words go in as they are and stay the same in both.
 - **What is kept:** store what happened, never a finished sentence. [Notifications](../../crates/library-api/src/inbox/told.rs) keep their facts as JSON beside the English text. Rows from before that show as they were stored.
 - **Notifications to a phone** use the language its app was last in, kept in `push_device.language`.
-- **Not translated:** a refusal with a code, which the app words itself, and what a plugin's author wrote.
+- **Said by the app:** a refusal or a study or word message with a code, in [`problem_words.dart`](../../apps/flutter/lib/reader/intelligence/problem_words.dart), and the steps of an AI answer, whose English lines stay fixed, in [`thinking/words.dart`](../../apps/flutter/lib/reader/thinking/words.dart). A new code or line needs its words there.
+- **Not translated:** what a plugin's author or an AI company wrote.
 
 `python3 tools/i18n/server_texts.py`, part of the gate, counts the sentences that still stand only in English. `server_texts.json` gives each file its number, which only goes down, or a reason why its sentences aren't counted, such as instructions for an AI. Use `--list` to see them and `--lower` after translating some. The count is an upper bound: it includes sentences nobody has sorted yet, and refusals that the app already words by their code.
 

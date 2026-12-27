@@ -3,6 +3,8 @@ import '../i18n/language.dart';
 
 typedef _Phrase = String Function(ReaderStrings words, RegExpMatch found);
 
+int _number(String shown) => int.parse(shown.replaceAll(',', ''));
+
 final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^Reading chapter (\S+)$'), (w, m) => w.liveReading(m[1])),
   (RegExp(r'^Read chapter (\S+)$'), (w, m) => w.thinkingReadChapter(m[1])),
@@ -107,6 +109,101 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^Nothing is changed yet$'), (w, _) => w.aiLookUnchanged),
   (RegExp(r'^Writing “(.+)”$'), (w, m) => w.aiLookNamedPageDoing(m[1])),
   (RegExp(r'^Wrote “(.+)”$'), (w, m) => w.aiLookNamedPageDone(m[1])),
+  (RegExp(r'^Looking at your helpers$'), (w, _) => w.aiLookHelpersDoing),
+  (RegExp(r'^Looked at your helpers$'), (w, _) => w.aiLookHelpersDone),
+  (RegExp(r'^Looking at one of your helpers$'), (w, _) => w.aiLookHelperDoing),
+  (RegExp(r'^Looked at one of your helpers$'), (w, _) => w.aiLookHelperDone),
+  (
+    RegExp(r'^Working out a change to your helper$'),
+    (w, _) => w.aiLookHelperChangeDoing,
+  ),
+  (
+    RegExp(r'^Worked out a change to your helper$'),
+    (w, _) => w.aiLookHelperChangeDone,
+  ),
+  (RegExp(r'^Looking up a name$'), (w, _) => w.aiLookNameDoing),
+  (RegExp(r'^Looked up a name$'), (w, _) => w.aiLookNameDone),
+  (RegExp(r'^The passage on screen$'), (w, _) => w.aiLookOnScreen),
+  (RegExp(r'^Read$'), (w, _) => w.aiLookRead),
+  (RegExp(r'^Written$'), (w, _) => w.aiLookWritten),
+  (RegExp(r'^Changed$'), (w, _) => w.aiLookChanged),
+  (RegExp(r'^Undone$'), (w, _) => w.aiLookUndone),
+  (
+    RegExp(r'^Undone, except what you changed since$'),
+    (w, _) => w.aiLookUndonePartly,
+  ),
+  (RegExp(r'^Kept$'), (w, _) => w.aiLookKept),
+  (RegExp(r'^Removed$'), (w, _) => w.aiLookRemoved),
+  (RegExp(r'^Left as it was$'), (w, _) => w.aiLookLeft),
+  (RegExp(r'^Waits for your Keep$'), (w, _) => w.aiLookWaits),
+  (RegExp('^Kept for this book[\'’]s chats\$'), (w, _) => w.aiLookKeptBook),
+  (
+    RegExp('^Kept for this project[\'’]s chats\$'),
+    (w, _) => w.aiLookKeptProject,
+  ),
+  (
+    RegExp('^Forgotten for this book[\'’]s chats\$'),
+    (w, _) => w.aiLookForgottenBook,
+  ),
+  (
+    RegExp('^Forgotten for this project[\'’]s chats\$'),
+    (w, _) => w.aiLookForgottenProject,
+  ),
+  (
+    RegExp(r'^([\d,]+) books?$'),
+    (w, m) => w.aiLookBooks(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) pages?$'),
+    (w, m) => w.aiLookPages(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) chats?$'),
+    (w, m) => w.aiLookChats(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) helpers?$'),
+    (w, m) => w.aiLookHelpers(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) chapters?$'),
+    (w, m) => w.aiLookChapters(_number(m[1]!), _number(m[1]!)),
+  ),
+  (RegExp(r'^Sent your message to (.+)$'), (w, m) => w.aiStepSentMessage(m[1])),
+  (RegExp(r'^Sent your notes to (.+)$'), (w, m) => w.aiStepSentNotes(m[1])),
+  (
+    RegExp('^Sent the book[\'’]s details to (.+)\$'),
+    (w, m) => w.aiStepSentDetails(m[1]),
+  ),
+  (
+    RegExp(r'^Sent (\d+) passages? to (.+)$'),
+    (w, m) => w.aiStepSentPassages(_number(m[1]!), _number(m[1]!), m[2]),
+  ),
+  (
+    RegExp(r'^Read (\d+) passages?$'),
+    (w, m) => w.aiStepReadPassages(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^Read (\d+) notes?$'),
+    (w, m) => w.aiStepReadNotes(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^Read (\d+) passages? and (\d+) notes?$'),
+    (w, m) => w.aiStepReadBoth(
+      w.aiCountPassages(_number(m[1]!), _number(m[1]!)),
+      w.aiCountNotes(_number(m[2]!), _number(m[2]!)),
+    ),
+  ),
+  (
+    RegExp('^That book isn[\'’]t open in this project\$'),
+    (w, _) => w.aiStepNotInProject,
+  ),
+  (
+    RegExp(r'^It uses a book you keep private from AI$'),
+    (w, _) => w.aiStepHelperPrivate,
+  ),
+  (RegExp(r'^Helpers are turned off for you'), (w, _) => w.aiStepHelpersOff),
+  (RegExp(r'^Looking it up$'), (w, _) => w.aiStepLooking),
   (RegExp(r'^Looking up (.+)$'), (w, m) => w.thinkingNameDoing(m[1])),
   (RegExp(r'^Looked up (.+)$'), (w, m) => w.thinkingNameDone(m[1])),
   (RegExp(r'^Looked it up$'), (w, _) => w.thinkingLooked),

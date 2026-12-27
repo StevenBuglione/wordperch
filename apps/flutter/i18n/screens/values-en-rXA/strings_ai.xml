@@ -209,6 +209,7 @@
     <string name="ai_model_show_all">⟦Šĥöŵ åļļ %1$d ŏñé⟧</string>
     <string name="ai_model_no_match">⟦Ñö ɱöđéļš ɱåţçĥ “%1$s” ŏñé ţ⟧</string>
     <string name="ai_model_context">⟦%1$s çöñţéхţ ŏñ⟧</string>
+    <string name="ai_model_price">⟦%1$s îñ · %2$s öûţ þéŕ Ṁ ŏñé ţ⟧</string>
     <string name="ai_model_free">⟦Ƒŕéé ŏ⟧</string>
     <string name="ai_model_reasoning">⟦Ŕéåšöñîñĝ ŏñé⟧</string>
     <string name="ai_model_tools">⟦Ţööļš ŏñ⟧</string>
@@ -424,4 +425,68 @@
     </plurals>
     <string name="ai_model_everywhere">⟦Éʋéŕý ƒéåţûŕé ûšéš %1$s ûñļéšš ýöû çĥööšé åñöţĥéŕ ɱöđéļ ûñđéŕ Ɓý ƒéåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
     <string name="ai_model_by_default">⟦Ƒéåţûŕéš ûšé ýöûŕ đéƒåûļţ ɱöđéļ ûñļéšš ýöû çĥööšé åñöţĥéŕ ûñđéŕ Ɓý ƒéåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="ai_look_helpers_doing">⟦Ļööķîñĝ åţ ýöûŕ ĥéļþéŕš ŏñé ţŵŏ⟧</string>
+    <string name="ai_look_helpers_done">⟦Ļööķéđ åţ ýöûŕ ĥéļþéŕš ŏñé ţŵŏ⟧</string>
+    <string name="ai_look_helper_doing">⟦Ļööķîñĝ åţ öñé öƒ ýöûŕ ĥéļþéŕš ŏñé ţŵŏ ţ⟧</string>
+    <string name="ai_look_helper_done">⟦Ļööķéđ åţ öñé öƒ ýöûŕ ĥéļþéŕš ŏñé ţŵŏ ţ⟧</string>
+    <string name="ai_look_helper_change_doing">⟦Ŵöŕķîñĝ öûţ å çĥåñĝé ţö ýöûŕ ĥéļþéŕ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="ai_look_helper_change_done">⟦Ŵöŕķéđ öûţ å çĥåñĝé ţö ýöûŕ ĥéļþéŕ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="ai_look_name_doing">⟦Ļööķîñĝ ûþ å ñåɱé ŏñé ţ⟧</string>
+    <string name="ai_look_name_done">⟦Ļööķéđ ûþ å ñåɱé ŏñé ţ⟧</string>
+    <string name="ai_look_on_screen">⟦Ţĥé þåššåĝé öñ šçŕééñ ŏñé ţŵ⟧</string>
+    <string name="ai_look_read">⟦Ŕéåđ ŏ⟧</string>
+    <string name="ai_look_written">⟦Ŵŕîţţéñ ŏñ⟧</string>
+    <string name="ai_look_changed">⟦Çĥåñĝéđ ŏñ⟧</string>
+    <string name="ai_look_undone">⟦Ûñđöñé ŏñ⟧</string>
+    <string name="ai_look_undone_partly">⟦Ûñđöñé, éхçéþţ ŵĥåţ ýöû çĥåñĝéđ šîñçé ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="ai_look_kept">⟦Ķéþţ ŏ⟧</string>
+    <string name="ai_look_removed">⟦Ŕéɱöʋéđ ŏñ⟧</string>
+    <string name="ai_look_left">⟦Ļéƒţ åš îţ ŵåš ŏñé⟧</string>
+    <string name="ai_look_waits">⟦Ŵåîţš ƒöŕ ýöûŕ Ķééþ ŏñé ţŵ⟧</string>
+    <string name="ai_look_kept_book">⟦Ķéþţ ƒöŕ ţĥîš ƀööķ’š çĥåţš ŏñé ţŵŏ⟧</string>
+    <string name="ai_look_kept_project">⟦Ķéþţ ƒöŕ ţĥîš þŕöĵéçţ’š çĥåţš ŏñé ţŵŏ ţ⟧</string>
+    <string name="ai_look_forgotten_book">⟦Ƒöŕĝöţţéñ ƒöŕ ţĥîš ƀööķ’š çĥåţš ŏñé ţŵŏ ţ⟧</string>
+    <string name="ai_look_forgotten_project">⟦Ƒöŕĝöţţéñ ƒöŕ ţĥîš þŕöĵéçţ’š çĥåţš ŏñé ţŵŏ ţĥ⟧</string>
+    <plurals name="ai_look_books">
+        <item quantity="one">⟦%1$d ƀööķ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d ƀööķš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_pages">
+        <item quantity="one">⟦%1$d þåĝé ŏñ⟧</item>
+        <item quantity="other">⟦%1$d þåĝéš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_chats">
+        <item quantity="one">⟦%1$d çĥåţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d çĥåţš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_helpers">
+        <item quantity="one">⟦%1$d ĥéļþéŕ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d ĥéļþéŕš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_chapters">
+        <item quantity="one">⟦%1$d çĥåþţéŕ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d çĥåþţéŕš ŏñé⟧</item>
+    </plurals>
+    <string name="ai_step_not_in_project">⟦Ţĥåţ ƀööķ îšñ’ţ öþéñ îñ ţĥîš þŕöĵéçţ ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="ai_step_helper_private">⟦Îţ ûšéš å ƀööķ ýöû ķééþ þŕîʋåţé ƒŕöɱ ÅÎ ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="ai_step_helpers_off">⟦Ĥéļþéŕš åŕé ţûŕñéđ öƒƒ ƒöŕ ýöû öñ ţĥîš šéŕʋéŕ ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_step_looking">⟦Ļööķîñĝ îţ ûþ ŏñé⟧</string>
+    <string name="ai_step_read_both">⟦Ŕéåđ %1$s åñđ %2$s ŏñé⟧</string>
+    <string name="ai_step_sent_message">⟦Šéñţ ýöûŕ ɱéššåĝé ţö %1$s ŏñé ţŵ⟧</string>
+    <string name="ai_step_sent_notes">⟦Šéñţ ýöûŕ ñöţéš ţö %1$s ŏñé ţŵ⟧</string>
+    <string name="ai_step_sent_details">⟦Šéñţ ţĥé ƀööķ’š đéţåîļš ţö %1$s ŏñé ţŵŏ⟧</string>
+    <plurals name="ai_step_sent_passages">
+        <item quantity="one">⟦Šéñţ %1$d þåššåĝé ţö %2$s ŏñé ţ⟧</item>
+        <item quantity="other">⟦Šéñţ %1$d þåššåĝéš ţö %2$s ŏñé ţ⟧</item>
+    </plurals>
+    <plurals name="ai_step_read_notes">
+        <item quantity="one">⟦Ŕéåđ %1$d ñöţé ŏñé⟧</item>
+        <item quantity="other">⟦Ŕéåđ %1$d ñöţéš ŏñé⟧</item>
+    </plurals>
+    <plurals name="ai_step_read_passages">
+        <item quantity="one">⟦Ŕéåđ %1$d þåššåĝé ŏñé⟧</item>
+        <item quantity="other">⟦Ŕéåđ %1$d þåššåĝéš ŏñé⟧</item>
+    </plurals>
+    <string name="ai_job_translate">⟦Ţŕåñšļåţé “%1$s” ŏñé⟧</string>
+    <string name="ai_job_define">⟦Đéƒîñé “%1$s” ŏñé⟧</string>
 </resources>

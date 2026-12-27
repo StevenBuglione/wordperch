@@ -218,6 +218,20 @@ class _AgentsState extends State<AgentChoices> {
     final from => from == agent.name_ ? null : from,
   };
 
+  String withheld(ReaderStrings w, VoiceAgentInfo agent) {
+    final reason = agent.reason;
+    if (reason == null) return w.studyVoiceAccountDenied(agent.name_);
+    if (w.asWritten) return reason;
+    return switch (agent.problem) {
+      VoiceProblem.off => w.aiToldVoiceOff,
+      VoiceProblem.unavailable => w.aiToldVoiceUnavailable,
+      VoiceProblem.signedOut => w.talkNeedsAccount(
+        agent.provider ?? agent.name_,
+      ),
+      _ => reason,
+    };
+  }
+
   Widget line(VoiceAgentInfo agent, {required bool chosen}) {
     final w = context.words;
     final step = agent.turnOn != null
@@ -236,7 +250,7 @@ class _AgentsState extends State<AgentChoices> {
           : agent.connectable
           ? w.talkNeedsAccount(agent.provider ?? agent.name_)
           : agent.problem != null
-          ? agent.reason ?? w.studyVoiceAccountDenied(agent.name_)
+          ? withheld(w, agent)
           : agent.allowed == false
           ? w.talkNeedsConsent(agent.destination)
           : company(agent),

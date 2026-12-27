@@ -71,7 +71,25 @@ fn digest(value: &Value) -> String {
     format!("sha256:{}", hex.concat())
 }
 
+fn without_codes(got: &Value) -> Value {
+    let kept = |(key, value): (&String, &Value)| {
+        let said = match key.as_str() {
+            "defineCode" => "defineReason",
+            "translateCode" => "translateReason",
+            _ => return Some((key.clone(), without_codes(value))),
+        };
+        assert!(got[said].is_string(), "{key} comes with {said}");
+        None
+    };
+    match got {
+        Value::Object(all) => Value::Object(all.iter().filter_map(kept).collect()),
+        Value::Array(all) => all.iter().map(without_codes).collect(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => got.clone(),
+    }
+}
+
 fn check(got: &Value, expected: &Value, what: &str) {
+    let got = &without_codes(got);
     match expected.as_str().filter(|s| s.starts_with("sha256:")) {
         Some(d) => assert_eq!(digest(got), d, "{what}: got {got}"),
         None => assert_eq!(got, expected, "{what}"),
@@ -235,7 +253,9 @@ fn check_note(scope: &Scope, v: &Value, at: &str) {
 
 fn lookup(result: Result<WordLookup, String>) -> Value {
     match result {
-        Ok(w) => json!({ "lookup": serde_json::to_value(&w).unwrap(), "thread": digest(&thread(&word_parts(&w))) }),
+        Ok(w) => {
+            json!({ "lookup": serde_json::to_value(&w).unwrap(), "thread": digest(&without_codes(&thread(&word_parts(&w)))) })
+        }
         Err(reason) => json!({ "failure": reason }),
     }
 }

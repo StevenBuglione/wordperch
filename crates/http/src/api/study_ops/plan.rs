@@ -403,8 +403,7 @@ async fn grade<S: Services>(
                 if state.active.is_none() && state.last_session.is_some() && i.session == state.last_session {
                     return Ok(StudyPage {
                         record: state.summary(),
-                        message: Some("Quiz already completed.".into()),
-                        ..StudyPage::of("progress")
+                        ..StudyPage::of("progress").saying("study_quiz_done", "Quiz already completed.")
                     });
                 }
                 let answered = state.answer(&i).map_err(Error::Failure)?;
@@ -431,11 +430,13 @@ async fn grade<S: Services>(
     Ok(planned)
 }
 
-pub(super) fn study_problem(code: &str) -> &'static str {
+pub(super) fn study_problem(code: &str) -> StudyPage {
+    let page = StudyPage::of("error");
     match code {
-        STALE | "invalid_question" => {
-            "Your reading place or AI settings changed while this was being written. Start it again."
-        }
-        _ => problems::words(code),
+        STALE | "invalid_question" => page.saying(
+            "intelligence_conflict",
+            "Your reading place or AI settings changed while this was being written. Start it again.",
+        ),
+        _ => page.saying(code, problems::words(code)),
     }
 }

@@ -7,6 +7,7 @@ import '../data/reading_models.dart';
 import '../data/word_lookup.dart';
 import '../kit.dart';
 import 'i18n/language.dart';
+import 'intelligence/problem_words.dart';
 
 class WordHelp extends ChangeNotifier {
   WordHelp(this.lookup) {
@@ -76,23 +77,40 @@ class WordHelp extends ChangeNotifier {
   }
 
   String undefined(ReaderStrings words) => _why(
-    found?['defineReason'],
+    words,
+    found,
+    'define',
     words.readerWordDefineNeedsAccount,
     words.readerWordNoDefinition,
   );
 
   String untranslated(ReaderStrings words, Json reply) => _why(
-    reply['translateReason'],
+    words,
+    reply,
+    'translate',
     words.readerWordTranslateNeedsAccount,
     words.readerWordNotTranslated,
   );
 
-  String _why(Object? said, String needsAccount, String nothing) =>
-      switch (account) {
-        (private: false, model: null, connected: _) => needsAccount,
-        (private: false, model: _, connected: _) => said as String? ?? nothing,
+  String _why(
+    ReaderStrings words,
+    Json? reply,
+    String part,
+    String needsAccount,
+    String nothing,
+  ) => switch (account) {
+    (private: false, model: null, connected: _) => needsAccount,
+    (private: false, model: _, connected: _) =>
+      switch (reply?['${part}Reason']) {
+        final String said => told(
+          words,
+          reply!['${part}Code'] as String?,
+          said,
+        ),
         _ => nothing,
-      };
+      },
+    _ => nothing,
+  };
 
   void _tell() {
     if (!_closed) notifyListeners();
