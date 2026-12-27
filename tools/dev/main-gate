@@ -5,6 +5,13 @@
 #   tools/dev/main-gate [machine]          # keep checking each new main commit (default machine: venus)
 #   tools/dev/main-gate --once [machine]   # check the current main commit, then stop
 #   tools/dev/main-gate --commit REV [machine]   # check a commit before it is pushed, then stop
+#   tools/dev/main-gate --again --commit REV [machine]   # repeat only what failed, once, then stop
+#
+# --again is for a failure that may be the busy machine's. It needs a last record of exactly that commit that is a FAIL
+# with named lanes. It repeats those, and the browser and coverage steps that had no turn because of them. It refuses a
+# second repeat, and a failure of the lints, the format, the analysis or a build, which no machine can cause. Its record says what
+# was repeated and what failed first, and both outputs stay:
+#   PASS|FAIL <commit> <time> <minutes>m <subject> | [<lanes that failed again>, ]repeated: <lanes> | first run <time> failed: <lanes>
 #
 # A commit that passed with --commit and becomes main unchanged is not checked again.
 #
@@ -15,14 +22,16 @@
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
-once= wanted=
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
+once= wanted= again=
+[[ ${1:-} != --again ]] || { again=1; shift; }
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
   --once) once=1; shift ;;
   --commit) once=1; wanted=${2:?main-gate: --commit needs a commit}; shift 2 ;;
   -*) echo "main-gate: unknown option $1" >&2; usage >&2; exit 2 ;;
 esac
+[[ -z $again || -n $wanted ]] || { echo "main-gate: --again needs --commit and the commit" >&2; exit 2; }
 machine=${1:-venus}
 [[ $machine =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "main-gate: bad machine name $machine" >&2; exit 2; }
 repo=$(git rev-parse --show-toplevel)
@@ -30,6 +39,7 @@ home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
 clone=$home/main-gate-clone.out
+browser=$home/main-gate-browser.out
 covered=$home/main-gate-coverage   # touched when the coverage floors last held
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
@@ -40,6 +50,7 @@ if [[ -n $wanted ]]; then
   wanted=$(git -C "$repo" rev-parse --verify --quiet "$wanted^{commit}") ||
     { echo "main-gate: no such commit here" >&2; exit 2; }
   git -C "$repo" merge-base --is-ancestor FETCH_HEAD "$wanted" ||
+    { [[ -n $again ]] && git -C "$repo" merge-base --is-ancestor "$wanted" FETCH_HEAD; } ||
     { echo "main-gate: that commit doesn't contain main, so it couldn't be pushed" >&2; exit 2; }
 fi
 [[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main || exit 1
@@ -52,11 +63,53 @@ has_checks() {
     return 1
   fi
 }
+# What a repeat runs: `turns` are the parts of check_commit, `lanes` those of tools/dev/flutter-gate, `repeated` both by
+# the names in the log. Everything must fit, or nothing is repeated.
+turns= lanes=() repeated= earlier= measured=
+runs() { [[ -z $again || " $turns " == *" $1 "* ]]; }
+plan_repeat() {
+  refuse() { echo "main-gate: $wanted can't be repeated: $1." >&2; exit 2; }
+  local first=$home/main-gate-${wanted:0:8}.out record failed name steps
+  record=$(awk -v commit="$wanted" '$2 == commit' "$log" 2>/dev/null | tail -n 1)
+  [[ -n $record ]] || refuse "it has no record"
+  [[ ! -e $home/main-gate-${wanted:0:8}.again.out ]] || refuse "it was repeated once already"
+  [[ $record == FAIL\ * ]] || refuse "its last record isn't a failure"
+  failed=${record##* | }
+  [[ -n $failed ]] || refuse "its record names no lane"
+  for name in $failed; do
+    case $name in
+      lints) refuse "its lints failed, which no busy machine causes" ;;
+      build|ship|android|reader) refuse "its $name lane failed, which only builds, and no busy machine causes that" ;;
+      rust|flutter|server|compare|files|perf) lanes+=("$name") ;;
+      clone|browser|coverage) ;;
+      *) refuse "its record names no lane but \"$failed\"" ;;
+    esac
+  done
+  [[ -f $first ]] || refuse "the output of its first run is gone"
+  grep -Eq "$receipt|^flutter-gate: failed lanes: " "$first" || refuse "its first run didn't reach the end"
+  if [[ " $failed " == *" flutter "* ]]; then
+    steps=$(sed -n 's/^flutter-review: failed: //p' "$first")
+    [[ -n $steps ]] && ! grep -qv '/tools/dev/flutter-tests"\?$' <<<"$steps" ||
+      refuse "more than the app's tests failed in its flutter lane, which no busy machine causes"
+  fi
+  earlier="first run $(cut -d ' ' -f 3 <<<"$record") failed: $failed"
+  repeated=$failed
+  [[ " $failed " != *" clone "* ]] || turns+=" clone"
+  ! grep -q "^main-gate: the app's tests failed in a browser$" "$first" || turns+=" app"
+  if (( ${#lanes[@]} )) || grep -q '^main-gate: the web reader failed in a browser$' "$first"; then
+    turns+=" builder reader"
+    lanes+=(reader)
+    [[ " $failed " == *" browser "* ]] || repeated+=" browser"
+    git -C "$repo" grep -q -e '--only LANE' "$wanted" -- tools/dev/flutter-gate ||
+      refuse "its own tools/dev/flutter-gate can't run single lanes yet"
+  fi
+}
+[[ -z $again ]] || plan_repeat
 # A second build and run of the tests, so once a day, and only on a commit that passed everything else. A machine without
 # Nix measures nothing and says so, which leaves the check due.
 check_coverage() {
   [[ -x $gate/tools/dev/coverage && -z $(find "$covered" -mmin -1440 2>/dev/null) ]] || return 0
-  local measured=$home/main-gate-coverage.out
+  measured=$home/main-gate-coverage.out
   if ! (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/rust-gate coverage) >"$measured" 2>&1; then
     cat "$measured"
     echo 'main-gate: the coverage check failed'
@@ -82,22 +135,41 @@ has_room() {
 }
 check_commit() {
   # The tests that need this clone's history run here meanwhile; a commit from before tools/dev/test-files has none.
-  local beside= status=0
+  # So do the browser tests that need no built reader, unless the commit is from before they could be run by themselves.
+  local beside= app= opened=--browser status=0
   : >"$clone"
+  : >"$browser"
   if [[ -x $gate/tools/dev/test-files ]]; then
-    (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
-    beside=$!
+    if runs clone; then
+      (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
+      beside=$!
+    fi
+    if grep -q -- --app-browser "$gate/tools/dev/test-files"; then
+      opened=--reader
+      if runs app; then
+        (cd "$gate" && tools/dev/test-files run --app-browser) >"$browser" 2>&1 &
+        app=$!
+      fi
+    fi
   fi
   # Builders have no browser, so the web reader the builder made comes back and is opened here.
   local reader=apps/flutter/build/reader
-  rm -rf -- "${gate:?}/$reader"
-  mkdir -p "$gate/$reader"
-  (cd "$gate" && tools/dev/remote run "$machine" --back "$reader" -- tools/dev/flutter-gate) || status=1
-  if [[ $status == 0 && -x $gate/tools/dev/test-files ]] &&
-     ! (cd "$gate" && tools/dev/test-files run --browser); then
+  if runs builder; then
+    rm -rf -- "${gate:?}/$reader"
+    mkdir -p "$gate/$reader"
+    (cd "$gate" && tools/dev/remote run "$machine" --back "$reader" -- tools/dev/flutter-gate \
+      ${again:+--only "${lanes[@]}"}) || status=1
+  fi
+  if [[ $status == 0 ]] && runs reader && [[ -x $gate/tools/dev/test-files ]] &&
+     ! (cd "$gate" && tools/dev/test-files run "$opened"); then
     echo 'main-gate: the web reader failed in a browser'
     status=1
   fi
+  if [[ -n $app ]] && ! wait "$app"; then
+    echo "main-gate: the app's tests failed in a browser" >>"$browser"
+    status=1
+  fi
+  cat "$browser"
   if [[ -n $beside ]] && ! wait "$beside"; then
     echo 'main-gate: the tests in the clone failed' >>"$clone"
     status=1
@@ -111,7 +183,7 @@ check_commit() {
 while :; do
   git -C "$gate" fetch -q origin main || exit 1
   head=${wanted:-$(git -C "$gate" rev-parse --verify FETCH_HEAD)} || exit 1
-  if [[ $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
+  if [[ -n $again || $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
     if ! has_room; then
       [[ -z $once ]] || exit 1
       sleep 60
@@ -120,19 +192,27 @@ while :; do
     git -C "$gate" cat-file -e "$head^{commit}" 2>/dev/null || git -C "$gate" fetch -q "$repo" "$head" || exit 1
     git -C "$gate" checkout -q --detach "$head" || exit 1
     has_checks || exit 1
-    out=$home/main-gate-${head:0:8}.out
+    out=$home/main-gate-${head:0:8}${again:+.again}.out
+    if [[ -n $again ]]; then
+      receipt="^WordPerch Flutter checks passed: "
+      runs builder || receipt=
+    fi
     start=$SECONDS
-    if check_commit >"$out" 2>&1 && grep -q "$receipt" "$out"; then
+    if check_commit >"$out" 2>&1 && { [[ -z $receipt ]] || grep -q "$receipt" "$out"; }; then
       result=PASS
     else
       result=FAIL
     fi
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
-    ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
+    ! grep -Eq "^main-gate: the (web reader|app's tests) failed in a browser$" "$out" || failed="${failed:+$failed }browser"
     ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||
       failed="${failed:+$failed, }no space on this computer"
+    if [[ -n $again ]]; then
+      [[ -z $measured || " $repeated " == *" coverage "* ]] || repeated+=" coverage"
+      failed="${failed:+$failed, }repeated: $repeated | $earlier"
+    fi
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \
       "$(git -C "$gate" log -1 --format=%s "$head" | cut -c1-80)" "$failed" >>"$log"
   fi

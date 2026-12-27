@@ -57,6 +57,7 @@ import 'screen/row.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'watch/phone_rows.dart';
 import 'wide/book.dart';
 import 'wide/book_page.dart';
 import 'wide/parts.dart';
@@ -613,6 +614,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   List<Widget> beside(Details v) {
     final session = widget.session;
     return [
+      if (!session.offline) PhoneFilmsOfBook(session, v.book.id, widget.open),
       if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
         BookShelf(
           session,
@@ -628,6 +630,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           widget.open,
           seeAll: session.offline ? null : showSeries(v),
           seriesBook: v.book.id,
+          fromEdge: true,
         ),
       Builder(
         builder: (context) => Column(
@@ -833,6 +836,10 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
               padding: const EdgeInsets.only(top: 28),
               child: part,
             ),
+          ),
+        if (!session.offline)
+          SliverToBoxAdapter(
+            child: PhoneFilmsOfBook(session, v.book.id, widget.open),
           ),
         if (series.isNotEmpty)
           SliverToBoxAdapter(

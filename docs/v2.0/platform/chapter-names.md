@@ -51,9 +51,13 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Contents and the reading screens | `contents`, `sections[].title` and `sections[].depth` in book detail. A TV gets the section names when it opens a book. |
 | The book's page and Home | `chapterTitle` beside `chapter` |
 | Bookmarks and highlights | `chapterTitle` beside `chapter` |
+| Citations in a chat | `chapterTitle` beside `chapter`, when a chat is read |
+| The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. |
+| "Where You Stopped" | `lastLinesTitle` in the book's `catch-up` |
+| Automations | `chapter.name` and `highlight.chapterName` for a webhook, and above the notes in a Markdown export. A plugin's hook [hears it](automations.md) through `event-chapters`. |
 | Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
 
-All of these fields are optional, so an older app ignores them. These use the [printed number](#printed-numbers) only: highlight exports, automations, voice answers, notebook notes, and what WordPerch Intelligence is told about a book's sections. Names of chapters the reader hasn't reached can give the story away, so they aren't sent to a model.
+All of these fields are optional, so an older app or plugin ignores them. Names of chapters the reader hasn't reached can give the story away, so no name is sent to a model: what WordPerch Intelligence is told about a book's sections, and a notebook page it reads, have the [printed number](#printed-numbers) only. Voice answers say the number only.
 
 ## Printed numbers
 

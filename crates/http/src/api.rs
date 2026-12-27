@@ -47,6 +47,7 @@ mod failure;
 mod fallback;
 mod filling;
 mod glance;
+mod helpers;
 mod home;
 mod installation_key;
 mod jobs;
@@ -105,6 +106,7 @@ mod upkeep;
 pub use tv::live::Closing;
 pub use upkeep::{Restart, Upkeep, command_here};
 mod voice;
+mod whole_covers;
 mod writer;
 
 use crate::Services;
@@ -353,6 +355,7 @@ impl<S: Services> Api<S> {
         agents::start(self);
         plugins::start(self);
         marketplace::start(self);
+        helpers::spawn(self);
         screen::spawn(self);
         home::spawn(self);
         people::spawn(self);

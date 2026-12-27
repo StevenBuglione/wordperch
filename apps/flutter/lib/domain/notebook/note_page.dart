@@ -41,6 +41,7 @@ class PageCard {
   String? get book => json['book'] as String?;
   PageKind get kind => PageKind.named(json['kind']);
   int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get chapterTitle => json['chapterTitle'] as String?;
   int get revision => (json['revision'] as num?)?.toInt() ?? 0;
   int get changed => (json['updatedAt'] as num?)?.toInt() ?? 0;
   bool get byAgent => json['author'] == 'agent';
@@ -73,6 +74,7 @@ class NotePage {
     this.links = const [],
     this.linkedFrom = const [],
     this.shownAs,
+    this.chapterTitles = const {},
   });
 
   factory NotePage.fromJson(Json json) => NotePage(
@@ -81,12 +83,17 @@ class NotePage {
     links: List.unmodifiable(items(json, 'links').map(_link)),
     linkedFrom: List.unmodifiable(items(json, 'linkedFrom').map(_link)),
     shownAs: json['shownAs'] as String?,
+    chapterTitles: {
+      for (final named in items(json, 'chapterTitles'))
+        named['block'] as String: named['title'] as String,
+    },
   );
 
   final PageCard card;
   final List<PageBlock> blocks;
   final List<PageLink> links, linkedFrom;
   final String? shownAs;
+  final Map<String, String> chapterTitles;
 
   String get id => card.id;
   String get title => card.title;
@@ -115,6 +122,7 @@ class NotePage {
         links: links,
         linkedFrom: linkedFrom,
         shownAs: shownAs,
+        chapterTitles: chapterTitles,
       );
 
   Json toJson() => {

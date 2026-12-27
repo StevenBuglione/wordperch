@@ -5,6 +5,7 @@ import '../../../data/catalog.dart';
 import '../../../domain/evening.dart';
 import '../../../domain/quotation.dart';
 import '../../../kit.dart';
+import '../../chapter_name.dart' show namedChapter;
 import '../../chats/words.dart' show monthTitle;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -44,11 +45,12 @@ class StoppedHere extends StatelessWidget {
   );
 
   String? _place(ReaderStrings words, int? chapter) {
-    if (chapter == null) return null;
+    final named = namedChapter(words, chapter, stop.at?.linesTitle);
+    if (chapter == null) return named;
     final here = stop.at?.stopped?.chapter;
     return here != null && chapter < here
         ? words.couchEndOfChapter('$chapter')
-        : words.liveChapter('$chapter');
+        : named ?? words.liveChapter('$chapter');
   }
 
   Widget _card(BuildContext context, String lines, String? place) {
@@ -69,7 +71,9 @@ class StoppedHere extends StatelessWidget {
           spacing: 44,
           children: [
             SeatedCover(session, cover, 250, widest: 220),
-            Expanded(child: _Said(lines, lines.length > 260 ? 34 : 40, from)),
+            Expanded(
+              child: SaidByBook(lines, lines.length > 260 ? 34 : 40, from),
+            ),
           ],
         ),
       ),
@@ -119,7 +123,7 @@ class MarkedQuote extends StatelessWidget {
           children: [
             SizedBox(
               width: double.infinity,
-              child: _Said(quote, switch (quote.length) {
+              child: SaidByBook(quote, switch (quote.length) {
                 <= 130 => 50,
                 <= 300 => 42,
                 _ => 34,
@@ -132,8 +136,8 @@ class MarkedQuote extends StatelessWidget {
   }
 }
 
-class _Said extends StatelessWidget {
-  const _Said(this.line, this.size, this.from);
+class SaidByBook extends StatelessWidget {
+  const SaidByBook(this.line, this.size, this.from, {super.key});
   final String line;
   final double size;
   final List<String> from;

@@ -6,6 +6,7 @@ import '../i18n/language.dart';
 import '../server/live_tile.dart';
 import '../server/moment.dart';
 import '../server/settings_list.dart';
+import '../settings/pane.dart';
 import 'agent_downloads.dart' show openTerms;
 import 'common.dart';
 import 'server_card.dart';
@@ -32,16 +33,20 @@ class UpdatePage extends StatelessWidget {
       return ServerAway(failure, watch.look);
     }
     final update = watch.update;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        UpdateCard(watch, choose),
-        if (update != null && !update.changing) ..._groups(context, update),
-      ],
+    final card = UpdateCard(watch, choose);
+    final still = update != null && !update.changing;
+    final news = still ? _new(context, update) : const <Widget>[];
+    final ways = still ? _ways(context, update) : const <Widget>[];
+    return PaneFlow(
+      [card, ...news, ...ways],
+      head: [card],
+      first: news.isEmpty ? ways : news,
+      second: news.isEmpty ? const [] : ways,
+      untitled: (false, news.isNotEmpty),
     );
   }
 
-  List<Widget> _groups(BuildContext context, ServerUpdate update) {
+  List<Widget> _new(BuildContext context, ServerUpdate update) {
     final w = context.words;
     final trouble = update.managed ? update.trouble : null;
     return [
@@ -56,6 +61,13 @@ class UpdatePage extends StatelessWidget {
             ),
           ], footer: '${w.updateWho} ${w.updateBackupFirst}'),
       ],
+    ];
+  }
+
+  List<Widget> _ways(BuildContext context, ServerUpdate update) {
+    final w = context.words;
+    final trouble = update.managed ? update.trouble : null;
+    return [
       if (update.automatic case final on? when update.managed)
         SettingsGroup([
           SettingsSwitch(

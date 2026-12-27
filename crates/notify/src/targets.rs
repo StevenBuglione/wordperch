@@ -269,16 +269,12 @@ pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i
         return out;
     }
     out.push_str("\n## Highlights and notes\n");
-    let mut chapter: Option<i32> = Some(-1);
+    let mut under = None;
     for note in notes {
-        if chapter != note.chapter {
-            chapter = note.chapter;
-            match note.chapter {
-                None => out.push_str("\n### Elsewhere\n"),
-                Some(n) => {
-                    let _ = writeln!(out, "\n### Chapter {n}");
-                }
-            }
+        let chapter = note.chapter.as_deref().unwrap_or("Elsewhere");
+        if under != Some(chapter) {
+            under = Some(chapter);
+            let _ = writeln!(out, "\n### {chapter}");
         }
         out.push('\n');
         for line in utf16::lines(&cap(utf16::trim(&note.quote), QUOTE_CHARS)) {
@@ -388,12 +384,13 @@ mod tests {
             quote: "q".into(),
             note: String::new(),
             href: "a.xhtml".into(),
-            chapter: None,
+            chapter: Some(7),
+            chapter_name: Some("The Oiled Gate".into()),
         });
         assert_eq!(
             serde_json::to_string(&e).unwrap(),
             format!(
-                r#"{{"id":"{}","kind":"highlight.created","at":1800000000,"book":{{"id":"book-1234567890","title":"The Tide","authors":["WordPerch"]}},"highlight":{{"id":"n","quote":"q","note":"","href":"a.xhtml"}},"textWithheld":false}}"#,
+                r#"{{"id":"{}","kind":"highlight.created","at":1800000000,"book":{{"id":"book-1234567890","title":"The Tide","authors":["WordPerch"]}},"highlight":{{"id":"n","quote":"q","note":"","href":"a.xhtml","chapter":7,"chapterName":"The Oiled Gate"}},"textWithheld":false}}"#,
                 e.id
             )
         );
@@ -409,7 +406,7 @@ mod tests {
             Note {
                 quote: " First\nline ".into(),
                 body: String::new(),
-                chapter: Some(1),
+                chapter: Some("The Oiled Gate".into()),
             },
             Note {
                 quote: "Second".into(),
@@ -431,7 +428,7 @@ mod tests {
             text,
             "---\ntitle: \"A: \\\"Tide\\\"?..\"\nauthors: [\"WordPerch\"]\nwordperch-book: \"book-1234567890\"\nfinished: 2027-01-15\n\
              updated: 2027-01-15T08:01:01Z\ntags: [wordperch]\n---\n\n# A: \"Tide\"?..\n\n*WordPerch*\n\n## Highlights and notes\n\n\
-             ### Chapter 1\n\n> First\n> line\n\n### Elsewhere\n\n> Second\n\nMine\n"
+             ### The Oiled Gate\n\n> First\n> line\n\n### Elsewhere\n\n> Second\n\nMine\n"
         );
         let mut other = event("A: \"Tide\"?..");
         other.book.id = "other-book".into();

@@ -203,7 +203,7 @@ class _LiveAgreementState extends State<LiveAgreement> {
           enableSuggestions: false,
           enableIMEPersonalizedLearning: false,
           keyboardType: TextInputType.visiblePassword,
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.go,
           onSubmitted: (_) => unawaited(_entered()),
           style: type(18, color: Tones.of(context).ink),
           cursorColor: Tones.of(context).accent,

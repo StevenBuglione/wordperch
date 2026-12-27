@@ -22,6 +22,7 @@ pub fn citation(picture: &Value) -> Option<Part> {
     Some(Part::Citation {
         label: label(chapter.is_some(), chapter.unwrap_or(0)),
         chapter,
+        chapter_title: None,
         quote: picture["quote"].as_str().map(str::to_owned),
         before: None,
         after: None,

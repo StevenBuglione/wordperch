@@ -230,33 +230,44 @@ class HomeShelf extends StatelessWidget {
   static const most = 12;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      FrontHeading(title, open: all),
-      SidewaysShelf(
-        ('shelf', title),
-        key: PageStorageKey(('home-shelf', title)),
-        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 18,
-          children: [
-            for (final book in books.take(most))
-              _ShelfCover(session, book, open, timed: timed),
-          ],
+  Widget build(BuildContext context) {
+    final shown = books.take(most).toList();
+    final led =
+        timed && shown.every((book) => readingLength(context, book) != null);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FrontHeading(title, open: all),
+        SidewaysShelf(
+          ('shelf', title),
+          key: PageStorageKey(('home-shelf', title)),
+          padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 18,
+            children: [
+              for (final book in shown)
+                _ShelfCover(session, book, open, led: led, timed: timed),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _ShelfCover extends StatelessWidget {
-  const _ShelfCover(this.session, this.book, this.open, {required this.timed});
+  const _ShelfCover(
+    this.session,
+    this.book,
+    this.open, {
+    required this.led,
+    required this.timed,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction open;
-  final bool timed;
+  final bool led, timed;
 
   static double heightOf(BuildContext context) =>
       displayOf(context).abreast ? 204 : 168;
@@ -289,14 +300,15 @@ class _ShelfCover extends StatelessWidget {
               children: [
                 SeatedCover(session, cover, height),
                 gap(11),
-                if (timed && length != null) ...[
-                  text(
-                    length,
-                    PhoneText.body.size,
-                    weight: FontWeight.w600,
-                    tracking: -.4,
-                    height: 1.15,
-                  ),
+                if (led) ...[
+                  if (length != null)
+                    text(
+                      length,
+                      PhoneText.body.size,
+                      weight: FontWeight.w600,
+                      tracking: -.4,
+                      height: 1.15,
+                    ),
                   _name(context, width, PhoneText.note, quiet(context)),
                 ] else ...[
                   _name(context, width, PhoneText.second, null),
@@ -307,6 +319,8 @@ class _ShelfCover extends StatelessWidget {
                       lines: large ? 2 : 1,
                       color: quiet(context),
                     ),
+                  if (timed && length != null)
+                    text(length, PhoneText.note.size, color: quiet(context)),
                 ],
               ],
             ),

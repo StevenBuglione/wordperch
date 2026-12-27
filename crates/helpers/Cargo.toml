@@ -1,0 +1,26 @@
+[package]
+name = "wordperch-helpers"
+description = "Keeps readers' helpers: the tables, when each is due, what it collected and taking a run back."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite.workspace = true
+serde_json.workspace = true
+wordperch-core = { path = "../core" }
+wordperch-creations-api = { path = "../creations-api" }
+wordperch-helpers-api = { path = "../helpers-api" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-helpers-api = { path = "../helpers-api", features = ["contract"] }

@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:video_player/video_player.dart';
+import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/reader/watch/inline_player.dart';
+
+class _Film extends VideoPlayerController {
+  _Film(super.address) : super.networkUrl();
+
+  void now({bool? playing, bool? buffering}) => value = value.copyWith(
+    isPlaying: playing,
+    isBuffering: buffering,
+    isInitialized: true,
+    duration: const Duration(minutes: 8),
+  );
+
+  @override
+  Future<void> initialize() async => now();
+  @override
+  Future<void> play() async => now(playing: true);
+  @override
+  Future<void> pause() async => now(playing: false);
+  @override
+  bool isAudioTrackSupportAvailable() => false;
+}
+
+void main() {
+  Future<(InlineFilmPlayer, _Film, List<FilmState>)> open() async {
+    late final _Film film;
+    final player = InlineFilmPlayer(
+      (_) async => const [],
+      make: (address) => film = _Film(address),
+    );
+    final seen = <FilmState>[];
+    player.addListener(() {
+      if (seen.lastOrNull != player.state) seen.add(player.state);
+    });
+    await player.open(
+      Uri.parse('https://server.example/film'),
+      start: Duration.zero,
+    );
+    seen.clear();
+    return (player, film, seen);
+  }
+
+  testWidgets('A film that loads is not a paused film', (t) async {
+    final (player, film, seen) = await open();
+    film
+      ..now(buffering: true)
+      ..now(playing: false);
+    await t.pump(const Duration(seconds: 5));
+    expect(player.state, FilmState.waiting);
+    film
+      ..now(buffering: false)
+      ..now(playing: true);
+    expect(seen, [FilmState.waiting, FilmState.playing]);
+    await t.pump(const Duration(seconds: 5));
+    expect(player.state, FilmState.playing);
+    player.dispose();
+  });
+
+  testWidgets('A film that a call stops is a paused film', (t) async {
+    final (player, film, _) = await open();
+    film.now(playing: false);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(player.state, FilmState.paused);
+    film.now(playing: true);
+    expect(player.state, FilmState.playing);
+    player.dispose();
+  });
+
+  testWidgets('A film paused by hand is paused at once, and stays so while '
+      'it loads', (t) async {
+    final (player, film, _) = await open();
+    await player.pause();
+    expect(player.state, FilmState.paused);
+    film.now(buffering: true);
+    expect(player.state, FilmState.paused);
+    player.dispose();
+  });
+}

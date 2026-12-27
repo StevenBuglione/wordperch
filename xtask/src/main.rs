@@ -1,3 +1,4 @@
+mod cards;
 mod comments;
 mod contract;
 mod dart;
@@ -31,6 +32,10 @@ enum Task {
         #[arg(long)]
         check: bool,
     },
+    Cards {
+        #[arg(long)]
+        check: bool,
+    },
     SqlCheck,
     Comments {
         #[arg(long)]
@@ -44,6 +49,7 @@ fn main() -> anyhow::Result<()> {
         Task::NewDomain { name } => new_domain::run(&name),
         Task::Contract { check, equivalent } => contract::run(check, equivalent.as_deref()),
         Task::Dart { check } => dart::run(check),
+        Task::Cards { check } => cards::run(check),
         Task::SqlCheck => sql::check(),
         Task::Comments { strip } => comments::run(strip),
         Task::Lints => lints::run(),

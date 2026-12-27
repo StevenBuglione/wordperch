@@ -17,6 +17,7 @@ import '../../listening/recorded_line.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
+import '../../watch/couch_rows.dart';
 import '../parts.dart';
 import '../series_order.dart';
 import 'chapter_place.dart';
@@ -284,6 +285,7 @@ class _CouchBookState extends State<CouchBook> {
           ),
           between,
         ],
+        if (!session.offline) CouchFilmsOfBook(session, book.id, widget.open),
         if (series.length > 1) ...[
           BookLane(
             session,

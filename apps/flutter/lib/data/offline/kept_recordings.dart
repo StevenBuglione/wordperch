@@ -66,6 +66,8 @@ class KeptRecording implements KeptItem {
   @override
   bool get waiting => data['unsent'] == true;
 
+  Json get tags => {...?data['tags'] as Json?};
+
   int get revision => data['revision'] as int? ?? 0;
   RecordedPlace? get place => _place(data['place']);
   RecordedPlace? get doubt => _place(data['doubt']);
@@ -173,6 +175,12 @@ class KeptRecordings {
     return AudiobookDetails.fromJson(jsonDecode(raw) as Json);
   }
 
+  Future<AudiobookDetails?> written(KeptRecording one) async =>
+      switch (await _read(one.id)) {
+        final found? when found.version == one.version => found,
+        _ => null,
+      };
+
   Future<AudiobookDetails?> details(String id) async {
     final kept = await of(id), found = await _read(id);
     if (kept == null || found == null || found.version != kept.version) {
@@ -242,12 +250,28 @@ class KeptRecordings {
     );
   }
 
+  Future<bool> complete(KeptRecording one) async {
+    final now = one.whole ? null : await written(one);
+    if (now == null) return false;
+    for (final (i, part) in now.parts.indexed) {
+      if (await files.length(one.id, '$i') != part.bytes) return false;
+    }
+    return true;
+  }
+
+  Future<void> settle() async {
+    for (final one in await all()) {
+      if (!await complete(one)) continue;
+      if (await written(one) case final now?) await finish(now);
+    }
+  }
+
   Future<void> allowMetered(String id) => _change(id, (_) => {'metered': true});
 
   Future<bool> tagged(String id, int part, String? tag) async {
     var same = true;
     await _change(id, (kept) {
-      final tags = {...?kept.data['tags'] as Json?};
+      final tags = kept.tags;
       if (tags['$part'] case final String before) {
         same = before == tag;
         return null;

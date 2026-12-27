@@ -42,9 +42,10 @@ Map<String, Object> _replies({
   String? lines = _lines,
   int chapter = 4,
   bool marked = true,
+  String? title,
   List<int> minutes = const [0, 38, 22, 0, 41, 16, 27],
 }) {
-  final book = _book(1, 'Salt Roads', percent: percent);
+  final book = {..._book(1, 'Salt Roads', percent: percent)};
   return {
     'display/home': {
       'readerName': 'Reader',
@@ -84,6 +85,7 @@ Map<String, Object> _replies({
       'minutesRead': 90,
       'again': false,
       'place': {'href': 'c4', 'offset': offset, 'chapter': 4},
+      'lastLinesTitle': ?title,
       'state': 'none',
       'plain': {
         if (lines != null)
@@ -192,6 +194,25 @@ void main() {
       expect(couch.focused, startsWith('2 h 24 min'));
       expect(tester.takeException(), isNull);
     }, replies: _replies());
+  });
+
+  testWidgets('Where You Stopped says the name of the chapter', (tester) async {
+    await Couch.app(tester, (couch) async {
+      await _down(couch, 'Where You Stopped');
+      expect(
+        find.text('Salt Roads · Chapter 4, The Oiled Gate'),
+        findsOneWidget,
+      );
+    }, replies: _replies(title: 'The Oiled Gate'));
+  });
+
+  testWidgets('a chapter without a number is told by its name alone', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await _down(couch, 'Where You Stopped');
+      expect(find.text('Salt Roads · Interlude'), findsOneWidget);
+    }, replies: _replies(chapter: 0, title: 'Interlude'));
   });
 
   testWidgets('the last words of a chapter are told with that chapter', (

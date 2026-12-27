@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../navigation.dart';
 import '../primary_bar.dart';
 import '../settings/phone_rows.dart';
+import 'beside.dart';
 import 'room.dart';
 
 class WideTabs extends StatelessWidget {
@@ -71,7 +72,8 @@ class WideTabs extends StatelessWidget {
     final marks = (foldable ? 1 : 0) + (nav.search == null ? 0 : 1);
     var bar = 8 + marks * (21 + 2 * _pad(context, mark: true));
     var title = switch (nav.selected) {
-      Destination.ask || Destination.notebook => _talk,
+      Destination.ask => _talk,
+      Destination.notebook when !ListBeside.fits(context) => _talk,
       _ => _tools,
     };
     for (final name in names) {
@@ -85,7 +87,7 @@ class WideTabs extends StatelessWidget {
     }
     return (
       bar: bar,
-      crowded: (width - bar) / 2 - WideRoom.side(width) < title,
+      crowded: (width - bar) / 2 - WideRoom.side(width) < title * .94,
     );
   }
 

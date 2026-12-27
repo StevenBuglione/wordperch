@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/search.dart' show pageIcon;
@@ -31,7 +32,7 @@ Widget pageRow(
         words.pagesWhole
       else ...[
         ?place,
-        if (card.chapter case final chapter?) words.liveChapter(chapter),
+        ?chapterSpoken(words, card.chapter, card.chapterTitle),
       ],
       sayDay(context, card.changed),
     ].join('  ·  '),
@@ -129,7 +130,7 @@ List<Widget> bookEntries(
       couchLabel(
         one.chapter == null
             ? words.pagesNoPlace
-            : words.liveChapter(one.chapter!),
+            : chapterSpoken(words, one.chapter, one.title)!,
       ),
     for (final page in one.pages) row(page),
     for (final question in one.questions)

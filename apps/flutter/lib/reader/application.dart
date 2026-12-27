@@ -492,7 +492,11 @@ class _ReaderApplication extends State<ReaderApplication>
                   ),
                 );
               }
-              if (ownerPath) {
+              final inSettings =
+                  s.reader != null &&
+                  widget.browser &&
+                  displayOf(context).roomy;
+              if (ownerPath && !inSettings) {
                 routes.root(ReaderLocation(route, 'Administration'));
                 return OwnerPage(
                   access,

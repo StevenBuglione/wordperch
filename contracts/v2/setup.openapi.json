@@ -1567,6 +1567,15 @@
     "/api/v2/me/inbox": {
       "get": {
         "operationId": "readerInbox",
+        "parameters": [
+          {
+            "name": "helpers",
+            "in": "query",
+            "required": false,
+            "description": "The app knows news of the kind `helper`. Without it a helper's message comes as `admin`",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The reader's news, newest first",
@@ -4569,6 +4578,13 @@
             "required": false,
             "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone",
             "schema": {"type": "integer", "minimum": -840, "maximum": 840}
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "The language the reader's helpers speak on Home; anything else is English",
+            "schema": {"type": "string", "enum": ["en", "es"]}
           }
         ],
         "responses": {
@@ -6068,6 +6084,15 @@
     "/api/v2/display/me/inbox": {
       "get": {
         "operationId": "displayInbox",
+        "parameters": [
+          {
+            "name": "helpers",
+            "in": "query",
+            "required": false,
+            "description": "The app knows news of the kind `helper`. Without it a helper's message comes as `admin`",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "responses": {
           "200": {
             "description": "The reader's news, newest first",
@@ -9173,6 +9198,448 @@
         }
       }
     },
+    "/api/v2/me/helpers": {
+      "get": {
+        "operationId": "readerHelpers",
+        "description": "The reader's helpers and the ones to start from. Refused with `helpers_off` where an admin turned them off.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Helpers",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helpers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "keepHelper",
+        "description": "Keeps a helper as it was previewed. Refused with `helper_changed` when the preview no longer matches.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperKeep"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/preview": {
+      "post": {
+        "operationId": "previewHelper",
+        "description": "What a helper would do with the reader's own books. Keeps and changes nothing.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperTry"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "What it would do",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPreview"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/clock": {
+      "put": {
+        "operationId": "setHelperClock",
+        "description": "The time zone the reader's helpers go by, and the language and reading pace they write messages with.",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperClock"}}}
+        },
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/offer": {
+      "delete": {
+        "operationId": "closeHelperOffer",
+        "description": "Closes the offer of a first helper on Home, for good.",
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}": {
+      "get": {
+        "operationId": "readerHelper",
+        "description": "One helper: what it shows, what it does, and when it runs next.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The helper",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "patch": {
+        "operationId": "changeHelper",
+        "description": "Changes one thing about a helper. What it did stays.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperEdit"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeHelper",
+        "description": "Removes a helper with everything it kept.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Done"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/history": {
+      "get": {
+        "operationId": "readerHelperHistory",
+        "description": "What the helper did in the last 90 days and how it was changed.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The history",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperHistory"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/press": {
+      "post": {
+        "operationId": "pressHelper",
+        "description": "Presses the helper's button, such as \"Pick another\". A TV can only press a helper its reader shows there.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPressed"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayPressHelper"
+      }
+    },
+    "/api/v2/display/me/helpers/{id}/press": {
+      "post": {
+        "operationId": "displayPressHelper",
+        "description": "Presses the button of a helper its reader shows on this paired display.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HelperPressed"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/helpers/{id}/runs/{run}/undo": {
+      "post": {
+        "operationId": "undoHelperRun",
+        "description": "Takes back what one run put in the helper's lists. A message that was sent stays sent.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "run", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language the app is in. The words come back in it. English when left out.",
+            "schema": {"type": "string", "enum": ["en", "es"]}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "How many words a minute this reader reads.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The helper as it is now",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Helper"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/helpers": {
+      "get": {
+        "operationId": "adminHelpers",
+        "description": "Whether readers can have helpers and what they cost the server.",
+        "responses": {
+          "200": {
+            "description": "Helpers on this server",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "turnHelpers",
+        "description": "Turns helpers on or off for everybody or for one reader. Off keeps them and runs none.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpersChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Helpers on this server",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHelpers"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/intelligence": {
       "get": {
         "operationId": "adminIntelligence",
@@ -10306,7 +10773,7 @@
       },
       "put": {
         "operationId": "updateAdminHome",
-        "summary": "Turns the household model, a theme or freezing on or off, or pins a theme",
+        "summary": "Turns holidays, a theme or freezing on or off, or pins a theme",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeChange"}}}
@@ -10350,6 +10817,30 @@
       }
     },
     "/api/v2/admin/home/dates/{id}": {
+      "put": {
+        "operationId": "changeAdminHomeDate",
+        "summary": "Changes a date of the owner's",
+        "description": "Without words, it keeps the words it had.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeDateInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The owner's Home controls and editions",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
       "delete": {
         "operationId": "removeAdminHomeDate",
         "summary": "Removes a date of the owner's",
@@ -11788,6 +12279,13 @@
             "required": false,
             "description": "The device clock's minutes ahead of UTC, so Home's rows hold for the reader's own day; out-of-range values use the server's time zone",
             "schema": {"type": "integer", "minimum": -840, "maximum": 840}
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "The language the reader's helpers speak on Home; anything else is English",
+            "schema": {"type": "string", "enum": ["en", "es"]}
           }
         ],
         "responses": {
@@ -12884,6 +13382,60 @@
         }
       }
     },
+    "/api/v2/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "getBookScreen",
+        "summary": "The films of a book.",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayBookScreen"
+      }
+    },
+    "/api/v2/display/me/books/{book}/screen": {
+      "parameters": [
+        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+      ],
+      "get": {
+        "operationId": "displayBookScreen",
+        "responses": {
+          "200": {
+            "description": "The films",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/trailers": {
+      "get": {
+        "operationId": "displayTrailers",
+        "summary": "The books whose film has a trailer that may play by itself on this TV.",
+        "description": "A film for adults, one above the reader's age limit, and one whose age isn't known to a reader with a limit are left out.",
+        "responses": {
+          "200": {
+            "description": "The books",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookTrailers"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/video": {
       "get": {
         "operationId": "getAdminVideo",
@@ -12910,7 +13462,7 @@
       ],
       "put": {
         "operationId": "setAdminVideoReaders",
-        "summary": "Says who may watch what a plugin has. A video that plays for someone else stops.",
+        "summary": "Says who may watch what a plugin has, or one part of it. A video that plays for someone else stops.",
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReaders"}}}
@@ -12930,24 +13482,155 @@
         }
       }
     },
-    "/api/v2/me/books/{book}/screen": {
-      "parameters": [
-        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
-      ],
+    "/api/v2/me/video": {
       "get": {
-        "operationId": "getBookScreen",
-        "summary": "The films of a book.",
+        "operationId": "getVideo",
+        "summary": "The films and series this reader may watch, a page at a time.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only these. Both without it.",
+            "schema": {"type": "string", "enum": ["film", "series"]}
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Only these whose title has a word that starts with each of these words.",
+            "schema": {"type": "string", "maxLength": 100}
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "By title without its article, or the newest first.",
+            "schema": {"type": "string", "enum": ["title", "added"], "default": "title"}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Where the page before said the next one starts.",
+            "schema": {"type": "string", "maxLength": 1000}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The films",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+            "description": "The films and series",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoShelf"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideo"
+      }
+    },
+    "/api/v2/me/video/continue": {
+      "get": {
+        "operationId": "getVideoContinue",
+        "summary": "What this reader is in the middle of, and the next episodes.",
+        "responses": {
+          "200": {
+            "description": "What to go on with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoCards"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoContinue"
+      }
+    },
+    "/api/v2/me/video/works/{work}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "getVideoWork",
+        "summary": "A film, series or episode with everything its page shows.",
+        "responses": {
+          "200": {
+            "description": "The film, series or episode",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWork"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
-        "x-wordperch-display": "displayBookScreen"
+        "x-wordperch-display": "displayVideoWork"
+      }
+    },
+    "/api/v2/me/video/works/{work}/artwork/{picture}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "picture",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "enum": ["poster", "backdrop", "still"]}
+        }
+      ],
+      "get": {
+        "operationId": "getVideoArtwork",
+        "summary": "A picture of a film. An episode without its own has the one of its season or series.",
+        "description": "The plugin it comes from isn't asked and isn't told.",
+        "parameters": [
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "The picture is made to fit the next larger of 240, 480, 960 and 1920 pixels, and never larger than it is.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 4000, "default": 480}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The picture's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoArtwork"
       }
     },
     "/api/v2/me/video/works/{work}/play": {
@@ -12956,13 +13639,13 @@
           "name": "work",
           "in": "path",
           "required": true,
-          "description": "The film, by its id.",
+          "description": "The film, series or episode, by its id.",
           "schema": {"type": "string", "minLength": 1, "maxLength": 200}
         }
       ],
       "post": {
         "operationId": "playVideo",
-        "summary": "Starts playing a film's trailer.",
+        "summary": "Starts playing a film, an episode or a trailer.",
         "description": "The plugin it comes from isn't asked and isn't told.",
         "requestBody": {
           "required": true,
@@ -12982,6 +13665,148 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayVideoPlay"
+      }
+    },
+    "/api/v2/me/video/works/{work}/watched": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "setVideoWatched",
+        "summary": "Marks a film or episode as watched or not. For a series or season, every episode.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWatchedChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoWatched"
+      }
+    },
+    "/api/v2/me/video/plays/{play}/report": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "reportVideo",
+        "summary": "Says where the reader is in what plays.",
+        "description": "The place belongs to the reader and the film, whatever file or device it came from. It never moves a place in a book.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReport"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoReport"
+      }
+    },
+    "/api/v2/me/video/plays/{play}": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "delete": {
+        "operationId": "endVideo",
+        "summary": "Ends what plays, so that its address opens nothing any more.",
+        "responses": {
+          "204": {"description": "It no longer plays"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "displayVideoEnd"
+      }
+    },
+    "/api/v2/me/video/works/{work}/off-tv": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "setVideoOffTv",
+        "summary": "Keeps a film or series off every shared screen of this reader, or shows it there again.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoOffTvChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/video/history": {
+      "get": {
+        "operationId": "getVideoHistory",
+        "summary": "What this reader watched, 50 at a time.",
+        "description": "It is never shown on a shared screen or to anyone else.",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Only what was started before, in seconds since 1970.",
+            "schema": {"type": "integer", "minimum": 0}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was watched",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoHistory"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "forgetVideoHistory",
+        "summary": "Forgets what this reader watched. Their places stay.",
+        "responses": {
+          "204": {"description": "Forgotten"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
       }
     },
     "/api/v2/play/{part}": {
@@ -13030,16 +13855,122 @@
         }
       }
     },
-    "/api/v2/display/me/books/{book}/screen": {
+    "/api/v2/play/{part}/subtitles": {
       "parameters": [
-        {"name": "book", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 64}}
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
       ],
       "get": {
-        "operationId": "displayBookScreen",
+        "operationId": "playSubtitles",
+        "summary": "The subtitles inside what is playing, whole.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The films",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookScreen"}}}
+            "description": "Every track whose text can be read",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoSubtitles"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video": {
+      "get": {
+        "operationId": "displayVideo",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "Only these. Both without it.",
+            "schema": {"type": "string", "enum": ["film", "series"]}
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Only these whose title has a word that starts with each of these words.",
+            "schema": {"type": "string", "maxLength": 100}
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "description": "By title without its article, or the newest first.",
+            "schema": {"type": "string", "enum": ["title", "added"], "default": "title"}
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Where the page before said the next one starts.",
+            "schema": {"type": "string", "maxLength": 1000}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The films and series",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoShelf"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/continue": {
+      "get": {
+        "operationId": "displayVideoContinue",
+        "responses": {
+          "200": {
+            "description": "What to go on with",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoCards"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/works/{work}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "displayVideoWork",
+        "responses": {
+          "200": {
+            "description": "The film, series or episode",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWork"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
@@ -13048,18 +13979,54 @@
         }
       }
     },
-    "/api/v2/display/me/video/trailers": {
+    "/api/v2/display/me/video/works/{work}/artwork/{picture}": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "picture",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "enum": ["poster", "backdrop", "still"]}
+        }
+      ],
       "get": {
-        "operationId": "displayTrailers",
-        "summary": "The books whose film has a trailer that may play by itself on this TV.",
-        "description": "A film for adults, one above the reader's age limit, and one whose age isn't known to a reader with a limit are left out.",
+        "operationId": "displayVideoArtwork",
+        "parameters": [
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "description": "The picture is made to fit the next larger of 240, 480, 960 and 1920 pixels, and never larger than it is.",
+            "schema": {"type": "integer", "minimum": 1, "maximum": 4000, "default": 480}
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The picture's version. With the current one, the reply may be kept for a year.",
+            "schema": {"type": "string", "maxLength": 200}
+          }
+        ],
         "responses": {
           "200": {
-            "description": "The books",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookTrailers"}}}
+            "description": "The picture",
+            "content": {
+              "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+              "image/png": {"schema": {"type": "string", "format": "binary"}},
+              "image/webp": {"schema": {"type": "string", "format": "binary"}}
+            }
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -13070,7 +14037,7 @@
           "name": "work",
           "in": "path",
           "required": true,
-          "description": "The film, by its id.",
+          "description": "The film, series or episode, by its id.",
           "schema": {"type": "string", "minLength": 1, "maxLength": 200}
         }
       ],
@@ -13091,6 +14058,78 @@
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/works/{work}/watched": {
+      "parameters": [
+        {
+          "name": "work",
+          "in": "path",
+          "required": true,
+          "description": "The film, series or episode, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "put": {
+        "operationId": "displayVideoWatched",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoWatchedChange"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/plays/{play}/report": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "post": {
+        "operationId": "displayVideoReport",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoReport"}}}
+        },
+        "responses": {
+          "204": {"description": "Kept"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/video/plays/{play}": {
+      "parameters": [
+        {
+          "name": "play",
+          "in": "path",
+          "required": true,
+          "description": "What plays, as the answer to starting it named it.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "delete": {
+        "operationId": "displayVideoEnd",
+        "responses": {
+          "204": {"description": "It no longer plays"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -15194,14 +16233,43 @@
           }
         }
       },
+      "AdminHelpers": {
+        "type": "object",
+        "description": "Whether readers can have helpers and what they cost the server. Never what a helper contains.",
+        "required": ["on", "helpers", "readersWithHelpers", "runs", "tookMs", "readers"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "helpers": {"type": "integer"},
+          "readersWithHelpers": {"type": "integer"},
+          "runs": {"type": "integer", "description": "In the last seven days."},
+          "tookMs": {"type": "integer", "description": "How long those runs took the server, in milliseconds."},
+          "readers": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHelpersReader"}}
+        }
+      },
+      "AdminHelpersChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Turns helpers on or off for one reader, or for everybody when no reader is named.",
+        "required": ["on"],
+        "properties": {"reader": {"type": "string", "maxLength": 64}, "on": {"type": "boolean"}}
+      },
+      "AdminHelpersReader": {
+        "type": "object",
+        "required": ["id", "name", "on"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "on": {"type": "boolean"}}
+      },
       "AdminHome": {
         "type": "object",
         "required": ["ai", "aiAvailable", "themes", "dates", "today", "tomorrow"],
         "properties": {
-          "ai": {"type": "boolean"},
-          "aiAvailable": {"type": "boolean", "description": "Whether the server has a pinned local model."},
+          "ai": {"type": "boolean", "description": "Always false. Home never asks an AI."},
+          "aiAvailable": {"type": "boolean", "description": "Always false. Home never asks an AI."},
           "frozen": {"type": ["string", "null"], "format": "date"},
           "pinned": {"type": ["string", "null"]},
+          "holidays": {
+            "type": "boolean",
+            "description": "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do. A server from before this left it out and can't change it."
+          },
           "themes": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeTheme"}},
           "dates": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeDate"}},
           "today": {"$ref": "#/components/schemas/AdminHomeEdition"},
@@ -15215,7 +16283,8 @@
           "frozen": {"type": ["boolean", "null"]},
           "pin": {"type": ["string", "null"], "description": "A theme or date to pin, or an empty string to unpin."},
           "turnOff": {"type": ["string", "null"]},
-          "turnOn": {"type": ["string", "null"]}
+          "turnOn": {"type": ["string", "null"]},
+          "holidays": {"type": ["boolean", "null"]}
         }
       },
       "AdminHomeDate": {
@@ -15226,18 +16295,32 @@
           "title": {"type": "string"},
           "starts": {"type": "string", "format": "date"},
           "ends": {"type": "string", "format": "date"},
-          "words": {"type": "array", "items": {"type": "string"}},
+          "words": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Genres or tags of the books that fit. When empty, the title says which books fit."
+          },
+          "yearly": {
+            "type": "boolean",
+            "description": "Whether it comes back every year. The dates are those of the first time. Left out by a server from before this, where no date does."
+          },
           "off": {"type": "boolean"}
         }
       },
       "AdminHomeDateInput": {
         "type": "object",
-        "required": ["title", "starts", "ends", "words"],
+        "required": ["title", "starts", "ends"],
         "properties": {
           "title": {"type": "string", "minLength": 2, "maxLength": 40},
           "starts": {"type": "string", "format": "date"},
           "ends": {"type": "string", "format": "date"},
-          "words": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 40}}
+          "words": {
+            "type": ["array", "null"],
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {"type": "string", "maxLength": 40}
+          },
+          "yearly": {"type": "boolean"}
         }
       },
       "AdminHomeEdition": {
@@ -15539,17 +16622,32 @@
           }
         }
       },
-      "AdminVideoSource": {
+      "AdminVideoSection": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "name", "readers"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "readers": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "AdminVideoSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "readers", "sections"],
         "properties": {
           "id": {"type": "string", "description": "The plugin's id."},
           "name": {"type": "string"},
           "readers": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Who may watch what it has. Only the admins until one of them says otherwise."
+            "description": "Who may watch any of what it has. Only the admins until one of them says otherwise."
+          },
+          "sections": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AdminVideoSection"},
+            "description": "The parts it says its videos are in, such as folders, and who may watch each."
           },
           "folders": {
             "$ref": "#/components/schemas/PluginFolders",
@@ -16163,6 +17261,11 @@
           "costLine": {"type": "string"},
           "privacyLine": {"type": "string"},
           "free": {"type": "boolean", "default": false},
+          "byUse": {
+            "type": "boolean",
+            "description": "The reader pays for each use of this account's models, except the free ones.",
+            "default": false
+          },
           "models": {"type": "array", "items": {"$ref": "#/components/schemas/AiModel"}}
         }
       },
@@ -16197,7 +17300,7 @@
       },
       "AiPart": {
         "type": "object",
-        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem.",
+        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, chapterTitle, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem.",
         "required": ["type"],
         "properties": {
           "type": {
@@ -16229,6 +17332,10 @@
           "count": {"type": ["integer", "null"]},
           "chars": {"type": ["integer", "null"]},
           "n": {"type": ["integer", "null"], "description": "A citation's marker in the answer's text, such as [2]."},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name the book gives the chapter a citation is from. Left out when it has none."
+          },
           "before": {
             "type": "string",
             "description": "The book's sentence before a citation's quote, in the same paragraph."
@@ -17605,6 +18712,10 @@
             "$ref": "#/components/schemas/CatchUpPlain",
             "description": "From the book and the reader's own notes, without AI."
           },
+          "lastLinesTitle": {
+            "type": "string",
+            "description": "The name of the chapter plain.lastLines is in, from the book's own table of contents. A chapter without a number has one too."
+          },
           "told": {
             "$ref": "#/components/schemas/CatchUpTold",
             "description": "Written by AI and checked against what the reader has read. Only with state ready."
@@ -17684,14 +18795,23 @@
       "BookFilm": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["work", "kind", "title", "relation", "trailer"],
+        "required": ["work", "kind", "title", "relation", "trailer", "watchable", "pictures"],
         "properties": {
           "work": {"type": "string"},
           "kind": {"$ref": "#/components/schemas/ScreenKind"},
           "title": {"type": "string"},
           "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
           "relation": {"$ref": "#/components/schemas/ScreenRelation"},
-          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."}
+          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."},
+          "watchable": {
+            "type": "boolean",
+            "description": "This reader may watch the film itself here, so it has a page to open."
+          },
+          "pictures": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoPicture"},
+            "description": "Only of a film this reader may watch. Never what happens in it."
+          }
         }
       },
       "BookFoundCover": {
@@ -18743,7 +19863,17 @@
           }
         }
       },
-      "DisplayAi": {"type": "object", "required": ["on"], "properties": {"on": {"type": "boolean"}}},
+      "DisplayAi": {
+        "type": "object",
+        "required": ["on"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "byUse": {
+            "type": "boolean",
+            "description": "Whether that includes an AI account the reader pays for by use. Left out, a TV that may use it keeps it, and any other TV gets the plans only when the reader has such an account."
+          }
+        }
+      },
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
@@ -18756,6 +19886,10 @@
           "ai": {
             "type": "boolean",
             "description": "The reader lets this TV use their own AI account. Left out, the TV can't."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "The reader also lets this TV use an AI account they pay for by use. Left out, the TV can't when the reader has one."
           }
         }
       },
@@ -18876,6 +20010,10 @@
           "ai": {
             "type": "boolean",
             "description": "Only in the answer to a phone that reviews a TV's code: how its Use my AI switch starts. On when the reader has an AI account and none that is paid by use."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Only beside ai, for a reader with an AI account that is paid by use: how the switch for that account starts. Always off."
           }
         }
       },
@@ -18993,7 +20131,10 @@
         "additionalProperties": false,
         "required": ["mode"],
         "properties": {
-          "mode": {"type": "string", "description": "home, pages, focus or listen."},
+          "mode": {
+            "type": "string",
+            "description": "home, pages, focus, listen or film. Send film only when DisplayWaiting.takes lists it, and film with it."
+          },
           "bookId": {"type": ["string", "null"]},
           "editionId": {"type": ["string", "null"]},
           "title": {"type": ["string", "null"]},
@@ -19027,6 +20168,10 @@
           "handoff": {
             "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
             "description": "What the reader chose on the TV to go on with on the phone. Send it only when DisplayWaiting.takes lists handoff."
+          },
+          "film": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteFilm"}, {"type": "null"}],
+            "description": "The film on screen, while mode is film."
           }
         }
       },
@@ -19059,7 +20204,7 @@
           "takes": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "What this server takes in DisplayStateInput beyond the first version: showing and handoff."
+            "description": "What this server takes in DisplayStateInput beyond the first version: showing, handoff and film."
           },
           "changed": {
             "type": "string",
@@ -19068,6 +20213,10 @@
           "ai": {
             "type": "boolean",
             "description": "Whether this reader lets this TV use their own AI account. While it is false, everything that would ask it answers 403 tv_ai_off."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Whether that includes what the reader pays for by use. While it is false, a model that costs them money answers 403 tv_ai_by_use_off."
           }
         }
       },
@@ -19499,6 +20648,321 @@
           }
         }
       },
+      "Helper": {
+        "type": "object",
+        "required": ["id", "name", "icon", "state", "onTv", "sentences", "also", "card", "before", "may"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "state": {"type": "string", "enum": ["on", "paused", "waiting", "stopped"]},
+          "onTv": {"type": "boolean"},
+          "messages": {
+            "type": "integer",
+            "description": "How many messages it may send a day, one to three. Left out when it sends none."
+          },
+          "sentences": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What it does."
+          },
+          "also": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What you see of it, when that isn't already what it does."
+          },
+          "card": {"$ref": "#/components/schemas/HelperCard"},
+          "before": {"type": "string", "description": "What to call the books after the first: \"Sundays before\"."},
+          "next": {"type": "string", "description": "When it runs next, in words: \"Sunday at 4 pm\"."},
+          "may": {"type": "string"},
+          "stopped": {"type": "string", "description": "Why it stopped, in words."}
+        }
+      },
+      "HelperBook": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "length": {
+            "type": "string",
+            "description": "How long it takes this reader, in words: \"About 2 hours\". Left out for a book being read, which has what is left instead."
+          },
+          "day": {"type": "string", "description": "When the helper chose it, in words: \"Yesterday\"."},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "wordsLeft": {"type": "integer"},
+          "minutesLeft": {"type": "integer"},
+          "coverState": {
+            "type": "string",
+            "enum": ["none", "replaced", "original"],
+            "description": "As for a book of the catalog: `none` and `replaced` ask for a drawn cover."
+          }
+        }
+      },
+      "HelperCard": {
+        "type": "object",
+        "description": "What a helper has to show: books, a line, or a sentence saying what will be here.",
+        "required": ["books"],
+        "properties": {
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperBook"},
+            "description": "Newest first."
+          },
+          "quote": {"$ref": "#/components/schemas/HelperQuote"},
+          "empty": {"type": "string"},
+          "press": {"$ref": "#/components/schemas/HelperPress"}
+        }
+      },
+      "HelperChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["place", "value"],
+        "properties": {"place": {"type": "string", "maxLength": 200}, "value": {"type": "string", "maxLength": 200}}
+      },
+      "HelperClock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zone"],
+        "properties": {
+          "zone": {"type": "string", "description": "The device's time zone, such as `Europe/Madrid`.", "maxLength": 64}
+        }
+      },
+      "HelperEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One thing at a time: words, a version to go back to, on or off, the TV, or messages.",
+        "properties": {
+          "changes": {"type": "array", "items": {"$ref": "#/components/schemas/HelperChange"}},
+          "backTo": {"type": "integer", "minimum": 1},
+          "on": {"type": "boolean"},
+          "onTv": {"type": "boolean"},
+          "messages": {"type": "integer", "minimum": 1, "maximum": 3}
+        }
+      },
+      "HelperExample": {
+        "type": "object",
+        "required": ["id", "name", "icon", "books"],
+        "properties": {
+          "id": {"type": "string", "description": "Such as `sunday-pick`. The app draws the picture that goes with it."},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperBook"},
+            "description": "Books of the reader's own for its picture, at most five."
+          },
+          "quote": {
+            "type": "string",
+            "description": "A short line the reader highlighted, for a helper that shows lines."
+          }
+        }
+      },
+      "HelperHistory": {
+        "type": "object",
+        "description": "What a helper did and how it was changed, newest first.",
+        "required": ["runs", "versions"],
+        "properties": {
+          "runs": {"type": "array", "items": {"$ref": "#/components/schemas/HelperRun"}},
+          "versions": {"type": "array", "items": {"$ref": "#/components/schemas/HelperVersion"}}
+        }
+      },
+      "HelperKeep": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "example", "changes", "fingerprint", "zone"],
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "description": "The same ID keeps one helper, however often it is sent.",
+            "format": "uuid"
+          },
+          "example": {"type": "string", "maxLength": 40},
+          "changes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperChange"},
+            "description": "As in the preview. At most 40."
+          },
+          "fingerprint": {"type": "string"},
+          "zone": {"type": "string", "maxLength": 64}
+        }
+      },
+      "HelperOption": {
+        "type": "object",
+        "required": ["value", "words"],
+        "properties": {
+          "value": {"type": "string"},
+          "words": {"type": "string"},
+          "count": {"type": "integer", "description": "For a collection: how many books it holds."},
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperBook"},
+            "description": "For a collection: up to three of its books, for their covers."
+          }
+        }
+      },
+      "HelperPress": {
+        "type": "object",
+        "required": ["rule", "words"],
+        "properties": {"rule": {"type": "string"}, "words": {"type": "string"}}
+      },
+      "HelperPressed": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operationId", "rule"],
+        "properties": {
+          "operationId": {"type": "string", "description": "The same ID presses once.", "format": "uuid"},
+          "rule": {"type": "string", "maxLength": 40}
+        }
+      },
+      "HelperPreview": {
+        "type": "object",
+        "description": "What a helper would do with the reader's own books. Nothing is kept.",
+        "required": ["example", "name", "icon", "sentences", "also", "title", "card", "may", "fingerprint"],
+        "properties": {
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "sentences": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What it does."
+          },
+          "also": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperSentence"},
+            "description": "What you see of it, when that isn't already what it does."
+          },
+          "title": {"type": "string", "description": "Such as \"Your first Sunday\"."},
+          "card": {
+            "$ref": "#/components/schemas/HelperCard",
+            "description": "What it would show then. The books after the first are others that fit."
+          },
+          "fits": {"type": "integer", "description": "How many fit what it looks for. Left out when it doesn't choose."},
+          "fitsWords": {
+            "type": "string",
+            "description": "The same in words: \"one of 14 that fit\". Only when more than one fits."
+          },
+          "may": {"type": "string", "description": "What it can see and change, in words."},
+          "fingerprint": {"type": "string", "description": "Send it back to keep exactly this."}
+        }
+      },
+      "HelperQuote": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {"text": {"type": "string"}, "book": {"$ref": "#/components/schemas/HelperBook"}}
+      },
+      "HelperRow": {
+        "type": "object",
+        "required": ["id", "name", "icon", "state", "books"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {
+            "type": "string",
+            "description": "The one it was made from, such as `sunday-pick`. The app draws that one's picture."
+          },
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "state": {
+            "type": "string",
+            "enum": ["on", "paused", "waiting", "stopped"],
+            "description": "`waiting`: something it uses isn't there any more. `stopped`: it failed three times in a row."
+          },
+          "line": {
+            "type": "string",
+            "description": "What it says about itself: its newest result, when it runs next, or the question it has."
+          },
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperBook"},
+            "description": "Books for its small picture, at most three."
+          },
+          "quote": {"type": "string"}
+        }
+      },
+      "HelperRun": {
+        "type": "object",
+        "required": ["id", "when", "pressed", "ended", "books", "told", "undo"],
+        "properties": {
+          "id": {"type": "string"},
+          "when": {"type": "string", "description": "In words: \"Sunday at 4 pm\"."},
+          "pressed": {"type": "boolean", "description": "The reader asked for it, as against its own time."},
+          "ended": {
+            "type": "string",
+            "enum": ["done", "nothing", "missed", "waiting", "failed"],
+            "description": "`nothing`: nothing fitted. `missed`: the server was off that day. `waiting`: something it uses was gone."
+          },
+          "books": {"type": "array", "items": {"$ref": "#/components/schemas/HelperBook"}},
+          "message": {"type": "string", "description": "The message it wrote."},
+          "told": {"type": "boolean", "description": "The message was sent. It can't be called back."},
+          "undo": {"type": "string", "enum": ["nothing", "possible", "done"]}
+        }
+      },
+      "HelperSentence": {
+        "type": "object",
+        "required": ["words"],
+        "properties": {"words": {"type": "array", "items": {"$ref": "#/components/schemas/HelperWord"}}}
+      },
+      "HelperTry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["example", "changes", "zone"],
+        "properties": {
+          "example": {"type": "string", "maxLength": 40},
+          "changes": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperChange"},
+            "description": "Every word changed so far, in order. At most 40."
+          },
+          "zone": {"type": "string", "description": "The device's time zone, such as `Europe/Madrid`.", "maxLength": 64}
+        }
+      },
+      "HelperTurn": {
+        "type": "object",
+        "required": ["place", "title", "now", "kind", "options"],
+        "properties": {
+          "place": {"type": "string", "description": "Which word it is. Send it back with the new value."},
+          "title": {"type": "string"},
+          "now": {"type": "string", "description": "What it says now, as a value. Empty when nothing is chosen."},
+          "kind": {"type": "string", "enum": ["one", "clock", "collection"]},
+          "optional": {"type": "boolean", "description": "Choosing nothing is fine too: send an empty value."},
+          "lost": {"type": "boolean", "description": "What was chosen isn't there any more."},
+          "options": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperOption"},
+            "description": "Empty for a clock: send a time such as `16:00`."
+          }
+        }
+      },
+      "HelperVersion": {
+        "type": "object",
+        "required": ["version", "when", "sentence", "now"],
+        "properties": {
+          "version": {"type": "integer", "minimum": 1},
+          "when": {"type": "string"},
+          "sentence": {"type": "string"},
+          "now": {"type": "boolean", "description": "The one in use."}
+        }
+      },
+      "HelperWord": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": {"type": "string"},
+          "turn": {"$ref": "#/components/schemas/HelperTurn", "description": "Only for a word the reader can change."}
+        }
+      },
+      "Helpers": {
+        "type": "object",
+        "description": "The reader's own helpers, newest first, and the ones WordPerch comes with.",
+        "required": ["helpers", "examples"],
+        "properties": {
+          "helpers": {"type": "array", "items": {"$ref": "#/components/schemas/HelperRow"}},
+          "examples": {"type": "array", "items": {"$ref": "#/components/schemas/HelperExample"}}
+        }
+      },
       "HighlightBookCount": {
         "type": "object",
         "required": ["id", "title", "count"],
@@ -19610,6 +21074,7 @@
             "type": ["object", "null"],
             "description": "Always null: presenting on a display was retired in M10. Kept for older TV builds."
           },
+          "helpers": {"$ref": "#/components/schemas/HomeHelpers"},
           "reading": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "catchUp": {"type": "array", "items": {"$ref": "#/components/schemas/CatchUp"}},
           "passage": {"oneOf": [{"$ref": "#/components/schemas/Passage"}, {"type": "null"}]},
@@ -19712,6 +21177,29 @@
             "$ref": "#/components/schemas/HomeReturning",
             "description": "Only on the featured book, for a reader who may be coming back to it (#385)."
           }
+        }
+      },
+      "HomeHelper": {
+        "type": "object",
+        "required": ["id", "name", "icon", "card"],
+        "properties": {
+          "id": {"type": "string"},
+          "example": {"type": "string"},
+          "name": {"type": "string"},
+          "icon": {"type": "string"},
+          "card": {"$ref": "#/components/schemas/HelperCard"}
+        }
+      },
+      "HomeHelpers": {
+        "type": "object",
+        "description": "Helpers on Home. Left out when the reader has none to show and none to be offered.",
+        "required": ["cards"],
+        "properties": {
+          "offer": {
+            "type": "boolean",
+            "description": "Offer the reader a first helper. Never on a TV, and never again once it was closed."
+          },
+          "cards": {"type": "array", "items": {"$ref": "#/components/schemas/HomeHelper"}}
         }
       },
       "HomeHighlight": {
@@ -19876,6 +21364,7 @@
           "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
           "music": {"type": "integer", "description": "Books, recordings and chapters whose chosen music was put back."},
           "pages": {"type": "integer", "description": "Notebook pages that were put back."},
+          "helpers": {"type": "integer", "description": "Helpers that were put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {"type": "array", "items": {"type": "string"}},
           "unplaced": {"type": "array", "items": {"type": "string"}}
@@ -19894,7 +21383,10 @@
         "required": ["id", "kind", "title", "body", "at", "unread"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft", "security"]},
+          "kind": {
+            "type": "string",
+            "enum": ["book", "books", "xray", "admin", "reply", "loan", "helper", "draft", "security"]
+          },
           "title": {"type": "string"},
           "body": {"type": "string"},
           "bookId": {"type": ["string", "null"]},
@@ -19904,7 +21396,8 @@
           "deviceId": {
             "type": ["string", "null"],
             "description": "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
-          }
+          },
+          "helperId": {"type": "string", "description": "The reader's helper that wrote it, while it is still there."}
         }
       },
       "IntelligenceChange": {
@@ -20846,6 +22339,11 @@
           "revision": {"type": "integer", "description": "The page's revision when it last changed."}
         }
       },
+      "NoteBlockChapter": {
+        "type": "object",
+        "required": ["block", "title"],
+        "properties": {"block": {"type": "string"}, "title": {"type": "string"}}
+      },
       "NoteBlockInput": {
         "type": "object",
         "additionalProperties": false,
@@ -20974,6 +22472,11 @@
           "shownAs": {
             "type": "string",
             "description": "The layout the reader chose for every page, when this one has none of its own: questions or cards. Absent for plain."
+          },
+          "chapterTitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteBlockChapter"},
+            "description": "The names of the chapters the blocks were made from, in the book's own table of contents. A block whose chapter has none is left out."
           }
         }
       },
@@ -20992,6 +22495,10 @@
           "chapter": {
             "type": "integer",
             "description": "The earliest chapter its blocks were made from, numbered as in NoteScrap. Absent when no block has one."
+          },
+          "chapterTitle": {
+            "type": "string",
+            "description": "That chapter's name in the book's own table of contents. A page made only from chapters without a number has the name of the first one that has any."
           },
           "layout": {
             "type": "string",
@@ -21226,7 +22733,8 @@
           "chapter": {
             "type": "integer",
             "description": "The earliest chapter the question was made from, otherwise its page's. Absent when neither has one."
-          }
+          },
+          "chapterTitle": {"type": "string", "description": "That chapter's name, as in NotePageCard."}
         }
       },
       "NoteRemoveBlock": {
@@ -21319,6 +22827,10 @@
           "chapter": {
             "type": "integer",
             "description": "The number the book prints for this chapter. Left out where it prints none."
+          },
+          "chapterTitle": {
+            "type": "string",
+            "description": "The chapter's name in the book's own table of contents, with or without a number."
           },
           "href": {"type": "string"},
           "start": {"type": "integer"},
@@ -22446,6 +23958,10 @@
           "finishAccount": {
             "type": "boolean",
             "description": "True until this reader has a WordPerch username and password of their own"
+          },
+          "helpers": {
+            "type": "boolean",
+            "description": "True where this reader can have helpers. Left out once an administrator turned them off"
           }
         }
       },
@@ -22698,7 +24214,7 @@
           "values": {
             "type": "object",
             "additionalProperties": {"type": "string"},
-            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
+            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray, notify.admin and notify.helpers are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
           }
         }
       },
@@ -23031,7 +24547,7 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows, show:<conversation id, or none> for the newest answer of a conversation, hear:<on or off> while the phone listens to the reader, key:<up, down, left, right, ok, hold, back or home> as its remote, card:<JSON with a title, a body and maybe a note> for a small card beside the words, uncard to take it away while it stands there, and took:<handoff id> once the phone has opened what the TV handed over (409 display_cannot or display_field_closed otherwise). A page turn or key waits 3 seconds at most, a book 30 and the rest 10."
+            "description": "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off). While a TV plays a film, pause and play act on the film. A TV that lists the skill in its state also takes open:<book id>:<pages, focus or listen>, back, forward, bookmark:<on or off>, settle (save the place now and pause), speed:<number>, mode:<pages, focus or listen>, chapter:<section, from 0>, place:<offset>:<href>, size:<up or down>, and text:<field id>:<all its text> or submit:<field id> for the text field it shows, show:<conversation id, or none> for the newest answer of a conversation, hear:<on or off> while the phone listens to the reader, key:<up, down, left, right, ok, hold, back or home> as its remote, card:<JSON with a title, a body and maybe a note> for a small card beside the words, uncard to take it away while it stands there, watch:<work id> to play that film or episode from the reader's place, seek:<seconds> to go to a place in the film, sound:<track id> and subtitles:<track id, or off> to choose from what the film has, and took:<handoff id> once the phone has opened what the TV handed over (409 display_cannot or display_field_closed otherwise). A page turn or key waits 3 seconds at most, a book or film 30 and the rest 10."
           }
         }
       },
@@ -23046,6 +24562,33 @@
           },
           "label": {"type": "string"},
           "text": {"type": "string", "description": "What the field holds now."}
+        }
+      },
+      "RemoteFilm": {
+        "type": "object",
+        "required": ["work", "title", "positionMs"],
+        "properties": {
+          "work": {"type": "string", "description": "The film or episode, as VideoCard names it."},
+          "title": {"type": "string"},
+          "series": {"type": ["string", "null"], "description": "The series an episode belongs to."},
+          "trailer": {"type": "boolean", "description": "Whether it is the trailer."},
+          "positionMs": {
+            "type": "integer",
+            "description": "The place on screen when the TV said it. It moves on while playing is true."
+          },
+          "durationMs": {"type": ["integer", "null"]},
+          "sounds": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/RemoteTrack"},
+            "description": "The sound to choose from, 24 at most."
+          },
+          "subtitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/RemoteTrack"},
+            "description": "The subtitles to choose from, 24 at most."
+          },
+          "sound": {"type": ["string", "null"], "description": "The sound that plays."},
+          "subtitle": {"type": ["string", "null"], "description": "The subtitles on screen. Absent when they are off."}
         }
       },
       "RemoteHandoff": {
@@ -23126,6 +24669,10 @@
             "oneOf": [{"$ref": "#/components/schemas/RemoteHandoff"}, {"type": "null"}],
             "description": "What the TV asks the phone to open."
           },
+          "film": {
+            "oneOf": [{"$ref": "#/components/schemas/RemoteFilm"}, {"type": "null"}],
+            "description": "The film the TV plays, while mode is film."
+          },
           "passage": {"type": ["string", "null"]},
           "passageStart": {"type": ["integer", "null"]},
           "passageEnd": {"type": ["integer", "null"]},
@@ -23141,6 +24688,10 @@
           "ai": {
             "type": "boolean",
             "description": "Whether the reader lets this TV use their own AI account. Change it with setDisplayAi."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Only for a reader with an AI account that is paid by use: whether this TV may use that one too. Change it with setDisplayAi."
           }
         }
       },
@@ -23154,6 +24705,18 @@
             "type": "string",
             "description": "Where this reader's changes stand. Read an open page again when it differs from the last one. Send it back as known to be answered as soon as it changes."
           }
+        }
+      },
+      "RemoteTrack": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Names the track while the film is open: letters, digits and hyphens, 40 at most."
+          },
+          "name": {"type": ["string", "null"]},
+          "language": {"type": ["string", "null"]}
         }
       },
       "RestoreStatus": {
@@ -24255,7 +25818,16 @@
             "enum": ["unread", "reading", "finished"],
             "description": "From reading here, or the reader's progress in Kavita's own reader."
           },
-          "words": {"type": "integer", "description": "Words in the book, as the library counts them.", "minimum": 1},
+          "words": {
+            "type": "integer",
+            "description": "Words in the book, as the library counts them. Counted in the book's own text once the reader has opened it.",
+            "minimum": 1
+          },
+          "wordsLeft": {
+            "type": "integer",
+            "description": "Words after the reader's place, counted in the book's own text. Only for an opened book.",
+            "minimum": 0
+          },
           "rating": {
             "type": "string",
             "enum": ["loved", "liked", "not"],
@@ -25304,17 +26876,168 @@
           }
         }
       },
-      "VideoPart": {"type": "string", "enum": ["trailer"]},
+      "VideoBook": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["book", "title", "relation"],
+        "properties": {
+          "book": {"type": "string"},
+          "title": {"type": "string"},
+          "author": {"type": "string"},
+          "relation": {"$ref": "#/components/schemas/ScreenRelation"}
+        }
+      },
+      "VideoCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "kind", "title", "pictures"],
+        "properties": {
+          "work": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/VideoKind"},
+          "title": {"type": "string"},
+          "year": {"type": "integer", "minimum": 1800, "maximum": 9999},
+          "durationMs": {
+            "type": "integer",
+            "description": "As the server read it in the file. Absent until then, and for a series.",
+            "minimum": 1
+          },
+          "pictures": {"type": "array", "items": {"$ref": "#/components/schemas/VideoPicture"}},
+          "place": {
+            "$ref": "#/components/schemas/VideoPlace",
+            "description": "Where this reader is. Absent when they never watched it."
+          },
+          "within": {"$ref": "#/components/schemas/VideoWithin", "description": "The series an episode belongs to."}
+        }
+      },
+      "VideoCards": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["works"],
+        "properties": {
+          "works": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoCard"},
+            "description": "Newest first. A film the reader is in the middle of, and of a series the episode they are in or the next one."
+          }
+        }
+      },
+      "VideoFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mediaType", "width", "height", "sounds"],
+        "properties": {
+          "mediaType": {"type": "string", "description": "Such as video/mp4."},
+          "picture": {
+            "type": "string",
+            "description": "The codec of the picture as in RFC 6381, such as avc1.640028, so an app can tell before it starts whether the device plays it. Absent until the server has read the file."
+          },
+          "width": {"type": "integer", "minimum": 0},
+          "height": {"type": "integer", "minimum": 0},
+          "sounds": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The codecs of its sound tracks, in the order of the file."
+          }
+        }
+      },
+      "VideoHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["watched"],
+        "properties": {
+          "watched": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoWatched"},
+            "description": "Newest first, and only what this reader may still watch."
+          }
+        }
+      },
+      "VideoKind": {"type": "string", "enum": ["film", "series", "season", "episode"]},
+      "VideoLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startMs", "endMs", "text"],
+        "properties": {
+          "startMs": {"type": "integer", "minimum": 0},
+          "endMs": {"type": "integer", "minimum": 0},
+          "text": {"type": "string", "description": "Plain text. A new row starts at a line break."}
+        }
+      },
+      "VideoMark": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["startMs"],
+        "properties": {
+          "startMs": {"type": "integer", "minimum": 0},
+          "title": {
+            "type": "string",
+            "description": "As it is in the file. It can give away what happens, so a scene the reader hasn't reached is shown by its number and time."
+          }
+        }
+      },
+      "VideoOffTvChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offTv"],
+        "properties": {"offTv": {"type": "boolean"}}
+      },
+      "VideoPart": {"type": "string", "enum": ["main", "trailer"]},
+      "VideoPicture": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "version"],
+        "properties": {
+          "kind": {"$ref": "#/components/schemas/VideoPictureKind"},
+          "version": {
+            "type": "string",
+            "description": "Changes with the picture. Given back as v, the answer may be kept."
+          }
+        }
+      },
+      "VideoPictureKind": {"type": "string", "enum": ["poster", "backdrop", "still"]},
+      "VideoPlace": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["positionMs", "going", "watched", "changedAt"],
+        "properties": {
+          "positionMs": {"type": "integer", "minimum": 0},
+          "durationMs": {"type": "integer", "minimum": 1},
+          "going": {
+            "type": "boolean",
+            "description": "The reader is somewhere in the middle, so playing goes on from here."
+          },
+          "watched": {"type": "boolean", "description": "Watched to the end at least once."},
+          "changedAt": {"type": "integer", "description": "Seconds since 1970."},
+          "device": {"type": "string", "description": "The device it was last watched on, by its name."}
+        }
+      },
       "VideoPlay": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["address", "mediaType"],
+        "required": ["play", "address", "mediaType", "startMs", "reportEverySeconds", "marks"],
         "properties": {
+          "play": {
+            "type": "string",
+            "description": "Names what plays when the app reports its place. It opens nothing by itself."
+          },
           "address": {
             "type": "string",
-            "description": "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request."
+            "description": "Where the bytes are, below the server's address. It holds a ticket for this reader and video, so it needs no sign-in and must not be kept. It ends two minutes after the last request or report."
           },
-          "mediaType": {"type": "string", "description": "Such as video/mp4."}
+          "mediaType": {"type": "string", "description": "Such as video/mp4."},
+          "startMs": {
+            "type": "integer",
+            "description": "Where this reader was. 0 at the start and for a trailer.",
+            "minimum": 0
+          },
+          "durationMs": {"type": "integer", "minimum": 1},
+          "reportEverySeconds": {
+            "type": "integer",
+            "description": "How often the app says where it is, also while it is paused. A trailer needs no reports.",
+            "minimum": 1
+          },
+          "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "next": {"$ref": "#/components/schemas/VideoCard", "description": "The episode after this one."}
         }
       },
       "VideoPlayRequest": {
@@ -25327,7 +27050,119 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["readers"],
-        "properties": {"readers": {"type": "array", "items": {"type": "string"}}}
+        "properties": {
+          "readers": {"type": "array", "items": {"type": "string"}},
+          "section": {"type": "string", "description": "Only for this part. Without it, for everything the plugin has."}
+        }
+      },
+      "VideoReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["positionMs"],
+        "properties": {
+          "positionMs": {"type": "integer", "minimum": 0, "maximum": 604800000},
+          "durationMs": {
+            "type": "integer",
+            "description": "As the player knows it.",
+            "minimum": 1,
+            "maximum": 604800000
+          }
+        }
+      },
+      "VideoSeason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["work", "title", "episodes"],
+        "properties": {
+          "work": {"type": "string"},
+          "number": {"type": "integer", "description": "0 for extras outside every season.", "minimum": 0},
+          "title": {"type": "string"},
+          "episodes": {"type": "array", "items": {"$ref": "#/components/schemas/VideoCard"}}
+        }
+      },
+      "VideoShelf": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["films", "series", "works"],
+        "properties": {
+          "films": {
+            "type": "boolean",
+            "description": "There is a film this reader may watch here. Without one, nothing about films is shown."
+          },
+          "series": {"type": "boolean", "description": "There is a series this reader may watch here."},
+          "works": {"type": "array", "items": {"$ref": "#/components/schemas/VideoCard"}},
+          "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
+        }
+      },
+      "VideoSubtitleTrack": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "lines"],
+        "properties": {
+          "id": {"type": "string"},
+          "language": {"type": "string", "description": "The file's own code, usually three letters."},
+          "name": {"type": "string"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/VideoLine"}}
+        }
+      },
+      "VideoSubtitles": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tracks"],
+        "properties": {"tracks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoSubtitleTrack"}}}
+      },
+      "VideoWatched": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["card", "startedAt", "endedAt"],
+        "properties": {
+          "card": {"$ref": "#/components/schemas/VideoCard"},
+          "startedAt": {"type": "integer", "description": "Seconds since 1970."},
+          "endedAt": {"type": "integer", "description": "Seconds since 1970."}
+        }
+      },
+      "VideoWatchedChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["watched"],
+        "properties": {
+          "watched": {"type": "boolean", "description": "Without it, the reader's place is taken away too."}
+        }
+      },
+      "VideoWithin": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["series", "title"],
+        "properties": {
+          "series": {"type": "string", "description": "The series, by its id."},
+          "title": {"type": "string"},
+          "season": {"type": "integer", "minimum": 0},
+          "episode": {"type": "integer", "minimum": 0}
+        }
+      },
+      "VideoWork": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["card", "genres", "trailer", "marks", "books", "seasons", "offTv"],
+        "properties": {
+          "card": {"$ref": "#/components/schemas/VideoCard"},
+          "summary": {"type": "string"},
+          "genres": {"type": "array", "items": {"type": "string"}},
+          "trailer": {"type": "boolean", "description": "There is a trailer this reader may watch here."},
+          "file": {"$ref": "#/components/schemas/VideoFile", "description": "What plays. Absent for a series."},
+          "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoBook"},
+            "description": "The books it is linked to, of those this reader sees."
+          },
+          "seasons": {"type": "array", "items": {"$ref": "#/components/schemas/VideoSeason"}},
+          "next": {
+            "type": "string",
+            "description": "The episode of a series to play now: the one the reader is in, the next one, or the first."
+          },
+          "offTv": {"type": "boolean", "description": "This reader keeps it off every shared screen."}
+        }
       },
       "ViewActionInput": {
         "type": "object",

@@ -1,3 +1,4 @@
+import '../book_parts.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
@@ -29,12 +30,16 @@ List<ChapterListing> chapterListings(ReaderStrings words, ReadingSession r) {
     ];
   }
   final facts = {for (final part in r.sections) part['href']: part};
+  final names = {
+    for (final (i, name) in BookParts.named(words, r.sections).indexed)
+      r.sections[i]['href']: name,
+  };
   return [
     for (final (i, href) in files.indexed)
       (
         title: switch (facts[href]?['title']) {
           final String title when title.trim().isNotEmpty => title.trim(),
-          _ => words.libraryChapter(i + 1),
+          _ => names[href] ?? words.libraryChapter(i + 1),
         },
         section: i,
         offset: 0,

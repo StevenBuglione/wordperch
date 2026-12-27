@@ -31,18 +31,35 @@ class PassageType {
     page = lay(words, look.page(), wide);
     final found = quote.isEmpty ? -1 : words.indexOf(quote);
     final parts = quote.split(' ').where((w) => w.isNotEmpty).toList();
+    final low = size.height < 430;
     final room = size.height * (echo == null ? .80 : .46);
+    final from = echo == null || echoFrom == null
+        ? null
+        : lay(echoFrom, look.small(), wide);
+    final between = from == null ? 14.0 : from.height + 24;
+    double answered(double at) {
+      if (echo == null) return 0;
+      final probe = lay(echo, look.spoken(math.min(at, 36)), wide);
+      final tall = probe.height;
+      probe.dispose();
+      return tall;
+    }
+
+    double most(double at) => echo == null
+        ? room
+        : math.min(room, size.height - 26 - between - answered(at));
     final large = fitted(
       echo == null ? heroSize(quote.length) : quoteSize(quote.length),
-      room,
+      0,
       (at) {
         final probe = lay(quote, look.spoken(at), wide);
         final tall = probe.minIntrinsicWidth > wide
             ? double.infinity
             : probe.height;
         probe.dispose();
-        return tall;
+        return tall - most(at);
       },
+      least: low ? 13 : 18,
     );
     final set = lay(quote, look.spoken(large), wide);
     final top = echo == null
@@ -105,12 +122,10 @@ class PassageType {
     set.dispose();
     if (echo != null) {
       this.echo = lay(echo, look.spoken(math.min(large, 36), look.first), wide);
-      this.echoFrom = echoFrom == null
-          ? null
-          : lay(echoFrom, look.small(), wide);
-      echoTop = math.min(
-        size.height - this.echo!.height - 40,
-        size.height * .58,
+      this.echoFrom = from;
+      echoTop = math.max(
+        quoteAnchor.box.bottom + between,
+        math.min(size.height - this.echo!.height - 40, size.height * .58),
       );
     }
   }

@@ -22,6 +22,12 @@ pub struct BookCatchUp {
     pub state: CatchUpState,
     #[wire(description = "From the book and the reader's own notes, without AI.")]
     pub plain: CatchUpPlain,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The name of the chapter plain.lastLines is in, from the book's own table of contents. A chapter without a number has one too."
+    )]
+    pub last_lines_title: Option<String>,
     #[wire(description = "Written by AI and checked against what the reader has read. Only with state ready.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

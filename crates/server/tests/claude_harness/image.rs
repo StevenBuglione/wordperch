@@ -1,13 +1,13 @@
 use crate::*;
 
-fn file(dir: &std::path::Path, name: &str, bytes: &[u8], mode: u32) -> std::path::PathBuf {
+pub(super) fn file(dir: &std::path::Path, name: &str, bytes: &[u8], mode: u32) -> std::path::PathBuf {
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
     path
 }
 
-fn elf(loader: &str) -> Vec<u8> {
+pub(super) fn elf(loader: &str) -> Vec<u8> {
     let mut bytes = vec![0u8; 0x100];
     let mut put = |at: usize, value: &[u8]| {
         bytes.get_mut(at..at + value.len()).unwrap().copy_from_slice(value);

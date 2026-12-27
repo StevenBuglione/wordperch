@@ -68,13 +68,14 @@ class VolumeCover extends StatelessWidget {
     this.height,
     this.volume, {
     required this.selected,
+    this.fromEdge = false,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final double height;
   final String volume;
-  final bool selected;
+  final bool selected, fromEdge;
 
   @override
   Widget build(BuildContext context) => CoverLift(
@@ -85,7 +86,7 @@ class VolumeCover extends StatelessWidget {
           book,
           height,
           dimmed: selected,
-          alignment: Alignment.bottomCenter,
+          alignment: fromEdge ? Alignment.bottomLeft : Alignment.bottomCenter,
         ),
         Positioned(
           left: 6,

@@ -1,4 +1,4 @@
-use wordperch_library_api::highlights::Older;
+use wordperch_library_api::highlights::{Newest, Older};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::notebook::Within;
 
@@ -25,6 +25,11 @@ impl wordperch_library_api::highlights::Highlights<Sqlite> for crate::Library {
         within: Within<'_>,
     ) -> Result<Page> {
         super::page(db, principal, filter, after, within)
+    }
+
+    #[inline]
+    fn newest(db: &Connection, principal: &str, most: usize) -> rusqlite::Result<Vec<Newest>> {
+        super::newest(db, principal, most)
     }
 
     #[inline]

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -7,11 +9,13 @@ import '../collection_chrome.dart';
 import '../landscape_dock.dart';
 import '../phone_chrome.dart';
 import '../portrait_dock.dart';
+import '../wide/beside.dart';
 import '../wide/nested.dart';
 
 class PushedPage extends StatefulWidget {
-  const PushedPage(this.child, {super.key});
+  const PushedPage(this.child, {this.most = double.infinity, super.key});
   final Widget child;
+  final double most;
 
   @override
   State<PushedPage> createState() => _PushedPageState();
@@ -23,10 +27,16 @@ class _PushedPageState extends State<PushedPage> {
   @override
   Widget build(BuildContext context) {
     final child = EasedText(KeyedSubtree(key: _kept, child: widget.child));
-    if (WideBody.of(context) != null) return child;
+    if (WideBody.of(context) != null || BesideList.of(context) != null) {
+      return child;
+    }
     final around = MediaQuery.of(context);
     final edge = around.padding;
     final short = displayOf(context).short;
+    final free = around.size.width - edge.horizontal;
+    final side = displayOf(context).roomy
+        ? math.max(0.0, (free - widget.most) / 2)
+        : 0.0;
     return Scaffold(
       backgroundColor: Tones.of(context).canvas,
       resizeToAvoidBottomInset: false,
@@ -40,16 +50,19 @@ class _PushedPageState extends State<PushedPage> {
               : short
               ? edge.bottom + LandscapeDock.taken
               : PortraitDock.floor(edge.bottom) + PortraitDock.expanded,
-          backgroundInsets: EdgeInsets.only(left: edge.left, right: edge.right),
-          child: Builder(
-            builder: (context) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                size: Size(
-                  around.size.width - edge.horizontal,
-                  around.size.height,
-                ),
+          backgroundInsets: EdgeInsets.only(
+            left: edge.left + side,
+            right: edge.right + side,
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            child: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(size: Size(free - 2 * side, around.size.height)),
+                child: child,
               ),
-              child: child,
             ),
           ),
         ),

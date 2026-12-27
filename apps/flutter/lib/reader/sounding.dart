@@ -13,6 +13,16 @@ class Sounding extends ChangeNotifier {
 
   bool get on => _on;
 
+  void hush() {
+    final player = _player;
+    player?.pause();
+    final music = switch (player) {
+      ListenController(:final r) => r.music,
+      _ => player?.music,
+    };
+    music?.pause();
+  }
+
   void follow(ListeningDock dock, ValueListenable<bool> calling) {
     assert(_dock == null);
     _dock = dock..addListener(_docked);

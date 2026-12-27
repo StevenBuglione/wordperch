@@ -16,6 +16,7 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
+import '../wide/beside.dart';
 import '../wide/opening.dart';
 import '../wide/parts.dart';
 import '../wide/room.dart';
@@ -44,7 +45,10 @@ class SeriesFace extends StatelessWidget {
       heading: GroupTop(series.name),
       (context, status) => GroupLight(
         session,
-        order.front.firstOrNull,
+        switch (order.front.firstOrNull) {
+          final book? => CoverRef.of(book),
+          null => null,
+        },
         child: ListView(
           key: PageStorageKey(('front-series', series.id)),
           clipBehavior: Clip.none,
@@ -53,6 +57,8 @@ class SeriesFace extends StatelessWidget {
                 ? displayOf(context).short
                       ? status + 2
                       : status + 22
+                : BesideList.of(context) != null
+                ? status + 22
                 : status - 36,
             bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
@@ -118,7 +124,7 @@ class SeriesFace extends StatelessWidget {
             ? opening
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [opening, gap(26), FactStrip(facts)],
+                children: [opening, gap(26), FactStrip(facts, contained: true)],
               ),
       ),
       gap(displayOf(context).short ? 26 : 44),

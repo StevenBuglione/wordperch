@@ -36,6 +36,28 @@ Json _note(int? chapter) => {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
+  testWidgets('a list of parts never numbers a cover or a second file', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
+      final words = tour.context.words;
+      expect(BookParts.named(words, _sections), [
+        'Opening pages',
+        'The Tern',
+        'The Tern, continued',
+        'Chapter 2',
+        'Chapter 3',
+      ]);
+      expect(
+        BookParts.named(words, const [
+          {'href': 'one'},
+          {'href': 'two', 'title': 'The Oar'},
+        ]),
+        ['Chapter 1', 'The Oar'],
+      );
+    });
+  });
+
   testWidgets('A part has its chapter’s name, never its file’s number', (
     tester,
   ) async {

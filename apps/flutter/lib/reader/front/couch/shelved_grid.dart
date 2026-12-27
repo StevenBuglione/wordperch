@@ -27,7 +27,7 @@ import 'poster.dart';
 import 'shelf_page.dart';
 import 'shelved.dart';
 
-CouchGrid _grid(
+CouchGrid shelvedGrid(
   BuildContext context,
   ShelvedLook look, {
   required Object memory,
@@ -115,7 +115,7 @@ class FeedShelf extends StatelessWidget {
           child: SizedBox(height: 420, child: CouchWaiting()),
         );
       }
-      return _grid(
+      return shelvedGrid(
         context,
         ShelvedLook.books,
         memory: memory,
@@ -196,7 +196,7 @@ class GroupShelf extends StatelessWidget {
       : bookCount(context, one.count ?? one.covers.length);
 
   @override
-  Widget build(BuildContext context) => _grid(
+  Widget build(BuildContext context) => shelvedGrid(
     context,
     _look,
     memory: memory,
@@ -236,7 +236,7 @@ class CollectionShelf extends StatelessWidget {
   final CouchGridHandle? handle;
 
   @override
-  Widget build(BuildContext context) => _grid(
+  Widget build(BuildContext context) => shelvedGrid(
     context,
     ShelvedLook.groups,
     memory: 'collections',

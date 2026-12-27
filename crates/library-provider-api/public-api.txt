@@ -8,4 +8,4 @@
 const RECORDED: & str
 impl AgeLimit::fn allows (self , rating : i64) -> bool
 impl BookListing::fn recorded (& self) -> bool
-pub use provider :: { BookRef , Call , Capability , CatalogChange , CatalogPage , ChangePage , ContentReceipt , ContentSink , Cover , LibraryCollection , LibraryFailure , LibraryInstallation , LibraryProvider , PageRequest , ProgressLocator , ReadingList , ReadingListItem , SeriesFilter , SeriesMetadata , SeriesPage , SeriesRef , } ;
+pub use provider :: { BookRef , Call , Capability , CatalogChange , CatalogPage , ChangePage , ContentReceipt , ContentSink , Cover , LibraryCollection , LibraryFailure , LibraryInstallation , LibraryProvider , PageRequest , Part , Placed , ProgressLocator , ReadingList , ReadingListItem , SeriesFilter , SeriesMetadata , SeriesPage , SeriesRef , Span , } ;

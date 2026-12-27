@@ -1,0 +1,61 @@
+#!/bin/bash
+# Run on a Mac. Checks the iPhone's recording downloads. With a simulator, a disposable one runs them for real
+# against a synthetic server on this Mac.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/../.."
+[[ $(uname -s) == Darwin && ( $# == 0 || $# == 2 ) ]] || {
+    echo "Usage on macOS: tools/dev/verify-ios-sounds [SIMULATOR_DEVICE_TYPE SIMULATOR_RUNTIME]" >&2
+    exit 2
+}
+work=$(mktemp -d "${TMPDIR:-/tmp}/wp-sound-check.XXXXXXXX")
+device=""
+cleanup() {
+    if [[ -n "$device" ]]; then
+        xcrun simctl shutdown "$device" 2>/dev/null || true
+        xcrun simctl delete "$device"
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+ios=apps/flutter/ios
+xcrun swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos14.0" \
+    "$ios/Runner/SoundShelf.swift" "$ios/SoundsTests/SoundChecks.swift" -o "$work/check"
+"$work/check"
+if [[ $# == 0 ]]; then exit 0; fi
+
+bundle=com.wordperch.preview.soundcheck
+app="$work/SoundCheck.app"
+mkdir "$app"
+cat > "$app/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$bundle</string>
+<key>CFBundleExecutable</key><string>SoundCheck</string>
+<key>CFBundleName</key><string>SoundCheck</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>MinimumOSVersion</key><string>17.0</string>
+<key>UILaunchScreen</key><dict/>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>
+PLIST
+cat > "$work/rights.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>application-identifier</key><string>WPCHECK.$bundle</string></dict></plist>
+PLIST
+xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library \
+    -target "$(uname -m)-apple-ios17.0-simulator" \
+    -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$work/rights.plist" \
+    "$ios"/Runner/Sound{Shelf,Fetch}.swift "$ios/SoundsTests/App/SoundCheckApp.swift" -o "$app/SoundCheck"
+codesign --force --sign - "$app"
+device=$(xcrun simctl create "WordPerch sound check $$" "$1" "$2")
+xcrun simctl boot "$device"
+python3 - "$device" > "$work/boot.log" <<'PYTHON'
+import subprocess, sys
+subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1]], timeout=300, check=True)
+PYTHON
+xcrun simctl install "$device" "$app"
+python3 "$ios/SoundsTests/simulator.py" "$device" "$bundle"

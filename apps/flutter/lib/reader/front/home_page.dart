@@ -16,6 +16,7 @@ import '../components.dart';
 import '../composer/hub.dart' show ChatHub;
 import '../cover_grid.dart';
 import '../device_style.dart';
+import '../helpers/on_home.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
 import '../library_session.dart';
@@ -23,6 +24,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../returning/home_card.dart';
 import '../shelves.dart';
+import '../watch/phone_rows.dart';
 import '../wide/home.dart';
 import '../wide/opening.dart';
 import '../wide/parts.dart';
@@ -274,6 +276,11 @@ class _FrontHomeState extends State<FrontHome> {
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
 
+  Widget _watching(BuildContext context) {
+    final row = PhoneWatching(session, widget.details);
+    return displayOf(context).abreast ? WideRow(row, bleeds: true) : row;
+  }
+
   Widget? _return() {
     final (book, returning) = (home.featured, home.returning);
     if (book == null || returning == null || !home.canRead) return null;
@@ -355,6 +362,22 @@ class _FrontHomeState extends State<FrontHome> {
                     listen: home.canRead ? widget.listen : null,
                   ),
                 ?_return(),
+                if (!home.offline && !session.offline) _watching(context),
+                if (home.helpers case final found? when !session.offline) ...[
+                  if (found.offer ?? false)
+                    HomeSpan(
+                      HelperOffer(
+                        session,
+                        widget.details,
+                        book: home.shortRead,
+                      ),
+                    ),
+                  for (final helper in found.cards)
+                    HomeSpan(
+                      HelperShelf(session, helper, widget.details),
+                      shelf: helper.card.quote == null,
+                    ),
+                ],
                 if (displayOf(context).abreast)
                   WideSections(_wide(context))
                 else

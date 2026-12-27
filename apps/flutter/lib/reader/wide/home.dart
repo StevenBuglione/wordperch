@@ -50,3 +50,16 @@ class WideSections extends StatelessWidget {
     children: _rows(_between(context)),
   );
 }
+
+class HomeSpan extends StatelessWidget {
+  const HomeSpan(this.child, {this.shelf = false, super.key});
+  final Widget child;
+  final bool shelf;
+
+  @override
+  Widget build(BuildContext context) => !displayOf(context).roomy
+      ? child
+      : shelf
+      ? WideRow(child, bleeds: true)
+      : SideBySide([child]);
+}

@@ -77,7 +77,7 @@ These are versioned with the plugin API, but the server builds their implementat
 
 ### Versioning
 
-- The plugin API has a major and a minor: today 2.9, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
+- The plugin API has a major and a minor: today 2.10, with the WIT package `wordperch:plugin@2.0.0`. A minor only adds: new interfaces, new functions, new parts, new manifest fields. A component imports only the interfaces
   it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
   built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
   it with a plain message (#110).
@@ -97,6 +97,8 @@ These are versioned with the plugin API, but the server builds their implementat
 - 2.8 adds `facts`, for plugins that [look up people and books](outside-sources.md) in an outside source (#372).
 - 2.9 adds `speech-times`, for plugins that read aloud and can say
   [when each word is spoken](reading-aloud.md#when-each-word-is-spoken) (#104).
+- 2.10 adds `event-chapters`, for plugins with hooks that want [the name of an event's chapter](automations.md)
+  (#390).
 - A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 1 had no shim: its Java
   plugins are not supported, and the host lists a leftover `.jar` as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.
@@ -164,15 +166,17 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 | Library and AI providers from plugins | #89, #96 | #209, #191: opening those contracts from plugin components. Their WIT worlds (`library-provider.wit`, `provider.wit`) are test-only today, run by the contract kits. |
 | A combined voice mode: speech recognition, any harness and a reading voice | #104, #311 | A speech recognition contract. The design is in [Voice agents](voice-agents.md#a-combined-mode-for-later). |
 | Sign-in (OIDC), search and embeddings, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
+| The library, book files, actions, long jobs, pages of a plugin's own, sending, and helpers people make themselves | #416 | The design in [What plugins and helpers can do next](plugin-next.md) and [Helpers](creations.md). |
 | Home rows from plugins | #99 | The household Home rows ([Home rows](home-rows.md)) and a view slot on phones. |
 | Selection actions, study activities, whole screens, themes | #106's list | Each needs a store review under #105. Themes would be tokens and fonts only. |
-| Data scopes (`notes:read`, `highlights:propose`, `history:read`) | #88 | A slot that reads or proposes those, with the spoiler fence's rule for it. |
+| Data scopes (`notes:read`, `highlights:propose`, `history:read`), now named in [the next contract](plugin-next.md#permissions) | #88 | A slot that reads or proposes those, with the spoiler fence's rule for it. |
 
 ## How to add an extension point
 
 1. Add it to `plugins/wit/plugin.wit`: an export for what the server calls, and an import, linked only with its
-   permission, for anything the plugin calls. Bump the API minor (`API_MINOR` in the host and the SDK) and list it in
-   the contribution record if `start` declares it.
+   permission, for anything the plugin calls. Put each in an interface of its own, and declare what it offers in the
+   manifest. Never add a field or a case to a record or enum that exists: a plugin built before it
+   [no longer loads](plugin-next.md#why-only-new-interfaces). Bump the API minor (`API_MINOR` in the host and the SDK).
 2. Give it limits and a permission check in the host (`contributions::check`, `imports`, `running`), a wrapper and a
    default in the SDK (`plugins/sdk/rust`), and a fixture plugin in `plugins/fixtures` that tries to break them.
 3. Add a row to the tables above that names the tests.

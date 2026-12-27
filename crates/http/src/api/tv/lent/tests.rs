@@ -14,6 +14,7 @@ use super::plans_only;
 const ANNS: &str = "00000000-0000-4000-8000-00000000000a";
 const BOBS: &str = "00000000-0000-4000-8000-00000000000b";
 const OFF: (u16, &str) = (403, "tv_ai_off");
+const COSTS: (u16, &str) = (403, "tv_ai_by_use_off");
 
 fn tv(device: &str) -> String {
     let letter = device.chars().last().unwrap().to_ascii_uppercase();
@@ -38,6 +39,10 @@ fn code(reply: &(u16, Value)) -> (u16, &str) {
 
 impl World {
     fn sits(&self, reader: &str, device: &str, lent: bool) {
+        self.seated(reader, device, i64::from(lent));
+    }
+
+    fn seated(&self, reader: &str, device: &str, lent: i64) {
         let token = tv(device).split_once('=').unwrap().1.to_owned();
         self.db
             .execute(
@@ -74,6 +79,32 @@ impl World {
         self.through(&phone(reader), Method::PUT, &path, Some(json!({ "on": on })))
             .await
             .0
+    }
+
+    async fn chooses(&self, device: &str, wish: Value) -> u16 {
+        let path = format!("devices/{device}/ai");
+        self.through(&phone(ANN), Method::PUT, &path, Some(wish)).await.0
+    }
+
+    async fn asks_paid(&self, device: &str, thread: &str) -> (u16, Value) {
+        let path = format!("display/me/ai/threads/{thread}/messages");
+        let mut asked = question("Who walked there?");
+        asked["choice"] = json!({"account": "account:paid"});
+        self.posts(&tv(device), &path, asked).await
+    }
+
+    async fn paid_refusal(&self, thread: &str) -> String {
+        let before = self.requests();
+        let sent = self.asks_paid(ANNS, thread).await;
+        assert_eq!(sent.0, 200, "{}", sent.1);
+        let answer = self.answered(ANN, thread).await;
+        assert_eq!(self.requests(), before, "nothing was spent");
+        answer["parts"][0]["code"].as_str().unwrap_or_default().to_owned()
+    }
+
+    fn own_ai(&self, device: &str) -> i64 {
+        let asked = "SELECT own_ai FROM display_device WHERE id=?";
+        self.db.query_row(asked, [device], |row| row.get(0)).unwrap()
     }
 
     async fn starts(&self, device: &str) -> String {
@@ -217,4 +248,91 @@ async fn two_readers_on_one_tv_choose_for_themselves() {
     assert_eq!(world.lends(ANN, ANNS, true).await, 204);
     assert_eq!(code(&world.asks_on(BOBS, &thread, "And then?").await), OFF);
     world.starts(ANNS).await;
+}
+
+#[tokio::test]
+async fn a_tv_on_plans_only_answers_with_the_plan_and_refuses_what_costs_money() {
+    let world = World::new();
+    world.seated(ANN, ANNS, 2);
+    let thread = world.starts(ANNS).await;
+    assert_eq!(world.paid_refusal(&thread).await, "tv_ai_by_use_off");
+    let ask = json!({"question": "Who is Mara?", "choice": "account:paid"});
+    let refused = world.posts(&tv(ANNS), &format!("display/books/{BOOK}/ask"), ask).await;
+    assert_eq!(code(&refused), COSTS, "{}", refused.1);
+    assert_eq!(world.requests(), 0, "nothing was spent");
+    world.script.steps.lock().unwrap().push_back(say(&["Mara did."]));
+    assert_eq!(world.asks_on(ANNS, &thread, "Who walked there?").await.0, 200);
+    assert_eq!(text_of(&world.answered(ANN, &thread).await), "Mara did.");
+}
+
+#[tokio::test]
+async fn a_tv_with_the_second_yes_may_spend() {
+    let world = World::new();
+    world.seated(ANN, ANNS, 2);
+    let thread = world.starts(ANNS).await;
+    assert_eq!(world.chooses(ANNS, json!({"on": true, "byUse": true})).await, 204);
+    world.script.steps.lock().unwrap().push_back(say(&["Mara did."]));
+    let sent = world.asks_paid(ANNS, &thread).await;
+    assert_eq!(sent.0, 200, "{}", sent.1);
+    assert_eq!(text_of(&world.answered(ANN, &thread).await), "Mara did.");
+}
+
+#[tokio::test]
+async fn turning_the_second_switch_off_stops_only_the_answer_that_costs_money() {
+    for paid in [true, false] {
+        let world = World::new();
+        world.sits(ANN, ANNS, true);
+        let thread = world.starts(ANNS).await;
+        let steps = [say(&["Mara walked "]), Step::Hang];
+        world.script.steps.lock().unwrap().extend(steps);
+        let sent = if paid {
+            world.asks_paid(ANNS, &thread).await
+        } else {
+            world.asks_on(ANNS, &thread, "Who walked there?").await
+        };
+        assert_eq!(sent.0, 200, "{}", sent.1);
+        world.script.reached.notified().await;
+        assert_eq!(world.chooses(ANNS, json!({"on": true, "byUse": false})).await, 204);
+        if paid {
+            world.answered(ANN, &thread).await;
+            assert_eq!(world.paid_refusal(&thread).await, "tv_ai_by_use_off");
+            continue;
+        }
+        let live = world.get(ANN, &format!("me/ai/threads/{thread}")).await;
+        assert!(live["thread"]["liveTask"].is_string(), "{live}");
+        assert_eq!(world.lends(ANN, ANNS, false).await, 204);
+        world.answered(ANN, &thread).await;
+    }
+}
+
+#[tokio::test]
+async fn an_answer_that_costs_money_is_dropped_when_the_yes_goes_while_it_starts() {
+    let world = World::new();
+    world.sits(ANN, ANNS, true);
+    let thread = world.starts(ANNS).await;
+    let steps = [Step::OnlyPlans, say(&["Mara did."])];
+    world.script.steps.lock().unwrap().extend(steps);
+    assert_eq!(world.asks_paid(ANNS, &thread).await.0, 200);
+    let answer = world.answered(ANN, &thread).await;
+    assert_eq!(answer["parts"][0]["code"], "tv_ai_by_use_off", "{answer}");
+}
+
+#[tokio::test]
+async fn connecting_a_first_key_leaves_the_readers_tvs_on_the_plan() {
+    let world = World::new();
+    world.sits(ANN, ANNS, true);
+    world.sits(BOB, BOBS, true);
+    let key = json!({"secret": "a-made-up-key-for-this-test"});
+    let path = "me/credentials/intelligence/openrouter";
+    let linked = world.through(&phone(ANN), Method::PUT, path, Some(key.clone())).await;
+    assert_eq!(linked.0, 200, "{}", linked.1);
+    assert_eq!((world.own_ai(ANNS), world.own_ai(BOBS)), (2, 1));
+    assert_eq!(world.chooses(ANNS, json!({"on": true, "byUse": true})).await, 204);
+    let again = world.through(&phone(ANN), Method::PUT, path, Some(key)).await;
+    assert_eq!(again.0, 200, "{}", again.1);
+    assert_eq!(
+        world.own_ai(ANNS),
+        1,
+        "a new key for the same account asks nothing again"
+    );
 }

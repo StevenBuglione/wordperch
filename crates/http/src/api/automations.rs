@@ -8,6 +8,7 @@ use wordperch_notify_api::automations::Automations as _;
 use wordperch_notify_api::hooks::HooksCalls as _;
 use wordperch_notify_api::targets::Targets as _;
 use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::printed::Printed as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -408,7 +409,7 @@ async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event)
         .map_err(|_| Stop::Fail(Error::Internal("the Markdown file could not be written")))
 }
 
-fn markdown_notes<S: Services>(
+pub(in crate::api) fn markdown_notes<S: Services>(
     db: &Connection,
     record: &Record,
     book: &str,
@@ -419,8 +420,14 @@ fn markdown_notes<S: Services>(
     } else {
         let notes = S::LibraryNotebook::notes_in_order(db, &record.principal, book)?
             .into_iter()
-            .map(|(quote, body, chapter)| Note { quote, body, chapter })
-            .collect();
+            .map(|note| {
+                Ok(Note {
+                    chapter: S::ReadingPrinted::chapter_name(db, &note.edition, &note.href, note.start)?,
+                    quote: note.quote,
+                    body: note.body,
+                })
+            })
+            .collect::<wordperch_store::Result<_>>()?;
         S::NotifyTargets::chosen_notes(record, notes)
     };
     let finished = S::ReadingMarks::finished_at(db, &record.principal, book)?;
@@ -451,12 +458,14 @@ async fn build<S: Services>(
         return Ok(Err("You can no longer see this book."));
     };
     let row = row.clone();
-    Ok(api
-        .db(move |store| store.read(|db| Ok(event::<S>(db, &row, book)?)))
-        .await?)
+    Ok(api.db(move |store| store.read(|db| event::<S>(db, &row, book))).await?)
 }
 
-fn event<S: Services>(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result<Event, &'static str>> {
+pub(in crate::api) fn event<S: Services>(
+    db: &Connection,
+    row: &EventRow,
+    book: Book,
+) -> wordperch_store::Result<Result<Event, &'static str>> {
     let private = S::LibraryEvents::private_book(db, &row.principal, &row.book)?;
     let mut event = Event {
         id: row.id.clone(),
@@ -473,23 +482,31 @@ fn event<S: Services>(db: &Connection, row: &EventRow, book: Book) -> rusqlite::
             if private {
                 return Ok(Err("This book is private."));
             }
-            let Some((note, _)) =
+            let Some((note, edition)) =
                 data(row, "note").map_or(Ok(None), |id| S::LibraryNotes::one(db, &row.principal, &id))?
             else {
                 return Ok(Err("The note was deleted."));
             };
+            let chapter_name = S::ReadingPrinted::chapter_name(db, &edition, &note.href, note.start)?;
             event.highlight = Some(Highlight {
                 id: note.id,
                 quote: S::NotifyTargets::cap(&note.quote, QUOTE_CHARS),
                 note: S::NotifyTargets::cap(&note.body, NOTE_CHARS),
                 href: note.href,
                 chapter: note.chapter,
+                chapter_name,
             });
         }
         "chapter.completed" => {
+            let href = data(row, "href").unwrap_or_default();
+            let name = match data(row, "edition").filter(|_| !private) {
+                Some(edition) => S::ReadingPrinted::chapter_names(db, &edition, &href)?.join("; "),
+                None => String::new(),
+            };
             event.chapter = Some(Chapter {
-                href: data(row, "href").unwrap_or_default(),
                 number: number(row, "number"),
+                href,
+                name: Some(name).filter(|name| !name.is_empty()),
             });
         }
         "quiz.completed" => {

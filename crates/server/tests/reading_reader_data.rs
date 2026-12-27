@@ -45,7 +45,27 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
+fn films(db: &Connection) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO screen_works(id, kind, name, title, added_at) VALUES('tide', 'FILM', 'tide', 'Tide', 1)",
+        [],
+    )?;
+    for who in ["ann", "bob"] {
+        db.execute(
+            "INSERT INTO watch_places(principal_id, work, at_ms, going, changed_at) VALUES(?, 'tide', 5, 1, 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO watch_history(id, principal_id, work, started_at, ended_at) VALUES(?1, ?1, 'tide', 1, 2)",
+            [who],
+        )?;
+        db.execute("INSERT INTO watch_off_tv(principal_id, work) VALUES(?, 'tide')", [who])?;
+    }
+    Ok(())
+}
+
 fn seed(db: &Connection) -> rusqlite::Result<()> {
+    films(db)?;
     for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
         let n = format!("{who}-{book}");
         db.execute(
@@ -88,6 +108,7 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
         notebook_page(db, who, book)?;
     }
     note_rules(db)?;
+    helpers(db)?;
     for who in ["ann", "bob"] {
         db.execute(
             "INSERT INTO plugin_reader_choice(principal_id, plugin_id, turned_on_at) VALUES(?, 'fixture.greeter', 1)",
@@ -143,6 +164,42 @@ fn note_rules(db: &Connection) -> rusqlite::Result<()> {
              VALUES(?1, ?1, 'page-'||?1||'-lantern', 1, 'lantern', ?1||'-lantern', '{}', 1)",
             [who],
         )?;
+    }
+    Ok(())
+}
+
+fn helpers(db: &Connection) -> rusqlite::Result<()> {
+    for who in ["ann", "bob"] {
+        db.execute(
+            "INSERT INTO helper(id, principal_id, name, icon, file, chosen, operation, created_at, changed_at)
+             VALUES(?1||'-helper', ?1, 'Sunday pick', 'moon', '{}', '{}', 'made', 1, 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO helper_version VALUES(?1||'-helper', ?1, 1, '{}', '{}', 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO helper_due VALUES(?1||'-helper', ?1, 'pick', 0, 1, 1, 1)",
+            [who],
+        )?;
+        db.execute("INSERT INTO helper_reader(principal_id, zone) VALUES(?1, 'UTC')", [who])?;
+        for (position, book) in [(0, "lantern"), (1, "harbour")] {
+            db.execute(
+                "INSERT INTO helper_row VALUES(?1||'-helper', ?1, 'picks', ?2, ?3, '{}')",
+                rusqlite::params![who, position, book],
+            )?;
+            db.execute(
+                "INSERT INTO helper_run(id, helper_id, principal_id, version, rule, because, operation, day, at, took_ms,
+                    ended, book_id)
+                 VALUES(?1||'-'||?2, ?1||'-helper', ?1, 1, 'pick', 'press', ?2, 1, 1, 1, 'done', ?2)",
+                [who, book],
+            )?;
+            db.execute(
+                "INSERT INTO helper_run_row VALUES(?1||'-'||?2, ?1, 0, 'picks', ?2, NULL, '{}')",
+                [who, book],
+            )?;
+        }
     }
     Ok(())
 }
@@ -237,6 +294,14 @@ fn count(db: &Connection, sql: &str) -> i64 {
     db.query_row(sql, [], |r| r.get(0)).unwrap()
 }
 
+fn helpers_forgot_the_book(db: &Connection) {
+    assert_eq!(count(db, "SELECT count(*) FROM helper"), 2);
+    for table in ["helper_row", "helper_run", "helper_run_row"] {
+        let left = |who: &str| format!("SELECT count(*) FROM {table} WHERE principal_id='{who}'");
+        assert_eq!((count(db, &left("ann")), count(db, &left("bob"))), (1, 2), "{table}");
+    }
+}
+
 #[test]
 fn forgetting_a_book_keeps_the_rest() {
     let (_dir, store) = store();
@@ -266,6 +331,7 @@ fn forgetting_a_book_keeps_the_rest() {
             let asked: String = db.query_row(asked, [], |r| r.get(0))?;
             assert_eq!(asked, "ann-elsewhere bob-asked bob-elsewhere");
             assert_eq!(count(db, "SELECT count(*) FROM notebook_question_settled"), 1);
+            helpers_forgot_the_book(db);
             let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
             assert_eq!(
                 result,
@@ -322,6 +388,16 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "notebook_question",
                 "notebook_rule",
                 "notebook_trial",
+                "helper",
+                "helper_version",
+                "helper_due",
+                "helper_row",
+                "helper_run",
+                "helper_run_row",
+                "helper_reader",
+                "watch_places",
+                "watch_history",
+                "watch_off_tv",
             ] {
                 let mine = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='ann'"));
                 assert_eq!(mine, 0, "{table}");
@@ -334,6 +410,10 @@ fn deleting_a_profile_takes_every_personal_row() {
                 count(db, "SELECT count(*) FROM plugin_reader_choice WHERE principal_id='bob'"),
                 1
             );
+            for table in ["watch_places", "watch_history", "watch_off_tv"] {
+                let theirs = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='bob'"));
+                assert_eq!(theirs, 1, "{table}");
+            }
             assert_eq!(count(db, "SELECT count(*) FROM library_reader WHERE id='ann'"), 1);
             for gone in ["page-ann-lantern", "page-ann-harbour", "page-ann-loose"] {
                 assert_eq!(notebooks(db, gone), [0; 7], "{gone}");

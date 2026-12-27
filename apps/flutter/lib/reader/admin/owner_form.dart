@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/takes_keyboard.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
@@ -56,9 +59,24 @@ Future<Map<String, String>?> ownerForm(
 
   Widget form(BuildContext context) => StatefulBuilder(
     builder: (c, rebuild) {
-      final ready = fields.every(
-        (f) => f.optional || values[f.key]!.trim().isNotEmpty,
-      );
+      bool ready() =>
+          fields.every((f) => f.optional || values[f.key]!.trim().isNotEmpty);
+      Future<void> finish() async {
+        if (send == null) return Navigator.pop(c, values);
+        if (!fields.first.secret) FocusScope.of(c).unfocus();
+        rebuild(() {
+          busy = true;
+          problem = null;
+        });
+        final refusal = await send(values);
+        if (!c.mounted) return;
+        if (refusal == null) return Navigator.pop(c, values);
+        rebuild(() {
+          busy = false;
+          problem = refusal;
+        });
+      }
+
       final controls = [
         for (final f in fields)
           if (phone && f.date)
@@ -113,69 +131,62 @@ Future<Map<String, String>?> ownerForm(
               padding: phone
                   ? const EdgeInsets.symmetric(vertical: 10, horizontal: 20)
                   : const EdgeInsets.only(top: 16),
-              child: TextFormField(
-                key: ValueKey(f.key),
-                initialValue: f.value,
-                enabled: !busy,
-                obscureText: f.secret && !shown.contains(f.key),
-                autocorrect: false,
-                enableSuggestions: !f.secret,
-                minLines: f.wraps ? 1 : null,
-                maxLines: f.multiline
-                    ? 5
-                    : f.wraps
-                    ? 3
-                    : 1,
-                textInputAction: f.multiline
-                    ? TextInputAction.newline
-                    : f == fields.last
-                    ? TextInputAction.done
-                    : TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: f.label,
-                  helperText: f.hint,
-                  helperMaxLines: phone ? 12 : 4,
-                  helperStyle: phone
-                      ? type(
-                          PhoneType.note,
-                          color: Tones.of(c).secondary,
-                          tracking: -.1,
-                          height: 1.25,
-                        )
+              child: TakesKeyboard(
+                ready: !busy && f == fields.first && f.secret,
+                builder: (focus) => TextFormField(
+                  focusNode: focus,
+                  key: ValueKey(f.key),
+                  initialValue: f.value,
+                  enabled: !busy,
+                  obscureText: f.secret && !shown.contains(f.key),
+                  autocorrect: false,
+                  enableSuggestions: !f.secret,
+                  minLines: f.wraps ? 1 : null,
+                  maxLines: f.multiline
+                      ? 5
+                      : f.wraps
+                      ? 3
+                      : 1,
+                  textInputAction: f.multiline
+                      ? TextInputAction.newline
+                      : f == fields.last
+                      ? f.secret
+                            ? TextInputAction.go
+                            : TextInputAction.done
+                      : TextInputAction.next,
+                  decoration: InputDecoration(
+                    labelText: f.label,
+                    helperText: f.hint,
+                    helperMaxLines: phone ? 12 : 4,
+                    helperStyle: phone
+                        ? type(
+                            PhoneType.note,
+                            color: Tones.of(c).secondary,
+                            tracking: -.1,
+                            height: 1.25,
+                          )
+                        : null,
+                    border: phone ? InputBorder.none : null,
+                    filled: phone ? false : null,
+                    contentPadding: phone ? EdgeInsets.zero : null,
+                    suffixIcon: f.secret
+                        ? PasswordEye(
+                            shown: shown.contains(f.key),
+                            onTap: () => rebuild(
+                              () => shown.remove(f.key) || shown.add(f.key),
+                            ),
+                          )
+                        : null,
+                  ),
+                  onEditingComplete: f.secret && f == fields.last
+                      ? () => ready() && !busy ? unawaited(finish()) : null
                       : null,
-                  border: phone ? InputBorder.none : null,
-                  filled: phone ? false : null,
-                  contentPadding: phone ? EdgeInsets.zero : null,
-                  suffixIcon: f.secret
-                      ? PasswordEye(
-                          shown: shown.contains(f.key),
-                          onTap: () => rebuild(
-                            () => shown.remove(f.key) || shown.add(f.key),
-                          ),
-                        )
-                      : null,
+                  onChanged: (v) =>
+                      rebuild(() => values[f.key] = f.exact ? v : v.trim()),
                 ),
-                onChanged: (v) =>
-                    rebuild(() => values[f.key] = f.exact ? v : v.trim()),
               ),
             ),
       ];
-      Future<void> finish() async {
-        if (send == null) return Navigator.pop(c, values);
-        FocusScope.of(c).unfocus();
-        rebuild(() {
-          busy = true;
-          problem = null;
-        });
-        final refusal = await send(values);
-        if (!c.mounted) return;
-        if (refusal == null) return Navigator.pop(c, values);
-        rebuild(() {
-          busy = false;
-          problem = refusal;
-        });
-      }
-
       if (!phone) {
         return AlertDialog(
           scrollable: true,
@@ -195,7 +206,7 @@ Future<Map<String, String>?> ownerForm(
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
             FilledButton(
-              onPressed: ready && !busy ? finish : null,
+              onPressed: ready() && !busy ? finish : null,
               child: busy
                   ? const SizedBox.square(
                       dimension: 22,
@@ -214,7 +225,7 @@ Future<Map<String, String>?> ownerForm(
           if (problem case final said?) SheetProblem(said),
         ],
         busy: busy,
-        main: (label: save, run: ready ? finish : null),
+        main: (label: save, run: ready() ? finish : null),
         second: (label: cancel, run: () => Navigator.pop(c)),
       );
     },

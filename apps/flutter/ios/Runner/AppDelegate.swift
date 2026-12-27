@@ -33,7 +33,16 @@ import UIKit
     inbox.check { done($0 ? .newData : .failed) }
   }
 
+  override func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                            completionHandler: @escaping () -> Void) {
+    if !SoundFetch.shared.handle(identifier, completionHandler) {
+      super.application(application, handleEventsForBackgroundURLSession: identifier,
+                        completionHandler: completionHandler)
+    }
+  }
+
   private var biometrics: BiometricsBridge?
+  private var sounds: SoundBridge?
   private var diagnostics: DiagnosticsBridge?
   private var lock: LockBridge?
   private var network: NetworkBridge?
@@ -53,6 +62,7 @@ import UIKit
     NotificationCenter.default.addObserver(self, selector: #selector(restoreReaderWindow(_:)),
         name: UIScene.willConnectNotification, object: nil)
     inbox.register()
+    SoundFetch.shared.wake()
     NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
         object: nil, queue: .main) { _ in InboxRefresh.schedule() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
@@ -73,14 +83,12 @@ import UIKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    #if DEBUG && WORDPERCH_ACCOUNT_PREVIEW
-    AccountPreview.register(engineBridge.applicationRegistrar.messenger())
-    #endif
     alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
     biometrics = BiometricsBridge(engineBridge.applicationRegistrar.messenger())
     diagnostics = DiagnosticsBridge(engineBridge.applicationRegistrar.messenger())
     lock = LockBridge(engineBridge.applicationRegistrar.messenger())
     network = NetworkBridge(engineBridge.applicationRegistrar.messenger())
+    sounds = SoundBridge(engineBridge.applicationRegistrar.messenger())
     screen = ScreenBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
@@ -143,6 +151,7 @@ import UIKit
           return
         }
         for (key, value) in changes { defaults.set(value as? String, forKey: "wordperch." + key) }
+        if let reader = changes["notes.lastReader"] { SoundFetch.shared.reader(reader as? String) }
         result(nil)
       case "namespace":
         let key = "wordperch.keychain.namespace"

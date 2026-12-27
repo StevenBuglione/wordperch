@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api/calls.g.dart';
 import '../../domain/server_glance.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
@@ -14,6 +15,7 @@ import '../server/person_bird.dart';
 import '../server/settings_list.dart';
 import '../settings/fresh.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import 'common.dart';
 import 'person_page.dart';
 import 'place.dart';
@@ -37,47 +39,48 @@ class ServerPeople extends StatelessWidget {
       final here = all.where((r) => r['active'] == true).length;
       final unnamed = withoutUsername(all);
       final invited = (data['invited'] as List? ?? const []).cast<String>();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LedgeCard(
-            HomeMoment.clock,
-            art: PeopleOnLine(perchPalette(context).dark, here, invited.length),
-            picture: here == 0
-                ? w.clientNoReadersYet
-                : w.serverPeoplePicture(here),
-            words: CardWords(
-              here == 0
-                  ? w.clientNoReadersYet
-                  : w.serverPeopleCount(
-                      here,
-                      MaterialLocalizations.of(context).formatDecimal(here),
-                    ),
-              note:
-                  _invited(context, invited) ??
-                  (here < 2 ? w.serverInviteNote : null),
-            ),
+      final card = LedgeCard(
+        HomeMoment.clock,
+        art: PeopleOnLine(perchPalette(context).dark, here, invited.length),
+        picture: here == 0 ? w.clientNoReadersYet : w.serverPeoplePicture(here),
+        words: CardWords(
+          here == 0
+              ? w.clientNoReadersYet
+              : w.serverPeopleCount(
+                  here,
+                  MaterialLocalizations.of(context).formatDecimal(here),
+                ),
+          note:
+              _invited(context, invited) ??
+              (here < 2 ? w.serverInviteNote : null),
+        ),
+      );
+      final offer = AdminLinkOffer(devices);
+      final lines = _PeopleLines(api, devices, open);
+      final invite = SettingsGroup([
+        ListAction(
+          w.readerInviteTitle,
+          Icons.person_add_alt,
+          () => inviteAccount(context, page),
+        ),
+      ]);
+      final readers = [
+        if (all.isNotEmpty)
+          SettingsGroup(
+            title: SettingsPane.holds(context) ? null : w.adminReaders,
+            footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
+            indent: ListMeasure.start + 36 + ListMeasure.beside,
+            [
+              for (final (i, reader) in all.indexed)
+                _person(context, page, reader, i),
+            ],
           ),
-          AdminLinkOffer(devices),
-          _PeopleLines(api, devices, () => open(OwnerPlace.feedback)),
-          SettingsGroup([
-            ListAction(
-              w.readerInviteTitle,
-              Icons.person_add_alt,
-              () => inviteAccount(context, page),
-            ),
-          ]),
-          if (all.isNotEmpty)
-            SettingsGroup(
-              title: w.adminReaders,
-              footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
-              indent: ListMeasure.start + 36 + ListMeasure.beside,
-              [
-                for (final (i, reader) in all.indexed)
-                  _person(context, page, reader, i),
-              ],
-            ),
-        ],
+      ];
+      return PaneFlow(
+        [card, offer, lines, invite, ...readers],
+        head: [card],
+        first: [...readers, invite],
+        second: [lines, offer],
       );
     },
   );
@@ -124,10 +127,10 @@ class ServerPeople extends StatelessWidget {
 }
 
 class _PeopleLines extends StatefulWidget {
-  const _PeopleLines(this.api, this.devices, this.openMessages);
+  const _PeopleLines(this.api, this.devices, this.open);
   final Api api;
   final AdminDevices? devices;
-  final VoidCallback openMessages;
+  final ValueChanged<OwnerPlace> open;
 
   @override
   State<_PeopleLines> createState() => _PeopleLinesState();
@@ -137,6 +140,7 @@ class _PeopleLinesState extends State<_PeopleLines>
     with KeepsFresh<_PeopleLines> {
   int _unread = 0;
   int? _devices;
+  bool? _helpers;
 
   @override
   void initState() {
@@ -145,7 +149,16 @@ class _PeopleLinesState extends State<_PeopleLines>
   }
 
   @override
-  Future<void> look() async {
+  Future<void> look() => Future.wait([_glance(), _lookAtHelpers()]);
+
+  Future<void> _lookAtHelpers() async {
+    try {
+      final found = await ApiCalls(widget.api).adminHelpers();
+      if (mounted) setState(() => _helpers = found.on);
+    } on Object catch (_) {}
+  }
+
+  Future<void> _glance() async {
     try {
       final glance = ServerGlance.from(
         await widget.api.get(Operation.serverGlance),
@@ -171,10 +184,10 @@ class _PeopleLinesState extends State<_PeopleLines>
     final w = context.words;
     return SettingsGroup([
       SettingsLine(
-        OwnerPlace.feedback.title(w, phone: true),
+        OwnerPlace.feedback.title(w),
         leading: const LiveTile(ServerPlace.messages),
         badge: _unread,
-        open: widget.openMessages,
+        open: () => widget.open(OwnerPlace.feedback),
       ),
       if (widget.devices case final devices?)
         SettingsLine(
@@ -188,6 +201,13 @@ class _PeopleLinesState extends State<_PeopleLines>
             await devices.open();
             await look();
           },
+        ),
+      if (_helpers case final on?)
+        SettingsLine(
+          w.helpersTitle,
+          value: on ? null : w.commonOff,
+          leading: const LiveTile(ServerPlace.helpers),
+          open: () => widget.open(OwnerPlace.helpers),
         ),
     ]);
   }

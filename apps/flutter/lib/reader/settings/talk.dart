@@ -8,8 +8,11 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../owner_page.dart';
 import '../voice/agent_choices.dart';
+import '../wide/settings_ai.dart';
+import '../wide/settings_sheet.dart';
 import 'heading.dart';
 import 'options.dart';
+import 'pane.dart';
 import 'phone_rows.dart';
 
 class TalkSettings extends StatefulWidget {
@@ -62,7 +65,7 @@ class _TalkSettingsState extends State<TalkSettings> {
   }
 
   Future<void> choose({bool voices = false}) async {
-    await openPreference<void>(
+    await openSettingsForm<void>(
       context,
       _AgentsPage(widget.session, desk, voices: voices),
     );
@@ -97,6 +100,14 @@ class _TalkSettingsState extends State<TalkSettings> {
               PhoneRow(w.talkSetUp, onTap: setUp),
             ], footer: w.talkSetUpNote)
           : const SizedBox.shrink();
+    }
+    if (SettingsPane.holds(context)) {
+      return VoiceCard(
+        offer: offer,
+        turn: desk.switches ? (next) => load(() => desk.turn(on: next)) : null,
+        choose: choose,
+        problem: problem,
+      );
     }
     final on = offer.off != true;
     final current = offer.current;

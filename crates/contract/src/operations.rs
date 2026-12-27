@@ -20,6 +20,7 @@ mod diagnostics;
 mod display;
 mod editions;
 mod genres;
+mod helpers;
 mod highlights;
 mod home;
 mod intelligence;
@@ -47,6 +48,7 @@ mod showcase;
 mod signed_in;
 mod speech;
 mod test_me;
+mod video;
 mod voice;
 
 const PATHS: &[&[PathItem]] = &[
@@ -104,6 +106,7 @@ const PATHS: &[&[PathItem]] = &[
     books::xray::PATHS,
     test_me::PATHS,
     chapter_question::PATHS,
+    helpers::PATHS,
     admin::setup::PATHS,
     admin::upkeep::PATHS,
     admin::address::PATHS,
@@ -131,6 +134,7 @@ const PATHS: &[&[PathItem]] = &[
     music::PATHS,
     audiobooks::PATHS,
     screen::PATHS,
+    video::PATHS,
     voice::PATHS,
     release::PATHS,
     jobs::PATHS,

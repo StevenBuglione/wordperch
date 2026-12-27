@@ -18,13 +18,14 @@ class ReaderIdentity {
       libraryAvailable = data['libraryAvailable'] != false,
       wordPerchAccount = data['wordPerchAccount'] == true,
       finishAccount = data['finishAccount'] == true,
+      helpers = data['helpers'] == true,
       username = data['username'] as String?,
       permissions = Map.unmodifiable(
         data['permissions'] as Json? ?? const <String, dynamic>{},
       );
   final String id, name, role;
   final String? username;
-  final bool libraryAvailable, wordPerchAccount, finishAccount;
+  final bool libraryAvailable, wordPerchAccount, finishAccount, helpers;
   final Json permissions;
   bool get canAsk => permissions['intelligence'] != false;
 }
@@ -140,7 +141,7 @@ class CatalogBook {
       minutes = null,
       minutesLeft = null,
       words = book.words,
-      wordsLeft = null,
+      wordsLeft = book.wordsLeft,
       coverState = book.coverState?.wire,
       rating = book.rating?.wire,
       finishedAt = book.finishedAt,

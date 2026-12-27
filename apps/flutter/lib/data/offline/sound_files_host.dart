@@ -6,14 +6,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../native_settings.dart' as host;
+import 'sound_carrier.dart';
 import 'sound_files.dart';
 
 SoundFiles? deviceSounds() =>
     Platform.isIOS || Platform.isAndroid ? DeviceSounds() : null;
 
 class DeviceSounds implements SoundFiles {
-  DeviceSounds({Future<Directory>? support, this.leaveOutOfBackup})
-    : _support = support ?? getApplicationSupportDirectory();
+  DeviceSounds({
+    Future<Directory>? support,
+    this.leaveOutOfBackup,
+    SoundCarrier? carrier,
+  }) : _support = support ?? getApplicationSupportDirectory(),
+       _carrier = carrier ?? deviceCarrier();
+  final SoundCarrier? _carrier;
   final Future<Directory> _support;
   final Future<void> Function(String path)? leaveOutOfBackup;
 
@@ -89,6 +95,7 @@ class DeviceSounds implements SoundFiles {
 
   @override
   Future<void> remove(String recording, [String? name]) async {
+    if (name == null) await _carrier?.stop(soundFolder(recording));
     final FileSystemEntity gone = name == null
         ? await _folder(recording)
         : await _file(recording, name);
@@ -96,6 +103,7 @@ class DeviceSounds implements SoundFiles {
   }
 
   Future<void> clear() async {
+    await _carrier?.stop();
     final root = Directory('${(await _support).path}/recordings');
     if (await root.exists()) await root.delete(recursive: true);
   }

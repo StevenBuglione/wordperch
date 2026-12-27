@@ -4,20 +4,20 @@ use wordperch_testkit::library::data::SECTIONS;
 
 use super::linked::{LIBRARY, Linked};
 
-pub(super) struct Volume<'a> {
-    pub(super) id: &'a str,
-    pub(super) series: (i64, &'a str),
-    pub(super) number: Option<f64>,
-    pub(super) writers: &'a [(i64, &'a str)],
-    pub(super) words: i64,
-    pub(super) genres: &'a [&'a str],
-    pub(super) year: Option<i32>,
-    pub(super) section: usize,
+pub(in crate::api) struct Volume<'a> {
+    pub(in crate::api) id: &'a str,
+    pub(in crate::api) series: (i64, &'a str),
+    pub(in crate::api) number: Option<f64>,
+    pub(in crate::api) writers: &'a [(i64, &'a str)],
+    pub(in crate::api) words: i64,
+    pub(in crate::api) genres: &'a [&'a str],
+    pub(in crate::api) year: Option<i32>,
+    pub(in crate::api) section: usize,
 }
 
-pub(super) const TV: &str = "ttttttttttttttttttttttttttttttttttttttttttt";
+pub(in crate::api) const TV: &str = "ttttttttttttttttttttttttttttttttttttttttttt";
 
-pub(super) const PLAIN: Volume<'static> = Volume {
+pub(in crate::api) const PLAIN: Volume<'static> = Volume {
     id: "",
     series: (0, ""),
     number: None,
@@ -28,13 +28,13 @@ pub(super) const PLAIN: Volume<'static> = Volume {
     section: 0,
 };
 
-pub(super) struct Stocked {
-    pub(super) linked: Linked,
-    pub(super) ada: String,
+pub(in crate::api) struct Stocked {
+    pub(in crate::api) linked: Linked,
+    pub(in crate::api) ada: String,
 }
 
 impl Stocked {
-    pub(super) async fn with(volumes: &[Volume<'_>]) -> Self {
+    pub(in crate::api) async fn with(volumes: &[Volume<'_>]) -> Self {
         let linked = Linked::new().await;
         let db = &linked.house.db;
         let ada: String = db
@@ -53,7 +53,7 @@ impl Stocked {
         stocked
     }
 
-    pub(super) fn run(&self, sql: &str, args: impl rusqlite::Params) {
+    pub(in crate::api) fn run(&self, sql: &str, args: impl rusqlite::Params) {
         self.linked.house.db.execute(sql, args).unwrap();
     }
 
@@ -99,7 +99,7 @@ impl Stocked {
         }
     }
 
-    pub(super) fn read_elsewhere(&self, book: &str, pages: i64, at: &str) {
+    pub(in crate::api) fn read_elsewhere(&self, book: &str, pages: i64, at: &str) {
         self.run(
             "INSERT INTO catalog_progress(principal_id,connection_id,upstream_series,upstream_chapter,pages_read,last_read_at)
              SELECT ?,connection_id,upstream_series,upstream_chapter,?,? FROM catalog_book WHERE book_id=?",
@@ -107,7 +107,7 @@ impl Stocked {
         );
     }
 
-    pub(super) fn finish(&self, reader: &str, book: &str, at: i64) {
+    pub(in crate::api) fn finish(&self, reader: &str, book: &str, at: i64) {
         self.run(
             "INSERT OR REPLACE INTO reader_book_mark(principal_id,book_id,mark,at) VALUES(?,?,'finished',?)",
             params![reader, book, at],
@@ -118,14 +118,14 @@ impl Stocked {
         );
     }
 
-    pub(super) fn rate(&self, reader: &str, book: &str, rating: &str) {
+    pub(in crate::api) fn rate(&self, reader: &str, book: &str, rating: &str) {
         self.run(
             "INSERT INTO reader_book_rating(principal_id,book_id,rating,at) VALUES(?,?,?,1)",
             [reader, book, rating],
         );
     }
 
-    pub(super) fn shelve(&self, id: &str, sort: &str, books: &[&str]) {
+    pub(in crate::api) fn shelve(&self, id: &str, sort: &str, books: &[&str]) {
         self.run(
             "INSERT INTO reader_shelf(id,principal_id,kind,name,sort,position,created_at,updated_at)
              VALUES(?1,?2,'collection',?1,?3,1,1,1)",
@@ -139,7 +139,7 @@ impl Stocked {
         }
     }
 
-    pub(super) fn pair_a_tv(&self) {
+    pub(in crate::api) fn pair_a_tv(&self) {
         self.run(
             "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,last_active_at)
              VALUES('6f1c0000-0000-4000-8000-000000000001',?,'Den',?,9999999999,5)",
@@ -147,7 +147,7 @@ impl Stocked {
         );
     }
 
-    pub(super) async fn get(&self, path: &str) -> Value {
+    pub(in crate::api) async fn get(&self, path: &str) -> Value {
         let reply = self
             .linked
             .house
@@ -157,7 +157,7 @@ impl Stocked {
         reply.body
     }
 
-    pub(super) async fn refused(&self, path: &str) -> (u16, Value) {
+    pub(in crate::api) async fn refused(&self, path: &str) -> (u16, Value) {
         let reply = self
             .linked
             .house
@@ -167,7 +167,7 @@ impl Stocked {
     }
 }
 
-pub(super) fn one<'a>(list: &'a Value, id: &str) -> &'a Value {
+pub(in crate::api) fn one<'a>(list: &'a Value, id: &str) -> &'a Value {
     let mut entries = list.as_array().unwrap().iter();
     entries
         .find(|entry| entry["id"] == id)

@@ -31,6 +31,22 @@ pub struct Due {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cut {
+    pub book: String,
+    pub series: String,
+    pub chapter: String,
+    pub file: Option<String>,
+    pub shown: Shown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    pub copy: String,
+    pub digest: Vec<u8>,
+    pub changed: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Seen {
     pub digest: Vec<u8>,
     pub checked: Option<Checked>,
@@ -79,6 +95,8 @@ pub trait CoverChecks<D: Db> {
     fn due(db: &D::Conn, view: &View, after: Option<&str>, limit: usize, now: i64) -> Result<Vec<Due>, D::Error>;
     fn due_count(db: &D::Conn, view: &View, now: i64) -> Result<usize, D::Error>;
     fn ever_seen(db: &D::Conn, view: &View) -> Result<bool, D::Error>;
+    fn perhaps_cut(db: &D::Conn, view: &View) -> Result<Vec<Cut>, D::Error>;
+    fn all_shown(db: &D::Conn) -> Result<Vec<Shown>, D::Error>;
     fn keep(db: &D::Conn, book: &Due, seen: Option<&Seen>, now: i64) -> Result<(), D::Error>;
     fn replaced_file(db: &D::Conn, copy: &str, digest: &[u8]) -> Result<Option<Due>, D::Error>;
     fn printed(db: &D::Conn) -> Result<Vec<Printed>, D::Error>;

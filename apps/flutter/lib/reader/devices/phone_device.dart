@@ -124,16 +124,21 @@ class _PhoneDevice extends State<PhoneDevice> {
           PhoneRow(w.devicesReadingNow, value: book),
       ]),
       if (tv)
-        PhoneGroup([
-          PhoneRow(
-            w.settingsRemote,
-            leading: const WpGlyph(Icons.tv, size: 26),
-            onTap: busy
-                ? null
-                : () => showRemote(context, widget.session, device.id, title),
-          ),
-          AskFirstRow(widget.session, device.id),
-        ], footer: w.tvAskFirstNote)
+        PhoneGroup(
+          [
+            PhoneRow(
+              w.settingsRemote,
+              leading: const WpGlyph(Icons.tv, size: 26),
+              onTap: busy
+                  ? null
+                  : () => showRemote(context, widget.session, device.id, title),
+            ),
+            AskFirstRow(widget.session, device.id),
+          ],
+          footer: displayOf(context).roomy
+              ? w.wideTvAskFirstNote
+              : w.tvAskFirstNote,
+        )
       else
         PhoneGroup([
           SettingsItem(

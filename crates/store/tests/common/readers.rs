@@ -2,6 +2,8 @@
 mod editions;
 #[path = "readers/facts.rs"]
 mod facts;
+#[path = "readers/helped.rs"]
+mod helped;
 #[path = "readers/history.rs"]
 mod history;
 #[path = "readers/plugin_facts.rs"]
@@ -15,8 +17,6 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
-pub(crate) use history::HISTORY;
-
 const ADDED_BOOKS: u64 = 128;
 const FITTED_BOOKS: u64 = 132;
 const CAUGHT_UP: u64 = 133;
@@ -25,6 +25,12 @@ const CHAPTER_QUESTION: u64 = 140;
 const FILMS: u64 = 141;
 const AUDIOBOOKS: u64 = 142;
 const CORRECTED_CHAPTERS: u64 = 145;
+const WATCHING: u64 = 149;
+const HELPERS: u64 = 150;
+
+pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
+    history::HISTORY.iter().chain(helped::HELPED)
+}
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {
     facts::FACTS
@@ -98,7 +104,7 @@ pub(crate) fn read(db: &Connection, version: u64) -> BTreeMap<&'static str, Rows
 }
 
 pub(crate) fn write(db: &Connection, version: u64) {
-    for (_, statements) in HISTORY.iter().filter(|(at, _)| *at == version) {
+    for (_, statements) in history().filter(|(at, _)| *at == version) {
         for sql in *statements {
             db.execute_batch(sql)
                 .unwrap_or_else(|e| panic!("V{version}: {sql}: {e}"));

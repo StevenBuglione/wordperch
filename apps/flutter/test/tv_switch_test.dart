@@ -125,6 +125,44 @@ void main() {
     });
   });
 
+  testWidgets('a helper’s row leaves the TV with its reader', (tester) async {
+    final alex = Member(
+      'a',
+      'Alex',
+      before: (library) =>
+          library.helpers.show(library.helpers.keep('sunday-pick')),
+    );
+    final sam = Member('s', 'Sam');
+    final house = TvHousehold([alex]);
+    final vault = Shelf()
+      ..values['${TvHousehold.server}'] = TvHousehold.cookie(alex);
+    final row = find.text('Sunday pick', skipOffstage: false);
+    await evening(tester, house, vault, (couch, kept) async {
+      expect(row, findsOneWidget);
+      await couch.press(Remote.arrowDown, 2);
+      await couch.press(Remote.arrowRight);
+      expect(couch.focused, 'Sunday pick, Pick another');
+      final way = alex.holds = Completer<void>();
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(alex.held, isPositive);
+      await openPeople(couch);
+      await couch.press(Remote.arrowDown);
+      await couch.press(Remote.select);
+      house.pairs = sam;
+      await couch.settle(50);
+      expect(names('Sam'), findsWidgets);
+      expect(row, findsNothing);
+      final stored = {...kept};
+      way.complete();
+      await couch.settle(40);
+      expect(row, findsNothing);
+      expect(find.textContaining('Alex', skipOffstage: false), findsNothing);
+      expect(kept, stored);
+      expect(kept.values.where((v) => v.contains('Sunday pick')), isEmpty);
+    });
+  });
+
   testWidgets('someone with a lock shows nothing before their phone says yes', (
     tester,
   ) async {

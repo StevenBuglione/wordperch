@@ -128,7 +128,7 @@ pub(in crate::api) async fn adopt_signed_in<S: Services>(api: &Arc<Api<S>>, host
             programs.push(program.id.to_string());
         }
     }
-    take_over::<S>(&market, &programs).await;
+    Box::pin(take_over::<S>(&market, &programs)).await;
 }
 
 pub(in crate::api) async fn readers<S: Services>(api: &Arc<Api<S>>) -> Vec<String> {

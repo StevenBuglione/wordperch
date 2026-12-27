@@ -1,6 +1,7 @@
 import '../../data/api.dart' show Json;
 import '../../data/notes.dart';
 import '../../domain/book_outline.dart';
+import '../book_parts.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
@@ -24,7 +25,16 @@ class BookNames {
     final raw = facts(section)?['title'];
     return raw is String && raw.trim().isNotEmpty
         ? raw.trim()
-        : words.libraryChapter(section + 1);
+        : _untitled(section);
+  }
+
+  String _untitled(int section) {
+    final at = r.sections.indexWhere(
+      (part) => part['href'] == r.edition.chapters[section],
+    );
+    return at < 0
+        ? words.libraryChapter(section + 1)
+        : BookParts.named(words, r.sections)[at];
   }
 
   String excerpt(String excerpt, String title) {

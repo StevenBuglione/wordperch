@@ -118,7 +118,11 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
     })
 }
 
-const MODES: [&str; 4] = ["home", "pages", "focus", "listen"];
+const MODES: [&str; 5] = ["home", "pages", "focus", "listen", "film"];
+
+fn reads(mode: &str) -> bool {
+    !matches!(mode, "home" | "film")
+}
 
 pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
     Ok(db
@@ -150,7 +154,7 @@ fn label(text: &str) -> String {
 }
 
 fn valid(report: &Report) -> bool {
-    let reading = report.mode != "home";
+    let reading = reads(&report.mode);
     let long = |id: &Option<String>| id.as_deref().is_some_and(|i| utf16::utf16_len(i) > 64);
     MODES.contains(&report.mode.as_str())
         && !(reading
@@ -168,7 +172,7 @@ pub fn told(db: &Connection, device: &str, principal: &str, report: &Report, now
     if !valid(report) {
         return Err(Error::Failure("invalid_display_request"));
     }
-    let reading = report.mode != "home";
+    let reading = reads(&report.mode);
     if reading {
         let known = db
             .query_row_cached(
@@ -197,7 +201,7 @@ pub fn told(db: &Connection, device: &str, principal: &str, report: &Report, now
             report.href.as_deref().filter(|_| reading),
             report.offset.filter(|_| reading),
             report.mode,
-            report.playing.filter(|_| reading).map(i64::from),
+            report.playing.filter(|_| report.mode != "home").map(i64::from),
             now
         ],
     )?;
@@ -433,6 +437,10 @@ mod tests {
             ..Report::default()
         };
         assert!(valid(&home));
+        assert!(valid(&Report {
+            mode: "film".into(),
+            ..Report::default()
+        }));
         let reading = Report {
             mode: "pages".into(),
             book_id: Some("b".into()),

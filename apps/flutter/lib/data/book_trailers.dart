@@ -15,9 +15,12 @@ class HomeTrailers extends ChangeNotifier {
   late final FilmScreen screen = _make();
 
   static const _fresh = Duration(minutes: 5);
+  static const settled = Duration(milliseconds: 500);
   Map<String, String> _works = const {};
   Stopwatch? _asked;
+  Timer? _arriving;
   bool _asking = false, _closed = false, _chosen = true;
+  bool _home = false, _through = false;
 
   bool get any => _works.isNotEmpty;
   String? workOf(String book) => _works[book];
@@ -25,10 +28,29 @@ class HomeTrailers extends ChangeNotifier {
   void choose({required bool on}) {
     if (on == _chosen) return;
     _chosen = on;
-    if (_asked != null) unawaited(_want());
+    unawaited(_match());
   }
 
-  Future<void> _want() => screen.want(films: any && _chosen);
+  void homeShows({required bool on}) {
+    if (_closed || !api.isDisplay) return;
+    _arriving?.cancel();
+    if (!on) {
+      _home = false;
+      unawaited(_match());
+    } else if (!_home) {
+      _arriving = Timer(settled, () {
+        _home = true;
+        unawaited(_match());
+      });
+    }
+  }
+
+  Future<void> _match() async {
+    final through = _home && any && _chosen;
+    if (through == _through) return;
+    _through = through;
+    await screen.seeThrough(on: through);
+  }
 
   Future<void> look() async {
     final asked = _asked;
@@ -42,7 +64,7 @@ class HomeTrailers extends ChangeNotifier {
       final works = {for (final one in found.books) one.book: one.work};
       final changed = !mapEquals(works, _works);
       _works = works;
-      await _want();
+      await _match();
       if (!_closed && changed) notifyListeners();
     } on ApiFailure catch (_) {
     } finally {
@@ -61,6 +83,8 @@ class HomeTrailers extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _arriving?.cancel();
+    if (_through) unawaited(screen.seeThrough(on: false));
     super.dispose();
   }
 }

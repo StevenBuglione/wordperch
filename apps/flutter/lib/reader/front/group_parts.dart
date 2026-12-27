@@ -9,21 +9,43 @@ import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../phone_chrome.dart';
+import '../page_top.dart';
+import '../settings/pane.dart';
+import '../wide/beside.dart';
 import '../wide/column.dart';
 import 'parts.dart';
 
 class GroupTop extends StatelessWidget {
-  const GroupTop(this.title, {this.trailing, this.back = true, super.key});
+  const GroupTop(
+    this.title, {
+    this.trailing,
+    this.back = true,
+    this.edge,
+    super.key,
+  });
   final String title;
   final Widget? trailing;
   final bool back;
+  final double? edge;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: WideColumn.bar(context),
+  Widget build(BuildContext context) => BesideList.of(context) == null
+      ? _alone(context)
+      : switch (trailing) {
+          final tool? => Padding(
+            padding: WideColumn.bar(context),
+            child: BarRow(title: const SizedBox.shrink(), trailing: tool),
+          ),
+          null => const SizedBox.shrink(),
+        };
+
+  Widget _alone(BuildContext context) => Padding(
+    padding: switch (edge) {
+      final side? => EdgeInsets.fromLTRB(side, 6, side, 3),
+      null => WideColumn.bar(context),
+    },
     child: BarRow(
-      leading: back
+      leading: back && !SettingsPane.startsAt(context)
           ? GlassSurface(
               child: circle(
                 context.words.commonBack,
@@ -35,7 +57,7 @@ class GroupTop extends StatelessWidget {
           : null,
       title: ArrivingTitle(
         SmallTitle(title, shrinks: true),
-        under: PhoneChrome.statusOf(context) + 40,
+        under: ReachTop.roomOf(context) + 40,
       ),
       trailing: trailing,
     ),

@@ -25,6 +25,7 @@ pub type Text = Cow<'static, str>;
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub const READER_PAYS: &str = "program-account";
+pub const PAID_BY_USE: &str = "personal-credits";
 pub const OWNER_PAYS: &str = "program-shared";
 
 pub trait Hosts<D: Db>: Sized + Send + Sync + 'static {

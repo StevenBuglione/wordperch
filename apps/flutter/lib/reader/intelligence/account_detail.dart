@@ -15,6 +15,7 @@ import '../panel_row.dart';
 import '../settings/heading.dart';
 import '../settings/pane.dart';
 import 'account_question.dart';
+import 'account_words.dart';
 import 'consent.dart';
 import 'model_controls.dart';
 import 'phone_account.dart';
@@ -75,15 +76,16 @@ class _AccountDetailState extends State<AccountDetail> {
       if (remove) {
         final confirmed = await confirmChange(
           context,
-          '${a.disconnect} · ${a.label}?',
+          '${a.removal(context.words)} · ${a.label}?',
           a.key
-              ? 'Remove the key from WordPerch on all your devices? To disable it at the provider, visit ${a.domain}.'
-              : 'Disconnect this account from WordPerch on all your devices? You can check access at ${a.domain}.',
-          a.disconnect,
+              ? context.words.aiAccountRemoveKeyNote(a.domain)
+              : context.words.aiAccountDisconnectNote(a.domain),
+          a.removal(context.words),
         );
         if (!mounted || !confirmed) return;
         if (!await widget.remote.disconnect(a)) {
-          notice = 'Couldn’t confirm removal. Check access at ${a.domain}.';
+          if (!mounted) return;
+          notice = context.words.aiAccountUnsure(a.domain);
         }
       } else {
         final ok = await connectAccount(
@@ -159,7 +161,7 @@ class _AccountDetailState extends State<AccountDetail> {
               PanelRow(
                 ListTile(
                   title: Text(context.words.settingsAccount),
-                  subtitle: Text(a.status),
+                  subtitle: Text(a.status(context.words)),
                 ),
               ),
               if (busy) const LinearProgressIndicator(),
@@ -179,19 +181,19 @@ class _AccountDetailState extends State<AccountDetail> {
                     title: Text(
                       a.key && a.linked
                           ? context.words.settingsReplaceKey
-                          : a.action,
+                          : a.action(context.words),
                     ),
                     subtitle: Text(a.domain),
                     onTap: busy ? null : () => change(a),
                   ),
                 if (a.linked || a.key && a.state == 'needs_sign_in')
                   ListTile(
-                    title: Text(a.disconnect),
+                    title: Text(a.removal(context.words)),
                     subtitle: Text(context.words.clientOnAllYourDevices),
                     onTap: busy ? null : () => change(a, remove: true),
                   ),
               ],
-              if (a.canStart && !a.key)
+              if (a.canStart && (tv ? !a.linked : !a.key))
                 PanelRow(
                   ListTile(
                     title: Text(context.words.optionsAiScanTitle),

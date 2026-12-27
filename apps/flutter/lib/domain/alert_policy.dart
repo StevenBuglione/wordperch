@@ -8,11 +8,13 @@ class AlertPolicy {
     'newBooks': {'book', 'books'},
     'xray': {'xray'},
     'admin': {'admin', 'reply'},
+    'helpers': {'helper'},
   };
   static const preferences = [
     'notify.newBooks',
     'notify.xray',
     'notify.admin',
+    'notify.helpers',
     'notify.quiet',
     'notify.whileReading',
     'notify.reminder',

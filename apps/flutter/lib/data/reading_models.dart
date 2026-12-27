@@ -5,6 +5,8 @@ import 'api/models.g.dart' show IntelligenceChange, IntelligencePreferences;
 
 export '../domain/reading_models.dart';
 
+typedef TaskAccount = ({ReadingModel? model, bool private, bool connected});
+
 class ReadingModels {
   const ReadingModels(this.api, this.reader);
   final Api api;
@@ -12,6 +14,19 @@ class ReadingModels {
   Future<ModelSettings> read() async => ModelSettings.from(
     await ApiCalls(api).readerIntelligence(reader: reader),
   );
+  Future<TaskAccount> answering(String task, String book) async {
+    final state = await ApiCalls(
+      api,
+    ).readerIntelligence(book: book, reader: reader);
+    final private = state.bookPrivate ?? false;
+    final settings = ModelSettings.from(state);
+    return (
+      private: private,
+      model: private ? null : settings.answering(task),
+      connected: settings.connected,
+    );
+  }
+
   Future<ModelSettings> save(
     ModelSettings current,
     Json changes, {

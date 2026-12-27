@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/owner_place.dart';
 import '../../domain/settings_map.dart';
+import '../../kit.dart';
 import '../activity_page.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../finish_account.dart' as account;
+import '../helpers/list_page.dart';
 import '../i18n/language.dart';
 import '../inbox.dart';
 import '../intelligence/activity_standing.dart';
@@ -15,7 +18,8 @@ import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import '../primary_bar.dart';
 import '../shelves.dart';
 import '../slots.dart';
-import '../wide/settings.dart';
+import '../wide/settings_find.dart';
+import '../wide/settings_index.dart';
 import 'heading.dart';
 import 'phone_account_page.dart';
 import 'phone_ai.dart';
@@ -34,6 +38,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => Icons.inbox_outlined,
     SettingsRow.activity => Icons.insights,
     SettingsRow.aiActivity => Icons.history_rounded,
+    SettingsRow.helpers => Icons.lightbulb_outline,
     SettingsRow.theme => Icons.format_size,
     SettingsRow.intelligence => Icons.auto_awesome_outlined,
     SettingsRow.devices => Icons.devices_rounded,
@@ -48,6 +53,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => w.appTabInbox,
     SettingsRow.activity => w.clientReadingActivity,
     SettingsRow.aiActivity => w.phoneAiActivity,
+    SettingsRow.helpers => w.helpersTitle,
     SettingsRow.theme => w.phoneThemeText,
     SettingsRow.intelligence => w.phoneAiVoice,
     SettingsRow.devices => w.settingsSectionDevices,
@@ -69,6 +75,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => Inbox(session, open),
     SettingsRow.activity => ActivityPage(session, open),
     SettingsRow.aiActivity => aiActivityPage(session),
+    SettingsRow.helpers => HelpersPage(session, open),
     SettingsRow.theme => PhoneThemePage(session),
     SettingsRow.intelligence => PhoneAiPage(session),
     SettingsRow.devices => devicesPage(session),
@@ -108,6 +115,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     StyleScope.of(context)?.settings,
   );
   ServerStanding standing = const ServerStanding();
+  Set<OwnerPlace> _offered = const {};
 
   @override
   void initState() {
@@ -119,7 +127,11 @@ class _PhoneSettingsState extends State<PhoneSettings> {
 
   Future<void> _stand() async {
     final found = await session.access.standing();
-    if (mounted) setState(() => standing = found);
+    if (!mounted) return;
+    setState(() => standing = found);
+    if (widget.beside == null || !found.open) return;
+    final places = await offeredPlaces(session.api);
+    if (mounted) setState(() => _offered = places);
   }
 
   Future<void> _count() async {
@@ -165,6 +177,61 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     }
   }
 
+  static const _parts = [
+    {SettingsRow.account},
+    {
+      SettingsRow.inbox,
+      SettingsRow.activity,
+      SettingsRow.aiActivity,
+      SettingsRow.helpers,
+    },
+    {SettingsRow.theme, SettingsRow.intelligence},
+    {SettingsRow.devices, SettingsRow.notifications, SettingsRow.library},
+    {SettingsRow.server, SettingsRow.claim, SettingsRow.help},
+  ];
+
+  Widget? _news(SettingsRow row, int devices) => switch (row) {
+    SettingsRow.inbox => UnreadCount(session.account.unread),
+    SettingsRow.aiActivity => ActivityStanding(session.activity!),
+    SettingsRow.devices when devices > 0 => text(
+      '$devices',
+      PhoneText.second.size,
+      color: muted,
+    ),
+    _ => null,
+  };
+
+  List<Widget> _menu(BuildContext context, int devices) {
+    final w = context.words, name = session.reader.name;
+    final chosen = widget.beside?.chosen;
+    final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    return [
+      if (standing.finishes || session.reader.finishAccount)
+        SettingsMenuRow(
+          w.finishAccountTitle,
+          () => unawaited(finishAccount()),
+          leading: PreferenceIcon(
+            SettingsRow.server.name,
+            Icons.person_add_alt_1_outlined,
+          ),
+        ),
+      for (final (i, part) in _parts.indexed) ...[
+        if (i > 0) const SizedBox(height: 14),
+        for (final row in rows.where(part.contains))
+          SettingsMenuRow(
+            row == SettingsRow.account ? name : row.title(w),
+            () => unawaited(open(row)),
+            subtitle: row == SettingsRow.account ? row.title(w) : null,
+            leading: row == SettingsRow.account
+                ? ExcludeSemantics(child: AccountPortrait(name, 40))
+                : PreferenceIcon(row.name, row.icon),
+            trailing: _news(row, devices),
+            chosen: row == chosen,
+          ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final link = widget.initial;
@@ -175,12 +242,19 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final w = context.words;
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
-    final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    final rows = SettingsRow.visible(
+      standing,
+      asks: session.activity != null,
+      helped: session.reader.helpers && !session.offline,
+    );
     final beside = widget.beside;
     final still = beside?.chosen != null;
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
-      leading: PreferenceIcon(row.name, row.icon),
+      leading: PreferenceIcon(
+        row == SettingsRow.helpers ? 'notes' : row.name,
+        row.icon,
+      ),
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,
@@ -236,6 +310,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             SettingsRow.inbox,
             SettingsRow.activity,
             SettingsRow.aiActivity,
+            SettingsRow.helpers,
           }),
           group({SettingsRow.theme, SettingsRow.intelligence}),
           group({
@@ -247,7 +322,12 @@ class _PhoneSettingsState extends State<PhoneSettings> {
         ];
         return beside == null
             ? PhoneSettingsPage(w.settingsTitle, groups, sheet: sheet)
-            : SettingsIndex(w.settingsTitle, groups);
+            : SettingsIndex(
+                w.settingsTitle,
+                find: SettingsFinder(session, standing, _offered, w).find,
+                cards: (_) => groups,
+                menu: (_) => _menu(context, facts.data?.devices ?? 0),
+              );
       },
     );
   }

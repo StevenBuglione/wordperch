@@ -31,7 +31,9 @@ class LibraryShelf {
     this.partial = false,
     this.away,
     this.missed = const {},
+    this.first,
   });
+  final ShelfPage? first;
   final List<CatalogBook> newest;
   final int total;
   final Json? syncing;
@@ -58,6 +60,7 @@ class LibraryShelf {
     collections: collections,
     arriving: late,
     partial: partial,
+    first: first,
   );
 
   LibraryShelf keeping(LibraryShelf? before) {
@@ -92,6 +95,7 @@ class LibraryShelf {
       partial: partial,
       away: away,
       missed: late,
+      first: first,
     );
   }
 
@@ -124,6 +128,7 @@ class LibraryShelf {
         syncing: page.syncing,
         arriving: late,
         partial: page.books.isNotEmpty,
+        first: page,
       );
       if (page.books.isEmpty) return found;
       early?.call(found);
@@ -160,6 +165,7 @@ class LibraryShelf {
       authors: authorsFirst(authors ?? const []).take(rows).toList(),
       collections: (collections ?? const []).take(rows).toList(),
       missed: missed,
+      first: page,
     );
   }
 

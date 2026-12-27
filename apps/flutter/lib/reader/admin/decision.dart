@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
 import '../../ui/dialog_choice.dart';
+import '../../ui/typography.dart';
 import '../i18n/language.dart';
 
 Future<bool?> ownerDecision(
@@ -19,24 +20,24 @@ Future<bool?> ownerDecision(
     return showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: Text(title),
-        content: Text(body),
+        title: dialogWords(title),
+        content: dialogWords(body),
         actions: [
           DialogChoice(
             isDefaultAction: destructive,
             onPressed: () => Navigator.pop(c),
-            child: Text(cancel),
+            child: dialogWords(cancel),
           ),
           if (alternative != null)
             DialogChoice(
               onPressed: () => Navigator.pop(c, false),
-              child: Text(alternative),
+              child: dialogWords(alternative),
             ),
           DialogChoice(
             isDefaultAction: !destructive,
             isDestructiveAction: destructive,
             onPressed: () => Navigator.pop(c, true),
-            child: Text(confirm),
+            child: dialogWords(confirm),
           ),
         ],
       ),

@@ -1,5 +1,5 @@
 use wordperch_plugin::manifest::Manifest;
-use wordperch_plugin::{Contributions, HookFailure, Plugin, ReaderEvent, contribution_problems, storage};
+use wordperch_plugin::{Contributions, HookFailure, Plugin, ReaderEvent, chapter_name, contribution_problems, storage};
 
 #[derive(Default)]
 struct HookRecorder;
@@ -63,6 +63,9 @@ impl Plugin for HookRecorder {
         let seen = format!("seen:{}", event.id);
         if storage::get(&seen).is_none() {
             put(&seen, &event.kind)?;
+            if let Some(chapter) = chapter_name(&event) {
+                put(&format!("chapter:{}", event.id), &chapter)?;
+            }
             let count = storage::get("count").map_or(Ok(0), |c| c.parse::<i32>());
             let count = count.map_err(|e| failed(format!("count: {e}")))?;
             put("count", &(count + 1).to_string())?;
@@ -71,7 +74,7 @@ impl Plugin for HookRecorder {
     }
 }
 
-wordperch_plugin::export!(HookRecorder);
+wordperch_plugin::export!(HookRecorder, chapter_names);
 
 #[cfg(test)]
 mod tests {
@@ -131,6 +134,8 @@ mod tests {
         assert_eq!(host.deliver("recorder", busy.clone()), Ok(()));
         assert_eq!(host.deliver("recorder", busy), Ok(()));
         assert_eq!(host.deliver("recorder", event("e2", "book.finished", None)), Ok(()));
+        let named = event("e3", "highlight.created", Some("A line"));
+        assert_eq!(host.deliver_in("The Oiled Gate", "recorder", named), Ok(()));
         let storage = host.storage();
         assert_eq!(
             (
@@ -138,8 +143,10 @@ mod tests {
                 storage["seen:e2"].as_str(),
                 storage["count"].as_str()
             ),
-            ("highlight.created", "book.finished", "2")
+            ("highlight.created", "book.finished", "3")
         );
+        assert_eq!(storage["chapter:e3"], "The Oiled Gate");
+        assert!(!storage.contains_key("chapter:e1"), "nobody named a chapter");
         assert_eq!(storage["tried:e1"], "1");
     }
 }
