@@ -77,4 +77,18 @@ void main() {
     expect(player.state, FilmState.paused);
     player.dispose();
   });
+
+  testWidgets('A film the page stops while it is moved goes on, once', (
+    t,
+  ) async {
+    final (player, film, _) = await open();
+    player.carried();
+    film.now(playing: false);
+    await t.pump();
+    expect(player.state, FilmState.playing);
+    film.now(playing: false);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(player.state, FilmState.paused);
+    player.dispose();
+  });
 }

@@ -208,6 +208,26 @@ Future<void> calling(
   expect(call, isNotNull);
 }
 
+List<String> announced(WidgetTester tester) {
+  final spoken = <String>[];
+  void visit(SemanticsNode node, bool live) {
+    final data = node.getSemanticsData();
+    final here = live || data.flagsCollection.isLiveRegion;
+    if (here && data.label.isNotEmpty) spoken.add(data.label);
+    node.visitChildren((child) {
+      visit(child, here);
+      return true;
+    });
+  }
+
+  for (final view in tester.binding.renderViews) {
+    if (view.owner?.semanticsOwner?.rootSemanticsNode case final root?) {
+      visit(root, false);
+    }
+  }
+  return spoken;
+}
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -455,6 +475,64 @@ void main() {
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     });
     handle.dispose();
+  });
+
+  for (final opened in [false, true]) {
+    testWidgets(
+      'a screen reader is told the state and no piece of the thinking, '
+      '${opened ? 'open' : 'closed'}',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await calling(tester, (call) async {
+          await call.ask(question);
+          await call.think('The map is the first thing Mara trusts. ');
+          await call.pass(1500);
+          if (opened) await call.open();
+          final before = announced(tester);
+          expect(before.join(), contains('Thinking'));
+          for (final piece in ['Jory drew ', 'the harbour ', 'by hand. ']) {
+            await call.think(piece);
+            await call.pass(1500);
+            expect(announced(tester), before);
+          }
+          expect(before.join(), isNot(contains('Mara')));
+          expect(
+            find.byType(ThinkingTrail),
+            opened ? findsOneWidget : findsNothing,
+          );
+        });
+        handle.dispose();
+      },
+    );
+  }
+
+  testWidgets('nothing moves with Reduce Motion', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await calling(tester, (call) async {
+      await call.ask(question);
+      await call.think('The map is the first thing Mara trusts. ');
+      await call.pass(1500);
+      double lit() => tester
+          .widgetList<FadeTransition>(
+            find.descendant(
+              of: find.descendant(
+                of: call.lineShown,
+                matching: find.byType(Breathing),
+              ),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .fold(1, (all, one) => all * one.opacity.value);
+      final before = lit();
+      await call.pass(700);
+      expect(lit(), before);
+      await tester.tap(find.byType(ThinkingLine).hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byType(ThinkingTrail), findsOneWidget);
+    });
   });
 
   testWidgets('Spanish', (tester) async {

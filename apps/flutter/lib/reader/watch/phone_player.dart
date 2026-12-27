@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +17,8 @@ import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/clear.dart' show Measured;
+import 'film_face.dart';
+import 'film_route.dart';
 import 'film_run.dart';
 import 'film_screen.dart';
 import 'film_seat.dart';
@@ -35,13 +38,14 @@ class PhonePlayer extends StatefulWidget {
     this.run, {
     this.trailer = false,
     this.beginning = false,
+    this.runs = false,
     this.from,
     super.key,
   });
   final LibrarySession session;
   final VideoCard card;
   final FilmRun run;
-  final bool trailer, beginning;
+  final bool trailer, beginning, runs;
   final Duration? from;
 
   @override
@@ -53,7 +57,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
   final _node = FocusNode(debugLabel: 'the film');
   bool _shown = true;
   Timer? _rest;
-  bool _held = false;
+  bool _held = false, _minimized = false;
   final _footHeight = ValueNotifier<double>(0);
 
   static const _patience = Duration(seconds: 4);
@@ -63,12 +67,14 @@ class _PhonePlayerState extends State<PhonePlayer> {
   void initState() {
     super.initState();
     watching.addListener(_changed);
-    widget.run.start(
-      widget.card,
-      trailer: widget.trailer,
-      beginning: widget.beginning,
-      from: widget.from,
-    );
+    if (!widget.runs) {
+      widget.run.start(
+        widget.card,
+        trailer: widget.trailer,
+        beginning: widget.beginning,
+        from: widget.from,
+      );
+    }
     _wait();
   }
 
@@ -82,7 +88,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
   void dispose() {
     _rest?.cancel();
     watching.removeListener(_changed);
-    widget.run.close();
+    if (!_minimized) unawaited(widget.run.close());
     _node.dispose();
     _footHeight.dispose();
     super.dispose();
@@ -120,6 +126,32 @@ class _PhonePlayerState extends State<PhonePlayer> {
     if (went && mounted) _leave();
   }
 
+  void _pull(DragStartDetails _) {
+    if (!widget.run.minimizes) return;
+    FilmRoute.of(
+      context,
+    )?.pull(FilmStage.travel(context, FilmFace.shapeOf(watching.player)));
+  }
+
+  void _pulled([DragEndDetails? drag]) {
+    final route = FilmRoute.of(context);
+    if (route == null || !route.pulled) return;
+    if (route.release(drag?.primaryVelocity ?? 0)) _minimize();
+  }
+
+  void _minimize() {
+    final route = FilmRoute.of(context);
+    if (route == null || !route.isCurrent || !widget.run.minimizes) return;
+    Haptics.press();
+    _minimized = true;
+    final screen = MediaQuery.sizeOf(context);
+    widget.run.minimize(
+      upright:
+          !kIsWeb && screen.width > screen.height && screen.shortestSide < 500,
+    );
+    route.drop();
+  }
+
   void _tap() {
     if (_shown && MediaQuery.accessibleNavigationOf(context)) return;
     setState(() => _shown = !_shown);
@@ -138,7 +170,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
       case LogicalKeyboardKey.escape:
         _leave();
       case LogicalKeyboardKey.space || LogicalKeyboardKey.mediaPlayPause:
-        if (event is KeyDownEvent) _does(watching.toggle);
+        if (event is KeyDownEvent) _does(widget.run.toggle);
       case LogicalKeyboardKey.arrowLeft:
         _does(() => watching.step(-1));
       case LogicalKeyboardKey.arrowRight:
@@ -163,19 +195,27 @@ class _PhonePlayerState extends State<PhonePlayer> {
           onKeyEvent: _key,
           child: ListenableBuilder(
             listenable: watching,
-            builder: (context, _) => FilmStage(
-              shape: FilmFace.shapeOf(watching.player),
-              picture: FilmFace(watching.player),
-              still: FilmPicture.wide(
-                widget.session.films,
-                watching.card ?? widget.card,
-                width: FilmFrame.drawn,
+            builder: (context, _) => GestureDetector(
+              excludeFromSemantics: true,
+              onVerticalDragStart: _pull,
+              onVerticalDragUpdate: (drag) =>
+                  FilmRoute.of(context)?.drag(drag.delta.dy),
+              onVerticalDragEnd: _pulled,
+              onVerticalDragCancel: _pulled,
+              child: FilmStage(
+                shape: FilmFace.shapeOf(watching.player),
+                picture: FilmFace.stage(watching.player, widget.run.hands),
+                still: FilmPicture.wide(
+                  widget.session.films,
+                  watching.card ?? widget.card,
+                  width: FilmFrame.drawn,
+                ),
+                touch: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _tap,
+                ),
+                over: _over(context),
               ),
-              touch: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _tap,
-              ),
-              over: _over(context),
             ),
           ),
         ),
@@ -193,7 +233,18 @@ class _PhonePlayerState extends State<PhonePlayer> {
     final close = Positioned(
       top: top,
       left: side,
-      child: RoundKey(context.words.commonClose, Icons.close, _leave),
+      child: Row(
+        spacing: 10,
+        children: [
+          if (!widget.trailer && FilmRoute.of(context) != null)
+            RoundKey(
+              context.words.watchMinimize,
+              Icons.keyboard_arrow_down,
+              _minimize,
+            ),
+          RoundKey(context.words.commonClose, Icons.close, _leave),
+        ],
+      ),
     );
     if (state == FilmState.failed) {
       return [
@@ -314,7 +365,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
               child: PhoneTransport(
                 playing ? words.readerPlaybackPause : words.settingsPlay,
                 playing ? TransportMark.pause : TransportMark.play,
-                () => _does(watching.toggle),
+                () => _does(widget.run.toggle),
                 size: big * .46,
               ),
             ),

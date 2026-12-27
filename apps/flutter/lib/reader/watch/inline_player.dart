@@ -20,8 +20,9 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   final VideoPlayerController Function(Uri address) _make;
   VideoPlayerController? _film;
   bool _failed = false, _closed = false, _wanted = false;
-  Timer? _still;
+  Timer? _still, _carried;
   static const _stillFor = Duration(milliseconds: 400);
+  static const _carriedFor = Duration(milliseconds: 600);
   List<FilmTrack> _sounds = const [];
   String? _sound;
   List<VideoSubtitleTrack> _spoken = const [];
@@ -118,6 +119,9 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     if (!rests || now.isCompleted) {
       _still?.cancel();
       _still = null;
+    } else if (_carried != null) {
+      _settled();
+      unawaited(_film?.play());
     } else {
       _still ??= Timer(_stillFor, _stop);
     }
@@ -166,8 +170,20 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     await _film?.play();
   }
 
+  void carried() {
+    if (!_wanted) return;
+    _carried?.cancel();
+    _carried = Timer(_carriedFor, _settled);
+  }
+
+  void _settled() {
+    _carried?.cancel();
+    _carried = null;
+  }
+
   @override
   Future<void> pause() async {
+    _settled();
     _stop();
     await _film?.pause();
   }
@@ -214,6 +230,7 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   void dispose() {
     _closed = true;
+    _settled();
     _still?.cancel();
     super.dispose();
   }
