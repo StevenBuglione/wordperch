@@ -163,7 +163,9 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub after: Option<String>,
-    #[wire(description = "chat for a citation of another of the reader's chats; left out for the book.")]
+    #[wire(
+        description = "chat for a citation of another of the reader's chats, note for one of their notes; left out for the book."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub origin: Option<String>,
@@ -175,6 +177,14 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub message_id: Option<String>,
+    #[wire(description = "The page of notes a citation links to. None once it is deleted.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub page: Option<String>,
+    #[wire(description = "The line on that page.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub block: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub program: Option<String>,

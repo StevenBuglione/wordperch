@@ -134,6 +134,11 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM helper_event ORDER BY seq"),
     },
     Fact {
+        name: "lines in the notes on two books that belong together",
+        since: super::NOTE_PAIRS,
+        sql: Sql::Same("SELECT * FROM notebook_pair ORDER BY id"),
+    },
+    Fact {
         name: "the helpers a reader keeps",
         since: super::HELPERS,
         sql: Sql::Same("SELECT * FROM helper ORDER BY id"),

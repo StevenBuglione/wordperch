@@ -92,6 +92,10 @@ pub enum Part {
         thread: Option<String>,
         #[serde(default)]
         message_id: Option<String>,
+        #[serde(default)]
+        page: Option<String>,
+        #[serde(default)]
+        block: Option<String>,
     },
     #[serde(rename = "openui")]
     OpenUi {
@@ -169,6 +173,8 @@ impl Wire for Part {
                 origin,
                 thread,
                 message_id,
+                page,
+                block,
             } => Obj::typed(mode, "citation")
                 .put("label", label.as_str())
                 .opt("chapter", *chapter)
@@ -183,6 +189,8 @@ impl Wire for Part {
                 .some("origin", origin.as_deref())
                 .some("thread", thread.as_deref())
                 .some("messageId", message_id.as_deref())
+                .some("page", page.as_deref())
+                .some("block", block.as_deref())
                 .done(),
             Self::OpenUi { program, components } => Obj::typed(mode, "openui")
                 .put("program", program.as_str())

@@ -1,7 +1,7 @@
 import 'chat_shelf.dart' show untitledChat;
 import 'wire_values.dart';
 
-enum SourceKind { book, web, chat }
+enum SourceKind { book, web, chat, note }
 
 class AnswerSource {
   const AnswerSource({
@@ -18,12 +18,15 @@ class AnswerSource {
     this.end,
     this.url,
     this.thread,
+    this.page,
+    this.block,
   });
 
   factory AnswerSource.read(Json part) => AnswerSource(
     kind: switch (part['origin']) {
       'web' => SourceKind.web,
       'chat' => SourceKind.chat,
+      'note' => SourceKind.note,
       _ => SourceKind.book,
     },
     label: part['label'] as String? ?? '',
@@ -38,12 +41,14 @@ class AnswerSource {
     end: part['end'] as int?,
     url: part['url'] as String?,
     thread: part['thread'] as String?,
+    page: part['page'] as String?,
+    block: part['block'] as String?,
   );
 
   final SourceKind kind;
   final String label;
   final int? n, chapter, start, end;
-  final String? title, quote, before, after, href, url, thread;
+  final String? title, quote, before, after, href, url, thread, page, block;
 
   bool get placed => href != null && start != null && onPage != null;
 
@@ -72,6 +77,16 @@ class AnswerSource {
     'A chat you deleted',
     untitledChat,
   };
+
+  static const _unnamedNote = {'Your notes', 'A note you deleted'};
+
+  String? get noteTitle {
+    final name = label.trim();
+    final known = kind == SourceKind.note && page != null;
+    return known && name.isNotEmpty && !_unnamedNote.contains(name)
+        ? name
+        : null;
+  }
 
   String? get chatTitle {
     final name = label.trim();

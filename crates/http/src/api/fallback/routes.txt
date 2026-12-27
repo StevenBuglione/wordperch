@@ -710,6 +710,9 @@ health
             {change}
               undo
                 (method:POST) *
+          pairs
+            {pair}
+              (method:DELETE) *
           books
             {book}
               (method:GET) *

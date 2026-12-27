@@ -97,14 +97,16 @@ async fn seen<S: Services>(
 }
 
 async fn page<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) -> Result<NotePage, Stop> {
-    let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::page(db, &grant.id, &page);
+    let read = move |db: &Connection, grant: &Grant, _: i64| super::whole::<S>(db, &grant.id, &page);
     personal(api, parts, true, false, read).await
 }
 
 async fn open_page<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &Reader, id: &str) -> Result<NotePage, Stop> {
-    let page = page(api, parts, id.to_owned()).await?;
-    let book = page.page.book.as_deref();
-    if may(&seen(api, reader, std::iter::once(book)).await?, book) {
+    let mut page = page(api, parts, id.to_owned()).await?;
+    let others = page.pairs.iter().map(|pair| Some(pair.there.book.as_str()));
+    let seen = seen(api, reader, std::iter::once(page.page.book.as_deref()).chain(others)).await?;
+    if may(&seen, page.page.book.as_deref()) {
+        page.pairs.retain(|pair| may(&seen, Some(&pair.there.book)));
         Ok(page)
     } else {
         Err(Stop::Fail(Error::Failure(GONE)))

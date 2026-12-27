@@ -115,6 +115,7 @@ pub struct Asked<'a> {
     pub earlier: &'a str,
     pub about: Option<&'a str>,
     pub known: Option<&'a str>,
+    pub notes: Option<&'a str>,
     pub tools: &'a [String],
     pub language: &'a str,
 }
@@ -197,6 +198,7 @@ impl Turn {
             .content(development, "wordperch.earlier", asked.earlier)
             .content(development, "wordperch.about", asked.about.unwrap_or_default())
             .content(development, "wordperch.known", asked.known.unwrap_or_default())
+            .content(development, "wordperch.notes", asked.notes.unwrap_or_default())
             .content(development, "wordperch.tools", &asked.tools.join(", "))
             .content(development, "wordperch.language", asked.language);
         self.heard().prompt = Some(record);
@@ -368,6 +370,7 @@ mod tests {
         earlier: "",
         about: None,
         known: None,
+        notes: None,
         tools: &[],
         language: "en",
     };

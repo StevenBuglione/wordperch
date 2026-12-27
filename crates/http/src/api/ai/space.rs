@@ -25,6 +25,8 @@ use super::super::catalog;
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::{Ports, Services};
 
+pub(in crate::api) mod noted;
+
 const CHATS: usize = 50;
 const NEWEST: usize = 3;
 const LINE: usize = 300;
@@ -66,6 +68,7 @@ pub(super) fn name_sources<S: Services>(
     book: Option<&str>,
     messages: &mut [Message],
 ) -> wordperch_store::Result<()> {
+    noted::name_notes::<S>(store, reader, messages)?;
     let Some(book) = book else {
         return Ok(());
     };

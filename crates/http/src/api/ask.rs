@@ -38,6 +38,7 @@ use super::access::Token;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::ai::connected::choice_for;
 use super::ai::space::brief;
+use super::ai::space::noted::{Noted, notes};
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::running::{self, Calls};
@@ -313,10 +314,14 @@ async fn conversation<S: Services>(
     let mut pending = asking::for_model(&calls.scope, question, previous);
     pending.brief.about = Some(history::about(title, &calls.scope));
     let (book, shared) = (calls.book.clone(), Arc::clone(ledger));
-    pending.brief.known = read_current(&calls.api, &calls.reader, move |db, user| {
-        brief::<S>(db, user, &book, &shared)
+    let words = question.to_owned();
+    let (known, noted) = read_current(&calls.api, &calls.reader, move |db, user| {
+        let known = brief::<S>(db, user, &book, &shared)?;
+        let noted = notes::<S>(db, user, Some(&book), &words, Noted::Written(&shared))?;
+        Ok((known, noted))
     })
     .await?;
+    (pending.brief.known, pending.brief.notes) = (known, noted);
     let answer = tasks
         .within(None, Some(&chat.link), start, |handle| async move {
             let runner = calls.runner(calls.gated(tasks, Some(&handle), None));
@@ -329,6 +334,7 @@ async fn conversation<S: Services>(
                     history: history::history(&chat.earlier),
                     about: pending.brief.about.clone(),
                     known: pending.brief.known.clone(),
+                    notes: pending.brief.notes.clone(),
                     passages: pending.brief.excerpts.clone(),
                     aloud: None,
                     drawing: Some(Drawing(drawing)),

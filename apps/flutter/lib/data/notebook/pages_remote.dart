@@ -27,6 +27,7 @@ abstract interface class PagesRemote {
   Future<Edited> create(PageCard card, String operation);
   Future<Edited> edit(String page, Json body);
   Future<String> delete(String page);
+  Future<void> removePair(String pair);
   Future<List<PastChange>> history(String page);
   Future<Undoing> undo(String change, {String? page});
   Future<Json> onePage(String book, String operation);

@@ -5875,6 +5875,22 @@
     "en": "Linked from",
     "es": "Enlazada desde"
   },
+  "pagesPairs": {
+    "en": "In another book",
+    "es": "En otro libro"
+  },
+  "pagesPairThere": {
+    "en": "Open the note",
+    "es": "Abrir la nota"
+  },
+  "pagesPairRemove": {
+    "en": "Remove",
+    "es": "Quitar"
+  },
+  "pagesPairRemoved": {
+    "en": "Removed. It won’t be suggested again.",
+    "es": "Quitado. No se volverá a sugerir."
+  },
   "pagesGone": {
     "en": "This page was deleted.",
     "es": "Esta página se eliminó."
@@ -6603,6 +6619,10 @@
     "en": "Another chat",
     "es": "Otro chat"
   },
+  "answerMarkNote": {
+    "en": "Your notes",
+    "es": "Tus notas"
+  },
   "answerShowPassage": {
     "en": "Show the passage",
     "es": "Mostrar el pasaje"
@@ -6662,6 +6682,26 @@
   "answerOpenChat": {
     "en": "Open chat",
     "es": "Abrir el chat"
+  },
+  "answerOpenNote": {
+    "en": "Open your note",
+    "es": "Abrir tu nota"
+  },
+  "answerFromNote": {
+    "en": "From your note “%1$s”",
+    "es": "De tu nota «%1$s»"
+  },
+  "answerFromNoteLine": {
+    "en": "From your notes",
+    "es": "De tus notas"
+  },
+  "answerFromNotes": {
+    "en": "From %1$s of your notes",
+    "es": "De %1$s de tus notas"
+  },
+  "answerNoteDeleted": {
+    "en": "From a note you deleted",
+    "es": "De una nota que eliminaste"
   },
   "answerSending": {
     "en": "Sending your question",

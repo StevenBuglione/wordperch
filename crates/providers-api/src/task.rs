@@ -10,6 +10,7 @@ use super::{Failure, Problem};
 use crate::gate::Usage;
 
 pub const KNOWN: &str = "What the reader's chats about this book already settled";
+pub const NOTES: &str = "What the reader's own notes say about it";
 const AFTER_THE_TURN: u64 = 15;
 
 pub type TextFn = Arc<dyn Fn(&str) + Send + Sync>;
@@ -80,6 +81,7 @@ pub struct TaskRequest {
     pub left_out: usize,
     pub about: Option<String>,
     pub known: Option<String>,
+    pub notes: Option<String>,
     pub book: Option<String>,
     pub thread: Option<String>,
     pub turn: String,
@@ -120,6 +122,7 @@ impl TaskRequest {
             left_out: 0,
             about: None,
             known: None,
+            notes: None,
             book: None,
             thread: None,
             turn: String::new(),

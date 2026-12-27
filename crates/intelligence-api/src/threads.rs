@@ -22,6 +22,7 @@ pub struct Answer {
     pub scope: Option<Scope>,
     pub line: Option<String>,
     pub depends: Option<crate::spaces::Mark>,
+    pub drew_on: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

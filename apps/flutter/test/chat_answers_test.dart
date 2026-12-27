@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/answers/prose.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
+import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -234,6 +235,37 @@ void main() {
         ),
         findsWidgets,
       );
+    }, coming: true);
+  });
+
+  testWidgets('an answer from a note says so and opens it at that line', (
+    tester,
+  ) async {
+    await answered(tester, 'noted', (tour, desk) async {
+      final said = find.text('From your note “Tides as a clock”');
+      expect(said, findsOneWidget);
+      expect(find.textContaining('passage'), findsNothing);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.text('So being late here means being underwater.'),
+        findsOneWidget,
+      );
+      expect(find.text('Open your note'), findsOneWidget);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle(20);
+      await tester.tap(said);
+      await tour.settle(20);
+      final page = tester.widget<NotePageView>(find.byType(NotePageView));
+      expect((page.writer.id, page.line), ('hours', 'hours-2'));
+      final line = find.textContaining(
+        'being late here means',
+        findRichText: true,
+      );
+      expect(tester.getRect(line.last).bottom, lessThan(874));
+      await tour.tap('Back');
+      await tour.settle(20);
+      expect(said, findsOneWidget);
     }, coming: true);
   });
 

@@ -154,8 +154,22 @@ pub struct Cite {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteLine {
+    pub page: String,
+    pub block: String,
+    pub title: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Cited {
+    Chat(Cite),
+    Note(NoteLine),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Used {
-    pub cite: Cite,
+    pub cited: Cited,
     pub n: Option<i32>,
 }
 
@@ -166,6 +180,8 @@ pub struct Ledger {
     pub question: String,
     pub cites: Vec<Cite>,
     pub items: Vec<String>,
+    pub notes: Vec<NoteLine>,
+    pub drew_on: Vec<String>,
     pub kept: usize,
     pub used: Vec<Used>,
     pub pictures: Vec<Value>,
@@ -185,6 +201,17 @@ impl Ledger {
 
     pub fn cited(&self, key: &str) -> Option<&Cite> {
         numbered(key, 'c').and_then(|n| self.cites.get(n))
+    }
+
+    pub fn note(&mut self, line: NoteLine) -> String {
+        self.notes.push(line);
+        format!("n{}", self.notes.len())
+    }
+
+    pub fn source(&self, key: &str) -> Option<Cited> {
+        let note = numbered(key, 'n').and_then(|n| self.notes.get(n)).cloned();
+        note.map(Cited::Note)
+            .or_else(|| self.cited(key).cloned().map(Cited::Chat))
     }
 
     pub fn asks(&mut self, thread: &str, question: &str) {

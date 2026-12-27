@@ -50,6 +50,13 @@ pub(super) const KINDS: &[Kind] = &[
         ..kind("Notebook layouts being tried", "notebook_trial", &["principal_id"])
     },
     Kind {
+        newer: &["removed_at"],
+        removable: true,
+        needs_its_book: false,
+        requires: &[("page_id", "notebook_page"), ("other_page_id", "notebook_page")],
+        ..kind("notes on two books that belong together", "notebook_pair", &["id"])
+    },
+    Kind {
         newer: &["answered_at", "shown_at"],
         removable: true,
         needs_its_book: false,

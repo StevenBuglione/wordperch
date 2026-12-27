@@ -50,7 +50,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 217] = [
+const AS_IN_THE_BACKUP: [&str; 218] = [
     "added_leftover",
     "agent_activity",
     "ai_book_hidden",
@@ -169,6 +169,7 @@ const AS_IN_THE_BACKUP: [&str; 217] = [
     "notebook_page_search_data",
     "notebook_page_search_docsize",
     "notebook_page_search_idx",
+    "notebook_pair",
     "notebook_question",
     "notebook_question_settled",
     "notebook_rule",

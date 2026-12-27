@@ -112,6 +112,7 @@ class ClearAnswer extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     gap(14),
+                    NotesUsed(sources, place: place),
                     AnswerFoot(
                       desk,
                       id: '${message['id']}',
@@ -127,7 +128,9 @@ class ClearAnswer extends StatelessWidget {
               )
             else if (sources.isNotEmpty && pieces.isNotEmpty) ...[
               gap(6),
-              SourcesLine(sources, place: place),
+              NotesUsed(sources, place: place),
+              if (sources.any((s) => s.kind != SourceKind.note))
+                SourcesLine(sources, place: place),
             ],
           ],
         ),
