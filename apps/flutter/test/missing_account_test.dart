@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/intelligence/connect_here.dart';
 import 'package:wordperch_playground/reader/intelligence/model_controls.dart';
 import 'package:wordperch_playground/reader/notebook/whole_making.dart';
+import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/phone_tour.dart';
 import 'support/reader_key.dart' show said;
@@ -242,6 +244,124 @@ void main() {
       );
     });
   }
+
+  for (final screen in [_phone, const Size(1440, 900)]) {
+    testWidgets(
+      'the keys alone choose another account and lead back to the draft, ${screen.width} wide',
+      (tester) async {
+        final kept = _Preferences({'defaultModel': 'account:claude'});
+        await PhoneTour.run(
+          tester,
+          screen: screen,
+          replies: {
+            ...kept.replies,
+            'GET me/ai/models': {
+              'accounts': [
+                chatAccount('claude', 'Claude', 'Sign in again'),
+                chatAccount('codex', 'ChatGPT'),
+              ],
+              'defaults': {
+                'ask': {'account': 'account:claude'},
+              },
+              'favorites': <Object>[],
+              'recent': <Object>[],
+            },
+          },
+          (tour) async {
+            await tour.tap('Chats');
+            final desk = tester
+                .state<ChatStageState>(find.byType(ChatStage))
+                .rooms
+                .desk;
+            desk
+              ..fresh()
+              ..write('Who keeps the lamp?');
+            await tour.settle(10);
+            Future<void> key(LogicalKeyboardKey key) async {
+              await tester.sendKeyEvent(key);
+              await tour.settle(20);
+            }
+
+            Future<void> meetsTheNotice() async {
+              desk.focus.requestFocus();
+              unawaited(desk.send());
+              await tour.settle(20);
+              expect(tour.labels.join('\n'), contains(_gone));
+            }
+
+            Future<void> opensThePicker() async {
+              await key(LogicalKeyboardKey.tab);
+              final reached = FocusManager.instance.primaryFocus!.context!
+                  .findAncestorWidgetOfExactType<Press>();
+              expect(reached?.name, 'Choose another');
+              await key(LogicalKeyboardKey.enter);
+              expect(tour.labels, contains('ChatGPT model'));
+            }
+
+            void isBackAtTheDraft(String model) {
+              expect(tour.labels.join('\n'), isNot(contains(_gone)));
+              expect(desk.draft.text, 'Who keeps the lamp?');
+              expect(desk.focus.hasPrimaryFocus, isTrue);
+              expect(desk.chat.selected?.label, model);
+            }
+
+            await meetsTheNotice();
+            await key(LogicalKeyboardKey.escape);
+            isBackAtTheDraft('Claude model');
+
+            await meetsTheNotice();
+            await opensThePicker();
+            await key(LogicalKeyboardKey.escape);
+            isBackAtTheDraft('Claude model');
+
+            await meetsTheNotice();
+            await opensThePicker();
+            await key(LogicalKeyboardKey.tab);
+            await key(LogicalKeyboardKey.enter);
+            isBackAtTheDraft('ChatGPT model');
+          },
+        );
+      },
+    );
+  }
+
+  testWidgets('a finger that closes the notice brings no keyboard up', (
+    tester,
+  ) async {
+    final kept = _Preferences({'defaultModel': 'account:claude'});
+    await PhoneTour.run(
+      tester,
+      screen: _phone,
+      replies: {
+        ...kept.replies,
+        'GET me/ai/models': {
+          'accounts': [chatAccount('codex', 'ChatGPT')],
+          'defaults': {
+            'ask': {'account': 'account:claude'},
+          },
+          'favorites': <Object>[],
+          'recent': <Object>[],
+        },
+      },
+      (tour) async {
+        await tour.tap('Chats');
+        final desk = tester
+            .state<ChatStageState>(find.byType(ChatStage))
+            .rooms
+            .desk;
+        desk
+          ..fresh()
+          ..write('Who keeps the lamp?');
+        await tour.settle(10);
+        unawaited(desk.send());
+        await tour.settle(20);
+        await tester.tapAt(const Offset(200, 20));
+        await tour.settle(20);
+        expect(tour.labels.join('\n'), isNot(contains(_gone)));
+        expect(desk.focus.hasFocus, isFalse);
+      },
+    );
+  });
 
   for (final screen in [_phone, const Size(1440, 900)]) {
     testWidgets(
