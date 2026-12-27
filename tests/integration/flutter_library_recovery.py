@@ -9,6 +9,7 @@ import sealed_tests  # noqa: F401
 # isort: split
 import json
 import os
+import re
 from time import time
 from uuid import uuid4
 
@@ -36,6 +37,7 @@ def submit(page, path, key, status):
 
 
 KEPT = "wordperch."
+NEITHER_START_NOR_NOTE = re.compile("/api/v2/(?!me$|me/preferences|me/diagnostics|books/[^/]+/notes)")
 QUEUES = "queues => queues.map(queue => localStorage.getItem(queue))"
 
 
@@ -109,12 +111,19 @@ def check(browser, wp, invitation, owner, server):
     # The open app, or a question the server still has under way, would find out about the key before the note is sent.
     page.goto("about:blank")
     page.wait_for_timeout(1500)
+    # The note has to be the first to meet the refused key. After any other question the server answers "no library",
+    # and a note was never lost over that.
+    held = []
+    page.route(NEITHER_START_NOR_NOTE, lambda route: route.continue_() if held is None else held.append(route))
     server.keys.remove("synthetic-reader")
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as refused:
         page.goto(wp.origin + "/reader/")
         accessible(page)
     assert refused.value.status == 503, refused.value.status
-    assert refused.value.json()["because"] in ("upstream_key_rejected", "no_library"), refused.value.json()
+    assert refused.value.json()["because"] == "upstream_key_rejected", refused.value.json()
+    waiting, held = held, None
+    for route in waiting:
+        route.continue_()
     expect(page.get_by_text(WORDS.waitsForLibrary).first).to_be_attached()
     if pictures := os.environ.get("PICTURES"):
         page.screenshot(path=f"{pictures}/waits-{browser.browser_type.name}.png")
