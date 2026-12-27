@@ -58,13 +58,24 @@ def upload(browser, wp, owner, width, height, errors):
         def send(name, data):
             with page.expect_file_chooser() as picker:
                 button(page, WORDS.clientInstallPlugin).click()
+            answers = []
+
+            def keep(route):
+                # Chromium can let go of a refused answer's body before it is read, so it is kept on its way.
+                if route.request.method != "POST":
+                    return route.fallback()
+                reply = route.fetch()
+                answers.append((route.request.headers["content-type"], reply.status, reply.body()))
+                route.fulfill(response=reply)
+
+            page.route("**/api/v2/admin/plugins", keep)
             with page.expect_response(lambda r: r.url.endswith("/api/v2/admin/plugins")
-                                      and r.request.method == "POST") as sent:
+                                      and r.request.method == "POST"):
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=data))
-            reply = sent.value
-            assert reply.request.headers["content-type"] == "application/wasm", reply.request.headers
-            body = reply.body()
-            return reply.status, json.loads(body) if body else {}
+            page.unroute("**/api/v2/admin/plugins", keep)
+            kind, status, body = answers.pop()
+            assert kind == "application/wasm", kind
+            return status, json.loads(body) if body else {}
 
         def toast(text):
             expect(page.get_by_text(text, exact=False).first).to_be_attached()
