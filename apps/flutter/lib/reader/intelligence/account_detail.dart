@@ -21,6 +21,7 @@ import 'left_access.dart';
 import 'model_controls.dart';
 import 'phone_account.dart';
 import 'sign_in.dart';
+import 'sign_in_history.dart';
 
 Future<bool> openAiAccount(
   BuildContext context,
@@ -230,6 +231,7 @@ class _AccountDetailState extends State<AccountDetail> {
                     subtitle: Text(a.privacy!),
                   ),
                 ),
+              if (!tv) SignInHistory(a),
             ],
           ),
         ),

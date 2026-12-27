@@ -64,7 +64,7 @@ void main() {
 
   for (final (row, page) in [
     ('Book details', BookDetailsPage),
-    ('Lend', LoanPage),
+    ('Lend', LoanSheet),
     ('Report a book issue', FeedbackPage),
     ('Add to collection', Membership),
   ]) {

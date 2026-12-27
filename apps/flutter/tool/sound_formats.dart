@@ -95,7 +95,11 @@ Future<bool> _plays(String name, String type) async {
 }
 
 Future<void> _start() async {
-  await learnFormats();
+  FormatCheck.whenNeeded();
+  for (final name in _types.keys) {
+    playsHere(name);
+  }
+  await _rest(2.5);
   var well = true;
   for (final MapEntry(:key, :value) in _types.entries) {
     try {

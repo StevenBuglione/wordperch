@@ -18,6 +18,7 @@ import '../ui/glass_menu.dart';
 import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
+import '../ui/space_above.dart';
 import '../ui/top_row.dart';
 import 'admin/correct_chapters.dart';
 import 'admin/recorded_match.dart';
@@ -657,18 +658,19 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           seriesBook: v.book.id,
           fromEdge: true,
         ),
-      Builder(
-        builder: (context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FrontHeading(context.words.libraryDetails),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-              child: section(context, v, 2, told: true),
-            ),
-          ],
+      if (!v.unavailable)
+        Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FrontHeading(context.words.libraryDetails),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+                child: section(context, v, 2, told: true),
+              ),
+            ],
+          ),
         ),
-      ),
     ];
   }
 
@@ -720,36 +722,43 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             key: ValueKey(('heard', v.book.id)),
           )
         : null;
+    final parts = [
+      if (!told) ...[?kept, ?keeps],
+      BookInformation(
+        v,
+        told: told,
+        writer: (name) => author(name, source),
+        series: id == null || session.offline
+            ? null
+            : () => showGroup(
+                source,
+                session,
+                widget.open,
+                GroupType.series,
+                providerId(id),
+              ),
+      ),
+      if (told) ...[?kept, ?keeps],
+      if (!told) ...matched(v, source),
+      if (!v.book.recorded &&
+          !session.api.isDisplay &&
+          !session.offline &&
+          v.book.loan == null &&
+          !v.unavailable &&
+          session.reader.permissions['download'] != false)
+        OriginalFile(session.api, v.book),
+      if (v.enrichments.isNotEmpty) BookGuide(v),
+      if (told) ...matched(v, source),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 28,
       children: [
-        if (!told) ...[?kept, ?keeps],
-        BookInformation(
-          v,
-          told: told,
-          writer: (name) => author(name, source),
-          series: id == null || session.offline
-              ? null
-              : () => showGroup(
-                  source,
-                  session,
-                  widget.open,
-                  GroupType.series,
-                  providerId(id),
-                ),
-        ),
-        if (told) ...[?kept, ?keeps],
-        if (!told) ...matched(v, source),
-        if (!v.book.recorded &&
-            !session.api.isDisplay &&
-            !session.offline &&
-            v.book.loan == null &&
-            !v.unavailable &&
-            session.reader.permissions['download'] != false)
-          OriginalFile(session.api, v.book),
-        if (v.enrichments.isNotEmpty) BookGuide(v),
-        if (told) ...matched(v, source),
+        for (final (i, part) in parts.indexed)
+          SpaceAbove(
+            i == 0 ? 0 : 28,
+            part,
+            key: part.key ?? ValueKey(part.runtimeType),
+          ),
       ],
     );
   }

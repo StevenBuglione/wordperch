@@ -1,3 +1,4 @@
+mod history;
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -363,7 +364,7 @@ mod tests {
 
     use super::*;
 
-    fn database() -> Connection {
+    pub(super) fn database() -> Connection {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(
             "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",

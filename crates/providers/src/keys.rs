@@ -1,6 +1,6 @@
 use rusqlite::{Connection, Transaction};
 use std::sync::Arc;
-use wordperch_accounts_api::vault::{Slot, Status, Swap, Vault};
+use wordperch_accounts_api::vault::{Noted, Slot, Status, Swap, Vault};
 use wordperch_crypto::tink::Aead;
 
 use wordperch_store::{Result as Stored, Sqlite};
@@ -19,6 +19,7 @@ pub struct Keys {
     pub replace_if: fn(&Transaction<'_>, &Aead, &str, Slot, &str, &str, i64) -> Stored<bool>,
     pub needs_relink: fn(&Transaction<'_>, &str, Slot, i64) -> Stored<()>,
     pub remove: fn(&Transaction<'_>, &str, &str, i64) -> Stored<()>,
+    pub noted: fn(&Transaction<'_>, &str, &str, Noted, i64) -> Stored<()>,
 }
 
 impl std::fmt::Debug for Keys {
@@ -40,6 +41,7 @@ impl Keys {
             },
             needs_relink: |tx, principal, slot, now| V::needs_relink(tx, principal, slot, now),
             remove: |tx, principal, handle, now| V::remove(tx, principal, handle, now),
+            noted: |tx, principal, provider, what, now| V::noted(tx, principal, provider, what, now),
         }
     }
 }

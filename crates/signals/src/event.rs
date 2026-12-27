@@ -180,6 +180,25 @@ impl From<Library> for Record {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub(crate) struct Database {
+    pub(crate) statements: u32,
+    pub(crate) writes: u32,
+    pub(crate) took: Duration,
+}
+
+impl From<Database> for Record {
+    fn from(event: Database) -> Self {
+        let mut record = Record::everyday("database")
+            .with("db.system.name", Label::new("sqlite"))
+            .with("wordperch.database.statements", event.statements)
+            .with("wordperch.database.writes", event.writes)
+            .span(event.took);
+        record.stored = false;
+        record
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct Logged {
     pub severity: Severity,
     pub file: &'static str,
