@@ -34,20 +34,15 @@ VIDEO = """() => {
 
 WATCH = """() => {
     const seen = root => [...root.querySelectorAll('*')].flatMap(e => e.shadowRoot ? [e, ...seen(e.shadowRoot)] : [e])
-    const film = seen(document).find(e => e.tagName === 'VIDEO'), log = window.heldUp = {events: [], still: 0}
+    const film = seen(document).find(e => e.tagName === 'VIDEO'), log = window.heldUp = {events: []}
     for (const name of ['pause', 'waiting', 'stalled', 'emptied', 'seeking'])
         film.addEventListener(name, () => log.events.push(name))
-    let at = film.currentTime, since = performance.now()
-    const look = now => {
-        if (film.currentTime !== at) { at = film.currentTime; since = now }
-        log.still = Math.max(log.still, now - since)
-        requestAnimationFrame(look)
-    }
-    requestAnimationFrame(look)
+    const at = film.currentTime, since = performance.now()
+    log.behind = () => performance.now() - since - (film.currentTime - at) * 1000
     log.same = () => seen(document).filter(e => e.tagName === 'VIDEO').every(e => e === film) && film.isConnected
     log.box = () => film.getBoundingClientRect().toJSON()
 }"""
-HELD_UP = "() => ({events: heldUp.events, still: heldUp.still, same: heldUp.same(), box: heldUp.box()})"
+HELD_UP = "() => ({events: heldUp.events, behind: heldUp.behind(), same: heldUp.same(), box: heldUp.box()})"
 
 
 def until(what, look, seconds=20):
@@ -223,7 +218,7 @@ class Screen:
             expect(bar).to_be_visible()
         self.shot("minimized-elsewhere")
         held = page.evaluate(HELD_UP)
-        assert not {"pause", "emptied", "seeking"} & set(held["events"]) and held["still"] < 400, held
+        assert not {"pause", "emptied", "seeking"} & set(held["events"]) and abs(held["behind"]) < 150, held
         click(page, "Pause")
         until("paused in the bar", lambda: self.film()["paused"])
         click(page, "Play")
@@ -237,7 +232,7 @@ class Screen:
         assert after["same"] and after["events"].count("pause") == 1, after
         assert not {"emptied", "seeking"} & set(after["events"]), after
         assert abs(after["box"]["width"] - full["width"]) < 2, (full, after)
-        return f"the picture never stood still longer than {held['still']:.0f} ms"
+        return f"the film's clock was {held['behind']:.0f} ms behind after shrinking and four tabs"
 
     def turn(self):
         """Lays a phone on its side. The film goes on and fills the new height."""
