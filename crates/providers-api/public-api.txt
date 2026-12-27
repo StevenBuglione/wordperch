@@ -8,11 +8,14 @@
 accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
+accounts::impl < A >Setup < '_ , A > : std :: fmt :: Debug
+accounts::impl < A >Setup < '_ , A >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : Clone
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : std :: fmt :: Debug
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn clone (& self) -> Self
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 accounts::pub struct Entry < D : Db , P : Hosts < D > > { pub id : Text , pub label : Text , pub domain : Text , pub connections : Arc < P :: ReaderProviders > , pub method : & 'static str , pub slot : Option < wordperch_accounts_api :: vault :: Slot > , pub not_for : NotForFn , pub harness : Option < Text > , pub cost : Option < Text > , pub data_handling : Option < Text > , }
+accounts::pub struct Setup < 'a , A > { pub openrouter_api : String , pub turns : Arc < dyn crate :: turns :: Turns > , pub earlier : Option < & 'a A > , }
 accounts::pub type NotForFn = Arc < dyn Fn (& str) -> Option < & 'static str > + Send + Sync > ;
 accounts::trait Accounts< D : Db , P : Hosts < D > >
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn allow_owner_voice (& self , id : & str , reader : & str , agreed : & str) -> Result < () , D :: Failure >

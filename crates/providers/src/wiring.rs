@@ -3,13 +3,14 @@ use std::sync::Arc;
 use wordperch_accounts_api::vault::Vault;
 use wordperch_agents::host::AgentHost;
 use wordperch_harness_api::Harnesses;
-use wordperch_providers_api::turns::Turns;
+use wordperch_providers_api::accounts::Setup;
 use wordperch_store::{Sqlite, Store};
 
 use crate::accounts::{Accounts, Wiring};
 use crate::hosting::Hosting;
 use crate::keys::Keys;
 use crate::opencode;
+use crate::readers::Begun;
 use crate::router::{self, AeadFn};
 use crate::settings::Settings;
 use wordperch_intelligence_api::Hosts;
@@ -25,14 +26,13 @@ pub fn accounts<V, I>(
     aead: AeadFn,
     host: Option<&Arc<AgentHost>>,
     harnesses: Arc<dyn Harnesses>,
-    openrouter_api: String,
-    turns: Arc<dyn Turns>,
+    setup: Setup<'_, Accounts>,
 ) -> Accounts
 where
     V: Vault<Sqlite>,
     I: Hosts<Sqlite> + SettingsCalls<Sqlite, I> + PreferencesCalls<Sqlite, I>,
 {
-    let hosting = host.map_or_else(Hosting::unavailable, |host| Hosting::of(host, harnesses, turns));
+    let hosting = host.map_or_else(Hosting::unavailable, |host| Hosting::of(host, harnesses, setup.turns));
     let env = |name: &str| std::env::var(name).ok();
     let trust = env("WORDPERCH_OPENCODE_TRUST_STORE").unwrap_or_else(|| TRUST_STORE.to_owned());
     let wiring = Wiring {
@@ -40,9 +40,10 @@ where
         aead,
         relay: opencode::bundled_relay(hosting.runtime.clone(), trust.into()),
         hosting,
-        openrouter_api,
+        openrouter_api: setup.openrouter_api,
         keys: Keys::of::<V>(),
         settings: Settings::of::<I>(),
+        begun: setup.earlier.map_or_else(Begun::default, Accounts::begun),
     };
     Accounts::new(&env, wiring)
 }

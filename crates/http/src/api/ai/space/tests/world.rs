@@ -117,8 +117,11 @@ impl World {
                 Arc::new(|| None),
                 None,
                 supplied,
-                String::new(),
-                desk,
+                wordperch_providers_api::accounts::Setup {
+                    openrouter_api: String::new(),
+                    turns: desk,
+                    earlier: None,
+                },
             )
             .adding(entry("small", true, &script, Weak::clone(weak)))
             .adding(entry("large", true, &script, Weak::clone(weak)))
