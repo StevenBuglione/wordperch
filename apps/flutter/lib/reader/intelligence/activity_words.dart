@@ -42,22 +42,13 @@ extension ActivityListWords on ActivityList {
   }
 }
 
-const _plainTitles = {
-  'Question',
-  'Explain',
-  'Recap',
-  'Quiz',
-  'Compare with a second model',
-  'Word',
-  'Describe',
-  'Talk',
-  'Chapter summaries',
-  'Home edition',
-  'Study question',
-  'Tidy notes',
-  'Preview',
-  'AI task',
-};
+final _plainTitle = RegExp(
+  r'^(?:'
+  r'Question|Explain|Recap|Quiz|Compare with a second model|Word|'
+  r'Describe|Talk|Chapter summaries|Home edition|Study question|'
+  r'Tidy notes|Preview|AI task'
+  r')$',
+);
 
 final _wordTitle = RegExp(r'^(Translate|Define) “(.+)”$');
 
@@ -66,7 +57,7 @@ extension JobWords on ActivityJob {
     final own = ownTitle;
     if (own == null) return feature(w);
     if (w.asWritten) return own;
-    if (_plainTitles.contains(own)) return feature(w);
+    if (_plainTitle.hasMatch(own)) return feature(w);
     final word = _wordTitle.firstMatch(own);
     return switch (word?[1]) {
       'Translate' => w.aiJobTranslate(word![2]),
