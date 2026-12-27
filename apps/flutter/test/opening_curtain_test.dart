@@ -172,6 +172,38 @@ void main() {
     expect(page.steps, hasLength(4));
   });
 
+  testWidgets('work asked for later starts again from its beginning', (
+    tester,
+  ) async {
+    final page = _Page();
+    await tester.pumpWidget(_warming(page, const [WarmStep('one', _done)]));
+    final quiet = QuietWarmUp.of(tester.element(find.text('Home')))!;
+    var left = 2, begun = 0;
+    WarmStep pages() {
+      begun++;
+      left = 2;
+      return WarmStep('pages', () async => --left == 0);
+    }
+
+    quiet.ask(pages());
+    await _pass(tester, 1500);
+    expect(page.steps, isEmpty, reason: 'the opening is still there');
+    page.left.complete();
+    await _pass(tester, 2000);
+    expect(page.steps, ['pages', 'pages', 'one']);
+    quiet.ask(pages());
+    await _pass(tester, 850);
+    expect(left, 1);
+    quiet.ask(pages());
+    await _pass(tester, 700);
+    expect(left, 2, reason: 'it waits for a quiet moment again');
+    await _pass(tester, 700);
+    expect((left, begun), (0, 3));
+    expect(page.steps.last, 'pages');
+    await _pass(tester, 3000);
+    expect(page.steps, hasLength(6), reason: 'nothing is left to do');
+  });
+
   testWidgets('nothing is warmed without the graphics chip', (tester) async {
     final page = _Page()
       ..plain = true

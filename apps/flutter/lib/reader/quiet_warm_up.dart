@@ -9,6 +9,10 @@ import '../data/page_opening.dart';
 import 'page_arrival.dart';
 import 'warm_up.dart';
 
+abstract interface class QuietWork {
+  void ask(WarmStep step);
+}
+
 class QuietWarmUp extends StatefulWidget {
   const QuietWarmUp(
     this.opening, {
@@ -20,6 +24,9 @@ class QuietWarmUp extends StatefulWidget {
   final List<WarmStep> steps;
   final Widget child;
 
+  static QuietWork? of(BuildContext context) =>
+      context.findAncestorStateOfType<_QuietWarmUpState>();
+
   static const firstRest = Duration(milliseconds: 800);
   static const afterTouch = Duration(seconds: 3);
   static const between = Duration(milliseconds: 120);
@@ -29,19 +36,29 @@ class QuietWarmUp extends StatefulWidget {
   State<QuietWarmUp> createState() => _QuietWarmUpState();
 }
 
-class _QuietWarmUpState extends State<QuietWarmUp> {
+class _QuietWarmUpState extends State<QuietWarmUp> implements QuietWork {
   late final List<WarmStep> _left = [
     if (!widget.opening.plain) ...widget.steps,
   ];
   Timer? _rest;
   int _turn = 0;
-  bool _begun = false;
+  bool _begun = false, _open = false;
 
   @override
   void initState() {
     super.initState();
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
     HardwareKeyboard.instance.addHandler(_key);
+  }
+
+  @override
+  void ask(WarmStep step) {
+    _left
+      ..removeWhere((one) => one.name == step.name)
+      ..insert(0, step);
+    if (!_open) return;
+    _turn++;
+    _after(QuietWarmUp.firstRest);
   }
 
   void _pointer(PointerEvent event) {
@@ -70,7 +87,12 @@ class _QuietWarmUpState extends State<QuietWarmUp> {
   bool _arrived(PageArrived page) {
     if (page.library && !_begun) {
       _begun = true;
-      unawaited(widget.opening.gone.then((_) => _after(QuietWarmUp.firstRest)));
+      unawaited(
+        widget.opening.gone.then((_) {
+          _open = true;
+          _after(QuietWarmUp.firstRest);
+        }),
+      );
     }
     return false;
   }
