@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/book_films.dart';
 import '../../domain/film_number.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_segments.dart';
 import '../adding/find_record.dart' show QuietLine;
 import '../adding/pieces.dart';
@@ -81,9 +82,12 @@ class _FindFilmState extends State<_FindFilm> {
   Future<void> _take({ScreenFilm? film, ScreenFilmNamed? named}) async {
     if (busy) return;
     setState(() => busy = true);
-    final done = await widget.take((about: about, film: film, named: named));
+    final done = await holdPage(
+      context,
+      () => widget.take((about: about, film: film, named: named)),
+    );
     if (!mounted) return;
-    if (done) return Navigator.pop(context);
+    if (done) return leavePage(context);
     setState(() => busy = false);
   }
 

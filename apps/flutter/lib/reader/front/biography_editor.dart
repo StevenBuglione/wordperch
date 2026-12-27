@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart' show AdminAuthor;
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notebook/page/sheet.dart';
@@ -61,8 +62,8 @@ class _BiographyEditorState extends State<_BiographyEditor> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final known = await widget.save(_text);
-      if (mounted) Navigator.pop(context, known);
+      final known = await holdPage(context, () => widget.save(_text));
+      if (mounted) leavePage(context, known);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);

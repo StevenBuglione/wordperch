@@ -8,6 +8,7 @@ import '../../domain/music.dart';
 import '../../kit.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/hint_ink.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
@@ -161,7 +162,7 @@ class _MusicPickerState extends State<MusicPicker> {
             pick == null ? choices.use(source, item) : pick(source, item),
       ),
     );
-    if (done == true && pick != null && mounted) Navigator.pop(context);
+    if (done == true && pick != null && mounted) leavePage(context);
   }
 
   bool isChosen(MusicSource source, MusicItem item) {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/highlights.dart';
 import '../../data/reader_exports.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -50,7 +51,7 @@ class _ExportHighlights extends State<ExportHighlights> {
         if (!mounted) return;
         await openDownload(target);
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) leavePage(context);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {

@@ -10,6 +10,7 @@ import '../../domain/chapter_correction.dart';
 import '../../domain/narration.dart';
 import '../../domain/recording.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/leave_page.dart';
 import '../chats/ask_words.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -114,7 +115,7 @@ class _CorrectChaptersState extends State<CorrectChapters> {
     }
     if (!mounted) return;
     await _run(() => _calls.getCorrectedChapters(audiobook: widget.id));
-    if (mounted && _shown == null && _problem == null) Navigator.pop(context);
+    if (mounted && _shown == null && _problem == null) leavePage(context);
   }
 
   Future<void> _run(Future<CorrectedChapters> Function() work) async {

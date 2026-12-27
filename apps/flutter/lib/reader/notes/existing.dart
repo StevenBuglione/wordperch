@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../annotation_editor.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -93,7 +94,7 @@ Future<Json?> editExistingNote(
                           return;
                         }
                         next = other;
-                        Navigator.pop(c, false);
+                        leavePage(c, false);
                       },
                       selected: item,
                       compact: true,

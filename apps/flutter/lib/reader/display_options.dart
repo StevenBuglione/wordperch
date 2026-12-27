@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../domain/page_theme.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/reader_slider.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -296,7 +297,7 @@ class OriginalPages extends StatelessWidget {
     onTap: () async {
       try {
         await r.showPrinted(true);
-        if (context.mounted) Navigator.pop(context);
+        if (context.mounted) leavePage(context);
       } on Object catch (e) {
         if (context.mounted) toast(context, humanError(e));
       }

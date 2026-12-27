@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/takes_keyboard.dart';
 import 'components.dart';
 import 'phone_sign_in.dart';
@@ -47,13 +48,13 @@ class _PasskeySettingsState extends State<PasskeySettings> {
     });
     try {
       final accounts = WordPerchAccounts(widget.api);
-      if (remove) {
-        await accounts.clearPasskeys(value);
-      } else {
-        await accounts.addPasskey(value);
-      }
+      await holdPage(
+        context,
+        () =>
+            remove ? accounts.clearPasskeys(value) : accounts.addPasskey(value),
+      );
       if (mounted) {
-        Navigator.pop(context);
+        leavePage(context);
         toast(context, remove ? 'Passkeys removed' : 'Passkey added');
       }
     } on Object catch (error) {

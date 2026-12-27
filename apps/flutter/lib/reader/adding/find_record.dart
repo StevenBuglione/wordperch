@@ -6,6 +6,7 @@ import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
 import '../../domain/record_search.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../front/authors_list.dart' show AuthorName;
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
@@ -251,10 +252,13 @@ class _FindSheetState extends State<_FindSheet> {
     });
     final wrong = await problemIn(
       context,
-      () => widget.desk.queue.choose(widget.key_, among, choice),
+      () => holdPage(
+        context,
+        () => widget.desk.queue.choose(widget.key_, among, choice),
+      ),
     );
     if (!mounted) return;
-    if (wrong == null) return Navigator.pop(context);
+    if (wrong == null) return leavePage(context);
     setState(() {
       busy = false;
       problem = wrong;

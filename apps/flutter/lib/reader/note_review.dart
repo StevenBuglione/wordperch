@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/notebook.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'review_round.dart';
@@ -40,7 +41,7 @@ class _CardRound extends State<CardRound> {
       GradeTrouble.changed => words.clientThisCardChangedOnAnotherDevice,
       GradeTrouble.refused => humanError(round.error!),
     });
-    if (trouble == GradeTrouble.changed) Navigator.pop(context);
+    if (trouble == GradeTrouble.changed) leavePage(context);
   }
 
   @override

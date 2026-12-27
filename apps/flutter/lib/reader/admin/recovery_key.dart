@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/backup_storage.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -56,8 +57,8 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
       _problem = null;
     });
     try {
-      await widget.confirm(_end.text.trim());
-      if (mounted) Navigator.pop(context, RecoveryKeyEnd.confirmed);
+      await holdPage(context, () => widget.confirm(_end.text.trim()));
+      if (mounted) leavePage(context, RecoveryKeyEnd.confirmed);
     } on Object catch (e) {
       if (mounted) setState(() => _problem = copyRefusal(context.words, e));
     } finally {

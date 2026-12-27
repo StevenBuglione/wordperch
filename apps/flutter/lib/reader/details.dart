@@ -15,6 +15,7 @@ import '../kit.dart';
 import '../ui/clear_top.dart';
 import '../ui/faded_glass.dart';
 import '../ui/glass_menu.dart';
+import '../ui/leave_page.dart';
 import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
@@ -274,7 +275,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     final session = widget.session;
     if (!await addToOwnBook(context, session, now) || !mounted) return;
     session.removeListener(refresh);
-    Navigator.pop(context);
+    leavePage(context);
     session.refresh();
   }
 
@@ -330,7 +331,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     if (tv == BookMenuResult.returned) {
       stopRereading();
       widget.session.removeListener(refresh);
-      Navigator.pop(context);
+      leavePage(context);
       widget.session.refresh();
     } else if (tv == BookMenuResult.finish) {
       await finishBook(context, widget.session, widget.book);

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_segments.dart';
 import '../account_controls.dart';
 import '../components.dart';
@@ -44,7 +45,7 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
       w.commonDiscard,
     );
     confirming = false;
-    if (discard && mounted) Navigator.pop(context);
+    if (discard && mounted) leavePage(context);
   }
 
   @override

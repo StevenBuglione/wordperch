@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
@@ -124,10 +125,10 @@ class _LoanPageState extends State<LoanPage> {
       message = null;
     });
     try {
-      message = await write();
+      message = await holdPage(context, write);
       if (message == null) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.pop(context, true);
+        if (mounted) {
+          leavePage(context, true);
         } else {
           widget.changed();
         }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart' show PluginFolders;
 import '../../data/marketplace.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
@@ -79,7 +80,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final connected = await signIn.start(context);
     if (!mounted) return;
     if (connected && widget.connecting) {
-      Navigator.pop(context, true);
+      leavePage(context, true);
       return;
     }
     await _find(signIn.account.id, start: false);
@@ -118,7 +119,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
     if (!removed || !mounted) return;
     toastUnseen(context, w.marketRemoved(item.name_));
     if (!shop.powers.browse) {
-      Navigator.pop(context);
+      leavePage(context);
       return;
     }
     setState(() => _signIn = null);

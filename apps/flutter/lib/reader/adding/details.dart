@@ -11,6 +11,7 @@ import '../../domain/arrival.dart';
 import '../../domain/book_facts.dart';
 import '../../domain/own_cover.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/common.dart' show confirm;
 import '../components.dart' show Notice;
@@ -197,7 +198,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     leaving = true;
     final gone = await desk.remove(context, item);
     leaving = false;
-    if (gone && mounted) Navigator.pop(context, true);
+    if (gone && mounted) leavePage(context, true);
   }
 
   @override

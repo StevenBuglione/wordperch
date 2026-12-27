@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/reading_models.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/credentials.dart';
@@ -94,7 +95,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       );
       if (!mounted) return;
       if (connected && widget.fromChat) {
-        Navigator.pop(context);
+        leavePage(context);
         return;
       }
     } else {

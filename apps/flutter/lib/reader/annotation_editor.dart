@@ -17,6 +17,7 @@ import '../ui/clear_top.dart';
 import '../ui/editor/manuscript.dart';
 import '../ui/editor/manuscript_view.dart';
 import '../ui/glass_menu.dart';
+import '../ui/leave_page.dart';
 import '../ui/menu_button.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
@@ -212,7 +213,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         toast(context, context.words.clientAnEarlierVersionWasSavedYourCurrent);
       } else {
         widget.onSaved?.call(saved.id);
-        Navigator.pop(context, true);
+        leavePage(context, true);
       }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -254,7 +255,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<void> leave() async {
-    if (await canLeave() && mounted) Navigator.pop(context, false);
+    if (await canLeave() && mounted) leavePage(context, false);
   }
 
   Future<void> option(String name) async {
@@ -274,7 +275,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               ) ==
               true &&
           mounted) {
-        Navigator.pop(context, true);
+        leavePage(context, true);
       }
     } else if (name == 'Delete') {
       if (!await confirmNote(
@@ -290,7 +291,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       setState(() => saving = true);
       try {
         await Notebook(widget.notes).remove(widget.original!);
-        if (mounted) Navigator.pop(context, true);
+        if (mounted) leavePage(context, true);
       } on Object catch (e) {
         if (mounted) {
           setState(() => saving = false);
