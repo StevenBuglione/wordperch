@@ -24,7 +24,7 @@ page of releases inside the machine, updates from it and reads everything that w
 --programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
 and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
 --trip-only takes one server to the newer version, back and to it again, and looks at everything two people have after
-each step. It takes five minutes, needs no browser and takes any two bundles from build 292 on.
+each step. It takes five minutes, needs no browser and takes any two bundles from build 292 on. Debian and Ubuntu only.
 --household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
 --television OLD.apk NEW.apk pairs an Android TV emulator and updates it and the server separately, with keys made here.
 --contacts-only records every name a server looks up and every host it contacts from set-up to removal (#342). It never
@@ -669,7 +669,9 @@ def main():
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
-    systems = list(dict.fromkeys(args.system or IMAGES))
+    systems = list(dict.fromkeys(args.system or (server_trip.SYSTEMS if args.trip_only else IMAGES)))
+    if args.trip_only and not set(systems) <= set(server_trip.SYSTEMS):
+        parser.error("--trip-only runs on " + " and ".join(server_trip.SYSTEMS))
     if len(systems) > 1:
         if failed := side_by_side(systems):
             raise SystemExit("failed on " + ", ".join(failed))

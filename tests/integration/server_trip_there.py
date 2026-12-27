@@ -5,7 +5,7 @@
     python3 trip.py keys KEY       every stored provider key, opened with this key file as the server would
     python3 trip.py listen         a push service on this machine's own address: prints it, then each message in trip.heard
 
-The distributions' cloud images have Python's cryptography, which cloud-init needs.
+Debian's and Ubuntu's cloud images have the Python package cryptography.
 """
 from base64 import urlsafe_b64encode
 import hashlib
