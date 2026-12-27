@@ -1166,7 +1166,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     contents: () => _contents(r),
                     close: () => setState(() => carried = false),
                   ),
-                if (reader == null && saved == null) cancelOpening(context),
+                if (reader == null &&
+                    saved == null &&
+                    !displayOf(context).couch)
+                  cancelOpening(context),
               ],
             ),
           ),

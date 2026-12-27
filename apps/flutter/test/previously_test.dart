@@ -54,6 +54,9 @@ void main() {
     matching: find.textContaining(words, findRichText: true),
   );
 
+  bool litAt(String words) =>
+      Focus.of(find.text(words).evaluate().single).hasPrimaryFocus;
+
   SampleReturns written() => SampleReturns(
     away: const Duration(days: 30),
     answer: CatchUpAnswer.ready,
@@ -153,8 +156,9 @@ void main() {
       tester,
       written(),
       replies: {
-        '*': (http.BaseRequest request) {
+        '*': (http.BaseRequest request) async {
           if (!reached && request.url.path.endsWith('/open')) {
+            await Future<void>.delayed(const Duration(seconds: 1));
             throw http.ClientException('no route', request.url);
           }
           return null;
@@ -164,10 +168,12 @@ void main() {
         await sofa.tour.settle(20);
         expect(page, findsNothing);
         expect(find.text('Try again'), findsOneWidget);
+        expect(litAt('Try again'), isTrue);
         await sofa.press(ok);
         await sofa.tour.settle(20);
         expect(page, findsNothing);
         expect(find.text('Try again'), findsOneWidget);
+        expect(litAt('Try again'), isTrue);
         reached = true;
         await sofa.press(ok);
         await sofa.tour.settle(40);
@@ -177,6 +183,25 @@ void main() {
         await sofa.tour.settle(10);
         expect(page, findsNothing);
         expect(find.byType(ReadingPage), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('Back leaves a book that could not be opened', (tester) async {
+    await previously(
+      tester,
+      written(),
+      replies: {
+        '*': (http.BaseRequest request) => request.url.path.endsWith('/open')
+            ? throw http.ClientException('no route', request.url)
+            : null,
+      },
+      (sofa, voice) async {
+        await sofa.tour.settle(20);
+        expect(find.text('Try again'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await sofa.tour.settle(20);
+        expect(find.byType(ReadingPage), findsNothing);
       },
     );
   });
