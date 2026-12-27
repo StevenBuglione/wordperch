@@ -14,10 +14,11 @@ import signal
 import sys
 from tempfile import TemporaryDirectory
 import time
+from uuid import uuid4
 
 from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
 from flutter_reader import NOTE, accessible, button, click, older_notes
-from flutter_study_apart import PHONE, WELCOMED, keep_book, sign_in, tree
+from flutter_study_apart import KEPT, PHONE, WELCOMED, keep_book, sign_in, tree
 from secure_origin import secure_study
 from silent import silenced
 
@@ -26,6 +27,25 @@ FURTHER = tuple(f"On the {day}. day of the walk Mara wrote down the weather, cou
 ADDED = "Written just before the phone closed me. "
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('notes.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
+COPIES = """() => Object.fromEntries(Object.entries(localStorage).filter(([key]) =>
+  key.includes('notes.waiting') || key === 'wordperch.offline.copied'))"""
+# A save as builds before 297 did it: page storage and the count, and nothing said about the entries in the database.
+OLDER = """copies => new Promise((resolve, reject) => {
+  const open = indexedDB.open('wordperch.offline.lock', 1);
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const change = open.result.transaction('lock', 'readwrite'), store = change.objectStore('lock');
+    const count = store.get('sequence');
+    change.oncomplete = () => { open.result.close(); resolve(); };
+    change.onabort = () => reject(change.error);
+    count.onsuccess = () => {
+      const next = Math.max(count.result, Number(localStorage.getItem('wordperch.offline.sequence'))) + 1;
+      store.put(next, 'sequence');
+      for (const [key, value] of Object.entries(copies)) localStorage.setItem(key, value);
+      localStorage.setItem('wordperch.offline.sequence', String(next).padStart(16, '0'));
+    };
+  };
+})"""
 UNSENT = "() => JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0]?.placeUnsent"
 
 
@@ -49,13 +69,16 @@ class App:
     def __init__(self, engine, name, profile, wp):
         self.engine, self.name, self.profile, self.wp = engine, name, profile, wp
 
-    def start(self):
+    def _launch(self):
         flags = ["--mute-audio", "--ignore-certificate-errors"] if self.name == "chromium" else []
         self.context = self.engine.launch_persistent_context(
             str(self.profile), executable_path=os.environ.get(PROGRAMS[self.name]) or None, env=silenced(None), args=flags,
             viewport=PHONE, ignore_https_errors=True, reduced_motion="reduce")
         self.context.set_default_timeout(30000)
         self.context.add_init_script(WELCOMED)
+
+    def start(self):
+        self._launch()
         page = self.context.new_page()
         answered = page.evaluate(ENGINE)
         assert answered == self.name, f"asked for {self.name}, but {answered} answered"
@@ -63,13 +86,19 @@ class App:
         accessible(page)
         return page
 
-    def end(self):
-        """WebKit is killed with the page open, as iOS does it. Chromium is closed: it writes a page's storage to the disk
-        minutes later, so a kill would only measure that."""
-        if self.name == "chromium":
+    def before(self):
+        """The same profile on a page of the server without the reader, where a test can save as an older build did."""
+        self._launch()
+        page = self.context.new_page()
+        page.goto(f"{self.wp.origin}/reader/version.json")
+        return page
+
+    def end(self, closes=False):
+        """The browser is killed with the page open, a second after the last change. iOS does it, and so does a crash."""
+        if closes:
             self.context.close()
             return
-        time.sleep(5)
+        time.sleep(1)
         held = [int(one.parent.name) for one in Path("/proc").glob("[0-9]*/cmdline") if self._ours(one)]
         assert held, "the browser wasn't found"
         for pid in {each for one in held for each in below(one)}:
@@ -133,7 +162,6 @@ def run(engines):
     with sync_playwright() as pw:
         for name in engines:
             with secure_study(FURTHER) as (wp, book, reader, door), TemporaryDirectory() as profile:
-                ended = "closed" if name == "chromium" else "killed"
                 app = App(getattr(pw, name), name, Path(profile), wp)
 
                 def say(text):
@@ -157,15 +185,17 @@ def run(engines):
                 here = until("saved the place", lambda: place() != before and place())
                 page.wait_for_timeout(1500)
                 here = place()
-                app.end()
+                # Chromium writes a new sign-in to the disk within half a minute, so it is closed properly this once.
+                app.end(closes=name == "chromium")
 
                 page = app.start()
                 still_signed_in(page)
                 assert place() == here, (place(), here)
+                assert page.evaluate(KEPT), "the list of kept books was lost"
                 opened(page)
                 page.wait_for_timeout(2500)
                 assert place() == here, (place(), here)
-                say(f"signed in and at the same place after the browser was {ended}")
+                say("signed in and at the same place after the browser ended")
 
                 door.shut()
                 turned(page)
@@ -178,7 +208,7 @@ def run(engines):
                 until("sent the place", lambda: place() != here)
                 further = place()
                 assert further > here, (further, here)
-                say(f"a place turned to without a connection is sent after the browser was {ended}")
+                say("a place turned to without a connection is sent after the browser was killed")
 
                 page.goto(f"{wp.origin}/reader/#/notebook")
                 page.wait_for_timeout(1500)
@@ -194,6 +224,7 @@ def run(engines):
                 door.shut()
                 click(page, "Save")
                 kept, = until("kept the note", lambda: page.evaluate(WAITING))
+                queue, = (key for key in page.evaluate(COPIES) if "notes.waiting" in key)
                 assert ADDED in kept["body"], json.dumps(kept)
                 app.end()
                 door.unlock()
@@ -209,7 +240,39 @@ def run(engines):
                 body, = written()
                 assert body.count(ADDED.strip()) == 1 and "Jory promised" in body, body
                 assert page.evaluate(WAITING) == [] and place() == further
-                say(f"a note whose saving was cut off is sent once after the browser was {ended}")
+                say("a note whose saving was cut off is sent once after the browser was killed")
+                app.end()
+
+                older = wp.request(f"books/{book}/notes", session=reader)[0]["notes"][0]
+                note = {key: older[key] for key in ("href", "start", "end", "quote", "chapter")}
+                note.update(id=str(uuid4()), body="Written in the build before.")
+                waits = [{"kind": "add", "bookId": book, "id": note["id"], "input": note, "operation": str(uuid4())}]
+
+                def there():
+                    return any(one["id"] == note["id"] for one in wp.request(f"books/{book}/notes", session=reader)[0]["notes"])
+
+                page = app.before()
+                page.evaluate(OLDER, {queue: json.dumps(waits)})
+                stale = page.evaluate(COPIES)
+                assert queue in stale and "wordperch.offline.copied" in stale, stale
+                app.end(closes=True)
+                page = app.start()
+                still_signed_in(page)
+                until("sent what the older build kept", there)
+                until("cleared the queue", lambda: page.evaluate(WAITING) == [])
+                say("a note an older build left unsent is carried over and sent")
+
+                wp.request(f"notes/{note['id']}", method="DELETE", session=reader, status=204)
+                app.end()
+                page = app.before()
+                page.evaluate(OLDER, stale)
+                assert json.loads(page.evaluate(COPIES)[queue]) == waits
+                app.end(closes=True)
+                page = app.start()
+                still_signed_in(page)
+                page.wait_for_timeout(6000)
+                assert page.evaluate(WAITING) == [] and not there(), "a deleted note came back"
+                say("a deleted note stays deleted when a crash and an older build bring its unsent copy back")
                 app.end()
 
 
