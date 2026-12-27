@@ -112,7 +112,13 @@ This lists the release folders in `~/WordPerchReleases`, the Xcode folders of bu
 
 A source copy no job has used for three days is listed as finished. It goes only when you name it: add `--copy <name>` for each one, first without `--delete` to see the list. A copy with a running job or a Git repository stays, and so does `wordperch-v2`. Xcode folders that don't say what they were built from stay too, unless they hold only logs and an index.
 
-This one command also runs when the Mac has less free space than a build needs.
+To empty the build output of your own worktree's copy and keep the copy, run Flutter's clean from that worktree:
+
+```sh
+tools/dev/lock mac -- tools/dev/remote run mac --role ios -- bash -c 'cd apps/flutter && PATH="$HOME/.cache/wordperch/sdk-3.50.3/flutter/bin:$PATH" flutter clean'
+```
+
+These two commands also run when the Mac has less free space than a build needs. The clean has to be exactly this line: with another word, a second command or `--with`, it's refused like a build.
 
 ## Tried and left out
 
