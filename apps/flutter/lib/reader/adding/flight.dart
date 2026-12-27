@@ -117,9 +117,8 @@ class _FlightState extends State<_Flight> with TickerProviderStateMixin {
     final box = place.findRenderObject();
     final page = Scrollable.maybeOf(place, axis: Axis.vertical)?.position;
     if (box == null || page == null) return null;
-    final reveal = RenderAbstractViewport.maybeOf(
-      box,
-    )?.getOffsetToReveal(box, .5, axis: Axis.vertical);
+    final reveal = RenderAbstractViewport.maybeOf(box)
+        ?.getOffsetToReveal(box, .5, axis: Axis.vertical);
     return reveal?.offset.clamp(page.minScrollExtent, page.maxScrollExtent);
   }
 

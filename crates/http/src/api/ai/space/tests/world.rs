@@ -82,6 +82,30 @@ fn wide(number: usize) -> i64 {
     i64::try_from(number).unwrap()
 }
 
+pub(in crate::api) fn scripted(mut server: Api<Tested>, script: &Arc<Script>) -> Arc<Api<Tested>> {
+    Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {
+        let desk = Arc::new(Desk(Weak::clone(weak)));
+        let supplied = Arc::new(wordperch_plugins::harness::Installed::new(None));
+        let accounts = Tested::ai_accounts(
+            server.store().unwrap(),
+            Arc::new(|| None),
+            None,
+            supplied,
+            wordperch_providers_api::accounts::Setup {
+                openrouter_api: String::new(),
+                turns: desk,
+                earlier: None,
+            },
+        )
+        .adding(entry("small", true, script, Weak::clone(weak)))
+        .adding(entry("large", true, script, Weak::clone(weak)))
+        .adding(entry("strict", false, script, Weak::clone(weak)))
+        .adding(entry("paid", true, script, Weak::clone(weak)));
+        server.ai_accounts = Held::holding(accounts);
+        server
+    })
+}
+
 impl World {
     pub(in crate::api) fn new() -> Self {
         Self::set_up(|_| ())
@@ -109,27 +133,7 @@ impl World {
         server.config.origins = vec![ORIGIN.to_owned()];
         change(&mut server);
         let script = Arc::<Script>::default();
-        let api = Arc::new_cyclic(|weak: &Weak<Api<Tested>>| {
-            let desk = Arc::new(Desk(Weak::clone(weak)));
-            let supplied = Arc::new(wordperch_plugins::harness::Installed::new(None));
-            let accounts = Tested::ai_accounts(
-                server.store().unwrap(),
-                Arc::new(|| None),
-                None,
-                supplied,
-                wordperch_providers_api::accounts::Setup {
-                    openrouter_api: String::new(),
-                    turns: desk,
-                    earlier: None,
-                },
-            )
-            .adding(entry("small", true, &script, Weak::clone(weak)))
-            .adding(entry("large", true, &script, Weak::clone(weak)))
-            .adding(entry("strict", false, &script, Weak::clone(weak)))
-            .adding(entry("paid", true, &script, Weak::clone(weak)));
-            server.ai_accounts = Held::holding(accounts);
-            server
-        });
+        let api = scripted(server, &script);
         let world = Self {
             api,
             db,

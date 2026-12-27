@@ -147,6 +147,17 @@ pub(super) fn read(said: &Said, asked: &Identifier, sure: bool, records: Vec<Boo
     }
 }
 
+pub(super) fn advised(said: &Said, asked: &Identifier, mut records: Vec<BookRecord>) -> Picked {
+    records.retain(|record| record.identifiers.iter().any(|number| same_number(asked, number)));
+    match pick(said, records.clone()) {
+        Picked::Nothing => {
+            records.retain(|record| said.named_after_file || authors(&said.authors, record) == Some(true));
+            Picked::several(records)
+        }
+        picked @ (Picked::One(_) | Picked::Several(_)) => picked,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Fit {
     Clear,
@@ -365,5 +376,33 @@ mod tests {
         assert_eq!(read(&nameless, numbered("The Lantern Road", "Mara Ellison")), sure("a"));
         let unasked = record("b", "The Lantern Road", "Mara Ellison");
         assert_eq!(read(&ours, unasked), asks(&[]));
+    }
+
+    #[test]
+    fn a_number_an_ai_names_is_held_to_what_the_file_says() {
+        let isbn = Identifier {
+            kind: ISBN.to_owned(),
+            value: "9780306406157".to_owned(),
+        };
+        let numbered = |title: &str, author: &str| BookRecord {
+            identifiers: vec![number(ISBN, "0-306-40615-2")],
+            ..record("a", title, author)
+        };
+        let ours = said("The Lantern Road", &["Mara Ellison"]);
+        let nameless = Said {
+            named_after_file: true,
+            ..said("scan_0017", &[])
+        };
+        let judge = |ours: &Said, record: BookRecord| told(advised(ours, &isbn, vec![record]));
+        assert_eq!(judge(&ours, numbered("Lantern Road", "Ellison, Mara")), sure("a"));
+        assert_eq!(judge(&ours, numbered("The Salt Door", "Mara Ellison")), asks(&["a"]));
+        assert_eq!(judge(&ours, numbered("The Lantern Road", "Otto Brandt")), asks(&[]));
+        assert_eq!(judge(&ours, numbered("Cooking for Two", "Otto Brandt")), asks(&[]));
+        assert_eq!(
+            judge(&nameless, numbered("The Lantern Road", "Mara Ellison")),
+            asks(&["a"])
+        );
+        let unnumbered = record("a", "The Lantern Road", "Mara Ellison");
+        assert_eq!(judge(&ours, unnumbered), asks(&[]));
     }
 }

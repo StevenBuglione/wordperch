@@ -15,9 +15,8 @@ class ReadingModels {
     await ApiCalls(api).readerIntelligence(reader: reader),
   );
   Future<TaskAccount> answering(String task, String book) async {
-    final state = await ApiCalls(
-      api,
-    ).readerIntelligence(book: book, reader: reader);
+    final state = await ApiCalls(api)
+        .readerIntelligence(book: book, reader: reader);
     final private = state.bookPrivate ?? false;
     final settings = ModelSettings.from(state);
     return (
@@ -42,6 +41,7 @@ class ReadingModels {
             defaultModel: 'auto',
             keepNotes: current.settings.keepNotes,
             askAboutChapters: current.settings.askAboutChapters,
+            lookForBooks: current.settings.lookForBooks,
           )
         : IntelligencePreferences.fromJson({
             ...current.settings.toJson(),

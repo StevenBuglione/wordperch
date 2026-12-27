@@ -512,7 +512,7 @@ class LibrarySession extends ChangeNotifier {
 
   void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, ServerAdding(api), arrived: refresh));
+    takeBooks(openAdding(api, reader.id, ServerAdding(api, reader.id), arrived: refresh));
   }
 
   bool _disposed = false;

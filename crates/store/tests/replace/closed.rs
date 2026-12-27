@@ -5,7 +5,7 @@ pub(super) const OPEN: &str = "INSERT INTO reader_shelf(id,principal_id,kind,nam
       VALUES('shelf-lent','ann','collection','Lent',1,1,1,1),('shelf-kept','ann','collection','Kept',0,2,1,1),
         ('shelf-gone','cal','collection','Gone',1,1,1,1);
     INSERT INTO ai_book_policy VALUES('ann','series',0,3),('cal','series',1,1);
-    INSERT INTO ai_preference VALUES('ann',4,'{\"localOnly\":false,\"openRouterFreeOnly\":false,\"openRouterFreeAcceptedAt\":9,\"defaultModel\":\"m\"}'),
+    INSERT INTO ai_preference VALUES('ann',4,'{\"localOnly\":false,\"openRouterFreeOnly\":false,\"openRouterFreeAcceptedAt\":9,\"defaultModel\":\"m\",\"lookForBooks\":true}'),
         ('cal',2,'{\"keepNotes\":false}');
     INSERT INTO reader_ai_agreement VALUES('ann','one',printf('%064d',1),1,1),('ann','two',printf('%064d',2),1,1),('cal','one',printf('%064d',1),1,1);
     INSERT INTO reader_spend_consent VALUES('ann','one',500,9000,'USD',1,1),('ann','two',NULL,NULL,'USD',1,1),('cal','one',100,200,'USD',1,1);
@@ -22,7 +22,7 @@ const CLOSED: &str = "UPDATE reader_shelf SET shared=0 WHERE id='shelf-lent'; UP
     DELETE FROM reader_shelf WHERE id='shelf-gone';
     UPDATE ai_book_policy SET private=1-private,revision=revision+1;
     UPDATE ai_preference SET revision=9,settings='{\"keepNotes\":false}' WHERE principal_id='ann';
-    UPDATE ai_preference SET revision=9,settings='{\"localOnly\":false}' WHERE principal_id='cal';
+    UPDATE ai_preference SET revision=9,settings='{\"localOnly\":false,\"lookForBooks\":false}' WHERE principal_id='cal';
     DELETE FROM reader_ai_agreement WHERE provider='two'; UPDATE reader_ai_agreement SET disclosure=printf('%064d',9) WHERE principal_id='cal';
     DELETE FROM reader_spend_consent WHERE provider='two'; UPDATE reader_spend_consent SET per_task=900,daily=1000 WHERE principal_id='ann';
     UPDATE reader_spend_consent SET per_task=50,daily=400 WHERE principal_id='cal';
@@ -119,6 +119,10 @@ fn what_ai_may_use_is_the_stricter_of_both() {
     assert_eq!(
         (of("ann", "keepNotes"), of("cal", "keepNotes")),
         ("0".into(), "0".into())
+    );
+    assert_eq!(
+        (of("ann", "lookForBooks"), of("cal", "lookForBooks")),
+        ("-".into(), "0".into())
     );
     assert_eq!(of("ann", "defaultModel"), "m");
 }

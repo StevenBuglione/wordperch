@@ -16,7 +16,7 @@ class AddingQueue extends ChangeNotifier {
   static const atOnce = 2, steady = 1024 * 1024;
   static const _checks = Duration(seconds: 1), _looks = Duration(seconds: 3);
   static const _seldom = Duration(seconds: 30);
-  static const _lasting = 10, _patience = 40;
+  static const _lasting = 10, _patience = 40, _thinking = 40;
 
   final AddingDoor door;
   final AddingFiles files;
@@ -35,12 +35,16 @@ class AddingQueue extends ChangeNotifier {
   Timer? _next, _poll, _tell;
 
   bool get away => _away;
+  bool get looksUp => mayAdd && mayLookUp;
 
   List<Arrival> get arrivals => [for (final item in _items.values) _seen(item)];
 
   List<ArrivalGroup> get cards =>
       [...ArrivalGroup.of(arrivals).where((group) => shown.has(group.id))]
         ..sort((one, other) => shown.older(one.id, other.id));
+
+  String? get offer =>
+      cards.reversed.where((card) => card.offersAi > 0).firstOrNull?.id;
 
   ArrivalGroup? group(String id) =>
       ArrivalGroup.of(arrivals).where((group) => group.id == id).firstOrNull;
@@ -294,6 +298,13 @@ class AddingQueue extends ChangeNotifier {
   ) async {
     await _change(key, ask);
     _waited = 0;
+    _watch();
+  }
+
+  Future<void> letAiLook({required bool on}) async {
+    await door.letAiLook(on: on);
+    if (on) _looking = _thinking;
+    await look();
     _watch();
   }
 

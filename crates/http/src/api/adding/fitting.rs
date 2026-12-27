@@ -13,7 +13,7 @@ use wordperch_folders_api::adding::{Added, Adding as _, Audience, Places, Source
 use wordperch_library_api::catalog::query::{Scope, View};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::fitting::{
-    About, Copy, Fit, Fitting as _, Known, Lifted, NewBook, Placement, Placing as _, Shelf,
+    About, Candidate, Copy, Fit, Fitting as _, Known, Lifted, NewBook, Placement, Placing as _, Shelf,
 };
 use wordperch_store::{Error, Result, now};
 
@@ -103,12 +103,12 @@ pub(super) fn waits<S: Services>(db: &Connection, item: &Added) -> Result<bool> 
     Ok(S::LibraryPlacing::placed(db, &copy)?.is_none_or(|placed| placed.waiting && !placed.undone))
 }
 
-struct Said {
-    book: NewBook,
+pub(super) struct Said {
+    pub(super) book: NewBook,
     authors_by_hand: bool,
 }
 
-fn said<S: Services>(db: &Connection, entry: &str, id: &str) -> Result<Option<Said>> {
+pub(super) fn said<S: Services>(db: &Connection, entry: &str, id: &str) -> Result<Option<Said>> {
     let Some(read) = S::Adding::unfitted(db, entry)? else {
         return Ok(None);
     };
@@ -241,6 +241,7 @@ pub(super) async fn fit_in<S: Services>(
         .db(move |store| store.write(|tx| fit::<S>(tx, &view, &items, looks_up, now())))
         .await?;
     api.home.catalog_changed();
+    api.adding.looking.advice.nudge();
     if renamed {
         api.added_changed();
         catalog::native::list(api, person).await?;
@@ -313,6 +314,20 @@ pub(super) fn leave<S: Services>(db: &Connection, entry: &str, now: i64) -> Resu
         S::Adding::fitted(db, entry, &[], now)?;
     }
     Ok(())
+}
+
+pub(super) fn settled<S: Services>(
+    db: &Connection,
+    entry: &str,
+    listed: &Listed,
+    question: &str,
+    chosen: &Candidate,
+    now: i64,
+) -> Result<bool> {
+    let placement = S::LibraryPlacing::answer(db, listed.copy(), question, Some(chosen))?;
+    let said = said::<S>(db, entry, &listed.book)?.ok_or(Error::Failure("added_book_not_found"))?;
+    S::LibraryPlacing::wait(db, &listed.copy)?;
+    write_authors::<S>(db, entry, &said.book.authors, &placement, now)
 }
 
 pub(super) fn decides(field: &str) -> bool {

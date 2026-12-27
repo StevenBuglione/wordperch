@@ -12,11 +12,13 @@ class NothingFound extends StatelessWidget {
     required this.look,
     this.again,
     this.more,
+    this.offer,
     super.key,
   });
   final BookLookup lookup;
   final VoidCallback look;
   final VoidCallback? again, more;
+  final Widget? offer;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +73,7 @@ class NothingFound extends StatelessWidget {
                 Pill(words.addingAnotherPlace, open),
             ]),
           ),
+          ?offer,
         ],
       ),
     );
