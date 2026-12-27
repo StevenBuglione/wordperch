@@ -62,6 +62,7 @@ def upload(browser, wp, owner, width, height, errors):
 
             def keep(route):
                 # Chromium can let go of a refused answer's body before it is read, so it is kept on its way.
+                # WebKit doesn't, and doesn't send the upload through here.
                 if route.request.method != "POST":
                     return route.fallback()
                 reply = route.fetch()
@@ -70,10 +71,12 @@ def upload(browser, wp, owner, width, height, errors):
 
             page.route("**/api/v2/admin/plugins", keep)
             with page.expect_response(lambda r: r.url.endswith("/api/v2/admin/plugins")
-                                      and r.request.method == "POST"):
+                                      and r.request.method == "POST") as sent:
                 picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=data))
             page.unroute("**/api/v2/admin/plugins", keep)
-            kind, status, body = answers.pop()
+            reply = sent.value
+            kind, status, body = answers.pop() if answers else (
+                reply.request.headers["content-type"], reply.status, reply.body())
             assert kind == "application/wasm", kind
             return status, json.loads(body) if body else {}
 
