@@ -50,7 +50,8 @@ mixin SwipedPage<T> on PageRoute<T> implements LeavesQuietly {
   void handleCancelBackGesture() => letGo(leaves: false);
 
   void letGo({required bool leaves}) {
-    final pages = navigator, travel = controller;
+    final pages = navigator;
+    final AnimationController? travel = controller;
     if (pages == null || travel == null) return;
     final time = still ? Duration.zero : settles;
     if (isCurrent ? leaves : !isActive) {
