@@ -115,6 +115,26 @@ def check_interruption(browser):
         }""")
         assert refused == "refused", "a browser without its database has to say so"
         print("Refused database passed")
+        silent = context.new_page()
+        silent.goto("http://127.0.0.1:34932/")
+        install(silent)
+        found = silent.evaluate("""async () => {
+            const real = IDBFactory.prototype.open, took = [], said = [];
+            const turn = () => new Promise(done => wordperchQueues.turn(
+                () => { said.push('database'); return {}; }, false, () => said.push('page storage')).then(done));
+            IDBFactory.prototype.open = () => new EventTarget();
+            for (let i = 0; i < 2; i++) {
+                const began = performance.now();
+                await turn();
+                took.push(performance.now() - began);
+            }
+            IDBFactory.prototype.open = real;
+            await turn();
+            return [said, took];
+        }""")
+        assert found[0] == ["page storage", "page storage", "database"], found
+        assert 2500 < found[1][0] < 8000 and found[1][1] < 3000, found
+        print("Database that never answers passed")
     finally:
         context.close()
         unrelated.close()

@@ -13,6 +13,20 @@ window.wordperchQueues = (() => {
 
   class NoDatabase extends Error {}
 
+  // Some browsers now and then never answer when a database is opened. After six moments awake that
+  // counts as no database, and until it answers again each further try waits for only one.
+  let moments = 6;
+  function unanswered(open, giveUp) {
+    let left = moments;
+    const look = () => {
+      if (open.readyState === "done") return;
+      if (--left > 0) { setTimeout(look, moment); return; }
+      moments = 1;
+      giveUp();
+    };
+    setTimeout(look, moment);
+  }
+
   // [work] gets the entries of the database and whether an older build has written since they were
   // kept here. It answers with entries to put and copies for page storage. [counted] work changes
   // page storage itself, so it also moves the sequence that tells other tabs to wait for it.
@@ -25,8 +39,10 @@ window.wordperchQueues = (() => {
         open.onupgradeneeded = () => open.result.createObjectStore("lock");
         let cancelled = false;
         open.onerror = open.onblocked = () => { cancelled = true; reject(new NoDatabase()); };
+        unanswered(open, open.onerror);
         open.onsuccess = () => {
             const db = open.result;
+            moments = 6;
             if (cancelled) { db.close(); return; }
             // Only time this page was awake counts: a sleeping page hears about other pages late, so one
             // pause never counts for more than a moment, however long it took. Hidden tabs pause for a second.

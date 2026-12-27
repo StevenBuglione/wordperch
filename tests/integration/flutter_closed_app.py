@@ -14,6 +14,7 @@ import signal
 import sys
 from tempfile import TemporaryDirectory
 import time
+from uuid import uuid4
 
 from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
 from flutter_reader import NOTE, accessible, button, click, older_notes
@@ -26,6 +27,25 @@ FURTHER = tuple(f"On the {day}. day of the walk Mara wrote down the weather, cou
 ADDED = "Written just before the phone closed me. "
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('notes.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
+COPIES = """() => Object.fromEntries(Object.entries(localStorage).filter(([key]) =>
+  key.includes('notes.waiting') || key === 'wordperch.offline.copied'))"""
+# A save as builds before 297 did it: page storage and the count, and nothing said about the entries in the database.
+OLDER = """copies => new Promise((resolve, reject) => {
+  const open = indexedDB.open('wordperch.offline.lock', 1);
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const change = open.result.transaction('lock', 'readwrite'), store = change.objectStore('lock');
+    const count = store.get('sequence');
+    change.oncomplete = () => { open.result.close(); resolve(); };
+    change.onabort = () => reject(change.error);
+    count.onsuccess = () => {
+      const next = Math.max(count.result, Number(localStorage.getItem('wordperch.offline.sequence'))) + 1;
+      store.put(next, 'sequence');
+      for (const [key, value] of Object.entries(copies)) localStorage.setItem(key, value);
+      localStorage.setItem('wordperch.offline.sequence', String(next).padStart(16, '0'));
+    };
+  };
+})"""
 UNSENT = "() => JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0]?.placeUnsent"
 
 
@@ -49,18 +69,28 @@ class App:
     def __init__(self, engine, name, profile, wp):
         self.engine, self.name, self.profile, self.wp = engine, name, profile, wp
 
-    def start(self):
+    def _launch(self):
         flags = ["--mute-audio", "--ignore-certificate-errors"] if self.name == "chromium" else []
         self.context = self.engine.launch_persistent_context(
             str(self.profile), executable_path=os.environ.get(PROGRAMS[self.name]) or None, env=silenced(None), args=flags,
             viewport=PHONE, ignore_https_errors=True, reduced_motion="reduce")
         self.context.set_default_timeout(30000)
         self.context.add_init_script(WELCOMED)
+
+    def start(self):
+        self._launch()
         page = self.context.new_page()
         answered = page.evaluate(ENGINE)
         assert answered == self.name, f"asked for {self.name}, but {answered} answered"
         page.goto(f"{self.wp.origin}/reader/")
         accessible(page)
+        return page
+
+    def before(self):
+        """The same profile on a page of the server without the reader, where a test can save as an older build did."""
+        self._launch()
+        page = self.context.new_page()
+        page.goto(f"{self.wp.origin}/reader/version.json")
         return page
 
     def end(self, closes=False):
@@ -194,6 +224,7 @@ def run(engines):
                 door.shut()
                 click(page, "Save")
                 kept, = until("kept the note", lambda: page.evaluate(WAITING))
+                queue, = (key for key in page.evaluate(COPIES) if "notes.waiting" in key)
                 assert ADDED in kept["body"], json.dumps(kept)
                 app.end()
                 door.unlock()
@@ -210,6 +241,38 @@ def run(engines):
                 assert body.count(ADDED.strip()) == 1 and "Jory promised" in body, body
                 assert page.evaluate(WAITING) == [] and place() == further
                 say("a note whose saving was cut off is sent once after the browser was killed")
+                app.end()
+
+                older = wp.request(f"books/{book}/notes", session=reader)[0]["notes"][0]
+                note = {key: older[key] for key in ("href", "start", "end", "quote", "chapter")}
+                note.update(id=str(uuid4()), body="Written in the build before.")
+                waits = [{"kind": "add", "bookId": book, "id": note["id"], "input": note, "operation": str(uuid4())}]
+
+                def there():
+                    return any(one["id"] == note["id"] for one in wp.request(f"books/{book}/notes", session=reader)[0]["notes"])
+
+                page = app.before()
+                page.evaluate(OLDER, {queue: json.dumps(waits)})
+                stale = page.evaluate(COPIES)
+                assert queue in stale and "wordperch.offline.copied" in stale, stale
+                app.end(closes=True)
+                page = app.start()
+                still_signed_in(page)
+                until("sent what the older build kept", there)
+                until("cleared the queue", lambda: page.evaluate(WAITING) == [])
+                say("a note an older build left unsent is carried over and sent")
+
+                wp.request(f"notes/{note['id']}", method="DELETE", session=reader, status=204)
+                app.end()
+                page = app.before()
+                page.evaluate(OLDER, stale)
+                assert json.loads(page.evaluate(COPIES)[queue]) == waits
+                app.end(closes=True)
+                page = app.start()
+                still_signed_in(page)
+                page.wait_for_timeout(6000)
+                assert page.evaluate(WAITING) == [] and not there(), "a deleted note came back"
+                say("a deleted note stays deleted when a crash and an older build bring its unsent copy back")
                 app.end()
 
 

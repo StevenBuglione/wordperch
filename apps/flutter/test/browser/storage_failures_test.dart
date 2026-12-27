@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/offline/notes.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/offline/storage_web.dart';
 import 'package:wordperch_playground/data/web_settings.dart' as settings;
@@ -91,6 +92,47 @@ void main() {
     expect(await kept(notes), '["old"]');
     web.window.localStorage.setItem('wordperch.$notes', '["stray"]');
     expect(await kept(notes), '["old"]');
+  });
+
+  NoteQueue queue() => NoteQueue(
+    PlatformStore(),
+    'reader',
+    () async => false,
+    (_) async => null,
+  );
+  final note = {
+    'id': 'one',
+    'href': 'chapter',
+    'start': 0,
+    'end': 4,
+    'quote': 'Mara',
+    'body': 'Mine',
+  };
+
+  test('a note deleted here does not come back from an older build', () async {
+    final before = queue();
+    await before.add('book', note);
+    final stale = {
+      for (final key in [notes, 'offline.copied']) key: page(key)!,
+    };
+    await before.delete('book', 'one', 'Mine');
+    expect(before.waiting, isEmpty);
+    stale.forEach(
+      (key, value) => web.window.localStorage.setItem('wordperch.$key', value),
+    );
+    queues.olderBuildWrote = true;
+    final after = queue();
+    await after.storage.refresh();
+    expect(after.waiting, isEmpty);
+  });
+
+  test('a note deleted in the older build stays deleted', () async {
+    await queue().add('book', note);
+    web.window.localStorage.removeItem('wordperch.$notes');
+    queues.olderBuildWrote = true;
+    final after = queue();
+    await after.storage.refresh();
+    expect(after.waiting, isEmpty);
   });
 
   test(
