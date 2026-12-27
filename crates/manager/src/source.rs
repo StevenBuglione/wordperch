@@ -103,8 +103,8 @@ impl<H: Host> Installer<H> {
         let own_key = record.own_key.as_deref();
         let folder = match &record.source {
             None => return Ok(Vec::new()),
-            Some(Source::Releases(_)) => {
-                return Ok(self.on_page(record, |published| {
+            Some(Source::Releases(address)) => {
+                return Ok(self.on_page(address, own_key, |published| {
                     published.database.opens(database) && order(&published.release(), &current) == Ordering::Greater
                 }));
             }

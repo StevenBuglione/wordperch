@@ -96,11 +96,15 @@ impl<H: Host> Installer<H> {
             .or_else(|| held.as_ref().map(|record| record.port))
             .unwrap_or(PORT);
         if !self.host.is_port_free(port) {
+            let downloaded = request.bundle.file.starts_with(self.place.downloads());
+            let from = if downloaded {
+                String::new()
+            } else {
+                format!(" --file {}", request.bundle.file.display())
+            };
             return Err(
-                Problem::new(Code::PortInUse, format!("Port {port} is in use by another program.")).fixed_by(format!(
-                    "wordperch install --file {} --port <another port>",
-                    request.bundle.file.display()
-                )),
+                Problem::new(Code::PortInUse, format!("Port {port} is in use by another program."))
+                    .fixed_by(format!("wordperch install{from} --port <another port>")),
             );
         }
         self.check_space(bundle.manifest.unpacked_bytes())?;

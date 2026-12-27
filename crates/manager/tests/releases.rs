@@ -287,6 +287,11 @@ fn a_refused_install_leaves_nothing_behind() {
     server.page.puts(&file_of(1), vec![0; 4000]);
     assert_eq!(server.install(1).unwrap_err().code, Code::ReleasesUnreachable);
     assert!(!server.home.root().exists());
+    server.publishes(&[build(1)], 3, Vec::new());
+    server.home.takes_port(8785);
+    let problem = server.install(1).unwrap_err();
+    assert_eq!(problem.fix.as_deref(), Some("wordperch install --port <another port>"));
+    assert!(!server.home.root().exists());
     server.page.takes_away(&file_of(1));
     assert_eq!(server.install(1).unwrap_err().code, Code::ReleasesUnreachable);
     assert!(!server.home.root().exists());
@@ -405,6 +410,20 @@ fn looking_for_updates_sends_a_plain_download_and_nothing_else() {
     server.home.manager().updates(Some(&Source::ByHand)).unwrap();
     server.home.manager().updates(None).unwrap();
     assert_eq!(server.page.heard(), Vec::<String>::new());
+}
+
+#[test]
+fn another_address_used_once_offers_nothing_afterwards() {
+    let server = Server::running(From::Page);
+    let mirror = Page::open();
+    mirror.publishes(&server.home, &[build(1), build(2)], 5, Vec::new());
+    let once = Wanted {
+        from: Some(mirror.address()),
+        ..Wanted::default()
+    };
+    server.home.manager().update_published(&once, true, &()).unwrap();
+    server.home.manager().serving().unwrap();
+    assert!(server.home.told().offer.is_none(), "its own address has nothing newer");
 }
 
 #[test]

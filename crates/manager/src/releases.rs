@@ -344,8 +344,14 @@ impl<H: Host> Installer<H> {
         }
     }
 
-    pub(crate) fn on_page(&self, record: &Installation, fits: impl Fn(&Published) -> bool) -> Vec<Offered> {
-        let Some(found) = self.listing(&keys::trusted(record.own_key.as_deref())) else {
+    pub(crate) fn on_page(
+        &self,
+        address: &str,
+        own_key: Option<&str>,
+        fits: impl Fn(&Published) -> bool,
+    ) -> Vec<Offered> {
+        let kept = self.listing(&keys::trusted(own_key));
+        let Some(found) = kept.filter(|found| found.address == address) else {
             return Vec::new();
         };
         let newest = found.list.newest(fits).cloned();
