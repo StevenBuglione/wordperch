@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/details.dart';
+import 'package:wordperch_playground/reader/front/couch/reading_lane.dart';
 import 'package:wordperch_playground/reader/listen_tv.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
@@ -88,6 +89,33 @@ void main() {
       expect(sofa.controls.playing, isFalse);
     });
   });
+
+  for (final way in ReadingWay.values) {
+    final aloud = way == ReadingWay.listen;
+    testWidgets('a card in Continue Reading goes on in ${way.name} '
+        '${aloud ? 'aloud' : 'without a sound'}', (tester) async {
+      await TvSofa.run(tester, (sofa) async {
+        await sofa.open();
+        sofa.controls.setMode(way);
+        await sofa.tour.settle();
+        if (sofa.controls.playing) await sofa.press(ok);
+        expect(sofa.controls.playing, isFalse);
+        for (var i = 0; i < 3; i++) {
+          if (find.byType(ReadingPage).evaluate().isEmpty) break;
+          await sofa.press(back);
+          await sofa.tour.settle();
+        }
+        expect(find.byType(ReadingPage), findsNothing);
+        final lane = tester.widget<ReadingLane>(find.byType(ReadingLane));
+        lane.start(sofa.tour.book);
+        await sofa.tour.settle();
+        expect(find.byType(ReadingPage), findsOneWidget);
+        expect(sofa.controls.way, way);
+        expect(sofa.controls.playing, aloud);
+        if (aloud) await sofa.press(ok);
+      });
+    });
+  }
 
   testWidgets('Listen on a phone still waits for Play', (tester) async {
     await PhoneTour.run(tester, screen: const Size(393, 852), (tour) async {
