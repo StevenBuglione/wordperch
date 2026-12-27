@@ -474,8 +474,9 @@ class StudioLibrary {
             'id': 'reply',
             'kind': 'reply',
             'at': 2,
-            'title': 'Your reply',
-            'body': 'A future spoiler',
+            'title': 'A reply waits for Chapter 3',
+            'body':
+                'It talks about this book up to Chapter 3, so it opens when you get there.',
             'waitsFor': 3,
             'unread': !_inboxRead,
           },
