@@ -21,6 +21,7 @@ const RETURNED: &str = "returned.json";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Returned {
     pub returned: Counts,
+    pub out_of_sight: Counts,
     pub changed_since: Counts,
     pub refused: Counts,
     pub waiting: Vec<String>,
@@ -145,7 +146,8 @@ impl Returning<'_> {
             }
         }
         let (added, _) = Replaying::new(self.db, Wins::Missing).run(&whole)?;
-        found.returned = [added.applied, added.removed].concat();
+        found.returned = seen(added.applied, &added.out_of_sight);
+        found.out_of_sight = [added.out_of_sight, added.removed].concat();
         found.changed_since = added.kept_newer;
         found.refused = added.skipped;
         for (kind, rows) in partly {
@@ -272,7 +274,12 @@ impl Returning<'_> {
         match self.write(missing) {
             Ok(()) => {
                 self.db.execute_batch("RELEASE again")?;
-                add(&mut found.returned, missing.kind.name, 1);
+                let counts = if missing.kind.is_seen(missing.row) {
+                    &mut found.returned
+                } else {
+                    &mut found.out_of_sight
+                };
+                add(counts, missing.kind.name, 1);
                 Ok(())
             }
             Err(WritesError::Sqlite(refused)) => {
@@ -305,6 +312,21 @@ impl Returning<'_> {
         }
         Ok(())
     }
+}
+
+fn seen(applied: Counts, out_of_sight: &Counts) -> Counts {
+    let hidden = |name: &str| {
+        out_of_sight
+            .iter()
+            .find(|(held, _)| held == name)
+            .map_or(0, |(_, count)| *count)
+    };
+    applied
+        .into_iter()
+        .map(|(name, count)| (count - hidden(&name), name))
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, name)| (name, count))
+        .collect()
 }
 
 fn listed(from: &Row, part: &Part) -> Vec<Row> {
