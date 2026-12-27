@@ -67,17 +67,13 @@ class _SpokenWordsState extends State<SpokenWords> {
         0.0,
         scroll.position.maxScrollExtent,
       );
-      if (MediaQuery.disableAnimationsOf(context)) {
-        scroll.jumpTo(to);
-      } else {
-        unawaited(
-          scroll.animateTo(
-            to,
-            duration: StageLook.moving,
-            curve: StageLook.settle,
-          ),
-        );
-      }
+      unawaited(
+        scroll.glide(
+          to,
+          unlessStill(context, StageLook.moving),
+          along: StageLook.settle,
+        ),
+      );
     });
   }
 

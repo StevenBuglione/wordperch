@@ -8,6 +8,7 @@ import '../../data/adding/queue.dart';
 import '../../data/browse.dart' show GroupType;
 import '../../data/catalog.dart';
 import '../../domain/arrival.dart';
+import '../../ui/motion.dart';
 import '../admin/common.dart' show confirm;
 import '../collection_chrome.dart';
 import '../collection_page.dart';
@@ -52,13 +53,8 @@ class AddingDesk {
     context.visitChildElements(look);
     final page = found;
     if (page == null || page.pixels <= 0) return;
-    if (MediaQuery.disableAnimationsOf(context)) return page.jumpTo(0);
     unawaited(
-      page.animateTo(
-        0,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic,
-      ),
+      page.glide(0, unlessStill(context, const Duration(milliseconds: 420))),
     );
   }
 

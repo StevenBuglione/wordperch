@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'anchors.dart';
@@ -175,17 +174,9 @@ class PassageType {
 }
 
 class PassagePainter extends CustomPainter {
-  PassagePainter(
-    this.set,
-    this.glide,
-    this.look, {
-    required this.carried,
-    required this.hint,
-    required this.ask,
-  }) : super(repaint: glide.clock);
+  PassagePainter(this.set, this.glide, this.look, {required this.carried})
+    : super(repaint: glide.clock);
   final bool carried;
-  final String? hint;
-  final VoidCallback? ask;
   final PassageType set;
   final Glide<Object> glide;
   final StageLook look;
@@ -273,19 +264,4 @@ class PassagePainter extends CustomPainter {
   @override
   bool shouldRepaint(PassagePainter old) =>
       old.set != set || old.look != look || old.carried != carried;
-
-  @override
-  SemanticsBuilderCallback get semanticsBuilder =>
-      (size) => [
-        CustomPainterSemantics(
-          rect: Offset.zero & size,
-          properties: SemanticsProperties(
-            label: set.words.map((w) => w.text).join(' '),
-            hint: hint,
-            button: ask != null,
-            onTap: ask,
-            textDirection: TextDirection.ltr,
-          ),
-        ),
-      ];
 }

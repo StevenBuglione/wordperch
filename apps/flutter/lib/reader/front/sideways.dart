@@ -68,10 +68,8 @@ class _SidewaysShelfState extends State<SidewaysShelf> {
   Future<void> _startAgain() async {
     final scroll = _scroll!;
     if (!scroll.hasClients || scroll.offset == 0) return;
-    final time = motion(context, 480);
-    if (time == Duration.zero) return scroll.jumpTo(0);
     _returning = true;
-    await scroll.animateTo(0, duration: time, curve: Curves.easeOutQuart);
+    await scroll.glide(0, motion(context, 480), along: Curves.easeOutQuart);
     _returning = false;
   }
 

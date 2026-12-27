@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/spoken_echo.dart';
 import 'glide.dart';
+import 'keys.dart';
 import 'look.dart';
 import 'passage_painter.dart';
 
@@ -137,35 +138,48 @@ class _PassagePictureState extends State<PassagePicture>
           style: ready.quoteAnchor.style,
           wide: ready.quoteAnchor.wide,
         ));
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTapUp: !scope.asks
-              ? null
-              : (event) {
-                  final word = ready.wordAt(
-                    event.localPosition.translate(0, widget.lifted ? -pan : 0),
-                    lifted: widget.lifted,
-                  );
-                  if (word == null) return;
-                  final plain = word.replaceAll(
-                    RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
-                    '',
-                  );
-                  scope.touch('word:$plain', plain, scope.copy.what(plain));
-                },
-          child: RepaintBoundary(
-            child: CustomPaint(
-              size: size,
-              painter: PassagePainter(
-                ready,
-                glide,
-                scope.look,
-                carried: scope.carried == 'quote',
-                hint: scope.asks ? scope.copy.whatHappens : null,
-                ask: scope.asks
-                    ? () => scope.touch('quote', null, scope.copy.whatHappens)
-                    : null,
+        final ask = scope.asks
+            ? () => scope.touch('quote', null, scope.copy.whatHappens)
+            : null;
+        return Semantics(
+          container: true,
+          label: ready.words.map((word) => word.text).join(' '),
+          hint: ask == null ? null : scope.copy.whatHappens,
+          button: ask != null,
+          onTap: ask,
+          child: StageKeys(
+            press: ask,
+            radius: 20,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTapUp: !scope.asks
+                  ? null
+                  : (event) {
+                      final word = ready.wordAt(
+                        event.localPosition.translate(
+                          0,
+                          widget.lifted ? -pan : 0,
+                        ),
+                        lifted: widget.lifted,
+                      );
+                      if (word == null) return;
+                      final plain = word.replaceAll(
+                        RegExp(r'[^\p{L}\p{N}’-]', unicode: true),
+                        '',
+                      );
+                      scope.touch('word:$plain', plain, scope.copy.what(plain));
+                    },
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: size,
+                  painter: PassagePainter(
+                    ready,
+                    glide,
+                    scope.look,
+                    carried: scope.carried == 'quote',
+                  ),
+                ),
               ),
             ),
           ),
