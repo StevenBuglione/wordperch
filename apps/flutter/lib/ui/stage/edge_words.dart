@@ -101,6 +101,7 @@ class EdgeHeading extends StatelessWidget {
         hint: scope.asks ? scope.copy.tellMe(person.name) : null,
         child: StageKeys(
           press: ask,
+          room: StageKeys.aroundName,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: ask,
