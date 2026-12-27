@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/address_lines.dart';
 import 'package:wordperch_playground/ui/typography.dart';
+import 'package:wordperch_playground/ui/whole_label.dart';
 import 'package:wordperch_playground/ui/whole_words.dart';
 
 import 'support/phone_tour.dart';
@@ -105,6 +106,34 @@ void main() {
       said.take(said.length - 1),
       everyElement(anyOf(endsWith('.'), endsWith('-'))),
     );
+  });
+
+  testWidgets('a hint too long for its field sits where typing starts', (
+    tester,
+  ) async {
+    double bottom(RenderParagraph words) => words
+        .localToGlobal(
+          Offset(
+            0,
+            words.getDryBaseline(words.constraints, TextBaseline.alphabetic)!,
+          ),
+        )
+        .dy;
+    final style = type(17);
+    Widget field(String hint) => Material(
+      child: Builder(
+        builder: (context) => TextField(
+          style: style,
+          decoration: InputDecoration(hint: WholeLabel(hint, style: style)),
+        ),
+      ),
+    );
+    final whole = await drawn(tester, field('Ask'), 3, 200);
+    final usual = bottom(whole);
+    final words = await drawn(tester, field('Write the next question'), 3, 200);
+    expect(size(words), inInclusiveRange(11, 30));
+    expect(words.didExceedMaxLines, isFalse);
+    expect(bottom(words), moreOrLessEquals(usual, epsilon: 1.5));
   });
 
   testWidgets('no words are made smaller than 11 points', (tester) async {

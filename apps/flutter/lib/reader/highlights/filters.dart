@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -89,7 +91,17 @@ class HighlightFilters extends StatelessWidget {
                   spacing: 5,
                   children: [
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: tv ? 420 : 198),
+                      constraints: BoxConstraints(
+                        maxWidth: tv
+                            ? 420
+                            : math.min(
+                                MediaQuery.textScalerOf(anchor).scale(198),
+                                math.max(
+                                  198,
+                                  MediaQuery.sizeOf(anchor).width - 90,
+                                ),
+                              ),
+                      ),
                       child: text(
                         label,
                         tv ? 25 : 15,

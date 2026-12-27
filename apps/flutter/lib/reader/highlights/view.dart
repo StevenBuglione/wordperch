@@ -161,7 +161,7 @@ class HighlightViewState extends State<HighlightView>
                                       summary(context),
                                       tv ? 24 : 14,
                                       color: muted,
-                                      lines: 1,
+                                      lines: tv ? 1 : 3,
                                       phone: PhoneText.note,
                                     ),
                                   ],

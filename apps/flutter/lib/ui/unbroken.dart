@@ -9,14 +9,15 @@ import 'worded_end.dart';
 const smallestWords = 11.0;
 
 class Unbroken extends SingleChildRenderObjectWidget {
-  const Unbroken({required Widget super.child, super.key});
+  const Unbroken({required Widget super.child, this.line = false, super.key});
+  final bool line;
 
   static Widget of(BuildContext context, Widget words) =>
       stacksRows(context) ? Unbroken(child: words) : words;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderUnbroken(MediaQuery.textScalerOf(context));
+      _RenderUnbroken(MediaQuery.textScalerOf(context), line: line);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
@@ -26,7 +27,8 @@ class Unbroken extends SingleChildRenderObjectWidget {
 }
 
 class _RenderUnbroken extends RenderProxyBox {
-  _RenderUnbroken(this._scaler);
+  _RenderUnbroken(this._scaler, {required this.line});
+  final bool line;
   TextScaler _scaler;
   set scaler(TextScaler value) {
     if (value == _scaler) return;
@@ -48,6 +50,7 @@ class _RenderUnbroken extends RenderProxyBox {
 
   double _widest(RenderParagraph words, TextScaler scaler) {
     invokeLayoutCallback<BoxConstraints>((_) => words.textScaler = scaler);
+    if (line) return words.getMaxIntrinsicWidth(double.infinity);
     return _betweenBreaks(words) ?? words.getMinIntrinsicWidth(double.infinity);
   }
 
@@ -79,12 +82,15 @@ class _RenderUnbroken extends RenderProxyBox {
     if (wide <= room) return;
     final size = words.text.style?.fontSize ?? 14;
     var scale = _scaler.scale(size) / size;
-    final least = math.min(scale, math.max(1.0, smallestWords / size));
+    final least = math.min(
+      scale,
+      math.max(line ? 0.0 : 1.0, smallestWords / size),
+    );
     for (var tries = 0; tries < 4 && wide > room && scale > least; tries++) {
       scale = math.max(least, scale * (room - .5) / wide);
       wide = _widest(words, TextScaler.linear(scale));
     }
-    if (wide <= room) return;
+    if (line || wide <= room) return;
     final whole = words.text;
     final parted = Hyphens(words, room).within(whole);
     if (parted == null) return;

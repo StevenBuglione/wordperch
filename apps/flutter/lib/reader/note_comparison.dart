@@ -84,7 +84,6 @@ class _NoteComparison extends State<NoteComparison> {
                 context.words.notesCompareIntro,
                 23,
                 label: true,
-                lines: 5,
                 phone: PhoneText.lead,
               ),
               gap(25),

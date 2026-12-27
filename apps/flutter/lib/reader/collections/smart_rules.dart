@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/browse.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -36,7 +37,7 @@ class SmartRules extends StatelessWidget {
           children: [
             for (final entry in choices.entries)
               FilterChip(
-                label: Text(entry.value),
+                label: FitLine(Text(entry.value)),
                 selected: picked.contains(entry.key),
                 onSelected: (v) {
                   if (v) {
@@ -53,18 +54,22 @@ class SmartRules extends StatelessWidget {
     );
   }
 
-  Widget bound(String label, String value, ValueChanged<String> set) =>
-      Expanded(
-        child: TextFormField(
-          initialValue: value,
-          decoration: InputDecoration(labelText: label),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (v) {
-            set(v);
-            changed();
-          },
-        ),
-      );
+  Widget bound(
+    BuildContext context,
+    String label,
+    String value,
+    ValueChanged<String> set,
+  ) => Expanded(
+    child: TextFormField(
+      initialValue: value,
+      decoration: labelled(context, label),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      onChanged: (v) {
+        set(v);
+        changed();
+      },
+    ),
+  );
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -82,7 +87,7 @@ class SmartRules extends StatelessWidget {
         children: [
           for (final e in ShelfDraft.recent.entries)
             ChoiceChip(
-              label: Text(e.value),
+              label: FitLine(Text(e.value)),
               selected: (draft.days ?? 0) == e.key,
               onSelected: (_) {
                 draft.days = e.key == 0 ? null : e.key;
@@ -96,9 +101,9 @@ class SmartRules extends StatelessWidget {
       gap(8),
       Row(
         children: [
-          bound('Shortest', draft.min, (v) => draft.min = v),
+          bound(context, 'Shortest', draft.min, (v) => draft.min = v),
           gap(10),
-          bound('Longest', draft.max, (v) => draft.max = v),
+          bound(context, 'Longest', draft.max, (v) => draft.max = v),
         ],
       ),
       for (final field in ['genres', 'authors', 'series'])
@@ -189,11 +194,10 @@ class _RulePickerState extends State<_RulePicker> {
           controller: input,
           onChanged: (_) => setState(() {}),
           onSubmitted: free ? choose : null,
-          decoration: InputDecoration(
-            labelText: free
-                ? context.words.clientAddAGenre
-                : 'Find ${widget.field}',
-            suffixIcon: free
+          decoration: labelled(
+            context,
+            free ? context.words.clientAddAGenre : 'Find ${widget.field}',
+            end: free
                 ? IconButton(
                     tooltip: context.words.clientAddGenre,
                     icon: const WpGlyph(Icons.add),
@@ -207,7 +211,7 @@ class _RulePickerState extends State<_RulePicker> {
           children: [
             for (final id in widget.selected)
               InputChip(
-                label: Text(free ? id : names[id] ?? 'Unknown'),
+                label: FitLine(Text(free ? id : names[id] ?? 'Unknown')),
                 onDeleted: () {
                   widget.selected.remove(id);
                   widget.changed();
@@ -216,7 +220,7 @@ class _RulePickerState extends State<_RulePicker> {
             if (q.isNotEmpty)
               for (final e in matches)
                 ActionChip(
-                  label: Text(e.value),
+                  label: FitLine(Text(e.value)),
                   onPressed: () => choose(e.key),
                 ),
           ],

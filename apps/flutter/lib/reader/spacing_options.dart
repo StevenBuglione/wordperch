@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/whole_label.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
@@ -155,7 +156,7 @@ class SpacingOptions extends StatelessWidget {
                 ChoiceChip(
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   visualDensity: VisualDensity.standard,
-                  label: Text(option.value),
+                  label: FitLine(Text(option.value)),
                   selected: chosen == option.key,
                   onSelected: (_) => option.key == 'custom'
                       ? set(current)
