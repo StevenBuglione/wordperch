@@ -26,7 +26,7 @@ Future<bool> addToOwnBook(
   CatalogBook recording,
 ) async {
   bool fits(CatalogBook book) => book.id != recording.id && !book.recorded;
-  final picked = displayOf(context).readerChrome
+  final picked = displayOf(context).mobile
       ? await showChatSheet<ChatChoice>(
           context,
           (w) => w.notesChooseBook,

@@ -146,12 +146,6 @@ class ChatModels {
         : null;
   }
 
-  List<ModelId> toggle(ModelId choice) {
-    final copy = [...favorites];
-    if (!copy.remove(choice)) copy.add(choice);
-    return copy.length > 24 ? copy.sublist(copy.length - 24) : copy;
-  }
-
   bool get large => accounts.fold(0, (n, a) => n + a.models.length) > 8;
 
   List<MenuLine> lines(

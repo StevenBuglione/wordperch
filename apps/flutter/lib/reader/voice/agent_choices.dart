@@ -8,7 +8,6 @@ import '../../data/ai_accounts.dart';
 import '../../data/voice_agents.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
-import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/owner_voices.dart';
 import '../admin/provider_review.dart';
@@ -25,29 +24,17 @@ import 'sampler.dart';
 import 'scope.dart';
 import 'voice_picker.dart';
 
-Future<bool> chooseAgent(
-  BuildContext context,
-  LibrarySession session,
-  VoiceDesk desk,
-) async =>
-    await showPanel<bool>(
-      context,
-      AgentChoices(session, desk, talking: true),
-    ) ??
-    false;
-
 class AgentChoices extends StatefulWidget {
   const AgentChoices(
     this.session,
     this.desk, {
-    this.talking = false,
     this.voices = false,
     this.changed,
     super.key,
   });
   final LibrarySession session;
   final VoiceDesk desk;
-  final bool talking, voices;
+  final bool voices;
   final VoidCallback? changed;
   @override
   State<AgentChoices> createState() => _AgentsState();
@@ -95,22 +82,16 @@ class _AgentsState extends State<AgentChoices> {
     }
   }
 
-  Future<void> use(VoiceAgentInfo agent, {bool talk = false}) =>
-      attempt(() async {
-        if (talk) sampler.stop();
-        final now = await widget.desk.change(
-          agent,
-          allowed: true,
-          voice: voiceOf(agent),
-        );
-        Haptics.set();
-        shown = agent.id;
-        if (talk && mounted) {
-          leavePage(context, true);
-          return null;
-        }
-        return now;
-      });
+  Future<void> use(VoiceAgentInfo agent) => attempt(() async {
+    final now = await widget.desk.change(
+      agent,
+      allowed: true,
+      voice: voiceOf(agent),
+    );
+    Haptics.set();
+    shown = agent.id;
+    return now;
+  });
 
   Future<void> keep(VoiceAgentInfo agent) async {
     final (desk, before) = (widget.desk, _kept);
@@ -212,7 +193,7 @@ class _AgentsState extends State<AgentChoices> {
 
   Widget group(List<Widget> rows, {String? title, String? note}) =>
       displayOf(context).mobile
-      ? PhoneGroup(rows, title: title, footer: note, elevated: widget.talking)
+      ? PhoneGroup(rows, title: title, footer: note)
       : OptionGroup(rows, title: title, note: note);
 
   String? company(VoiceAgentInfo agent) => switch (agent.provider) {
@@ -293,10 +274,7 @@ class _AgentsState extends State<AgentChoices> {
         CallSound.busy.value ? w.voicePickAfterCall : w.voicePickSwipe,
       if (sounds && !asks && agent.paidBy == PluginPayer.reader)
         w.voicePickPlan,
-      if (widget.talking)
-        w.voiceGoes(agent.destination)
-      else
-        w.talkSends(agent.destination),
+      w.talkSends(agent.destination),
       if (agent.answeredBy case final who?) w.talkAnsweredBy(who),
       if (agent.kept case final kept?) w.voiceKept(kept),
       if (agent.paidBy == PluginPayer.owner) w.listenServerPaidOwner,
@@ -320,29 +298,12 @@ class _AgentsState extends State<AgentChoices> {
           ],
         ),
       ),
-      if (asks || widget.talking) ...[
+      if (asks) ...[
         gap(20),
-        action(
-          !asks
-              ? w.voiceUse(agent.name_)
-              : widget.talking
-              ? w.voiceAllow
-              : w.talkAllow,
-          Icons.graphic_eq,
-          () => use(agent, talk: widget.talking),
-          primary: true,
-        ),
-        if (asks && sounds && widget.talking)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: TextButton(
-              onPressed: () => use(agent),
-              child: Text(w.voicePickAllowOnly),
-            ),
-          ),
+        action(w.talkAllow, Icons.graphic_eq, () => use(agent), primary: true),
       ],
       if (agent.allowed == true && !widget.voices) ...[
-        gap(widget.talking ? 8 : 24),
+        gap(24),
         group([
           PhoneRow(
             w.voiceStopSending(agent.destination),
@@ -363,7 +324,6 @@ class _AgentsState extends State<AgentChoices> {
     for (final agent in offer.ready) {
       if (agent.id == shown) open = agent;
     }
-    final single = widget.talking && offer.agents.length == 1;
     return AbsorbPointer(
       absorbing: busy,
       child: AnimatedOpacity(
@@ -372,12 +332,7 @@ class _AgentsState extends State<AgentChoices> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (single && open != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: text(open.name_, 18, bold: true, phone: PhoneText.body),
-              )
-            else if (!widget.voices)
+            if (!widget.voices)
               group([
                 for (final agent in offer.agents)
                   line(agent, chosen: agent.id == (open?.id ?? current?.id)),
@@ -394,19 +349,6 @@ class _AgentsState extends State<AgentChoices> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (widget.talking) ...[
-        Semantics(
-          header: true,
-          child: text(
-            context.words.voiceOptions,
-            23,
-            tracking: -.6,
-            bold: true,
-            phone: PhoneText.heading,
-          ),
-        ),
-        gap(16),
-      ],
       if (message case final words?)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

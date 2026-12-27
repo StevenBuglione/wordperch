@@ -21,7 +21,7 @@ class ContainerStatus extends StatelessWidget {
     (c, data, page) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (api.powers.install && !displayOf(c).readerChrome)
+        if (api.powers.install && !displayOf(c).mobile)
           AgentPrograms(data, page),
         SandboxActivity(data, page),
       ],

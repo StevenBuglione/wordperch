@@ -83,7 +83,7 @@ class _PlayerLift extends State<PlayerLift>
     final speed = end?.primaryVelocity ?? 0;
     if (end != null &&
         ModalRoute.isCurrentOf(context) == true &&
-        (speed < -260 || (speed < 120 && travel >= 58))) {
+        (speed < -260 || speed < 120 && travel >= 58)) {
       leaveOpen();
       widget.open(rise.value == 0 ? null : lifted(rise.value));
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -247,7 +247,6 @@ class LiftedPlayer extends StatelessWidget {
                         screen: screen,
                         insets: insets,
                         playing: player.playing,
-                        question: item.voice?.hasParkedQuestion ?? false,
                         rtl: Directionality.of(context) == TextDirection.rtl,
                         spread: spread,
                         expanded: expanded,

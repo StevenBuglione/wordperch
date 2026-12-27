@@ -195,19 +195,19 @@ The browser speech test checks the temporary Listen shortcut separately from cha
 
 ## Finishing a chapter or book
 
-On a tablet, desktop web and TV, the last page of a chapter has the completion and Look back controls. On a phone the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
+On TV, the last page of a chapter has the completion and Look back controls. Everywhere else the chapter simply ends, turning past it asks the server to count it, and only the end of the book has a page with Finish the book. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
 ## Chats
 
-On a phone, the Chats tab opens the composer with the current chat. **All chats** opens the list. On wider screens it opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
+The Chats tab opens the composer with the current chat. **All chats** opens the list, which stays beside the chat where the window has room for both. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
-On tablets and wide browser windows, Ask in the reader opens a sheet below 840 logical pixels and docks above that. Phones open the chat instead ([inside a book](#inside-a-book)). The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
+Ask in the reader opens the book's chat ([inside a book](#inside-a-book)). A window at least 1000 logical pixels wide keeps the chat beside the page, and one of 1500 or more keeps both pages of a spread as well. A narrower window opens it over the page. The draft stays with the chat when the window changes size. TV has a Talk page of its own.
 
 The web selection footer exposes the same actions as the native text toolbar. Highlight uses the current UTF-16 range, capped at 4,000 complete code units. An overlapping saved annotation reopens in the editor. Ask waits for input, while Explain submits the existing fixed question after the normal account and terms checks. Only the first message carries the selection. Reader links, plain Ask and reopening a chat do not submit.
 
-Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the phone chat from a selection, and the panel on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
+Run `tests/integration/flutter_pane.py` against the release reader for the draft and highlight round trip. It rejects any AI write. It opens the chat from a selection on a phone, and beside the page on a wide screen. `test/book_chat_test.dart` uses synthetic models to follow each way into the phone chat and voice and back to the same line. The disposable Android upgrade check exercises the panel and system Back before the reading mode checks.
 
 The per-session activity feed follows the existing newline-delimited task endpoint. A reconnect refreshes the list before reopening the stream, backing off from one second to 30 seconds. A signed-out or unsupported account stops the loop. The stream, partial answers and latest 50 completed tasks are discarded with the session. A thread opened during an answer merges saved turns with concurrent events by ID. Retries of interrupted sends use the same operation ID when the question, model and context are unchanged.
 
@@ -215,7 +215,7 @@ Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title
 
 ### The phone chat
 
-Phones and phone-width windows use the redesigned chat. Wider windows, tablets and TV keep the chat described above. Turning a phone sideways keeps the new one. `newChatOn` in `lib/reader/composer/switch.dart` decides.
+Phones, tablets and browser windows of every width share this chat. TV has its own. `newChatOn` in `lib/reader/composer/switch.dart` decides.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -237,7 +237,7 @@ Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all op
 - **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
 - **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
 
-Tablets, wide browser windows and TV keep `ReaderAskHost`, `AskPage`, `AskWorkspace` and `TalkPanel`. `tool/layers.dart` lists the only files that may open them, and an assertion in debug builds fails if a phone does.
+Only TV still opens `AskPage`, from the questions of a chapter's Look back. `tool/layers.dart` lists the only files that may open it, and an assertion in debug builds fails if another screen does.
 
 #### The Chats page
 
@@ -289,9 +289,9 @@ The existing browser and Android one-shot speech prompt is independent of provid
 
 ## Talk about this passage
 
-This section describes the panel on tablets and in wide browser windows. A phone opens the [live call](#inside-a-book).
+Talk opens the [live call](#inside-a-book) on every screen but TV, which has its own.
 
-The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
+The reader checks the server’s voice availability when an eligible reader opens a book. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
 
 Only Speak requests microphone access. The microphone then stays open until Mute, End, leaving, the background or a lost connection, and the reader can talk over an answer. The reader can type if microphone access is denied. A lost connection needs an explicit reconnect, and the microphone stays closed until the next Speak. Leaving the sheet stops the audio. What was said is already [saved in the reader's chat](../v2.0/platform/voice-agents.md#the-words-are-saved-in-the-chat) when the server saves talks, and is discarded otherwise. Audio is in-memory mono PCM16 at 24 kHz. With a server that has no live conversations, Speak opens one window of eight seconds and waiting for an answer expires after twenty.
 

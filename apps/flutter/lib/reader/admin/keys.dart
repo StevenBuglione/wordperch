@@ -92,7 +92,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
               hintText: context.words.clientUptimeMonitor,
             ),
           ),
-          if (displayOf(c).readerChrome)
+          if (displayOf(c).mobile)
             PhoneChoice(
               context.words.settingsExpires,
               lifetimes,
@@ -110,7 +110,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
                 ),
             ]),
           gap(12),
-          if (displayOf(c).readerChrome)
+          if (displayOf(c).mobile)
             FilledButton(
               onPressed: page.busy ? null : () => create(page),
               child: Text(context.words.adminMakeKey),

@@ -261,11 +261,7 @@ class _NoteRow extends StatelessWidget {
     };
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: tv
-            ? 20
-            : d.mobile
-            ? 3
-            : 15,
+        horizontal: tv ? 20 : 3,
         vertical: dense
             ? 9
             : tv
@@ -435,9 +431,7 @@ class _RecentNote extends StatelessWidget {
             ? 21
             : compact
             ? 9
-            : d.mobile
-            ? 15
-            : 16,
+            : 15,
         horizontal: tv ? 18 : 2,
       ),
       decoration: BoxDecoration(
@@ -462,8 +456,6 @@ class _RecentNote extends StatelessWidget {
                     ? 76
                     : compact
                     ? 34
-                    : d.sidePanels
-                    ? (d.h * .06).clamp(50.0, 60.0)
                     : 50,
               ),
               PositionedDirectional(
@@ -515,11 +507,9 @@ class _RecentNote extends StatelessWidget {
                 note.name,
                 tv
                     ? 32
-                    : d.mobile
-                    ? compact
-                          ? 17
-                          : 20
-                    : 21,
+                    : compact
+                    ? 17
+                    : 20,
                 bold: true,
                 tracking: -.45,
                 lines: tall ? null : 2,
@@ -528,7 +518,7 @@ class _RecentNote extends StatelessWidget {
                 note.shelfIn(context.words),
                 tv
                     ? 25
-                    : d.mobile && !compact
+                    : !compact
                     ? 17
                     : 16,
                 phone: compact ? PhoneText.second : PhoneText.body,

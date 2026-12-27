@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/notebook/block.dart';
 import '../../../kit.dart';
-import '../../../ui/adaptive.dart';
 import '../../../ui/cover_tint.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/visuals/look.dart' show readableOn;
@@ -26,7 +25,7 @@ class PageLook {
     tint,
     context.words,
     bold: MediaQuery.boldTextOf(context),
-    phone: displayOf(context).mobile,
+    phone: true,
   );
 
   Color get glow => tone == Tones.contrast ? tone.accent : tint.start;

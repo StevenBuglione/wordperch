@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/foot_room.dart';
-import '../chat/phone_passage.dart';
 import '../composer/hub.dart';
 import '../composer/open_book.dart' show PagePassage;
 import '../device_style.dart';
 import '../display_options.dart';
 import '../page_tone.dart';
+import '../passage_asked.dart';
 import '../reading_session.dart';
 import 'leave.dart';
 import 'room.dart';
@@ -129,8 +129,7 @@ class _BesideTalk extends State<BesideTalk> {
                 data: reading,
                 child: PageSpread(
                   two: open ? beside && room.spreadBesideTalk : beside,
-                  child: PhoneQuestionSlot(
-                    null,
+                  child: PassageAsked(
                     passage: open ? passage : null,
                     child: child,
                   ),

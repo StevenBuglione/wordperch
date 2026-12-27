@@ -886,21 +886,6 @@ async def phone_ask(page, display, initial, args):
         await capture(page, name, args)
 
 
-async def phone_question(page, display, initial, args, steps):
-    assert initial['href'] and 'Selected passage' in initial['controls'], initial
-    for step, _, _ in steps:
-        name = f"{display}-selection-{step}"
-        state = await sample_step(page, "questionReview/" + step, name, args.output)
-        if step in ("draft", "expand", "sheet", "restore", "save"):
-            assert {"@questionDraft", "Send", "Selected passage"} <= set(state["controls"]), state
-        if step in ("minimize", "read"):
-            assert "@questionDraft" not in state["controls"] and "@page" in state["controls"], state
-            assert (state["href"], state["offset"]) == (initial["href"], initial["offset"]), state
-        if step == "citation":
-            assert "Add note" not in state["controls"], state
-        await capture(page, name, args)
-
-
 async def phone_note(page, display, initial, args):
     assert {"Practice", "Read passage", "Edit note"} <= set(initial["controls"])
     for step in ("practice", "reveal", "again", "note", "source", "back", "filter", "clear", "reopen"):
@@ -1078,35 +1063,6 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output, tablet_layout)
-                    if tablet_layout and args.motion and scene in model["tabletReview"]:
-                        plan = model["landscapeNavigation"] if tablet_layout == "landscape" and scene == "library" else model["tabletReview"][scene]
-                        for step, _, _ in plan:
-                            name = f"{display}-{scene}-{step}"
-                            state = await sample_step(page, f"tabletReview/{scene}/{step}", name, args.output)
-                            if scene == "listenChapters":
-                                if step in ("next", "close"):
-                                    # Slow frame readback can leave the outgoing list in the tree.
-                                    await page.wait_for_function(
-                                        "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Bookmarks')",
-                                        timeout=3500, polling=80)
-                                    state = await command(page, "probe")
-                                assert "@silent" in state["controls"], state
-                                assert state["href"] == ("a" if step in ("marks", "list") else "b"), state
-                                assert ("Bookmarks" in state["controls"]) == (step not in ("next", "close")), state
-                            if scene == "library":
-                                if step == "collapse":
-                                    # The recorded state predates readback of the last frame. Wait for
-                                    # the outgoing sidebar to unmount before inspecting the shelf.
-                                    await page.wait_for_function(
-                                        "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Authors')",
-                                        timeout=3500, polling=80)
-                                    state = await command(page, "probe")
-                                controls = state["controls"]
-                                if tablet_layout == "landscape" and step in ("show", "home", "collapse"):
-                                    assert "Navigation" in controls and ("Authors" in controls) == (step != "collapse"), state
-                                else:
-                                    assert ("Close" in controls) == (step in ("show", "overlay", "panel")), state
-                            await capture(page, name, args)
                     if scene == "home" and args.motion and reader_tours:
                         if display == "phone":
                             await phone_tab_motion(page, args)
@@ -1172,19 +1128,6 @@ async def display_check(browser, model, display, args, limit):
                                 assert "@input" in state["controls"], state
                             assert "Account" not in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "talk" and args.motion and tablet_layout:
-                        for step, _, _ in model["voiceReview"]:
-                            name = f"{display}-talk-{step}"
-                            state = await sample_step(page, "voiceReview/" + step, name, args.output)
-                            if step != "end":
-                                assert "@simulatedVoice" in state["controls"], state
-                            if step == "interrupt":
-                                assert "@voiceTurn0" in state["controls"], state
-                            if step == "end":
-                                assert "@voicePanel" not in state["controls"] and state["href"] == "a", state
-                            else:
-                                assert "End conversation" in state["controls"], state
-                            await capture(page, name, args)
                     if scene == "editor" and args.motion and reader_tours:
                         for step, _, _ in model["writingReview"]:
                             name = f"{display}-editor-{step}"
@@ -1203,8 +1146,6 @@ async def display_check(browser, model, display, args, limit):
                             if step == "evidence" and display not in ("phone", "small"):
                                 assert "Close" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "selection" and args.motion and tablet_layout:
-                        await phone_question(page, display, state, args, model["questionReview"])
                     if scene == "ask" and args.motion and reader_tours:
                         await phone_ask(page, display, state, args)
                     if scene == "note" and args.motion and reader_tours:

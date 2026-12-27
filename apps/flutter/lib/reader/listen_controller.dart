@@ -15,7 +15,6 @@ import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
 import 'chapter_reading.dart';
-import 'chat/parked_question.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'listening/heard_book.dart';
@@ -39,19 +38,6 @@ class ListenController extends ChangeNotifier
   }
   @override
   final ReadingSession r;
-  ParkedQuestion? _question;
-  bool get hasParkedQuestion => _question != null;
-
-  void parkQuestion(ParkedQuestion? question) {
-    _question?.controller.dispose();
-    _question = question;
-  }
-
-  ParkedQuestion? takeQuestion() {
-    final question = _question;
-    _question = null;
-    return question;
-  }
 
   final Speaker speaker;
   final AudioOutput? _output;
@@ -582,7 +568,6 @@ class ListenController extends ChangeNotifier
   void dispose() {
     _closed = true;
     SoundFloor.shared.leave(this);
-    parkQuestion(null);
     r.removeListener(_followReader);
     r.stopVoice = null;
     pause();

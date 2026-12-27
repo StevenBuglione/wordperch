@@ -5,7 +5,6 @@ import '../../domain/book_answer.dart';
 import '../../kit.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/whole_label.dart';
-import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
 
@@ -37,9 +36,8 @@ class _BookEvidenceState extends State<BookEvidence> {
     final entries = a.ordered;
     if (entries.isEmpty) return const SizedBox.shrink();
     final w = context.words;
-    final tv = displayOf(context).couch;
-    final size = tv ? 26.0 : 17.0;
-    final gapSize = tv ? 18.0 : 12.0;
+    const size = 17.0;
+    const gapSize = 12.0;
     Widget group(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: gapSize,
@@ -49,17 +47,12 @@ class _BookEvidenceState extends State<BookEvidence> {
       text(label, size, color: muted, bold: true),
       text(
         source['quote'] as String,
-        tv ? 32 : 21,
+        21,
         book: true,
         height: 1.4,
         phone: PhoneText.lead,
       ),
-      action(
-        w.studyReadPassage,
-        Icons.menu_book,
-        () => widget.read(source),
-        tv: tv,
-      ),
+      action(w.studyReadPassage, Icons.menu_book, () => widget.read(source)),
     ]);
     String when(String time, Json item) => switch (a.printed(item['chapter'])) {
       final number? => w.studyWhenChapter(time, number),
@@ -78,8 +71,7 @@ class _BookEvidenceState extends State<BookEvidence> {
 
       return group([
         text(w.studyFromYourReading, size, bold: true, color: muted),
-        if (!tv &&
-            entries.length <= 3 &&
+        if (entries.length <= 3 &&
             MediaQuery.textScalerOf(context).scale(16) < 23)
           ReaderSegments<int>(
             values: {for (final (i, _) in entries.indexed) i: name(i)},
@@ -94,7 +86,7 @@ class _BookEvidenceState extends State<BookEvidence> {
               for (final (i, _) in entries.indexed)
                 ChoiceChip(
                   label: FitLine(
-                    Text(name(i), style: TextStyle(fontSize: size)),
+                    Text(name(i), style: const TextStyle(fontSize: size)),
                   ),
                   selected: i == cursor,
                   onSelected: (_) => setState(() => cursor = i),
@@ -103,7 +95,7 @@ class _BookEvidenceState extends State<BookEvidence> {
           ),
         text(
           selected['quote'] as String,
-          tv ? 32 : 22,
+          22,
           book: true,
           height: 1.4,
           phone: PhoneText.lead,
@@ -112,7 +104,6 @@ class _BookEvidenceState extends State<BookEvidence> {
           w.studyReadPassage,
           Icons.menu_book,
           () => widget.read(selected),
-          tv: tv,
         ),
       ]);
     }
@@ -134,14 +125,13 @@ class _BookEvidenceState extends State<BookEvidence> {
             w.studyPracticePassage,
             Icons.school_outlined,
             () => setState(() => practice = true),
-            tv: tv,
           );
         }
         return group([
           text(w.studyFillMissingWord, size, bold: true, color: muted),
           text(
             revealed ? quote : prompt,
-            tv ? 32 : 21,
+            21,
             book: true,
             height: 1.4,
             phone: PhoneText.lead,
@@ -150,7 +140,6 @@ class _BookEvidenceState extends State<BookEvidence> {
             revealed ? w.commonTryAgain : w.studyRevealWord,
             null,
             () => setState(() => revealed = !revealed),
-            tv: tv,
           ),
         ]);
       case AnswerBlock.recall:
@@ -162,7 +151,7 @@ class _BookEvidenceState extends State<BookEvidence> {
         if (widget.reveal == null) return passage(label, moment);
         return group([
           text(label, size, bold: true),
-          action(w.studyRevealPassage, null, widget.reveal!, tv: tv),
+          action(w.studyRevealPassage, null, widget.reveal!),
         ]);
       case AnswerBlock.sources:
         if (widget.latest) return trail();
@@ -199,8 +188,7 @@ class BookFacts extends StatelessWidget {
   final BookAnswer answer;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
-    final size = tv ? 26.0 : 16.0;
+    const size = 16.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
@@ -208,15 +196,9 @@ class BookFacts extends StatelessWidget {
         if (answer.subtitle case final s?) text(s, size, bold: true),
         for (final line in answer.lines) text(line, size, height: 1.45),
         if (answer.because case final why?)
-          text(
-            why,
-            tv ? 26 : 17,
-            color: muted,
-            book: !displayOf(context).mobile,
-            height: 1.45,
-          ),
+          text(why, 17, color: muted, height: 1.45),
         if (!answer.written && answer.facts.isEmpty)
-          text(context.words.studyAskBookWords, tv ? 20 : 13, color: muted),
+          text(context.words.studyAskBookWords, 13, color: muted),
       ],
     );
   }
@@ -237,7 +219,7 @@ class BookSources extends StatelessWidget {
         : w.studyFromChapters)(chapters.length, chapters.join(', '));
     return text(
       answer.written ? w.studyAiAnswerFrom(from) : from,
-      displayOf(context).couch ? 20 : 13,
+      13,
       color: muted,
     );
   }

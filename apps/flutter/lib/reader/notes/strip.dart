@@ -19,11 +19,11 @@ class NoteStrip extends StatelessWidget {
   final FocusNode? lastFocus;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch, t = Tones.of(context);
+    final d = displayOf(context), t = Tones.of(context);
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: tv ? 600 : 400),
+        constraints: const BoxConstraints(maxWidth: 400),
         child: Semantics(
           role: SemanticsRole.tabBar,
           container: true,
@@ -42,7 +42,7 @@ class NoteStrip extends StatelessWidget {
                       AnimatedContainer(
                         duration: motion(context, 155),
                         curve: curve,
-                        constraints: BoxConstraints(minHeight: tv ? 62 : 44),
+                        constraints: const BoxConstraints(minHeight: 44),
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
@@ -60,11 +60,7 @@ class NoteStrip extends StatelessWidget {
                         ),
                         child: text(
                           labels[i],
-                          tv
-                              ? 23
-                              : d.short
-                              ? 13
-                              : 15,
+                          d.short ? 13 : 15,
                           bold: i == selected,
                           lines: 1,
                           color: i == selected ? t.ink : t.secondary,

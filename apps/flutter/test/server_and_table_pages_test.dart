@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/devices.dart';
 import 'package:wordperch_playground/reader/chat/answer_text.dart';
-import 'package:wordperch_playground/reader/pairing.dart';
+import 'package:wordperch_playground/reader/devices/phone_devices.dart';
 import 'package:wordperch_playground/reader/settings/fresh.dart';
 
 import 'support/phone_tour.dart';
@@ -30,7 +30,7 @@ void main() {
 
   testWidgets('a device not used lately can be removed', (tester) async {
     await PhoneTour.run(tester, screen: phone, (tour) async {
-      await tour.prefer(DevicesPage(tour.session));
+      await tour.prefer(PhoneDevices(tour.session));
       await tour.tapStarting('Not used lately');
       await tour.tap('Firefox on Windows');
       await tour.tap('Sign out');

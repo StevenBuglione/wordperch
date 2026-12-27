@@ -8,7 +8,6 @@ import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../chapter_reading.dart';
-import '../chat/phone_passage.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -137,9 +136,7 @@ class _FocusFrameState extends State<FocusFrame> {
                     ? onPhone(c, UiEdge.page, 24)
                     : math.min(width * .052, 100.0);
                 final side = compact ? 12.0 : margin - 10;
-                final bottom = displayOf(c).panelLayout
-                    ? 6.0
-                    : short
+                final bottom = short
                     ? 8.0
                     : compact
                     ? 16.0
@@ -153,8 +150,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   unawaited(focusMenu(trigger, r, more: false));
                 }
 
-                final phone =
-                    device.mobile || displayOf(c).readerChrome && width >= 360;
+                final phone = device.mobile;
                 final largeText =
                     phone &&
                     !short &&
@@ -173,9 +169,7 @@ class _FocusFrameState extends State<FocusFrame> {
                         tint: titleInk,
                       ),
                     ),
-                    if (PhoneQuestionSlot.of(c) case final bar?)
-                      Expanded(child: bar)
-                    else if (short)
+                    if (short)
                       Expanded(
                         child: widget.dock(display: phone ? display : null),
                       )
@@ -242,8 +236,6 @@ class _FocusFrameState extends State<FocusFrame> {
                           rulerChanged: rulerChanged,
                         ),
                       )
-                    : phone && (!short || width >= 650)
-                    ? PhonePace(r)
                     : Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -303,9 +295,7 @@ class _FocusFrameState extends State<FocusFrame> {
                         ),
                       if (largeText)
                         Align(
-                          alignment: device.mobile
-                              ? AlignmentDirectional.centerEnd
-                              : Alignment.center,
+                          alignment: AlignmentDirectional.centerEnd,
                           child: tools,
                         )
                       else if (stacked || width < 470) ...[
