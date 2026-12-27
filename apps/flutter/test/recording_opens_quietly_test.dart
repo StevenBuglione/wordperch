@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/front/couch/reading_lane.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
@@ -41,16 +42,20 @@ Future<void> _open(
   Future<void> Function(PhoneTour tour, LibrarySession session) body, {
   bool tv = false,
 }) {
+  final shown = {...first, if (tv) 'coverPath': '/api/v2/books/1/cover'};
   final server = FrontServer(
     [first, ...FrontServer.shelf(9).skip(2)],
     home: {
-      'featured': first,
-      'reading': [first],
-      'books': [first],
+      'featured': shown,
+      'reading': [shown],
+      'books': [shown],
     },
   );
   final audio = AudiobookServer()..elsewhere(0, 40000);
   http.Response? answer(http.BaseRequest request) {
+    if (request.url.path.endsWith('display/home')) {
+      return server.call(http.Request('GET', Uri.parse('/api/v2/home')));
+    }
     if (request.url.path.endsWith('books/1')) {
       return http.Response(
         jsonEncode(first),
@@ -163,6 +168,33 @@ void main() {
         });
       });
     }
+  }
+
+  for (final alone in [true, false]) {
+    final kind = alone ? 'only a recording' : 'a recording heard last';
+    testWidgets('a card in Continue Reading on a TV plays $kind', (
+      tester,
+    ) async {
+      final book = _recorded(alone: alone);
+      await _open(tester, const Size(1920, 1080), book, (tour, session) async {
+        final lane = tester.widget<ReadingLane>(find.byType(ReadingLane));
+        lane.start(CatalogBook.fromJson(book));
+        await tour.settle(40);
+        expect(find.byType(HeardPage), findsOneWidget);
+        expect(session.heard.value?.playing, isTrue);
+      }, tv: true);
+    });
+
+    testWidgets('the Play key on Home on a TV plays $kind', (tester) async {
+      await _open(tester, const Size(1920, 1080), _recorded(alone: alone), (
+        tour,
+        session,
+      ) async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
+        await tour.settle(40);
+        expect(session.heard.value?.playing, isTrue);
+      }, tv: true);
+    });
   }
 
   testWidgets('a phone opens a recording paused on the TV', (tester) async {

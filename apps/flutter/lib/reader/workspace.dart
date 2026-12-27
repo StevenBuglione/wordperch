@@ -1213,8 +1213,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
-    if (book != null && mounted && !atBook) unawaited(speak(book));
+    if (book != null && mounted && !atBook) unawaited(goOn(book));
   }
+
+  Future<void> goOn(CatalogBook book) =>
+      book.heard?.playable ?? false ? hear(book) : speak(book);
 
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
@@ -1686,6 +1689,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             : null,
         resume: displayOf(context).couch ? resume : null,
         listen: hear,
+        goOn: goOn,
         passage: (mark) => unawaited(openMark(mark)),
         visit: visitPassage,
         talk: session.reader.canAsk && newChatOn(context) ? hub : null,

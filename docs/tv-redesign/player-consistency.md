@@ -95,12 +95,12 @@ With the row showing, Left and Right move along it.
 - **Back after a pause.** Focus and Listen show extras beside a paused sentence for eight seconds. Back puts those away first, then leaves. After stepping to another sentence, the first Back returns to your place.
 - **Back from a panel.** On Page, closing a panel returns to the button that opened it. In Focus and Listen it returns to the paused sentence instead, so one Select reads on.
 - **Listen on Home or on a book's page is itself a Play.** It starts reading aloud. On every other device Listen opens paused.
-- **A card in Continue Reading on the TV means "go on".** Like Continue Watching, it plays: a book is read aloud from its place.
+- **A card in Continue Reading on the TV goes on the way the book was last read on it.** An audiobook plays at once, a book last listened to is read aloud at once, and any other book opens silently in Focus or Page. The Play key on Home and the card at the place you stopped do the same.
 - **Text size.** The TV draws on a fixed canvas, so the system text size doesn't change the player.
 
 ## Playback and place
 
-- **Playback.** Opening a book, resuming it, changing mode, closing a sheet, returning to the app and returning from a chat never start sound. One Play does. The TV's Listen button above is a Play. So are **Listen** and **Resume** with a play triangle on an audiobook and a chapter chosen on its page. Everything else that opens an audiobook or a film opens it paused at its place: the bar's title, a card in a chat, a link, a kept book without the server and a book sent to the TV to be read. If the connection drops before Play, repairing it stays silent too.
+- **Playback.** Opening a book, resuming it, changing mode, closing a sheet, returning to the app and returning from a chat never start sound. One Play does. The TV's Listen button above is a Play, and so is its card for an audiobook or a book last listened to. So are **Listen** and **Resume** with a play triangle on an audiobook and a chapter chosen on its page. Everything else that opens an audiobook or a film opens it paused at its place: the bar's title, a card in a chat, a link, a kept book without the server and a book sent to the TV to be read. If the connection drops before Play, repairing it stays silent too.
 - **Read on your TV.** The TV carries on aloud only when the book was playing on the phone at that moment, and otherwise it opens the book paused at its place, with Play in focus when its way is Listen.
 - **Continue Watching.** A tap on a film there means "go on watching" and plays it.
 - **The next chapter.** After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone).
