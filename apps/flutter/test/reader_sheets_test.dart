@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/form_card.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
@@ -170,6 +171,34 @@ void main() {
       });
     }
   }
+
+  testWidgets('the four sheets of a book float in the same glass', (
+    tester,
+  ) async {
+    for (final screen in const [Size(402, 874), Size(1194, 834)]) {
+      await openPlayer(tester, screen: screen, (player) async {
+        final shapes = <String, (double, double, double)>{};
+        for (final sheet in _sheets) {
+          await player.tap('More');
+          await player.tap(sheet);
+          final glass = find.descendant(
+            of: find.byWidgetPredicate(
+              (one) => one is BottomSheet || one is FormCard,
+            ),
+            matching: find.byType(GlassSurface),
+          );
+          final card = tester.getRect(glass.first);
+          shapes[sheet] = (card.left, card.right, card.bottom);
+          await player.back();
+        }
+        expect(shapes['X-Ray'], shapes['Contents']);
+        expect(shapes['X-Ray'], shapes['Find in book']);
+        if (screen.width < 600) {
+          expect(shapes['X-Ray'], shapes['Themes & Settings']);
+        }
+      });
+    }
+  });
 
   testWidgets('Escape closes one layer and gives the button back its place', (
     tester,
