@@ -15,7 +15,7 @@ class PagesAhead {
 
   final BuildContext context;
   final LibrarySession session;
-  late final _step = WarmStep('pages of the last book', () async => next());
+  late final _step = WarmStep('pages', () async => next());
 
   void ask() {
     if (!context.mounted || session.readingSpot.value?.ready == null) return;
