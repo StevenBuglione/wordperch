@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/search/find_field.dart' as phone;
 import 'package:wordperch_playground/reader/wide/find_field.dart';
 
 import 'support/front_library.dart';
@@ -88,19 +89,61 @@ void main() {
     });
   }
 
-  testWidgets('the phone keeps its page of a collection as it was', (
-    tester,
-  ) async {
-    await PhoneTour.run(
+  for (final scale in const [1.0, 2.0]) {
+    testWidgets('the phone searches a collection as Library does at $scale', (
       tester,
-      screen: const Size(402, 874),
-      replies: {'*': _Winter().call},
-      (tour) async {
-        await tour.visit(['shelf', 'shelf', 'winter', 'Winter reading']);
-        await tour.settle(20);
-        expect(_titles(), {'Harbour Lights', 'A Lamp in January'});
-        expect(find.byType(TextField).hitTestable(), findsNothing);
-      },
-    );
-  });
+    ) async {
+      final winter = _Winter();
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        textScale: scale,
+        replies: {'*': winter.call},
+        (tour) async {
+          final field = find.descendant(
+            of: find.byType(phone.FindField),
+            matching: find.byType(TextField),
+          );
+          Future<void> seek(String words) async {
+            await tester.enterText(field.hitTestable(), words);
+            await tour.settle(30);
+          }
+
+          await tour.visit(['shelf', 'shelf', 'winter', 'Winter reading']);
+          await tour.settle(20);
+          expect(find.text('Search these books'), findsOneWidget);
+          final box = tester.getRect(field);
+          expect(box.left, greaterThanOrEqualTo(20));
+          expect(box.right, lessThanOrEqualTo(382));
+          expect(
+            box.bottom,
+            lessThan(tester.getRect(find.text('2 books')).top),
+          );
+
+          await seek('harbour');
+          expect(winter.asked.first['shelf'], 'winter');
+          expect(_titles(), {'Harbour Lights'});
+          expect(find.text('2 books'), findsNothing);
+          expect(find.text('Edit'), findsNothing);
+          expect(
+            find.text('Look for “harbour” in books, notes and chats'),
+            findsOneWidget,
+          );
+
+          await seek('wall');
+          expect(_titles(), isEmpty);
+          expect(find.text('Nothing here for “wall”.'), findsOneWidget);
+          await tour.tap('1 in your whole library');
+          await tour.settle(20);
+          expect(_titles(), {'The Harbour Wall'});
+
+          await tester.binding.handlePopRoute();
+          await tour.settle(20);
+          expect(find.text('2 books'), findsOneWidget);
+          expect(_titles(), {'Harbour Lights', 'A Lamp in January'});
+          expect(tester.takeException(), isNull);
+        },
+      );
+    });
+  }
 }
