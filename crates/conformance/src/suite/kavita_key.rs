@@ -66,8 +66,8 @@ fn unlink(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     refused(
         &cx.client.get(As::Cookie(&session), "/api/v2/books")?,
-        401,
-        "sign_in_required",
+        409,
+        "no_library",
     )?;
     let other = cx.descriptor.account("other")?;
     for wrong in [

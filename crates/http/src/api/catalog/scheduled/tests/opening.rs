@@ -61,7 +61,7 @@ async fn folders_and_a_library_of_their_own_open_as_they_do_in_the_app() {
     home.only_sees("ada", &[&attic]);
     assert_eq!(home.same("ada", &ada).await, ["Attic"]);
     home.only_sees("ada", &[]);
-    assert_eq!(home.in_the_app(&ada).await, Err("sign_in_required"));
+    assert_eq!(home.in_the_app(&ada).await, Err("no_library"));
     assert_eq!(home.on_schedule(&home.id("ada")).await, Err("sign_in_required"));
     home.only_sees("bea", &[]);
     assert_eq!(

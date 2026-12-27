@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/note_overlay.dart';
 import 'package:wordperch_playground/data/offline/notes.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
+import 'package:wordperch_playground/reader/components.dart' show humanError;
 
 import 'queue_fixture.dart';
 
@@ -54,6 +55,25 @@ void main() {
     });
     addTearDown(queue.dispose);
   });
+  test(
+    'a note waits while the reader has no library, whatever the server calls it',
+    () async {
+      await queue.add('b', input);
+      for (final code in ['no_library', 'reader_unavailable']) {
+        respond = (_) async =>
+            throw ApiFailure(code == 'no_library' ? 409 : 503, code);
+        await queue.send();
+        expect(queue.waiting.single['id'], 'n', reason: code);
+      }
+      respond = null;
+      await queue.send();
+      expect(queue.waiting, isEmpty);
+      expect(
+        humanError(const ApiFailure(409, 'no_library')),
+        'This account has no library yet. Add books or connect a library first.',
+      );
+    },
+  );
   test(
     'an unseen add can be revised or cancelled without sending it',
     () async {

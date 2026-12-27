@@ -17,6 +17,7 @@ bool retryNote(ApiFailure e) =>
       'reader_session_expired',
       'upstream_unavailable',
       'reader_unavailable',
+      'no_library',
     }.contains(e.code);
 
 typedef SubmitNote = Future<Json?> Function(Json operation);
