@@ -30,6 +30,23 @@ These restrictions apply across every device. Outside the named distribution kee
 | Antigravity personal account | Off unless the server's owner installs, approves and accepts the terms of the [plugin](providers.md#antigravity-plugin) ([#320](https://github.com/StevenBuglione/wordperch/issues/320)). Then for each adult reader's own Google account, after they agree to the disclosure. Not yet [qualified live](qualification.md#antigravity-plugin). | [Harness decision](providers.md#antigravity). It requires a managed container per reader ([#154](https://github.com/StevenBuglione/wordperch/issues/154)) with Google-only egress, the unmodified CLI over ACP, every tool but WordPerch's own refused, and telemetry off. The reader acknowledges that Google retains interactions with no stated period, that WordPerch sign-out was local only on the tested CLI 1.5.21, and that requests use shared quota. |
 | Other accounts, generated images, recorded audio and arbitrary actions | Disabled. | Require a separately [qualified](qualification.md) task and deployment. |
 
+## Sound and the microphone
+
+Four different things are easy to mix up ([#58](https://github.com/StevenBuglione/wordperch/issues/58)). A page can report that sound plays while nobody hears it, and a phone can turn speech into text without WordPerch ever getting the sound. As of December 27, 2026:
+
+| Where | The app says that it plays | Someone heard it, and from which output | Speech becomes text | WordPerch gets the microphone's sound |
+| --- | --- | --- | --- | --- |
+| Chromium on Linux | Tested: [recordings and music together](../platform/audiobooks.md), a live answer. Listen with a stand-in for the browser's voice | Not recorded | Tested with [made-up results](../../contributing/flutter-client.md#system-speech-prompt-and-tv-notes) in place of the browser's recognizer | Tested with a tone in place of a microphone (`flutter_voice.py`) |
+| WebKit on Linux | Tested: recordings and music together | Not recorded | Not tested | Not tested |
+| Safari on a real iPhone, iPad or Mac | Not tested | Not recorded | Not tested | Not tested |
+| iPhone and iPad app | Simulator: recordings, music, and the two directions of a call | Not recorded for the loudspeaker, a cable or Bluetooth | The app has none of its own. The keyboard's microphone types | Simulator only |
+| Android phone and tablet app | Emulator: recordings and music. It has no voice for Listen | Not recorded | Not tested with a real recognizer | Not tested on a real phone |
+| Android TV app | Emulator: recordings and music | Not recorded | Tested with a stand-in. The TV's own recognizer wasn't | Never. A TV has no live voice |
+
+Nobody has recorded what happens when headphones are taken off, a Bluetooth headset is changed or another app starts to play on a real device. The rules for it are tested with [a simulated phone](../platform/background-music.md) only.
+
+Live voice stays off until an admin turns on a service for it and the reader agrees. Listen, dictation and recordings are on everywhere, also where nobody has recorded hearing them.
+
 ## Disable and verify
 
 1. Stop new approvals. Use the [account's own controls](personal-accounts.md) to revoke or remove the intended session. If a request may already have left the device, keep the outcome unconfirmed until independently reconciled. Never resubmit to determine its status.
