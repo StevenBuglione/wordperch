@@ -145,6 +145,7 @@ class _Step extends StatelessWidget {
     );
     if (book == null) {
       return Semantics(
+        container: true,
         label: words.libraryVolumeAbsent(volume.spoken),
         excludeSemantics: true,
         child: row,
@@ -175,7 +176,10 @@ class _Step extends StatelessWidget {
     }
     return switch (summary) {
       final told? when told.isNotEmpty => Column(
-        children: [pressed, _told(context, book, told)],
+        children: [
+          pressed,
+          Semantics(container: true, child: _told(context, book, told)),
+        ],
       ),
       _ => pressed,
     };

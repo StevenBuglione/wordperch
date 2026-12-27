@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../adaptive.dart';
+import '../tokens.dart';
 import '../tones.dart';
 import 'look.dart';
 
@@ -10,7 +11,7 @@ class StageKeys extends StatefulWidget {
     required this.child,
     this.press,
     this.turn,
-    this.radius = 14,
+    this.radius = UiCorner.cell,
     super.key,
   });
   final VoidCallback? press;
