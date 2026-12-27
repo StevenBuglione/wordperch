@@ -41,16 +41,18 @@ pub struct Entry {
 
 impl Entry {
     #[must_use]
-    pub fn in_language(mut self, language: Language) -> Self {
-        if language == Language::Spanish {
-            let lists = [&mut self.gets, &mut self.know, &mut self.sees];
-            for text in lists.into_iter().flatten().chain([&mut self.summary]) {
-                if let Some(said) = spanish::said(text) {
-                    said.clone_into(text);
-                }
-            }
+    pub fn in_language(self, language: Language) -> Self {
+        let all = |texts: Vec<String>| texts.into_iter().map(spanish::said_or_kept).collect();
+        match language {
+            Language::English => self,
+            Language::Spanish => Self {
+                summary: spanish::said_or_kept(self.summary),
+                gets: all(self.gets),
+                know: all(self.know),
+                sees: all(self.sees),
+                ..self
+            },
         }
-        self
     }
 }
 

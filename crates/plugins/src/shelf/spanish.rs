@@ -263,10 +263,9 @@ const SAID: &[(&str, &str)] = &[
     ),
 ];
 
-pub(super) fn said(english: &str) -> Option<&'static str> {
-    SAID.iter()
-        .find(|(english_text, _)| *english_text == english)
-        .map(|(_, spanish)| *spanish)
+pub(super) fn said_or_kept(text: String) -> String {
+    let said = SAID.iter().find(|(english, _)| *english == text);
+    said.map_or(text, |(_, spanish)| (*spanish).to_owned())
 }
 
 #[cfg(test)]
@@ -285,5 +284,14 @@ mod tests {
         let translated: BTreeSet<String> = SAID.iter().map(|(english, _)| (*english).to_owned()).collect();
         assert_eq!(written, translated);
         assert_eq!(translated.len(), SAID.len());
+    }
+
+    #[test]
+    fn a_sentence_another_author_wrote_stays_as_it_is() {
+        assert_eq!(said_or_kept("Reads my own shelf".to_owned()), "Reads my own shelf");
+        assert_eq!(
+            said_or_kept("It is free and needs no account.".to_owned()),
+            "Es gratis y no necesita cuenta."
+        );
     }
 }
