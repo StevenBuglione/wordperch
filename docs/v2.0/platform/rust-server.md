@@ -219,6 +219,8 @@ Preparing a book, and every route that reads a book's file, are in `crates/conte
 6. The format, detected in this order: PDF, comic, KEPUB or FB2, a Kindle book (refused with `unsupported_kindle_book` or `unsupported_ebook_drm` after the size check), then EPUB.
 7. The original kept under `originals/<sha>.epub`, and the edition, resources, blocks and metadata written in one transaction, with notes and places carried from the reader's earlier edition.
 
+A book opened exactly as it was left has nothing to save but two times: when it was last opened and when its file was last used. The server then answers from a reading connection and saves the times right afterwards, through the same write path as everything else, because waiting for the disk took up to 117 ms on a busy computer. Anything else to put right (another edition, a note or bookmark elsewhere, a joined copy, a file that was let go) is saved before the answer, as always. Until the times are saved, the file can't be evicted; if saving them fails, it stays protected until the server restarts and the failure is logged. A stopping server waits up to ten seconds for these saves.
+
 Prefetching the next book and evicting originals within the owner's cap run after each preparation and at start.
 
 - **Routes.** For an edition: `markup`, `image`, `pages`, `pages/{page}`, `pages/{page}/words`, with the TV's twins, and `content-link` and `content` for the original. `content` answers a single range with 206 (several ranges merged into one), 416 outside the file, the whole file when `If-Range` names another tag, with `Accept-Ranges`, `ETag` and `Content-Disposition`. A KEPUB, FB2 or comic downloads as it came, with its own type.

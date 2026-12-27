@@ -40,4 +40,14 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Carried> {
         super::carry_places::<L>(db, principal, book, edition)
     }
+
+    #[inline]
+    fn settled(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<bool> {
+        super::settled(db, principal, book, edition)
+    }
+
+    #[inline]
+    fn opened_again(db: &Connection, principal: &str, book: &str, edition: &str, now: i64) -> Result<()> {
+        super::opened_again(db, principal, book, edition, now)
+    }
 }

@@ -115,7 +115,18 @@ fn fitted(db: &Connection, copy: &str) -> rusqlite::Result<bool> {
     })
 }
 
-pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
+struct Named {
+    work: String,
+    belongs_to: Option<String>,
+}
+
+impl Named {
+    const fn alone(work: String) -> Self {
+        Self { work, belongs_to: None }
+    }
+}
+
+fn named(db: &Connection, copy: &str, digest: &str) -> Result<Named> {
     let (work, source): (String, String) = db.query_row_cached(
         "SELECT work_id,connection_id FROM library_copy WHERE id=?",
         [copy],
@@ -123,7 +134,7 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
     )?;
     let target = canonical(db, &work)?;
     if work != target || work != copy || private(db, &work)? || fitted(db, copy)? {
-        return Ok(target);
+        return Ok(Named::alone(target));
     }
     let matched = db
         .prepare_cached(
@@ -133,9 +144,11 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         )?
         .query_map([digest], |r| r.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let [first] = matched.as_slice() else { return Ok(work) };
+    let [first] = matched.as_slice() else {
+        return Ok(Named::alone(work));
+    };
     if *first == work || blocked(db, &work, first)? {
-        return Ok(work);
+        return Ok(Named::alone(work));
     }
     let same_source = db.query_row_cached(
         "SELECT EXISTS(SELECT 1 FROM library_copy WHERE work_id=? AND connection_id=?)",
@@ -143,14 +156,33 @@ pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> R
         |r| r.get::<_, bool>(0),
     )?;
     if same_source || !crate::copies::unclaimed(db, &work, copy)? {
-        return Ok(work);
+        return Ok(Named::alone(work));
     }
-    combine(db, &work, first)?;
+    Ok(Named {
+        belongs_to: Some(first.clone()),
+        work,
+    })
+}
+
+pub(super) fn settled(db: &Connection, copy: &str, digest: &str, edition: &str) -> Result<Option<String>> {
+    let named = named(db, copy, digest)?;
+    let bound: bool = db.query_row_cached(
+        "SELECT EXISTS(SELECT 1 FROM library_copy_edition WHERE copy_id=? AND edition_id=?)",
+        params![copy, edition],
+        |r| r.get(0),
+    )?;
+    Ok((bound && named.belongs_to.is_none()).then_some(named.work))
+}
+
+pub(super) fn identify(db: &Connection, copy: &str, digest: &str, now: i64) -> Result<String> {
+    let Named { work, belongs_to } = named(db, copy, digest)?;
+    let Some(first) = belongs_to else { return Ok(work) };
+    combine(db, &work, &first)?;
     db.execute(
         "UPDATE library_copy SET link='hash',linked_at=? WHERE id=?",
         params![now, copy],
     )?;
-    Ok(first.clone())
+    Ok(first)
 }
 
 pub(super) fn bind(db: &Connection, copy: &str, edition: &str) -> rusqlite::Result<()> {

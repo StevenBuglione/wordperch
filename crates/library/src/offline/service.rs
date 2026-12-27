@@ -63,6 +63,16 @@ impl wordperch_library_api::offline::Offline<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn opened_again(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
+        super::opened_again(db, sha, now)
+    }
+
+    #[inline]
+    fn held(db: &Connection, sha: &str) -> rusqlite::Result<bool> {
+        super::held(db, sha)
+    }
+
+    #[inline]
     fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Result<()> {
         super::reconcile(db, originals, now)
     }

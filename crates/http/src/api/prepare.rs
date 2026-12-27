@@ -11,6 +11,7 @@ mod pages;
 mod purpose;
 pub(in crate::api) mod ranges;
 pub(super) mod routes;
+mod settled;
 pub(in crate::api) mod sized;
 mod verified;
 
@@ -97,6 +98,7 @@ pub(in crate::api) struct State {
     verified: Mutex<HashMap<String, Verified>>,
     checks: Mutex<HashMap<String, Instant>>,
     originals_lock: Mutex<()>,
+    pub(in crate::api) openings: Arc<settled::Openings>,
     converting: Mutex<()>,
     evicting: tokio::sync::Mutex<()>,
     prefetching: Mutex<HashSet<String>>,
@@ -127,6 +129,7 @@ impl State {
             verified: Mutex::default(),
             checks: Mutex::default(),
             originals_lock: Mutex::default(),
+            openings: Arc::default(),
             converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
@@ -218,7 +221,10 @@ pub(in crate::api) async fn prepare_copy<S: Services>(
         existing,
         purpose,
     };
-    let copy = Box::pin(store(api, reader, book, input)).await?;
+    let copy = match settled::settled(api, reader, book, &input).await? {
+        Some(copy) => copy,
+        None => Box::pin(store(api, reader, book, input)).await?,
+    };
     pages::keep_starts(api, &copy).await;
     if prepared::REUSABLE_TEXT_VERSIONS.contains(&copy.text_version.as_str())
         && let Some(revision) = &revision
