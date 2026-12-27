@@ -10,6 +10,7 @@ use wordperch_contract::types::{
     MarketplaceGet, PluginChangeHow, PluginUpdate, PluginUpdateFailure, PluginUpdateKind, PluginUpdates,
     PluginUpdatesStarted,
 };
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Decision, Market as _};
 
 use super::items::Programs;
@@ -23,9 +24,13 @@ use run::{Night, Refused};
 pub(super) use recent::back;
 pub(in crate::api) use trying::Updating;
 
-pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -> Result<PluginUpdates, Stop> {
+pub(super) async fn list<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    language: Language,
+) -> Result<PluginUpdates, Stop> {
     let programs = Programs::read(api).await;
-    let available = rows::read(api, plugins, &programs).await?;
+    let available = rows::read(api, plugins, &programs, language).await?;
     Ok(PluginUpdates {
         automatic: plugins.market.automatic().map_err(refused)?,
         available: available.into_iter().map(|row| row.shown).collect(),
@@ -65,7 +70,7 @@ pub(super) async fn one<S: Services>(
     wanted: &MarketplaceGet,
 ) -> Result<(), Stop> {
     let programs = Programs::read(api).await;
-    let rows = rows::read(api, plugins, &programs).await?;
+    let rows = rows::read(api, plugins, &programs, Language::English).await?;
     let Some(row) = rows.into_iter().find(|row| row.part(kind, id).is_some()) else {
         if kind == PluginUpdateKind::Program {
             return Err(not_found());
@@ -96,7 +101,7 @@ pub(super) async fn of_plugin<S: Services>(
     programs: &Programs,
     plugin: &str,
 ) -> Result<Option<Row>, Stop> {
-    let rows = rows::read(api, plugins, programs).await?;
+    let rows = rows::read(api, plugins, programs, Language::English).await?;
     let kind = PluginUpdateKind::Plugin;
     Ok(rows.into_iter().find(|row| row.part(kind, plugin).is_some()))
 }
@@ -109,7 +114,7 @@ pub(super) async fn later<S: Services>(
     version: &str,
 ) -> Result<(), Stop> {
     let programs = Programs::read(api).await;
-    let rows = rows::read(api, plugins, &programs).await?;
+    let rows = rows::read(api, plugins, &programs, Language::English).await?;
     let found = rows.iter().find_map(|row| row.part(kind, id).map(|part| (row, part)));
     let (row, asked) = found.ok_or_else(not_found)?;
     if asked.to != version {
@@ -125,13 +130,17 @@ pub(super) async fn later<S: Services>(
     Ok(())
 }
 
-pub(super) async fn all<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) -> Result<PluginUpdatesStarted, Stop> {
+pub(super) async fn all<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    language: Language,
+) -> Result<PluginUpdatesStarted, Stop> {
     let programs = Programs::read(api).await;
     let mut done = PluginUpdatesStarted {
         started: Vec::new(),
         failed: Vec::new(),
     };
-    let rows = rows::read(api, plugins, &programs).await?;
+    let rows = rows::read(api, plugins, &programs, Language::English).await?;
     for row in rows
         .into_iter()
         .filter(|row| row.shown.asks.is_empty() && !row.shown.rejected)
@@ -141,7 +150,7 @@ pub(super) async fn all<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins<S>) ->
             Err(Refused::Plugin(why)) => done.failed.push(PluginUpdateFailure {
                 id: row.shown.id,
                 name: row.shown.name,
-                problem: run::said(&why),
+                problem: run::trouble(&why).words(language),
             }),
             Err(Refused::Other(stop)) => return Err(stop),
         }
@@ -155,7 +164,7 @@ pub(super) async fn automatic<S: Services>(
     failed: &mut BTreeSet<String>,
 ) -> Result<(), Stop> {
     let programs = Programs::read(api).await;
-    for row in rows::read(api, plugins, &programs).await? {
+    for row in rows::read(api, plugins, &programs, Language::English).await? {
         let key = row.key();
         if !row.shown.automatic || row.shown.later || failed.contains(&key) {
             continue;

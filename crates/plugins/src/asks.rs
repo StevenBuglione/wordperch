@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use wordperch_core::language::Language;
+
 use crate::manifest::declared::{DataUse, Payer};
 use crate::manifest::{
     EVENTS_PREFIX, FOLDERS, FactsAbout, FactsSpec, LIBRARY_READ, MODIFY, Manifest, PROVIDE, SERVICE, STORAGE,
@@ -11,86 +13,126 @@ pub(crate) struct Now<'a> {
     pub granted: &'a BTreeSet<String>,
 }
 
-fn permission(asked: &str) -> String {
+fn permission(asked: &str, language: Language) -> String {
     if let Some(host) = network_host(asked) {
-        return format!("Connect to {host}");
+        return format!("{} {host}", language.pick("Connect to", "Conectarse a"));
     }
     if let Some(event) = asked.strip_prefix(EVENTS_PREFIX) {
-        return format!("Know when this happens: {}", event.replace('.', " "));
+        let event = event.replace('.', " ");
+        return format!(
+            "{} {event}",
+            language.pick("Know when this happens:", "Saber cuándo ocurre esto:")
+        );
     }
-    match asked {
-        STORAGE => "Keep its own data on your server".into(),
-        LIBRARY_READ => "See your books' titles, authors and details".into(),
-        TEXT_READ => "Read the text of your books".into(),
-        PROVIDE => "Add a library".into(),
-        MODIFY => "Change books and details in a library".into(),
-        FOLDERS => "Read the folders you choose on your server".into(),
-        SERVICE => "Use a service you give it the address of".into(),
-        other => format!("Use {other}"),
-    }
+    let said = match asked {
+        STORAGE => language.pick(
+            "Keep its own data on your server",
+            "Guardar sus propios datos en tu servidor",
+        ),
+        LIBRARY_READ => language.pick(
+            "See your books' titles, authors and details",
+            "Ver los títulos, los autores y los datos de tus libros",
+        ),
+        TEXT_READ => language.pick("Read the text of your books", "Leer el texto de tus libros"),
+        PROVIDE => language.pick("Add a library", "Añadir una biblioteca"),
+        MODIFY => language.pick(
+            "Change books and details in a library",
+            "Cambiar los libros y los datos de una biblioteca",
+        ),
+        FOLDERS => language.pick(
+            "Read the folders you choose on your server",
+            "Leer las carpetas que elijas en tu servidor",
+        ),
+        SERVICE => language.pick(
+            "Use a service you give it the address of",
+            "Usar un servicio en la dirección que indiques",
+        ),
+        other => return format!("{} {other}", language.pick("Use", "Usar")),
+    };
+    said.to_owned()
 }
 
-fn data(old: Option<&DataUse>, new: &DataUse) -> Vec<String> {
+fn data(old: Option<&DataUse>, new: &DataUse, language: Language) -> Vec<String> {
     let mut out = Vec::new();
     if old.is_none_or(|old| old.to != new.to) {
-        out.push(format!("Send what it uses to {}", new.to));
+        let send = language.pick("Send what it uses to", "Enviar lo que usa a");
+        out.push(format!("{send} {}", new.to));
     }
     if old.is_none_or(|old| old.sends != new.sends) {
-        out.push(format!("Send this: {}", new.sends));
+        out.push(format!("{} {}", language.pick("Send this:", "Enviar esto:"), new.sends));
     }
     if new.paid_by != Payer::Nobody && old.is_none_or(|old| old.paid_by != new.paid_by) {
-        out.push(match new.paid_by {
-            Payer::Owner => "Have you pay for what it uses".into(),
-            Payer::Reader | Payer::Nobody => "Have each reader pay for what they use".into(),
-        });
+        let pays = match new.paid_by {
+            Payer::Owner => language.pick("Have you pay for what it uses", "Que tú pagues lo que usa"),
+            Payer::Reader | Payer::Nobody => language.pick(
+                "Have each reader pay for what they use",
+                "Que cada lector pague lo que usa",
+            ),
+        };
+        out.push(pays.to_owned());
     }
     out
 }
 
-fn field(name: &str) -> &str {
+fn field(name: &str, language: Language) -> &str {
     match name {
-        "sortName" => "names to sort by",
-        "firstPublished" => "first years of publication",
-        "published" => "dates of publication",
-        "facts" => "other details",
-        "years" => "years of birth and death",
-        "language" => "languages",
-        "biography" => "biographies",
-        "portrait" => "portraits",
-        "title" => "titles",
-        "subtitle" => "subtitles",
-        "description" => "descriptions",
-        "publisher" => "publishers",
-        "pages" => "page counts",
+        "sortName" => language.pick("names to sort by", "nombres para ordenar"),
+        "firstPublished" => language.pick("first years of publication", "años de primera publicación"),
+        "published" => language.pick("dates of publication", "fechas de publicación"),
+        "facts" => language.pick("other details", "otros datos"),
+        "years" => language.pick("years of birth and death", "años de nacimiento y muerte"),
+        "language" => language.pick("languages", "idiomas"),
+        "biography" => language.pick("biographies", "biografías"),
+        "portrait" => language.pick("portraits", "retratos"),
+        "title" => language.pick("titles", "títulos"),
+        "subtitle" => language.pick("subtitles", "subtítulos"),
+        "description" => language.pick("descriptions", "descripciones"),
+        "publisher" => language.pick("publishers", "editoriales"),
+        "pages" => language.pick("page counts", "número de páginas"),
         other => other,
     }
 }
 
-fn supplies(old: Option<&FactsSpec>, new: Option<&FactsSpec>) -> Vec<String> {
+fn supplies(old: Option<&FactsSpec>, new: Option<&FactsSpec>, language: Language) -> Vec<String> {
     let listed = |about: Option<&FactsAbout>| about.map_or_else(Vec::new, |about| about.supplies.clone());
     let Some(new) = new else {
         return Vec::new();
     };
     let subjects = [
-        ("authors", old.and_then(|old| old.people.as_ref()), new.people.as_ref()),
-        ("books", old.and_then(|old| old.books.as_ref()), new.books.as_ref()),
+        (
+            language.pick("Fill in details about authors:", "Completar los datos de los autores:"),
+            old.and_then(|old| old.people.as_ref()),
+            new.people.as_ref(),
+        ),
+        (
+            language.pick("Fill in details about books:", "Completar los datos de los libros:"),
+            old.and_then(|old| old.books.as_ref()),
+            new.books.as_ref(),
+        ),
     ];
     subjects
         .into_iter()
-        .filter_map(|(subject, old, new)| {
+        .filter_map(|(fills, old, new)| {
             let known = listed(old);
             let added: Vec<&str> = new?
                 .supplies
                 .iter()
                 .filter(|one| !known.contains(one))
-                .map(|one| field(one))
+                .map(|one| field(one, language))
                 .collect();
-            (!added.is_empty()).then(|| format!("Fill in details about {subject}: {}", added.join(", ")))
+            (!added.is_empty()).then(|| format!("{fills} {}", added.join(", ")))
         })
         .collect()
 }
 
-fn program(old: Option<&Manifest>, new: &Manifest) -> Vec<String> {
+fn terms(vendor: &str, terms: &str, language: Language) -> String {
+    match language {
+        Language::English => format!("Accept {vendor}'s terms: {terms}"),
+        Language::Spanish => format!("Aceptar las condiciones de {vendor}: {terms}"),
+    }
+}
+
+fn program(old: Option<&Manifest>, new: &Manifest, language: Language) -> Vec<String> {
     let Some(spec) = &new.harness else {
         return Vec::new();
     };
@@ -98,45 +140,47 @@ fn program(old: Option<&Manifest>, new: &Manifest) -> Vec<String> {
     let mut out = Vec::new();
     let before = old.and_then(|old| old.supply.as_ref());
     if old.is_some_and(|old| old.program != spec.program) {
-        out.push(format!("Run another program: {}", spec.program));
+        let runs = language.pick("Run another program:", "Ejecutar otro programa:");
+        out.push(format!("{runs} {}", spec.program));
     }
     if let Some(supply) = &spec.supply {
         if before.is_none_or(|before| before.terms != supply.terms) {
-            out.push(format!("Accept {}'s terms: {}", supply.vendor, supply.terms));
+            out.push(terms(&supply.vendor, &supply.terms, language));
         }
         let known: &[String] = before.map_or(&[], |before| &before.hosts);
-        out.extend(
-            supply
-                .hosts
-                .iter()
-                .filter(|host| !known.contains(host))
-                .map(|host| format!("Let its program connect to {host}")),
-        );
+        let lets = language.pick("Let its program connect to", "Permitir que su programa se conecte a");
+        let added = supply.hosts.iter().filter(|host| !known.contains(host));
+        out.extend(added.map(|host| format!("{lets} {host}")));
         if before.is_some_and(|before| before.sign_in != supply.sign_in) {
-            out.push("Sign readers in another way".into());
+            let signs = language.pick(
+                "Sign readers in another way",
+                "Iniciar la sesión de los lectores de otra forma",
+            );
+            out.push(signs.to_owned());
         }
     }
     out
 }
 
-pub(crate) fn asks(now: &Now<'_>, new: &Manifest) -> Vec<String> {
+pub(crate) fn asks(now: &Now<'_>, new: &Manifest, language: Language) -> Vec<String> {
     let mut out: Vec<String> = new
         .permissions
         .iter()
         .filter(|asked| !now.granted.contains(*asked))
-        .map(|asked| permission(asked))
+        .map(|asked| permission(asked, language))
         .collect();
     if let Some(used) = &new.data {
-        out.extend(data(now.manifest.data.as_ref(), used));
+        out.extend(data(now.manifest.data.as_ref(), used, language));
     }
-    out.extend(program(Some(now.manifest), new));
-    out.extend(supplies(now.manifest.facts.as_ref(), new.facts.as_ref()));
-    out.extend(
-        new.settings
-            .iter()
-            .filter(|setting| setting.required && now.manifest.setting(&setting.key).is_none())
-            .map(|setting| format!("Fill in a new setting: {}", setting.label)),
-    );
+    out.extend(program(Some(now.manifest), new, language));
+    out.extend(supplies(now.manifest.facts.as_ref(), new.facts.as_ref(), language));
+    let fills = language.pick("Fill in a new setting:", "Rellenar un ajuste nuevo:");
+    let unknown = |key: &str| now.manifest.setting(key).is_none();
+    let added = new
+        .settings
+        .iter()
+        .filter(|setting| setting.required && unknown(&setting.key));
+    out.extend(added.map(|setting| format!("{fills} {}", setting.label)));
     out
 }
 
@@ -156,6 +200,10 @@ mod tests {
     }
 
     fn asked(change: impl FnOnce(&mut serde_json::Value)) -> Vec<String> {
+        asked_in(Language::English, change)
+    }
+
+    fn asked_in(language: Language, change: impl FnOnce(&mut serde_json::Value)) -> Vec<String> {
         let old = manifest(&base());
         let mut new = base();
         change(&mut new);
@@ -166,6 +214,7 @@ mod tests {
                 granted: &granted,
             },
             &manifest(&new),
+            language,
         )
     }
 
@@ -206,6 +255,24 @@ mod tests {
         assert_eq!(
             asked(|new| new["settings"] = serde_json::json!([{"key": "token", "label": "Token", "required": true}])),
             ["Fill in a new setting: Token"]
+        );
+    }
+
+    #[test]
+    fn a_spanish_app_is_told_in_spanish_and_keeps_what_the_author_wrote() {
+        let said = asked_in(Language::Spanish, |new| {
+            new["permissions"] = serde_json::json!(["storage", "text:read", "network:api.example.org"]);
+            new["data"]["sends"] = "Titles and passages".into();
+            new["facts"] = serde_json::json!({"perMinute": 1, "books": {"finds": true, "supplies": ["pages"]}});
+        });
+        assert_eq!(
+            said,
+            [
+                "Leer el texto de tus libros",
+                "Conectarse a api.example.org",
+                "Enviar esto: Titles and passages",
+                "Completar los datos de los libros: número de páginas",
+            ]
         );
     }
 }

@@ -182,6 +182,20 @@ impl World {
         items.iter().find(|item| item["id"] == id).unwrap().clone()
     }
 
+    async fn item_in_spanish(&self, id: &str) -> Value {
+        let sent = Request::builder()
+            .uri("/api/v2/admin/marketplace")
+            .header(header::COOKIE, &self.home.owner)
+            .header(header::ACCEPT_LANGUAGE, "es")
+            .body(Body::empty())
+            .unwrap();
+        let reply = Box::pin(self.server.serve(sent)).await.unwrap();
+        let bytes = to_bytes(reply.into_body(), 1 << 20).await.unwrap();
+        let list: Value = serde_json::from_slice(&bytes).unwrap();
+        let items = list["items"].as_array().unwrap();
+        items.iter().find(|item| item["id"] == id).unwrap().clone()
+    }
+
     async fn asked(&self, id: &str) -> Value {
         let item = self.item(id).await;
         json!({

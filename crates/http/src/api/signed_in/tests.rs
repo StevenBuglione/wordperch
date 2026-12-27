@@ -34,6 +34,7 @@ pub(in crate::api) enum From<'a> {
     App(&'a str, &'a str),
     Browser(&'a str),
     OldApp,
+    InSpanish,
 }
 
 impl House {
@@ -107,6 +108,9 @@ impl House {
                 .header("X-WordPerch-Device-Kind", "browser")
                 .header(header::USER_AGENT, agent),
             From::OldApp => sent.header(header::USER_AGENT, "Dart/3.12 (dart:io)"),
+            From::InSpanish => sent
+                .header(header::ACCEPT_LANGUAGE, "es-MX, en;q=0.5")
+                .header(header::USER_AGENT, "Dart/3.12 (dart:io)"),
         };
         self.send(sent.body(Body::from(body.to_string())).unwrap()).await
     }

@@ -302,7 +302,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "inbox",
         since: 43,
-        sql: Sql::Same("SELECT * FROM reader_inbox_item ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id, principal_id, kind, title, body, source, book_id, spoiler_chapter, created_at FROM reader_inbox_item ORDER BY id",
+        ),
     },
     Fact {
         name: "push devices",

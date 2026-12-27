@@ -3,6 +3,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{Method, Request, header};
 use serde_json::{Value, json};
+use wordperch_core::language::Language;
 use wordperch_signals::hub;
 use wordperch_testkit::clock::Stopped;
 
@@ -256,7 +257,7 @@ async fn ending(world: &World, words: &[&str], expected: &str) {
     assert_eq!(turn["attributes"]["wordperch.outcome"], expected, "{turn}");
     assert_ne!(turn["severity"], "error", "{turn}");
     let page = world.api.records().unwrap();
-    let problems = wordperch_telemetry_api::Records::problems(&*page, None, 50).unwrap();
+    let problems = wordperch_telemetry_api::Records::problems(&*page, None, 50, Language::English).unwrap();
     assert!(
         problems.iter().all(|problem| problem.severity != "error"),
         "{problems:?}"

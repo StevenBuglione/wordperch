@@ -12,7 +12,6 @@ use wordperch_accounts_api::admin_trust::{
     self, Access, AdminTrust as _, Approval, ApprovalState, Decision, NewAdminGrounds, NewAdminRequest, OPEN_SECONDS,
     Opened, Proof, Trusted,
 };
-use wordperch_accounts_api::devices::Described;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::passkeys::{self, Passkeys as _};
 use wordperch_accounts_api::standing::{Caller, Standing as _};
@@ -22,7 +21,8 @@ use wordperch_contract::types::{
     AdminOpenRequest, AdminTrustRequest, PasskeyChallenge, PasskeyFinish, TrustedAdminDevice, TrustedAdminDevices,
 };
 use wordperch_crypto::tokens::verifier;
-use wordperch_notify_api::push::{Device, Message, Push as _};
+use wordperch_library_api::inbox::told::Told;
+use wordperch_notify_api::push::{Device, Notice as Alert, Push as _};
 use wordperch_permissions_api::Permission;
 use wordperch_store::{Error, Store, now};
 use zeroize::Zeroizing;
@@ -30,7 +30,7 @@ use zeroize::Zeroizing;
 use super::access::OWNER_COOKIE;
 use super::account::{Call, Private, Stop, finish as finished, no_content, ok};
 use super::sessions::signed_in_reply;
-use super::signed_in::{Notice, device_words, kind, sent_origin, session_token};
+use super::signed_in::{Notice, kind, machine, sent_origin, session_token};
 use super::support::{Cookie, cookie_first, error};
 use super::{Api, access};
 use crate::Services;
@@ -315,7 +315,7 @@ fn notices<S: Services>(
     tx: &rusqlite::Transaction<'_>,
     token: &str,
     now: i64,
-) -> wordperch_store::Result<Vec<(Message, Vec<Device>)>> {
+) -> wordperch_store::Result<Vec<(Alert, Vec<Device>)>> {
     use wordperch_accounts_api::devices::Devices as _;
     let asker = S::AccountsStanding::person(tx, Caller::App(token), now)?.ok_or(Error::Failure("sign_in_required"))?;
     let name = S::AccountsOwnerReaders::name(tx, &asker.id)?.unwrap_or_default();
@@ -323,10 +323,6 @@ fn notices<S: Services>(
         .into_iter()
         .find(|device| device.current)
         .ok_or(Error::Failure("sign_in_required"))?;
-    let named = device_words(&Described {
-        kind: device.kind,
-        name: device.name,
-    });
     let mut told: Vec<(Notice, Vec<Device>)> = Vec::new();
     for (principal, session) in S::AccountsAdminTrust::approvers(tx, now)? {
         let reached = S::NotifyPush::on_session(tx, &session)?;
@@ -335,23 +331,22 @@ fn notices<S: Services>(
             continue;
         }
         let own = principal == asker.id;
-        let whose = if own { String::new() } else { format!("{name}: ") };
         let notice = Notice {
             principal,
             about: "admin",
             device: device.id.clone(),
-            title: if own { "Is this you?" } else { "Another admin needs you" },
-            body: format!(
-                "{whose}{named} asked to open Your server. Open WordPerch on a phone that already can, within five \
-                 minutes, to answer."
-            ),
+            told: Told::AsksToOpen {
+                person: (!own).then(|| name.clone()),
+                machine: machine(device.kind),
+                name: device.name.clone(),
+            },
         };
         notice.post::<S>(tx, now)?;
         told.push((notice, reached.into_iter().collect()));
     }
     Ok(told
         .into_iter()
-        .map(|(notice, devices)| (notice.message(now), devices))
+        .map(|(notice, devices)| (notice.alert(now), devices))
         .collect())
 }
 
@@ -371,8 +366,8 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, 
             })
         })
         .await?;
-    for (message, devices) in telling {
-        super::push::tell(api, devices, message);
+    for (alert, devices) in telling {
+        super::push::tell(api, devices, alert);
     }
     Ok(ok(&approval(asked)))
 }

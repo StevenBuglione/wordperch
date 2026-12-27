@@ -1,4 +1,5 @@
 use super::common::fixture;
+use wordperch_core::language::Language;
 
 use super::*;
 
@@ -22,18 +23,21 @@ async fn a_part_of_the_server_in_use_becomes_a_plugin_once_and_one_not_in_use_is
     market.settle(&parts).unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), [S3_STORAGE, VOICE_SERVICE]);
     for id in [S3_STORAGE, VOICE_SERVICE] {
-        assert_eq!(market.need(id).unwrap(), None);
+        assert_eq!(market.need(id, Language::English).unwrap(), None);
         assert_eq!(item(&market, id).await.keeps, None, "its settings are the server's own");
         let info = shop.lab.host.info(id).unwrap().unwrap();
         assert_eq!((info.status, info.granted), (PluginStatus::Active, info.permissions));
     }
-    let need = market.need(KAVITA).unwrap().unwrap();
+    let need = market.need(KAVITA, Language::English).unwrap().unwrap();
     assert_eq!((need.name.as_str(), need.state), ("Kavita", MarketplaceState::Get));
 
     market.settle(&parts).unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), none);
     shop.lab.host.set_enabled(S3_STORAGE, false).await.unwrap();
-    assert_eq!(market.need(S3_STORAGE).unwrap().unwrap().state, MarketplaceState::Off);
+    assert_eq!(
+        market.need(S3_STORAGE, Language::English).unwrap().unwrap().state,
+        MarketplaceState::Off
+    );
     shop.lab.host.uninstall(S3_STORAGE, true).await.unwrap();
     market.settle(&[(KAVITA, true), (S3_STORAGE, true)]).unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), none);
@@ -62,7 +66,7 @@ async fn a_restored_backup_gets_back_the_plugins_it_ran_and_none_that_were_remov
 
     wordperch_plugins::versions::note_restore(&shop.lab.store).unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), [KAVITA, VOICE_SERVICE]);
-    assert_eq!(market.need(KAVITA).unwrap(), None);
+    assert_eq!(market.need(KAVITA, Language::English).unwrap(), None);
     shop.lab.host.uninstall(KAVITA, true).await.unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), Vec::<String>::new());
 }
