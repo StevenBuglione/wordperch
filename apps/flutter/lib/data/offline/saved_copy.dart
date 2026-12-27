@@ -66,6 +66,12 @@ class SavedCopy {
       : checkpoint(wire.Checkpoint.fromJson(data['place'] as Json));
   bool get waiting => data['placeUnsent'] == true && place != null;
   Json? get layout => data['pages'] as Json?;
+  List<String> get order => {
+    for (final part
+        in ((layout?['pages'] ?? manifest['blocks']) as List? ?? const [])
+            .cast<Json>())
+      part['href'] as String,
+  }.toList();
   String? text(String id) => (data['texts'] as Json)[id] as String?;
   List<Json> marks(String href) =>
       (((data['markup'] as Json?)?[href] as List?) ?? const []).cast<Json>();

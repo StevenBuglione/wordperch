@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use wordperch_agents::discovery::{EngineSocket, EngineStatus, NONE, NOT_RUNNING, current_uid, detect, supported};
 use wordperch_agents::host::Env;
+use wordperch_agents::image_rules::{self, ImageRules};
 use wordperch_agents::service::{Engines, NO_SESSION};
 use wordperch_testkit::engine::FakeEngine;
 
@@ -42,6 +43,21 @@ async fn an_older_podman_is_refused_with_the_version_it_needs() {
     assert_eq!(reason(status), "Podman 4.3.1 is too old. WordPerch needs 4.9 or newer");
     assert!(supported("4.9.3") && supported("6.1.4") && supported("5.0.0-rc1") && supported("10.0.0"));
     assert!(!supported("4.8.3") && !supported("") && !supported("five.0"));
+}
+
+#[test]
+fn the_command_doctor_gives_writes_rules_podman_can_use() {
+    let home = tempfile::tempdir().unwrap();
+    let own = home.path().join(".config/containers/policy.json");
+    let places = [own.clone()];
+    assert_eq!(image_rules::look(&places), ImageRules::Missing);
+    let done = std::process::Command::new("sh")
+        .args(["-c", image_rules::WRITE])
+        .env("HOME", home.path())
+        .status()
+        .unwrap();
+    assert!(done.success());
+    assert_eq!(image_rules::look(&places), ImageRules::Present(own));
 }
 
 #[tokio::test]

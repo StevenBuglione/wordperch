@@ -103,9 +103,8 @@ class LibrarySession extends ChangeNotifier {
       await downloads!.keeper?.kept.connect();
     } on Object catch (_) {}
     try {
-      if (await downloads!.books.connect() && !_disposed) {
-        unawaited(downloads?.reached());
-      }
+      await downloads!.books.connect();
+      if (!_disposed) unawaited(downloads?.reached());
       if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }
@@ -250,6 +249,7 @@ class LibrarySession extends ChangeNotifier {
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook, showBook;
+  void Function(BuildContext context, String id)? openNote;
   void Function(CatalogBook book, {ReadingWay? way})? readAgain;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;

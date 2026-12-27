@@ -1,0 +1,150 @@
+# Is WordPerch ready for its first release?
+
+**Recommendation of December 27, 2026: not yet.** This page collects the proof for [#45](https://github.com/StevenBuglione/wordperch/issues/45) and [#81](https://github.com/StevenBuglione/wordperch/issues/81). The owner decides. Nothing here publishes, signs or installs anything.
+
+The server is close: it installs, updates, goes back and restores without losing what readers wrote, on throwaway machines. What's missing is mostly people with devices. Nobody has recorded reading a whole chapter on a real iPhone, an Android phone or a TV with its remote, and no screen reader has been used by a person.
+
+## What was looked at
+
+| | |
+| --- | --- |
+| Version | `0.1.0`, a prerelease |
+| Commit | `ec5520066` on `main`, build 288. The full local gate passed there |
+| Not on `main` yet | Rounds 289 and 290. Anything below that needs them says so |
+| The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit |
+| Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
+
+## What the words mean
+
+- **Real:** done on the real device or system, and recorded.
+- **Tested:** the real program ran in a virtual machine, a real browser engine or a command that checks it.
+- **Stand-in:** an emulator, a simulator or a pretend service took the place of the real thing.
+- **Not tested:** nobody has recorded it.
+
+## The server
+
+| System | State | Proof |
+| --- | --- | --- |
+| Debian 12, Ubuntu 24.04 and Fedora 45, x86-64 | Tested: set up, update, power cuts, going back, uninstall | [Server manager](platform/server-manager.md#where-the-code-is), December 24 |
+| NixOS, x86-64 | Tested, only for taking over an older server. It needs `nix-ld` | [Takeover](platform/server-takeover.md) |
+| Other Linux with systemd and glibc 2.28 or newer | Should work. Not tested | [Install guide](../../deploy/server-manager.md) |
+| Linux on 64-bit ARM, such as a Raspberry Pi | Built. Never run on such a computer | [Install guide](../../deploy/server-manager.md#build-the-file) |
+| Docker Compose | Tested on Linux x86-64 | [Verification record](IMPLEMENTATION_STATUS.md) |
+| macOS, Windows | Not supported | [#348](https://github.com/StevenBuglione/wordperch/issues/348) |
+| Kavita 0.9.1.4 | Tested against the unmodified program | [Kavita](platform/kavita-component.md) |
+| Other Kavita versions | Not tested | |
+| 20,000 books | Tested with a generated library and a pretend Kavita | [Large libraries](platform/large-libraries.md) |
+| A secure address through Tailscale | Real account, tried once with a browser. No phone, music or voice through it | [Server address](platform/server-address.md#checking-and-updating-it) |
+
+## Browsers
+
+The page needs Chrome or Edge 119, Firefox 120 or Safari 18.2. [Those numbers](DEVICE_SUPPORT.md#by-device) come from what the page needs. The oldest versions haven't been run.
+
+| Browser | State | Proof |
+| --- | --- | --- |
+| Chromium 156 on Linux | Tested, the most of all | [Client checks](../contributing/flutter-client.md#verify-locally) |
+| Chrome and Edge, any system | Not tested. They share Chromium's engine | |
+| Firefox 157 and 159 on Linux | Tested: links, history, reading offline, speed on NVIDIA and Intel graphics | [Startup and updates](../contributing/flutter-client.md#browser-startup-and-updates), [#362](https://github.com/StevenBuglione/wordperch/issues/362#issuecomment-8024121027) |
+| Firefox on Windows, macOS and Android | Not tested | [#362](https://github.com/StevenBuglione/wordperch/issues/362) |
+| WebKit 27.2 on Linux | Tested. It is Safari's engine, not Safari | [Client checks](../contributing/flutter-client.md#mobile-browser-startup) |
+| Safari on iOS 26.5 and 27.2, and the Home Screen app | Stand-in: iPhone and iPad simulators | [Safari launch](../contributing/flutter-client.md#safari-launch-on-apple-simulators), [#358](https://github.com/StevenBuglione/wordperch/issues/358#issuecomment-8027088454) |
+| Safari on a real iPhone, iPad or Mac | Not tested with this reader | [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
+
+## Apps and devices
+
+| Device | State | Proof |
+| --- | --- | --- |
+| iPhone, iOS 17 or newer | Real: the app was updated in place and kept its identity. Reading, listening, calls and turning the phone: simulator only | [#253](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807), [#4](https://github.com/StevenBuglione/wordperch/issues/4) |
+| iPad | Stand-in: simulator | [Study checks](intelligence/qualification.md), [#294](https://github.com/StevenBuglione/wordperch/issues/294) |
+| Android phone, Android 8 or newer | Stand-in: Android 16 emulator. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
+| Android tablet | Stand-in: emulator | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
+| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
+| Samsung, LG and Apple TV | Not supported | [#115](https://github.com/StevenBuglione/wordperch/issues/115) |
+
+The oldest Android and iOS versions haven't been run. The iPhone app can't be downloaded: someone with a Mac has to build and sign it. Everyone else uses the web reader.
+
+| Input | State |
+| --- | --- |
+| Mouse and keyboard in a browser | Tested |
+| Touch | Stand-in: emulators and simulators. The edge swipe, the keyboard following a finger and haptics need a real phone ([#102](https://github.com/StevenBuglione/wordperch/issues/102), [#220](https://github.com/StevenBuglione/wordperch/issues/220), [#368](https://github.com/StevenBuglione/wordperch/issues/368)) |
+| A TV remote in someone's hand | Not tested ([#5](https://github.com/StevenBuglione/wordperch/issues/5)) |
+| A keyboard on a real iPad or Android tablet | Not tested ([#294](https://github.com/StevenBuglione/wordperch/issues/294)) |
+
+## Books and sound
+
+| What | Limit | Proof |
+| --- | --- | --- |
+| EPUB | Up to 32 MB. Copy-protected books are refused with a message. WordPerch sets the text itself, so a book's own layout and fonts aren't shown ([#369](https://github.com/StevenBuglione/wordperch/issues/369)) | [Formats](platform/ebook-formats.md) |
+| KEPUB and FB2 | Read as an EPUB, up to 32 MB | [Formats](platform/ebook-formats.md) |
+| Kindle books | Refused with a message | [#210](https://github.com/StevenBuglione/wordperch/issues/210) |
+| PDF | Up to 32 MB. Up to 5,000 pages as text. Scanned ones show their pages and need the server | [PDF](platform/pdf-reading.md) |
+| Comics | CBZ, CB7 and CBR, up to 512 MB | [Comics](platform/comic-reading.md) |
+| Audiobooks | MP3, M4A, M4B, FLAC, Ogg, Opus and WAV. Copy-protected ones are listed and can't be played | [Audiobooks](platform/audiobooks.md#which-files) |
+| Ogg on an iPhone or in Safari | Doesn't play. The page says so | [Which device plays which format](platform/audiobooks.md#which-device-plays-which-format) |
+| WAV | Not tested in a player | the same |
+| Sound from a real phone, tablet or TV, headphones, calls, the lock screen | Not tested | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#113](https://github.com/StevenBuglione/wordperch/issues/113) |
+
+## Without a connection
+
+- **Works, tested in Chromium and WebKit and on an Android emulator:** the open chapter and the next one, and any text or comic kept on the device. A place read offline arrives later ([#93](https://github.com/StevenBuglione/wordperch/issues/93#issuecomment-8111397834)).
+- **Doesn't work:** scanned PDFs, a TV that starts without the server, and anything after 30 days without the library ([limits](platform/offline.md#limits)).
+- **Can be lost:** a page turned less than two seconds before the app is killed ([rehearsal](WP-10-OPERATIONS.md#rehearsal-with-two-versions)).
+- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all.
+
+## Reading with assistive technology
+
+Labels, order, large text and Reduce Motion are checked by widget tests and in browsers. **No recorded check has a person using VoiceOver, TalkBack or Switch Access.** Typing with a screen reader's view on was tested, without a screen reader ([#366](https://github.com/StevenBuglione/wordperch/issues/366#issuecomment-8103295990)).
+
+What a reader can use instead: Listen in place of Page, Focus for one word at a time, larger text and spacing, their own fonts, and a keyboard in a browser. Large text still cuts words on some pages ([#373](https://github.com/StevenBuglione/wordperch/issues/373)). The Spanish text was drafted by a machine and nobody fluent has read it ([#224](https://github.com/StevenBuglione/wordperch/issues/224)). There is no right-to-left layout ([#226](https://github.com/StevenBuglione/wordperch/issues/226)).
+
+## The review #81 asks for
+
+| Topic | Result |
+| --- | --- |
+| Cold start | About 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The new opening hasn't been timed on a quiet computer ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
+| Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
+| Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
+| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back. Web reader only |
+| Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
+| A signed TV update | Real once, on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807). Not rehearsed with mixed versions |
+| Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
+| Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). One gap in restoring is fixed and not on `main` yet: [#433](https://github.com/StevenBuglione/wordperch/issues/433) |
+
+Release Please is still the only GitHub Action.
+
+## Open risks
+
+"Before" means it should be settled before the first release. "Say so" means the release notes can name it.
+
+| Risk | When | Who | Issue |
+| --- | --- | --- | --- |
+| A restore can make a book public again that its reader had made private | Before | The team. Fixed in round 289 | [#433](https://github.com/StevenBuglione/wordperch/issues/433) |
+| There is nothing to download: no release key and no published bundle | Before | The owner makes the key and approves | [#347](https://github.com/StevenBuglione/wordperch/issues/347), [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
+| Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
+| Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
+| A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
+| Restoring everything on another computer, Kavita included, was last done with the old server | Before | The team. No person needed | [#80](https://github.com/StevenBuglione/wordperch/issues/80) |
+| Android phones: emulator only | Say so | Someone with an Android phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#253](https://github.com/StevenBuglione/wordperch/issues/253) |
+| The TV remote, and changing readers on a real TV | Say so | Someone at the TV | [#5](https://github.com/StevenBuglione/wordperch/issues/5) |
+| ARM computers, Firefox outside Linux, Safari on a Mac | Say so | Anyone who has one | [#362](https://github.com/StevenBuglione/wordperch/issues/362) |
+| Spanish wasn't checked by a fluent reader | Say so | A Spanish speaker | [#224](https://github.com/StevenBuglione/wordperch/issues/224) |
+
+## If something goes wrong
+
+| What happened | What to do |
+| --- | --- |
+| An update doesn't start | Nothing. The server goes back by itself after ten minutes at most |
+| The new version works badly | `wordperch rollback`, or **Your server › Updates**. What readers wrote since comes along, and the answer names what can't ([going back](platform/server-manager.md#going-back)) |
+| Data is damaged or deleted | [Restore from the app](WP-10-OPERATIONS.md#restore-from-the-app) |
+| The computer is gone | [Recover on another one](WP-10-OPERATIONS.md#recover-on-a-second-host). This needs a backup and the encryption key, kept somewhere else |
+| No admin can sign in | [Make a one-time code](../../deploy/README.md#when-nobody-can-open-your-server) on the server's computer |
+
+## From "not yet" to "go"
+
+1. Rounds 289 and 290 are on `main` and the full gate has passed.
+2. The restore on another computer is repeated with this server.
+3. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
+4. The owner says which open issues can wait, and makes the release key.
+5. #86 repeats the checks on the last commit. This page then gets that commit, its date and a new recommendation.
+
+**For 1.0: put it off.** It also needs a real Android phone, iPad and TV with its remote, screen readers on each, and a signed update on each. Those are the open criteria of [#294](https://github.com/StevenBuglione/wordperch/issues/294), [#253](https://github.com/StevenBuglione/wordperch/issues/253) and [#7](https://github.com/StevenBuglione/wordperch/issues/7).

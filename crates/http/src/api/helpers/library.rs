@@ -237,6 +237,7 @@ impl<'a, S: Services> Own<'a, S> {
             | ChoiceKind::Connection
             | ChoiceKind::Minutes
             | ChoiceKind::Number
+            | ChoiceKind::Lines
             | ChoiceKind::Weekday => true,
         }
     }
@@ -301,16 +302,18 @@ impl<'a, S: Services> Own<'a, S> {
         Ok(all)
     }
 
+    pub(super) fn finished(&self, most: usize) -> Result<Vec<String>> {
+        let states = self.states()?;
+        let when = |book: &String| states.all.get(book).map_or(0, |state| state.recency);
+        let mut finished = states.read.finished.clone();
+        finished.sort_by_key(|book| std::cmp::Reverse(when(book)));
+        finished.truncate(most);
+        Ok(finished)
+    }
+
     pub(super) fn lately(&self, kind: &str, most: usize) -> Result<Vec<Row>> {
         let ids: Vec<String> = match kind {
-            BOOK_FINISHED => {
-                let states = self.states()?;
-                let when = |book: &String| states.all.get(book).map_or(0, |state| state.recency);
-                let mut finished = states.read.finished.clone();
-                finished.sort_by_key(|book| std::cmp::Reverse(when(book)));
-                finished.truncate(most);
-                finished
-            }
+            BOOK_FINISHED => self.finished(most)?,
             BOOK_ADDED => {
                 let query = Query {
                     limit: i64::try_from(most).unwrap_or(i64::MAX),
@@ -415,7 +418,7 @@ impl<S: Services> Library for Own<'_, S> {
                 let found = self.named(std::slice::from_ref(id));
                 self.or_failed(found.map(|found| found.contains_key(id)))
             }
-            (ChoiceKind::Minutes | ChoiceKind::Number | ChoiceKind::Weekday, _) => true,
+            (ChoiceKind::Minutes | ChoiceKind::Number | ChoiceKind::Lines | ChoiceKind::Weekday, _) => true,
             (
                 ChoiceKind::Shelf
                 | ChoiceKind::Book

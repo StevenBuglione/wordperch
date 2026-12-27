@@ -36,6 +36,7 @@ pub(crate) enum Phrase {
     LooksAtIt,
     AddsIt,
     AddsThem,
+    Writes,
     AddsAnswers,
     AsksYou,
     Updates,
@@ -110,6 +111,8 @@ pub(crate) trait Tongue {
 
     fn next(&self, count: i64) -> String;
 
+    fn lines(&self, count: i64) -> &'static str;
+
     fn minutes(&self, minutes: i64) -> String;
 
     fn days(&self, days: u64, last: bool) -> String;
@@ -125,6 +128,8 @@ pub(crate) trait Tongue {
     fn roughly(&self, minutes: i64) -> String;
 
     fn date(&self, day: i64, today: i64) -> String;
+
+    fn dated(&self, day: i64) -> String;
 
     fn yes_no(&self, yes: bool) -> &'static str;
 }

@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "name": "Reading diary",
+  "icon": "leaf",
+  "choices": {
+    "lines": {
+      "label": "What goes with each book",
+      "kind": "lines",
+      "start": 1
+    }
+  },
+  "rules": [
+    {
+      "id": "write",
+      "when": [
+        {
+          "event": "book.finished"
+        }
+      ],
+      "then": [
+        {
+          "write": {
+            "about": {
+              "event": "book"
+            },
+            "lines": {
+              "choice": "lines"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

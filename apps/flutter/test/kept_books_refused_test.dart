@@ -29,15 +29,18 @@ class _Phone {
     this.signedIn = 'bob',
     this.owner = 'bob',
     MemoryStore? store,
-  }) : store = store ?? MemoryStore();
+    ShelfFiles? files,
+  }) : store = store ?? MemoryStore(),
+       files = files ?? ShelfFiles();
   final Map<String, http.Response Function()> answers;
   final String signedIn, owner;
   final MemoryStore store;
   int revision = 3;
+  Json current = _place;
   Map<String, String> get stored => {
     for (final MapEntry(:key, :value) in store.data.entries) key: ?value,
   };
-  final files = ShelfFiles();
+  final ShelfFiles files;
   final written = <String>[];
   late final books = SavedBooks(store, files, owner);
   late final api = Api(
@@ -55,8 +58,9 @@ class _Phone {
       if (path.endsWith('/progress')) {
         if (request.method != 'GET') written.add('$path ${request.body}');
         return _json({
-          ..._place,
-          'revision': request.method == 'GET' ? revision : revision + 1,
+          ...current,
+          if (current == _place)
+            'revision': request.method == 'GET' ? revision : revision + 1,
         });
       }
       final answer = answers[path.split('/').last];
@@ -65,7 +69,12 @@ class _Phone {
   );
   late final downloads = Downloads(books, api, owner, allowed: true);
 
-  Future<void> keep(String id, {bool waiting = false}) async {
+  Future<void> keep(
+    String id, {
+    bool waiting = false,
+    Json place = _place,
+    List<String> chapters = const [],
+  }) async {
     await books.keep({
       'bookId': id,
       'title': 'Title of $id',
@@ -74,6 +83,9 @@ class _Phone {
         'editionId': 'edition-$id',
         'title': id,
         'chapters': <Json>[],
+        'blocks': [
+          for (final href in chapters) {'href': href, 'start': 0, 'end': 50},
+        ],
       },
       'savedAt': 1,
       'texts': {'block': 'Text of $id'},
@@ -82,7 +94,7 @@ class _Phone {
           {'kind': 'figure', 'image': 'map.png'},
         ],
       },
-      if (waiting) 'place': _place,
+      if (waiting) 'place': place,
       if (waiting) 'placeUnsent': true,
     });
     for (final path in [coverPath, 'map.png']) {
@@ -238,6 +250,54 @@ void main() {
     expect(phone.written, hasLength(2));
     expect(UnsentWork.count(phone.stored).places, 1);
   });
+
+  for (final (name, server, sent) in [
+    ('has not moved', _place, true),
+    ('is behind', {'href': 'a', 'offset': 9, 'revision': 8}, true),
+    ('is further on', {'href': 'c', 'offset': 0, 'revision': 8}, false),
+  ]) {
+    test(
+      'a place read before pointing the phone at another server is '
+      '${sent ? 'sent' : 'let go'} on return when the server’s $name',
+      () async {
+        final phone = _Phone({});
+        await phone.books.connect();
+        await phone.keep(
+          'harbor',
+          waiting: true,
+          place: {'href': 'b', 'offset': 2, 'revision': 3},
+          chapters: ['a', 'b', 'c'],
+        );
+        await rememberOwner(phone.store, null);
+        final away = _Phone(
+          {},
+          signedIn: 'ann',
+          owner: 'elsewhere',
+          store: phone.store,
+          files: phone.files,
+        );
+        await away.books.connect();
+        await away.downloads.reached();
+        await away.keep('pier');
+        expect(await away.listed(), ['pier']);
+        expect(away.written, isEmpty);
+        expect(UnsentWork.count(phone.stored).places, 1);
+
+        await rememberOwner(phone.store, null);
+        final back = _Phone({}, store: phone.store, files: phone.files)
+          ..current = server;
+        await back.books.connect();
+        await back.downloads.reached();
+        await back.downloads.reached();
+        expect(back.written, sent ? hasLength(1) : isEmpty);
+        if (sent) {
+          expect(back.written.single, contains('edition-harbor'));
+          expect(back.written.single, contains('"href":"b","offset":2'));
+        }
+        expect(UnsentWork.count(phone.stored).places, 0);
+      },
+    );
+  }
 }
 
 class _Refusing extends MemoryStore {

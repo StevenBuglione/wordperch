@@ -274,3 +274,41 @@ fn what_stands_around_the_sentence_is_said_plainly() {
         assert_eq!(Made::around(around, Language::Spanish), spanish);
     }
 }
+
+#[test]
+fn a_diary_says_what_it_adds_and_why_it_paused() {
+    use wordperch_creations_api::run::Around;
+    let diary = made("reading-diary");
+    let added = Around::Added {
+        helper: "Reading diary",
+        book: "Emma",
+    };
+    let all = [
+        (
+            Around::May(&diary),
+            "It can see your books, how far you are in them and your highlights. It adds to one page in your notes, its own. It never changes or removes anything you wrote.",
+            "Puede ver tus libros, por dónde vas en ellos y tus resaltados. Añade a una sola página de tus notas, la suya. Nunca cambia ni borra nada que hayas escrito.",
+        ),
+        (Around::Dated(SUNDAY - 1), "26 December 2026", "26 de diciembre de 2026"),
+        (added, "Reading diary added Emma", "Reading diary añadió Emma"),
+        (
+            Around::Unwritten,
+            "Your last few books would look like this",
+            "Así quedarían tus últimos libros",
+        ),
+        (
+            Around::PageGone,
+            "Its page isn’t in your notes any more, so it paused. Turn it on again and it starts a new page.",
+            "Su página ya no está en tus notas, así que se ha pausado. Vuelve a activarlo y empezará una nueva.",
+        ),
+        (
+            Around::PageFull,
+            "There’s no room left on its page, so it paused. Turn it on again and it starts a new page.",
+            "Su página está llena, así que se ha pausado. Vuelve a activarlo y empezará una nueva.",
+        ),
+    ];
+    for (around, english, spanish) in all {
+        assert_eq!(Made::around(around, Language::English), english);
+        assert_eq!(Made::around(around, Language::Spanish), spanish);
+    }
+}

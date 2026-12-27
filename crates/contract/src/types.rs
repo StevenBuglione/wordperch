@@ -144,9 +144,9 @@ pub use folders::{
 pub use genres::{Genre, Genres};
 pub use helpers::{
     AdminHelpers, AdminHelpersChange, AdminHelpersReader, Helper, HelperBook, HelperCard, HelperChange, HelperClock,
-    HelperEdit, HelperExample, HelperHistory, HelperKeep, HelperOption, HelperPress, HelperPressed, HelperPreview,
-    HelperQuote, HelperRow, HelperRun, HelperRunEnded, HelperRunUndo, HelperSentence, HelperState, HelperTry,
-    HelperTurn, HelperTurnKind, HelperVersion, HelperWord, Helpers, HomeHelper, HomeHelpers,
+    HelperDiary, HelperDiaryEntry, HelperEdit, HelperExample, HelperHistory, HelperKeep, HelperOption, HelperPress,
+    HelperPressed, HelperPreview, HelperQuote, HelperRow, HelperRun, HelperRunEnded, HelperRunUndo, HelperSentence,
+    HelperState, HelperTry, HelperTurn, HelperTurnKind, HelperVersion, HelperWord, Helpers, HomeHelper, HomeHelpers,
 };
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,

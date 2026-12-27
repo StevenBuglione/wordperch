@@ -17,7 +17,7 @@ mod endpoint;
 mod fields;
 mod sign_in;
 
-pub use answer::{Answer, Prepared, Receipt};
+pub use answer::{Answer, Limits, Prepared, Receipt};
 pub use decimal::Decimal;
 pub(crate) use fields::{Object, array, count, decimal, field_object, literal, object, present, text};
 use sign_in::{KeySignIn, connection};

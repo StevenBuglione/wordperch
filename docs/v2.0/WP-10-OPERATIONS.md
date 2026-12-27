@@ -222,7 +222,7 @@ On December 27, 2026, `tools/release/household` updated a server on a throwaway 
 | The power was cut while the versions were switched | The server came back on the new version. The same command then finished the phone. |
 | The iPhone's signing had run out | The update stopped before the server and the phone. After a renewal the same command went on. |
 
-The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Nothing warns before a profile runs out.
+The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Since then `status` and a dry run say so in the last 14 days before the signing runs out. That was tried with a stand-in for the Mac only.
 
 **What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Signed TV updates weren't part of it.
 

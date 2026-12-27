@@ -101,6 +101,7 @@ pub(crate) fn settle(
         outcome,
         took_ms: 12,
         now,
+        wrote: None,
     };
     Kept::settle(db, &settle).unwrap()
 }

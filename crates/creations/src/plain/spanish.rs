@@ -59,6 +59,7 @@ impl Tongue for Spanish {
             Phrase::LooksThrough => "mira {}",
             Phrase::LooksAtIt => "mira ese libro",
             Phrase::AddsIt => "va a {}",
+            Phrase::Writes => "va a tu diario de lectura con {}",
             Phrase::AddsThem => "lo guarda todo en {}",
             Phrase::AddsAnswers => "añade las respuestas a {}",
             Phrase::AsksYou => "te pide {}",
@@ -172,6 +173,14 @@ impl Tongue for Spanish {
         }
     }
 
+    fn lines(&self, count: i64) -> &'static str {
+        match count {
+            ..=0 => "ninguna frase",
+            1 => "la última frase que resaltaste",
+            _ => "las tres últimas frases que resaltaste",
+        }
+    }
+
     fn minutes(&self, minutes: i64) -> String {
         match (minutes / 60, minutes % 60) {
             (0, minutes) => format!("{minutes} minutos"),
@@ -261,8 +270,14 @@ impl Tongue for Spanish {
         if year == civil(today).year {
             format!("{date} de {month}")
         } else {
-            format!("{date} de {month} de {year}")
+            self.dated(day)
         }
+    }
+
+    fn dated(&self, day: i64) -> String {
+        let Civil { year, month, date } = civil(day);
+        let month = MONTHS.get(month).copied().unwrap_or_default();
+        format!("{date} de {month} de {year}")
     }
 
     fn yes_no(&self, yes: bool) -> &'static str {

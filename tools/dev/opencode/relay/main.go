@@ -38,6 +38,13 @@
 // the server's routing (one endpoint, no fallbacks, a $0 price ceiling), the answer's schema and
 // its length. OpenCode's own settings can't change them. With HTTPS_PROXY set, the relay reaches
 // its upstream only through that proxy, the server's egress proxy for this provider.
+//
+// `-request-limit` and `-answer-limit` are the most, in dollars, that one completion and the whole answer may cost.
+// An answer that uses tools is several completions, each longer than the one before. Before a completion is sent, the
+// relay works out the most it can cost: a token for every byte it sends, and all of `max_tokens`, at the endpoint's
+// prices, both from `-body`. It refuses a completion that could cost more than one may, or that could take the answer
+// past its limit on top of what was already spent. What a completion reports as its cost then replaces that estimate; one
+// that never says keeps it.
 package main
 
 import (
@@ -115,6 +122,7 @@ type relay struct {
 	proxy    *httputil.ReverseProxy
 	model    string
 	pinned   map[string]json.RawMessage
+	budget   *budget
 	records  *records
 	inflight sync.WaitGroup
 }
@@ -133,6 +141,73 @@ func readKeyFrom(r io.Reader) (string, error) {
 		return bearer, nil
 	}
 	return "", errors.New("no bearer in the key record")
+}
+
+// budget holds what one completion and one answer may cost, in dollars, and what this answer has cost so far.
+type budget struct {
+	request, answer    float64
+	prompt, completion float64 // dollars for each token
+	output             float64 // the most tokens a completion may write
+	mu                 sync.Mutex
+	spent              float64
+}
+
+// parseBudget reads the two limits, both or neither. The prices and the longest answer are the server's own, from -body.
+func parseBudget(request, answer string, pinned map[string]json.RawMessage) (*budget, error) {
+	if request == "" && answer == "" {
+		return nil, nil
+	}
+	b := &budget{}
+	var err error
+	if b.request, err = dollars(request); err != nil {
+		return nil, errors.New("-request-limit: " + err.Error())
+	}
+	if b.answer, err = dollars(answer); err != nil {
+		return nil, errors.New("-answer-limit: " + err.Error())
+	}
+	var provider struct {
+		Most struct {
+			Prompt     *float64 `json:"prompt"`
+			Completion *float64 `json:"completion"`
+		} `json:"max_price"`
+	}
+	var output *float64
+	if json.Unmarshal(pinned["provider"], &provider) != nil || json.Unmarshal(pinned["max_tokens"], &output) != nil ||
+		provider.Most.Prompt == nil || provider.Most.Completion == nil || output == nil ||
+		*provider.Most.Prompt < 0 || *provider.Most.Completion < 0 || *output <= 0 {
+		return nil, errors.New("a limit needs the prices and max_tokens in -body")
+	}
+	b.prompt, b.completion, b.output = *provider.Most.Prompt/1e6, *provider.Most.Completion/1e6, *output
+	return b, nil
+}
+
+func dollars(text string) (float64, error) {
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil || !(value >= 0 && value <= 1000) {
+		return 0, errors.New("not an amount in dollars")
+	}
+	return value, nil
+}
+
+// hair is a millionth of a cent, so that adding amounts up doesn't refuse one that is exactly at its limit.
+const hair = 1e-8
+
+// reserve counts the most a completion of this many bytes can cost, or says that it may not be sent.
+func (b *budget) reserve(bytes int64) (float64, bool) {
+	most := float64(bytes)*b.prompt + b.output*b.completion
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if most > b.request+hair || b.spent+most > b.answer+hair {
+		return 0, false
+	}
+	b.spent += most
+	return most, true
+}
+
+func (b *budget) correct(by float64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.spent += by
 }
 
 // parsePinned reads -body: a JSON object, or nothing.
@@ -171,6 +246,18 @@ type generation struct {
 	usage  *usage
 	code   any
 	eof    bool
+	// budget counts this completion at counted dollars until it says what it cost.
+	budget  *budget
+	counted float64
+}
+
+// costs replaces what this completion counts as. The agent hasn't had the end of the answer when it is read, so its
+// next completion is measured against what this one really cost.
+func (g *generation) costs(dollars float64) {
+	if g.budget != nil && dollars >= 0 {
+		g.budget.correct(dollars - g.counted)
+		g.counted = dollars
+	}
 }
 
 const maxWatched = 8 << 20
@@ -201,6 +288,9 @@ func (g *generation) take(data []byte) {
 	}
 	if c.Usage != nil {
 		g.usage = c.Usage
+		if c.Usage.Cost != nil {
+			g.costs(*c.Usage.Cost)
+		}
 	}
 	if c.Error != nil {
 		g.code = c.Error.Code
@@ -262,6 +352,12 @@ func (g *generation) facts(entry map[string]any) {
 }
 
 type slotKey struct{}
+
+// slot carries a completion's answer from the proxy back to its request's line, and what was reserved for it to the answer.
+type slot struct {
+	watched  *generation
+	reserved float64
+}
 
 // beforeLine runs just before a request's line is written; tests hold it there to widen the moment after the agent
 // had the response and before the line exists. Nil in the relay itself.
@@ -396,7 +492,8 @@ func onlyPinned(resp *http.Response, model string) error {
 
 func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper) *relay {
 	rs := newRecords(&http.Client{Transport: transport, Timeout: 30 * time.Second}, upstream, key)
-	proxy := &httputil.ReverseProxy{
+	rl := &relay{model: model, records: rs}
+	rl.proxy = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(upstream)
 			r.Out.Host = upstream.Host
@@ -413,11 +510,14 @@ func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper)
 			if catalogues[resp.Request.URL.Path] && resp.StatusCode == http.StatusOK {
 				return onlyPinned(resp, model)
 			}
-			if slot, ok := resp.Request.Context().Value(slotKey{}).(**generation); ok && completion(resp.Request.URL.Path) {
-				g := &generation{ReadCloser: resp.Body,
+			if slot, ok := resp.Request.Context().Value(slotKey{}).(*slot); ok && completion(resp.Request.URL.Path) {
+				g := &generation{ReadCloser: resp.Body, budget: rl.budget, counted: slot.reserved,
 					sse: strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")}
+				if resp.StatusCode >= 400 {
+					g.costs(0) // OpenRouter charges nothing for a completion it refused
+				}
 				resp.Body = g
-				*slot = g
+				slot.watched = g
 			}
 			return nil
 		},
@@ -429,7 +529,7 @@ func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper)
 			w.WriteHeader(http.StatusBadGateway)
 		},
 	}
-	return &relay{proxy: proxy, model: model, records: rs}
+	return rl
 }
 
 type counter struct {
@@ -552,9 +652,17 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.ContentLength = int64(len(body))
 		r.Header.Del("Content-Length")
 	}
-	var watched *generation
+	answer := &slot{}
+	if rl.budget != nil && r.Method == http.MethodPost {
+		most, ok := rl.budget.reserve(r.ContentLength)
+		if !ok {
+			refuse("limit")
+			return
+		}
+		answer.reserved = most
+	}
 	if r.Method == http.MethodPost && completion(r.URL.Path) {
-		r = r.WithContext(context.WithValue(r.Context(), slotKey{}, &watched))
+		r = r.WithContext(context.WithValue(r.Context(), slotKey{}, answer))
 	}
 	out := &counter{ResponseWriter: w}
 	// When the agent hangs up mid-stream the proxy aborts the handler with a panic, so the line,
@@ -562,8 +670,8 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		entry["decision"], entry["status"], entry["down"] = "allow", out.status, out.bytes
 		entry["ms"] = time.Since(start).Milliseconds()
-		if watched != nil {
-			watched.facts(entry)
+		if answer.watched != nil {
+			answer.watched.facts(entry)
 		}
 		if beforeLine != nil {
 			beforeLine()
@@ -681,6 +789,8 @@ func main() {
 	every := flag.Duration("record-every", 15*time.Second, "how often to ask for a lagging generation record")
 	limit := flag.Duration("record-for", 3*time.Minute, "how long to keep asking")
 	pinnedBody := flag.String("body", "", "JSON fields that replace the same fields of every completion request")
+	requestLimit := flag.String("request-limit", "", "the most one completion may cost, in dollars")
+	answerLimit := flag.String("answer-limit", "", "the most all completions together may cost, in dollars")
 	drainFor := flag.Duration("drain", 5*time.Second, "how long a stop may take to finish the requests in flight")
 	flag.Parse()
 	if *model == "" {
@@ -700,6 +810,11 @@ func main() {
 		os.Exit(2)
 	}
 	pinned, err := parsePinned(*pinnedBody)
+	if err != nil {
+		os.Stderr.WriteString("relay: " + err.Error() + "\n")
+		os.Exit(2)
+	}
+	spending, err := parseBudget(*requestLimit, *answerLimit, pinned)
 	if err != nil {
 		os.Stderr.WriteString("relay: " + err.Error() + "\n")
 		os.Exit(2)
@@ -724,7 +839,7 @@ func main() {
 	// The server waits for this line before it starts the agent: the relay is listening by then.
 	record(map[string]any{"event": "start", "upstream": *host, "model": *model, "pinned": pinned != nil, "proxied": proxy != nil})
 	handler := newRelay(upstream, key, *model, transport)
-	handler.pinned = pinned
+	handler.pinned, handler.budget = pinned, spending
 	handler.records.every, handler.records.limit = *every, *limit
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 15 * time.Second}
 	served := make(chan error, 1)

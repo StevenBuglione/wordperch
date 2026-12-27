@@ -12,6 +12,14 @@ pub(super) fn unavailable() -> Stop {
     Stop::Fail(Error::Failure("reader_unavailable"))
 }
 
+pub(super) fn sent_later(refused: Stop) -> Stop {
+    if matches!(refused, Stop::Fail(Error::Failure("no_library"))) {
+        unavailable()
+    } else {
+        refused
+    }
+}
+
 impl<S: Services> Api<S> {
     pub(super) async fn serves_books(&self) -> bool {
         use wordperch_accounts_api::household::Household as _;

@@ -88,6 +88,14 @@ Safari hands over the right frame. In the iOS 27.2 simulator 28 of 28 menus had 
 
 `tests/integration/browser.py` therefore starts WebKit with a kept drawing buffer, which cures the delay: 60 of 60 menus had their words. Start every WebKit through it, in a lab too. If a picture from Linux WebKit still looks wrong, compare it with Safari in a simulator before looking for the cause in the reader.
 
+### WebKit on Linux without a graphics card
+
+With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.
+
+`web_reader/flutter_bootstrap.js` therefore uses `opacity: 0` in WebKit under Linux. With software drawing the setup check then passed in 5 of 5 runs, with 12 to 19 seconds on the page. Without the change it hadn't finished after 170. Safari keeps Flutter's filter, which hides sliders on iOS. It showed no such wait in the iOS 27.2 simulator on December 27, 2026: "Create your account" went on in 12 of 12 runs on an iPhone 17 and in 11 of 12 on an 11-inch iPad Pro, where the first run never reported back. On the iPad an invitation was then made in 10 runs. In the other one the script that pressed the buttons didn't find **Make an invitation**. `reader_canvas.test.mjs` checks which browsers get the change.
+
+To draw without the card on a computer that has one, start the check with `LIBGL_ALWAYS_SOFTWARE=1` and `__EGL_VENDOR_LIBRARY_FILENAMES` set to Mesa's `50_mesa.json`. The first one alone doesn't take NVIDIA's driver out of use.
+
 To start both browsers on NixOS, name each program and leave their options to the check:
 
 ```bash

@@ -108,7 +108,7 @@ impl<'a, S: Services> Here<'a, S> {
         }
     }
 
-    fn around(&self, around: Around<'_>) -> String {
+    pub(super) fn around(&self, around: Around<'_>) -> String {
         S::Creations::around(around, self.language)
     }
 
@@ -192,6 +192,7 @@ impl<'a, S: Services> Here<'a, S> {
             quote,
             empty: drawn.empty,
             press: drawn.press.and_then(|rule| press(said.creation, &rule)),
+            diary: None,
         })
     }
 
@@ -376,6 +377,10 @@ impl<'a, S: Services> Here<'a, S> {
 
     pub(super) fn one_of(&self, fits: usize) -> Option<String> {
         (fits > 1).then(|| self.around(Around::OneOf(fits)))
+    }
+
+    pub(super) fn unwritten(&self) -> String {
+        self.around(Around::Unwritten)
     }
 
     pub(super) fn stopped(&self) -> String {

@@ -15,7 +15,7 @@ Settings → Automations. A plugin can offer more targets as hooks.
 | Targets | A webhook, Readwise and Markdown in `wordperch_notify::targets`; plugin hooks in `wordperch_notify::hooks`. |
 | Plugin hooks | The `hooks` interface (`deliver`, `hook-failure`), the `events:<kind>` permissions, and the `http` interface's `post`. |
 | Reader API | `/api/v2/me/automations`: list, create, change (pause, rename, events), delete, `deliveries`, `test` and `retry`. |
-| Settings | Settings → Automations (`apps/flutter/lib/reader/connections/automations.dart`). Not on a TV. |
+| Settings | Settings → Automations (`apps/flutter/lib/reader/connections/automations.dart`), and a line for each below the reader's helpers. Not on a TV. |
 | Owner settings | `WORDPERCH_AUTOMATION_EXPORT_DIR`: where Markdown exports go. `WORDPERCH_AUTOMATION_ALLOW_PRIVATE=true`: lets webhooks reach the home network. |
 
 ## The event model
