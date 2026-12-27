@@ -443,6 +443,7 @@ class _ReaderApplication extends State<ReaderApplication>
 
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
     final phone = phoneInsets != null;
+    final sides = MediaQuery.paddingOf(context).horizontal;
     Widget inside(Widget page, {required bool kept}) => SafeArea(
       left: kept,
       top: kept,
@@ -453,7 +454,7 @@ class _ReaderApplication extends State<ReaderApplication>
         builder: (context) => MediaQuery.removePadding(
           context: context,
           removeBottom: kept && phone,
-          child: page,
+          child: kept ? BetweenSides(sides, child: page) : page,
         ),
       ),
     );
