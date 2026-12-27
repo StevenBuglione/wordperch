@@ -21408,22 +21408,30 @@ final class RemoteTrack {
     required this.id,
     this.name_,
     this.language,
+    this.forced,
+    this.sounds,
   });
 
   factory RemoteTrack.fromJson(Json json) => RemoteTrack(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { null => null, final v => v as String },
     language: switch (json['language']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
   );
 
   final String id;
   final String? name_;
   final String? language;
+  final bool? forced;
+  final bool? sounds;
 
   Json toJson() => {
     'id': id,
     if (name_ != null) 'name': name_!,
     if (language != null) 'language': language!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
   };
 }
 
@@ -26527,6 +26535,7 @@ final class VideoPlay {
     this.durationMs,
     required this.reportEverySeconds,
     required this.marks,
+    this.subtitles,
     this.next,
   });
 
@@ -26538,6 +26547,7 @@ final class VideoPlay {
     durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
     reportEverySeconds: switch (json['reportEverySeconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('reportEverySeconds') },
     marks: switch (json['marks']) { final v? => [for (final e in v as List) VideoMark.fromJson(e as Json)], _ => throw const FormatException('marks') },
+    subtitles: switch (json['subtitles']) { null => null, final v => [for (final e in v as List) VideoSubtitleFile.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => VideoCard.fromJson(v as Json) },
   );
 
@@ -26548,6 +26558,7 @@ final class VideoPlay {
   final int? durationMs;
   final int reportEverySeconds;
   final List<VideoMark> marks;
+  final List<VideoSubtitleFile>? subtitles;
   final VideoCard? next;
 
   Json toJson() => {
@@ -26558,6 +26569,7 @@ final class VideoPlay {
     if (durationMs != null) 'durationMs': durationMs!,
     'reportEverySeconds': reportEverySeconds,
     'marks': [for (final e in marks) e.toJson()],
+    if (subtitles != null) 'subtitles': [for (final e in subtitles!) e.toJson()],
     if (next != null) 'next': next!.toJson(),
   };
 }
@@ -26674,11 +26686,49 @@ final class VideoShelf {
   };
 }
 
+final class VideoSubtitleFile {
+  const VideoSubtitleFile({
+    required this.id,
+    required this.address,
+    this.language,
+    this.name_,
+    this.forced,
+    this.sounds,
+  });
+
+  factory VideoSubtitleFile.fromJson(Json json) => VideoSubtitleFile(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    language: switch (json['language']) { null => null, final v => v as String },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
+  );
+
+  final String id;
+  final String address;
+  final String? language;
+  final String? name_;
+  final bool? forced;
+  final bool? sounds;
+
+  Json toJson() => {
+    'id': id,
+    'address': address,
+    if (language != null) 'language': language!,
+    if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
+  };
+}
+
 final class VideoSubtitleTrack {
   const VideoSubtitleTrack({
     required this.id,
     this.language,
     this.name_,
+    this.forced,
+    this.sounds,
     required this.lines,
   });
 
@@ -26686,18 +26736,24 @@ final class VideoSubtitleTrack {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     language: switch (json['language']) { null => null, final v => v as String },
     name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
     lines: switch (json['lines']) { final v? => [for (final e in v as List) VideoLine.fromJson(e as Json)], _ => throw const FormatException('lines') },
   );
 
   final String id;
   final String? language;
   final String? name_;
+  final bool? forced;
+  final bool? sounds;
   final List<VideoLine> lines;
 
   Json toJson() => {
     'id': id,
     if (language != null) 'language': language!,
     if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
     'lines': [for (final e in lines) e.toJson()],
   };
 }

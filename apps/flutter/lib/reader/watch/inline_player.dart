@@ -61,7 +61,13 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   List<FilmTrack> get subtitles => [
     for (final one in _spoken)
-      (id: one.id, name: one.name_, language: one.language),
+      (
+        id: one.id,
+        name: one.name_,
+        language: one.language,
+        forced: one.forced ?? false,
+        sounds: one.sounds ?? false,
+      ),
   ];
   @override
   String? get subtitle => _subtitle;
@@ -77,7 +83,11 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   }
 
   @override
-  Future<void> open(Uri address, {required Duration start}) async {
+  Future<void> open(
+    Uri address, {
+    required Duration start,
+    List<FilmSubtitles> beside = const [],
+  }) async {
     await close();
     if (_closed) return;
     final film = _make(address);
@@ -135,7 +145,13 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
       if (_film != film) return;
       _sounds = [
         for (final one in found)
-          (id: one.id, name: one.label, language: one.language),
+          (
+            id: one.id,
+            name: one.label,
+            language: one.language,
+            forced: false,
+            sounds: false,
+          ),
       ];
       _sound = found.where((one) => one.isSelected).firstOrNull?.id;
       notifyListeners();

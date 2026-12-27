@@ -3038,6 +3038,10 @@ final class ApiCalls {
     return _decode(() => VideoSubtitles.fromJson(_json(reply) as Json));
   }
 
+  Future<Reply> playSubtitleFile({required String part, required String track, String? ticket, String? reader}) async {
+    return api.call(Operation.playSubtitleFile, path: {'part': part, 'track': track}, query: {'ticket': ?ticket}, reader: reader);
+  }
+
   Future<VideoShelf> displayVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {
     final reply = await api.call(Operation.displayVideo, query: {'kind': ?kind, 'query': ?query, 'order': ?order, 'after': ?after, 'limit': ?limit?.toString()}, reader: reader);
     return _decode(() => VideoShelf.fromJson(_json(reply) as Json));

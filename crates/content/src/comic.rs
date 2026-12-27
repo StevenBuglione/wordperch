@@ -410,6 +410,7 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
                 | JobResult::Audio(_)
                 | JobResult::Films { .. }
                 | JobResult::FilmSubtitles { .. }
+                | JobResult::FilmWords { .. }
                 | JobResult::Audiobook { .. }
                 | JobResult::Cover(_)
                 | JobResult::PdfOutline { .. }
@@ -470,6 +471,7 @@ pub fn render(
         | JobResult::Audio(_)
         | JobResult::Films { .. }
         | JobResult::FilmSubtitles { .. }
+        | JobResult::FilmWords { .. }
         | JobResult::Audiobook { .. }
         | JobResult::Cover(_)
         | JobResult::PdfOutline { .. }

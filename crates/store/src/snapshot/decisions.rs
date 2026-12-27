@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 228] = [
+const AS_IN_THE_BACKUP: [&str; 229] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -254,6 +254,7 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "video_pictures",
     "video_sections",
     "video_sources",
+    "video_subtitles",
     "video_versions",
     "voice_choice",
     "voice_consent",

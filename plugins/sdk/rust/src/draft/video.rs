@@ -6,6 +6,8 @@ pub mod details;
 pub mod file;
 #[doc(hidden)]
 pub mod listing;
+#[doc(hidden)]
+pub mod subtitles;
 
 use crate::folders::FolderFailure;
 
@@ -16,6 +18,7 @@ pub use listing::bindings::wordperch::draft::video_types::{
     ClipKind, FilePlace, Identifier, Item, Kind, Section, Version, VideoFailure,
 };
 pub use listing::{Listed, Listing, Video};
+pub use subtitles::{Spoken, Subtitled, VideoSubtitles};
 
 pub const FILE: &str = "FILE";
 pub const MOST_LISTED: usize = 1_000;
