@@ -1,19 +1,18 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/faded_glass.dart';
 import 'grown_from.dart';
 import 'stays_put.dart';
+import 'swiped_page.dart';
 
-class BookRoute extends CupertinoPageRoute<void> {
+class BookRoute extends SwipedRoute<void> {
   BookRoute({
     required super.builder,
     required super.settings,
-    required this.reduced,
+    required bool reduced,
     this.from,
-  }) : super(allowSnapshotting: false);
+  }) : super(still: reduced, allowSnapshotting: false);
 
-  final bool reduced;
   final Growth? from;
   Rect? _source, _target;
   final _page = GlobalKey(), _screen = GlobalKey();
@@ -23,11 +22,11 @@ class BookRoute extends CupertinoPageRoute<void> {
 
   @override
   Duration get transitionDuration =>
-      reduced ? Duration.zero : const Duration(milliseconds: 390);
+      still ? Duration.zero : const Duration(milliseconds: 390);
 
   @override
   Duration get reverseTransitionDuration =>
-      reduced ? Duration.zero : const Duration(milliseconds: 315);
+      still ? Duration.zero : const Duration(milliseconds: 315);
 
   @override
   Color? get barrierColor => null;
@@ -42,9 +41,7 @@ class BookRoute extends CupertinoPageRoute<void> {
     }
     _turn = (time: time, shown: _BookProgress.curve.transform(time));
     final goes = super.didPop(result);
-    if (!reduced) {
-      controller!.animateBack(0, duration: reverseTransitionDuration);
-    }
+    if (!still) controller!.animateBack(0, duration: reverseTransitionDuration);
     return goes;
   }
 
@@ -61,7 +58,7 @@ class BookRoute extends CupertinoPageRoute<void> {
 
   static Widget tools(BuildContext context, Widget child) {
     final route = ModalRoute.of(context);
-    if (route is! BookRoute || route.reduced) return child;
+    if (route is! BookRoute || route.still) return child;
     return FadedGlass.over(
       route.animation!.drive(
         CurveTween(curve: const Interval(.53, .94, curve: Curves.easeOut)),
@@ -72,7 +69,7 @@ class BookRoute extends CupertinoPageRoute<void> {
 
   static Widget bar(BuildContext context, Widget child) {
     final route = ModalRoute.of(context);
-    if (route is! BookRoute || route.reduced) return child;
+    if (route is! BookRoute || route.still) return child;
     return StaysPut(
       route.animation!,
       page: route._page,
@@ -88,14 +85,14 @@ class BookRoute extends CupertinoPageRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final still = super.buildTransitions(
+    final page = super.buildTransitions(
       context,
       kAlwaysCompleteAnimation,
       secondaryAnimation,
       child,
     );
-    if (reduced) return still;
-    final content = KeyedSubtree(key: _page, child: still);
+    if (still) return page;
+    final content = KeyedSubtree(key: _page, child: page);
     return KeyedSubtree(
       key: _screen,
       child: switch (from) {

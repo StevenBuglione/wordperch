@@ -6,6 +6,12 @@ import 'package:web/web.dart' as web;
 
 import 'location.dart';
 
+extension type _Step(web.PopStateEvent event) implements web.PopStateEvent {
+  @JS('hasUAVisualTransition')
+  external JSBoolean? get _shown;
+  bool get shown => _shown?.toDart ?? false;
+}
+
 class WebHistory implements BrowserHistory {
   WebHistory() {
     ui_web.urlStrategy = null;
@@ -26,6 +32,7 @@ class WebHistory implements BrowserHistory {
                   ? target.toInt()
                   : null,
               ReaderLocation.parse(web.window.location.hash),
+              shown: _Step(event).shown,
             );
           });
   }

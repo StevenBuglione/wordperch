@@ -7,6 +7,7 @@ import '../../domain/notebook/block.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../ui/pane_stack.dart';
+import '../navigation.dart';
 import '../phone_chrome.dart';
 import '../wide/beside.dart';
 import '../wide/notebook.dart';
@@ -277,6 +278,11 @@ class NotebookStageState extends State<NotebookStage> {
           ),
       ],
       leave: back,
+      backs: () =>
+          widget.active &&
+          about != null &&
+          !widget.older &&
+          ReaderNavigation.of(context)?.covering != true,
       bleed: PhoneChrome.backgroundOf(context),
     );
   }

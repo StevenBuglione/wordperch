@@ -10,7 +10,7 @@ The numbers live next to the checks, in `MotionLimit` at the top of `apps/flutte
 
 | # | Rule | Number | Check |
 | --- | --- | --- | --- |
-| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`. | With Reduce Motion the page is complete within two frames. | `motion_standard_test.dart` |
+| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`, or from a route that is `still`. | With Reduce Motion the page is complete within two frames. | `motion_standard_test.dart`, `swipe_back_test.dart` |
 | M2 | Reduce Motion keeps no movement. Screens and controls change without sliding, scaling or travelling. | No cover in flight, and the same places in the first frame and after it settles. | `motion_standard_test.dart`, `wide_linked_cover_test.dart`, `couch_linked_cover_test.dart` |
 | M3 | Nothing bounces. | A cover never moves back by more than half a pixel or grows past its end. | `motion_standard_test.dart` |
 | M4 | Opening a book moves its cover as one element, from the tile to the cover on the book page. The return reverses it. | One cover in flight, and no frame covers more than a fifth of the way. | `motion_standard_test.dart` on phone, tablet and web, `couch_linked_cover_test.dart` on TV, `phone_linked_cover_test.dart` for search |

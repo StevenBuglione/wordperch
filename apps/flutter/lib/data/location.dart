@@ -98,7 +98,8 @@ class ReaderLocation {
 }
 
 typedef Visit = Future<void> Function(ReaderLocation location);
-typedef HistoryEvent = void Function(int? depth, ReaderLocation location);
+typedef HistoryEvent =
+    void Function(int? depth, ReaderLocation location, {bool shown});
 
 abstract interface class BrowserHistory {
   void listen(HistoryEvent? change);
