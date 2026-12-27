@@ -4,6 +4,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_reader import button, click, hold_word, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 
@@ -15,6 +16,7 @@ def verify(browser, width, height):
             if width == 402:
                 # Select the second word on the first line of the phone fixture.
                 hold_word(page, 85, 78)
+                asks_a_model("POST /api/v2/books/{id}/word")
                 click(page, WORDS.clientLookUp)
                 expect(page.get_by_text("A lamp in a protective case.").last).to_be_visible()
                 click(page, WORDS.readerWordSave)
