@@ -688,6 +688,8 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
   *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
   settings exists only while a video plugin is installed.
+- **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
+  to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for
   the books, at the width of a cover, and the search field then looks among them only.
 - **Search on Library** finds films and series by the words of their titles, as rows such as *Film · 2019* after the

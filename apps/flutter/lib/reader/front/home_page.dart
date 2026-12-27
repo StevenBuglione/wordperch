@@ -76,6 +76,7 @@ class FrontHome extends StatefulWidget {
 class _FrontHomeState extends State<FrontHome> {
   late HomeFeed _feed;
   int? _wpm;
+  bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
@@ -95,7 +96,10 @@ class _FrontHomeState extends State<FrontHome> {
     if (oldWidget.home != home) _load();
   }
 
-  void _load() => _feed = HomeFeed(session, home, _wpm!);
+  void _load() {
+    _feed = HomeFeed(session, home, _wpm!);
+    _films = session.films.known;
+  }
 
   void _all(String title, List<CatalogBook> books) => unawaited(
     showBookGrid(
@@ -295,7 +299,7 @@ class _FrontHomeState extends State<FrontHome> {
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
 
   Widget _watching(BuildContext context) {
-    final row = PhoneWatching(session, widget.details);
+    final row = PhoneWatching(session, widget.details, films: _films);
     return displayOf(context).abreast ? WideRow(row, bleeds: true) : row;
   }
 
