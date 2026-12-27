@@ -186,12 +186,13 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
         "Films/Tide (2020)/movie.nfo",
         b"<movie><plot>A keeper waits.</plot></movie>",
     );
+    home.put("Films/Tide (2020)/Subs/Tide (2020).en.forced.srt", b"words");
     home.put("Films/Vale (2018)/Vale (2018)-trailer.mp4", TRAILER);
     let market = plugins_page(&home);
     assert_eq!(state(&market).await, MarketplaceState::Get);
     let wanted = MarketplaceGet {
         receipt: None,
-        version: "1.1.0".to_owned(),
+        version: "1.2.0".to_owned(),
         permissions: vec!["folders:read".to_owned(), "storage".to_owned()],
         registry: None,
         terms: None,
@@ -221,6 +222,10 @@ async fn video_files_comes_from_the_plugins_page_and_leaves_the_same_way() {
     let drawn = source.artwork(&tide).await.unwrap();
     assert_eq!(drawn[0].pictures[0].kind, PictureKind::Poster);
     assert_eq!(drawn[0].pictures[0].place.path, "Tide (2020)/poster.jpg");
+    let said = source.subtitles(&tide).await.unwrap();
+    let words = &said[0].files[0];
+    assert_eq!(words.place.path, "Tide (2020)/Subs/Tide (2020).en.forced.srt");
+    assert_eq!((words.language.as_deref(), words.forced), (Some("en"), true));
 
     home.lab.host.set_enabled(FILES, false).await.unwrap();
     assert!(of(&home, FILES).is_none(), "turned off");
