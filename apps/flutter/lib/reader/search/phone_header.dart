@@ -59,40 +59,44 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
     focus.requestFocus();
   }
 
-  TextField _input(
+  Widget _input(
     BuildContext context, {
     required bool editing,
     required bool filled,
   }) {
     final display = displayOf(context);
     final w = context.words;
-    return TextField(
-      controller: widget.controller,
-      focusNode: focus,
-      autocorrect: false,
-      keyboardType: TextInputType.text,
-      textInputAction: TextInputAction.search,
-      inputFormatters: [LengthLimitingTextInputFormatter(100)],
-      style: searchType(context),
-      onChanged: widget.edit,
-      onSubmitted: widget.submit,
-      decoration: searchLook(
-        context,
-        hint: searchPrompt(
+    return Semantics(
+      container: true,
+      label: filled ? w.librarySearchPlaceholder : null,
+      child: TextField(
+        controller: widget.controller,
+        focusNode: focus,
+        autocorrect: false,
+        keyboardType: TextInputType.text,
+        textInputAction: TextInputAction.search,
+        inputFormatters: [LengthLimitingTextInputFormatter(100)],
+        style: searchType(context),
+        onChanged: widget.edit,
+        onSubmitted: widget.submit,
+        decoration: searchLook(
           context,
-          width:
-              display.w -
-              (editing
-                  ? 164
-                  : display.w < 400
-                  ? 96
-                  : 88),
-          size: 17,
-          full: w.librarySearchPlaceholder,
-          medium: w.librarySearchYourLibrary,
-          short: w.appTabSearch,
+          hint: searchPrompt(
+            context,
+            width:
+                display.w -
+                (editing
+                    ? 164
+                    : display.w < 400
+                    ? 96
+                    : 88),
+            size: 17,
+            full: w.librarySearchPlaceholder,
+            medium: w.librarySearchYourLibrary,
+            short: w.appTabSearch,
+          ),
+          clear: filled ? clear : null,
         ),
-        clear: filled ? clear : null,
       ),
     );
   }

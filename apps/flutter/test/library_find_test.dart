@@ -13,6 +13,7 @@ import 'package:wordperch_playground/data/offline/kept_item.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
 import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/search_words.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/search/library_find.dart';
 
@@ -331,7 +332,11 @@ void main() {
     final session = _Session()..catalog.away = true;
     final find = start(session)..type('harbour', now: true);
     await tester.pump();
-    expect(find.problem, isA<Object>());
+    expect(
+      find.problem,
+      isA<ApiFailure>().having((it) => it.unavailable, 'unavailable', isTrue),
+    );
+    expect(humanError(find.problem!), startsWith('Can’t reach your server.'));
     session.downloads = _Downloads([_kept('Harbour', 'Mae Linden')]);
     find.refresh();
     await tester.pump();
