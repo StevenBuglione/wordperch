@@ -88,6 +88,8 @@ void main() {
       expect(find.text('People so far'), findsOneWidget);
       expect(find.text('Jory'), findsOneWidget);
       expect(find.text('Jory was already gone.'), findsOneWidget);
+      expect(find.textContaining('Nobody spoke'), findsOneWidget);
+      expect(find.text('The two maps did not match.'), findsOneWidget);
       await tour.settle(600);
       expect(returns.asked, isEmpty);
       final page = tester.getRect(leaf);
@@ -136,7 +138,9 @@ void main() {
     });
   });
 
-  testWidgets('without an account there is no Catch me up', (tester) async {
+  testWidgets('without an account there is no Catch me up and no talk', (
+    tester,
+  ) async {
     final returns = SampleReturns(away: const Duration(days: 43));
     const none = {
       'me/intelligence': {
@@ -145,12 +149,17 @@ void main() {
         'models': <Object>[],
       },
     };
-    await returning(tester, returns, replies: {...people, ...none}, (
+    const silent = {
+      'me/voice': {'account': '', 'available': false},
+    };
+    await returning(tester, returns, replies: {...people, ...none, ...silent}, (
       tour,
       r,
     ) async {
       expect(find.text('People so far'), findsOneWidget);
       expect(find.text('Catch me up'), findsNothing);
+      expect(find.text('Talk me back in'), findsNothing);
+      expect(find.text('Read on'), findsOneWidget);
       expect(returns.asked, isEmpty);
     });
   });

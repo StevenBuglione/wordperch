@@ -55,7 +55,9 @@ class LeafButton extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: type(
                   17,
-                  weight: FontWeight.w600,
+                  weight: solid && look.dark
+                      ? FontWeight.w700
+                      : FontWeight.w600,
                   color: ink,
                   tracking: -.3,
                   height: 1.2,
