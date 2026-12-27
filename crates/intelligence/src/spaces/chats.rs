@@ -14,7 +14,7 @@ use wordperch_store::{CachedReads as _, Error, Result};
 
 use super::memory::shelf;
 use super::sight::{TELLS_SHUT, shut};
-use super::{FENCE, SAID, TELLS_PRIVATE, TITLED, VISIBLE, fences, held, private_items};
+use super::{FENCE, SAID, TELLS_PRIVATE, TITLED, VISIBLE, fences, inside, private_items};
 use crate::tasks::model::{Message, Part};
 use crate::threads::messages_where;
 use crate::threads::names::{Among, Names};
@@ -60,13 +60,13 @@ fn others(
     most: usize,
 ) -> Result<Vec<Chat>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
+        "WITH {FENCE} SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
             l.id, substr(l.text,1,400), l.role, l.created_at, t.book_title FROM ai_thread t
             JOIN ai_message l ON l.id=(SELECT m.id FROM ai_message m WHERE m.thread_id=t.id AND {SAID} AND NOT ({TELLS_PRIVATE})
                 AND NOT {TELLS_SHUT} AND {VISIBLE} ORDER BY m.seq DESC LIMIT 1)
             WHERE t.principal_id=:reader AND {} AND t.id<>:thread AND (:before IS NULL OR l.created_at<:before)
             ORDER BY l.created_at DESC, t.id LIMIT :most",
-        held(space)
+        inside(space)
     ))?;
     let rows = statement.query_map(
         named_params! {
@@ -253,13 +253,13 @@ pub fn search_chats(db: &Connection, space: &Space, at: &Sight, ledger: &mut Led
         return Err(Error::Failure("chat_search_short"));
     }
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
+        "WITH {FENCE} SELECT t.id, CASE WHEN {TITLED} AND NOT {FORGOTTEN_START} THEN t.title END,
             m.id, m.text, m.role, m.created_at, t.book_title FROM ai_message_search
             JOIN ai_message m ON m.rowid=ai_message_search.rowid JOIN ai_thread t ON t.id=m.thread_id
             WHERE ai_message_search MATCH :words AND t.principal_id=:reader AND {} AND t.id<>:thread
             AND {SAID} AND NOT ({TELLS_PRIVATE}) AND NOT {TELLS_SHUT} AND {VISIBLE}
             ORDER BY m.created_at DESC, m.seq DESC LIMIT :most",
-        held(space)
+        inside(space)
     ))?;
     let mut found = Vec::new();
     for joined in [" AND ", " OR "] {
@@ -314,7 +314,7 @@ fn heard_of(db: &Connection, ledger: &mut Ledger, thread: &str, messages: &[Stri
 pub fn answers_ahead(db: &Connection, thread: &str, at: &Sight) -> Result<HashSet<String>> {
     Ok(db
         .prepare_cached(&format!(
-            "{FENCE}SELECT m.id FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+            "WITH {FENCE} SELECT m.id FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
                 WHERE m.thread_id=:thread AND m.role='assistant' AND NOT ({VISIBLE})"
         ))?
         .query_map(named_params! {":thread": thread, ":fences": fences(&at.fences)}, |r| {
@@ -325,10 +325,10 @@ pub fn answers_ahead(db: &Connection, thread: &str, at: &Sight) -> Result<HashSe
 
 fn visible(db: &Connection, space: &Space, at: &Sight, reader: &str, thread: &str) -> Result<Vec<Message>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT m.id FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+        "WITH {FENCE} SELECT m.id FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
             WHERE t.id=:thread AND t.principal_id=:reader AND {} AND {SAID} AND NOT ({TELLS_PRIVATE})
             AND NOT {TELLS_SHUT} AND {VISIBLE}",
-        held(space)
+        inside(space)
     ))?;
     let ids: Vec<String> = statement
         .query_map(
@@ -392,7 +392,7 @@ pub fn name_sources(db: &Connection, reader: &str, at: Option<&Sight>, messages:
         [_, ..] => LATER_PROJECT_TITLE,
     };
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT CASE WHEN :open OR ({TITLED}) THEN t.title END,
+        "WITH {FENCE} SELECT CASE WHEN :open OR ({TITLED}) THEN t.title END,
             CASE WHEN :open OR ({VISIBLE}) THEN substr(m.text,1,400) END
             FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id WHERE m.id=:message AND t.principal_id=:reader"
     ))?;
