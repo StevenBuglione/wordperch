@@ -186,6 +186,12 @@ pub(crate) fn around(around: Around<'_>, language: Language) -> String {
         (Around::Found, Language::Spanish) => "Habría encontrado".to_owned(),
         (Around::Stopped, Language::English) => "It stopped: it didn’t work three times in a row.".to_owned(),
         (Around::Stopped, Language::Spanish) => "Se ha detenido: no ha funcionado tres veces seguidas.".to_owned(),
+        (Around::Unread, Language::English) => {
+            "WordPerch can’t show this one right now. It may need a newer version.".to_owned()
+        }
+        (Around::Unread, Language::Spanish) => {
+            "WordPerch no puede mostrarlo ahora mismo. Puede que necesite una versión más reciente.".to_owned()
+        }
         (Around::Dated(day), _) => tongue.dated(day),
         (Around::Added { helper, book }, Language::English) => format!("{helper} added {book}"),
         (Around::Added { helper, book }, Language::Spanish) => format!("{helper} añadió {book}"),

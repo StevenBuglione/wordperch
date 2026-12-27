@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_agents.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/live/orb.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
 import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/reader/voice/tones.dart';
@@ -16,6 +18,27 @@ import 'package:wordperch_playground/ui/growing_glass.dart';
 import 'support/phone_tour.dart';
 
 const phone = Size(402, 874);
+
+const _unasked = {
+  'agents': [
+    {
+      'id': 'home',
+      'name': 'Home voice',
+      'destination': 'voice.home.test',
+      'answeredBy': 'Claude',
+      'paidBy': 'NOBODY',
+      'allowed': false,
+      'typed': true,
+      'interrupts': true,
+      'actions': <String>[],
+      'languages': <String>[],
+      'voices': [
+        {'id': 'alto', 'name': 'Alto'},
+      ],
+    },
+  ],
+  'chosen': 'home',
+};
 
 class Phone extends PreviewSound {
   Phone(this.answers, {super.mouth});
@@ -117,31 +140,11 @@ void main() {
     tester,
   ) async {
     final line = Line();
-    const unasked = {
-      'agents': [
-        {
-          'id': 'home',
-          'name': 'Home voice',
-          'destination': 'voice.home.test',
-          'answeredBy': 'Claude',
-          'paidBy': 'NOBODY',
-          'allowed': false,
-          'typed': true,
-          'interrupts': true,
-          'actions': <String>[],
-          'languages': <String>[],
-          'voices': [
-            {'id': 'alto', 'name': 'Alto'},
-          ],
-        },
-      ],
-      'chosen': 'home',
-    };
     await PhoneTour.run(
       tester,
       screen: phone,
       around: line.around,
-      replies: {'GET me/voice/agents': unasked},
+      replies: {'GET me/voice/agents': _unasked},
       (tour) async {
         await tour.steps(['Chats']);
         await tour.settle(10);
@@ -156,6 +159,71 @@ void main() {
       },
     );
   });
+
+  testWidgets('a call about no book names none', (tester) async {
+    await PhoneTour.run(
+      tester,
+      screen: phone,
+      around: Line().around,
+      replies: {'GET me/voice/agents': _unasked},
+      (tour) async {
+        await tour.steps(['Chats']);
+        tester.widget<Composer>(find.byType(Composer)).desk.useBook(null);
+        await tour.settle(10);
+        await tour.tap('Talk');
+        await tour.settle(40);
+        await photograph(tour, 'call-terms-no-book');
+        expect(
+          named('End stops the call at any time.').hitTestable(),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  for (final (shape, screen) in const [
+    ('phone', phone),
+    ('tablet', Size(1024, 1366)),
+    ('web', Size(1440, 900)),
+  ]) {
+    testWidgets('a call from a book says where the voice goes, $shape', (
+      tester,
+    ) async {
+      final line = Line();
+      await PhoneTour.run(
+        tester,
+        screen: screen,
+        around: line.around,
+        replies: {'GET me/voice/agents': _unasked},
+        (tour) async {
+          final book = await tour.session.catalog.book('test');
+          await tour.show(ReadingPage(tour.session, book, null));
+          await tour.settle(40);
+          await tour.tap('More');
+          await tour.tap('Talk');
+          await tour.settle(40);
+          await photograph(tour, 'call-terms-$shape');
+          for (final words in [
+            'Your voice and this passage go to voice.home.test',
+            'This call is about ${book.title}. End stops it at any time.',
+            'Questions about your books are answered by your Claude account.',
+            'Start talking',
+          ]) {
+            expect(named(words).hitTestable(), findsOneWidget);
+          }
+          expect(line.agents, isEmpty, reason: 'nothing is sent before Start');
+          await tour.tap('Start talking');
+          await controls(tour);
+          expect(line.agents, hasLength(1));
+          await tour.tap('End');
+          await tour.settle(40);
+          expect(find.byType(LiveStage), findsNothing);
+          expect(find.byType(ReadingPage), findsOneWidget);
+          expect(line.agents, hasLength(1));
+        },
+      );
+    });
+  }
 
   testWidgets('a call is made ready whenever Talk comes up or is touched', (
     tester,

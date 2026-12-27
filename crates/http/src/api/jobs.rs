@@ -62,7 +62,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 
 pub(super) async fn registered<S: Services>(api: &Api<S>) -> Registered {
     Registered {
-        library: api.serves_library().await,
+        library: api.serves_books().await,
         catalog_syncs: true,
     }
 }

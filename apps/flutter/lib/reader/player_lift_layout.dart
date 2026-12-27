@@ -110,7 +110,8 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
         top -
         layout.height -
         layout.gapY -
-        controls.height;
+        controls.height -
+        layout.foot;
     final center = const Interval(
       .5,
       1,

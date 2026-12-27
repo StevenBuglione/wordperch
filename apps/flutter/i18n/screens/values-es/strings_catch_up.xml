@@ -59,4 +59,6 @@
         <item>Hace diez meses</item>
         <item>Hace once meses</item>
     </string-array>
+    <string name="catch_up_asking">Poniéndote al día…</string>
+    <string name="catch_up_failed">Esta vez no se pudo ponerte al día.</string>
 </resources>

@@ -11,13 +11,35 @@ abstract final class GlassShadow {
   static final _kept = <(double, double, double, double), ui.Image>{};
   static int get kept => _kept.length;
   static int drawn = 0;
+  static Size get last => switch (_kept.keys.last) {
+    (final width, final height, _, _) => Size(width, height),
+  };
 
   static double _near(double length, double step) {
     final whole = length.roundToDouble();
-    return (length - whole).abs() < .01
+    return (length - whole).abs() < .05
         ? whole
         : math.max(step, (length / step).roundToDouble() * step);
   }
+
+  static (Size, double) exact(Size size, double radius) {
+    final corner = _corners(radius);
+    return (
+      Size(math.min(size.width, corner), math.min(size.height, corner)),
+      radius,
+    );
+  }
+
+  static double _corners(double radius) =>
+      (radius * 1.5 + _blur * 3).ceilToDouble() * 2 + 2;
+
+  static bool even(Size size, double radius) =>
+      _whole(size.width) &&
+      _whole(size.height) &&
+      (_whole(radius) || (size.shortestSide - radius * 2).abs() < .05);
+
+  static bool _whole(double length) =>
+      (length - length.roundToDouble()).abs() < .05;
 
   static (Size, double) shared(Size size, double radius) {
     final height = _near(size.height, 4);
@@ -29,15 +51,24 @@ abstract final class GlassShadow {
     final round = short - radius * 2 < 1
         ? math.min(width, height) / 2
         : _near(radius, 2);
-    final corner = (round * 1.5 + _blur * 3).ceilToDouble() * 2 + 2;
+    final corner = _corners(round);
     return (Size(math.min(width, corner), math.min(height, corner)), round);
   }
 
-  static void paint(Canvas canvas, Rect box, double radius, double strength) {
+  static void paint(
+    Canvas canvas,
+    Rect box,
+    double radius,
+    double strength, {
+    bool moving = false,
+  }) {
     if (box.isEmpty || strength <= 0) return;
     final view = RendererBinding.instance.platformDispatcher.implicitView;
     final ratio = view?.devicePixelRatio ?? 3;
-    final (small, round) = shared(box.size, radius);
+    final settled = !moving && !even(box.size, radius);
+    final (small, round) = settled
+        ? exact(box.size, radius)
+        : shared(box.size, radius);
     final key = (small.width, small.height, round, ratio);
     final image = _kept.remove(key) ?? _draw(small, round, ratio);
     _kept[key] = image;

@@ -225,6 +225,10 @@ pub(super) mod tests {
             !api.serves_library().await,
             "no library outside this server is connected"
         );
+        assert!(
+            crate::api::jobs::registered(&api).await.library,
+            "work on its own books can be paused"
+        );
     }
 
     #[test]

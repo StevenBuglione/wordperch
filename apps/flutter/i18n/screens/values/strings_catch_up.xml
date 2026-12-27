@@ -60,4 +60,6 @@
         <item>Ten months ago</item>
         <item>Eleven months ago</item>
     </string-array>
+    <string name="catch_up_asking">Catching you up…</string>
+    <string name="catch_up_failed">Couldn’t catch you up this time.</string>
 </resources>
