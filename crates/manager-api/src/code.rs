@@ -128,6 +128,14 @@ codes! {
         cause: "The bundle is older than the version installed. An update only goes forward.", fix: Some("wordperch rollback") }
     BundleCantOpenData { BundleRefused, retry: false, person: false,
         cause: "Your data was last used by a version whose database this bundle can't open.", fix: None }
+    VersionBlocked { BundleRefused, retry: false, person: false,
+        cause: "WordPerch's signed list of releases says not to use this version. Take a newer one.", fix: Some("wordperch updates") }
+    ReleaseMissing { BundleRefused, retry: false, person: false,
+        cause: "The list of releases names no such version for this computer. Without --version, the newest one is used.", fix: None }
+    ReleaseListRefused { BundleRefused, retry: true, person: true,
+        cause: "The list isn't signed with a key this installation trusts, it was changed, or an older one was sent again. Nothing was installed.", fix: None }
+    ReleasesUnreachable { NotReadyForIt, retry: true, person: false,
+        cause: "The page with the releases didn't answer, or the download stopped or doesn't match the signed list. Nothing was changed.", fix: None }
     KeyUnreadable { BundleRefused, retry: false, person: false,
         cause: "The key file isn't a cosign public key (ECDSA P-256).", fix: None }
     NotInstalled { NotReadyForIt, retry: false, person: false,
