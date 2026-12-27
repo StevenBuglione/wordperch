@@ -40,8 +40,9 @@ class AddingDesk {
     ScrollPosition? found;
     void look(Element element) {
       if (found != null) return;
-      if (element case StatefulElement(:final ScrollableState state)
-          when state.position.axis == Axis.vertical) {
+      if (element case StatefulElement(
+        :final ScrollableState state,
+      ) when state.position.axis == Axis.vertical) {
         found = state.position;
         return;
       }

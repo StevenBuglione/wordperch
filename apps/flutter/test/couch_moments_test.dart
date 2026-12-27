@@ -322,6 +322,27 @@ void main() {
     });
   }
 
+  testWidgets('Test me stays lit when the server is gone after a round', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await _testable(tester, couch, tests: true);
+      final rounds = _session(tester).testRounds! as SampleRounds;
+      await couch.along(Remote.arrowRight, 'Test me', most: 3);
+      await couch.press(Remote.select);
+      await couch.settle();
+      rounds.reached = false;
+      final asked = rounds.asked;
+      await couch.back();
+      expect(rounds.asked, asked + 1);
+      expect(couch.focused, 'Test me');
+      rounds.reached = true;
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.byType(CouchTestPage), findsOneWidget);
+    }, replies: _replies(offset: 0));
+  });
+
   testWidgets('Test me and Notes open and Back returns to them', (
     tester,
   ) async {

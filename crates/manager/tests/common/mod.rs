@@ -51,6 +51,7 @@ pub(crate) enum Fault {
     CannotHelp,
     LosesPlaces,
     CannotAddWrites,
+    CannotReturnWrites,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -542,6 +543,12 @@ fn backup(fault: Fault, (state, assets): (&Path, &Path), words: &[&str]) -> Resu
                 Path::new(target),
                 Path::new(file),
             );
+        }
+        ["return-left-out", _] if fault == Fault::CannotReturnWrites => return Err("the disk is full".to_owned()),
+        ["return-left-out", kept] => {
+            let store = Store::open(state.join(DATABASE_FILE)).map_err(|error| said(&error))?;
+            let returned = wordperch_store::writes::return_left_out(&store, Path::new(kept));
+            return returned.map(|found| found.to_json()).map_err(|error| said(&error));
         }
         ["hand-back", from, target] => {
             let effects = returned(from, target, Access::AsToday)?;

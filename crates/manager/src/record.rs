@@ -29,6 +29,8 @@ pub(crate) struct Installation {
     pub(crate) failed: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) took_over: Option<crate::takeover::TookOver>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) waiting: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +65,7 @@ impl Installation {
             source: None,
             failed: Vec::new(),
             took_over: None,
+            waiting: Vec::new(),
         }
     }
 

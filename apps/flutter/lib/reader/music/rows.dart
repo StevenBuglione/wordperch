@@ -6,6 +6,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -39,6 +40,7 @@ class MusicLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
+    final lines = stacksRows(context) ? null : 2;
     return Press(
       [title, ?detail].join(', '),
       onTap,
@@ -59,7 +61,7 @@ class MusicLine extends StatelessWidget {
                       text(
                         title,
                         17,
-                        lines: 2,
+                        lines: lines,
                         tracking: -.2,
                         weight: strong ? FontWeight.w600 : FontWeight.w400,
                       ),
@@ -68,7 +70,7 @@ class MusicLine extends StatelessWidget {
                         text(
                           line,
                           14,
-                          lines: 2,
+                          lines: lines,
                           color: muted,
                           tracking: -.1,
                           phone: PhoneText.second,

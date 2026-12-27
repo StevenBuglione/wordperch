@@ -66,6 +66,8 @@ pub struct Change {
     pub automatic: bool,
     pub at: i64,
     pub problem: Option<Fault>,
+    #[serde(default)]
+    pub returned: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]

@@ -498,6 +498,7 @@ fn no_ai_tool_offers_what_was_recorded() {
         acts: true,
         chats: true,
         passage: true,
+        project: false,
         pages: true,
     };
     let names = <crate::Tested as crate::Services>::McpTools::turn_names(every);

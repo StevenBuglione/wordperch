@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../api.dart';
 import '../api/models.g.dart' as wire;
+import '../asked_place.dart';
 import '../catalog.dart';
 import '../progress.dart';
 import '../which_reading.dart';
@@ -67,6 +68,7 @@ class SavedCopy {
       : checkpoint(wire.Checkpoint.fromJson(data['place'] as Json));
   bool get waiting => data['placeUnsent'] == true && place != null;
   WhichReading get reading => readingIn(data);
+  AskedPlace? get asked => waiting && !unnamed ? askedIn(data) : null;
   bool isEarlier(int? began) =>
       waiting && reading.isOver(began, revision: place!.revision);
   Json? get layout => data['pages'] as Json?;

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -86,7 +87,7 @@ class _Membership extends State<Membership> {
                 Expanded(
                   child: TextField(
                     controller: name,
-                    decoration: InputDecoration(labelText: title),
+                    decoration: labelled(context, title),
                     onSubmitted: (_) => apply(),
                   ),
                 ),

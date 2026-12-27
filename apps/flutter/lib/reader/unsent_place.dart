@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/progress.dart';
+import '../data/waiting_places.dart';
 import '../data/which_reading.dart';
 import 'contents/names.dart';
 import 'i18n/language.dart';
@@ -32,7 +33,8 @@ Future<_Left?> _earlier(ReadingSession r) async {
   final waiting = await r.waiting?.of(book);
   if (waiting != null &&
       waiting.edition == edition &&
-      over(waiting.reading, waiting.revision)) {
+      over(waiting.reading, waiting.revision) &&
+      !WaitingPlaces.ours(waiting, r.journal.initial)) {
     return (
       href: waiting.href,
       offset: waiting.offset,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/tv/pause/cards.dart';
@@ -31,6 +32,9 @@ Rect _spot(WidgetTester tester, String name) => tester.getRect(
     (one) => one is PauseSpot && one.name.startsWith(name),
   ),
 );
+
+Finder _card(String name) =>
+    find.byWidgetPredicate((one) => one is PauseSpot && one.name == name);
 
 Rect _menu(WidgetTester tester) => tester.getRect(find.byType(GlassMenuReveal));
 
@@ -122,12 +126,51 @@ void main() {
         expect(_heading(told, book.title), findsOneWidget);
         expect(
           find.descendant(of: told, matching: find.byType(SeatedCover)),
-          findsOneWidget,
+          findsNothing,
         );
+        expect(_card('Book page'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     },
   );
+
+  for (final fromItsPage in [false, true]) {
+    testWidgets(
+      fromItsPage
+          ? 'an audiobook opened on its page goes back to that page'
+          : 'an audiobook leads to its page from Info',
+      (tester) async {
+        await TvSofa.run(tester, (sofa) async {
+          final workspace = tester.state(find.byType(Workspace));
+          final session = (workspace as dynamic).session as LibrarySession;
+          final shelved = (await session.home).featured!;
+          if (fromItsPage) {
+            (workspace as dynamic).open(shelved);
+            await sofa.tour.settle(20);
+            expect(find.byType(BookDetails), findsOneWidget);
+          }
+          final book = Recording(names: const ['Harbour', 'Open sea'])
+            ..shelved = shelved
+            ..chapterHere = 0
+            ..playing = true;
+          session.playRecording!(book);
+          await sofa.tour.settle(20);
+          await sofa.press(Remote.arrowDown);
+          await sofa.press(Remote.arrowDown, 2);
+          expect(find.byType(PauseFacts), findsOneWidget);
+          await sofa.press(Remote.arrowRight);
+          expect(_lit(sofa), 'Book page');
+          await sofa.press(Remote.select);
+          await sofa.tour.settle(20);
+          expect(find.byType(PauseView), findsNothing);
+          expect(book.playing, isFalse);
+          final pages = find.byType(BookDetails, skipOffstage: false);
+          expect(tester.widget<BookDetails>(pages).book.id, shelved.id);
+          expect(tester.takeException(), isNull);
+        });
+      },
+    );
+  }
 
   testWidgets('subtitles and sound open at their buttons, however many', (
     tester,

@@ -14,7 +14,7 @@ use super::open::{Turned, talk};
 use super::{LONGEST_QUESTION, choose, refused, scope_of};
 use crate::api::Api;
 use crate::api::account::Stop;
-use crate::api::ai::space::noted::{Noted, notes};
+use crate::api::ai::space::noted::{Around, Noted, notes};
 use crate::api::catalog::Reader;
 use crate::api::running::{self, Calls};
 use crate::api::voice::chat;
@@ -35,6 +35,7 @@ pub(in crate::api) async fn aloud<S: Services>(
         question: question.text,
         history,
         about: None,
+        several: false,
         known: None,
         notes: None,
         passages: Vec::new(),
@@ -42,7 +43,10 @@ pub(in crate::api) async fn aloud<S: Services>(
         drawing: None,
     };
     let (who, book, words) = (reader.grant.id.clone(), about.book.clone(), chat.question.clone());
-    let noted = move |store: &Store| store.read(|db| notes::<S>(db, &who, book.as_deref(), &words, Noted::Spoken));
+    let noted = move |store: &Store| {
+        let around = book.as_deref().map_or(Around::Anything, Around::Book);
+        store.read(|db| notes::<S>(db, &who, around, &words, Noted::Spoken))
+    };
     let Some(book) = about.book.as_deref() else {
         chat.notes = api.db(noted).await?;
         return Ok(talk(api, reader, chat, turned).await?.text);

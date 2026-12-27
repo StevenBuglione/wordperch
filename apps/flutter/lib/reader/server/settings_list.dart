@@ -5,6 +5,7 @@ import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/row_ring.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../settings/pane.dart';
@@ -211,9 +212,14 @@ class SettingsLine extends StatelessWidget {
     );
   }
 
-  Text _text(String words, double size, Color color) => Text(
-    words,
-    style: type(size, tracking: size > 16 ? -.3 : -.15, color: color),
+  Widget _text(String words, double size, Color color) => Builder(
+    builder: (context) => Unbroken.of(
+      context,
+      Text(
+        words,
+        style: type(size, tracking: size > 16 ? -.3 : -.15, color: color),
+      ),
+    ),
   );
 
   Widget _words(Tones tones, List<Widget> under) {

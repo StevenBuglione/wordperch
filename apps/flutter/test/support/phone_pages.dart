@@ -140,7 +140,7 @@ PhonePage _settings(
 Future<void> _enterCode(PhoneTour t) async {
   await t.visit(['settings']);
   await t.tap('I run this server');
-  await t.tester.enterText(find.byType(TextField), 'c' * 43);
+  await t.tester.enterText(find.byType(TextField).first, 'c' * 43);
   await t.tap('Sign in as owner');
 }
 
@@ -200,7 +200,17 @@ PhonePage _page(String name, {String? line, List<String> then = const []}) =>
       await tour.visit(['notebook']);
       await tour.tap('Why Mara trusts the map');
       if (line != null) {
-        final words = find.textContaining(line, findRichText: true).first;
+        final found = find.textContaining(line, findRichText: true);
+        final position = PageMeasure(tour.tester).position;
+        while (found.hitTestable().evaluate().isEmpty &&
+            position != null &&
+            position.pixels < position.maxScrollExtent) {
+          position.jumpTo(
+            (position.pixels + 300).clamp(0, position.maxScrollExtent),
+          );
+          await tour.settle(3);
+        }
+        final words = found.first;
         await tour.tester.tapAt(
           tour.tester.getTopLeft(words) + const Offset(20, 10),
         );

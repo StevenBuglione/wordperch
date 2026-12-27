@@ -6,6 +6,7 @@ use wordperch_reading_api::edition::Edition as _;
 
 use regex::Regex;
 use serde::Serialize;
+use wordperch_content::order::by_number;
 use wordperch_core::numeric::Approx as _;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
@@ -53,12 +54,7 @@ fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
 fn series_order(numbers: &[Option<f64>]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..numbers.len()).collect();
     let number = |at: usize| numbers.get(at).copied().flatten();
-    order.sort_by(|&a, &b| match (number(a), number(b)) {
-        (Some(x), Some(y)) => x.total_cmp(&y),
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, None) => std::cmp::Ordering::Equal,
-    });
+    order.sort_by(|&a, &b| by_number(number(a), number(b)));
     order
 }
 

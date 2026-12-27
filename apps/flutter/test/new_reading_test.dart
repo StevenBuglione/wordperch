@@ -194,13 +194,15 @@ class _Device {
   final _Server server;
   final bool tv;
   final store = MemoryStore(), settings = DeviceStorage({});
-  bool away = false;
+  bool away = false, deaf = false;
   late final api = Api(
     Uri.parse('https://example.test'),
     isDisplay: tv,
     client: MockClient((request) async {
       if (away) throw http.ClientException('away');
-      return server.answer(request);
+      final reply = server.answer(request);
+      if (deaf && request.method == 'PUT') throw http.ClientException('lost');
+      return reply;
     }),
   );
   late final books = SavedBooks(store, _Files(), 'ann');
@@ -331,6 +333,29 @@ void main() {
     final next = await sofa.open();
     expect((next.href, next.offset), ('a', 0));
   });
+
+  for (final page in [0, 60]) {
+    test('a TV goes on in the new reading it began without an answer, '
+        'from $page', () async {
+      final server = _Server()..place = (href: 'c', offset: 90, revision: 1);
+      final sofa = _Device(server, tv: true);
+      final r = await sofa.open();
+      sofa.deaf = true;
+      await toTheBeginning(r);
+      expect((server.at, server.began), (('a', 0), 2));
+      if (page > 0) {
+        r.seek(page);
+        r.changed = true;
+        expect(await r.save(), isTrue);
+      }
+      sofa.deaf = false;
+      final next = await sofa.open();
+      expect((next.href, next.offset), ('a', page));
+      await sofa.waiting.send();
+      expect((server.at, server.began), (('a', page), 2));
+      expect(await sofa.waiting.of('harbor'), isNull);
+    });
+  }
 
   test('an older server keeps the last place, as before', () async {
     final server = _Server(began: null);

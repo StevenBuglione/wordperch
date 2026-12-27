@@ -57,6 +57,7 @@ const PATHS: &[&[PathItem]] = &[
     me::ai_tasks::PATHS,
     me::ai_threads::PATHS,
     me::ai_spaces::PATHS,
+    me::ai_projects::PATHS,
     me::preferences::PATHS,
     me::shelves::PATHS,
     me::adding::PATHS,

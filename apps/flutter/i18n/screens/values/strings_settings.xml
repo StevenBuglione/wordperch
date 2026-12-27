@@ -179,7 +179,8 @@
     <string name="settings_use_other_server">Use a different server</string>
     <string name="settings_change">Change</string>
     <string name="settings_change_server_title">Change server?</string>
-    <string name="settings_change_server_body">This signs you out of %1$s on this device. Your library stays on that server.</string>
+    <string name="settings_change_server_body">This signs you out of %1$s on this device and removes the books and recordings kept here. Your library stays on that server.</string>
+    <string name="settings_change_server_unreached">Couldn’t reach %1$s to sign out, so this device may stay on its list.</string>
     <string name="settings_use_other_server_note">Signs this device out of the current server.</string>
     <string name="settings_privacy_summary">What the AI read</string>
     <string name="settings_account">Account</string>

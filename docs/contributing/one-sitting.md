@@ -74,7 +74,7 @@ Each switch appears once its program is installed.
 ## What it can't show
 
 - **The voice isn't matched to the text word by word.** The text and the recording of The Salt Almanac are one book because the script says so as the administrator. Following each word isn't in WordPerch yet ([#128](https://github.com/StevenBuglione/wordperch/issues/128)).
-- **The numbers of the recordings are set by hand**, as a book's **Details** page does it. In build 288 a recording read from a file has no number in its series, so the next one isn't certain. That the next recording starts here proves the player, not the order of ordinary files.
+- **Before build 290 the numbers of the recordings are set by hand**, as a book's **Details** page does it, because those builds don't read a number in a series from a recording. There, that the next recording starts proves the player, not the order of ordinary files. From 290 on the numbers come from the files.
 - **"Catch me up" by voice** appears on Home only after a voice is signed in. Until then the card says where Alex stopped, and the book opens with "Before you read on".
 - **Links to a book from outside the app.** The iPhone app has no address of its own, so a link in Apple's Notes opens Safari.
 

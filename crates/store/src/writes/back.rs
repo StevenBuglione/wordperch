@@ -142,7 +142,7 @@ fn not_understood(db: &Connection) -> Result<Vec<String>, WritesError> {
         .collect())
 }
 
-fn defaults(db: &Connection) -> Result<Defaults, WritesError> {
+pub(super) fn defaults(db: &Connection) -> Result<Defaults, WritesError> {
     let tables =
         kinds::all().flat_map(|kind| std::iter::once(kind.table).chain(kind.parts.iter().map(|part| part.table)));
     let mut all = Defaults::new();

@@ -44,7 +44,7 @@ class AudiobookServer {
   final saves = <http.Request>[];
   final asked = <({int part, int from, int to})>[];
   int breaksAfter = -1;
-  Future<void>? slow;
+  Future<void>? slow, unheard;
   String reader = 'alice';
   String? refusal;
   String tag = '"one"';
@@ -174,6 +174,7 @@ class AudiobookServer {
           : _json(place!);
     }
     saves.add(request);
+    await unheard;
     final body = jsonDecode(request.body) as Json;
     final key = request.headers['Idempotency-Key'];
     if (_receipts[key] case final before?) return _json(before);

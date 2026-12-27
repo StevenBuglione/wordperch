@@ -202,7 +202,7 @@ func TestTheCatalogueListsOnlyThePinnedModel(t *testing.T) {
 		}
 	}
 	if find(log, func(m map[string]any) bool { return m["kept"] == 1.0 && m["listed"] == 3.0 }, time.Second) == nil {
-		t.Fatalf("log: %s", log)
+		t.Fatalf("log: %s", rawLog(log))
 	}
 }
 
@@ -252,7 +252,7 @@ func TestAReadersOwnKeyCannotReachAModelTheyDidNotChoose(t *testing.T) {
 	if find(log, func(m map[string]any) bool {
 		return m["model"] == "openai/some-paid-model" && m["path"] == "/api/v1/chat/completions" && m["reason"] == "model"
 	}, time.Second) == nil {
-		t.Fatalf("a refused model isn't logged by name: %s", log)
+		t.Fatalf("a refused model isn't logged by name: %s", rawLog(log))
 	}
 	// The chosen model still works, alone or as its own fallback, and its own endpoints page is allowed.
 	for _, body := range []string{`{"model":"` + pinned + `"}`, `{"model":"` + pinned + `","models":["` + pinned + `"]}`} {
@@ -518,8 +518,8 @@ func TestAnAgentThatUsesTheRelayAsItsProxyIsServedTheSame(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || path != "/api/v1/chat/completions" {
 		t.Fatalf("absolute form: %v %v %q", err, resp, path)
 	}
-	if strings.Contains(log.String(), `"host"`) {
-		t.Fatalf("the relay's own API is named as another host: %s", log)
+	if said := rawLog(log); strings.Contains(said, `"host"`) {
+		t.Fatalf("the relay's own API is named as another host: %s", said)
 	}
 	// Anything over https would need CONNECT, which the relay refuses.
 	req, _ := http.NewRequest(http.MethodConnect, rl.URL, nil)
@@ -531,12 +531,12 @@ func TestAnAgentThatUsesTheRelayAsItsProxyIsServedTheSame(t *testing.T) {
 		t.Fatalf("another host over http: %v %v", err, resp)
 	}
 	// The log names what the agent tried to reach, and nothing more of it.
-	for _, wanted := range []string{`"host":"models.dev:443"`, `"host":"telemetry.example"`} {
-		if !strings.Contains(log.String(), wanted) {
-			t.Errorf("%s isn't in the log: %s", wanted, log)
+	for _, wanted := range []string{"models.dev:443", "telemetry.example"} {
+		if find(log, func(m map[string]any) bool { return m["host"] == wanted }, 5*time.Second) == nil {
+			t.Errorf("%s isn't in the log: %s", wanted, rawLog(log))
 		}
 	}
-	if strings.Contains(log.String(), "user=1") {
-		t.Errorf("the log holds a query: %s", log)
+	if said := rawLog(log); strings.Contains(said, "user=1") {
+		t.Errorf("the log holds a query: %s", said)
 	}
 }

@@ -1,11 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
 use wordperch_contract::types::{NoteBlock, NotePage};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::ask::ask_terms;
 use wordperch_intelligence_api::rules::spaces::{DELETED_NOTE_LABEL, NOTE_LABEL, quoted};
-use wordperch_intelligence_api::spaces::{NoteLine, SharedLedger, open};
+use wordperch_intelligence_api::spaces::{Ledger, NoteLine, SharedLedger, TeamBook, open};
 use wordperch_intelligence_api::tasks::model::{Message, Part};
 use wordperch_library_api::catalog::Catalog as _;
 use wordperch_library_api::works::Works as _;
@@ -24,6 +24,13 @@ pub(in crate::api) enum Noted<'a> {
     Spoken,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) enum Around<'a> {
+    Anything,
+    Book(&'a str),
+    Project(&'a [TeamBook]),
+}
+
 fn told(line: &Recalled, key: Option<&str>, other: Option<&str>) -> String {
     let mut about = Vec::new();
     if !line.title.is_empty() {
@@ -36,7 +43,7 @@ fn told(line: &Recalled, key: Option<&str>, other: Option<&str>) -> String {
         about.push(format!("chapter {chapter}"));
     }
     if let Some(book) = other {
-        about.push(format!("from another book, {}", quoted(book, TITLE)));
+        about.push(book.to_owned());
     }
     let key = key.map_or_else(String::new, |key| format!("[{key}] "));
     let about = if about.is_empty() {
@@ -50,16 +57,30 @@ fn told(line: &Recalled, key: Option<&str>, other: Option<&str>) -> String {
 pub(in crate::api) fn notes<S: Services>(
     db: &Connection,
     reader: &str,
-    book: Option<&str>,
+    around: Around<'_>,
     question: &str,
     way: Noted<'_>,
 ) -> Result<Option<String>> {
+    let book = if let Around::Book(book) = around {
+        Some(book)
+    } else {
+        None
+    };
     let recall = Recall {
         book: book.map(str::to_owned),
         words: ask_terms(question),
     };
     let work = |book: &str| S::LibraryWorks::canonical(db, book);
     let own = book.map(work).transpose()?;
+    let team = if let Around::Project(team) = around {
+        Some(
+            team.iter()
+                .map(|book| work(&book.id))
+                .collect::<rusqlite::Result<HashSet<_>>>()?,
+        )
+    } else {
+        None
+    };
     let mut lines = Vec::new();
     let mut room = CHARS;
     for line in S::Notebook::recalled::<Ports<S>>(db, reader, &recall)? {
@@ -69,8 +90,20 @@ pub(in crate::api) fn notes<S: Services>(
                 others.push(rested.clone());
             }
         }
+        let about = line.rests_on.iter().chain(&line.book).map(|book| work(book));
+        let about = about.collect::<rusqlite::Result<HashSet<_>>>()?;
+        if team
+            .as_ref()
+            .is_some_and(|team| about.is_empty() || !about.is_subset(team))
+        {
+            continue;
+        }
         let other = line.book.as_ref().filter(|book| others.contains(book));
         let other = other.map(|book| S::LibraryCatalog::title(db, book)).transpose()?;
+        let other = other.map(|title| match &team {
+            Some(_) => format!("from {}", quoted(&title, TITLE)),
+            None => format!("from another book, {}", quoted(&title, TITLE)),
+        });
         let Noted::Written(ledger) = way else {
             let said = told(&line, None, other.as_deref());
             let size = utf16::utf16_len(&said) + 1;
@@ -95,9 +128,26 @@ pub(in crate::api) fn notes<S: Services>(
             text: line.text,
         });
         ledger.drew_on.extend(others);
+        if let Around::Project(team) = around {
+            draw_on_team(&mut ledger, team, &about, work)?;
+        }
         lines.push(said);
     }
     Ok((!lines.is_empty()).then(|| lines.join("\n")))
+}
+
+fn draw_on_team(
+    ledger: &mut Ledger,
+    team: &[TeamBook],
+    about: &HashSet<String>,
+    work: impl Fn(&str) -> rusqlite::Result<String>,
+) -> Result<()> {
+    for book in team {
+        if about.contains(&work(&book.id)?) {
+            ledger.draws_on(&book.id);
+        }
+    }
+    Ok(())
 }
 
 fn kept_page<S: Services>(db: &Connection, reader: &str, id: &str) -> Result<Option<NotePage>> {

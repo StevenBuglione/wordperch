@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../data/api.dart';
 import '../data/offline/downloads.dart';
+import '../data/offline/left_places.dart';
 import '../data/progress.dart';
 import '../data/reading_journal.dart';
 import 'reading_session.dart';
@@ -13,6 +14,10 @@ class SavedReading {
   Future<List<Json>?>? marks;
   Future<void>? caching;
   bool unsent = false;
+  static const patience = Duration(seconds: 3);
+  WaitsHere? _unanswered;
+  ({Location to, bool begins, Future<bool> answer})? _sending;
+  bool _silent = false;
   ({String href, bool placed})? _kept;
 
   void keep(Checkpoint place) {
@@ -55,6 +60,7 @@ class SavedReading {
       device: null,
       at: null,
     );
+    final reading = r.journal.reading;
     if (!await storage.books.place(
       r.bookId,
       r.edition.id,
@@ -62,12 +68,125 @@ class SavedReading {
       waiting: true,
       unnamed: unnamed,
       reading: r.journal.reading,
+      asked: r.journal.asked,
     )) {
-      return false;
+      if (unnamed || !await _leave(storage, local)) return false;
     }
     unsent = true;
+    _unanswered = (place: local, reading: reading);
     if (place == (href: r.href, offset: r.offset)) r.changed = false;
     return true;
+  }
+
+  Future<bool> _leave(Downloads storage, Checkpoint place) async {
+    final print = r.print;
+    try {
+      await storage.left.leave(
+        r.bookId,
+        r.edition.id,
+        place,
+        order: r.edition.chapters,
+        finished:
+            print?.comic == true && place.href == print!.pages.lastOrNull?.href,
+        reading: r.journal.reading,
+        asked: r.journal.asked,
+      );
+      return true;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool?> _send(Downloads? storage, Location place) async {
+    if (storage == null && r.waiting == null) return r.journal.save(place);
+    if (_silent && await _keepHere(storage, place)) return null;
+    final before = _unanswered, begins = r.journal.reading.begins;
+    final sending = _once(place);
+    try {
+      return await sending.timeout(patience);
+    } on TimeoutException {
+      _silent = true;
+      if (!await _keepHere(storage, place)) return sending;
+      unawaited(_answered(storage, place, before, sending, begins: begins));
+      return null;
+    }
+  }
+
+  Future<bool> _once(Location place) {
+    final begins = r.journal.reading.begins;
+    if (_sending case final sending?
+        when sending.to == place && sending.begins == begins) {
+      return sending.answer;
+    }
+    late final Future<bool> answer;
+    answer = r.journal.save(place).whenComplete(() {
+      _silent = false;
+      if (_sending?.answer == answer) _sending = null;
+    });
+    _sending = (to: place, begins: begins, answer: answer);
+    return answer;
+  }
+
+  Future<bool> _keepHere(Downloads? storage, Location place) async =>
+      r.waiting != null || await _keepUnsent(storage!, place);
+
+  Future<void> _answered(
+    Downloads? storage,
+    Location place,
+    WaitsHere? before,
+    Future<bool> sending, {
+    required bool begins,
+  }) async {
+    try {
+      if (await sending) {
+        await _arrived(storage, place, before, begins: begins, late: true);
+      }
+    } on Object catch (_) {}
+  }
+
+  Future<void> _arrived(
+    Downloads? storage,
+    Location place,
+    WaitsHere? before, {
+    required bool begins,
+    bool late = false,
+  }) async {
+    final saved = r.journal.saved, local = _unanswered;
+    r.waiting?.serverTime(saved?.at);
+    await r.waiting?.sent(
+      r.bookId,
+      href: place.href,
+      offset: place.offset,
+      begins: begins,
+    );
+    if (local != null &&
+        !identical(local, before) &&
+        (place != (href: local.place.href, offset: local.place.offset) ||
+            local.reading.begins && !begins)) {
+      return;
+    }
+    unsent = false;
+    if (storage == null || saved == null) return;
+    try {
+      await storage.books.place(
+        r.bookId,
+        r.edition.id,
+        saved,
+        waiting: false,
+        replacing: late ? local?.place : null,
+        instead: late ? local?.reading : null,
+        reading: r.journal.reading,
+      );
+      if (local != null) await storage.left.settled(r.bookId, local);
+      if (!late) {
+        await storage.left.arrived(
+          r.bookId,
+          began: r.journal.progress.began,
+          begins: begins,
+        );
+      }
+      if (!r.closed) keep(saved);
+    } on Object catch (_) {}
   }
 
   Future<bool> save() async {
@@ -88,34 +207,21 @@ class SavedReading {
       offset: place.offset,
       revision: journal.revision,
       reading: journal.reading,
+      asked: journal.asked,
     );
+    final before = _unanswered, begins = journal.reading.begins;
     bool ok;
     try {
-      ok = await journal.save(place);
+      final answer = await _send(storage, place);
+      if (answer == null) return true;
+      ok = answer;
     } on ApiFailure catch (e) {
       if (waiting != null && e.unavailable) return true;
       if (storage == null || !e.unavailable) rethrow;
       if (!await _keepUnsent(storage, place)) rethrow;
       return true;
     }
-    if (ok) {
-      unsent = false;
-      waiting?.serverTime(journal.saved?.at);
-      await waiting?.sent(r.bookId, href: place.href, offset: place.offset);
-    }
-    if (ok && storage != null && journal.saved != null) {
-      final checkpoint = journal.saved!;
-      try {
-        await storage.books.place(
-          r.bookId,
-          r.edition.id,
-          checkpoint,
-          waiting: false,
-          reading: journal.reading,
-        );
-        keep(checkpoint);
-      } on Object catch (_) {}
-    }
+    if (ok) await _arrived(storage, place, before, begins: begins);
     if (ok && place == (href: r.href, offset: r.offset)) r.changed = false;
     if (!ok && journal.begun && r.editions.saved != null && storage != null) {
       await _keepUnsent(storage, place);
@@ -126,6 +232,9 @@ class SavedReading {
 
   Future<void> leave(Checkpoint? there) async {
     await r.waiting?.sent(r.bookId);
+    if (_unanswered case final local?) {
+      await r.downloads?.left.settled(r.bookId, local);
+    }
     final copy = await r.downloads?.cached(r.bookId, edition: r.edition.id);
     if (copy == null || !copy.waiting) return;
     await r.downloads!.books.place(

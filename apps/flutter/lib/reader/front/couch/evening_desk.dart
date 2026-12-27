@@ -73,7 +73,7 @@ class EveningDesk extends ChangeNotifier {
   Future<void> askRound() async {
     final (book, at) = (_book, _tested);
     if (_gone || book == null || !_chapterDone) return;
-    final found = await testRoundFor(session, book);
+    final found = await testRoundFor(session, book, unanswered: _round);
     if (_gone || at != _tested || book.id != _book?.id) return;
     _round = found;
     notifyListeners();

@@ -185,7 +185,7 @@ class AudiobookJournal {
   AudiobookPlace? ahead;
   RecordedPlace? base;
   bool Function(RecordedPlace place)? finishes;
-  ({RecordedPlace place, String key})? _attempt;
+  ({RecordedPlace place, String key, bool begins})? _attempt;
   Future<void> _queue = Future.value();
   static const _tries = 5;
 
@@ -205,15 +205,20 @@ class AudiobookJournal {
   void begin() => reading = reading.begun;
 
   Future<bool> save(RecordedPlace place) {
-    final result = _queue.then((_) => _save(place));
+    final begins = reading.begins;
+    final result = _queue.then((_) => _save(place, begins: begins));
     _queue = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
-  Future<bool> _save(RecordedPlace place) async {
+  Future<bool> _save(RecordedPlace place, {required bool begins}) async {
     for (var i = 0; i < _tries; i++) {
       if (ahead != null) return false;
-      final attempt = _attempt ??= (place: place, key: operationId());
+      final attempt = _attempt ??= (
+        place: place,
+        key: operationId(),
+        begins: begins && reading.begins,
+      );
       final PlaceKept kept;
       try {
         kept = await shelf.keep(
@@ -222,7 +227,7 @@ class AudiobookJournal {
           place: attempt.place,
           revision: revision,
           key: attempt.key,
-          reading: reading,
+          reading: (known: reading.known, begins: attempt.begins),
         );
       } on ApiFailure catch (failure) {
         if (!failure.unavailable) _attempt = null;
@@ -235,9 +240,13 @@ class AudiobookJournal {
       revision = there?.revision ?? 0;
       if (arrived) {
         base = attempt.place;
-        reading = reading.saved(kept.began);
+        reading = (
+          known: kept.began ?? reading.known,
+          begins: reading.begins && !attempt.begins,
+        );
       }
-      if (arrived && attempt.place == place) return true;
+      final follows = begins && reading.begins;
+      if (arrived && attempt.place == place && !follows) return true;
     }
     throw const ApiFailure(412, 'checkpoint_changed');
   }

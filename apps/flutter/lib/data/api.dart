@@ -382,6 +382,19 @@ class Api {
     await _cookies?.clear();
   }
 
+  Future<bool> leave(Duration patience) async {
+    try {
+      await call(
+        isDisplay ? Operation.disconnectDisplay : Operation.signOut,
+        allow: const {401},
+        requestTimeout: patience,
+      );
+      return true;
+    } on ApiFailure catch (_) {
+      return false;
+    }
+  }
+
   final _talk = <VoiceChannel>{};
   Future<VoiceWire> openReaderVoice() async {
     if (isDisplay || _closed) throw const ApiFailure(403, 'reader_required');

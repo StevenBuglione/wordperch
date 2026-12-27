@@ -65,7 +65,7 @@ impl Threads {
             if let Some(question) = &answers {
                 spaces::copy_places(tx, question, &message.id)?;
             }
-            spaces::raise(tx, &message.id, depends.as_ref())?;
+            spaces::raise(tx, &message.id, &depends)?;
             tx.execute(
                 "UPDATE ai_thread SET updated_at=?, title=?, last_line=coalesce(?,last_line) WHERE id=?",
                 rusqlite::params![at, title.filter(|_| titled == UNTITLED).unwrap_or(titled), line, id],

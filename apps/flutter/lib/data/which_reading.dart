@@ -21,6 +21,18 @@ extension PlaceReading on WhichReading {
 
   WhichReading get begun => (known: known, begins: true);
   WhichReading saved(int? began) => (known: began ?? known, begins: false);
+  WhichReading after(
+    int? began, {
+    required int revision,
+    required bool begins,
+  }) => (
+    known: began == null || began <= revision
+        ? began ?? known
+        : begins
+        ? revision
+        : known,
+    begins: this.begins && !begins,
+  );
   WhichReading joining(int? began) => (known: began ?? known, begins: begins);
 
   Json get kept => {'placeReading': ?known, if (begins) 'placeBegins': true};

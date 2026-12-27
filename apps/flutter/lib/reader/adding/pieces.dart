@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/shimmer.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
@@ -253,6 +254,12 @@ class Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final look = type(
+      PhoneText.body.size,
+      color: hintInk(context),
+      tracking: -.35,
+    );
+    final (plain, whole) = WholeLabel.of(context, hint ?? '', look);
     return TextField(
       controller: words,
       autofocus: ready,
@@ -272,12 +279,9 @@ class Field extends StatelessWidget {
       decoration: InputDecoration(
         filled: true,
         fillColor: tabFill(tones),
-        hintText: hint,
-        hintStyle: type(
-          PhoneText.body.size,
-          color: hintInk(context),
-          tracking: -.35,
-        ),
+        hintText: plain,
+        hint: whole,
+        hintStyle: look,
         prefixIcon: switch (icon) {
           final mark? => Center(
             widthFactor: 1,

@@ -268,7 +268,7 @@ class _OwnerPage extends State<OwnerPage> {
                   failure: away,
                 ),
               ],
-              rides: drawn.contains(place),
+              pictured: drawn.contains(place),
               leading: Navigator.canPop(context)
                   ? null
                   : home || guest

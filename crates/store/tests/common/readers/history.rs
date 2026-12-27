@@ -578,6 +578,15 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
     (
+        super::PROJECTS,
+        &[
+            "INSERT INTO ai_project VALUES('project-1','alice','Who keeps the light?','How the two harbors differ.',1700008700,1700008800)",
+            "INSERT INTO ai_project_book VALUES('project-1','alice','harbor','The Harbor',0,NULL),('project-1','alice','diary','The Diary',1,1700008750)",
+            "UPDATE ai_thread SET project_id='project-1' WHERE id='thread-1'",
+            "INSERT INTO ai_chat_book VALUES('thread-1','alice','diary',1700008710)",
+        ],
+    ),
+    (
         super::READING_STARTS,
         &[
             "INSERT INTO reading_start VALUES('alice','harbor-e',2,1700008700)",

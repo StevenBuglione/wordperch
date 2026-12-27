@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api.dart';
 import '../../data/conversations.dart';
 import '../../domain/chat_memory.dart';
+import '../../domain/chat_projects.dart';
 import '../components.dart' show humanError;
 
 class BookMemory extends ChangeNotifier {
@@ -21,48 +22,54 @@ class BookMemory extends ChangeNotifier {
   String? watching;
   bool _closed = false;
 
-  BookSpace? of(String book) => _spaces[book];
-  String? problem(String book) => _problems[book];
+  BookSpace? of(String place) => _spaces[place];
+  String? problem(String place) => _problems[place];
 
-  void want(String book) {
-    if (!_asked.containsKey(book)) unawaited(load(book));
+  void want(String place) {
+    if (!_asked.containsKey(place)) unawaited(load(place));
   }
 
   void _heard(Json event) {
-    final book = switch (event['type']) {
-      'space' => event['book'] as String,
-      'thread' => (event['thread'] as Json)['book'] as String?,
-      'connected' => watching,
+    final place = switch (event) {
+      {'type': 'space'} => event['book'] as String,
+      {'type': 'project'} => projectPlace(event['project'] as String),
+      {'type': 'thread', 'thread': {'project': final String project}} =>
+        projectPlace(project),
+      {'type': 'thread'} => (event['thread'] as Json)['book'] as String?,
+      {'type': 'connected'} => watching,
       _ => null,
     };
-    if (book == null || !_asked.containsKey(book)) return;
-    _soon[book]?.cancel();
-    _soon[book] = Timer(
+    if (place == null || !_asked.containsKey(place)) return;
+    _soon[place]?.cancel();
+    _soon[place] = Timer(
       const Duration(milliseconds: 140),
-      () => unawaited(load(book)),
+      () => unawaited(load(place)),
     );
   }
 
-  Future<void> load(String book) async {
-    final turn = _asked[book] = (_asked[book] ?? 0) + 1;
+  Future<void> load(String place) async {
+    final turn = _asked[place] = (_asked[place] ?? 0) + 1;
     try {
-      final found = BookSpace((await remote.space(book)).toJson());
-      if (_late(book, turn)) return;
-      _spaces[book] = found;
-      _problems.remove(book);
+      final found = BookSpace(switch (projectOf(place)) {
+        final project? => (await remote.projectSpace(project)).toJson(),
+        _ => (await remote.space(place)).toJson(),
+      });
+      if (_late(place, turn)) return;
+      _spaces[place] = found;
+      _problems.remove(place);
     } on Object catch (error) {
-      if (_late(book, turn)) return;
-      if (error is ApiFailure && error.status == 404) _spaces.remove(book);
-      _problems[book] = humanError(error);
+      if (_late(place, turn)) return;
+      if (error is ApiFailure && error.status == 404) _spaces.remove(place);
+      _problems[place] = humanError(error);
     }
     notifyListeners();
   }
 
-  bool _late(String book, int turn) =>
-      _closed || turn != _asked[book] || (_changing[book] ?? 0) > 0;
+  bool _late(String place, int turn) =>
+      _closed || turn != _asked[place] || (_changing[place] ?? 0) > 0;
 
-  Future<void> correct(String book, String id, String words) => _change(
-    book,
+  Future<void> correct(String place, String id, String words) => _change(
+    place,
     (space) => space.knowing([
       for (final line in space.known)
         line.id == id ? line.corrected(words) : line,
@@ -70,8 +77,8 @@ class BookMemory extends ChangeNotifier {
     () => remote.correct(id, words),
   );
 
-  Future<void> forget(String book, String id) => _change(
-    book,
+  Future<void> forget(String place, String id) => _change(
+    place,
     (space) => space.knowing([
       for (final line in space.known)
         if (line.id != id) line,
@@ -79,21 +86,24 @@ class BookMemory extends ChangeNotifier {
     () => remote.forget(id),
   );
 
-  Future<void> forgetAll(String book) => _change(
-    book,
+  Future<void> forgetAll(String place) => _change(
+    place,
     (space) => space.knowingNothing(),
-    () => remote.forgetBook(book),
+    () => switch (projectOf(place)) {
+      final project? => remote.forgetProject(project),
+      _ => remote.forgetBook(place),
+    },
   );
 
   Future<void> _change(
-    String book,
+    String place,
     BookSpace Function(BookSpace space) next,
     Future<void> Function() send,
   ) async {
-    final before = _spaces[book];
-    _changing[book] = (_changing[book] ?? 0) + 1;
+    final before = _spaces[place];
+    _changing[place] = (_changing[place] ?? 0) + 1;
     if (before != null) {
-      _spaces[book] = next(before);
+      _spaces[place] = next(before);
       notifyListeners();
     }
     try {
@@ -101,13 +111,13 @@ class BookMemory extends ChangeNotifier {
     } on Object catch (error) {
       final gone = error is ApiFailure && error.status == 404;
       if (!_closed && before != null && !gone) {
-        _spaces[book] = before;
+        _spaces[place] = before;
         notifyListeners();
       }
       if (!gone) rethrow;
     } finally {
-      _changing[book] = _changing[book]! - 1;
-      if (!_closed) unawaited(load(book));
+      _changing[place] = _changing[place]! - 1;
+      if (!_closed) unawaited(load(place));
     }
   }
 

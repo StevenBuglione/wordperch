@@ -4,6 +4,8 @@ use rusqlite::{Connection, Row};
 use wordperch_core::names::{self, Filed};
 use wordperch_library_api::catalog::query::scoped;
 
+use crate::catalog::spot::{Spot, in_a_series};
+
 use super::{Book, Group, Page, Placed, Series, View, view_visible};
 
 pub(super) type Place = (String, String);
@@ -11,6 +13,7 @@ pub(super) type Place = (String, String);
 struct Member {
     row: i64,
     book: String,
+    title: String,
     number: Option<f64>,
     position: i64,
     year: Option<i32>,
@@ -44,15 +47,18 @@ impl Held {
         i64::try_from(distinct.len()).unwrap_or(i64::MAX)
     }
 
+    fn places(&self) -> HashMap<&str, usize> {
+        let members = self.members.iter().enumerate().rev();
+        members.map(|(at, member)| (member.book.as_str(), at)).collect()
+    }
+
     fn in_order(&mut self) {
-        self.members.sort_by(|a, b| {
-            let numbers = match (a.number, b.number) {
-                (Some(x), Some(y)) => x.total_cmp(&y),
-                (x, y) => x.is_none().cmp(&y.is_none()),
-            };
-            numbers
-                .then_with(|| a.position.cmp(&b.position))
-                .then_with(|| a.book.cmp(&b.book))
+        in_a_series(&mut self.members, |member| Spot {
+            from: [&member.own.0, &member.own.1],
+            number: member.number,
+            title: &member.title,
+            position: member.position,
+            book: &member.book,
         });
     }
 }
@@ -71,7 +77,7 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
          )
          SELECT b.rowid, b.book_id, b.number, b.position, b.release_year, b.connection_id, b.upstream_series,
              p.connection_id, p.upstream_series, s.name, s.sort_name, s.author, s.total_count,
-             t.name, t.sort_name, t.author, t.total_count
+             t.name, t.sort_name, t.author, t.total_count, b.title
          FROM near CROSS JOIN catalog_series s ON s.connection_id=near.source AND s.upstream_id=near.series
          CROSS JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
          LEFT JOIN shown_series p ON p.copy_id=b.copy_id
@@ -92,6 +98,7 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
         let member = Member {
             row: row.get(0)?,
             book: row.get(1)?,
+            title: row.get(17)?,
             number: row.get(2)?,
             position: row.get(3)?,
             year: row.get(4)?,
@@ -186,15 +193,19 @@ impl Placements {
         book.series_name = (book.series_books > 1).then(|| held.name.clone());
     }
 
+    pub(super) fn arrange_each(&self, rows: &mut [Book]) {
+        for (place, held) in &self.held {
+            let id = scoped(&place.0, &place.1);
+            let at = held.places();
+            rows.chunk_by_mut(|a, b| a.upstream_series == b.upstream_series)
+                .filter(|run| run.first().is_some_and(|book| book.upstream_series == id))
+                .for_each(|run| run.sort_by_key(|book| at.get(book.id.as_str()).copied()));
+        }
+    }
+
     pub(super) fn arrange(&self, place: &Place, page: &mut Page) {
         let Some(held) = self.held.get(place) else { return };
-        let at: HashMap<&str, usize> = held
-            .members
-            .iter()
-            .enumerate()
-            .rev()
-            .map(|(at, member)| (member.book.as_str(), at))
-            .collect();
+        let at = held.places();
         page.rows.sort_by_key(|book| at.get(book.id.as_str()).copied());
     }
 

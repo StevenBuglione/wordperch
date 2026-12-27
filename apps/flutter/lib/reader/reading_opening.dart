@@ -44,6 +44,7 @@ Future<ReadingSession> openReading(
     throw const ApiFailure(409, 'edition_changed');
   }
   final progress = Progress(api, edition.id, reader);
+  if (saved == null) await downloads?.sendLeft(id);
   final place = saved == null
       ? await progress.current()
       : _first(saved.place, unnamed: saved.unnamed);
@@ -56,6 +57,7 @@ Future<ReadingSession> openReading(
       place,
       first: edition.chapters.first,
       reading: saved?.reading,
+      asked: saved?.asked,
     ),
     await ReadingSettings.open(
       id,
@@ -100,9 +102,9 @@ Future<({Checkpoint place, bool begins})?> _left(
   int? began,
 ) async {
   final left = await waiting?.of(book);
-  if (left == null || left.reading.isOver(began, revision: left.revision)) {
-    return null;
-  }
+  if (left == null) return null;
+  final over = left.reading.isOver(began, revision: left.revision);
+  if (over && !WaitingPlaces.ours(left, place)) return null;
   if (left.edition != edition.id ||
       !edition.chapters.contains(left.href) ||
       !WaitingPlaces.wins(left, place)) {
@@ -117,7 +119,7 @@ Future<({Checkpoint place, bool begins})?> _left(
       device: null,
       at: left.at,
     ),
-    begins: left.reading.begins,
+    begins: left.reading.begins && !over,
   );
 }
 

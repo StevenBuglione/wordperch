@@ -122,6 +122,12 @@ pub struct AiTaskEvent {
     #[wire(optional)]
     pub book: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "With project: the project whose page changed, or that is gone."
+    )]
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "With notebook: the page that changed.")]
     pub page: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -207,6 +213,8 @@ pub enum AiTaskEventType {
     Space,
     #[serde(rename = "notebook")]
     Notebook,
+    #[serde(rename = "project")]
+    Project,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

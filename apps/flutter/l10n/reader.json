@@ -9259,33 +9259,114 @@
     "en": "Track %1$d",
     "es": "Pista %1$d"
   },
-  "watchLanguageAr": {"en": "Arabic", "es": "Árabe"},
-  "watchLanguageBg": {"en": "Bulgarian", "es": "Búlgaro"},
-  "watchLanguageCa": {"en": "Catalan", "es": "Catalán"},
-  "watchLanguageCs": {"en": "Czech", "es": "Checo"},
-  "watchLanguageDa": {"en": "Danish", "es": "Danés"},
-  "watchLanguageFa": {"en": "Persian", "es": "Persa"},
-  "watchLanguageFi": {"en": "Finnish", "es": "Finés"},
-  "watchLanguageHe": {"en": "Hebrew", "es": "Hebreo"},
-  "watchLanguageHi": {"en": "Hindi", "es": "Hindi"},
-  "watchLanguageHr": {"en": "Croatian", "es": "Croata"},
-  "watchLanguageHu": {"en": "Hungarian", "es": "Húngaro"},
-  "watchLanguageId": {"en": "Indonesian", "es": "Indonesio"},
-  "watchLanguageKo": {"en": "Korean", "es": "Coreano"},
-  "watchLanguageNo": {"en": "Norwegian", "es": "Noruego"},
-  "watchLanguageRo": {"en": "Romanian", "es": "Rumano"},
-  "watchLanguageSk": {"en": "Slovak", "es": "Eslovaco"},
-  "watchLanguageSl": {"en": "Slovenian", "es": "Esloveno"},
-  "watchLanguageSr": {"en": "Serbian", "es": "Serbio"},
-  "watchLanguageTh": {"en": "Thai", "es": "Tailandés"},
-  "watchLanguageTr": {"en": "Turkish", "es": "Turco"},
-  "watchLanguageUk": {"en": "Ukrainian", "es": "Ucraniano"},
-  "watchLanguageVi": {"en": "Vietnamese", "es": "Vietnamita"},
-  "watchLanguagePtBr": {"en": "Portuguese (Brazil)", "es": "Portugués (Brasil)"},
-  "watchLanguageZhHant": {"en": "Chinese (Traditional)", "es": "Chino (tradicional)"},
-  "watchLanguageZhHans": {"en": "Chinese (Simplified)", "es": "Chino (simplificado)"},
-  "watchForced": {"en": "Only other languages", "es": "Solo otros idiomas"},
-  "watchWithSounds": {"en": "With sounds", "es": "Con sonidos"},
+  "watchLanguageAr": {
+    "en": "Arabic",
+    "es": "Árabe"
+  },
+  "watchLanguageBg": {
+    "en": "Bulgarian",
+    "es": "Búlgaro"
+  },
+  "watchLanguageCa": {
+    "en": "Catalan",
+    "es": "Catalán"
+  },
+  "watchLanguageCs": {
+    "en": "Czech",
+    "es": "Checo"
+  },
+  "watchLanguageDa": {
+    "en": "Danish",
+    "es": "Danés"
+  },
+  "watchLanguageFa": {
+    "en": "Persian",
+    "es": "Persa"
+  },
+  "watchLanguageFi": {
+    "en": "Finnish",
+    "es": "Finés"
+  },
+  "watchLanguageHe": {
+    "en": "Hebrew",
+    "es": "Hebreo"
+  },
+  "watchLanguageHi": {
+    "en": "Hindi",
+    "es": "Hindi"
+  },
+  "watchLanguageHr": {
+    "en": "Croatian",
+    "es": "Croata"
+  },
+  "watchLanguageHu": {
+    "en": "Hungarian",
+    "es": "Húngaro"
+  },
+  "watchLanguageId": {
+    "en": "Indonesian",
+    "es": "Indonesio"
+  },
+  "watchLanguageKo": {
+    "en": "Korean",
+    "es": "Coreano"
+  },
+  "watchLanguageNo": {
+    "en": "Norwegian",
+    "es": "Noruego"
+  },
+  "watchLanguageRo": {
+    "en": "Romanian",
+    "es": "Rumano"
+  },
+  "watchLanguageSk": {
+    "en": "Slovak",
+    "es": "Eslovaco"
+  },
+  "watchLanguageSl": {
+    "en": "Slovenian",
+    "es": "Esloveno"
+  },
+  "watchLanguageSr": {
+    "en": "Serbian",
+    "es": "Serbio"
+  },
+  "watchLanguageTh": {
+    "en": "Thai",
+    "es": "Tailandés"
+  },
+  "watchLanguageTr": {
+    "en": "Turkish",
+    "es": "Turco"
+  },
+  "watchLanguageUk": {
+    "en": "Ukrainian",
+    "es": "Ucraniano"
+  },
+  "watchLanguageVi": {
+    "en": "Vietnamese",
+    "es": "Vietnamita"
+  },
+  "watchLanguagePtBr": {
+    "en": "Portuguese (Brazil)",
+    "es": "Portugués (Brasil)"
+  },
+  "watchLanguageZhHant": {
+    "en": "Chinese (Traditional)",
+    "es": "Chino (tradicional)"
+  },
+  "watchLanguageZhHans": {
+    "en": "Chinese (Simplified)",
+    "es": "Chino (simplificado)"
+  },
+  "watchForced": {
+    "en": "Only other languages",
+    "es": "Solo otros idiomas"
+  },
+  "watchWithSounds": {
+    "en": "With sounds",
+    "es": "Con sonidos"
+  },
   "quietAbout": {
     "en": "About Chapter %1$d",
     "es": "Sobre el capítulo %1$d"
@@ -9997,5 +10078,129 @@
   "specialDaysRemove": {
     "en": "Remove %1$s?",
     "es": "¿Quitar %1$s?"
+  },
+  "aiProjects": {
+    "en": "Projects",
+    "es": "Proyectos"
+  },
+  "aiProjectNew": {
+    "en": "New project",
+    "es": "Nuevo proyecto"
+  },
+  "aiProjectStart": {
+    "en": "Start a project",
+    "es": "Empezar un proyecto"
+  },
+  "aiProjectName": {
+    "en": "Name",
+    "es": "Nombre"
+  },
+  "aiProjectGoal": {
+    "en": "What do you want to find out?",
+    "es": "¿Qué quieres descubrir?"
+  },
+  "aiProjectBooks": {
+    "en": "Books",
+    "es": "Libros"
+  },
+  "aiProjectFindBook": {
+    "en": "Find a book",
+    "es": "Buscar un libro"
+  },
+  "aiProjectMake": {
+    "en": "Create",
+    "es": "Crear"
+  },
+  "aiProjectEdit": {
+    "en": "Edit project",
+    "es": "Editar proyecto"
+  },
+  "aiProjectDelete": {
+    "en": "Delete project",
+    "es": "Eliminar proyecto"
+  },
+  "aiProjectDeleteTitle": {
+    "en": "Delete this project?",
+    "es": "¿Eliminar este proyecto?"
+  },
+  "aiProjectDeleteBody": {
+    "en": "Its chats can go back to their books, or be deleted too. Your books, notes and highlights stay.",
+    "es": "Sus chats pueden volver a sus libros o eliminarse también. Tus libros, notas y subrayados se quedan."
+  },
+  "aiProjectKeepChats": {
+    "en": "Keep the chats",
+    "es": "Conservar los chats"
+  },
+  "aiProjectDeleteChats": {
+    "en": "Delete the chats too",
+    "es": "Eliminar también los chats"
+  },
+  "aiProjectFirst": {
+    "en": "Ask anything about these books. The chats here know about each other.",
+    "es": "Pregunta lo que quieras sobre estos libros. Los chats de aquí se conocen entre sí."
+  },
+  "aiProjectMove": {
+    "en": "Move to project",
+    "es": "Mover a un proyecto"
+  },
+  "aiProjectOut": {
+    "en": "Move out of project",
+    "es": "Sacar del proyecto"
+  },
+  "aiProjectAdds": {
+    "en": "Adds %1$s",
+    "es": "Añade %1$s"
+  },
+  "aiProjectWaits": {
+    "en": "Some of this waits because you went back in one of the books. It returns as you read on.",
+    "es": "Algo de esto espera porque volviste atrás en uno de los libros. Vuelve a medida que lees."
+  },
+  "aiProjectClosed": {
+    "en": "%1$s can’t be opened now, so nothing from it is used.",
+    "es": "%1$s no se puede abrir ahora, así que no se usa nada de ese libro."
+  },
+  "aiProjectPrivate": {
+    "en": "%1$s is kept private from AI, so nothing from it is used.",
+    "es": "%1$s se mantiene privado para la IA, así que no se usa nada de ese libro."
+  },
+  "aiProjectMoved": {
+    "en": "More chats in %1$s",
+    "es": "Más chats en %1$s"
+  },
+  "aiProjectLimit": {
+    "en": "A project can have 20 books.",
+    "es": "Un proyecto puede tener 20 libros."
+  },
+  "aiProjectKnownNote": {
+    "en": "Taken from this project’s chats, up to where you are in each book. Tap a line to correct it or have it forgotten.",
+    "es": "Sacado de los chats de este proyecto, hasta donde vas en cada libro. Toca una línea para corregirla o para que se olvide."
+  },
+  "aiProjectKnownNone": {
+    "en": "Nothing kept about this project",
+    "es": "No se guarda nada de este proyecto"
+  },
+  "aiProjectForgetAll": {
+    "en": "Forget everything in this project",
+    "es": "Olvidar todo lo de este proyecto"
+  },
+  "aiProjectForgetAllTitle": {
+    "en": "Forget everything in this project?",
+    "es": "¿Olvidar todo lo de este proyecto?"
+  },
+  "aiProjectWaitsOnline": {
+    "en": "What WordPerch remembers about this project will be here when you’re back online.",
+    "es": "Lo que WordPerch recuerda de este proyecto estará aquí cuando vuelvas a tener conexión."
+  },
+  "aiProjectAiOff": {
+    "en": "AI is off for these books. WordPerch isn’t using these chats or remembering anything new.",
+    "es": "La IA está desactivada para estos libros. WordPerch no usa estos chats ni recuerda nada nuevo."
+  },
+  "aiProjectChangeBooks": {
+    "en": "Add or remove",
+    "es": "Añadir o quitar"
+  },
+  "aiProjectRemoveBook": {
+    "en": "Remove from project",
+    "es": "Quitar del proyecto"
   }
 }

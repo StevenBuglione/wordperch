@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use wordperch_contract::types::NotePageChangeOrigin;
 use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Place, Step as Change};
 
-use super::super::noted::{Noted, notes};
+use super::super::noted::{Around, Noted, notes};
 use super::script::{Step, say};
 use super::world::{ANN, BOOK, OTHER_BOOK, World, citations, text_of};
 use crate::api::note_pages::tests::desk::send;
@@ -238,7 +238,7 @@ async fn a_spoken_question_hears_only_the_notes_of_its_own_book() {
         (OTHER_BOOK, "e2", 100),
         "Light is a warning.",
     );
-    let heard = notes::<Tested>(&world.db, ANN, Some(BOOK), "What about light?", Noted::Spoken).unwrap();
+    let heard = notes::<Tested>(&world.db, ANN, Around::Book(BOOK), "What about light?", Noted::Spoken).unwrap();
     assert_eq!(heard.as_deref(), Some("- \"Light\": \"Light is a promise.\""));
 }
 

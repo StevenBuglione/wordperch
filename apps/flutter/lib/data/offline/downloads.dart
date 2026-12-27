@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
+import '../asked_place.dart';
 import '../audiobooks.dart';
 import '../catalog.dart';
 import '../edition.dart';
@@ -530,6 +531,32 @@ class Downloads {
     return sent + await sendHeard();
   }
 
+  Future<bool> waits(String book) async =>
+      await left.holds(book) || (await books.open(book))?.waiting == true;
+
+  Future<void> sendLeft(String book) async {
+    try {
+      if (api.isDisplay) return;
+      final held = await left.holds(book);
+      final asked = (await cached(book))?.asked != null;
+      if (!held && !asked) return;
+      await books.store
+          .sendInTurn('places', () async {
+            if (held) {
+              await left.send(refused: _refused, mine: _signedIn, only: book);
+            }
+            if (asked) await _sendAsked(book);
+          })
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (_) {}
+  }
+
+  Future<void> _sendAsked(String book) async {
+    for (final entry in await books.list()) {
+      if (entry.id == book && entry.waiting) await _sendPlace(entry);
+    }
+  }
+
   Future<int> _sendPlaces() async {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
@@ -562,10 +589,17 @@ class Downloads {
       await _drop(entry);
       return false;
     }
-    final book = await books.open(entry.id);
+    var book = await books.open(entry.id);
     if (book == null || !book.waiting) return false;
-    final mine = book.place!;
     final p = Progress(api, book.edition, reader);
+    if (book.asked != null) {
+      if (!await _signedIn()) return false;
+      final settled = await _settle(p, book);
+      if (settled == null || settled) return settled ?? false;
+      book = await books.open(entry.id);
+      if (book == null || !book.waiting) return false;
+    }
+    final mine = book.place!;
     final remote = await p.current();
     if (!await _signedIn()) return false;
     if (book.isEarlier(p.began)) {
@@ -594,11 +628,46 @@ class Downloads {
       reading: (known: p.began, begins: false),
     );
     if (expected == null) return false;
-    final last = (book.layout?['pages'] as List?)?.lastOrNull as Json?;
-    if (book.data['layout'] == 'comic' && mine.href == last?['href']) {
-      await _optional(() => p.complete(mine.href, 'page'));
-    }
+    await _finishComic(p, book);
     return true;
+  }
+
+  Future<bool?> _settle(Progress p, SavedCopy book) async {
+    final mine = book.place!;
+    final settled = await p.askAgain(
+      book.asked,
+      href: mine.href,
+      offset: mine.offset,
+      revision: mine.revision,
+      reading: book.reading,
+    );
+    if (settled == null) return false;
+    final kept = await books.place(
+      book.id,
+      book.edition,
+      (
+        href: mine.href,
+        offset: mine.offset,
+        revision: settled.revision,
+        device: null,
+        at: null,
+      ),
+      waiting: !settled.all,
+      replacing: mine,
+      instead: book.reading,
+      reading: settled.reading,
+    );
+    if (!kept) return null;
+    if (settled.all) await _finishComic(p, book);
+    return settled.all;
+  }
+
+  Future<void> _finishComic(Progress p, SavedCopy book) async {
+    final href = book.place!.href;
+    final last = (book.layout?['pages'] as List?)?.lastOrNull as Json?;
+    if (book.data['layout'] == 'comic' && href == last?['href']) {
+      await _optional(() => p.complete(href, 'page'));
+    }
   }
 }
 

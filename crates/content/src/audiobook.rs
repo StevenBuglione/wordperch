@@ -15,7 +15,7 @@ pub struct Mark {
     pub end_ms: Option<u64>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Recording {
     pub format: Option<AudioFormat>,
     pub locked: bool,
@@ -25,6 +25,8 @@ pub struct Recording {
     pub author: Option<String>,
     pub narrator: Option<String>,
     pub series: Option<String>,
+    #[serde(default)]
+    pub series_number: Option<f64>,
     pub language: Option<String>,
     pub about: Option<String>,
     pub year: Option<u32>,

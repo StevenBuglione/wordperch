@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
-use wordperch_intelligence_api::spaces::SpacesCalls as _;
+use wordperch_intelligence_api::spaces::{Space, SpacesCalls as _, open as open_ledger};
 use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _};
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
@@ -43,6 +43,7 @@ fn rule(reason: &str) -> Option<&'static str> {
         "passage_not_read" => "You haven't read that far yet",
         PRIVATE => "You keep this book private from AI",
         "book_not_in_turn" => "This chat is about one book only",
+        "book_not_in_project" => "That book isn't open in this project",
         "permission_denied" => "AI is turned off for you on this server. Its owner can turn it on for you",
         "memory_private" => "That looks private, so it wasn't kept",
         "memory_not_asked" => "You didn't ask to forget anything",
@@ -116,7 +117,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
                 grant.emit(event("done", Some(call.tool.title.to_owned())));
                 S::McpRpc::result(&told)
             }
-            Err(stage) if of_the_book(stage.reason) => refused_book(why_no_book(api, grant).await),
+            Err(stage) if of_the_book(stage.reason) => refused_book(why_no_book(api, grant, call).await),
             Err(stage) => {
                 unmet(stage.reason, &stage.words);
                 S::McpRpc::tool_error(&stage.words, Some(stage.reason))
@@ -141,7 +142,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
             S::McpRpc::tool_error(&text, None)
         }
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) if of_the_book(code) => {
-            refused_book(why_no_book(api, grant).await)
+            refused_book(why_no_book(api, grant, call).await)
         }
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => refused(code),
         Err(Fail::Stop(Stop::Library(_))) => {
@@ -156,8 +157,17 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
     }
 }
 
+fn looked_in(grant: &TurnGrant, call: &Call) -> Option<String> {
+    let Some(project) = &grant.project else {
+        return grant.book.clone();
+    };
+    let arguments = Arguments::new(&call.arguments, &call.tool).ok()?;
+    let asked = arguments.string("book_id", 200).ok()??;
+    project.holds(&asked).then_some(asked)
+}
+
 async fn numbered<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> bool {
-    let Some(book) = grant.book.clone().filter(|_| NUMBERED.contains(&call.tool.name)) else {
+    let Some(book) = looked_in(grant, call).filter(|_| NUMBERED.contains(&call.tool.name)) else {
         return false;
     };
     let reader = grant.reader.clone();
@@ -174,8 +184,8 @@ fn of_the_book(reason: &str) -> bool {
     [NO_SUCH_BOOK, PRIVATE].contains(&reason)
 }
 
-async fn why_no_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> &'static str {
-    let (reader, book) = (grant.reader.clone(), grant.book.clone().unwrap_or_default());
+async fn why_no_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> &'static str {
+    let (reader, book) = (grant.reader.clone(), looked_in(grant, call).unwrap_or_default());
     let private = api.db(move |store| store.read(|db| Ok(S::LibraryEvents::private_book(db, &reader, &book)?)));
     if private.await.unwrap_or(false) {
         PRIVATE
@@ -217,7 +227,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> 
     let args = Arguments::new(&call.arguments, &call.tool)?;
     match call.tool.name {
         "search_library" => {
-            admitted(api, grant).await?;
+            admitted(api, grant, grant.book.as_deref()).await?;
             let books = Box::pin(search(api, &grant.reader, &args)).await?;
             let count = i32::try_from(books.len()).unwrap_or(i32::MAX);
             Ok(Answer {
@@ -250,15 +260,17 @@ async fn book_tool<S: Services>(
     name: &str,
     args: &Arguments<'_>,
 ) -> Result<Answer, Fail> {
-    let book = grant.book.as_deref().ok_or_else(|| failure("no_book_in_turn"))?;
-    if args
-        .string("book_id", 200)?
-        .is_some_and(|asked| !utf16::is_blank(&asked) && asked != book)
-    {
-        return Err(failure("book_not_in_turn"));
+    if ["list_chats", "search_chats", "read_chat", "remember", "forget"].contains(&name) {
+        return chats::chat_tool(api, grant, space(grant, args)?, name, args).await;
     }
+    let asked = args.string("book_id", 200)?.filter(|asked| !utf16::is_blank(asked));
+    let book = match (&grant.project, &asked) {
+        (Some(project), Some(asked)) if project.holds(asked) => asked.as_str(),
+        (Some(_), _) => return Err(failure("book_not_in_project")),
+        (None, _) => its_book(grant, asked.as_deref())?,
+    };
     if let Some(command) = acts::command(name, args)? {
-        let known = admitted(api, grant).await?;
+        let known = admitted(api, grant, Some(book)).await?;
         let known = known.as_deref().unwrap_or(book);
         return acts::act(api, grant, known, command, args.flag("play")?.unwrap_or(false)).await;
     }
@@ -300,11 +312,24 @@ async fn book_tool<S: Services>(
             let limit = args.int("limit", 1, 100)?.unwrap_or(30);
             in_book(api, grant, book, move |b| notes::<S>(&b, limit, left)).await
         }
-        "list_chats" | "search_chats" | "read_chat" | "remember" | "forget" => {
-            chats::chat_tool(api, grant, book, name, args).await
-        }
         _ => Err(Fail::Stop(super::super::super::account::misrouted())),
     }
+}
+
+fn its_book<'a>(grant: &'a TurnGrant, asked: Option<&str>) -> Result<&'a str, Fail> {
+    let book = grant.book.as_deref().ok_or_else(|| failure("no_book_in_turn"))?;
+    if asked.is_some_and(|asked| asked != book) {
+        return Err(failure("book_not_in_turn"));
+    }
+    Ok(book)
+}
+
+fn space(grant: &TurnGrant, args: &Arguments<'_>) -> Result<Space, Fail> {
+    if let Some(project) = &grant.project {
+        return Ok(Space::Project(project.id.clone()));
+    }
+    let asked = args.string("book_id", 200)?.filter(|asked| !utf16::is_blank(asked));
+    its_book(grant, asked.as_deref()).map(|book| Space::Book(book.to_owned()))
 }
 
 struct Open<'a> {
@@ -322,7 +347,10 @@ async fn in_book<S: Services>(
     book: &str,
     work: impl FnOnce(Open<'_>) -> wordperch_store::Result<Told> + Send + 'static,
 ) -> Result<Answer, Fail> {
-    let book = admitted(api, grant).await?.unwrap_or_else(|| book.to_owned());
+    let asked = book;
+    let book = admitted(api, grant, Some(asked))
+        .await?
+        .unwrap_or_else(|| asked.to_owned());
     let reader = for_agent(api, &grant.reader).await?;
     let title = with_book_titled(api, &reader, &book).await?;
     let id = grant.reader.clone();
@@ -348,6 +376,11 @@ async fn in_book<S: Services>(
             })
         })
         .await?;
+    if grant.project.is_some()
+        && let Some(ledger) = api.ledgers.of(&grant.reader, &grant.turn)
+    {
+        open_ledger(&ledger).opens(asked);
+    }
     Ok(told.into())
 }
 
@@ -358,8 +391,12 @@ fn allowed<S: Services>(db: &Connection, reader: &str, book: Option<&str>) -> wo
     )
 }
 
-async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Option<String>, Fail> {
-    let (reader, book) = (grant.reader.clone(), grant.book.clone());
+async fn admitted<S: Services>(
+    api: &Arc<Api<S>>,
+    grant: &TurnGrant,
+    book: Option<&str>,
+) -> Result<Option<String>, Fail> {
+    let (reader, book) = (grant.reader.clone(), book.map(str::to_owned));
     Ok(api
         .db(move |store| {
             store.read(|db| {
@@ -371,7 +408,7 @@ async fn admitted<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<O
 }
 
 async fn with_its_book<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<(), Fail> {
-    if admitted(api, grant).await? != grant.book {
+    if admitted(api, grant, grant.book.as_deref()).await? != grant.book {
         return Err(failure(NO_SUCH_BOOK));
     }
     Ok(())
@@ -419,14 +456,21 @@ async fn conversation<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &
     }
     let (reader, book) = (grant.reader.clone(), grant.book.clone());
     let threads = api.threads()?;
+    let ledger = api.ledgers.of(&grant.reader, &grant.turn);
+    let shut = ledger.and_then(|ledger| Some(open_ledger(&ledger).team.as_ref()?.shut.clone()));
     let told = api
         .db(move |store| {
             store.read(|db| {
                 allowed::<S>(db, &reader, book.as_deref())?;
                 let accounts = |db: &Connection| ReaderAccounts::<S>::read(db, &reader, Vec::new());
                 let mut chat = threads.page(db, &reader, &thread, &accounts)?;
-                allowed::<S>(db, &reader, chat.thread.book.as_deref())?;
-                let gone = S::AiSpaces::kept_out(db, &thread)?;
+                if chat.thread.project.is_none() {
+                    allowed::<S>(db, &reader, chat.thread.book.as_deref())?;
+                }
+                let mut gone = S::AiSpaces::kept_out(db, &thread)?;
+                if let Some(shut) = &shut {
+                    gone.extend(S::AiSpaces::told_of(db, &thread, shut)?);
+                }
                 chat.messages.retain(|message| !gone.contains(&message.id));
                 Ok(match number {
                     Some(number) => conversation_message(&chat.messages, number, offset, page)?,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'text_ruler.dart';
 import 'tones.dart';
 import 'typography.dart';
+import 'unbroken.dart';
 
 class WholeWords extends StatelessWidget {
   const WholeWords(
@@ -57,7 +58,9 @@ class WholeWords extends StatelessWidget {
     return fit == 1
         ? _at(size, tracking)
         : MediaQuery.withNoTextScaling(
-            child: _at(scaled * fit, tracking * scaled / size * fit),
+            child: Unbroken(
+              child: _at(scaled * fit, tracking * scaled / size * fit),
+            ),
           );
   }
 }
