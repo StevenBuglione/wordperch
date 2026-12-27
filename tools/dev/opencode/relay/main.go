@@ -9,7 +9,8 @@
 //
 // The relay forwards only GET and POST under /api/v1/, only to the one upstream host, and only
 // when it resolves to public addresses. It writes one JSON line per request: method, path, model,
-// status, bytes and time. It never records bodies, headers or the key.
+// status, bytes and time. It never records bodies, headers or the key. A request meant for another host, sent here as to a
+// proxy, is refused and its line names that host.
 //
 // The model is pinned here, outside the agent's reach (#160). Every POST must name the one model
 // the relay was started for, with no fallback list naming any other. A refused model is logged by
@@ -452,9 +453,30 @@ func (c *counter) Flush() {
 	}
 }
 
+// elsewhere is the host a request asks this relay to pass it on to, as if the relay were a proxy. The agent's only way
+// out is this relay, so its attempts to reach anything else (a catalogue, telemetry, an update) end here, and the log
+// names them (#236). Only the host name and port are kept. It is empty for the relay's own API, which OpenCode also asks
+// for in a proxy's form.
+func elsewhere(r *http.Request) string {
+	if r.Method != http.MethodConnect && !r.URL.IsAbs() {
+		return ""
+	}
+	host := strings.ToLower(r.Host)
+	if own, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok && own.String() == host {
+		return ""
+	}
+	if len(host) > 260 {
+		host = host[:260]
+	}
+	return host
+}
+
 func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	entry := map[string]any{"method": r.Method, "path": r.URL.Path}
+	if host := elsewhere(r); host != "" {
+		entry["host"] = host
+	}
 	refuse := func(why string) {
 		entry["decision"], entry["reason"] = "deny", why
 		record(entry)

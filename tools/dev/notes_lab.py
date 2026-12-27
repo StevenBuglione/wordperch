@@ -44,7 +44,7 @@ sys.path[:0] = [str(ROOT / "tools/dev"), str(ROOT / "tests/integration")]
 import lab_state  # noqa: E402
 import chat_lab  # noqa: E402
 import chat_lab_build as built  # noqa: E402
-from chat_lab import PROGRAMS, Refused, private, require, wait_until  # noqa: E402
+from chat_lab import LABELS, PROGRAMS, Refused, private, require, wait_until  # noqa: E402
 from chat_lab_frames import Frames, Tap  # noqa: E402
 
 LIMIT = 20
@@ -188,16 +188,16 @@ def warning(program, frame):
         still_answers = info.get("status") == "allowed" or (program, info.get("status")) == ("claude", "allowed_warning")
         if still_answers and not info.get("isUsingOverage") and not paid_next:
             return None
-        return f"{PROGRAMS[program]} sent a notice about a limit: {json.dumps(info)}"
+        return f"{LABELS[program]} sent a notice about a limit: {json.dumps(info)}"
     error = frame.get("error") if isinstance(frame.get("error"), str) else (frame.get("error") or {}).get("message")
     if kind in ("error", "turn.failed"):
-        return f"{PROGRAMS[program]} reported: {error or frame.get('message') or kind}"
+        return f"{LABELS[program]} reported: {error or frame.get('message') or kind}"
     if kind == "result" and (frame.get("is_error") or frame.get("subtype") != "success"):
-        return f"{PROGRAMS[program]} ended with {frame.get('subtype')}: {str(frame.get('result'))[:300]}"
+        return f"{LABELS[program]} ended with {frame.get('subtype')}: {str(frame.get('result'))[:300]}"
     if kind == "item.completed" and (frame.get("item") or {}).get("type") == "error":
-        return f"{PROGRAMS[program]} reported: {frame['item'].get('message')}"
+        return f"{LABELS[program]} reported: {frame['item'].get('message')}"
     if kind == "system" and WARNING.search(json.dumps(frame.get("message") or frame.get("text") or "")):
-        return f"{PROGRAMS[program]} said: {str(frame.get('message') or frame.get('text'))[:300]}"
+        return f"{LABELS[program]} said: {str(frame.get('message') or frame.get('text'))[:300]}"
     return None
 
 
@@ -206,6 +206,8 @@ def warning(program, frame):
 class NotesLab(chat_lab.Lab):
     tidying = False
     standing_in = False
+    # The made-up books of a trial have identifiers of their own.
+    shelf = "notes-trial"
 
     @property
     def keeps_notes(self):
@@ -215,9 +217,9 @@ class NotesLab(chat_lab.Lab):
         """With patience for a busy machine. Nothing here is sent again if it takes too long."""
         return super().call(path, timeout=max(timeout, 300), **more)
 
-    def copy(self):
+    def copy(self, name="before-notes-trial"):
         """The database and the plugins as they are, so an earlier lab can still use them. Sign-ins stay where they are."""
-        out = self.folder / "before-notes-trial"
+        out = self.folder / name
         require(not out.exists(), f"{out} already holds a copy")
         out.mkdir(mode=0o700)
         with self.database() as db, closing(sqlite3.connect(out / "wordperch.sqlite3")) as copied:
@@ -290,7 +292,7 @@ class NotesLab(chat_lab.Lab):
     def leave(self, program, session, again=None):
         """Puts what this session left behind on the shelf, an hour ago, and gives the book's identifier."""
         told, now = session["told"], int(time.time())
-        book = str(uuid5(NAMESPACE_URL, f"notes-trial/{program}/{session['book']}"))
+        book = str(uuid5(NAMESPACE_URL, f"{self.shelf}/{program}/{session['book']}"))
         texts = ["\n".join(chapter) for chapter in told["chapters"]]
         with self.database() as db, db:
             db.execute("PRAGMA foreign_keys=ON")
@@ -392,31 +394,37 @@ class Trial:
     def __init__(self, lab, program):
         self.lab, self.program, self.ledger = lab, program, Ledger(lab.folder)
         self.ended, self.allowed = None, 0
+        self.stopping, self.stopped = threading.Lock(), False
         self.tap = None
 
     def end(self, why):
         if self.ended is None:
             self.ended = why
 
+    def stop_now(self, why):
+        """Ends the trial and the server. Once: a later line of the same program must not stop a server started since."""
+        self.end(why)
+        with self.stopping:
+            if not self.stopped:
+                self.stopped = True
+                self.lab.stop()
+
     def warned(self, why):
         self.end(why)
 
     def unread(self, why):
-        self.end(f"The runner couldn't read what the program sent ({why}), so it couldn't count it")
-        self.lab.stop()
+        self.stop_now(f"The runner couldn't read what the program sent ({why}), so it couldn't count it")
 
     def further(self, heard):
         if not self.ledger.further():
-            self.end("The program went on past the requests that were approved")
-            self.lab.stop()
+            self.stop_now("The program went on past the requests that were approved")
 
     def watch(self):
         """A program that started without being counted ends the server."""
         while self.tap and self.tap.on:
             started = sum(one["answers"] for one in self.tap.launched)
             if started > self.allowed:
-                self.end(f"A program started {started} times and only {self.allowed} were counted")
-                self.lab.stop()
+                self.stop_now(f"A program started {started} times and only {self.allowed} were counted")
                 return
             time.sleep(.05)
 
@@ -427,6 +435,14 @@ class Trial:
 
     def close(self):
         self.tap.close()
+        # Whatever was being stopped is gone before the lab starts another server, and nothing is stopped after this.
+        with self.stopping:
+            self.stopped = True
+
+    def count(self, name):
+        """On disk before it can be sent."""
+        self.ledger.reserve(self.program, name)
+        self.allowed += 1
 
     def _task(self, known):
         return next((one for one in self._tidied() if one["id"] not in known), None)
@@ -440,8 +456,7 @@ class Trial:
         known = {one["id"] for one in self._tidied()}
         log = self.lab.folder / "server.log"
         logged, before = log.stat().st_size, len(self.tap.runs)
-        self.ledger.reserve(self.program, session["name"] + (f" ({again})" if again else ""))
-        self.allowed += 1
+        self.count(session["name"] + (f" ({again})" if again else ""))
         self.lab.leave(self.program, session, again)
         try:
             task = wait_until("the server to start tidying", STARTS_WITHIN, lambda: self.ended or self._task(known), 1)
