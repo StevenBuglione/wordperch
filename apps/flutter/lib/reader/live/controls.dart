@@ -355,6 +355,7 @@ class LiveControlsState extends State<LiveControls>
           left: 0,
           top: 0,
           child: Semantics(
+            container: true,
             liveRegion: true,
             label: widget.problem ?? widget.status,
             child: const SizedBox.square(dimension: 1),
