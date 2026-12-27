@@ -1432,13 +1432,93 @@ final class AdminDeviceSecret {
   };
 }
 
+final class AdminHelpers {
+  const AdminHelpers({
+    required this.on,
+    required this.helpers,
+    required this.readersWithHelpers,
+    required this.runs,
+    required this.tookMs,
+    required this.readers,
+  });
+
+  factory AdminHelpers.fromJson(Json json) => AdminHelpers(
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    helpers: switch (json['helpers']) { final v? => (v as num).toInt(), _ => throw const FormatException('helpers') },
+    readersWithHelpers: switch (json['readersWithHelpers']) { final v? => (v as num).toInt(), _ => throw const FormatException('readersWithHelpers') },
+    runs: switch (json['runs']) { final v? => (v as num).toInt(), _ => throw const FormatException('runs') },
+    tookMs: switch (json['tookMs']) { final v? => (v as num).toInt(), _ => throw const FormatException('tookMs') },
+    readers: switch (json['readers']) { final v? => [for (final e in v as List) AdminHelpersReader.fromJson(e as Json)], _ => throw const FormatException('readers') },
+  );
+
+  final bool on;
+  final int helpers;
+  final int readersWithHelpers;
+  final int runs;
+  final int tookMs;
+  final List<AdminHelpersReader> readers;
+
+  Json toJson() => {
+    'on': on,
+    'helpers': helpers,
+    'readersWithHelpers': readersWithHelpers,
+    'runs': runs,
+    'tookMs': tookMs,
+    'readers': [for (final e in readers) e.toJson()],
+  };
+}
+
+final class AdminHelpersChange {
+  const AdminHelpersChange({
+    this.reader,
+    required this.on,
+  });
+
+  factory AdminHelpersChange.fromJson(Json json) => AdminHelpersChange(
+    reader: switch (json['reader']) { null => null, final v => v as String },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final String? reader;
+  final bool on;
+
+  Json toJson() => {
+    if (reader != null) 'reader': reader!,
+    'on': on,
+  };
+}
+
+final class AdminHelpersReader {
+  const AdminHelpersReader({
+    required this.id,
+    required this.name_,
+    required this.on,
+  });
+
+  factory AdminHelpersReader.fromJson(Json json) => AdminHelpersReader(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+  );
+
+  final String id;
+  final String name_;
+  final bool on;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'on': on,
+  };
+}
+
 final class AdminHome {
   const AdminHome({
     required this.ai,
     required this.aiAvailable,
     this.frozen,
     this.pinned,
-    required this.holidays,
+    this.holidays,
     required this.themes,
     required this.dates,
     required this.today,
@@ -1450,7 +1530,7 @@ final class AdminHome {
     aiAvailable: switch (json['aiAvailable']) { final v? => v as bool, _ => throw const FormatException('aiAvailable') },
     frozen: switch (json['frozen']) { null => null, final v => v as String },
     pinned: switch (json['pinned']) { null => null, final v => v as String },
-    holidays: switch (json['holidays']) { final v? => v as bool, _ => throw const FormatException('holidays') },
+    holidays: switch (json['holidays']) { null => null, final v => v as bool },
     themes: switch (json['themes']) { final v? => [for (final e in v as List) AdminHomeTheme.fromJson(e as Json)], _ => throw const FormatException('themes') },
     dates: switch (json['dates']) { final v? => [for (final e in v as List) AdminHomeDate.fromJson(e as Json)], _ => throw const FormatException('dates') },
     today: switch (json['today']) { final v? => AdminHomeEdition.fromJson(v as Json), _ => throw const FormatException('today') },
@@ -1461,7 +1541,7 @@ final class AdminHome {
   final bool aiAvailable;
   final String? frozen;
   final String? pinned;
-  final bool holidays;
+  final bool? holidays;
   final List<AdminHomeTheme> themes;
   final List<AdminHomeDate> dates;
   final AdminHomeEdition today;
@@ -1472,7 +1552,7 @@ final class AdminHome {
     'aiAvailable': aiAvailable,
     if (frozen != null) 'frozen': frozen!,
     if (pinned != null) 'pinned': pinned!,
-    'holidays': holidays,
+    if (holidays != null) 'holidays': holidays!,
     'themes': [for (final e in themes) e.toJson()],
     'dates': [for (final e in dates) e.toJson()],
     'today': today.toJson(),
@@ -1523,7 +1603,7 @@ final class AdminHomeDate {
     required this.starts,
     required this.ends,
     required this.words,
-    required this.yearly,
+    this.yearly,
     required this.off,
   });
 
@@ -1533,7 +1613,7 @@ final class AdminHomeDate {
     starts: switch (json['starts']) { final v? => v as String, _ => throw const FormatException('starts') },
     ends: switch (json['ends']) { final v? => v as String, _ => throw const FormatException('ends') },
     words: switch (json['words']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('words') },
-    yearly: switch (json['yearly']) { final v? => v as bool, _ => throw const FormatException('yearly') },
+    yearly: switch (json['yearly']) { null => null, final v => v as bool },
     off: switch (json['off']) { final v? => v as bool, _ => throw const FormatException('off') },
   );
 
@@ -1542,7 +1622,7 @@ final class AdminHomeDate {
   final String starts;
   final String ends;
   final List<String> words;
-  final bool yearly;
+  final bool? yearly;
   final bool off;
 
   Json toJson() => {
@@ -1551,7 +1631,7 @@ final class AdminHomeDate {
     'starts': starts,
     'ends': ends,
     'words': words,
-    'yearly': yearly,
+    if (yearly != null) 'yearly': yearly!,
     'off': off,
   };
 }
@@ -7146,6 +7226,34 @@ final class BookCatchUp {
   };
 }
 
+final class BookCopy {
+  const BookCopy({
+    required this.id,
+    required this.library,
+    this.format,
+    this.bytes,
+  });
+
+  factory BookCopy.fromJson(Json json) => BookCopy(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    library: switch (json['library']) { final v? => v as String, _ => throw const FormatException('library') },
+    format: switch (json['format']) { null => null, final v => v as String },
+    bytes: switch (json['bytes']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String id;
+  final String library;
+  final String? format;
+  final int? bytes;
+
+  Json toJson() => {
+    'id': id,
+    'library': library,
+    if (format != null) 'format': format!,
+    if (bytes != null) 'bytes': bytes!,
+  };
+}
+
 final class BookDetail {
   const BookDetail({
     required this.book,
@@ -7159,6 +7267,8 @@ final class BookDetail {
     this.series,
     this.shared,
     this.ownCover,
+    this.copies,
+    this.unavailable,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -7173,6 +7283,8 @@ final class BookDetail {
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
     shared: switch (json['shared']) { null => null, final v => v as bool },
     ownCover: switch (json['ownCover']) { null => null, final v => BookOwnCover.fromJson(v as Json) },
+    copies: switch (json['copies']) { null => null, final v => [for (final e in v as List) BookCopy.fromJson(e as Json)] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final HomeBook book;
@@ -7186,6 +7298,8 @@ final class BookDetail {
   final BookSeries? series;
   final bool? shared;
   final BookOwnCover? ownCover;
+  final List<BookCopy>? copies;
+  final bool? unavailable;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -7199,6 +7313,8 @@ final class BookDetail {
     if (series != null) 'series': series!.toJson(),
     if (shared != null) 'shared': shared!,
     if (ownCover != null) 'ownCover': ownCover!.toJson(),
+    if (copies != null) 'copies': [for (final e in copies!) e.toJson()],
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 
@@ -7376,6 +7492,7 @@ final class BookJournal {
     required this.questions,
     required this.scraps,
     required this.scrapCount,
+    this.unnumbered,
     this.next,
     this.canMakeOnePage,
   });
@@ -7388,6 +7505,7 @@ final class BookJournal {
     questions: switch (json['questions']) { final v? => [for (final e in v as List) NoteQuestion.fromJson(e as Json)], _ => throw const FormatException('questions') },
     scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
     scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
+    unnumbered: switch (json['unnumbered']) { null => null, final v => [for (final e in v as List) NoteUnnumbered.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => v as String },
     canMakeOnePage: switch (json['canMakeOnePage']) { null => null, final v => v as bool },
   );
@@ -7399,6 +7517,7 @@ final class BookJournal {
   final List<NoteQuestion> questions;
   final List<NoteScrap> scraps;
   final int scrapCount;
+  final List<NoteUnnumbered>? unnumbered;
   final String? next;
   final bool? canMakeOnePage;
 
@@ -7410,6 +7529,7 @@ final class BookJournal {
     'questions': [for (final e in questions) e.toJson()],
     'scraps': [for (final e in scraps) e.toJson()],
     'scrapCount': scrapCount,
+    if (unnumbered != null) 'unnumbered': [for (final e in unnumbered!) e.toJson()],
     if (next != null) 'next': next!,
     if (canMakeOnePage != null) 'canMakeOnePage': canMakeOnePage!,
   };
@@ -9879,6 +9999,7 @@ final class DisplayBookOpen {
     this.revision,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory DisplayBookOpen.fromJson(Json json) => DisplayBookOpen(
@@ -9893,6 +10014,7 @@ final class DisplayBookOpen {
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     layout: switch (json['layout']) { null => null, final v => DisplayBookOpenLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => DisplayBookOpenPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -9906,6 +10028,7 @@ final class DisplayBookOpen {
   final int? revision;
   final DisplayBookOpenLayout? layout;
   final DisplayBookOpenPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -9919,6 +10042,7 @@ final class DisplayBookOpen {
     if (revision != null) 'revision': revision!,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -9945,6 +10069,7 @@ final class DisplayCinemaNote {
     required this.title,
     required this.bookTitle,
     required this.chapter,
+    this.chapterTitle,
     required this.body,
     required this.createdAt,
     this.kind,
@@ -9962,6 +10087,7 @@ final class DisplayCinemaNote {
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
     chapter: switch (json['chapter']) { final v? => v as String, _ => throw const FormatException('chapter') },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     kind: switch (json['kind']) { null => null, final v => v as String },
@@ -9978,6 +10104,7 @@ final class DisplayCinemaNote {
   final String title;
   final String bookTitle;
   final String chapter;
+  final String? chapterTitle;
   final String body;
   final int createdAt;
   final String? kind;
@@ -9994,6 +10121,7 @@ final class DisplayCinemaNote {
     'title': title,
     'bookTitle': bookTitle,
     'chapter': chapter,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'body': body,
     'createdAt': createdAt,
     if (kind != null) 'kind': kind!,
@@ -11744,6 +11872,782 @@ final class HarnessReadiness {
   };
 }
 
+enum HelperState {
+  on('on'),
+  paused('paused'),
+  waiting('waiting'),
+  stopped('stopped');
+
+  const HelperState(this.wire);
+  final String wire;
+
+  static HelperState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class Helper {
+  const Helper({
+    required this.id,
+    this.example,
+    required this.name_,
+    required this.icon,
+    required this.state,
+    required this.onTv,
+    this.messages,
+    required this.sentences,
+    required this.also,
+    required this.card,
+    required this.before,
+    this.next,
+    required this.may,
+    this.stopped,
+  });
+
+  factory Helper.fromJson(Json json) => Helper(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    example: switch (json['example']) { null => null, final v => v as String },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
+    state: switch (json['state']) { final v? => HelperState.fromJson(v), _ => throw const FormatException('state') },
+    onTv: switch (json['onTv']) { final v? => v as bool, _ => throw const FormatException('onTv') },
+    messages: switch (json['messages']) { null => null, final v => (v as num).toInt() },
+    sentences: switch (json['sentences']) { final v? => [for (final e in v as List) HelperSentence.fromJson(e as Json)], _ => throw const FormatException('sentences') },
+    also: switch (json['also']) { final v? => [for (final e in v as List) HelperSentence.fromJson(e as Json)], _ => throw const FormatException('also') },
+    card: switch (json['card']) { final v? => HelperCard.fromJson(v as Json), _ => throw const FormatException('card') },
+    before: switch (json['before']) { final v? => v as String, _ => throw const FormatException('before') },
+    next: switch (json['next']) { null => null, final v => v as String },
+    may: switch (json['may']) { final v? => v as String, _ => throw const FormatException('may') },
+    stopped: switch (json['stopped']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String? example;
+  final String name_;
+  final String icon;
+  final HelperState state;
+  final bool onTv;
+  final int? messages;
+  final List<HelperSentence> sentences;
+  final List<HelperSentence> also;
+  final HelperCard card;
+  final String before;
+  final String? next;
+  final String may;
+  final String? stopped;
+
+  Json toJson() => {
+    'id': id,
+    if (example != null) 'example': example!,
+    'name': name_,
+    'icon': icon,
+    'state': state.toJson(),
+    'onTv': onTv,
+    if (messages != null) 'messages': messages!,
+    'sentences': [for (final e in sentences) e.toJson()],
+    'also': [for (final e in also) e.toJson()],
+    'card': card.toJson(),
+    'before': before,
+    if (next != null) 'next': next!,
+    'may': may,
+    if (stopped != null) 'stopped': stopped!,
+  };
+}
+
+enum HelperBookCoverState {
+  none('none'),
+  replaced('replaced'),
+  original('original');
+
+  const HelperBookCoverState(this.wire);
+  final String wire;
+
+  static HelperBookCoverState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperBookCoverState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class HelperBook {
+  const HelperBook({
+    required this.id,
+    required this.title,
+    this.author,
+    this.length,
+    this.day,
+    this.progressPercent,
+    this.wordsLeft,
+    this.minutesLeft,
+    this.coverState,
+  });
+
+  factory HelperBook.fromJson(Json json) => HelperBook(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    author: switch (json['author']) { null => null, final v => v as String },
+    length: switch (json['length']) { null => null, final v => v as String },
+    day: switch (json['day']) { null => null, final v => v as String },
+    progressPercent: switch (json['progressPercent']) { null => null, final v => (v as num).toInt() },
+    wordsLeft: switch (json['wordsLeft']) { null => null, final v => (v as num).toInt() },
+    minutesLeft: switch (json['minutesLeft']) { null => null, final v => (v as num).toInt() },
+    coverState: switch (json['coverState']) { null => null, final v => HelperBookCoverState.fromJson(v) },
+  );
+
+  final String id;
+  final String title;
+  final String? author;
+  final String? length;
+  final String? day;
+  final int? progressPercent;
+  final int? wordsLeft;
+  final int? minutesLeft;
+  final HelperBookCoverState? coverState;
+
+  Json toJson() => {
+    'id': id,
+    'title': title,
+    if (author != null) 'author': author!,
+    if (length != null) 'length': length!,
+    if (day != null) 'day': day!,
+    if (progressPercent != null) 'progressPercent': progressPercent!,
+    if (wordsLeft != null) 'wordsLeft': wordsLeft!,
+    if (minutesLeft != null) 'minutesLeft': minutesLeft!,
+    if (coverState != null) 'coverState': coverState!.toJson(),
+  };
+}
+
+final class HelperCard {
+  const HelperCard({
+    required this.books,
+    this.quote,
+    this.empty,
+    this.press,
+  });
+
+  factory HelperCard.fromJson(Json json) => HelperCard(
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    quote: switch (json['quote']) { null => null, final v => HelperQuote.fromJson(v as Json) },
+    empty: switch (json['empty']) { null => null, final v => v as String },
+    press: switch (json['press']) { null => null, final v => HelperPress.fromJson(v as Json) },
+  );
+
+  final List<HelperBook> books;
+  final HelperQuote? quote;
+  final String? empty;
+  final HelperPress? press;
+
+  Json toJson() => {
+    'books': [for (final e in books) e.toJson()],
+    if (quote != null) 'quote': quote!.toJson(),
+    if (empty != null) 'empty': empty!,
+    if (press != null) 'press': press!.toJson(),
+  };
+}
+
+final class HelperChange {
+  const HelperChange({
+    required this.place,
+    required this.value,
+  });
+
+  factory HelperChange.fromJson(Json json) => HelperChange(
+    place: switch (json['place']) { final v? => v as String, _ => throw const FormatException('place') },
+    value: switch (json['value']) { final v? => v as String, _ => throw const FormatException('value') },
+  );
+
+  final String place;
+  final String value;
+
+  Json toJson() => {
+    'place': place,
+    'value': value,
+  };
+}
+
+final class HelperClock {
+  const HelperClock({
+    required this.zone,
+  });
+
+  factory HelperClock.fromJson(Json json) => HelperClock(
+    zone: switch (json['zone']) { final v? => v as String, _ => throw const FormatException('zone') },
+  );
+
+  final String zone;
+
+  Json toJson() => {
+    'zone': zone,
+  };
+}
+
+final class HelperEdit {
+  const HelperEdit({
+    this.changes,
+    this.backTo,
+    this.on,
+    this.onTv,
+    this.messages,
+  });
+
+  factory HelperEdit.fromJson(Json json) => HelperEdit(
+    changes: switch (json['changes']) { null => null, final v => [for (final e in v as List) HelperChange.fromJson(e as Json)] },
+    backTo: switch (json['backTo']) { null => null, final v => (v as num).toInt() },
+    on: switch (json['on']) { null => null, final v => v as bool },
+    onTv: switch (json['onTv']) { null => null, final v => v as bool },
+    messages: switch (json['messages']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final List<HelperChange>? changes;
+  final int? backTo;
+  final bool? on;
+  final bool? onTv;
+  final int? messages;
+
+  Json toJson() => {
+    if (changes != null) 'changes': [for (final e in changes!) e.toJson()],
+    if (backTo != null) 'backTo': backTo!,
+    if (on != null) 'on': on!,
+    if (onTv != null) 'onTv': onTv!,
+    if (messages != null) 'messages': messages!,
+  };
+}
+
+final class HelperExample {
+  const HelperExample({
+    required this.id,
+    required this.name_,
+    required this.icon,
+    required this.books,
+    this.quote,
+  });
+
+  factory HelperExample.fromJson(Json json) => HelperExample(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    quote: switch (json['quote']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String name_;
+  final String icon;
+  final List<HelperBook> books;
+  final String? quote;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'icon': icon,
+    'books': [for (final e in books) e.toJson()],
+    if (quote != null) 'quote': quote!,
+  };
+}
+
+final class HelperHistory {
+  const HelperHistory({
+    required this.runs,
+    required this.versions,
+  });
+
+  factory HelperHistory.fromJson(Json json) => HelperHistory(
+    runs: switch (json['runs']) { final v? => [for (final e in v as List) HelperRun.fromJson(e as Json)], _ => throw const FormatException('runs') },
+    versions: switch (json['versions']) { final v? => [for (final e in v as List) HelperVersion.fromJson(e as Json)], _ => throw const FormatException('versions') },
+  );
+
+  final List<HelperRun> runs;
+  final List<HelperVersion> versions;
+
+  Json toJson() => {
+    'runs': [for (final e in runs) e.toJson()],
+    'versions': [for (final e in versions) e.toJson()],
+  };
+}
+
+final class HelperKeep {
+  const HelperKeep({
+    required this.operationId,
+    required this.example,
+    required this.changes,
+    required this.fingerprint,
+    required this.zone,
+  });
+
+  factory HelperKeep.fromJson(Json json) => HelperKeep(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+    example: switch (json['example']) { final v? => v as String, _ => throw const FormatException('example') },
+    changes: switch (json['changes']) { final v? => [for (final e in v as List) HelperChange.fromJson(e as Json)], _ => throw const FormatException('changes') },
+    fingerprint: switch (json['fingerprint']) { final v? => v as String, _ => throw const FormatException('fingerprint') },
+    zone: switch (json['zone']) { final v? => v as String, _ => throw const FormatException('zone') },
+  );
+
+  final String operationId;
+  final String example;
+  final List<HelperChange> changes;
+  final String fingerprint;
+  final String zone;
+
+  Json toJson() => {
+    'operationId': operationId,
+    'example': example,
+    'changes': [for (final e in changes) e.toJson()],
+    'fingerprint': fingerprint,
+    'zone': zone,
+  };
+}
+
+final class HelperOption {
+  const HelperOption({
+    required this.value,
+    required this.words,
+    this.count,
+    this.books,
+  });
+
+  factory HelperOption.fromJson(Json json) => HelperOption(
+    value: switch (json['value']) { final v? => v as String, _ => throw const FormatException('value') },
+    words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
+    count: switch (json['count']) { null => null, final v => (v as num).toInt() },
+    books: switch (json['books']) { null => null, final v => [for (final e in v as List) HelperBook.fromJson(e as Json)] },
+  );
+
+  final String value;
+  final String words;
+  final int? count;
+  final List<HelperBook>? books;
+
+  Json toJson() => {
+    'value': value,
+    'words': words,
+    if (count != null) 'count': count!,
+    if (books != null) 'books': [for (final e in books!) e.toJson()],
+  };
+}
+
+final class HelperPress {
+  const HelperPress({
+    required this.rule,
+    required this.words,
+  });
+
+  factory HelperPress.fromJson(Json json) => HelperPress(
+    rule: switch (json['rule']) { final v? => v as String, _ => throw const FormatException('rule') },
+    words: switch (json['words']) { final v? => v as String, _ => throw const FormatException('words') },
+  );
+
+  final String rule;
+  final String words;
+
+  Json toJson() => {
+    'rule': rule,
+    'words': words,
+  };
+}
+
+final class HelperPressed {
+  const HelperPressed({
+    required this.operationId,
+    required this.rule,
+  });
+
+  factory HelperPressed.fromJson(Json json) => HelperPressed(
+    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
+    rule: switch (json['rule']) { final v? => v as String, _ => throw const FormatException('rule') },
+  );
+
+  final String operationId;
+  final String rule;
+
+  Json toJson() => {
+    'operationId': operationId,
+    'rule': rule,
+  };
+}
+
+final class HelperPreview {
+  const HelperPreview({
+    required this.example,
+    required this.name_,
+    required this.icon,
+    required this.sentences,
+    required this.also,
+    required this.title,
+    required this.card,
+    this.fits,
+    this.fitsWords,
+    required this.may,
+    required this.fingerprint,
+  });
+
+  factory HelperPreview.fromJson(Json json) => HelperPreview(
+    example: switch (json['example']) { final v? => v as String, _ => throw const FormatException('example') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
+    sentences: switch (json['sentences']) { final v? => [for (final e in v as List) HelperSentence.fromJson(e as Json)], _ => throw const FormatException('sentences') },
+    also: switch (json['also']) { final v? => [for (final e in v as List) HelperSentence.fromJson(e as Json)], _ => throw const FormatException('also') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    card: switch (json['card']) { final v? => HelperCard.fromJson(v as Json), _ => throw const FormatException('card') },
+    fits: switch (json['fits']) { null => null, final v => (v as num).toInt() },
+    fitsWords: switch (json['fitsWords']) { null => null, final v => v as String },
+    may: switch (json['may']) { final v? => v as String, _ => throw const FormatException('may') },
+    fingerprint: switch (json['fingerprint']) { final v? => v as String, _ => throw const FormatException('fingerprint') },
+  );
+
+  final String example;
+  final String name_;
+  final String icon;
+  final List<HelperSentence> sentences;
+  final List<HelperSentence> also;
+  final String title;
+  final HelperCard card;
+  final int? fits;
+  final String? fitsWords;
+  final String may;
+  final String fingerprint;
+
+  Json toJson() => {
+    'example': example,
+    'name': name_,
+    'icon': icon,
+    'sentences': [for (final e in sentences) e.toJson()],
+    'also': [for (final e in also) e.toJson()],
+    'title': title,
+    'card': card.toJson(),
+    if (fits != null) 'fits': fits!,
+    if (fitsWords != null) 'fitsWords': fitsWords!,
+    'may': may,
+    'fingerprint': fingerprint,
+  };
+}
+
+final class HelperQuote {
+  const HelperQuote({
+    required this.text,
+    this.book,
+  });
+
+  factory HelperQuote.fromJson(Json json) => HelperQuote(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    book: switch (json['book']) { null => null, final v => HelperBook.fromJson(v as Json) },
+  );
+
+  final String text;
+  final HelperBook? book;
+
+  Json toJson() => {
+    'text': text,
+    if (book != null) 'book': book!.toJson(),
+  };
+}
+
+enum HelperRowState {
+  on('on'),
+  paused('paused'),
+  waiting('waiting'),
+  stopped('stopped');
+
+  const HelperRowState(this.wire);
+  final String wire;
+
+  static HelperRowState fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperRowState: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class HelperRow {
+  const HelperRow({
+    required this.id,
+    this.example,
+    required this.name_,
+    required this.icon,
+    required this.state,
+    this.line,
+    required this.books,
+    this.quote,
+  });
+
+  factory HelperRow.fromJson(Json json) => HelperRow(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    example: switch (json['example']) { null => null, final v => v as String },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
+    state: switch (json['state']) { final v? => HelperRowState.fromJson(v), _ => throw const FormatException('state') },
+    line: switch (json['line']) { null => null, final v => v as String },
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    quote: switch (json['quote']) { null => null, final v => v as String },
+  );
+
+  final String id;
+  final String? example;
+  final String name_;
+  final String icon;
+  final HelperRowState state;
+  final String? line;
+  final List<HelperBook> books;
+  final String? quote;
+
+  Json toJson() => {
+    'id': id,
+    if (example != null) 'example': example!,
+    'name': name_,
+    'icon': icon,
+    'state': state.toJson(),
+    if (line != null) 'line': line!,
+    'books': [for (final e in books) e.toJson()],
+    if (quote != null) 'quote': quote!,
+  };
+}
+
+enum HelperRunEnded {
+  done('done'),
+  nothing('nothing'),
+  missed('missed'),
+  waiting('waiting'),
+  failed('failed');
+
+  const HelperRunEnded(this.wire);
+  final String wire;
+
+  static HelperRunEnded fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperRunEnded: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+enum HelperRunUndo {
+  nothing('nothing'),
+  possible('possible'),
+  done('done');
+
+  const HelperRunUndo(this.wire);
+  final String wire;
+
+  static HelperRunUndo fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperRunUndo: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class HelperRun {
+  const HelperRun({
+    required this.id,
+    required this.when,
+    required this.pressed,
+    required this.ended,
+    required this.books,
+    this.message,
+    required this.told,
+    required this.undo,
+  });
+
+  factory HelperRun.fromJson(Json json) => HelperRun(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    when: switch (json['when']) { final v? => v as String, _ => throw const FormatException('when') },
+    pressed: switch (json['pressed']) { final v? => v as bool, _ => throw const FormatException('pressed') },
+    ended: switch (json['ended']) { final v? => HelperRunEnded.fromJson(v), _ => throw const FormatException('ended') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) HelperBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    message: switch (json['message']) { null => null, final v => v as String },
+    told: switch (json['told']) { final v? => v as bool, _ => throw const FormatException('told') },
+    undo: switch (json['undo']) { final v? => HelperRunUndo.fromJson(v), _ => throw const FormatException('undo') },
+  );
+
+  final String id;
+  final String when;
+  final bool pressed;
+  final HelperRunEnded ended;
+  final List<HelperBook> books;
+  final String? message;
+  final bool told;
+  final HelperRunUndo undo;
+
+  Json toJson() => {
+    'id': id,
+    'when': when,
+    'pressed': pressed,
+    'ended': ended.toJson(),
+    'books': [for (final e in books) e.toJson()],
+    if (message != null) 'message': message!,
+    'told': told,
+    'undo': undo.toJson(),
+  };
+}
+
+final class HelperSentence {
+  const HelperSentence({
+    required this.words,
+  });
+
+  factory HelperSentence.fromJson(Json json) => HelperSentence(
+    words: switch (json['words']) { final v? => [for (final e in v as List) HelperWord.fromJson(e as Json)], _ => throw const FormatException('words') },
+  );
+
+  final List<HelperWord> words;
+
+  Json toJson() => {
+    'words': [for (final e in words) e.toJson()],
+  };
+}
+
+final class HelperTry {
+  const HelperTry({
+    required this.example,
+    required this.changes,
+    required this.zone,
+  });
+
+  factory HelperTry.fromJson(Json json) => HelperTry(
+    example: switch (json['example']) { final v? => v as String, _ => throw const FormatException('example') },
+    changes: switch (json['changes']) { final v? => [for (final e in v as List) HelperChange.fromJson(e as Json)], _ => throw const FormatException('changes') },
+    zone: switch (json['zone']) { final v? => v as String, _ => throw const FormatException('zone') },
+  );
+
+  final String example;
+  final List<HelperChange> changes;
+  final String zone;
+
+  Json toJson() => {
+    'example': example,
+    'changes': [for (final e in changes) e.toJson()],
+    'zone': zone,
+  };
+}
+
+enum HelperTurnKind {
+  one('one'),
+  clock('clock'),
+  collection('collection');
+
+  const HelperTurnKind(this.wire);
+  final String wire;
+
+  static HelperTurnKind fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HelperTurnKind: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class HelperTurn {
+  const HelperTurn({
+    required this.place,
+    required this.title,
+    required this.now,
+    required this.kind,
+    this.optional,
+    this.lost,
+    required this.options,
+  });
+
+  factory HelperTurn.fromJson(Json json) => HelperTurn(
+    place: switch (json['place']) { final v? => v as String, _ => throw const FormatException('place') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    now: switch (json['now']) { final v? => v as String, _ => throw const FormatException('now') },
+    kind: switch (json['kind']) { final v? => HelperTurnKind.fromJson(v), _ => throw const FormatException('kind') },
+    optional: switch (json['optional']) { null => null, final v => v as bool },
+    lost: switch (json['lost']) { null => null, final v => v as bool },
+    options: switch (json['options']) { final v? => [for (final e in v as List) HelperOption.fromJson(e as Json)], _ => throw const FormatException('options') },
+  );
+
+  final String place;
+  final String title;
+  final String now;
+  final HelperTurnKind kind;
+  final bool? optional;
+  final bool? lost;
+  final List<HelperOption> options;
+
+  Json toJson() => {
+    'place': place,
+    'title': title,
+    'now': now,
+    'kind': kind.toJson(),
+    if (optional != null) 'optional': optional!,
+    if (lost != null) 'lost': lost!,
+    'options': [for (final e in options) e.toJson()],
+  };
+}
+
+final class HelperVersion {
+  const HelperVersion({
+    required this.version,
+    required this.when,
+    required this.sentence,
+    required this.now,
+  });
+
+  factory HelperVersion.fromJson(Json json) => HelperVersion(
+    version: switch (json['version']) { final v? => (v as num).toInt(), _ => throw const FormatException('version') },
+    when: switch (json['when']) { final v? => v as String, _ => throw const FormatException('when') },
+    sentence: switch (json['sentence']) { final v? => v as String, _ => throw const FormatException('sentence') },
+    now: switch (json['now']) { final v? => v as bool, _ => throw const FormatException('now') },
+  );
+
+  final int version;
+  final String when;
+  final String sentence;
+  final bool now;
+
+  Json toJson() => {
+    'version': version,
+    'when': when,
+    'sentence': sentence,
+    'now': now,
+  };
+}
+
+final class HelperWord {
+  const HelperWord({
+    required this.text,
+    this.turn,
+  });
+
+  factory HelperWord.fromJson(Json json) => HelperWord(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    turn: switch (json['turn']) { null => null, final v => HelperTurn.fromJson(v as Json) },
+  );
+
+  final String text;
+  final HelperTurn? turn;
+
+  Json toJson() => {
+    'text': text,
+    if (turn != null) 'turn': turn!.toJson(),
+  };
+}
+
+final class Helpers {
+  const Helpers({
+    required this.helpers,
+    required this.examples,
+  });
+
+  factory Helpers.fromJson(Json json) => Helpers(
+    helpers: switch (json['helpers']) { final v? => [for (final e in v as List) HelperRow.fromJson(e as Json)], _ => throw const FormatException('helpers') },
+    examples: switch (json['examples']) { final v? => [for (final e in v as List) HelperExample.fromJson(e as Json)], _ => throw const FormatException('examples') },
+  );
+
+  final List<HelperRow> helpers;
+  final List<HelperExample> examples;
+
+  Json toJson() => {
+    'helpers': [for (final e in helpers) e.toJson()],
+    'examples': [for (final e in examples) e.toJson()],
+  };
+}
+
 final class HighlightBookCount {
   const HighlightBookCount({
     required this.id,
@@ -11938,6 +12842,7 @@ final class Home {
     required this.books,
     required this.notes,
     this.presentation,
+    this.helpers,
     this.reading,
     this.catchUp,
     this.passage,
@@ -11959,6 +12864,7 @@ final class Home {
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
     presentation: switch (json['presentation']) { null => null, final v => v as Json },
+    helpers: switch (json['helpers']) { null => null, final v => HomeHelpers.fromJson(v as Json) },
     reading: switch (json['reading']) { null => null, final v => [for (final e in v as List) HomeBook.fromJson(e as Json)] },
     catchUp: switch (json['catchUp']) { null => null, final v => [for (final e in v as List) CatchUp.fromJson(e as Json)] },
     passage: switch (json['passage']) { null => null, final v => Passage.fromJson(v as Json) },
@@ -11979,6 +12885,7 @@ final class Home {
   final List<HomeBook> books;
   final List<HomeNote> notes;
   final Json? presentation;
+  final HomeHelpers? helpers;
   final List<HomeBook>? reading;
   final List<CatchUp>? catchUp;
   final Passage? passage;
@@ -11999,6 +12906,7 @@ final class Home {
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],
     if (presentation != null) 'presentation': presentation!,
+    if (helpers != null) 'helpers': helpers!.toJson(),
     if (reading != null) 'reading': [for (final e in reading!) e.toJson()],
     if (catchUp != null) 'catchUp': [for (final e in catchUp!) e.toJson()],
     if (passage != null) 'passage': passage!.toJson(),
@@ -12156,6 +13064,58 @@ final class HomeBook {
     if (startedIn != null) 'startedIn': startedIn!,
     if (estimate != null) 'estimate': estimate!,
     if (returning != null) 'returning': returning!.toJson(),
+  };
+}
+
+final class HomeHelper {
+  const HomeHelper({
+    required this.id,
+    this.example,
+    required this.name_,
+    required this.icon,
+    required this.card,
+  });
+
+  factory HomeHelper.fromJson(Json json) => HomeHelper(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    example: switch (json['example']) { null => null, final v => v as String },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    icon: switch (json['icon']) { final v? => v as String, _ => throw const FormatException('icon') },
+    card: switch (json['card']) { final v? => HelperCard.fromJson(v as Json), _ => throw const FormatException('card') },
+  );
+
+  final String id;
+  final String? example;
+  final String name_;
+  final String icon;
+  final HelperCard card;
+
+  Json toJson() => {
+    'id': id,
+    if (example != null) 'example': example!,
+    'name': name_,
+    'icon': icon,
+    'card': card.toJson(),
+  };
+}
+
+final class HomeHelpers {
+  const HomeHelpers({
+    this.offer,
+    required this.cards,
+  });
+
+  factory HomeHelpers.fromJson(Json json) => HomeHelpers(
+    offer: switch (json['offer']) { null => null, final v => v as bool },
+    cards: switch (json['cards']) { final v? => [for (final e in v as List) HomeHelper.fromJson(e as Json)], _ => throw const FormatException('cards') },
+  );
+
+  final bool? offer;
+  final List<HomeHelper> cards;
+
+  Json toJson() => {
+    if (offer != null) 'offer': offer!,
+    'cards': [for (final e in cards) e.toJson()],
   };
 }
 
@@ -12592,6 +13552,7 @@ final class ImportReport {
     this.shelves,
     this.music,
     this.pages,
+    this.helpers,
     this.alreadyHere,
     this.missingBooks,
     this.unplaced,
@@ -12610,6 +13571,7 @@ final class ImportReport {
     shelves: switch (json['shelves']) { null => null, final v => (v as num).toInt() },
     music: switch (json['music']) { null => null, final v => (v as num).toInt() },
     pages: switch (json['pages']) { null => null, final v => (v as num).toInt() },
+    helpers: switch (json['helpers']) { null => null, final v => (v as num).toInt() },
     alreadyHere: switch (json['alreadyHere']) { null => null, final v => (v as num).toInt() },
     missingBooks: switch (json['missingBooks']) { null => null, final v => [for (final e in v as List) e as String] },
     unplaced: switch (json['unplaced']) { null => null, final v => [for (final e in v as List) e as String] },
@@ -12627,6 +13589,7 @@ final class ImportReport {
   final int? shelves;
   final int? music;
   final int? pages;
+  final int? helpers;
   final int? alreadyHere;
   final List<String>? missingBooks;
   final List<String>? unplaced;
@@ -12644,6 +13607,7 @@ final class ImportReport {
     if (shelves != null) 'shelves': shelves!,
     if (music != null) 'music': music!,
     if (pages != null) 'pages': pages!,
+    if (helpers != null) 'helpers': helpers!,
     if (alreadyHere != null) 'alreadyHere': alreadyHere!,
     if (missingBooks != null) 'missingBooks': missingBooks!,
     if (unplaced != null) 'unplaced': unplaced!,
@@ -12677,6 +13641,7 @@ enum InboxItemKind {
   admin('admin'),
   reply('reply'),
   loan('loan'),
+  helper('helper'),
   draft('draft'),
   security('security');
 
@@ -12702,6 +13667,7 @@ final class InboxItem {
     required this.unread,
     this.waitsFor,
     this.deviceId,
+    this.helperId,
   });
 
   factory InboxItem.fromJson(Json json) => InboxItem(
@@ -12714,6 +13680,7 @@ final class InboxItem {
     unread: switch (json['unread']) { final v? => v as bool, _ => throw const FormatException('unread') },
     waitsFor: switch (json['waitsFor']) { null => null, final v => (v as num).toInt() },
     deviceId: switch (json['deviceId']) { null => null, final v => v as String },
+    helperId: switch (json['helperId']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -12725,6 +13692,7 @@ final class InboxItem {
   final bool unread;
   final int? waitsFor;
   final String? deviceId;
+  final String? helperId;
 
   Json toJson() => {
     'id': id,
@@ -12736,6 +13704,7 @@ final class InboxItem {
     'unread': unread,
     if (waitsFor != null) 'waitsFor': waitsFor!,
     if (deviceId != null) 'deviceId': deviceId!,
+    if (helperId != null) 'helperId': helperId!,
   };
 }
 
@@ -16194,6 +17163,26 @@ final class NoteTrialRequest {
   };
 }
 
+final class NoteUnnumbered {
+  const NoteUnnumbered({
+    required this.title,
+    this.after,
+  });
+
+  factory NoteUnnumbered.fromJson(Json json) => NoteUnnumbered(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    after: switch (json['after']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String title;
+  final int? after;
+
+  Json toJson() => {
+    'title': title,
+    if (after != null) 'after': after!,
+  };
+}
+
 final class NotebookBook {
   const NotebookBook({
     required this.book,
@@ -16869,6 +17858,26 @@ enum PersonRole {
   );
 
   String toJson() => wire;
+}
+
+final class PlaceElsewhere {
+  const PlaceElsewhere({
+    required this.href,
+    required this.offset,
+  });
+
+  factory PlaceElsewhere.fromJson(Json json) => PlaceElsewhere(
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    offset: switch (json['offset']) { final v? => (v as num).toInt(), _ => throw const FormatException('offset') },
+  );
+
+  final String href;
+  final int offset;
+
+  Json toJson() => {
+    'href': href,
+    'offset': offset,
+  };
 }
 
 final class PluginChange {
@@ -18396,6 +19405,7 @@ final class Reader {
     this.wordPerchAccount,
     this.username,
     this.finishAccount,
+    this.helpers,
   });
 
   factory Reader.fromJson(Json json) => Reader(
@@ -18407,6 +19417,7 @@ final class Reader {
     wordPerchAccount: switch (json['wordPerchAccount']) { null => null, final v => v as bool },
     username: switch (json['username']) { null => null, final v => v as String },
     finishAccount: switch (json['finishAccount']) { null => null, final v => v as bool },
+    helpers: switch (json['helpers']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -18417,6 +19428,7 @@ final class Reader {
   final bool? wordPerchAccount;
   final String? username;
   final bool? finishAccount;
+  final bool? helpers;
 
   Json toJson() => {
     'id': id,
@@ -18427,6 +19439,7 @@ final class Reader {
     if (wordPerchAccount != null) 'wordPerchAccount': wordPerchAccount!,
     if (username != null) 'username': username!,
     if (finishAccount != null) 'finishAccount': finishAccount!,
+    if (helpers != null) 'helpers': helpers!,
   };
 }
 
@@ -18756,6 +19769,7 @@ final class ReaderNote {
     required this.quote,
     required this.body,
     this.chapter,
+    this.chapterTitle,
     required this.createdAt,
     required this.updatedAt,
     this.placement,
@@ -18772,6 +19786,7 @@ final class ReaderNote {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
     placement: switch (json['placement']) { null => null, final v => v as String },
@@ -18787,6 +19802,7 @@ final class ReaderNote {
   final String quote;
   final String body;
   final int? chapter;
+  final String? chapterTitle;
   final int createdAt;
   final int updatedAt;
   final String? placement;
@@ -18802,6 +19818,7 @@ final class ReaderNote {
     'quote': quote,
     'body': body,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
     if (placement != null) 'placement': placement!,
@@ -19531,6 +20548,7 @@ final class ReadingCopy {
     required this.textVersion,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory ReadingCopy.fromJson(Json json) => ReadingCopy(
@@ -19540,6 +20558,7 @@ final class ReadingCopy {
     textVersion: switch (json['textVersion']) { final v? => v as String, _ => throw const FormatException('textVersion') },
     layout: switch (json['layout']) { null => null, final v => ReadingCopyLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => ReadingCopyPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -19548,6 +20567,7 @@ final class ReadingCopy {
   final String textVersion;
   final ReadingCopyLayout? layout;
   final ReadingCopyPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -19556,6 +20576,7 @@ final class ReadingCopy {
     'textVersion': textVersion,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -20455,22 +21476,30 @@ final class RemoteTrack {
     required this.id,
     this.name_,
     this.language,
+    this.forced,
+    this.sounds,
   });
 
   factory RemoteTrack.fromJson(Json json) => RemoteTrack(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { null => null, final v => v as String },
     language: switch (json['language']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
   );
 
   final String id;
   final String? name_;
   final String? language;
+  final bool? forced;
+  final bool? sounds;
 
   Json toJson() => {
     'id': id,
     if (name_ != null) 'name': name_!,
     if (language != null) 'language': language!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
   };
 }
 
@@ -22783,6 +23812,7 @@ final class ShelfBook {
     this.estimate,
     this.summary,
     this.genres,
+    this.unavailable,
   });
 
   factory ShelfBook.fromJson(Json json) => ShelfBook(
@@ -22808,6 +23838,7 @@ final class ShelfBook {
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
     summary: switch (json['summary']) { null => null, final v => v as String },
     genres: switch (json['genres']) { null => null, final v => [for (final e in v as List) e as String] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -22832,6 +23863,7 @@ final class ShelfBook {
   final bool? estimate;
   final String? summary;
   final List<String>? genres;
+  final bool? unavailable;
 
   Json toJson() => {
     'id': id,
@@ -22856,6 +23888,7 @@ final class ShelfBook {
     if (estimate != null) 'estimate': estimate!,
     if (summary != null) 'summary': summary!,
     if (genres != null) 'genres': genres!,
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 
@@ -25574,6 +26607,7 @@ final class VideoPlay {
     this.durationMs,
     required this.reportEverySeconds,
     required this.marks,
+    this.subtitles,
     this.next,
   });
 
@@ -25585,6 +26619,7 @@ final class VideoPlay {
     durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
     reportEverySeconds: switch (json['reportEverySeconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('reportEverySeconds') },
     marks: switch (json['marks']) { final v? => [for (final e in v as List) VideoMark.fromJson(e as Json)], _ => throw const FormatException('marks') },
+    subtitles: switch (json['subtitles']) { null => null, final v => [for (final e in v as List) VideoSubtitleFile.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => VideoCard.fromJson(v as Json) },
   );
 
@@ -25595,6 +26630,7 @@ final class VideoPlay {
   final int? durationMs;
   final int reportEverySeconds;
   final List<VideoMark> marks;
+  final List<VideoSubtitleFile>? subtitles;
   final VideoCard? next;
 
   Json toJson() => {
@@ -25605,6 +26641,7 @@ final class VideoPlay {
     if (durationMs != null) 'durationMs': durationMs!,
     'reportEverySeconds': reportEverySeconds,
     'marks': [for (final e in marks) e.toJson()],
+    if (subtitles != null) 'subtitles': [for (final e in subtitles!) e.toJson()],
     if (next != null) 'next': next!.toJson(),
   };
 }
@@ -25721,11 +26758,49 @@ final class VideoShelf {
   };
 }
 
+final class VideoSubtitleFile {
+  const VideoSubtitleFile({
+    required this.id,
+    required this.address,
+    this.language,
+    this.name_,
+    this.forced,
+    this.sounds,
+  });
+
+  factory VideoSubtitleFile.fromJson(Json json) => VideoSubtitleFile(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    language: switch (json['language']) { null => null, final v => v as String },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
+  );
+
+  final String id;
+  final String address;
+  final String? language;
+  final String? name_;
+  final bool? forced;
+  final bool? sounds;
+
+  Json toJson() => {
+    'id': id,
+    'address': address,
+    if (language != null) 'language': language!,
+    if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
+  };
+}
+
 final class VideoSubtitleTrack {
   const VideoSubtitleTrack({
     required this.id,
     this.language,
     this.name_,
+    this.forced,
+    this.sounds,
     required this.lines,
   });
 
@@ -25733,18 +26808,24 @@ final class VideoSubtitleTrack {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     language: switch (json['language']) { null => null, final v => v as String },
     name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
     lines: switch (json['lines']) { final v? => [for (final e in v as List) VideoLine.fromJson(e as Json)], _ => throw const FormatException('lines') },
   );
 
   final String id;
   final String? language;
   final String? name_;
+  final bool? forced;
+  final bool? sounds;
   final List<VideoLine> lines;
 
   Json toJson() => {
     'id': id,
     if (language != null) 'language': language!,
     if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
     'lines': [for (final e in lines) e.toJson()],
   };
 }

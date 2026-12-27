@@ -10,10 +10,12 @@ use wordperch_testkit::book;
 use crate::api::served::tests::api;
 use crate::api::signed_in::tests::{From, House, ORIGIN, Reply};
 
+mod copies;
 mod covers;
 mod details;
 mod drawn;
 mod fitting;
+mod helped;
 mod keeping;
 mod later;
 mod looking;

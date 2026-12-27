@@ -197,8 +197,10 @@ class FilmLane extends StatelessWidget {
     this.room = 118,
     this.below = 80,
     this.memory,
+    this.id,
     super.key,
   });
+  final Object? Function(int index)? id;
   final String? title;
   final int count, start;
   final bool keeps;
@@ -229,6 +231,7 @@ class FilmLane extends StatelessWidget {
             name: name,
             open: open,
             hold: hold,
+            id: id,
             cell: cell,
           ),
         ],

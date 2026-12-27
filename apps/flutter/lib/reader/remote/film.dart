@@ -13,11 +13,11 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../watch/about_film.dart';
-import '../watch/film_screen.dart' show trackNames;
 import '../watch/picture.dart';
 import '../watch/round_key.dart';
 import '../watch/scene_card.dart';
 import '../watch/seek_line.dart';
+import '../watch/track_names.dart';
 import '../watch/words.dart';
 import 'desk.dart';
 

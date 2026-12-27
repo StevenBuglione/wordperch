@@ -31,6 +31,12 @@ pub struct InboxItem {
         description = "The device a security notice is about, while it is still signed in. \"It isn't me\" signs it out."
     )]
     pub device_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The reader's helper that wrote it, while it is still there."
+    )]
+    pub helper_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
@@ -48,6 +54,8 @@ pub enum InboxItemKind {
     Reply,
     #[serde(rename = "loan")]
     Loan,
+    #[serde(rename = "helper")]
+    Helper,
     #[serde(rename = "draft")]
     Draft,
     #[serde(rename = "security")]

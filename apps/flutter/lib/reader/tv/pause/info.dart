@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../kit.dart';
+import '../../book_year.dart';
 import '../../front/couch/tales.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -14,11 +15,11 @@ class PauseInfo extends StatelessWidget {
   final CatalogBook book;
   final ReadingSession r;
 
-  String _facts(ReaderStrings words, BookTale tale) => [
+  String _facts(BuildContext context, ReaderStrings words, BookTale tale) => [
     ?book.author,
     if (tale.genres.firstOrNull case final genre? when genre.isNotEmpty)
       genre[0].toUpperCase() + genre.substring(1),
-    if (tale.year case final year?) '$year',
+    if (tale.year case final year?) yearName(context, year),
     ?tale.place(words, short: true),
     if (r.bookFraction case final share?)
       words.libraryPercentRead((share * 100).round()),
@@ -30,7 +31,7 @@ class PauseInfo extends StatelessWidget {
     initialData: BookTales.of(session).now(book),
     builder: (context, found) {
       final tale = found.requireData;
-      return PauseFacts(_facts(context.words, tale), tale.about);
+      return PauseFacts(_facts(context, context.words, tale), tale.about);
     },
   );
 }

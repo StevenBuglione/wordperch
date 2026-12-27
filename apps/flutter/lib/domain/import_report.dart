@@ -17,6 +17,7 @@ String importReport(Map<String, dynamic> data) {
   if (count('readingTime') > 0) added.add('your reading time');
   if (count('goals') > 0) added.add('your goals');
   put(count('shelves'), 'shelf', 'shelves');
+  put(count('helpers'), 'helper');
   final missing = (data['missingBooks'] as List? ?? []).cast<String>();
   final unplaced = (data['unplaced'] as List? ?? []).length;
   final already = count('alreadyHere');

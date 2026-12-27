@@ -8,6 +8,7 @@ use wordperch_accounts_api::Common as _;
 use wordperch_accounts_api::devices::Devices as _;
 use wordperch_accounts_api::local::Local as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::inbox::Inbox as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_reading_api::marks::MarksCalls as _;
@@ -414,6 +415,11 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
         let books: Vec<String> = stats.books.iter().map(|book| book.book_id.clone()).collect();
         if let Some(kept) = limit.among::<S>(db, &books)? {
             stats.books.retain(|book| kept.contains(&book.book_id));
+        }
+        for gone in S::LibraryCopies::gone(db, &g.id)? {
+            if let Some(book) = stats.books.iter_mut().find(|book| book.book_id == gone.book) {
+                book.title = gone.title;
+            }
         }
         Ok(stats)
     })

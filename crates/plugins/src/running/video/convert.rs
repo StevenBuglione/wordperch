@@ -1,16 +1,19 @@
 use wordperch_video_api::{
     ClipKind, Description, Drawn, Failure, FilePlace, Identifier, Item, Kind, LONGEST_ID, LONGEST_SUMMARY,
-    LONGEST_TITLE, Listed, Listing, MOST_GENRES, Picture, PictureKind, Section, Version,
+    LONGEST_TITLE, Listed, Listing, MOST_BESIDE, MOST_GENRES, Picture, PictureKind, Section, Subtitled, Subtitles,
+    Version,
 };
 
 use crate::bindings::video::exports::wordperch::draft::video;
 use crate::bindings::video::wordperch::draft::video_types as types;
 use crate::bindings::video_artwork::exports::wordperch::draft::video_artwork as artwork;
 use crate::bindings::video_details::exports::wordperch::draft::video_details as details;
+use crate::bindings::video_subtitles::exports::wordperch::draft::video_subtitles as subtitles;
 
 const FILE: &str = "FILE";
 const LONGEST_PATH: usize = 2048;
 const LONGEST_VALUE: usize = 100;
+const LONGEST_LANGUAGE: usize = 35;
 const MOST_SECTIONS: usize = 200;
 const MOST_IDENTIFIERS: usize = 20;
 const MOST_VERSIONS: usize = 20;
@@ -173,4 +176,28 @@ pub(super) fn drawn(found: artwork::Drawn) -> Drawn {
         }
     }
     Drawn { id: found.id, pictures }
+}
+
+fn language(tag: &str) -> bool {
+    let letters = |part: &str| (1..=8).contains(&part.len()) && part.bytes().all(|one| one.is_ascii_alphanumeric());
+    tag.len() <= LONGEST_LANGUAGE && tag.split('-').all(letters)
+}
+
+pub(super) fn subtitled(found: subtitles::Subtitled) -> Subtitled {
+    let usable = |one: subtitles::Spoken| {
+        valid(&one.version).then_some(())?;
+        Some(Subtitles {
+            place: place(one.place).filter(|place| Subtitles::readable(&place.path))?,
+            version: one.version,
+            language: one.language.filter(|tag| language(tag)),
+            name: one.name.as_deref().and_then(line),
+            forced: one.forced,
+            sounds: one.sounds,
+        })
+    };
+    let files = found.files.into_iter().filter_map(usable);
+    Subtitled {
+        files: files.take(MOST_BESIDE).collect(),
+        id: found.id,
+    }
 }

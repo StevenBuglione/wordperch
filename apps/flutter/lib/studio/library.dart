@@ -26,6 +26,7 @@ import 'sample_chapter.dart';
 import 'sample_devices.dart';
 import 'sample_diagnostics.dart';
 import 'sample_glance.dart';
+import 'sample_helpers.dart';
 import 'sample_novel.dart';
 import 'sample_pages.dart';
 import 'sample_return.dart';
@@ -77,6 +78,7 @@ class StudioLibrary {
   late final _devices = SampleDevices(state);
   late final _activity = SampleActivity();
   final study = SampleStudy();
+  late final helpers = SampleHelpers(books, helped: state == 'helped');
   bool _signedOut;
   Json? _kavita;
   late bool _administers = state == 'owner' || (music?.owner ?? false);
@@ -89,7 +91,8 @@ class StudioLibrary {
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   late final _places = <String, Json>{
-    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+    if (const {'edition', 'editionTwo', 'editionChapter'}.contains(state))
+      'test': {'href': 'b', 'offset': 0, 'revision': 1},
     'test': ?novel?.place,
   };
   late final _talk = SampleTalk(ownersVoice: antigravity);
@@ -188,6 +191,7 @@ class StudioLibrary {
     strict: false,
     intercept: handle,
     ask: state != 'restricted',
+    helped: true,
   );
 
   Future<http.Response?> handle(http.Request r) async {
@@ -421,6 +425,15 @@ class StudioLibrary {
           ),
         );
       }
+      if (path == 'admin/helpers') {
+        return jsonReply(
+          helpers.reply(
+            r.method,
+            path,
+            r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body) as Json,
+          )!,
+        );
+      }
       final result = _owner.reply(
         r.method,
         path,
@@ -446,6 +459,7 @@ class StudioLibrary {
     if (path == 'me/inbox' && !tv && !_signedOut && r.method == 'GET') {
       final items = [
         if (state == 'trustedPhone') SampleDevices.notice,
+        if (state == 'helped') helpers.message,
         if (books.isNotEmpty) ...[
           {
             'id': 'library',
@@ -614,6 +628,13 @@ class StudioLibrary {
         'createdAt': 1,
       });
     }
+    if (!_signedOut && path.startsWith('me/helpers')) {
+      return switch (helpers.reply(r.method, path, body)) {
+        null => http.Response('{"code":"helper_not_found"}', 404),
+        true => http.Response('', 204),
+        final data => jsonReply(data),
+      };
+    }
     if (path == 'highlights' && r.method == 'GET') {
       return jsonReply(notes.highlights(query, display: tv));
     }
@@ -716,6 +737,7 @@ class StudioLibrary {
         'reading': visible.where((b) => b['status'] == 'reading').toList(),
         if (visible.firstOrNull case final first?)
           'featured': {...first, 'returning': ?returns?.home},
+        if (books.isNotEmpty) 'helpers': tv ? helpers.tv() : helpers.home,
         if (visible.firstOrNull?['id'] == 'test')
           'passage': {'text': stoppedPassage, 'chapter': 1},
         if (state == 'offline') 'libraryOffline': true,
@@ -977,6 +999,13 @@ class StudioLibrary {
     return null;
   }
 
+  Json get _lastElsewhere => {
+    if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+    if (state == 'editionTwo') 'placeElsewhere': {'href': 'c', 'offset': 0},
+    if (state == 'editionChapter')
+      'placeElsewhere': {'href': 'b', 'offset': 60},
+  };
+
   http.Response? _edition(int i, String path, http.Request request) {
     final copy = {
       'title': books[i]['title'],
@@ -986,10 +1015,7 @@ class StudioLibrary {
       'textVersion': '1',
     };
     if (path.endsWith('/prepare')) {
-      return jsonReply({
-        ...copy,
-        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
-      });
+      return jsonReply({...copy, ..._lastElsewhere});
     }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
@@ -1063,8 +1089,7 @@ class StudioLibrary {
       final at = _refs.indexOf(href).clamp(0, titles.length - 1);
       return jsonReply({
         ...copy,
-        if (state.startsWith('edition') && path.endsWith('/open'))
-          'placeNotice': 'another_edition',
+        if (path.endsWith('/open')) ..._lastElsewhere,
         'href': _refs[at],
         'sections': [
           for (final (j, t) in texts.indexed)

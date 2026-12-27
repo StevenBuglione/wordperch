@@ -129,24 +129,32 @@ class _FindFieldState extends State<FindField> {
         Expanded(
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.4,
-            child: TextField(
-              controller: _field,
-              focusNode: _focus,
-              autocorrect: false,
-              textInputAction: TextInputAction.search,
-              inputFormatters: [LengthLimitingTextInputFormatter(100)],
-              style: type(PhoneText.body.size, color: ink, tracking: -.2),
-              onEditingComplete: _enter,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                filled: false,
-                border: InputBorder.none,
-                hintText: widget.label,
-                hintMaxLines: 1,
-                hintStyle: type(
-                  PhoneText.body.size,
-                  color: hintInk(context),
-                  tracking: -.2,
+            child: ListenableBuilder(
+              listenable: _field,
+              builder: (context, child) => Semantics(
+                container: true,
+                label: _field.text.isEmpty ? null : widget.label,
+                child: child,
+              ),
+              child: TextField(
+                controller: _field,
+                focusNode: _focus,
+                autocorrect: false,
+                textInputAction: TextInputAction.search,
+                inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                style: type(PhoneText.body.size, color: ink, tracking: -.2),
+                onEditingComplete: _enter,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  hintText: widget.label,
+                  hintMaxLines: 1,
+                  hintStyle: type(
+                    PhoneText.body.size,
+                    color: hintInk(context),
+                    tracking: -.2,
+                  ),
                 ),
               ),
             ),

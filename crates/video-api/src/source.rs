@@ -11,6 +11,7 @@ pub const LONGEST_ID: usize = 500;
 pub const LONGEST_TITLE: usize = 500;
 pub const LONGEST_SUMMARY: usize = 10_000;
 pub const MOST_GENRES: usize = 10;
+pub const MOST_BESIDE: usize = 40;
 pub const NAME: &str = "name";
 pub const IDENTIFIERS: [&str; 4] = ["imdb", "tmdb", "tvdb", "wikidata"];
 
@@ -188,6 +189,29 @@ pub struct Drawn {
     pub pictures: Vec<Picture>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subtitles {
+    pub version: String,
+    pub place: FilePlace,
+    pub language: Option<String>,
+    pub name: Option<String>,
+    pub forced: bool,
+    pub sounds: bool,
+}
+
+impl Subtitles {
+    pub fn readable(path: &str) -> bool {
+        let ending = path.rsplit_once('.').map(|(_, ending)| ending);
+        ending.is_some_and(|ending| ["srt", "vtt"].iter().any(|known| ending.eq_ignore_ascii_case(known)))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subtitled {
+    pub id: String,
+    pub files: Vec<Subtitles>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Mp4,
@@ -231,5 +255,6 @@ pub trait Source: Debug + Send + Sync {
     fn file<'a>(&'a self, item: &'a str, version: &'a str) -> Pending<'a, FilePlace>;
     fn details<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Description>>;
     fn artwork<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Drawn>>;
+    fn subtitles<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Subtitled>>;
     fn open(&self, place: &FilePlace) -> Result<Opened, Failure>;
 }

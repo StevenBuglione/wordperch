@@ -14,6 +14,8 @@ pub struct Item {
     pub unread: bool,
     pub waits_for: Option<i32>,
     pub device_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub helper_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

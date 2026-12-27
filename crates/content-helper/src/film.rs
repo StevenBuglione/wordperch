@@ -1,11 +1,13 @@
+mod beside;
 mod bytes;
+mod letters;
 mod matroska;
 mod mp4;
 
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 
-use wordperch_content::film::{Film, LONGEST_LINE, LONGEST_MARK, MOST_FILMS, MOST_MARKS, Mark, Subtitles};
+use wordperch_content::film::{Film, LONGEST_LINE, LONGEST_MARK, MOST_FILMS, MOST_MARKS, Mark, Subtitles, Words};
 use wordperch_content::helper::{JobResult, Reply};
 
 use bytes::Source;
@@ -14,6 +16,7 @@ const LONGEST_MS: u64 = 48 * 3_600 * 1_000;
 const LARGEST_SIDE: u32 = 16_384;
 const MOST_SOUNDS: usize = 32;
 const LONGEST_CODEC: usize = 40;
+const MOST_WORDS: usize = 6 << 20;
 
 fn title(text: &str) -> Option<String> {
     let clean = text
@@ -102,6 +105,28 @@ pub(crate) fn subtitles(path: &Path) -> Reply {
     Reply::Done {
         result: JobResult::FilmSubtitles {
             tracks: found.unwrap_or_default(),
+        },
+    }
+}
+
+pub(crate) fn words(files: &[Words]) -> Reply {
+    let one = |words: &Words| {
+        let read = || beside::lines(&mut Source::open(&words.file)?, words.language.as_deref());
+        std::panic::catch_unwind(AssertUnwindSafe(read))
+            .unwrap_or(None)
+            .unwrap_or_default()
+    };
+    let mut room = MOST_WORDS;
+    let mut fitting = |words: &Words| {
+        let lines = one(words);
+        let size: usize = lines.iter().map(|line| line.text.len()).sum();
+        let left = room.checked_sub(size);
+        room = left.unwrap_or(room);
+        left.map_or_else(Vec::new, |_| lines)
+    };
+    Reply::Done {
+        result: JobResult::FilmWords {
+            files: files.iter().map(&mut fitting).collect(),
         },
     }
 }

@@ -18,13 +18,14 @@ class ReaderIdentity {
       libraryAvailable = data['libraryAvailable'] != false,
       wordPerchAccount = data['wordPerchAccount'] == true,
       finishAccount = data['finishAccount'] == true,
+      helpers = data['helpers'] == true,
       username = data['username'] as String?,
       permissions = Map.unmodifiable(
         data['permissions'] as Json? ?? const <String, dynamic>{},
       );
   final String id, name, role;
   final String? username;
-  final bool libraryAvailable, wordPerchAccount, finishAccount;
+  final bool libraryAvailable, wordPerchAccount, finishAccount, helpers;
   final Json permissions;
   bool get canAsk => permissions['intelligence'] != false;
 }
@@ -127,6 +128,7 @@ class CatalogBook {
         _ => null,
       },
       estimate = book['estimate'] == true,
+      unavailable = book['unavailable'] == true,
       percent = book['progressPercent'] as int? ?? 0;
 
   CatalogBook.shelf(wire.ShelfBook book)
@@ -157,6 +159,7 @@ class CatalogBook {
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
+      unavailable = book.unavailable ?? false,
       percent = book.progressPercent ?? 0;
 
   CatalogBook.home(wire.HomeBook book)
@@ -191,6 +194,7 @@ class CatalogBook {
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
+      unavailable = false,
       percent = book.progressPercent;
   final BorrowedCopy? loan;
   final RecordedCopy? recording;
@@ -217,7 +221,7 @@ class CatalogBook {
   final int percent;
   final String? startedIn, chapterTitle;
   int? get chapterSaid => saidNumber(chapter, chapterTitle);
-  final bool estimate;
+  final bool estimate, unavailable;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }
 

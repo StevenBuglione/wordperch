@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/admin/server_home.dart';
+import 'package:wordperch_playground/reader/helpers/list_page.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
@@ -30,7 +31,10 @@ Future<void> _in(
   Future<void> Function(PhoneTour tour) body, {
   List<String> path = const ['settings'],
   double scale = 1,
-}) => PhoneTour.run(tester, screen: window, textScale: scale, (tour) async {
+  String state = 'owner',
+}) => PhoneTour.run(tester, screen: window, textScale: scale, state: state, (
+  tour,
+) async {
   await tour.visit(path);
   await tour.settle(20);
   await body(tour);
@@ -65,6 +69,16 @@ void main() {
         await tour.settle(20);
         expect(find.byType(PhoneNotificationsPage), findsOneWidget);
         expect(find.byType(PhoneThemePage), findsNothing);
+      });
+    });
+  }
+
+  for (final window in const [_up, _side, _web, _phone]) {
+    testWidgets('helpers open from the list at $window', (tester) async {
+      await _in(tester, window, state: 'helped', (tour) async {
+        await tester.tap(find.text('Helpers').first);
+        await tour.settle(20);
+        expect(find.byType(HelpersPage), findsOneWidget);
       });
     });
   }
@@ -283,6 +297,8 @@ void main() {
 
   testWidgets('the page stays when the window is turned', (tester) async {
     await _in(tester, _side, (tour) async {
+      await tester.ensureVisible(_row('Your server'));
+      await tour.settle();
       await tester.tap(_row('Your server'));
       await tour.settle(20);
       expect(find.byType(OwnerPage), findsOneWidget);

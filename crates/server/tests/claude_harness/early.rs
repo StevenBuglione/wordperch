@@ -88,15 +88,17 @@ async fn a_question_never_waits_for_a_look_that_is_still_running() {
 #[tokio::test]
 async fn a_look_whose_container_is_still_being_made_is_dropped_too() {
     let asking = opened().await;
-    asking.world.engine.slow_to_create(Duration::from_millis(100));
-    for _ in 0..2 {
-        asking.world.status(true, "claude.ai");
-    }
+    asking.world.engine.hold_next_container();
     asking.provider.stand_by("ann");
-    tokio::task::yield_now().await;
+    while !asking.world.engine.holding() {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    asking.world.status(true, "claude.ai");
     asking.answers();
     asking.provider.run(asked("ann")).await.unwrap();
-    assert_eq!(asking.starts().last().unwrap(), "--print");
+    assert_eq!(asking.starts(), ["auth", "auth", "--print"]);
+    asking.world.status(true, "claude.ai");
+    asking.world.engine.let_go();
     asking.looked(3).await;
 }
 

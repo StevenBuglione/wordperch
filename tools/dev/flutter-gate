@@ -18,13 +18,26 @@
 # server, compare and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
 # and android, which nobody waits for, leave the processors to them at first. They run even if the binaries fail.
 # flutter, ship, android and files also give way to the others whenever both want a processor.
+# --only LANE... runs those lanes alone, and first the ones that make what they need. tools/dev/main-gate --again uses it.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+lanes=(build lints rust ship flutter android reader server compare files perf)
 if (( $# )); then
-  echo "usage: tools/dev/flutter-gate" >&2
-  exit 2
+  only=" ${*:2} "
+  [[ $1 == --only && $# -gt 1 ]] || only=
+  for name in ${only:+"${@:2}"}; do
+    [[ " ${lanes[*]} " == *" $name "* ]] || only=
+  done
+  [[ -n $only ]] || { echo "usage: tools/dev/flutter-gate [--only LANE...], of ${lanes[*]}" >&2; exit 2; }
+  [[ $only != *" server "* && $only != *" compare "* && $only != *" perf "* ]] || only+="build reader "
+  [[ $only != *" rust "* ]] || only+="build "
+  for name in "${lanes[@]}"; do
+    [[ $only != *" $name "* ]] || picked+=("$name")
+  done
+  lanes=("${picked[@]}")
 fi
+runs() { [[ " ${lanes[*]} " == *" $1 "* ]]; }
 export CI=true FLUTTER_SUPPRESS_ANALYTICS=true
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -36,6 +49,7 @@ touch "$work/started"   # outputs must be newer than this (the folder itself cha
 # how long each command took and its result.
 lane() {
   local name=$1 way=() result=0; shift
+  runs "$name" || return 0
   [[ $name != @(flutter|ship|android|files) ]] || way=(nice -n 5)
   (
     set +e
@@ -56,7 +70,7 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(build lints rust ship flutter android reader server compare files perf)
+runs build || touch "$work/binaries.ready"   # nothing to wait for
 lane build "tools/dev/rust-gate conformance-build" "$(mark binaries)"
 lane lints "tools/dev/rust-gate check-lints"
 lane reader tools/dev/flutter-reader "$(mark reader)"
@@ -67,7 +81,7 @@ await() {
   local needed=$1 owner=$2
   until [[ -e $work/$needed.ready ]]; do
     [[ $(cat "$work/$owner.status" 2>/dev/null) =~ ^[1-9] ]] && { echo "await: lane $owner failed" >&2; return 1; }
-    sleep 2
+    sleep .5
   done
 }
 export work
@@ -87,15 +101,15 @@ for name in "${lanes[@]}"; do
   [[ $(cat "$work/$name.status" 2>/dev/null) == 0 ]] || failed+=("$name")
 done
 printf '== flutter-gate: parallel lanes took %ss\n' $((SECONDS - started))
+for made in reader:reader/main.dart.js android:native/android/reader.apk; do
+  name=${made%%:*} file=apps/flutter/build/${made#*:}
+  if runs "$name" && [[ ! -s $file || ! $file -nt $work/started ]]; then
+    echo "Missing or stale Flutter output: $file" >&2
+    [[ " ${failed[*]} " == *" $name "* ]] || failed+=("$name")
+  fi
+done
 if (( ${#failed[@]} )); then
   echo "flutter-gate: failed lanes: ${failed[*]}" >&2
   exit 1
 fi
-
-for file in apps/flutter/build/{reader/main.dart.js,native/android/reader.apk}; do
-  if [[ ! -s $file || ! $file -nt $work/started ]]; then
-    echo "Missing or stale Flutter output: $file" >&2
-    exit 1
-  fi
-done
-echo 'WordPerch Flutter checks passed'
+echo "WordPerch Flutter checks passed${picked:+: ${lanes[*]}}"

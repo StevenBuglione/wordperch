@@ -32,6 +32,9 @@ pub struct DisplayBookOpen {
         schema = r#"{"type": ["string", "null"], "enum": ["another_edition", null], "description": "As for ReadingCopy."}"#
     )]
     pub place_notice: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "As for ReadingCopy.")]
+    pub place_elsewhere: Option<super::PlaceElsewhere>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -289,4 +292,18 @@ pub struct DisplayWaiting {
         description = "Whether that includes what the reader pays for by use. While it is false, a model that costs them money answers 403 tv_ai_by_use_off."
     )]
     pub ai_by_use: Option<bool>,
+}
+
+pub(super) fn register(registry: &mut crate::wire::Registry) {
+    registry.include::<DisplayBookOpen>();
+    registry.include::<DisplayNowInput>();
+    registry.include::<DisplayNowReply>();
+    registry.include::<DisplayPhone>();
+    registry.include::<DisplayProgressSave>();
+    registry.include::<DisplayReading>();
+    registry.include::<DisplaySaveReply>();
+    registry.include::<DisplaySectionContent>();
+    registry.include::<DisplaySectionInfo>();
+    registry.include::<DisplayStateInput>();
+    registry.include::<DisplayWaiting>();
 }

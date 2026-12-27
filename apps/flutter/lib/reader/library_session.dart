@@ -21,6 +21,7 @@ import '../data/cover_line.dart';
 import '../data/cover_size.dart';
 import '../data/discovery.dart';
 import '../data/films.dart';
+import '../data/helpers.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
@@ -201,6 +202,7 @@ class LibrarySession extends ChangeNotifier {
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
+  late final helpers = HelperDesk(api, changed: () => unawaited(lookAgain()));
   late final notebook = Notebook(notes);
   PageDesk? _pageDesk;
   PageDesk get pages => _pageDesk ??= PageDesk(
@@ -233,10 +235,11 @@ class LibrarySession extends ChangeNotifier {
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
-  void Function(CatalogBook book)? readBook;
+  void Function(CatalogBook book)? readBook, showBook;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
@@ -270,8 +273,30 @@ class LibrarySession extends ChangeNotifier {
     if (_disposed) return;
     hasOpenedBook = true;
     readingSpot.value = spot;
-    if (spot != null) unawaited(_adding?.opened(spot.book.id));
+    if (spot == null) return;
+    _gone.remove(spot.book.id);
+    unawaited(_adding?.opened(spot.book.id));
   }
+
+  final _gone = <String>{};
+  void tellGone(String book, {required bool gone}) {
+    if (_disposed) return;
+    if (!gone) {
+      _gone.remove(book);
+      return;
+    }
+    _gone.add(book);
+    putDown?.call(book);
+    if (readingSpot.value?.book.id != book) return;
+    hasOpenedBook = false;
+    readingSpot.value = null;
+    if (_home case final home?) unawaited(_show(home));
+  }
+
+  CatalogBook? _next(Discovery home) => [
+    ?home.askBook,
+    ...home.reading,
+  ].where((book) => !_gone.contains(book.id)).firstOrNull;
 
   Future<void> _shelve(Discovery home) async {
     if (!SystemShelf.supported || api.isDisplay) return;
@@ -300,6 +325,7 @@ class LibrarySession extends ChangeNotifier {
   Discovery? _filled;
   Arrival? _arriving;
   Arrival? get arriving => _arriving;
+  String? _language;
   bool _asking = false;
   bool get asking => _asking;
 
@@ -307,11 +333,20 @@ class LibrarySession extends ChangeNotifier {
     if (_home case final existing?) return existing;
     _asking = true;
     return _show(
-      Discovery.load(api).onError<ApiFailure>((_, _) {
+      Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
         _arriving = Arrival.slow;
         return _filled!;
       }, test: (e) => e.unavailable && _filled != null),
     );
+  }
+
+  void speak(String language, int wpm) {
+    helpers.speak(language, wpm);
+    final before = _language;
+    _language = language;
+    if (before != null && before != language && _home != null) {
+      unawaited(lookAgain());
+    }
   }
 
   Future<bool> _unsent(ReadingSpot? spot) async {
@@ -355,7 +390,7 @@ class LibrarySession extends ChangeNotifier {
     final before = _home;
     final Discovery found;
     try {
-      found = await Discovery.load(api);
+      found = await Discovery.load(api, language: _language);
     } on Object catch (_) {
       return;
     }
@@ -387,6 +422,9 @@ class LibrarySession extends ChangeNotifier {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
+        if (result.helpers?.cards.isNotEmpty ?? false) {
+          unawaited(helpers.keepTime());
+        }
         _readingOrder = List.unmodifiable({
           ?result.featured?.id,
           for (final book in result.reading) book.id,
@@ -394,7 +432,7 @@ class LibrarySession extends ChangeNotifier {
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {
-          final book = result.askBook;
+          final book = _next(result);
           if (book != null && _holds(book)) return result;
           if (book != null && book.percent < 100) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);
@@ -532,6 +570,7 @@ class LibrarySession extends ChangeNotifier {
     _disposed = true;
     elsewhere.close();
     _adding?.dispose();
+    helpers.dispose();
     music.dispose();
     trailers.dispose();
     films.dispose();

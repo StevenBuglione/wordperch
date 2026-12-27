@@ -10,6 +10,7 @@ import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
+import '../../book_year.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -167,6 +168,7 @@ class _CouchBookState extends State<CouchBook> {
     final words = context.words;
     final shown = details?.book ?? book;
     final said = details?.about['summary'];
+    final gone = details?.unavailable ?? false;
     return CouchBand(
       child: CouchHeroPage(
         session,
@@ -175,6 +177,7 @@ class _CouchBookState extends State<CouchBook> {
         floor: 877,
         coverTop: 92,
         cover: 720,
+        opened: true,
         most: 5,
         tale: details == null ? null : BookTale.whole(shown, details),
         badge: (context, tale) => [?tale.place(words)],
@@ -183,7 +186,7 @@ class _CouchBookState extends State<CouchBook> {
           ...tale.genres,
         ],
         second: (context, tale) => [
-          if (tale.year case final year?) '$year',
+          if (tale.year case final year?) yearName(context, year),
           if (tale.words case final count?)
             words.composerPastedWords(grouped(context, count)),
           if (shown.recording case final copy?)
@@ -191,22 +194,37 @@ class _CouchBookState extends State<CouchBook> {
           else
             ?tale.length(context),
         ],
-        ways: CouchWays(
-          session,
-          shown,
-          read: details != null && !details.canRead ? null : widget.read,
-          listen: widget.listen,
-          more: (button) => widget.more(button, _doors(words, details)),
-          here: HereTime.listening(context, shown, percent: saved?.percent),
-          about: details != null && said is String && said.trim().isNotEmpty
-              ? () => unawaited(
-                  showCouchPanel<void>(
-                    context,
-                    dismiss: words.commonClose,
-                    builder: (_) => _About(said.trim(), details),
-                  ),
-                )
-              : null,
+        ways: Row(
+          spacing: 28,
+          children: [
+            CouchWays(
+              session,
+              shown,
+              read: details != null && !details.canRead ? null : widget.read,
+              listen: gone ? null : widget.listen,
+              more: (button) => widget.more(button, _doors(words, details)),
+              here: HereTime.listening(context, shown, percent: saved?.percent),
+              about: details != null && said is String && said.trim().isNotEmpty
+                  ? () => unawaited(
+                      showCouchPanel<void>(
+                        context,
+                        dismiss: words.commonClose,
+                        builder: (_) => _About(said.trim(), details),
+                      ),
+                    )
+                  : null,
+            ),
+            if (gone)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: text(
+                  words.libraryBookUnavailableWhy,
+                  26,
+                  height: 1.3,
+                  lines: 2,
+                ),
+              ),
+          ],
         ),
       ),
     );

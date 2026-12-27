@@ -12,14 +12,20 @@ import '../artwork.dart';
 import '../book_material.dart';
 import '../book_overview.dart';
 import '../components.dart';
+import '../front/fact_strip.dart';
 import '../front/home_opening.dart';
 import '../front/parts.dart';
+import '../front/reading_length.dart';
+import '../gone_book.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening/recorded_line.dart';
 import '../loan_actions.dart';
 import '../phone_book_actions.dart';
 import '../shelves.dart' show BookShelf;
+import 'arrows.dart';
+import 'book_facts.dart';
+import 'book_series.dart';
 import 'opening.dart';
 import 'parts.dart';
 import 'room.dart';
@@ -35,6 +41,7 @@ class WideBookPage extends StatelessWidget {
     required this.beside,
     required this.read,
     required this.listen,
+    required this.notes,
     required this.whole,
     required this.showWhole,
     this.status = 0,
@@ -50,9 +57,15 @@ class WideBookPage extends StatelessWidget {
   final List<Widget> Function(Details detail) beside;
   final ValueChanged<CatalogBook> read, listen;
   final ValueChanged<String>? writer;
-  final VoidCallback showWhole;
+  final VoidCallback showWhole, notes;
   final bool whole;
   final Key? jacketKey;
+
+  static const _columns = 760.0, _factsFrom = 1080.0;
+
+  static bool _told(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= _factsFrom &&
+      !displayOf(context).short;
 
   @override
   Widget build(BuildContext context) {
@@ -67,66 +80,84 @@ class WideBookPage extends StatelessWidget {
         maxHeight: box.maxHeight + status,
         child: ClearTop(
           clock: status,
-          child: CustomScrollView(
-            controller: scroll,
-            slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: status + above)),
-              SliverToBoxAdapter(child: _opening(context)),
-              SliverToBoxAdapter(child: SizedBox(height: short ? 22 : 40)),
-              if (short) ...[
-                SliverToBoxAdapter(child: _synopsis()),
-                const SliverToBoxAdapter(child: SizedBox(height: 22)),
-              ],
-              if (short || width < WideRoom.columns) ...[
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
-                  sliver: chapters(detail),
-                ),
-                for (final part in more)
+          child: ArrowReach(
+            CustomScrollView(
+              controller: scroll,
+              slivers: [
+                SliverToBoxAdapter(child: SizedBox(height: status + above)),
+                SliverToBoxAdapter(child: _opening(context)),
+                SliverToBoxAdapter(child: SizedBox(height: short ? 22 : 40)),
+                if (short) ...[
+                  SliverToBoxAdapter(child: _synopsis()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 22)),
+                ],
+                if (short || width < _columns) ...[
                   SliverPadding(
-                    padding: const EdgeInsets.only(top: 36),
-                    sliver: SliverToBoxAdapter(
-                      child: WideRow(part, bleeds: part is BookShelf),
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    sliver: chapters(detail),
                   ),
-              ] else
-                SliverPadding(
-                  padding: EdgeInsetsDirectional.only(start: side),
-                  sliver: SliverCrossAxisGroup(
-                    slivers: [
-                      SliverCrossAxisExpanded(
-                        flex: 11,
-                        sliver: FocusTraversalGroup(child: chapters(detail)),
+                  for (final part in more)
+                    SliverPadding(
+                      padding: const EdgeInsets.only(top: 36),
+                      sliver: SliverToBoxAdapter(
+                        child: WideRow(part, bleeds: part is BookShelf),
                       ),
-                      const SliverConstrainedCrossAxis(
-                        maxExtent: 28,
-                        sliver: SliverToBoxAdapter(child: SizedBox.shrink()),
-                      ),
-                      SliverCrossAxisExpanded(
-                        flex: 8,
-                        sliver: SliverToBoxAdapter(
-                          child: FocusTraversalGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 34,
-                              children: [
-                                for (final part in more)
-                                  Padding(
-                                    padding: EdgeInsetsDirectional.only(
-                                      end: part is BookShelf ? 0 : side,
-                                    ),
-                                    child: Measured(part),
+                    ),
+                ] else
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.only(start: side),
+                    sliver: SliverCrossAxisGroup(
+                      slivers: [
+                        SliverCrossAxisExpanded(
+                          flex: 11,
+                          sliver: FocusTraversalGroup(child: chapters(detail)),
+                        ),
+                        SliverConstrainedCrossAxis(
+                          maxExtent: width < WideRoom.columns ? 8 : 28,
+                          sliver: const SliverToBoxAdapter(
+                            child: SizedBox.shrink(),
+                          ),
+                        ),
+                        SliverCrossAxisExpanded(
+                          flex: 8,
+                          sliver: SliverToBoxAdapter(
+                            child: FactsAbove(
+                              shown: _told(context),
+                              child: FocusTraversalGroup(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 9),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: 34,
+                                    children: [
+                                      for (final part in more)
+                                        Padding(
+                                          padding: EdgeInsetsDirectional.only(
+                                            end: side,
+                                          ),
+                                          child: Measured(
+                                            part is BookShelf
+                                                ? BookSeries.of(
+                                                    part,
+                                                    detail.book,
+                                                  )
+                                                : part,
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                              ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              SliverToBoxAdapter(child: SizedBox(height: below)),
-            ],
+                SliverToBoxAdapter(child: SizedBox(height: below)),
+              ],
+            ),
           ),
         ),
       ),
@@ -145,13 +176,20 @@ class WideBookPage extends StatelessWidget {
     final author = known.author ?? detail.writers.firstOrNull;
     final saved = session.readingSpot.value;
     final heard = known.recording;
+    final told = _told(context);
+    final length = readingLength(context, known);
     final said = known.recorded && known.percent <= 0
         ? ''
         : HomeOpening.standing(
-            context,
-            known,
-            saved?.book.id == known.id ? saved : null,
-          ).where((part) => part != author).join('  ·  ');
+                context,
+                known,
+                saved?.book.id == known.id ? saved : null,
+              )
+              .where((part) => part != author && !(told && part == length))
+              .join('  ·  ');
+    final facts = _told(context)
+        ? bookFacts(context, detail)
+        : const <FactCell>[];
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: side),
       child: Row(
@@ -219,7 +257,9 @@ class WideBookPage extends StatelessWidget {
                         ),
                       ],
                       gap(16),
-                      if (detail.opens)
+                      if (detail.unavailable)
+                        GoneBook(detail, notes, centred: false)
+                      else if (detail.opens)
                         PhoneBookActions(
                           session,
                           known,
@@ -232,6 +272,7 @@ class WideBookPage extends StatelessWidget {
               ),
             ),
           ),
+          if (facts.isNotEmpty) SizedBox(width: 214, child: FactColumn(facts)),
         ],
       ),
     );

@@ -13,6 +13,7 @@ mod display;
 mod editions;
 mod folders;
 mod genres;
+mod helpers;
 mod highlights;
 mod home;
 mod loans;
@@ -96,14 +97,14 @@ pub use authors::{
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
-    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookCopy, BookDetail, BookEnrichment, BookFoundCover,
     BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
     CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
     ChapterPeople, ChapterPeopleState, ChapterPerson, ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack,
     ChapterQuestionShown, ChapterQuestions, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
-    LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    PrintedStart, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes,
-    ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
+    LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PlaceElsewhere,
+    PreparedStudy, PrintedStart, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput,
+    ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
     ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest,
     StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TestChapter,
     TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan, TrialChoice,
@@ -141,6 +142,12 @@ pub use folders::{
     FolderSource, FolderUpload,
 };
 pub use genres::{Genre, Genres};
+pub use helpers::{
+    AdminHelpers, AdminHelpersChange, AdminHelpersReader, Helper, HelperBook, HelperCard, HelperChange, HelperClock,
+    HelperEdit, HelperExample, HelperHistory, HelperKeep, HelperOption, HelperPress, HelperPressed, HelperPreview,
+    HelperQuote, HelperRow, HelperRun, HelperRunEnded, HelperRunUndo, HelperSentence, HelperState, HelperTry,
+    HelperTurn, HelperTurnKind, HelperVersion, HelperWord, Helpers, HomeHelper, HomeHelpers,
+};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,
@@ -202,8 +209,8 @@ pub use note_pages::{
     NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin,
     NotePageChanged, NotePageConflict, NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink,
     NotePageTouched, NotePageUndone, NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap,
-    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook,
-    NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
+    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NoteUnnumbered,
+    NotebookBook, NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
@@ -243,8 +250,8 @@ pub use tidy::{
 pub use video::{
     AdminVideo, AdminVideoSection, AdminVideoSource, VideoBook, VideoCard, VideoCards, VideoFile, VideoHistory,
     VideoKind, VideoLine, VideoMark, VideoOffTvChange, VideoPart, VideoPicture, VideoPictureKind, VideoPlace,
-    VideoPlay, VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoSubtitleTrack,
-    VideoSubtitles, VideoWatched, VideoWatchedChange, VideoWithin, VideoWork,
+    VideoPlay, VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoSubtitleFile,
+    VideoSubtitleTrack, VideoSubtitles, VideoWatched, VideoWatchedChange, VideoWithin, VideoWork,
 };
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
@@ -268,7 +275,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_se_to_sp(registry);
     books::register_questions_and_words(registry);
     editions::register(registry);
+    display::register(registry);
     folders::register(registry);
+    helpers::register(registry);
     home::register(registry);
     highlights::register(registry);
     metadata::register(registry);
@@ -332,6 +341,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AutomationTestResult>();
     registry.include::<BookAbout>();
     registry.include::<BookAuthor>();
+    registry.include::<BookCopy>();
     registry.include::<BookDetail>();
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
@@ -364,21 +374,10 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
 
 fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
-    registry.include::<DisplayBookOpen>();
     pairings::register(registry);
     registry.include::<DisplayDevices>();
     registry.include::<DisplayExchange>();
-    registry.include::<DisplayNowInput>();
-    registry.include::<DisplayNowReply>();
-    registry.include::<DisplayProgressSave>();
-    registry.include::<DisplayReading>();
     registry.include::<DisplayRequest>();
-    registry.include::<DisplaySaveReply>();
-    registry.include::<DisplaySectionContent>();
-    registry.include::<DisplaySectionInfo>();
-    registry.include::<DisplayStateInput>();
-    registry.include::<DisplayPhone>();
-    registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
     registry.include::<Error>();
@@ -528,6 +527,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
     registry.include::<ContentsEntry>();
+    registry.include::<PlaceElsewhere>();
     registry.include::<PrintedStart>();
     registry.include::<SeriesDetail>();
     registry.include::<SeriesGroup>();

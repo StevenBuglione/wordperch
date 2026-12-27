@@ -7,6 +7,7 @@ use wasmtime::component::Instance;
 use wordperch_plugins_api::host::PluginVideo;
 use wordperch_video_api::{
     Description, Drawn, Failure, FilePlace, Item, Listing, MOST_ITEMS, MOST_LISTED, Opened, Pending, Section, Source,
+    Subtitled,
 };
 
 use super::{Running, arm, classify, describe};
@@ -15,13 +16,14 @@ use crate::bindings::video::wordperch::draft::video_types::VideoFailure;
 use crate::bindings::video_artwork::VideoArtworkHost;
 use crate::bindings::video_details::VideoDetailsHost;
 use crate::bindings::video_file::VideoFileHost;
+use crate::bindings::video_subtitles::VideoSubtitlesHost;
 use crate::folders::{directory, files};
 use crate::imports::{Caller, State};
 use crate::manifest::VideoPart;
 
 mod convert;
 
-use convert::{description, drawn, item, listing, place, sections, short, told, valid};
+use convert::{description, drawn, item, listing, place, sections, short, subtitled, told, valid};
 
 const ANSWER: Duration = Duration::from_secs(30);
 
@@ -178,6 +180,24 @@ impl Source for PluginFilms {
             );
             let wanted = found.into_iter().filter(|one| asked.contains(&one.id));
             Ok(wanted.take(MOST_ITEMS).map(drawn).collect())
+        })
+    }
+
+    fn subtitles<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Subtitled>> {
+        Box::pin(async move {
+            let asked = self.asked(VideoPart::Subtitles, ids);
+            if asked.is_empty() {
+                return Ok(Vec::new());
+            }
+            let found = ask!(
+                self,
+                VideoSubtitlesHost,
+                wordperch_draft_video_subtitles,
+                call_subtitles,
+                asked
+            );
+            let wanted = found.into_iter().filter(|one| asked.contains(&one.id));
+            Ok(wanted.take(MOST_ITEMS).map(subtitled).collect())
         })
     }
 

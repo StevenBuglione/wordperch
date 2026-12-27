@@ -12,6 +12,7 @@ import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'front/parts.dart' show readingGold;
 import 'i18n/language.dart';
 
 class BookTabs extends StatelessWidget {
@@ -612,7 +613,7 @@ class _Chapter extends StatelessWidget {
                 LinearProgressIndicator(
                   value: fraction,
                   minHeight: 2,
-                  color: tint,
+                  color: tv ? tint : readingGold(context),
                   backgroundColor: glass,
                 ),
               ],

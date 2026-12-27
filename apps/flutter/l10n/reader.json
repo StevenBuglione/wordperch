@@ -7723,6 +7723,22 @@
     "en": "Another device is at “%1$s”. Here you are at “%2$s”.",
     "es": "Otro dispositivo está en «%1$s». Aquí estás en «%2$s»."
   },
+  "placeOtherCopy": {
+    "en": "In another copy of this book you got to “%1$s”. Here you are at “%2$s”.",
+    "es": "En otra copia de este libro llegaste a «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeOtherCopyFurther": {
+    "en": "In another copy of this book you got further in this chapter. Its words are different, so that place is only approximate.",
+    "es": "En otra copia de este libro llegaste más adelante en este capítulo. Su texto es distinto, así que ese lugar es solo aproximado."
+  },
+  "placeOtherCopyEarlier": {
+    "en": "In another copy of this book you are earlier in this chapter. Its words are different, so that place is only approximate.",
+    "es": "En otra copia de este libro estás antes en este capítulo. Su texto es distinto, así que ese lugar es solo aproximado."
+  },
+  "placeGoThere": {
+    "en": "Go there",
+    "es": "Ir allí"
+  },
   "placeUnsentBody": {
     "en": "This device has a place at “%1$s” that was never sent to your server. Your own is at “%2$s”.",
     "es": "Este dispositivo tiene un lugar en «%1$s» que nunca se envió a tu servidor. El tuyo está en «%2$s»."
@@ -9091,6 +9107,33 @@
     "en": "Track %1$d",
     "es": "Pista %1$d"
   },
+  "watchLanguageAr": {"en": "Arabic", "es": "Árabe"},
+  "watchLanguageBg": {"en": "Bulgarian", "es": "Búlgaro"},
+  "watchLanguageCa": {"en": "Catalan", "es": "Catalán"},
+  "watchLanguageCs": {"en": "Czech", "es": "Checo"},
+  "watchLanguageDa": {"en": "Danish", "es": "Danés"},
+  "watchLanguageFa": {"en": "Persian", "es": "Persa"},
+  "watchLanguageFi": {"en": "Finnish", "es": "Finés"},
+  "watchLanguageHe": {"en": "Hebrew", "es": "Hebreo"},
+  "watchLanguageHi": {"en": "Hindi", "es": "Hindi"},
+  "watchLanguageHr": {"en": "Croatian", "es": "Croata"},
+  "watchLanguageHu": {"en": "Hungarian", "es": "Húngaro"},
+  "watchLanguageId": {"en": "Indonesian", "es": "Indonesio"},
+  "watchLanguageKo": {"en": "Korean", "es": "Coreano"},
+  "watchLanguageNo": {"en": "Norwegian", "es": "Noruego"},
+  "watchLanguageRo": {"en": "Romanian", "es": "Rumano"},
+  "watchLanguageSk": {"en": "Slovak", "es": "Eslovaco"},
+  "watchLanguageSl": {"en": "Slovenian", "es": "Esloveno"},
+  "watchLanguageSr": {"en": "Serbian", "es": "Serbio"},
+  "watchLanguageTh": {"en": "Thai", "es": "Tailandés"},
+  "watchLanguageTr": {"en": "Turkish", "es": "Turco"},
+  "watchLanguageUk": {"en": "Ukrainian", "es": "Ucraniano"},
+  "watchLanguageVi": {"en": "Vietnamese", "es": "Vietnamita"},
+  "watchLanguagePtBr": {"en": "Portuguese (Brazil)", "es": "Portugués (Brasil)"},
+  "watchLanguageZhHant": {"en": "Chinese (Traditional)", "es": "Chino (tradicional)"},
+  "watchLanguageZhHans": {"en": "Chinese (Simplified)", "es": "Chino (simplificado)"},
+  "watchForced": {"en": "Only other languages", "es": "Solo otros idiomas"},
+  "watchWithSounds": {"en": "With sounds", "es": "Con sonidos"},
   "quietAbout": {
     "en": "About Chapter %1$d",
     "es": "Sobre el capítulo %1$d"
@@ -9423,6 +9466,10 @@
     "en": "alerts, reminder, new books, sounds, quiet, push",
     "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
   },
+  "wideFindHelpers": {
+    "en": "Sunday pick, suggestions, automatic, regular, assistant",
+    "es": "sugerencias, automático, cada semana, asistente"
+  },
   "wideFindLibrary": {
     "en": "books, offline, saved, storage, Kavita, OPDS, Kindle, KOReader, plugins",
     "es": "libros, sin conexión, guardados, espacio, Kavita, OPDS, Kindle, KOReader, complementos"
@@ -9538,6 +9585,18 @@
   "findTheseCollections": {
     "en": "Search these collections",
     "es": "Busca en estas colecciones"
+  },
+  "findNothingIn": {
+    "en": "Nothing in %1$s for “%2$s”.",
+    "es": "Nada en %1$s para “%2$s”."
+  },
+  "findNothingHere": {
+    "en": "Nothing here for “%1$s”.",
+    "es": "Nada aquí para “%1$s”."
+  },
+  "findInWholeLibrary": {
+    "en": "%1$d in your whole library",
+    "es": "%1$d en toda tu biblioteca"
   },
   "findEverywhere": {
     "en": "Look for “%1$s” in books, notes and chats",
