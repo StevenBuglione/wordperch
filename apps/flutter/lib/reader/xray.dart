@@ -6,6 +6,7 @@ import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
 import '../ui/expand_mark.dart';
+import '../ui/sheet_pull.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
 import 'chapter_name.dart';
@@ -236,7 +237,8 @@ class _GuideState extends State<_Guide> {
       return PopScope<XrayTarget>(
         canPop: name == null,
         onPopInvokedWithResult: (popped, _) {
-          if (!popped) select(null);
+          if (popped) return;
+          SheetPull.away(context) ? Navigator.pop(context) : select(null);
         },
         child: PhoneXrayPanel(
           title: widget.book.title,
