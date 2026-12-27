@@ -88,6 +88,14 @@ Safari hands over the right frame. In the iOS 27.2 simulator 28 of 28 menus had 
 
 `tests/integration/browser.py` therefore starts WebKit with a kept drawing buffer, which cures the delay: 60 of 60 menus had their words. Start every WebKit through it, in a lab too. If a picture from Linux WebKit still looks wrong, compare it with Safari in a simulator before looking for the cause in the reader.
 
+### No check makes a sound
+
+Checks run at any hour on computers people use. Playwright starts Chromium with `--mute-audio`, but WebKit and Firefox have no such switch: a film check once played a clip in WebKit through the speakers at 5 a.m.
+
+[`tools/dev/silent.py`](../../tools/dev/silent.py) gives everything a check starts sound addresses that lead nowhere, for PulseAudio, PipeWire, ALSA, SDL and GStreamer. Clips still play and keep time. `tests/integration/browser.py` applies it to every browser, whatever a check asks for, and the emulator starters, `tools/dev/look` and every sealed Python test import it. A new script that starts a browser or an emulator itself must import it too, and an emulator also needs `-no-audio`: `python3 -I tools/dev/test_silent.py` fails without them.
+
+`python3 tests/integration/browser_silence.py webkit chromium firefox` tries it for real, without using the computer's sound. It plays a clip in each browser with a stand-in for the sound server that must hear from none of them, then starts WebKit without the silence to show that the stand-in would notice.
+
 ### WebKit on Linux without a graphics card
 
 With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.

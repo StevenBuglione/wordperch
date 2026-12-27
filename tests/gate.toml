@@ -120,6 +120,7 @@ files = [
 [[by_hand]]
 why = "drives a real browser, which the builders don't have"
 files = [
+  "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
   "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
