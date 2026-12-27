@@ -474,8 +474,9 @@ class StudioLibrary {
             'id': 'reply',
             'kind': 'reply',
             'at': 2,
-            'title': 'Your reply',
-            'body': 'A future spoiler',
+            'title': 'A reply waits for Chapter 3',
+            'body':
+                'It talks about this book up to Chapter 3, so it opens when you get there.',
             'waitsFor': 3,
             'unread': !_inboxRead,
           },
@@ -680,7 +681,7 @@ class StudioLibrary {
         'settings': _preferences,
         'revision': _revision,
         'models': <Json>[
-          if (state == 'owner')
+          if (state == 'owner' || (returns?.writes ?? false))
             for (final name in ['Claude Opus', 'Claude Haiku'])
               {
                 'id': 'account:sample-${name.split(' ').last.toLowerCase()}',
@@ -811,6 +812,9 @@ class StudioLibrary {
       final i = index(parts[1]);
       if (i < 0 || i >= books.length) return http.Response('', 404);
       final book = books[i], b = sampleBooks[i];
+      if (path == 'books/test/chapter-people' && returns != null) {
+        return jsonReply(returns!.people);
+      }
       if (path == 'books/test/catch-up' && returns != null) {
         return returns!.reply(r.method, body);
       }

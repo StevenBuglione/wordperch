@@ -45,6 +45,11 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - An automation that was paused, deleted or pointed elsewhere since comes back paused, and one that sends less today sends no more afterwards. A plugin a reader turned off stays off.
 - A helper that was paused or deleted since comes back paused, one taken off the TV stays off it, and one that may send fewer messages today sends no more afterwards. Helpers an admin turned off, for one reader or for everybody, stay off.
 - A link between two books that a reader removed from their Notebook stays removed, and WordPerch doesn't make it again. If it was made after the backup, that is still remembered as long as both pages are in the backup.
+- A book that was given back or recalled isn't lent again, and a loan ends on the earlier of the two days.
+- What an admin closed for others since stays closed: covers on the sign-in page, lending, readers' own AI accounts, the account that runs ChatGPT for the server, trying plugins that nobody has reviewed, an outside source and a library that is turned off.
+- Single sign-on that was removed stays removed. If it uses another provider today, today's stays. With the same provider, only groups that both sides let in may sign in. Where they have none in common, today's readers' groups count and nobody becomes an admin through a group. An outside account that was unlinked from a reader stays unlinked, and so does an email that was taken away.
+
+Every other setting of the server follows the backup, such as its name and how much space books kept offline may use. The plugins return as the backup had them, also one that was turned off since.
 
 A book, unlike a collection, that was deleted since comes back the way it was shared in the backup.
 

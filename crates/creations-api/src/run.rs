@@ -147,6 +147,7 @@ pub enum Around<'a> {
     Waits(&'a Creation),
     Found,
     Stopped,
+    Unread,
     Dated(i64),
     Added { helper: &'a str, book: &'a str },
     PageGone,

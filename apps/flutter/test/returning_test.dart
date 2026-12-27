@@ -16,6 +16,22 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
   final leaf = find.byType(CatchUpLeaf), mark = find.byType(StopMark);
 
+  const people = {
+    'books/test/chapter-people': {
+      'state': 'known',
+      'people': [
+        {
+          'name': 'Jory',
+          'quote': 'Jory was already gone.',
+          'href': 'f',
+          'start': 0,
+          'end': 22,
+          'here': false,
+        },
+      ],
+    },
+  };
+
   Future<void> hold(WidgetTester tester, PhoneTour tour) async {
     await tester.longPress(find.byType(PlacePill));
     await tour.settle(20);
@@ -61,23 +77,90 @@ void main() {
     });
   });
 
-  testWidgets('after weeks the plain page is there at once and the written one '
-      'takes its place', (tester) async {
+  testWidgets('after weeks what WordPerch knows is there at once, and nothing '
+      'is asked until Catch me up', (tester) async {
     final returns = SampleReturns(away: const Duration(days: 43))
       ..writing = Completer();
-    await returning(tester, returns, (tour, r) async {
+    await returning(tester, returns, replies: people, (tour, r) async {
       expect(leaf, findsOneWidget);
       expect(find.text('Chapter 8 · Six weeks ago'), findsOneWidget);
       expect(find.text('The last lines you read'), findsOneWidget);
+      expect(find.text('People so far'), findsOneWidget);
+      expect(find.text('Jory'), findsOneWidget);
+      expect(find.text('Jory was already gone.'), findsOneWidget);
+      expect(find.textContaining('Nobody spoke'), findsOneWidget);
+      expect(find.text('The two maps did not match.'), findsOneWidget);
+      await tour.settle(600);
+      expect(returns.asked, isEmpty);
+      final page = tester.getRect(leaf);
+      final talk = tester.getRect(find.text('Talk me back in'));
+      await tour.tap('Catch me up');
+      await tour.settle(20);
+      expect(returns.asked, hasLength(1));
+      expect(find.text('Catching you up…'), findsOneWidget);
+      expect(find.text('The last lines you read'), findsOneWidget);
+      expect(tester.getRect(leaf), page);
+      await tester.tap(find.text('Catching you up…'));
+      await tour.settle(5);
+      expect(returns.asked, hasLength(1));
       returns.writing.complete();
-      await tour.settle(40);
-      expect(find.text('The last lines you read'), findsNothing);
+      for (var frame = 0; frame < 40; frame++) {
+        await tour.settle(1);
+        expect(tester.getRect(leaf).height, moreOrLessEquals(page.height));
+        expect(
+          tester.getRect(find.text('Talk me back in')).top,
+          moreOrLessEquals(talk.top),
+        );
+      }
       expect(find.text('Still open'), findsOneWidget);
+      expect(find.text('Catching you up…'), findsNothing);
+      expect(find.text('Catch me up'), findsNothing);
       await tour.tap('Read on');
       await tour.settle(60);
       expect(leaf, findsNothing);
       expect(mark, findsOneWidget);
       expect(r.stopped.lookingBack, isTrue);
+    });
+  });
+
+  testWidgets('a kept page that still fits is there at once, without asking', (
+    tester,
+  ) async {
+    final returns = SampleReturns(
+      away: const Duration(days: 43),
+      answer: CatchUpAnswer.ready,
+    );
+    await returning(tester, returns, (tour, r) async {
+      expect(find.text('Still open'), findsOneWidget);
+      expect(find.text('Catch me up'), findsNothing);
+      expect(find.text('The last lines you read'), findsNothing);
+      expect(returns.asked, isEmpty);
+    });
+  });
+
+  testWidgets('without an account there is no Catch me up and no talk', (
+    tester,
+  ) async {
+    final returns = SampleReturns(away: const Duration(days: 43));
+    const none = {
+      'me/intelligence': {
+        'settings': {'default': 'auto'},
+        'revision': 1,
+        'models': <Object>[],
+      },
+    };
+    const silent = {
+      'me/voice': {'account': '', 'available': false},
+    };
+    await returning(tester, returns, replies: {...people, ...none, ...silent}, (
+      tour,
+      r,
+    ) async {
+      expect(find.text('People so far'), findsOneWidget);
+      expect(find.text('Catch me up'), findsNothing);
+      expect(find.text('Talk me back in'), findsNothing);
+      expect(find.text('Read on'), findsOneWidget);
+      expect(returns.asked, isEmpty);
     });
   });
 
@@ -103,9 +186,13 @@ void main() {
     final returns = SampleReturns(away: const Duration(days: 43));
     await returning(tester, returns, (tour, r) async {
       final kept = r.stopped.place;
+      await tour.tap('Catch me up');
+      await tour.settle(40);
       await tester.tap(find.text('Who took the first map?'));
       await tour.settle(20);
-      await tester.tap(find.textContaining('Nobody spoke on the way back.'));
+      await tester.tap(
+        find.textContaining('Nobody spoke on the way back.').first,
+      );
       await tour.settle(60);
       expect(leaf, findsNothing);
       expect(r.href, 'g');
@@ -127,6 +214,7 @@ void main() {
       await tour.settle(90);
       expect(find.byType(LiveStage), findsOneWidget);
       expect(leaf, findsNothing);
+      expect(returns.asked, isEmpty);
     });
   });
 
@@ -145,15 +233,23 @@ void main() {
     });
   });
 
-  testWidgets('a failed answer leaves the plain page', (tester) async {
+  testWidgets('a failed answer says so and can be asked for again', (
+    tester,
+  ) async {
     final returns = SampleReturns(
       away: const Duration(days: 43),
       ends: CatchUpAnswer.failed,
     );
     await returning(tester, returns, (tour, r) async {
       expect(leaf, findsOneWidget);
+      await tour.tap('Catch me up');
+      await tour.settle(40);
       expect(find.text('The last lines you read'), findsOneWidget);
+      expect(find.text('Couldn’t catch you up this time.'), findsOneWidget);
       expect(find.text('Read on'), findsOneWidget);
+      await tour.tap('Catch me up');
+      await tour.settle(40);
+      expect(returns.asked, hasLength(2));
     });
   });
 
@@ -164,6 +260,7 @@ void main() {
     );
     await returning(tester, returns, (tour, r) async {
       expect(leaf, findsOneWidget);
+      expect(find.text('Catch me up'), findsNothing);
       expect(returns.asked, isEmpty);
     });
   });

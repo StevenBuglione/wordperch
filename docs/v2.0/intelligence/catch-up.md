@@ -23,7 +23,15 @@ This is the server part. No answer from a real model has been read yet.
 
 Home's featured book has `returning`: the same facts, the place, and the short sentence if one is kept for that place. Home never asks an AI either.
 
-The app decides when to ask. The server never does it by itself, on a timer or in a job.
+## Nothing is asked before a tap
+
+The server never asks by itself, on a timer or in a job, and neither does the app, on any display. A page that lies there by itself only reads the first request. The second one follows when the reader taps **Catch me up**, or holds the chapter pill open, which opens the short card.
+
+On phones, tablets and the web the loose page comes by itself after three weeks, at most 560 wide. It is whole without AI: the last lines read, up to four people met so far with a sentence of the book each, the reader's highlights and notes, and the chapters read. The people come from the book too, without asking an AI (`GET /api/v2/books/{id}/chapter-people`). The page waits at most 0.6 seconds for them, so that they don't push in later. A kept page that still fits takes its place at once. A highlight of the last lines is shown on them, and not a second time.
+
+**Catch me up** is there only when the account chosen for Recap can answer. **Talk me back in** is there only when a voice can speak. While it works, the button says so and the page can still be read. The answer then takes the place of the people and chapters. The reader's last lines, highlights and notes stay below it, and neither the page's height nor the buttons under it move. If nothing usable comes back, the page says so and the button can be tapped again.
+
+The TV has no loose page. Its Home says where the reader stopped from the first request alone, and its recap asks after **Catch me up**.
 
 ## How far it looks
 

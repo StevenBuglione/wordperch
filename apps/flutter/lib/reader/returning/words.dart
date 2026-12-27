@@ -31,6 +31,14 @@ class ReturnWords implements CatchUpWords {
   String get test => words.testMe;
   @override
   String get leaf => words.catchUpLeaf;
+  @override
+  String get people => words.remotePeopleSoFar;
+  @override
+  String get ask => words.catchUpAsk;
+  @override
+  String get asking => words.catchUpAsking;
+  @override
+  String get failed => words.catchUpFailed;
 
   String ago(Duration away) {
     final (:unit, :count) = awayFor(away);

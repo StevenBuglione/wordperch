@@ -6,12 +6,13 @@ use std::path::Path;
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _, ToSql};
 use serde_json::Value as Json;
 
+use super::aside::ASIDE;
 use super::back::defaults;
 use super::export::add_parts;
 use super::kinds::{self, Kind, PART, Part};
-use super::query::{columns_of, rows};
+use super::query::{columns_of, rows, schema_of};
 use super::replay::{self, Defaults, Replaying, Wins, bound, key_of, only};
-use super::{Changes, Counts, Row, WritesError, add, import};
+use super::{Changes, Counts, ImportedWrites, Row, WritesError, WritesFile, add, import};
 use crate::replace::WITHOUT_WRITES;
 use crate::store::Store;
 
@@ -33,14 +34,39 @@ impl Returned {
         let kinds: Vec<&str> = self.returned.iter().map(|(name, _)| name.as_str()).collect();
         serde_json::json!({ "returned": count, "kinds": kinds, "waiting": !self.waiting.is_empty() }).to_string()
     }
+
+    fn take_in(&mut self, added: ImportedWrites) {
+        let returned = seen(added.applied, &added.out_of_sight);
+        let hidden = [added.out_of_sight, added.removed].concat();
+        for (counts, more) in [
+            (&mut self.returned, returned),
+            (&mut self.out_of_sight, hidden),
+            (&mut self.changed_since, added.kept_newer),
+            (&mut self.refused, added.skipped),
+        ] {
+            for (name, count) in more {
+                add(counts, name, count);
+            }
+        }
+    }
 }
 
 pub fn return_left_out(store: &Store, kept: &Path) -> Result<Returned, WritesError> {
     let writes = import::read(&kept.join(WRITES))?;
     let mut settled = settled(&kept.join(RETURNED))?;
+    let aside = aside(&kept.join(ASIDE), &settled)?;
     let older = Older::open(&kept.join(WITHOUT_WRITES))?;
     let found = store.write(|tx| {
         import::same_installation(tx, &writes)?;
+        let mut found = Returned::default();
+        if let Some(aside) = &aside {
+            import::same_installation(tx, aside)?;
+            if schema_of(tx, "main")? < aside.source_schema {
+                found.waiting.push(ASIDE.to_owned());
+            } else {
+                found.take_in(Replaying::new(tx, Wins::Missing).run(&aside.kinds)?.0);
+            }
+        }
         let mut open: Vec<(&String, &Changes)> = writes
             .kinds
             .iter()
@@ -52,8 +78,14 @@ pub fn return_left_out(store: &Store, kept: &Path) -> Result<Returned, WritesErr
             older,
             defaults: defaults(tx)?,
         };
-        returning.run(open)
+        returning.run(open, &mut found)?;
+        Ok::<_, WritesError>(found)
     })?;
+    settled.extend(
+        aside
+            .map(|_| ASIDE.to_owned())
+            .filter(|name| !found.waiting.contains(name)),
+    );
     settled.extend(writes.kinds.into_keys().filter(|name| !found.waiting.contains(name)));
     settled.sort();
     settled.dedup();
@@ -67,6 +99,13 @@ fn settled(file: &Path) -> Result<Vec<String>, WritesError> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error.into()),
     }
+}
+
+fn aside(file: &Path, settled: &[String]) -> Result<Option<WritesFile>, WritesError> {
+    if settled.iter().any(|name| name == ASIDE) || !file.exists() {
+        return Ok(None);
+    }
+    import::read(file).map(Some)
 }
 
 const fn comes_back(kind: &Kind) -> bool {
@@ -129,14 +168,18 @@ struct Returning<'a> {
 }
 
 impl Returning<'_> {
-    fn run(&self, given: Vec<(&String, &Changes)>) -> Result<Returned, WritesError> {
-        let mut found = Returned::default();
+    fn run(&self, given: Vec<(&String, &Changes)>, found: &mut Returned) -> Result<(), WritesError> {
         let mut whole = HashMap::new();
         let mut partly = Vec::new();
         for (name, changes) in given {
             let known = kinds::all().find(|kind| kind.name == name);
             if known.is_some_and(|kind| !comes_back(kind)) {
                 continue;
+            }
+            if let Some(kind) = known
+                && self.makes_room(kind, &changes.changed)?
+            {
+                found.waiting.push(name.clone());
             }
             match known {
                 Some(kind) if !self.fits(kind, &changes.changed)? => found.waiting.push(name.clone()),
@@ -146,14 +189,26 @@ impl Returning<'_> {
             }
         }
         let (added, _) = Replaying::new(self.db, Wins::Missing).run(&whole)?;
-        found.returned = seen(added.applied, &added.out_of_sight);
-        found.out_of_sight = [added.out_of_sight, added.removed].concat();
-        found.changed_since = added.kept_newer;
-        found.refused = added.skipped;
+        found.take_in(added);
         for (kind, rows) in partly {
-            self.complete(kind, rows, &mut found)?;
+            self.complete(kind, rows, found)?;
         }
-        Ok(found)
+        Ok(())
+    }
+
+    fn makes_room(&self, kind: &Kind, given: &[Row]) -> Result<bool, WritesError> {
+        let mut made = false;
+        for row in given {
+            if let Some(source) = kind.source_missing_in(self.db, row)?
+                && kind.source_missing_in(&self.older.db, row)?.is_some()
+            {
+                made |= self.db.execute(
+                    "INSERT INTO source_state(source,name,enabled) VALUES(?1,?1,0)",
+                    [source],
+                )? > 0;
+            }
+        }
+        Ok(made)
     }
 
     fn fits(&self, kind: &Kind, given: &[Row]) -> Result<bool, WritesError> {
@@ -187,7 +242,8 @@ impl Returning<'_> {
         let columns = kind.carried(&columns_of(self.db, "main", kind.table)?);
         for row in given {
             let brought = only(row, &known);
-            let refused = self.older.refuses(kind.table, &brought)?;
+            let refused =
+                self.older.refuses(kind.table, &brought)? || kind.source_missing_in(&self.older.db, row)?.is_some();
             let new = self.new_values(kind.table, (&known, &columns), kind.follows, row);
             let parts = self.new_parts(kind, row)?;
             if !refused && new.is_empty() && parts.is_empty() {

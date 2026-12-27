@@ -6,7 +6,7 @@ use super::points::{choice, maybe, needed};
 use super::steps::{looks, works};
 use crate::json::{Notes, Object};
 
-const PLACES: [(&str, Place); 5] = [
+pub(super) const PLACES: [(&str, Place); 5] = [
     ("home", Place::Home),
     ("page", Place::Page),
     ("book-page", Place::BookPage),
@@ -14,7 +14,7 @@ const PLACES: [(&str, Place); 5] = [
     ("tv-pause", Place::TvPause),
 ];
 
-const DRAWS: [&str; 10] = [
+pub(super) const DRAWS: [&str; 10] = [
     "book", "person", "quote", "row", "card", "covers", "path", "section", "button", "form",
 ];
 
