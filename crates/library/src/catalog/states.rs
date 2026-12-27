@@ -87,7 +87,7 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
         let index = sections.iter().position(|s| s.href == href).unwrap_or(0);
         count(index * 100 / sections.len())
     } else {
-        int(read * 100 / total).clamp(0, 100)
+        int(read * 100 / total).clamp(i32::from(read > 0), 100)
     };
     Position {
         percent,
@@ -434,6 +434,22 @@ mod tests {
         assert_eq!(left(&book, Some("two"), 1500), (Some(250), 280));
         assert_eq!(left(&book, Some("notes"), 0), (Some(30), 30));
         assert_eq!(left(&book, Some("title"), 0), (Some(1008), 1538));
+    }
+
+    #[test]
+    fn the_first_pages_of_a_long_book_count_as_started() {
+        let long = [("one", 900_000, 150_000), ("two", 900_000, 150_000)].map(|(href, length, words)| SectionWords {
+            href: href.to_owned(),
+            length,
+            words,
+        });
+        let percent = |href, offset| position_in(&long, href, offset).percent;
+        assert_eq!(percent(None, 0), 0);
+        assert_eq!(percent(Some("one"), 0), 0);
+        assert_eq!(percent(Some("one"), 900), 1);
+        assert_eq!(percent(Some("one"), 35_999), 1);
+        assert_eq!(percent(Some("one"), 36_000), 2);
+        assert_eq!(percent(Some("two"), 900_000), 100);
     }
 
     #[test]
