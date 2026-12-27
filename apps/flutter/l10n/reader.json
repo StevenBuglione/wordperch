@@ -9191,6 +9191,58 @@
     "en": "This device can’t play this film.",
     "es": "Este dispositivo no puede reproducir esta película."
   },
+  "watchFaultBoth": {
+    "en": "The file is %1$s with %2$s video and %3$s sound.",
+    "es": "El archivo es %1$s con vídeo %2$s y sonido %3$s."
+  },
+  "watchFaultPicture": {
+    "en": "The file is %1$s with %2$s video.",
+    "es": "El archivo es %1$s con vídeo %2$s."
+  },
+  "watchFaultKind": {
+    "en": "Not every device plays that.",
+    "es": "No todos los dispositivos lo reproducen."
+  },
+  "watchFaultDamaged": {
+    "en": "Most devices play that, so the file may be damaged.",
+    "es": "La mayoría de los dispositivos lo reproducen, así que el archivo puede estar dañado."
+  },
+  "watchFaultUnread": {
+    "en": "The file is %1$s, but your server couldn’t read what’s in it. It may be damaged.",
+    "es": "El archivo es %1$s, pero tu servidor no ha podido leer su contenido. Puede estar dañado."
+  },
+  "watchSilent": {
+    "en": "This device can’t play the sound of this film.",
+    "es": "Este dispositivo no puede reproducir el sonido de esta película."
+  },
+  "watchSilentKind": {
+    "en": "This device can’t play the sound of this film (%1$s).",
+    "es": "Este dispositivo no puede reproducir el sonido de esta película (%1$s)."
+  },
+  "watchHistory": {
+    "en": "Watch History",
+    "es": "Historial de películas"
+  },
+  "watchHistoryEmpty": {
+    "en": "Films and episodes you watch appear here.",
+    "es": "Aquí aparecen las películas y los episodios que ves."
+  },
+  "watchHistoryClear": {
+    "en": "Clear Watch History",
+    "es": "Borrar el historial"
+  },
+  "watchHistoryAsk": {
+    "en": "Clear your watch history?",
+    "es": "¿Borrar tu historial?"
+  },
+  "watchHistoryKeeps": {
+    "en": "Only this list goes. Films keep their place, and what you’ve watched stays marked.",
+    "es": "Solo se borra esta lista. Las películas conservan su punto y lo que has visto sigue marcado."
+  },
+  "watchHistoryClearNow": {
+    "en": "Clear",
+    "es": "Borrar"
+  },
   "watchAway": {
     "en": "The film can’t be reached right now.",
     "es": "No se puede acceder a la película en este momento."

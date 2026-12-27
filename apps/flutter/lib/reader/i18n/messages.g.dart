@@ -7501,6 +7501,11 @@ class ReaderStrings {
   String get watchContinue => _language == 'es' ? "Seguir viendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŵåţçĥîñĝ ŏñé ţ⟧" : "Continue Watching";
   String get watchEmpty => _language == 'es' ? "Todavía no hay nada aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ĥéŕé ýéţ ŏñé ţ⟧" : "Nothing here yet";
   String watchEpisode(Object? v1) => _language == 'es' ? "Episodio $v1" : kDebugMode && _language == 'en-XA' ? "⟦Éþîšöđé $v1 ŏñ⟧" : "Episode $v1";
+  String watchFaultBoth(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "El archivo es $v1 con vídeo $v2 y sonido $v3." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé îš $v1 ŵîţĥ $v2 ʋîđéö åñđ $v3 šöûñđ. ŏñé ţŵŏ ţĥŕ⟧" : "The file is $v1 with $v2 video and $v3 sound.";
+  String get watchFaultDamaged => _language == 'es' ? "La mayoría de los dispositivos lo reproducen, así que el archivo puede estar dañado." : kDebugMode && _language == 'en-XA' ? "⟦Ṁöšţ đéʋîçéš þļåý ţĥåţ, šö ţĥé ƒîļé ɱåý ƀé đåɱåĝéđ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Most devices play that, so the file may be damaged.";
+  String get watchFaultKind => _language == 'es' ? "No todos los dispositivos lo reproducen." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ éʋéŕý đéʋîçé þļåýš ţĥåţ. ŏñé ţŵŏ⟧" : "Not every device plays that.";
+  String watchFaultPicture(Object? v1, Object? v2) => _language == 'es' ? "El archivo es $v1 con vídeo $v2." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé îš $v1 ŵîţĥ $v2 ʋîđéö. ŏñé ţŵŏ⟧" : "The file is $v1 with $v2 video.";
+  String watchFaultUnread(Object? v1) => _language == 'es' ? "El archivo es $v1, pero tu servidor no ha podido leer su contenido. Puede estar dañado." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ƒîļé îš $v1, ƀûţ ýöûŕ šéŕʋéŕ çöûļđñ’ţ ŕéåđ ŵĥåţ’š îñ îţ. Îţ ɱåý ƀé đåɱåĝéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "The file is $v1, but your server couldn’t read what’s in it. It may be damaged.";
   String get watchFilm => _language == 'es' ? "Película" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļɱ ŏ⟧" : "Film";
   String get watchFilmPage => _language == 'es' ? "Página de la película" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļɱ Þåĝé ŏñé⟧" : "Film Page";
   String get watchFilms => _language == 'es' ? "Películas" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļɱš ŏñ⟧" : "Films";
@@ -7513,6 +7518,12 @@ class ReaderStrings {
   String get watchGoToSeries => _language == 'es' ? "Ir a la serie" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö Šéŕîéš ŏñé⟧" : "Go to Series";
   String get watchHere => _language == 'es' ? "Ver aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåţçĥ ĥéŕé ŏñé⟧" : "Watch here";
   String get watchHideOnTv => _language == 'es' ? "No mostrar en la TV" : kDebugMode && _language == 'en-XA' ? "⟦Đöñ’ţ Šĥöŵ öñ ţĥé ŢṼ ŏñé ţŵ⟧" : "Don’t Show on the TV";
+  String get watchHistory => _language == 'es' ? "Historial de películas" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåţçĥ Ĥîšţöŕý ŏñé⟧" : "Watch History";
+  String get watchHistoryAsk => _language == 'es' ? "¿Borrar tu historial?" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ýöûŕ ŵåţçĥ ĥîšţöŕý? ŏñé ţŵŏ⟧" : "Clear your watch history?";
+  String get watchHistoryClear => _language == 'es' ? "Borrar el historial" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ Ŵåţçĥ Ĥîšţöŕý ŏñé ţŵ⟧" : "Clear Watch History";
+  String get watchHistoryClearNow => _language == 'es' ? "Borrar" : kDebugMode && _language == 'en-XA' ? "⟦Çļéåŕ ŏñ⟧" : "Clear";
+  String get watchHistoryEmpty => _language == 'es' ? "Aquí aparecen las películas y los episodios que ves." : kDebugMode && _language == 'en-XA' ? "⟦Ƒîļɱš åñđ éþîšöđéš ýöû ŵåţçĥ åþþéåŕ ĥéŕé. ŏñé ţŵŏ ţĥŕé⟧" : "Films and episodes you watch appear here.";
+  String get watchHistoryKeeps => _language == 'es' ? "Solo se borra esta lista. Las películas conservan su punto y lo que has visto sigue marcado." : kDebugMode && _language == 'en-XA' ? "⟦Öñļý ţĥîš ļîšţ ĝöéš. Ƒîļɱš ķééþ ţĥéîŕ þļåçé, åñđ ŵĥåţ ýöû’ʋé ŵåţçĥéđ šţåýš ɱåŕķéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Only this list goes. Films keep their place, and what you’ve watched stays marked.";
   String get watchKeepGoing => _language == 'es' ? "Seguir viendo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ Ŵåţçĥîñĝ ŏñé⟧" : "Keep Watching";
   String get watchLanguageAr => _language == 'es' ? "Árabe" : kDebugMode && _language == 'en-XA' ? "⟦Åŕåƀîç ŏñ⟧" : "Arabic";
   String get watchLanguageBg => _language == 'es' ? "Búlgaro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓûļĝåŕîåñ ŏñé⟧" : "Bulgarian";
@@ -7564,6 +7575,8 @@ class ReaderStrings {
   String watchSeasons(Object? v1) => _language == 'es' ? "$v1 temporadas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéåšöñš ŏñ⟧" : "$v1 seasons";
   String get watchSeriesPage => _language == 'es' ? "Página de la serie" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕîéš Þåĝé ŏñé⟧" : "Series Page";
   String watchShortEpisode(Object? v1, Object? v2) => _language == 'es' ? "T$v1, E$v2" : kDebugMode && _language == 'en-XA' ? "⟦Š$v1, É$v2 ŏ⟧" : "S$v1, E$v2";
+  String get watchSilent => _language == 'es' ? "Este dispositivo no puede reproducir el sonido de esta película." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš đéʋîçé çåñ’ţ þļåý ţĥé šöûñđ öƒ ţĥîš ƒîļɱ. ŏñé ţŵŏ ţĥŕéé⟧" : "This device can’t play the sound of this film.";
+  String watchSilentKind(Object? v1) => _language == 'es' ? "Este dispositivo no puede reproducir el sonido de esta película ($v1)." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš đéʋîçé çåñ’ţ þļåý ţĥé šöûñđ öƒ ţĥîš ƒîļɱ ($v1). ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "This device can’t play the sound of this film ($v1).";
   String get watchSound => _language == 'es' ? "Sonido" : kDebugMode && _language == 'en-XA' ? "⟦Šöûñđ ŏñ⟧" : "Sound";
   String get watchSpecials => _language == 'es' ? "Especiales" : kDebugMode && _language == 'en-XA' ? "⟦Šþéçîåļš ŏñ⟧" : "Specials";
   String get watchStart => _language == 'es' ? "Inicio" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŏñ⟧" : "Start";
