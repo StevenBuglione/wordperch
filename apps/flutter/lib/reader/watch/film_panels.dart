@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/films.dart';
 import '../../data/watching.dart';
-import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/wp_symbol.dart' show WpSymbol;
 import '../corners/icons.dart';
@@ -13,6 +12,7 @@ import '../tv/panel.dart';
 import '../tv/pause/cards.dart';
 import '../tv/pause/desk.dart';
 import 'couch_cards.dart';
+import 'film_told.dart';
 import 'scene_card.dart';
 import 'track_names.dart';
 import 'words.dart';
@@ -93,7 +93,7 @@ class FilmPanels {
     FilmPanel.info,
     words.tvPauseInfo,
     width: PauseToolCard.width,
-    beside: _About(about),
+    beside: FilmTold(watching.films, about),
     cards: [
       _tool(
         words.watchBeginning,
@@ -152,41 +152,6 @@ class FilmPanels {
               watching.films,
               one,
               size: WideCard.scene,
-            ),
-          ),
-        ),
-    ],
-  );
-}
-
-class _About extends StatelessWidget {
-  const _About(this.about);
-  final VideoWork about;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      gap(6),
-      FittedWords(
-        filmFacts(context.words, about).join('  ·  '),
-        27,
-        weight: FontWeight.w600,
-        height: 1.25,
-        lines: 1,
-        book: false,
-      ),
-      gap(14),
-      if (about.summary case final summary?)
-        Expanded(
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.15,
-            child: text(
-              summary,
-              29,
-              height: 1.4,
-              color: white.withValues(alpha: .86),
-              lines: 4,
             ),
           ),
         ),

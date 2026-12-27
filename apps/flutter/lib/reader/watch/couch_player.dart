@@ -74,8 +74,7 @@ class _CouchPlayerState extends State<CouchPlayer>
     LogicalKeyboardKey.space,
   };
 
-  bool get _paused =>
-      watching.state == FilmState.paused && !watching.trailer && !watching.over;
+  bool get _paused => watching.state == FilmState.paused && !watching.over;
   bool get _nextShown => watching.over && watching.next != null;
 
   @override
@@ -440,9 +439,11 @@ class _CouchPlayerState extends State<CouchPlayer>
     final panels = FilmPanels(context, watching, _leave, desk.stir);
     desk
       ..buttons = panels.buttons
-      ..panels = panels.all;
+      ..panels = watching.trailer ? const [] : panels.all;
     final within = card.within;
-    final lead = within == null
+    final lead = watching.trailer
+        ? [words.watchTrailer]
+        : within == null
         ? [if (card.year case final year?) '$year', ?about?.genres.firstOrNull]
         : [?within.long(words), card.title];
     return PauseView(
