@@ -174,7 +174,7 @@ class _FilmHistoryPageState extends State<FilmHistoryPage> {
 
   Widget _line(BuildContext context, SeenCard one) {
     final words = context.words, session = widget.session, card = one.card;
-    final within = card.within;
+    final within = card.within, large = largeText(context);
     final picture = SizedBox(
       width: _picture,
       height: _picture * 9 / 16,
@@ -191,17 +191,22 @@ class _FilmHistoryPageState extends State<FilmHistoryPage> {
           filmName(words, card),
           PhoneText.body.size,
           weight: FontWeight.w600,
-          lines: 2,
+          lines: large ? null : 2,
         ),
         if (within != null)
           text(
             [?within.long(words), card.title].join(' · '),
             PhoneText.second.size,
             color: quiet(context),
-            lines: 2,
+            lines: large ? null : 2,
           ),
         if (card.note(words) case final note?)
-          text(note, PhoneText.second.size, color: quiet(context), lines: 1),
+          text(
+            note,
+            PhoneText.second.size,
+            color: quiet(context),
+            lines: large ? null : 1,
+          ),
       ],
     );
     return Builder(
@@ -210,7 +215,7 @@ class _FilmHistoryPageState extends State<FilmHistoryPage> {
         () => unawaited(openFilm(context, session, card, widget.book)),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: largeText(context)
+          child: large
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 10,
