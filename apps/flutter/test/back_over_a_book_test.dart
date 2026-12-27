@@ -155,6 +155,34 @@ void main() {
     });
   });
 
+  for (final (action, returns) in [
+    ('Highlight', false),
+    ('Add note', true),
+    ('Ask', true),
+    ('Explain', true),
+  ]) {
+    testWidgets('$action keeps no selection that Back would have to end', (
+      tester,
+    ) async {
+      await _Book.open(tester, _upright, (book) async {
+        await book.select();
+        if (find.text(action).evaluate().isEmpty) {
+          await tester.tap(find.byTooltip('More').last);
+          await book.tour.settle(12);
+        }
+        await tester.tap(find.text(action).last);
+        await book.tour.settle(40);
+        expect(book.selected, isFalse);
+        if (returns) {
+          await book.back();
+          book.isOpen();
+        }
+        await book.back();
+        book.isLeft();
+      });
+    });
+  }
+
   testWidgets('An edge swipe on an iPhone never leaves a book', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
