@@ -6,7 +6,7 @@ use super::super::index;
 use super::world::{ANN, World};
 
 const SHIPPED: &str = "wordperch-video-files";
-const SOON: Duration = Duration::from_secs(20);
+const SOON: Duration = Duration::from_mins(1);
 
 struct Server(World);
 

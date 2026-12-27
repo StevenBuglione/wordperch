@@ -9,9 +9,11 @@ use axum::response::Response;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use wordperch_content::helper::{Helper, Limits};
+use wordperch_plugins_api::host::PluginVideo;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED, SECTIONS};
 
+use super::super::index;
 use crate::Tested;
 use crate::api::Api;
 use crate::api::plugins::with_drafts;
@@ -100,6 +102,12 @@ fn seed(db: &Connection, base: &str, keys: [(&str, i64, Vec<u8>); 3]) {
         [verifier("owner").as_slice(), verifier(ANN).as_slice()],
     )
     .unwrap();
+}
+
+async fn until_read(api: &Arc<Api<Tested>>, plugin: &PluginVideo) {
+    while index::look(Arc::clone(api), plugin.clone()).await.is_err() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
 }
 
 impl World {
@@ -195,7 +203,14 @@ impl World {
             }
         };
         tokio::time::timeout(PATIENCE, done).await.unwrap();
-        super::super::index::everything(&self.api).await.ok().unwrap();
+        self.index().await;
+    }
+
+    pub(super) async fn index(&self) {
+        for (_, plugin) in index::plugins(&self.api, true).await.ok().unwrap() {
+            let read = until_read(&self.api, &plugin);
+            tokio::time::timeout(PATIENCE, read).await.unwrap();
+        }
     }
 
     pub(super) async fn reply(

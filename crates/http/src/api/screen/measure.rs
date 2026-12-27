@@ -7,11 +7,12 @@ use std::time::Duration;
 use wordperch_content::film::{self, Film};
 use wordperch_content::helper::{Helper, HelperError, Limits};
 use wordperch_plugins_api::host::PluginVideo;
+use wordperch_store::Error;
 use wordperch_video_api::{Contents, Films as _, Mark, Source};
 
+use super::index::Trouble;
 use crate::Services;
 use crate::api::Api;
-use crate::api::account::Stop;
 use crate::api::plugins::blocking;
 
 const MOST_A_ROUND: u32 = 256;
@@ -75,7 +76,7 @@ fn look(helper: &Helper, source: &dyn Source, files: Vec<Unread>) -> Option<Vec<
     Some(asked.into_iter().zip(read.into_iter().map(contents)).collect())
 }
 
-pub(super) async fn plugin<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(), Stop> {
+pub(super) async fn plugin<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo) -> Result<(), Trouble> {
     let Some(helper) = &api.prepare.helper else {
         return Ok(());
     };
@@ -89,7 +90,7 @@ pub(super) async fn plugin<S: Services>(api: &Arc<Api<S>>, plugin: &PluginVideo)
     for batch in unread.chunks(AT_ONCE) {
         let (helper, source, batch) = (helper.clone(), Arc::clone(&plugin.source), batch.to_vec());
         let Some(read) = blocking(move || Ok(look(&helper, source.as_ref(), batch))).await? else {
-            return Ok(());
+            return Err(Error::Internal("the program that reads films could not start").into());
         };
         if read.is_empty() {
             continue;
