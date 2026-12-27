@@ -15755,7 +15755,7 @@
       },
       "AdminHome": {
         "type": "object",
-        "required": ["ai", "aiAvailable", "holidays", "themes", "dates", "today", "tomorrow"],
+        "required": ["ai", "aiAvailable", "themes", "dates", "today", "tomorrow"],
         "properties": {
           "ai": {"type": "boolean", "description": "Always false. Home never asks an AI."},
           "aiAvailable": {"type": "boolean", "description": "Always false. Home never asks an AI."},
@@ -15763,7 +15763,7 @@
           "pinned": {"type": ["string", "null"]},
           "holidays": {
             "type": "boolean",
-            "description": "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do."
+            "description": "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do. A server from before this left it out and can't change it."
           },
           "themes": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeTheme"}},
           "dates": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeDate"}},
@@ -15784,7 +15784,7 @@
       },
       "AdminHomeDate": {
         "type": "object",
-        "required": ["id", "title", "starts", "ends", "words", "yearly", "off"],
+        "required": ["id", "title", "starts", "ends", "words", "off"],
         "properties": {
           "id": {"type": "string"},
           "title": {"type": "string"},
@@ -15797,7 +15797,7 @@
           },
           "yearly": {
             "type": "boolean",
-            "description": "Whether it comes back every year. The dates are those of the first time."
+            "description": "Whether it comes back every year. The dates are those of the first time. Left out by a server from before this, where no date does."
           },
           "off": {"type": "boolean"}
         }

@@ -1438,7 +1438,7 @@ final class AdminHome {
     required this.aiAvailable,
     this.frozen,
     this.pinned,
-    required this.holidays,
+    this.holidays,
     required this.themes,
     required this.dates,
     required this.today,
@@ -1450,7 +1450,7 @@ final class AdminHome {
     aiAvailable: switch (json['aiAvailable']) { final v? => v as bool, _ => throw const FormatException('aiAvailable') },
     frozen: switch (json['frozen']) { null => null, final v => v as String },
     pinned: switch (json['pinned']) { null => null, final v => v as String },
-    holidays: switch (json['holidays']) { final v? => v as bool, _ => throw const FormatException('holidays') },
+    holidays: switch (json['holidays']) { null => null, final v => v as bool },
     themes: switch (json['themes']) { final v? => [for (final e in v as List) AdminHomeTheme.fromJson(e as Json)], _ => throw const FormatException('themes') },
     dates: switch (json['dates']) { final v? => [for (final e in v as List) AdminHomeDate.fromJson(e as Json)], _ => throw const FormatException('dates') },
     today: switch (json['today']) { final v? => AdminHomeEdition.fromJson(v as Json), _ => throw const FormatException('today') },
@@ -1461,7 +1461,7 @@ final class AdminHome {
   final bool aiAvailable;
   final String? frozen;
   final String? pinned;
-  final bool holidays;
+  final bool? holidays;
   final List<AdminHomeTheme> themes;
   final List<AdminHomeDate> dates;
   final AdminHomeEdition today;
@@ -1472,7 +1472,7 @@ final class AdminHome {
     'aiAvailable': aiAvailable,
     if (frozen != null) 'frozen': frozen!,
     if (pinned != null) 'pinned': pinned!,
-    'holidays': holidays,
+    if (holidays != null) 'holidays': holidays!,
     'themes': [for (final e in themes) e.toJson()],
     'dates': [for (final e in dates) e.toJson()],
     'today': today.toJson(),
@@ -1523,7 +1523,7 @@ final class AdminHomeDate {
     required this.starts,
     required this.ends,
     required this.words,
-    required this.yearly,
+    this.yearly,
     required this.off,
   });
 
@@ -1533,7 +1533,7 @@ final class AdminHomeDate {
     starts: switch (json['starts']) { final v? => v as String, _ => throw const FormatException('starts') },
     ends: switch (json['ends']) { final v? => v as String, _ => throw const FormatException('ends') },
     words: switch (json['words']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('words') },
-    yearly: switch (json['yearly']) { final v? => v as bool, _ => throw const FormatException('yearly') },
+    yearly: switch (json['yearly']) { null => null, final v => v as bool },
     off: switch (json['off']) { final v? => v as bool, _ => throw const FormatException('off') },
   );
 
@@ -1542,7 +1542,7 @@ final class AdminHomeDate {
   final String starts;
   final String ends;
   final List<String> words;
-  final bool yearly;
+  final bool? yearly;
   final bool off;
 
   Json toJson() => {
@@ -1551,7 +1551,7 @@ final class AdminHomeDate {
     'starts': starts,
     'ends': ends,
     'words': words,
-    'yearly': yearly,
+    if (yearly != null) 'yearly': yearly!,
     'off': off,
   };
 }
