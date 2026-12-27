@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -29,7 +30,9 @@ public class MainActivity extends FlutterActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        findViewById(FLUTTER_VIEW_ID).setDefaultFocusHighlightEnabled(false);
+        View reader = findViewById(FLUTTER_VIEW_ID);
+        reader.setDefaultFocusHighlightEnabled(false);
+        reader.requestFocus();
     }
 
     @Override
