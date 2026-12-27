@@ -16,10 +16,24 @@ Another wait comes only when the browser's graphics cache is empty, for example 
 The page's own picture is used alone:
 
 - when the browser can't draw WebGL in a worker or the scene's script fails
+- when the graphics chip is too slow for the scene. The worker draws four of its pictures out of sight. If that takes longer than 40 ms it does so once more, because the first time may have waited for the shaders or for the app. If the second time is too long as well, the page's own bird lands, and the scene gets another try after eight visits
 - when the scene stood still for more than 100 ms on the last visit. Only the time until the opening starts to leave counts, because the waits after that come from the app. The scene gets another try after eight visits
 - in a version of about half a second, when the app was ready within one second on the last visit
 
 The page remembers this in the browser under `wordperch.opening`, apart for a first visit and for later ones. With reduced motion, from the system or from WordPerch's settings, one still picture is shown.
+
+The app's start comes before the scene. Measured on 27 December 2026 with build 290's app in Chromium 156 at phone size and a load of 3 to 13. The times are medians until the app's first page had its content, with the number of visits:
+
+| | Page without an opening | Scene always played | Scene with the limit |
+|---|---|---|---|
+| NVIDIA GeForce RTX 3070, first visit with an empty graphics cache | 1.23 s (18) | 1.26 s (18) | 1.34 s (32) |
+| the same, return visit | 0.76 s (18) | 0.69 s (18) | 0.72 s (32) |
+| SwiftShader, which draws where there is no graphics chip, first visit | 1.16 s (12) | 1.75 s (6) | 1.25 s (6) |
+| the same, return visit | 1.11 s (12) | 1.72 s (6) | 1.14 s (6) |
+
+On the NVIDIA card the scene was never turned away: the four pictures took 8 to 30 ms, and in one visit 207 ms and then 5 ms. SwiftShader took 55 ms or more.
+
+A test has to say what draws. A sandbox that hides `/dev/nvidia*` leaves a browser with software, although its settings ask for the card.
 
 The page starts in the colour of the app's own page: dark, paper, or black in high contrast. As a Home Screen app the dark colour is a little lighter than in a tab, because the browser fills what the page can't reach with it.
 
