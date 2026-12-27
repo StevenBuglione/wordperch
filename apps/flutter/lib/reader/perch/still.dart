@@ -49,7 +49,6 @@ class PerchHeading extends StatelessWidget {
           header: true,
           child: FitWords(
             title,
-            beside: 92,
             type(
               PhoneText.title.size,
               weight: FontWeight.w700,

@@ -11,6 +11,8 @@ import '../../ui/hint_ink.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/whole_label.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -322,15 +324,16 @@ class _MusicPickerState extends State<MusicPicker> {
         found == null &&
         items.every((item) => item.kind == MusicItemKind.album);
     if (albums) {
+      final across = stacksRows(context) ? 1 : 2;
       return SliverList.builder(
-        itemCount: (items.length + 1) ~/ 2,
+        itemCount: (items.length / across).ceil(),
         itemBuilder: (_, row) => Padding(
           padding: const EdgeInsets.only(bottom: 20),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 16,
             children: [
-              for (final at in [row * 2, row * 2 + 1])
+              for (var at = row * across; at < (row + 1) * across; at++)
                 Expanded(
                   child: at < items.length
                       ? _Album(
@@ -573,6 +576,12 @@ class _SearchField extends StatelessWidget {
       borderSide: BorderSide.none,
       borderRadius: BorderRadius.all(Radius.circular(40)),
     );
+    final look = type(17, color: hintInk(context), tracking: -.2);
+    final (hint, whole) = WholeLabel.of(
+      context,
+      context.words.musicSearch,
+      look,
+    );
     return TextField(
       controller: controller,
       focusNode: focus,
@@ -583,8 +592,9 @@ class _SearchField extends StatelessWidget {
         filled: true,
         fillColor: preferenceSurface(context, elevated: true),
         isDense: true,
-        hintText: context.words.musicSearch,
-        hintStyle: type(17, color: hintInk(context), tracking: -.2),
+        hintText: hint,
+        hint: whole,
+        hintStyle: look,
         hintMaxLines: 1,
         prefixIcon: WpGlyph(Icons.search, size: 21, color: tones.secondary),
         prefixIconConstraints: const BoxConstraints(
@@ -645,7 +655,7 @@ class _Album extends StatelessWidget {
                   child: text(
                     album.title,
                     16,
-                    lines: 2,
+                    lines: stacksRows(context) ? null : 2,
                     weight: FontWeight.w500,
                     tracking: -.2,
                     phone: PhoneText.body,
@@ -665,7 +675,7 @@ class _Album extends StatelessWidget {
               text(
                 artist,
                 14,
-                lines: 2,
+                lines: stacksRows(context) ? null : 2,
                 color: muted,
                 tracking: -.1,
                 phone: PhoneText.second,

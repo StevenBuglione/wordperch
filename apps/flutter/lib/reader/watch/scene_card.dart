@@ -118,13 +118,14 @@ class SceneFace extends StatelessWidget {
     required this.title,
     required this.note,
     required this.edge,
+    this.named = true,
     super.key,
   });
   final Films films;
   final VideoCard card;
   final Scenes scenes;
   final int index;
-  final bool now;
+  final bool now, named;
   final double number, title, note, edge;
 
   @override
@@ -149,31 +150,32 @@ class SceneFace extends StatelessWidget {
             ),
           ),
         ),
-        PositionedDirectional(
-          start: edge,
-          end: edge,
-          bottom: edge * .8,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (been)
+        if (named)
+          PositionedDirectional(
+            start: edge,
+            end: edge,
+            bottom: edge * .8,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (been)
+                  text(
+                    scenes.name(words, index),
+                    title,
+                    weight: FontWeight.w600,
+                    tracking: -.3,
+                    color: Colors.white,
+                    lines: 1,
+                  ),
                 text(
-                  scenes.name(words, index),
-                  title,
-                  weight: FontWeight.w600,
-                  tracking: -.3,
-                  color: Colors.white,
+                  now ? words.watchNow : scenes.time(words, index),
+                  note,
+                  color: Colors.white.withValues(alpha: .84),
                   lines: 1,
                 ),
-              text(
-                now ? words.watchNow : scenes.time(words, index),
-                note,
-                color: Colors.white.withValues(alpha: .84),
-                lines: 1,
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
