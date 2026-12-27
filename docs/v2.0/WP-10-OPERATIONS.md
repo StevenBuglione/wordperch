@@ -175,7 +175,7 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Rehearsal with two versions
 
-On December 26, 2026, an update was tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, and from the released build 286 to a build of the 288 round, both on Debian 12. No data was lost in either.
+On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, and from build 287 to a later build of that round (0e68d905e), all on Debian 12. No data was lost in any of them.
 
 | What was tried | What happened |
 | --- | --- |
@@ -184,15 +184,18 @@ On December 26, 2026, an update was tried there and back on throwaway virtual ma
 | The computer lost its network for 30 seconds during the update | The update finished. |
 | Going back from the 285 round to 273 | All 17 things written since came back. Nothing was left out. |
 | Going back from the 288 round to 286 | All 24 things that 286 has a place for came back: a reading place, the open copy of a book, Notebook pages, an inbox message, a film's place and marks, and dates on the home page. The answer named the helper, its history and its reader's settings as left out. They stay in the kept file. |
+| Going back from the 288 round to 287 | 28 of the 30 things written since came back, among them a helper with its history and settings. The answer named what 287 has no place for: an AI account that may still be open at its provider, what a helper put in a collection, and what the helper waits for. They stay in the kept file. |
 | Adding the same writes again | Nothing changed. |
 | Too little room for the update | It was refused at once, and nothing changed. |
-| The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened. |
+| The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened, and not always the same in each run. |
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. Only Debian was tried this way. The household updater, signed TV updates and expired signing weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, what the helper waits for and what it put in a collection. Only Debian was tried this way. The household updater, signed TV updates and expired signing weren't part of it.
+
+**A broken update.** The complete run of `server_manager.py` from 286 to the early build of the 288 round passed on Debian 12 as well. The updater was killed, and the power cut, at each of nine steps of an update. Each time the update was finished or undone. Versions that couldn't start went back by themselves, and what was written on a version with a newer database was kept when going back.
 
 ### Roll back and keep later writes
 
