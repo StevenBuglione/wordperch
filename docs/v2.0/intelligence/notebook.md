@@ -309,6 +309,15 @@ A question the notes already answer needs no search of the book ([#333](https://
 
 [`recall.rs`](../../../crates/notebook/src/recall.rs) finds the lines and [`noted.rs`](../../../crates/http/src/api/ai/space/noted.rs) puts them into the request. A test keeps 10,000 pages and checks that a search stays quick.
 
+What one search costs, measured on December 26, 2026 with the gate's build profile on a workstation that was busy with other work:
+
+| Pages | The question's words are | Time | Instructions |
+|---|---|---|---|
+| 20 | on one page | 0.4 ms | 2.6 million |
+| 20 | on every page | 2.4 ms | 9.7 million |
+| 10,000 | on one page | 1.0 to 2.6 ms | 10 million |
+| 10,000 | on every page | 79 ms | 654 million |
+
 Known limits: reading another book again from the start doesn't hide an answer that was already given in a different book's chat. In scripts without spaces, a word matches only as written. A highlight counts once it is on a page.
 
 ## Links between two books

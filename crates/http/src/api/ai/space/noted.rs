@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use rusqlite::Connection;
+use wordperch_contract::types::{NoteBlock, NotePage};
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::ask::ask_terms;
 use wordperch_intelligence_api::rules::spaces::{DELETED_NOTE_LABEL, NOTE_LABEL, quoted};
@@ -99,6 +100,19 @@ pub(in crate::api) fn notes<S: Services>(
     Ok((!lines.is_empty()).then(|| lines.join("\n")))
 }
 
+fn kept_page<S: Services>(db: &Connection, reader: &str, id: &str) -> Result<Option<NotePage>> {
+    match S::Notebook::page(db, reader, id) {
+        Ok(page) => Ok(Some(page)),
+        Err(Error::Failure(_)) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn line_of<'a>(page: &'a NotePage, block: Option<&str>) -> Option<(&'a str, &'a NoteBlock)> {
+    let line = page.blocks.iter().find(|line| Some(line.id.as_str()) == block)?;
+    Some((page.page.title.as_str(), line))
+}
+
 pub(super) fn name_notes<S: Services>(store: &Store, reader: &str, messages: &mut [Message]) -> Result<()> {
     store.read(|db| {
         let mut pages = HashMap::new();
@@ -117,21 +131,11 @@ pub(super) fn name_notes<S: Services>(store: &Store, reader: &str, messages: &mu
             let Some(id) = page.clone().filter(|_| origin == "note") else {
                 continue;
             };
-            let held = match pages.get(&id) {
-                Some(held) => held,
-                None => {
-                    let held = match S::Notebook::page(db, reader, &id) {
-                        Ok(page) => Some(page),
-                        Err(Error::Failure(_)) => None,
-                        Err(error) => return Err(error),
-                    };
-                    pages.entry(id).or_insert(held)
-                }
-            };
-            let line = held.as_ref().and_then(|page| {
-                let line = page.blocks.iter().find(|line| Some(&line.id) == block.as_ref())?;
-                Some((page.page.title.as_str(), line))
-            });
+            if !pages.contains_key(&id) {
+                pages.insert(id.clone(), kept_page::<S>(db, reader, &id)?);
+            }
+            let held = pages.get(&id).and_then(Option::as_ref);
+            let line = held.and_then(|page| line_of(page, block.as_deref()));
             if let Some((title, line)) = line {
                 let named = if utf16::is_blank(title) { NOTE_LABEL } else { title };
                 named.clone_into(label);

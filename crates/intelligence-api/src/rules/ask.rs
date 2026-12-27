@@ -328,6 +328,13 @@ struct Framing<'a> {
     position: Option<&'a Position>,
 }
 
+fn titled(q: &str, scope: &Scope, position: Option<&Position>) -> String {
+    match position.map(|p| p.label(scope.numbered)) {
+        Some(label) if !label.is_empty() => label,
+        _ => string(remove_suffix(&u(q), "?")),
+    }
+}
+
 fn pending(
     framing: Framing<'_>,
     brief_question: String,
@@ -358,12 +365,7 @@ fn pending(
         }
     }
     let first = subjects.first();
-    let title = first
-        .cloned()
-        .unwrap_or_else(|| match position.map(|p| p.label(scope.numbered)) {
-            Some(label) if !label.is_empty() => label,
-            _ => string(remove_suffix(&u(q), "?")),
-        });
+    let title = first.cloned().unwrap_or_else(|| titled(q, scope, position));
     let moments = if fallback.len() <= 5 {
         fallback
     } else {

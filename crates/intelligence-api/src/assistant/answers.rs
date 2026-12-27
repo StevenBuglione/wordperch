@@ -221,19 +221,20 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             items: answer.follow_ups.clone(),
         });
     }
-    let line = answer
-        .empty
-        .clone()
-        .or(heading)
-        .or_else(|| answer.facts.first().cloned())
-        .or_else(|| answer.because.clone());
     Answer {
         parts,
         scope,
-        line,
+        line: line_of(answer, heading),
         depends: None,
         drew_on: Vec::new(),
     }
+}
+
+fn line_of(answer: &AskAnswer, heading: Option<String>) -> Option<String> {
+    let known = answer.empty.clone().or(heading);
+    known
+        .or_else(|| answer.facts.first().cloned())
+        .or_else(|| answer.because.clone())
 }
 
 fn same(a: &str, b: &str) -> bool {

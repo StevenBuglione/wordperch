@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/notebook/journal.dart';
+import 'package:wordperch_playground/reader/notebook/page/pairs.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
+import 'package:wordperch_playground/reader/notebook/stage.dart';
 import 'package:wordperch_playground/reader/wide/beside.dart';
 
 import 'support/phone_tour.dart';
@@ -66,4 +68,21 @@ void main() {
       }),
     );
   }
+
+  testWidgets(
+    'a note opened over a wide window keeps its lines short enough to read',
+    (tester) =>
+        PhoneTour.run(tester, screen: const Size(1440, 900), (tour) async {
+          await tour.visit(['notebook']);
+          final doors = tester
+              .widget<NotebookStage>(find.byType(NotebookStage))
+              .doors;
+          tour.start(openNotePage(tour.context, doors, id: 'hours'));
+          await tour.settle(30);
+          final card = tester.getRect(find.byType(PagePairs));
+          expect(card.width, lessThanOrEqualTo(780));
+          expect(card.center.dx, moreOrLessEquals(720, epsilon: 1));
+          expect(tester.takeException(), isNull);
+        }),
+  );
 }

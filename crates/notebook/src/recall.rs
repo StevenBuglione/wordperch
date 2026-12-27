@@ -151,10 +151,15 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
                 continue;
             }
             seen += 1;
-            for block in blocks(self.db, &source.page.id)? {
-                if self.may_show(&source, &block)? {
-                    found.extend(self.matched(&source, &block));
-                }
+            self.of_the_page(&source, found)?;
+        }
+        Ok(())
+    }
+
+    fn of_the_page(&mut self, source: &Rc<Source>, found: &mut Vec<Found>) -> Result<()> {
+        for block in blocks(self.db, &source.page.id)? {
+            if self.may_show(source, &block)? {
+                found.extend(self.matched(source, &block));
             }
         }
         Ok(())

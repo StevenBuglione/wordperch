@@ -465,17 +465,7 @@ mod tests {
         assert_eq!(said, "Under the stair [1]. There too [2][1]. Nowhere.");
         let mut answer = with_sources(Answer::default(), &ledger);
         assert_eq!(answer.drew_on, ["work-river"]);
-        let named = |parts: &[Part]| -> Vec<(String, Option<String>, Option<String>)> {
-            parts
-                .iter()
-                .filter_map(|part| match part {
-                    Part::Citation {
-                        label, quote, block, ..
-                    } => Some((label.clone(), quote.clone(), block.clone())),
-                    _ => None,
-                })
-                .collect()
-        };
+        let named = |parts: &[Part]| parts.iter().filter_map(named_source).collect::<Vec<_>>();
         let line = Some("Beneath the third stair.".to_owned());
         assert_eq!(
             named(&answer.parts),
@@ -492,6 +482,16 @@ mod tests {
                 (NOTE_LABEL.to_owned(), None, Some("b2".to_owned())),
             ]
         );
+    }
+
+    fn named_source(part: &Part) -> Option<(String, Option<String>, Option<String>)> {
+        let Part::Citation {
+            label, quote, block, ..
+        } = part
+        else {
+            return None;
+        };
+        Some((label.clone(), quote.clone(), block.clone()))
     }
 
     fn streamed(pieces: &[&str]) -> (Vec<String>, String) {
