@@ -54,17 +54,13 @@ impl Release {
             } else {
                 ""
             };
-            format!(
-                "WordPerch {label}, {} {}{local}",
-                language.pick("build", "compilación"),
-                self.build
-            )
+            format!("{} {}{local}", language.pick("build", "compilación"), self.build)
         } else {
-            format!(
-                "WordPerch {label}, {}",
-                language.pick("a development build", "una compilación de desarrollo")
-            )
+            language
+                .pick("a development build", "una compilación de desarrollo")
+                .to_owned()
         };
+        let running = ["WordPerch ", &label, ", ", &running].concat();
         let body = self
             .changelog
             .as_deref()

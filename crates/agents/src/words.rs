@@ -12,6 +12,10 @@ const SAID: &[said::Pair] = &[
         "Podman está instalado, pero no responde en tu servidor",
     ),
     (
+        "Podman must run as the server's own user, never as root",
+        "Podman tiene que funcionar con el usuario propio del servidor, nunca como root",
+    ),
+    (
         "Podman must run rootless, as the server's own user and never as root",
         "Podman tiene que funcionar sin root, con el usuario propio del servidor y nunca como root",
     ),
@@ -71,6 +75,10 @@ const SAID: &[said::Pair] = &[
     (
         "{} {} isn't available for this server's processor ({}): The plugin names no download for it",
         "{} {} no está disponible para el procesador de este servidor ({}): el complemento no indica ninguna descarga para él",
+    ),
+    (
+        "The plugin names no download for it",
+        "El complemento no indica ninguna descarga para él",
     ),
     (
         "{} {} isn't available for this server's processor ({}): {}",
