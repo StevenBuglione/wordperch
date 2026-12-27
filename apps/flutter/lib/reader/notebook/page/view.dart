@@ -1353,7 +1353,7 @@ class NotePageViewState extends State<NotePageView>
       child: LineReach(
         write: writing && held.typed
             ? null
-            : () => _tapped(held, held.text.length, null),
+            : () => _tapped(look, held, held.text.length, null),
         child: Settle(
           places,
           held.id,
