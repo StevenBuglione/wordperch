@@ -6,6 +6,7 @@ import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
 import '../ui/expand_mark.dart';
+import '../ui/sheet_pull.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
 import 'chapter_name.dart';
@@ -17,7 +18,6 @@ import 'first_met.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
-import 'listening_guide.dart';
 import 'page_toned.dart';
 import 'phone_book_panel.dart';
 import 'phone_listening_guide.dart';
@@ -58,14 +58,11 @@ Future<void> openXray(
           ),
         )
       : listening == null
-      ? phone
-            ? await showBookPanel<XrayTarget>(
-                context,
-                PageToned(reader, child: guide),
-              )
-            : await showPanel<XrayTarget>(context, guide)
-      : phone
-      ? await Navigator.of(context).push(
+      ? await showBookPanel<XrayTarget>(
+          context,
+          PageToned(reader, child: guide),
+        )
+      : await Navigator.of(context).push(
           PageRouteBuilder<XrayTarget>(
             transitionDuration: motion(context, 430),
             reverseTransitionDuration: motion(context, 380),
@@ -79,13 +76,6 @@ Future<void> openXray(
               child: child,
             ),
           ),
-        )
-      : await showModalBottomSheet<XrayTarget>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: Tones.of(context).canvas,
-          constraints: const BoxConstraints(),
-          builder: (c) => ListeningGuide(session, book, listening, guide),
         );
   if (result == null || !context.mounted) return;
   listening?.pause();
@@ -172,7 +162,7 @@ class _GuideState extends State<_Guide> {
   });
   bool get spread =>
       widget.reader.listening &&
-      MediaQuery.sizeOf(context).width >= ListeningGuide.spreadWidth &&
+      MediaQuery.sizeOf(context).width >= 600 &&
       MediaQuery.textScalerOf(context).scale(1) <= 1.25;
   String _line(ReaderStrings words, Json entry) {
     final total = entry['total'] as int, here = entry['mentions'] as int;
@@ -247,7 +237,8 @@ class _GuideState extends State<_Guide> {
       return PopScope<XrayTarget>(
         canPop: name == null,
         onPopInvokedWithResult: (popped, _) {
-          if (!popped) select(null);
+          if (popped) return;
+          SheetPull.away(context) ? Navigator.pop(context) : select(null);
         },
         child: PhoneXrayPanel(
           title: widget.book.title,

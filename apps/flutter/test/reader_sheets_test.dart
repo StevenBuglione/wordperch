@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/ui/form_card.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
@@ -12,6 +13,7 @@ import 'support/reads_aloud.dart';
 import 'support/tv_sofa.dart';
 
 const _sheets = ['X-Ray', 'Contents', 'Find in book', 'Themes & Settings'];
+const _person = 'Mara';
 const _bare = FakeViewPadding(top: 24, bottom: 16);
 const _windows = <(String, Size, FakeViewPadding?, double)>[
   ('a phone', Size(402, 874), null, 1),
@@ -118,6 +120,57 @@ void main() {
     }
   }
 
+  for (final (window, screen) in const [
+    ('a phone', Size(402, 874)),
+    ('a phone on its side', Size(874, 402)),
+    ('a tablet', Size(834, 1194)),
+  ]) {
+    for (final (sheet, deeper) in const [
+      ('Themes & Settings', 'Customize'),
+      ('X-Ray', _person),
+    ]) {
+      testWidgets('Back leaves one level of $sheet and a pull leaves it whole '
+          'on $window', (tester) async {
+        await openPlayer(tester, screen: screen, (player) async {
+          final ground = player.layers;
+          final inner = find.descendant(
+            of: find.byWidgetPredicate(
+              (one) => one is BottomSheet || one is FormCard,
+            ),
+            matching: find.textContaining(deeper),
+          );
+          Future<void> goIn() async {
+            await player.tap('More');
+            await player.tap(sheet);
+            await tester.ensureVisible(inner.first);
+            await player.tour.settle();
+            await tester.tap(inner.first);
+            await player.tour.settle(40);
+            expect(player.layers, ground + 1, reason: 'inside $sheet');
+          }
+
+          await goIn();
+          final within = _said(tester);
+          await player.back();
+          expect(player.layers, ground + 1, reason: 'one level back');
+          expect(_said(tester), isNot(within));
+          await player.back();
+          expect(player.layers, ground, reason: 'the sheet closes');
+
+          await goIn();
+          final list = player.list!;
+          final inside = Offset(
+            list.left + list.width * .5,
+            list.top + list.height * .3,
+          );
+          await player.pull(inside, const Offset(0, 300), speed: 1200);
+          expect(player.layers, ground, reason: 'pulled away');
+          expect(find.byType(ReadingPage), findsOneWidget);
+        });
+      });
+    }
+  }
+
   testWidgets('Escape closes one layer and gives the button back its place', (
     tester,
   ) async {
@@ -204,6 +257,11 @@ void main() {
     });
   }
 }
+
+List<String> _said(WidgetTester tester) => [
+  for (final one in find.byType(Text).hitTestable().evaluate())
+    ?(one.widget as Text).data,
+];
 
 String _focused() {
   final at = FocusManager.instance.primaryFocus?.context;

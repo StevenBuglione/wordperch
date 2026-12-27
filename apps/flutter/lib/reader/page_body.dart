@@ -86,6 +86,14 @@ class _PageBody extends State<PageBody> {
     );
   }
 
+  void _outgrow() {
+    if (_selection == null) return;
+    _selection = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) selection = _selection;
+    });
+  }
+
   void letGo() {
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
@@ -232,7 +240,7 @@ class _PageBody extends State<PageBody> {
                 if (!continuous && page.end == r.text.length) {
                   _tail = GlobalKey();
                 }
-                selection = null;
+                _outgrow();
                 selectedPage = visible;
               }
               if (!continuous) expose(r, (start: page.start, end: page.end));
