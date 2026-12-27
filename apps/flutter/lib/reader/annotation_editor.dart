@@ -107,14 +107,11 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (widget.notes.drafts case final drafts?) unawaited(_recall(drafts));
   }
 
-  static const _pause = Duration(seconds: 1);
-  static const _longestUnkept = Duration(seconds: 5);
   NoteDraft? _left;
   late bool _ready = widget.notes.drafts == null;
   bool _over = false;
   Annotation? _savedSoFar;
-  Timer? _resting, _writingOn;
-  AppLifecycleListener? _life;
+  late String _lastWritten;
   Annotation? get _noted => widget.original ?? widget.draft;
   bool get _changedElsewhere =>
       widget.original != null && (_left?.changedSince(source) ?? false);
@@ -150,31 +147,19 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       }
       _ready = true;
     });
+    _lastWritten = current.body;
     prompt.addListener(_wrote);
     field.addListener(_wrote);
-    _life = AppLifecycleListener(onInactive: () => unawaited(_leftAlone()));
   }
 
   void _wrote() {
-    if (_over) return;
-    _resting?.cancel();
-    _resting = Timer(_pause, _keepDraft);
-    _writingOn ??= Timer(_longestUnkept, _keepDraft);
-  }
-
-  Future<void> _leftAlone() async {
-    if (!accessible) await manuscript.lettersArrived();
-    if (mounted) _keepDraft();
-  }
-
-  void _noLongerWaiting() {
-    _resting?.cancel();
-    _writingOn?.cancel();
-    _writingOn = null;
+    final now = current.body;
+    if (_over || now == _lastWritten) return;
+    _lastWritten = now;
+    _keepDraft();
   }
 
   void _keepDraft() {
-    _noLongerWaiting();
     final drafts = widget.notes.drafts;
     if (drafts == null || !_ready || _over) return;
     final note = _savedSoFar ?? _noted, p = widget.passage, left = _left;
@@ -196,7 +181,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   void _dropDraft() {
-    _noLongerWaiting();
     final drafts = widget.notes.drafts;
     if (drafts == null) return;
     for (final one in {_noted?.id ?? id, ?_left?.id}) {
@@ -211,16 +195,17 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   Future<void> _discardLeft() async {
     if (saving || !await _wordsArrived() || !mounted) return;
-    _dropDraft();
     final before = StudyEntry.parse(source);
     prompt.text = before.front;
     field.text = before.format == EntryFormat.note ? before.front : before.back;
+    _dropDraft();
     setState(() {
       entry = before;
       format = before.format;
       keep = true;
       _left = null;
     });
+    _lastWritten = current.body;
   }
 
   Annotation get _startedFrom {
@@ -302,8 +287,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   bool get dirty => current.changedFrom(source);
   @override
   void dispose() {
-    if (_resting?.isActive ?? false) _keepDraft();
-    _life?.dispose();
     FocusManager.instance.removeEarlyKeyEventHandler(_selectAll);
     history.dispose();
     promptHistory.dispose();
@@ -349,14 +332,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   Future<void> save() async {
     if (saving) return;
-    _keepDraft();
     if (!await _wordsArrived() || !mounted) return;
     if (_unready case final why?) return toast(context, why);
     setState(() => saving = true);
     try {
       for (var late = 0; late <= _sendsForLateLetters; late++) {
         final body = current.body;
-        _keepDraft();
         final saved = await _send(body);
         final whole = saved.body == body || saved.body == body.trim();
         if (!mounted) {
