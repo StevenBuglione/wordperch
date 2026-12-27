@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../leaving.dart';
@@ -66,13 +67,23 @@ class ViewPart extends StatelessWidget {
         };
       case 'row':
         return MergeSemantics(
-          child: Row(
-            spacing: 12,
-            children: [
-              Expanded(child: text(label, small, color: muted)),
-              Flexible(child: text(node['value'] as String, small, bold: true)),
-            ],
-          ),
+          child: stacksRows(context)
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    text(label, small, color: muted),
+                    text(node['value'] as String, small, bold: true),
+                  ],
+                )
+              : Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(child: text(label, small, color: muted)),
+                    Flexible(
+                      child: text(node['value'] as String, small, bold: true),
+                    ),
+                  ],
+                ),
         );
       case 'chips':
         return Wrap(

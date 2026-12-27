@@ -18,7 +18,7 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
 
   final names = [for (final page in phonePages) page.name];
-  final first = names.indexOf('Your server');
+  final first = names.indexOf('Settings');
   final last = names.indexOf('Trusted devices');
   final films = {for (final page in filmPages) page.name};
   for (final page in phonePages.sublist(first, last + 1)) {

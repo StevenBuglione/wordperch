@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/tones.dart';
 import '../../ui/typography.dart';
+import '../../ui/worded_end.dart';
 import '../settings/route.dart' show preferenceBackground;
 import 'palette.dart';
 
@@ -25,11 +26,23 @@ Color perchQuiet(BuildContext context) => Tones.of(context) == Tones.contrast
 
 InputDecoration perchFace(String label, Color quiet) => InputDecoration(
   hint: ExcludeSemantics(
-    child: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: type(17, tracking: -.2, height: 1.3, color: quiet),
+    child: Builder(
+      builder: (context) {
+        final large = stacksRows(context);
+        final said = Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: large ? null : TextOverflow.ellipsis,
+          style: type(17, tracking: -.2, height: 1.3, color: quiet),
+        );
+        if (!large) return said;
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: said,
+        );
+      },
     ),
   ),
   isCollapsed: true,
