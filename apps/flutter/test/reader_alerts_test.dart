@@ -321,6 +321,21 @@ void main() {
     expect(calls.last.url.path, '/api/v2/me/inbox');
     expect(calls.last.headers['Accept-Language'], 'es');
   });
+  test('every start tells the server the language, changed or not', () async {
+    create();
+    local.addAll({
+      'alerts.device': 'on',
+      'alerts.reader': 'https://reader.invalid.reader.reader',
+      'alerts.language': 'es',
+      'push.registered': '1',
+      'push.state': 'on',
+    });
+    alerts.account.api.language = 'es';
+    await alerts.start();
+    final registration = calls.singleWhere((r) => r.method == 'PUT');
+    expect(registration.url.path, '/api/v2/me/push/prior-device');
+    expect(registration.headers['Accept-Language'], 'es');
+  });
   test('returning from a background notification does not repeat it', () async {
     create();
     await alerts.start();
