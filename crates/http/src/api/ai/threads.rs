@@ -58,7 +58,7 @@ async fn may_ask<S: Services>(api: &Arc<Api<S>>, token: Option<&Token>, display:
         return Ok(());
     }
     let reader = super::super::catalog::reader(api, token.cloned(), display).await?;
-    super::super::tv::lent::may_ask(api, reader.device.as_deref()).await
+    super::super::tv::lent::may_ask(api, reader.device.as_deref(), false).await
 }
 
 pub(super) async fn create_route<S: Services>(

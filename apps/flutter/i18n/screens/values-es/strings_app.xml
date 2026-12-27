@@ -290,7 +290,6 @@
     <string name="setup_step_done">Hecho</string>
     <string name="setup_do_it_now">Hacerlo ahora</string>
     <string name="setup_done_setting_up">Ya terminé la configuración</string>
-    <string name="setup_finish_card_title">Termina la configuración</string>
     <plurals name="setup_finish_card_body">
         <item quantity="one">%1$d de %2$d paso hecho. Falta: %3$s.</item>
         <item quantity="other">%1$d de %2$d pasos hechos. Falta: %3$s.</item>

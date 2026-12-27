@@ -101,6 +101,15 @@ class TestFilesTests(unittest.TestCase):
         self.assertEqual(0, code, output)
         self.assertIn("browser: chromium 156.0.1.2", output)
 
+    def test_the_browser_checks_run_whole_or_in_the_two_parts_of_the_gate(self):
+        for name in ("app", "opened"):
+            self.write(f"tests/integration/{name}.py", f"print('this is {name}')\n")
+        self.table('browser = ["tests/integration/app.py"]\nreader = ["tests/integration/opened.py"]\n')
+        for option, parts in (("--browser", {"app", "opened"}), ("--app-browser", {"app"}), ("--reader", {"opened"})):
+            with self.subTest(option):
+                code, output = self.call("run", option)
+                self.assertEqual((0, parts), (code, {name for name in ("app", "opened") if f"this is {name}" in output}))
+
     def test_a_list_needs_reasons_and_real_files_and_no_repeats(self):
         self.write("tests/integration/phone.py", "")
         listed = '[[by_hand]]\nwhy = "%s"\nfiles = ["tests/integration/phone.py"%s]\n'

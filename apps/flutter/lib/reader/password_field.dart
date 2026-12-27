@@ -31,6 +31,7 @@ class PasswordField extends StatefulWidget {
     this.known = false,
     this.onChanged,
     this.onSubmitted,
+    this.focus,
     super.key,
   });
   final TextEditingController controller;
@@ -38,6 +39,7 @@ class PasswordField extends StatefulWidget {
   final bool enabled, known;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
+  final FocusNode? focus;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -51,6 +53,7 @@ class _PasswordFieldState extends State<PasswordField> {
     widget.label,
     TextField(
       controller: widget.controller,
+      focusNode: widget.focus,
       enabled: widget.enabled,
       obscureText: !shown,
       autocorrect: false,

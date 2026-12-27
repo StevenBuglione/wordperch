@@ -60,6 +60,13 @@ pub struct AiModelAccount {
     #[wire(optional, default = "false")]
     pub free: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        default = "false",
+        description = "The reader pays for each use of this account's models, except the free ones."
+    )]
+    pub by_use: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub models: Option<Vec<AiModel>>,
 }

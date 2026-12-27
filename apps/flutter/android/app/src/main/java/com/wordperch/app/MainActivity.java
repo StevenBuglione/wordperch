@@ -47,6 +47,7 @@ public class MainActivity extends FlutterActivity {
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
     private NetworkBridge network;
+    private DownloadBridge downloads;
     private ReachBridge reach;
     private ScreenBridge screen;
     private VoiceBridge voice;
@@ -116,6 +117,8 @@ public class MainActivity extends FlutterActivity {
         lock = null;
         if (network != null) network.dispose();
         network = null;
+        if (downloads != null) downloads.dispose();
+        downloads = null;
         if (reach != null) reach.dispose();
         reach = null;
         if (screen != null) screen.dispose();
@@ -174,6 +177,7 @@ public class MainActivity extends FlutterActivity {
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
         network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());

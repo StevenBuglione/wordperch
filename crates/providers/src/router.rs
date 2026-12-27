@@ -238,7 +238,7 @@ pub fn declaration() -> Declaration {
         id: "openrouter".into(),
         label: "OpenRouter".into(),
         recipient: "openrouter".into(),
-        payer: "personal-credits".into(),
+        payer: wordperch_providers_api::PAID_BY_USE.into(),
         tasks: TASKS
             .iter()
             .map(|task| Capability {

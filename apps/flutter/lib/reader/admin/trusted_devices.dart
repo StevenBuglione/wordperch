@@ -155,48 +155,6 @@ class AdminLinkOffer extends StatelessWidget {
   };
 }
 
-class AdminDevicesAround extends StatelessWidget {
-  const AdminDevicesAround(this.devices, this.child, {super.key});
-  final AdminDevices? devices;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final offer = devices?.offer;
-    final overview = KeyedSubtree(
-      key: const ValueKey('overview'),
-      child: child,
-    );
-    final rows = PhoneGroup(
-      [
-        if (offer != null)
-          PhoneRow(
-            offer.title,
-            leading: const PreferenceIcon('identity', Icons.shield_outlined),
-            tint: Tones.of(context).accent,
-            disclosure: false,
-            onTap: offer.run,
-          ),
-        PhoneRow(
-          context.words.adminTrustedDevices,
-          leading: const PreferenceIcon('devices', Icons.phone_iphone),
-          onTap: devices?.open,
-        ),
-      ],
-      indent: 62,
-      footer: offer?.note,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: devices == null
-          ? [overview]
-          : offer == null
-          ? [overview, rows]
-          : [rows, overview],
-    );
-  }
-}
-
 class TrustedDevicesPage extends StatefulWidget {
   const TrustedDevicesPage(this.api, {super.key});
   final Api api;

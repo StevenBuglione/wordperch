@@ -134,6 +134,10 @@ draft::video::listing::trait Video::fn sections (& self) -> Result < Vec < Secti
 draft::video::pub use file :: VideoFile ;
 draft::video::pub use listing :: bindings :: wordperch :: draft :: video_types :: { ClipKind , FilePlace , Identifier , Item , Kind , Section , Version , VideoFailure , } ;
 draft::video::pub use listing :: { Listed , Listing , Video } ;
+event_chapters::const fn exported < T : exports :: Guest > ()
+event_chapters::fn chapter_name (event : & ReaderEvent) -> Option < String >
+event_chapters::impl < T : Exports >T : exports :: Guest
+event_chapters::impl < T : Exports >T::fn named (event : String , name : String)
 facts::const LONGEST_NOTE: usize
 facts::const MOST_CANDIDATES: usize
 facts::const MOST_STEPS: usize
@@ -330,6 +334,7 @@ pub use bindings :: wordperch :: plugin :: http :: { HttpError , HttpResult } ;
 pub use bindings :: wordperch :: plugin :: library :: BookFacts ;
 pub use bindings :: wordperch :: plugin :: types :: { Access , BookQuery , Caller , Method , ViewSlot } ;
 pub use contributions :: contribution_problems ;
+pub use event_chapters :: chapter_name ;
 pub use imports :: { clock , http , library , log , reader_storage , settings , storage } ;
 pub use plugin :: Plugin ;
 pub use router :: { Handler , Router , match_path } ;
@@ -378,6 +383,7 @@ test_host::impl < P : Plugin + Default >TestHost < P >::fn call (& self , caller
 test_host::impl < P : Plugin + Default >TestHost < P >::fn call_with_body (& self , caller : & Caller , method : Method , path : & str , body : Option < & str > ,) -> Result < Response , CallError >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn chapter_summary (& self , assistant : & str , passage : Passage , language : & str) -> Result < Summary , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn deliver (& self , hook : & str , event : ReaderEvent) -> Result < () , HookFailure >
+test_host::impl < P : Plugin + Default >TestHost < P >::fn deliver_in (& self , chapter : & str , hook : & str , event : ReaderEvent) -> Result < () , HookFailure >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn destination (& self) -> String
 test_host::impl < P : Plugin + Default >TestHost < P >::fn handle (& self , request : Request) -> Result < Response , String >
 test_host::impl < P : Plugin + Default >TestHost < P >::fn holds (& self , folder : & str , path : & str , stamp : & str) -> bool

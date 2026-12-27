@@ -366,7 +366,7 @@ class _ServerHomeState extends State<ServerHome>
     TileMark mark = TileMark.none,
     VoidCallback? open,
   }) => SettingsLine(
-    place.title(context.words, phone: true),
+    place.title(context.words),
     value: value,
     badge: badge,
     leading: LiveTile(look, clock: bird, mark: mark),
@@ -432,6 +432,7 @@ class _ServerHomeState extends State<ServerHome>
               ? w.serverNoneYet
               : _counted(watch.plugins, (_, shown) => shown),
         ),
+        _line(ServerPlace.days, OwnerPlace.specialDays),
       ]),
       SettingsGroup([
         _line(
@@ -500,7 +501,7 @@ class PlaceRow extends StatelessWidget {
   final ValueChanged<OwnerPlace> open;
   @override
   Widget build(BuildContext context) => PhoneRow(
-    place.title(context.words, phone: true),
+    place.title(context.words),
     leading: PreferenceIcon(place.name, place.icon),
     onTap: () => open(place),
   );

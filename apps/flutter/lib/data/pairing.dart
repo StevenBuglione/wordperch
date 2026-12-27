@@ -40,12 +40,14 @@ class Pairing {
     String code, {
     bool askFirst = false,
     bool? ai,
+    bool? aiByUse,
   }) => ApiCalls(api).approveDisplayPairing(
     id: id,
     body: DisplayApproval(
       code: _code(code),
       askFirst: askFirst ? true : null,
       ai: ai,
+      aiByUse: aiByUse,
     ),
   );
 

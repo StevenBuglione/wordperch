@@ -5,13 +5,13 @@ Home keeps itself fresh without anyone maintaining it ([#99](https://github.com/
 - **Each reader's own rows,** from their library and reading history.
 - **The household edition's themed rows,** from the calendar, the owner's dates and the library's own genres and tags.
 
-The server builds the rows as data. Clients draw them with the design system's existing rows, so neither the rules nor the model design a screen.
+The server builds the rows as data. Clients draw them with the design system's existing rows, so the rules never design a screen.
 
 | Part | Code |
 | --- | --- |
 | A reader's rows, and how an edition's rows narrow to them | [`wordperch_library::home::shelves`](../../../crates/library/src/home/shelves.rs) |
 | Holidays, seasons and theme words | [`wordperch_library::home::calendar`](../../../crates/library/src/home/calendar.rs) |
-| Editions, rotation, tagging and the model | [`wordperch_library::home::editions`](../../../crates/library/src/home/editions.rs) |
+| Editions, rotation and special days | [`wordperch_library::home::editions`](../../../crates/library/src/home/editions.rs) |
 | The owner's controls | [`crates/http/src/api/home`](../../../crates/http/src/api/home) |
 
 `GET /api/v2/home` and `/api/v2/display/home` return the rows as `shelves`.
@@ -70,7 +70,7 @@ US holidays ramp up. Each shows from the start of its window, leads the themed r
 | Back to school | August 15 to September 15 | Never |
 | Winter, spring, summer and autumn reads | Each meteorological season | Never |
 
-The owner can add dates, such as a book club meeting, with a window of up to two months. Each date has words that match its books. An owner's date leads for its whole window.
+The admin can add [special days](#special-days), such as a birthday or a book club meeting. Such a date leads for its whole window.
 
 A theme matches a book when one of its words appears as a whole word or phrase in the book's library genres or tags. So "Winter" and "Snow Stories" match winter, while "Fallout" doesn't match autumn. The catalog keeps each book's Kavita tags beside its genres (catalog format 6). The library protocol's `BookListing.tags` carries them, and the field is optional for other libraries. A row also needs at least 3 matching books.
 
@@ -78,46 +78,23 @@ A theme matches a book when one of its words appears as a whole word or phrase i
 
 Books featured in an edition sort last for the next 14 days, so a long season keeps changing. The rest are ordered from the date.
 
-### The household model
+### No AI
 
-The owner can let the household's pinned local Ollama model help in **Admin > Home**. It is off by default, and only a pinned local model is used. It does two jobs.
+Home never asks an AI. An earlier server could let a local model write row titles and tag books, off unless the owner turned it on. The Rust server never took that over: it refuses the setting, sends nothing, and no page has a switch for it. `ai` and `aiAvailable` stay in the API, always false, for older apps. Tags an earlier server saved still help a theme find its books.
 
-- **Tagging.** It tags books from their metadata, choosing from a fixed list: spooky, cozy, holiday, fresh-start, romance, school, winter, spring, summer and autumn.
-  - It sees the title, genres, tags and up to 400 characters of the description. It never sees a book's text.
-  - A book is tagged once. It is tagged again only when that metadata changes.
-  - Each hourly run tags at most 64 books, 8 per request.
-- **Arranging.** It chooses and orders the day's themed rows, and writes their titles and lines.
-  - It sees only the themes, their reasons, book counts and common genres. It never sees a title, writer or description.
-  - It may add up to two combined rows, each a theme with the genre most of its books share, such as "winter" and "mystery".
-  - A pinned or leading theme stays first, whatever the model says.
+The server prepares today's and tomorrow's editions every hour, starting soon after it starts.
 
-Core checks every answer:
+### Special days
 
-- Each row ID is one it offered, and appears only once.
-- There are at most six rows.
-- Titles are 3 to 40 characters and lines 8 to 80.
-- Neither contains:
-  - control characters, emoji, markup or links;
-  - the title or writer of any book in the day's themes.
+**Your server → Special days** has the server's own dates and one switch, **Show holidays**.
 
-Anything wrong, a timeout, or the model being off or missing, means the rules' edition is used.
+- **A date** has a name and a day, and can come back every year. A day of February 29 is February 28 in other years. A date saved before, or through the API, can last up to two months. It keeps its length when it's moved.
+- **Its books** match the words saved with it. The page doesn't ask for words, so a new date uses its name: "Mystery club" shows mysteries. When fewer than three books fit, it shows any of the server's books, in the usual rotation.
+- **Show holidays** covers Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day. Back to school and the seasons aren't holidays, so they stay.
 
-The server works on this hourly, starting soon after it starts.
+A change shows on Home at once.
 
-- **Today's edition** holds once saved.
-- **Tomorrow's edition** is tried with the model each hour until it passes, so the model's titles arrive with the next day.
-
-### The owner's controls
-
-**Admin > Home** (`/api/v2/admin/home`) shows today's and tomorrow's editions, with each row's books, line and source. From there the owner can:
-
-- turn the household model on or off;
-- turn any theme or date off;
-- pin one, so it shows every day, first among the themes;
-- freeze today's layout until they unfreeze it;
-- add and remove their own dates.
-
-A change shows on Home at once, except the model's titles, which arrive with the next day's edition.
+Freezing Home, pinning a row, turning off a single theme and tomorrow's preview left the app on purpose, with the simpler settings. `/api/v2/admin/home` still has them. On a server with a saved value, **Advanced** shows **Go back to the usual Home**, which clears it.
 
 ## Clients
 
@@ -129,6 +106,7 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
 
 - The unit tests in `wordperch_library::home` cover holiday windows and peaks, seasons across the year and whole-word matching.
 - The conformance suite (`crates/conformance/src/suite/home.rs`) covers Home for a reader and their TV, the owner's controls (a theme turned off, one pinned, the layout frozen) and the owner's dates.
+- `crates/library/tests/home_rows/editions.rs` covers dates saved before yearly dates, yearly dates, dates with only a name and holidays turned off. `apps/flutter/test/special_days_page_test.dart` covers the page, and a saved date on Home on a phone, an iPad, a wide window and a TV.
 - `apps/flutter/test/reader_shelves_test.dart` covers the device's row settings and their order.
 
 The Playground's sample server sends three curated rows, the holiday one leading.

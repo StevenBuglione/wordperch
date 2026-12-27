@@ -137,6 +137,7 @@ enum WpSymbol {
   captions(drawCaptions),
   image(drawImage),
   film(drawFilm),
+  calendar(drawCalendar),
   file(drawFile),
   fileUp(drawFileUp),
   note(drawNote),

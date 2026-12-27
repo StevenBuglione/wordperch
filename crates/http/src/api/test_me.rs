@@ -7,6 +7,7 @@ use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use wordperch_core::reading::shared::is_uuid;
+use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
 use wordperch_intelligence_api::rules::test_me::{Chapters, Judged, Kept, Kind, Question, Round, chapters, round};
 use wordperch_library_api::notes::Notes as _;
@@ -149,8 +150,9 @@ async fn show<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String, displ
     let mut look = look(api, &reader.grant.id, (&book, &title)).await?;
     let judges = match &look.owned {
         Some(owned) => {
-            let lent = lent::may_ask(api, reader.device.as_deref()).await.is_ok();
-            lent && filling::choice(api, owned, judging::TASK).await?.is_some()
+            let choice = filling::choice(api, owned, judging::TASK).await?;
+            let by_use = choice.as_ref().is_some_and(|choice| choice.gate().route.by_use);
+            choice.is_some() && lent::may_ask(api, reader.device.as_deref(), by_use).await.is_ok()
         }
         None => false,
     };
@@ -190,7 +192,7 @@ async fn judge<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
     let Some(choice) = filling::choice(api, &owned, judging::TASK).await? else {
         return Ok(stream(&Verdict::from(State::None), None));
     };
-    lent::begin(api, &reader, &answered.operation_id).await?;
+    lent::begin(api, &reader, &answered.operation_id, choice.gate().route.by_use).await?;
     if filling::known(api, &owned.reader, &answered.operation_id).await? {
         return Ok(stream(&Verdict::from(State::Failed), None));
     }

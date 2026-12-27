@@ -45,6 +45,7 @@ import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
 import 'devices/tv_question.dart';
+import 'download_watch.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
@@ -616,6 +617,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.resumePending((message) {
       if (mounted) toast(context, message);
     });
+    _watch = DownloadWatch.of(session.downloads?.keeper, () => context.words);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       routes = ReaderNavigation.of(context);
@@ -712,6 +714,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   late final AppLifecycleListener _back;
+  DownloadWatch? _watch;
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -720,6 +723,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
+    _watch?.dispose();
     homeScroll.dispose();
     homeShelves.dispose();
     search.dispose();

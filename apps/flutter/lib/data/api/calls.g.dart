@@ -2352,6 +2352,11 @@ final class ApiCalls {
     return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
+  Future<AdminHome> changeAdminHomeDate({required String id, required AdminHomeDateInput body, String? reader}) async {
+    final reply = await api.call(Operation.changeAdminHomeDate, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
+  }
+
   Future<AdminHome> removeAdminHomeDate({required String id, String? reader}) async {
     final reply = await api.call(Operation.removeAdminHomeDate, path: {'id': id}, reader: reader);
     return _decode(() => AdminHome.fromJson(_json(reply) as Json));
@@ -3612,6 +3617,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.adminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.updateAdminHome, 200) => AdminHome.fromJson(json as Json),
     (Operation.addAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
+    (Operation.changeAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
     (Operation.removeAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
     (Operation.adminLibraries, 200) => AdminLibraries.fromJson(json as Json),
     (Operation.adminLibraryAdd, 201) => AdminLibraries.fromJson(json as Json),

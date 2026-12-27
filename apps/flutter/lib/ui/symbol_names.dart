@@ -156,6 +156,7 @@ final symbolNames = <IconData, WpSymbol>{
   Icons.tablet_mac: WpSymbol.tablet,
   Icons.tv: WpSymbol.tv,
   Icons.movie_outlined: WpSymbol.film,
+  Icons.calendar_today_outlined: WpSymbol.calendar,
   Icons.phonelink: WpSymbol.devices,
   Icons.settings_remote: WpSymbol.remote,
   Icons.favorite_border: WpSymbol.heart,

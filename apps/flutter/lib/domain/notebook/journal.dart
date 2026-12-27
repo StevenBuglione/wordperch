@@ -17,6 +17,7 @@ class Scrap {
   String get quote => json['quote'] as String? ?? '';
   String get text => notePiece(json['text'] as String? ?? '');
   int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get chapterTitle => json['chapterTitle'] as String?;
   String? get thread => json['thread'] as String?;
   int get made => (json['createdAt'] as num?)?.toInt() ?? 0;
   ({String href, int start, int end})? get spot => switch (json) {
@@ -36,6 +37,7 @@ class OpenQuestion {
   String get block => json['block'] as String;
   String get text => json['text'] as String? ?? '';
   int? get chapter => (json['chapter'] as num?)?.toInt();
+  String? get chapterTitle => json['chapterTitle'] as String?;
 }
 
 class Journal {
@@ -101,6 +103,13 @@ class JournalStretch {
   final pages = <PageCard>[];
   final questions = <OpenQuestion>[];
   final scraps = <Scrap>[];
+
+  String? get title => [
+    for (final page in pages) page.chapterTitle,
+    for (final question in questions)
+      if (question.chapter == chapter) question.chapterTitle,
+    for (final scrap in scraps) scrap.chapterTitle,
+  ].nonNulls.firstOrNull;
 }
 
 typedef JournalThread = ({

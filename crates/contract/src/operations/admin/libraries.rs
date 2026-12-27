@@ -35,7 +35,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             Operation {
                 method: Method::Put,
                 id: "updateAdminHome",
-                summary: Some("Turns the household model, a theme or freezing on or off, or pins a theme"),
+                summary: Some("Turns holidays, a theme or freezing on or off, or pins a theme"),
                 description: None,
                 needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
                 parameters: &[],
@@ -107,37 +107,80 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
     PathItem {
         path: "/api/v2/admin/home/dates/{id}",
         parameters: &[],
-        operations: &[Operation {
-            method: Method::Delete,
-            id: "removeAdminHomeDate",
-            summary: Some("Removes a date of the owner's"),
-            description: None,
-            needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string"}"#),
-            }],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "The owner's Home controls and editions",
-                    &[Media {
+        operations: &[
+            Operation {
+                method: Method::Put,
+                id: "changeAdminHomeDate",
+                summary: Some("Changes a date of the owner's"),
+                description: Some("Without words, it keeps the words it had."),
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
+                parameters: &[Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                }],
+                body: Some(Body {
+                    required: true,
+                    content: &[Media {
                         media_type: "application/json",
-                        schema: Schema::of::<t::AdminHome>(),
+                        schema: Schema::of::<t::AdminHomeDateInput>(),
                     }],
-                ),
-                error("401"),
-                error("403"),
-                error("404"),
-                error("503"),
-            ],
-            display: Display::No,
-        }],
+                }),
+                responses: &[
+                    reply(
+                        "200",
+                        "The owner's Home controls and editions",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::AdminHome>(),
+                        }],
+                    ),
+                    error("400"),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("413"),
+                    error("415"),
+                    error("422"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+            Operation {
+                method: Method::Delete,
+                id: "removeAdminHomeDate",
+                summary: Some("Removes a date of the owner's"),
+                description: None,
+                needs: Needs::Scoped(Permission::ManageLibraries, Scope::Admin),
+                parameters: &[Parameter {
+                    name: "id",
+                    location: Location::Path,
+                    required: Some(true),
+                    description: None,
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string"}"#),
+                }],
+                body: None,
+                responses: &[
+                    reply(
+                        "200",
+                        "The owner's Home controls and editions",
+                        &[Media {
+                            media_type: "application/json",
+                            schema: Schema::of::<t::AdminHome>(),
+                        }],
+                    ),
+                    error("401"),
+                    error("403"),
+                    error("404"),
+                    error("503"),
+                ],
+                display: Display::No,
+            },
+        ],
     },
     PathItem {
         path: "/api/v2/admin/libraries",

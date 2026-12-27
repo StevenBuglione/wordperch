@@ -11,6 +11,7 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt as _;
 use tokio::sync::oneshot;
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _};
+use wordperch_intelligence_api::gate::Route;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Whose};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::Place;
@@ -67,8 +68,8 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
         Box::pin(async { Ok(self.title.to_owned()) })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
-        super::tv::lent::lent::<S>(db, self.tv)?;
+    fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
+        super::tv::lent::lent::<S>(db, self.tv, route.by_use)?;
         if S::AiReturning::allows::<Ports<S>>(db, self.owned.whose(), self.place)? {
             Ok(())
         } else {

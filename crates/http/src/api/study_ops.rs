@@ -189,7 +189,7 @@ async fn prepare<S: Services>(
     let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
     if planned.dispatch {
-        lent::may_ask(api, reader.device.as_deref()).await?;
+        lent::may_ask(api, reader.device.as_deref(), planned.by_use()).await?;
     }
     let prepared = operations.prepare(
         Owner::new(&reader.grant.id, &session::<S>(&operations, &reader)?),
@@ -345,7 +345,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let planned = plan::plan(api, &reader, &book, ticket.request(), &operations, false).await?;
     ticket.check_plan(&planned.proof, planned.dispatch, now())?;
     if planned.dispatch {
-        lent::begin(api, &reader, &input.operation_id).await?;
+        lent::begin(api, &reader, &input.operation_id, planned.by_use()).await?;
     }
     let first = StudyPage {
         preparing: true,
@@ -382,7 +382,7 @@ async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
         return Ok(stream(page, None));
     }
     if let Some(operation) = &input.operation_id {
-        lent::begin(api, &reader, operation).await?;
+        lent::begin(api, &reader, operation, planned.by_use()).await?;
     }
     let (api, first) = (Arc::clone(api), planned.preview.clone());
     Ok(stream(

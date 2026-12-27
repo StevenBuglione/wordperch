@@ -74,7 +74,7 @@ pub(super) async fn begin<S: Services>(
     if agreed != [true] {
         return Err(Stop::Reply(error(StatusCode::FORBIDDEN, "speech_consent_required")));
     }
-    let lent = lent::may_ask(api, reader.device.as_deref()).await;
+    let lent = lent::may_ask(api, reader.device.as_deref(), true).await;
     if super::withheld(found.paid_by, lent.is_ok()) {
         lent?;
     }

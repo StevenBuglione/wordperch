@@ -1,6 +1,6 @@
-# Settings on a phone
+# Settings
 
-Phones have one short Settings page ([#318](https://github.com/StevenBuglione/wordperch/issues/318)). Tablets, the web and TV keep their earlier pages until they get their own review, so instructions elsewhere in these documents that name those pages still hold there. This page says where each thing is on a phone.
+Phones have one short Settings page ([#318](https://github.com/StevenBuglione/wordperch/issues/318)). Tablets and wide browser windows have the same rows, with the list on one side and the page on the other. TV has its own pages. This page says where each thing is on a phone, and **Your server** has the same pages at every size.
 
 Tapping your picture at the top of a page opens it. A red dot on the picture means the Inbox has something new, or that an AI request needs you. The Inbox count comes from the last time the app read it, and the AI count from the activity feed already open, so the dot adds no requests of its own.
 
@@ -33,7 +33,7 @@ After the code, the phone asks **Make Sam the admin of this server?** One tap li
 
 ## Your server
 
-The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
+The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, [Special days](home-rows.md#special-days), Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
 
 No page here has a refresh button on a phone. A page looks again when it opens, when you return to it, when the app comes back and every 30 seconds while it's shown. Pulling down does the same. `FreshScope` in `settings/fresh.dart` runs it, and a part of a page takes part through `KeepsFresh`.
 
@@ -42,6 +42,7 @@ No page here has a refresh button on a phone. A page looks again when it opens, 
 | Before | On a phone now |
 | --- | --- |
 | Readers and devices | **People**. Each person has a switch for AI. |
+| Home → your own dates | **Special days**, with one switch for holidays |
 | Feedback | **People → Messages from readers** |
 | Server settings → Readers can lend books | **Libraries** |
 | Jobs → Back up now | **Backups**, which also restores and deletes them |
@@ -54,14 +55,14 @@ No page here has a refresh button on a phone. A page looks again when it opens, 
 | API keys | **Advanced → API keys** |
 | Server settings, system health, owner recovery | **Advanced → Server details** |
 
-## What left the phone
+## What left Settings
 
-These are gone from the phone. A saved value stays saved and still applies, because the other displays share it.
+These are gone from the phone. A saved value stays saved and still applies. What belonged to **Your server** is gone at every size.
 
 - The Home row switches, arranging tabs and the way a book opens. If any of them differ from the usual, Theme & text shows **Use the usual layout**.
 - A model for each feature, favorite models and their ranking. If a feature has its own model, AI & voice offers to use one model for everything.
-- Home themes and dates. If Home is frozen or a theme is pinned, Advanced shows **Go back to the usual Home**.
-- The size of the offline store.
+- Freezing Home, pinning a row, turning off a single theme and tomorrow's preview. If any of them is saved, Advanced shows **Go back to the usual Home**.
+- The size of the [offline store](offline.md#on-the-server). The API still has it.
 - Quiet hours. The phone's own settings decide. A saved choice other than 10 PM to 7 AM shows a switch that turns it off.
 - Reading speed for time estimates.
 - Listen's voice sample and speed. Listen has both.
