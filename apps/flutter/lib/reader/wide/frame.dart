@@ -30,6 +30,7 @@ class WideFrame extends StatelessWidget {
     this.held,
     this.over,
     this.field,
+    this.headed = false,
     this.heldWidth,
     this.seat,
     this.composer,
@@ -41,6 +42,7 @@ class WideFrame extends StatelessWidget {
   final Widget light, child;
   final Widget? leading, trailing, account, held, over, composer;
   final ValueListenable<double>? field;
+  final bool headed;
   final double Function(double width)? heldWidth;
   final HeldSeat? seat;
   final VoidCallback? escape;
@@ -247,7 +249,7 @@ class WideFrame extends StatelessWidget {
                         PositionedDirectional(
                           start: start + (seat?.start ?? 0),
                           width: slot,
-                          top: over == null ? first : first + pane,
+                          top: over == null && !headed ? first : first + pane,
                           bottom: foot,
                           child: MediaQuery(
                             data: around.copyWith(

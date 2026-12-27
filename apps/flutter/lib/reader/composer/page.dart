@@ -39,11 +39,12 @@ class ChatPage extends StatelessWidget {
     this.playing,
     this.film,
     this.barred = false,
+    this.headed = false,
     this.closes = false,
     super.key,
   });
   final ChatDesk desk;
-  final bool active, history, closes, barred;
+  final bool active, history, closes, barred, headed;
   final ValueChanged<bool>? toggleHistory;
   final ValueChanged<BuildContext> models;
   final VoidCallback? back;
@@ -146,7 +147,7 @@ class ChatPage extends StatelessWidget {
               child: ValueListenableBuilder(
                 valueListenable: desk.roomy,
                 builder: (context, roomy, head) {
-                  final covered = roomy && capsule == null;
+                  final covered = roomy && !headed && capsule == null;
                   return IgnorePointer(
                     ignoring: covered,
                     child: ExcludeSemantics(

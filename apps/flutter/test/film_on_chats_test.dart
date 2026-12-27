@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/composer/turns.dart';
 import 'package:wordperch_playground/reader/watch/film_capsule.dart';
 import 'package:wordperch_playground/reader/watch/film_face.dart';
 import 'package:wordperch_playground/reader/watch/run_strip.dart';
+import 'package:wordperch_playground/ui/navigation_mark.dart';
 
 import 'support/film_scene.dart';
 import 'support/phone_tour.dart';
@@ -182,6 +183,7 @@ void main() {
       expect(_field, findsNothing);
       await scene.stopsAndGoesOn(_bar);
       await scene.keyboard(200);
+      expect(find.byType(NavigationMark).hitTestable(), findsNothing);
       expect(
         scene.tester.getRect(_bar).bottom,
         lessThanOrEqualTo(screen.height - 200),
@@ -208,6 +210,11 @@ void main() {
   ) async {
     await scene.minimized();
     await scene.tour.show(ChatRoute(scene.session, book: scene.tour.book));
+    await scene.stopsAndGoesOn(_capsule);
+    await scene.keyboard(336);
+    await scene.write(_long);
+    await scene.write('$_long $_long $_long');
+    await scene.tour.tap('More room to write');
     await scene.stopsAndGoesOn(_capsule);
     scene.session.filmRun.value!.close().ignore();
     await scene.tour.settle();
