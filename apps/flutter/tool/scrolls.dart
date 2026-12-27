@@ -9,7 +9,8 @@ final _moves = RegExp(
 
 bool _animation(String text, String name) => RegExp(
   'AnimationController\\??\\s+(?:get\\s+)?$name\\b'
-  '|\\b$name\\s*=\\s*AnimationController\\b',
+  '|\\b$name\\s*=\\s*AnimationController\\b'
+  '|\\b$name[!?]*\\.(?:animateBack|isAnimating|addStatusListener)\\b',
 ).hasMatch(text);
 
 String _found(String path, String text, RegExpMatch move) {
