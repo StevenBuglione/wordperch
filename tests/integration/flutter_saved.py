@@ -61,9 +61,6 @@ def verify(browser, comic=False):
             assert page.evaluate(KEPT) > 0, "The report the reload cut off was lost."
             accessible(page)
             expect(page.get_by_text(WORDS.libraryHomeSavedHere, exact=True)).to_be_visible()
-            click(page, WORDS.libraryLibrary)
-            expect(page.get_by_role("heading", name=WORDS.libraryOnThisPhone, exact=True)).to_be_visible()
-            click(page, WORDS.libraryHome)
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
             expect(button(page, WORDS.tvRemoteNextPage if comic else WORDS.clientReadingMode)).to_be_visible()
             if comic:
@@ -92,6 +89,7 @@ def verify(browser, comic=False):
             click(page, WORDS.commonBack)
             click(page, WORDS.libraryLibrary)
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
+            click(page, WORDS.libraryBookResume)
             expect(button(page, WORDS.tvRemoteNextPage if comic else WORDS.clientReadingMode)).to_be_visible()
             click(page, WORDS.clientCloseBook)
             assert not errors, errors

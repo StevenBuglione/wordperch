@@ -16,8 +16,7 @@ from statistics import median
 from time import monotonic, sleep
 
 from browser import expect, sync_playwright
-from flutter_home import SIZES
-from flutter_reader import accessible, button, find_all_books, older_notes, playing, reading_modes, reading_server, waiting
+from flutter_reader import SIZES, accessible, button, find_all_books, older_notes, playing, reading_modes, reading_server, waiting
 from flutter_startup import sample
 from wording import WORDS
 

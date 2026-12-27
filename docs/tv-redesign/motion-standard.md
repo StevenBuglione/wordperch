@@ -14,7 +14,7 @@ Status: adopted December 14, 2026 for [#75](https://github.com/StevenBuglione/wo
 | M4 | Opening a book from a Home shelf moves its cover as one element, from the tile to the cover on the book page. The return reverses it. | A `Hero` on the cover: `lib/reader/home_hero.dart` and `lib/reader/book_header.dart` |
 | M5 | No flash: the screen's brightness never leaves the range between where it starts and where it ends. | Device and browser review |
 | M6 | No layout jump: once motion settles, nothing on screen moves or pops in as loading finishes. Captions and covers reserve their space. | Device and browser review |
-| M7 | Back restores the screen exactly: the same scroll, cover place and selection. | `flutter_home.py --library` and the Flutter tests |
+| M7 | Back restores the screen exactly: the same scroll, cover place and selection. | `flutter_large_library.py` and the Flutter tests |
 | M8 | Every input gets a visible response in its first frame. | Device timing (below) |
 | M9 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in (`TypesetJacket`). | Review |
 | M10 | A repeated tap opens a book, or its reader, once. One Back then returns to where the reader started. | Review |

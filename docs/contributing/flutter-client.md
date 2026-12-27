@@ -141,7 +141,7 @@ Home keeps the server’s featured book centered. Resume opens the last reading 
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Chat shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
-Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building the browser reader. It captures Home from synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
+Run `python3 tests/integration/flutter_motion.py` after building the browser reader. It times Home, Library, a book and the notes from synthetic input at phone, tablet and web sizes. Keep captures out of Git. Check the TV layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
 Home saves its shape on the device as `home.shape`: whether it had a featured book, whether it showed Catch up (never on a portrait phone), and how many shelves up to three. It holds no titles, and signing out clears it. A portrait phone draws that outline while a slow start loads. The blocks wait a fifth of a second, so a fast start shows only the title. A start with no saved shape shows the app’s name. An empty library offers an administrator Add books, which opens the library settings. `test/home_start_test.dart` covers these.
 
@@ -149,7 +149,7 @@ A portrait phone opens Library on a list of ways to browse. Books, Series, Autho
 
 Other layouts of Library use a cover grid. Sort and Search remain visible. More filters opens reading status, counts, saved items, lists, shelves, series and authors as available. Series and Authors retain their search state across width changes. A book’s progress has its own accessibility node so the cover remains a button. The app requests display-sized decodes for covers and a smaller image for the ambient background. The request to Kavita still uses the existing authorized cover route. The public shell contains no book images.
 
-Run `tests/integration/flutter_home.py --library --screens <new-directory>` to check the production grid with a synthetic library. `test/reader_library_test.dart` exercises all 12 layouts, duplicate IDs, unavailable lists, sorting and search.
+Run `python3 tests/integration/flutter_large_library.py` to scroll a library of 20,000 synthetic books and check that Back returns to the same covers. `flutter_scroll_place.py` checks the place kept while a book is read by scrolling.
 
 Library’s filters open Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
 
@@ -161,7 +161,7 @@ Run `python3 tests/integration/flutter_shelves.py` with the release browser buil
 
 Details keeps the cover centered and places the summary, author and available series on the same page. The title sits below the cover on a portrait phone and beside it on large screens. Choosing Notebook or Details on a phone collapses the header. The chapter rail opens at the current chapter and includes every numbered chapter. Front matter counts toward progress. Listen opens paused and leaves the saved mode unchanged. A paired TV shows a book guide when available. Borrowed books cannot be downloaded.
 
-Run `tests/integration/flutter_home.py --details --screens <new-directory>` with both browser distributions for paired synthetic captures. The Flutter widget checks in `test/reader_book_test.dart` exercise all twelve layouts, including opening a passage from a note and saving its offset. The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
+The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
 
 ## Finishing a chapter or book
 
@@ -499,11 +499,11 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 In Page mode the title and chapter stay above the text. Tap the page or use the reading-mode target on the chapter track for the shared controls. The outside 22% of each side turns a paged spread. The mode switch lists Focus, Listen and Page in that order. Drag the timeline to seek within this chapter. Tap it to check progress. More includes Find, the current bookmark and X-Ray when available. The regular library route can also open the book or Notebook after saving. A conflict or interrupted save keeps the existing choice of how to leave.
 
-Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with the Flutter reader built. The test builds the historical distribution. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
+Use `python3 tests/integration/flutter_tablet.py` with the Flutter reader built. It turns and resizes a tablet window while a note is written, presses Tab and Escape on every main page, reads the buttons' names, and repeats the pages with large text and reduced motion. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
 
 In Focus on phone, tablet and web, the mode switch and centered playback controls appear around a fixed recognition point. Tap the word or press Space to play or pause. Left and Right move by sentence within a chapter. The chapter track previews a word before seeking. Tap the speed to cycle through allowed values, drag it vertically to preview and release to commit, or swipe on the right edge to change speed during playback. Display controls the typeface, group size and theme. More controls speed, read-aloud and punctuation pauses. Speech uses the existing device speaker only during playback. Android touch exploration presents sentences.
 
-Run `python3 tests/integration/flutter_home.py --focus --screens <new-directory>` to capture the two release clients at eleven browser sizes, including playing samples and the two named sliders. The TV has a separate remote layout. `focus_playback_test.dart` covers the source offsets of split words, timing, sentence limits, interrupted speech and reflow. `focus_controls_test.dart` covers drag cancellation, nested menus, shortcuts and chapter preview. Browser screenshots do not establish hardware or screen-reader parity.
+Run `python3 tests/integration/flutter_focus.py` to start, stop and speed up Focus in Chromium and WebKit, at phone and tablet sizes, with plain clicks as a screen reader sends them. The TV has a separate remote layout. `focus_playback_test.dart` covers the source offsets of split words, timing, sentence limits, interrupted speech and reflow. Browser checks do not establish hardware or screen-reader parity.
 
 On a paired TV the Page view keeps the title, chapter and a short hint above the reading surface. Left and Right move 85% of the viewport. The phone’s page commands use the same movement. Further forward at the end opens the chapter step. Back dismisses it without completing the chapter. Down or Select reveals the shared bar with Contents focused. A reader without Intelligence sees neither Ask nor X-Ray. Up selects the chapter rail and Up again reaches Display. More holds bookmarks, the note handoff and the route back to book details when available. Reader plugins load independently for the open chapter and appear below those actions. TV search for mentions starts in X-Ray. Opening the bar keeps the text in place and suspends page commands.
 
@@ -697,8 +697,6 @@ The paginated Library grid retains sorting, filters and scroll when details open
 
 The device stores up to eight successful searches as newline-separated text at `search.recent`. Prefixes collapse into the completed term. The reader check and history write share a storage lock. Changing the stored owner or signing out clears the list. TV search does not record history.
 
-Use `tests/integration/flutter_home.py --search --screens <new-directory>` for the browser check. `test/reader_search_test.dart` checks ranked results and passage return across all twelve layouts, delayed responses, denied Intelligence access, history ownership and remote navigation at two TV densities.
-
 Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
 
 Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
@@ -719,7 +717,7 @@ Select notes is available to the individual reader. A paired display cannot run 
 
 Practice uses a temporary list. Again puts a prompt at the end. Only the separate due-card review writes grades. Opening a note or changing its pin requests no explanation.
 
-- Check the Notebook list and split preview with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the local browser build.
+- Check the Notebook with `tests/integration/flutter_notebook.py` and `tests/integration/flutter_notes_tab.py` on the local browser build.
 - Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
 - Run `tests/integration/flutter_notes_tab.py` on the same distribution for the phone's Notes tab: a new page, a lost connection, an edit from elsewhere, delete, undo and the journal.
 - Run `tests/integration/flutter_notebook_whole.py` on the same distribution for a finished book on one page: a novel and a book of ideas, the offer in the journal, an edit by hand, a line's sources and the passage behind it.

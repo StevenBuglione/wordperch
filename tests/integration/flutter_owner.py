@@ -29,7 +29,7 @@ def verify(browser, width, height):
 
         def visit(section, label):
             name = advanced.get(section, places.get(section, section))
-            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9]|$)")).first
+            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9N]|$)")).first
             for _ in range(3):
                 if inner.count():
                     break
@@ -72,7 +72,7 @@ def verify(browser, width, height):
         visit("Backups", "Back up now")
         click(page, WORDS.commonBack)
         page.get_by_role("button", name=re.compile("^Updates")).first.click()
-        see("This server")
+        see("hasn’t looked for a new version yet")
         page.keyboard.press("Escape")
         page.wait_for_timeout(700)
         visit("Jobs", "Activity")

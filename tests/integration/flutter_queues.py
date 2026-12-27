@@ -6,8 +6,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
-from flutter_home import SIZES
-from flutter_reader import accessible, click, older_notes, open_reader
+from flutter_reader import SIZES, accessible, click, older_notes, open_reader
 from wording import WORDS
 
 

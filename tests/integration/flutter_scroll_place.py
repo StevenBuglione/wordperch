@@ -7,6 +7,8 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 from time import monotonic
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 import re
 import tempfile
 
@@ -187,10 +189,16 @@ def verify(engine, width, height, *, touch=False):
                 page.context.close()
 
 
-if __name__ == "__main__":
+def alone(case):
+    name, width, height, touch = case
     with sync_playwright() as pw:
-        verify(pw.chromium, 402, 874, touch=True)
-        verify(pw.chromium, 402, 874)
-        verify(pw.chromium, 1194, 834)
-        verify(pw.webkit, 402, 874)
-        verify(pw.webkit, 1194, 834)
+        verify(getattr(pw, name), width, height, touch=touch)
+
+
+CASES = [("chromium", 402, 874, True), ("chromium", 402, 874, False), ("chromium", 1194, 834, False),
+         ("webkit", 402, 874, False), ("webkit", 1194, 834, False)]
+
+if __name__ == "__main__":
+    # One after another these take longer than a commit may wait.
+    with ProcessPoolExecutor(len(CASES), mp_context=get_context("spawn")) as pool:
+        list(pool.map(alone, CASES))

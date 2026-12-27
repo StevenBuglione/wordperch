@@ -114,7 +114,7 @@ These are the action counts the player keeps:
 ## Checks
 
 - **Flutter tests** (`tools/dev/flutter-review check`): `listen_test.dart` checks that Listen stays paused until Play on each display. `focus_remote_test.dart` covers the TV Focus remote, and `reader_controls_test.dart` the bar's controls. `reader_test.dart` checks that remote keys and returning to the foreground keep playback paused.
-- **The production web reader:** `tests/integration/flutter_home.py --reader` and `--focus` check the revealed controls, Focus playback and rotation. `tests/integration/flutter_focus.py` checks the chapter boundary against a real disposable server, and `tests/integration/flutter_listen.py` the speech checkpoints.
+- **The production web reader:** `tests/integration/flutter_tablet.py` checks the controls and rotation. `tests/integration/flutter_focus.py` checks Focus playback and the chapter boundary against a real disposable server, and `tests/integration/flutter_listen.py` the speech checkpoints.
 - **`tests/integration/study_home.py`** keeps the study shortcuts and the reading position they return to working.
 
 Hands-on checks under #4, #5 and #6 need the owner's devices.
