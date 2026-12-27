@@ -56,10 +56,7 @@ class TvEnds {
         (r.chapterGoesOn || !stops && r.chapter(r.href) == null)) {
       return false;
     }
-    final waits =
-        stops ||
-        way == ReadingWay.focus && r.stretch.finishedChapter() ||
-        way != ReadingWay.listen && MediaQuery.accessibleNavigationOf(context);
+    final waits = turnWaits(context, r, way, stops: stops);
     final words = context.words, past = r.pastHere;
     final turn = last
         ? turnToEnd(words, session, r, book: book.title)

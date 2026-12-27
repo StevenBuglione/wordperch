@@ -761,7 +761,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       widget.session,
       r,
       pace: r.wpm,
-      waits: r.stretch.finishedChapter(),
+      waits: turnWaits(context, r, ReadingWay.focus),
     );
     r.turns.show(
       next,

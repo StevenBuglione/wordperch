@@ -45,6 +45,27 @@ void main() {
     expect(find.text('Look back'), findsOneWidget);
   });
 
+  testWidgets('with a screen reader on it waits until someone chooses', (
+    tester,
+  ) {
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    return PhoneTour.run(tester, (tour) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      await tester.pump();
+      await finishFocusChapter(tour);
+      final r = tour.focused, at = r.section;
+      await _wait(tester, 20);
+      expect(r.section, at);
+      expect(r.turns.active, isTrue);
+      expect(find.text('Look back'), findsOneWidget);
+      await tester.tap(find.text('Continue').first);
+      await _wait(tester, 2);
+      expect(r.section, at + 1);
+      r.pause();
+    }, screen: _phone);
+  });
+
   turn('the play key goes on instead of starting over', (tour) async {
     final r = tour.focused, at = r.section;
     r.toggle();
