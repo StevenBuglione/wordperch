@@ -98,7 +98,8 @@ def _show_newest(browser, asked, prepared):
 
 def _options(name, options):
     program = os.environ.get(PROGRAMS[name])
-    return {**options, "executable_path": options.get("executable_path") or program or None}
+    # On a full computer a browser took more than 90 s to start. Only one that never comes is a fault.
+    return {"timeout": 600_000, **options, "executable_path": options.get("executable_path") or program or None}
 
 
 def _confirm(name, answered, version):
