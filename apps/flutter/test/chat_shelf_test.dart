@@ -146,6 +146,18 @@ void main() {
     expect(group.showing(60).rest, 0);
   });
 
+  test('a preview the server cut short says so', () {
+    const start =
+        'Not yet, as far as you have read. She answers him in his own tone, '
+        'which is why she is his favourite. Watch how she speaks when he '
+        'teases Kitty about her';
+    String? said(String line) => chat('1', preview: 'Ask · $line').said;
+    expect(said('$start cough:'), '$start cough…');
+    expect(said('$start coug and h'), '$start coug and…');
+    expect(said('$start cough.'), '$start cough.');
+    expect(said(start), start);
+  });
+
   test('a preview ends with a whole sentence when one fits', () {
     const two = 'Both families give up the land. In Orchard it is a relief.';
     expect(gist(two), two);

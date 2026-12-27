@@ -59,4 +59,29 @@ void main() {
     expect(lookedUp(message), 'Opened 1 chapter, checked the contents');
     expect(problemText(message, null), isNull);
   });
+
+  test('a copied answer says what its picture shows, where it stood', () {
+    final message = <String, dynamic>{
+      'role': 'assistant',
+      'parts': [
+        {'type': 'text', 'text': 'Mara carries the lamp.'},
+        {
+          'type': 'card',
+          'kind': 'picture',
+          'data': {'surface': 'agent-web', 'plain': 'Mara and the lamp.'},
+        },
+        {
+          'type': 'card',
+          'kind': 'timeline',
+          'data': {'plain': 'An older card.'},
+        },
+        {'type': 'text', 'text': 'Nobody else does.'},
+        {'type': 'citation', 'label': 'Chapter 1'},
+      ],
+    };
+    expect(
+      copiedText(message),
+      'Mara carries the lamp.\n\nMara and the lamp.\n\nNobody else does.',
+    );
+  });
 }

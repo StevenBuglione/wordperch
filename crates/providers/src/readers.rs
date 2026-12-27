@@ -1,5 +1,7 @@
 mod begun;
+mod flows;
 mod leaving;
+mod noting;
 mod settling;
 mod standing_by;
 
@@ -16,7 +18,9 @@ use super::{AccountProvider, AccountStatus, Declaration, Failure, Problem, SignI
 use crate::settings;
 pub use begun::Begun;
 use begun::{Flow, Handoff, Open};
+use noting::NotedFn;
 use settling::Settling;
+use wordperch_accounts_api::vault::Noted;
 use wordperch_intelligence_api::tasks::problems::EMPTY;
 use wordperch_providers_api::gate::{Outcome, Receipt, Usage};
 pub use wordperch_providers_api::readers::Pending;
@@ -43,6 +47,7 @@ pub struct ReaderProviders {
     store: Option<Arc<Store>>,
     agreements: Option<Agreements>,
     access_page: Option<String>,
+    noted: Option<NotedFn>,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -69,6 +74,7 @@ impl ReaderProviders {
             store: None,
             agreements: None,
             access_page: None,
+            noted: None,
         }
     }
 
@@ -217,38 +223,6 @@ impl ReaderProviders {
         }
     }
 
-    fn prune(&self) {
-        let time = (self.now)();
-        let expired: Vec<Flow> = {
-            let mut flows = lock(&self.open.flows);
-            let ids: Vec<String> = flows
-                .iter()
-                .filter(|(_, f)| f.expires <= time)
-                .map(|(id, _)| id.clone())
-                .collect();
-            ids.iter().filter_map(|id| flows.remove(id)).collect()
-        };
-        for flow in expired {
-            flow.sign_in.cancel();
-        }
-        lock(&self.open.handoffs).retain(|_, h| h.expires > time);
-    }
-
-    fn cancel_flows_of(&self, reader: &str) {
-        let mine: Vec<Flow> = {
-            let mut flows = lock(&self.open.flows);
-            let ids: Vec<String> = flows
-                .iter()
-                .filter(|(_, f)| f.owner == reader)
-                .map(|(id, _)| id.clone())
-                .collect();
-            ids.iter().filter_map(|id| flows.remove(id)).collect()
-        };
-        for flow in mine {
-            flow.sign_in.cancel();
-        }
-    }
-
     pub async fn status(&self, reader: &str) -> Result<AccountStatus> {
         Self::connection(reader)?;
         if self.agreement(reader)? != Agreement::Given {
@@ -268,6 +242,7 @@ impl ReaderProviders {
     fn refused(&self, reader: &str) {
         if lock(&self.refused).insert(reader.to_owned()) {
             self.remember(reader, true);
+            self.note(reader, Noted::Refused);
         }
     }
 
@@ -376,51 +351,10 @@ impl ReaderProviders {
         let status = self.guarded(sign_in.submit(prepared).await)?;
         if status == AccountStatus::Connected {
             self.accepted(reader);
+            self.note(reader, Noted::SignedIn);
             self.no_longer_held(reader)?;
         }
         Ok(status)
-    }
-
-    pub fn progress(&self, reader: &str, flow: &str) -> &'static str {
-        let mut flows = lock(&self.open.flows);
-        let Some(held) = flows.get(flow).filter(|f| f.owner == reader) else {
-            return "cancelled";
-        };
-        if held.expires <= (self.now)() {
-            if let Some(gone) = flows.remove(flow) {
-                gone.sign_in.cancel();
-            }
-            return "expired";
-        }
-        match held.sign_in.finished() {
-            None => "waiting",
-            Some(true) => {
-                flows.remove(flow);
-                self.accepted(reader);
-                if let Err(problem) = self.no_longer_held(reader) {
-                    tracing::warn!(provider = self.id(), %problem, "an earlier sign-out could not be cleared");
-                }
-                "connected"
-            }
-            Some(false) => {
-                flows.remove(flow);
-                "refused"
-            }
-        }
-    }
-
-    pub fn cancel_sign_in(&self, reader: &str, flow: &str) {
-        let gone = {
-            let mut flows = lock(&self.open.flows);
-            if flows.get(flow).is_some_and(|f| f.owner == reader) {
-                flows.remove(flow)
-            } else {
-                None
-            }
-        };
-        if let Some(gone) = gone {
-            gone.sign_in.cancel();
-        }
     }
 
     pub fn cancel(&self, reader: &str) {

@@ -110,7 +110,19 @@ Files are sent as they are, so the device has to know the format. `python3 tests
 
 WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tests/integration/safari_formats.py` therefore asks Safari itself. Nothing can touch its page, so it shows that a file opens and moves to a chapter, and not that it is heard. No real phone, tablet or TV has been tried, and WAV isn't in this check.
 
-A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+Only Ogg Vorbis and Opus are in doubt. `playsHere` asks about one of them when a list, a book's page or the player shows a recording in it, once for each until the app is started again. Nothing is asked at the start, and nothing at all in a library without such recordings. `FormatCheck` finds the answer without playing anything:
+
+- **iPhone and iPad:** the app looks for the decoder in the system's own list. No player is made and the sound session isn't touched. iOS calls Ogg Vorbis playable, so that answer isn't used.
+- **Browsers:** `canPlayType` is asked first, and "probably" and an empty answer settle it. Safari says "maybe" for Ogg Vorbis. Only then is a silent file opened, muted and never played, after a silent M4A has shown that the browser opens sounds at all.
+- **Android:** plays them all and isn't asked.
+
+No answer within two seconds means unknown. The page never waits, and an unknown format keeps its Listen button. For a format that doesn't play, Home, the book's page and the player say so in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+
+On 26 December 2026 another app played a tone on the Android phone emulator while WordPerch was opened, found an Ogg and an Opus recording in Search and showed the Ogg one's page. The other app kept the sound and went on until Listen was pressed. On a real iPhone, still to be tried with a library that has a recording in each format:
+
+1. Play music in another app. Open WordPerch, wait for Home, open the Ogg recording's page, then the Opus one's. The music never stops, dips or restarts, and Control Center still shows it.
+2. The Ogg page says that the iPhone can't play it. The Opus page has Listen, and Listen plays it and pauses the music.
+3. The same with the music on Bluetooth headphones, and with WordPerch opened from closed.
 
 If only some files can't play, the book opens as usual. Its page says how many chapters are affected, for example "2 chapters can't play on this iPhone", and so does the player when it opens. The chapter lists show "Can't play here" in place of those chapters' length. The page works this out from the recording's own files, so lists of books don't carry it.
 

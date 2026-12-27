@@ -1,7 +1,7 @@
 use wordperch_providers_api::readers::{Access, Disconnected};
 use wordperch_store::Result;
 
-use super::{Agreements, ReaderProviders};
+use super::{Agreements, Noted, ReaderProviders};
 use crate::unresolved::{self, Unresolved};
 use crate::{Disconnection, agreements, questions};
 
@@ -25,6 +25,9 @@ impl ReaderProviders {
             });
         }
         self.forget(reader)?;
+        if ended != Disconnection::Absent {
+            self.note(reader, Noted::SignedOut);
+        }
         if written_ahead && ended != Disconnection::Unresolved {
             self.settled(reader)?;
         }

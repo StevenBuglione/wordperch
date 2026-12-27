@@ -3162,6 +3162,7 @@ final class AiConnection {
     this.disclosure,
     this.question,
     this.manage,
+    this.history,
   });
 
   factory AiConnection.fromJson(Json json) => AiConnection(
@@ -3181,6 +3182,7 @@ final class AiConnection {
     disclosure: switch (json['disclosure']) { null => null, final v => AiDisclosure.fromJson(v as Json) },
     question: switch (json['question']) { null => null, final v => AiQuestion.fromJson(v as Json) },
     manage: switch (json['manage']) { null => null, final v => v as String },
+    history: switch (json['history']) { null => null, final v => [for (final e in v as List) AiSignInEvent.fromJson(e as Json)] },
   );
 
   final String provider;
@@ -3199,6 +3201,7 @@ final class AiConnection {
   final AiDisclosure? disclosure;
   final AiQuestion? question;
   final String? manage;
+  final List<AiSignInEvent>? history;
 
   Json toJson() => {
     'provider': provider,
@@ -3217,6 +3220,7 @@ final class AiConnection {
     if (disclosure != null) 'disclosure': disclosure!.toJson(),
     if (question != null) 'question': question!.toJson(),
     if (manage != null) 'manage': manage!,
+    if (history != null) 'history': [for (final e in history!) e.toJson()],
   };
 }
 
@@ -4238,6 +4242,42 @@ final class AiSent {
     if (passages != null) 'passages': passages!,
     if (notes != null) 'notes': notes!,
     'destination': destination,
+  };
+}
+
+enum AiSignInEventWhat {
+  signedIn('signed_in'),
+  signedOut('signed_out'),
+  refused('refused');
+
+  const AiSignInEventWhat(this.wire);
+  final String wire;
+
+  static AiSignInEventWhat fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiSignInEventWhat: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+final class AiSignInEvent {
+  const AiSignInEvent({
+    required this.what,
+    required this.at,
+  });
+
+  factory AiSignInEvent.fromJson(Json json) => AiSignInEvent(
+    what: switch (json['what']) { final v? => AiSignInEventWhat.fromJson(v), _ => throw const FormatException('what') },
+    at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
+  );
+
+  final AiSignInEventWhat what;
+  final int at;
+
+  Json toJson() => {
+    'what': what.toJson(),
+    'at': at,
   };
 }
 

@@ -77,6 +77,7 @@ async fn nothing_is_sent_until_the_owner_enters_a_collector_and_nothing_after_it
         assert!(serde_json::from_str::<Value>(body).is_ok());
         assert!(!body.contains("lighthouse") && !body.contains("Ada"), "{path}: {body}");
     }
+    database_work_is_part_of_its_request(&got);
     let stored: Vec<u8> = house
         .db
         .query_row("SELECT sealed_key FROM telemetry_collector", [], |row| row.get(0))
@@ -93,6 +94,34 @@ async fn nothing_is_sent_until_the_owner_enters_a_collector_and_nothing_after_it
     house.kept().await;
     rest(100).await;
     assert!(got.lock().unwrap().is_empty());
+}
+
+fn database_work_is_part_of_its_request(got: &Got) {
+    let spans: Vec<Value> = got
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(path, ..)| path == "/v1/traces")
+        .filter_map(|(.., body)| serde_json::from_str::<Value>(body).ok())
+        .flat_map(|body| {
+            let spans = &body["resourceSpans"][0]["scopeSpans"][0]["spans"];
+            spans.as_array().unwrap().clone()
+        })
+        .collect();
+    let of = |name: &str| spans.iter().filter(|span| span["name"] == name).collect::<Vec<_>>();
+    let requests = of("request");
+    let work = of("database");
+    let inside = work.iter().filter(|work| {
+        requests
+            .iter()
+            .any(|asked| asked["spanId"] == work["parentSpanId"] && asked["traceId"] == work["traceId"])
+    });
+    assert!(inside.count() > 0, "{spans:?}");
+    let told = work[0]["attributes"].to_string();
+    assert!(
+        told.contains("sqlite") && told.contains("wordperch.database.statements"),
+        "{told}"
+    );
 }
 
 #[tokio::test]

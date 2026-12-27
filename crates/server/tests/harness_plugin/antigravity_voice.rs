@@ -126,7 +126,7 @@ pub(super) struct Booth {
     pub(super) agy: Antigravity,
     pub(super) accounts: Accounts,
     turns: Arc<OneTurn>,
-    store: Arc<Store>,
+    pub(super) store: Arc<Store>,
     pub(super) id: String,
 }
 

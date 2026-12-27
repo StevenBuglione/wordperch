@@ -30,6 +30,8 @@ use crate::Services;
 use crate::api::access::{Token, private_to_ai};
 use crate::hosts::{Answerer, SharedAccounts};
 
+const LARGEST_MESSAGE: usize = 128 * 1024;
+
 pub(super) async fn threads_route<S: Services>(
     api: &Arc<Api<S>>,
     parts: &Parts,
@@ -186,7 +188,7 @@ pub(super) async fn send_route<S: Services>(
 ) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
+    let input: Outgoing = call.json(LARGEST_MESSAGE, "ai_message_too_long").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     may_ask(api, token.as_ref(), display).await?;
     api.floor.wrote(&reader, &input.operation_id);

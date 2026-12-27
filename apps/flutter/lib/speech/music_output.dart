@@ -33,6 +33,9 @@ typedef MusicShown = ({
   String? ahead,
 });
 
+typedef KnowsSound = Future<bool?> Function(String type);
+typedef OpensSound = Future<bool> Function(MusicSound sound);
+
 abstract interface class MusicSound {
   Uri get address;
   Future<({int length, String type})> open();

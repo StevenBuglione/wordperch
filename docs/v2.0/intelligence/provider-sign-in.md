@@ -15,7 +15,7 @@ Each reader signs in to an AI provider with their own account, from any of their
 - **Flows.** These come from the plugin contract's `SignInMethod`. None needs an inbound connection to the server.
   - **Device code** (`DEVICE_CODE`, RFC 8628). The reader enters the code on the provider's own page, from any device, and the server collects the token itself. The page must be on the provider's declared host, over https. Polling follows the provider's interval and slows down when told to. It stops at expiry, at a refusal or when the reader cancels, with no silent retries. `DeviceCodeAccounts` seals the access and refresh tokens in the reader's vault slot. The screen either watches the reader's state or confirms with an empty code. The confirmation then waits for the provider's answer, as the plugin contract's `SignIn.userCode` describes.
   - **Paste the provider's code** (`PASTE_CODE`, such as Claude's `claude auth login`). The code is passed once to that reader's own sign-in on the server.
-  - **OAuth relayed by the app** (`OAUTH_RELAY`). Designed, but no provider uses it yet.
+  - **OAuth relayed by the app** (`OAUTH_RELAY`). Not built, because no provider needs it. See [what each provider offers](#what-each-provider-offers-and-allows).
   - **API key.** The vault's own route, `PUT /api/v2/me/credentials/{kind}/{provider}`.
 - **Endpoints and client.** A device-code provider declares its sign-in in its manifest, as `DeviceSignIn` in its declaration. It names one host, the device, token and optional registration endpoints, the host of the page the reader is sent to, and the scope. Every address must be https on that host or under it, on the default port, with no user part. Core refuses a declaration that strays at registration, builds the sign-in only from those addresses (`DeviceAuthorization.declared`), and checks the page the provider names again on every sign-in. It never follows a redirect. The client is one of two kinds:
   - a public client id the provider publishes for self-hosted apps (`clientId`);
@@ -25,6 +25,10 @@ Each reader signs in to an AI provider with their own account, from any of their
 - **Refresh.** The vault keeps each token with when it expires and when to refresh it. The refresh is due five minutes before expiry, plus up to five more minutes of jitter, so readers' refreshes spread out. It is never due before halfway through the token's life. A sweep every minute refreshes tokens that are due, and a task that finds its token due refreshes it first. One refresh runs at a time for each reader, so a rotated refresh token is never used twice. When the provider sends no new refresh token, the old one is kept.
   - **The provider refuses it** with any OAuth error, such as `invalid_grant`. The vault marks the slot `needs_relink`, and the row says "Needs sign-in again". It is not tried again.
   - **A failure that may pass**, such as no answer or a server error. The token is kept and the refresh is retried until the token expires. Only then does the row ask for a new sign-in. So does a token that came without a refresh token, once it expires.
+- **A record of every sign-in and sign-out.** An account's page lists its latest six under **Recent sign-ins**: signed in, signed out, or refused by the provider. For a key they read Key added, Key removed and refused. The list stays after the reader disconnects, and a TV doesn't show it.
+  - The entries are in the vault's `credential_audit`. The vault writes them for a token it holds, and `ReaderProviders` writes them for a program that keeps its own sign-in in a sandbox volume (Claude and plugin programs). They hold the provider, what happened and when, and never a code, token or account name.
+  - A device-code sign-in that finished after the reader closed the page is recorded when its flow ends. A cancelled or refused attempt, and a sign-out nobody confirmed, are not recorded as a sign-in or sign-out.
+  - A token refreshed by the server isn't a sign-in, so it isn't listed.
 - **One state everywhere.** Every one of the reader's devices, the TV included, reads the same state from the server. Signing out on any device removes the token on the server. See [what happens at the provider](#ending-access-at-the-provider).
 - **Off by default.** Only providers the operator has turned on are listed (`AiSignIns`). None are on by default.
 
@@ -32,7 +36,7 @@ Each reader signs in to an AI provider with their own account, from any of their
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /api/v2/me/ai` | Reader or TV | Each provider and `signed_out`, `connected`, `needs_sign_in`, `other_account` or `unavailable`, its sign-in method, when it was last used, and for a key provider the vault slot its key goes in. `signInHere` is false on a TV. |
+| `GET /api/v2/me/ai` | Reader or TV | Each provider with its latest sign-ins (`history`, empty on a TV) and `signed_out`, `connected`, `needs_sign_in`, `other_account` or `unavailable`, its sign-in method, when it was last used, and for a key provider the vault slot its key goes in. `signInHere` is false on a TV. |
 | `POST /api/v2/me/ai/{provider}/sign-in` | Reader | Starts the provider's sign-in: its page, domain and expiry, plus `userCode` for a device code. |
 | `POST /api/v2/me/ai/{provider}/sign-in/{flow}` | Reader | Passes a pasted code once. Only the account category comes back. |
 | `GET /api/v2/me/ai/{provider}/sign-in/{flow}` | Reader | How a device-code sign-in stands: `waiting`, `connected`, `refused`, `expired` or `cancelled`. The sheet asks every 3 seconds. |
@@ -54,7 +58,8 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
 - [`readers.rs`](../../../crates/providers/tests/readers.rs): sign-ins belong to one reader and expire, and a QR reference is redeemed once, by the same reader.
 - [`providers_codex.rs`](../../../crates/server/tests/intelligence_providers_codex.rs): a device sign-in connects the reader, a waiting sign-in holds the reader's step until cancelled, the device prompt is read only from OpenAI's hosts, a refreshed sign-in is written back only for the same account, and a refused sign-in asks the reader to sign in again.
 - `DeviceSignIn::problems` in the provider contract kit ([`declaration.rs`](../../../crates/testkit/src/provider/declaration.rs)) refuses device sign-in endpoints off their host or over http, and a declaration with both or neither of a client id and a registration endpoint.
-- No automated test covers the connection sheet in the Flutter client since the screen tests were removed on December 22, 2026. Check it in WordPerch Studio.
+- Recorded sign-ins: [`history.rs`](../../../crates/accounts/src/vault/history.rs) for what a reader is shown, [`noting.rs`](../../../crates/providers/tests/readers/noting.rs) for when one is recorded, [`antigravity_history.rs`](../../../crates/server/tests/harness_plugin/antigravity_history.rs) for a stand-in program that keeps its own sign-in, and [`sign_in_history_test.dart`](../../../apps/flutter/test/sign_in_history_test.dart) for the page on a phone, a wide screen and a TV.
+- In the app, [`left_access_test.dart`](../../../apps/flutter/test/left_access_test.dart) covers disconnecting, and [`provider_sign_in_page_test.dart`](../../../apps/flutter/test/provider_sign_in_page_test.dart) signs in to a stand-in provider on a phone and a tablet: the page opens inside the app, and the pasted code goes only to the server. Check how the sheet looks in WordPerch Studio.
 
 The generic device-code route for a declared provider, with one-time client registration and the refresh sweep, is not in the current server. Codex runs its own device sign-in.
 
@@ -70,7 +75,7 @@ The generic device-code route for a declared provider, with one-time client regi
 - **Routes.** The routes above, for the signed-in reader's own profile only: status, begin, complete, cancel, disconnect, and the QR handoff. The owner's admin session is no reader, so it can't act for anyone.
 - **Settings → Intelligence → Your AI accounts → Claude.** A page of its own, on a TV too:
   - **Account** shows the category only: Claude plan, Another kind of Claude account, or Not signed in. It never shows an email or a token.
-  - **Sign in to Claude** opens Claude's own `claude.ai/oauth/authorize` page in the platform's sign-in browser: `ASWebAuthenticationSession` on iPhone and iPad, a Custom Tab on Android, a new tab on the web. The reader pastes Claude's one-time code back once.
+  - **Sign in to Claude** opens Claude's own `claude.ai/oauth/authorize` page in the system's in-app browser: `SFSafariViewController` on iPhone and iPad, a Custom Tab on Android, a new tab on the web. The reader pastes Claude's one-time code back once.
   - **Sign out of Claude** asks first.
   - **Scan to sign in** shows the QR code. It is on every sign-in screen, the TV included.
   - **Open Claude** opens `claude.ai` as an ordinary link.
@@ -82,15 +87,63 @@ The generic device-code route for a declared provider, with one-time client regi
   - a wrong code ends the sign-in;
   - the owner's session is refused;
   - the TV may only show a QR code, which only its reader's phone redeems, once and in time.
-- **Screens.** No automated test covers the connection sheet since the screen tests were removed on December 22, 2026. Check it and its wording in WordPerch Studio on each device size.
+- **Screens.** The tests don't look at the connection sheet's layout. Check it and its wording in WordPerch Studio on each device size.
 
 ## Still to do
 
 - **Live check.** Run a real device-code sign-in in the browser and on a phone once a provider is turned on.
 - **Providers.** Each one is turned on with its operator switch and qualification: Claude's switch is in (#155), and its live sign-in, Explain, cancel and sign-out wait for the owner's own plan on a disposable library; ChatGPT through Codex (#170) runs Codex's own `codex login --device-auth` in the sandbox for the server's operator only: the sheet shows OpenAI's page and code with a QR for another device, polls until Codex finishes, and says where to turn on device code sign-in when the account has it off. Every other reader's ChatGPT row reads "Not available for your account yet" (state `not_for_you`, with its `reason`), with nothing to tap. Each device-code provider then declares its real endpoints and client in its manifest, once its terms allow it.
-- **An owner-entered client id**, for providers that only issue clients to a registered app owner.
-- **Receipts.** Every sign-in and sign-out is recorded in the reader's receipts. Today the vault records them for tokens it holds, but not for providers whose sign-in lives in a sandbox volume.
-- **Research questions** in #101: which flows each provider offers and allows, client registration for self-hosted servers, and the app-relayed redirect on each platform.
+- **An owner-entered client id**, for providers that only issue clients to a registered app owner. None of today's providers does.
+
+## What each provider offers and allows
+
+Checked against the providers' public pages on December 26, 2026, with no account and no request ([#197](https://github.com/StevenBuglione/wordperch/issues/197)). This is a reading of public pages, not legal advice. Check them again before a release.
+
+| Provider | Sign-ins it documents | What WordPerch uses, and why | What its pages allow |
+| --- | --- | --- | --- |
+| **Claude** | [Claude Code](https://code.claude.com/docs/en/authentication): browser sign-in, with a code to paste when the browser can't return to the program; a one-year token from `claude setup-token`; an API key. | The pasted code, through `claude auth login`. It is the documented way for a program without a browser. The long-lived token is made for scripts: WordPerch would have to hold it, which the next column rules out. | [Anthropic's page](https://code.claude.com/docs/en/legal-and-compliance) doesn't let another product offer a Claude.ai login of its own or hold its tokens. It does let a person sign in to the unmodified program on a platform that hosts it, under conditions. See [the open questions](providers.md#claude-subscription). |
+| **ChatGPT** | [Codex](https://learn.chatgpt.com/docs/auth): browser sign-in that returns to `localhost:1455`; a device code (beta), which the reader first turns on in ChatGPT; an API key; access tokens for Enterprise workspaces. | The device code. OpenAI recommends it for a machine without a browser. The browser sign-in returns to the computer it was opened on, which is never the server when the reader holds a phone. | The person who runs the server only. See [the terms, route by route](providers.md#chatgpt). |
+| **OpenRouter** | [OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth), which returns a key; the same with a code to paste, when no return address is given; a key made by hand. | The key made by hand. It works from every device. See [OpenRouter without a key to copy](#openrouter-without-a-key-to-copy). | The key belongs to the reader, who sets its limit and can delete it. |
+| **Antigravity** | [Its program](https://antigravity.google/docs/cli/install): browser sign-in; an address and a code to paste (`agy login --no-browser`); a Gemini API key; Google Cloud credentials. | The pasted code, inside the program's own sandbox. | [Google's terms](https://antigravity.google/terms) allow the unmodified program behind another interface and without a screen. They don't allow its tokens in other software, or one person's plan for several people. |
+
+**Tokens on a server.** For Claude and Antigravity the provider's own program keeps them, in that reader's volume, and WordPerch never reads them. For ChatGPT and OpenRouter they are sealed in the reader's vault. No provider's page describes a household server that several people use. That is why ChatGPT serves only the person who runs the server, and why Claude has a switch the owner turns on after reading the open questions.
+
+## Registering a client
+
+**Decided: WordPerch registers no client, and no household has to.** Each sign-in above runs under the client of the provider's own program, or needs none: OpenRouter's page describes no registration.
+
+| Alternative | Why not |
+| --- | --- |
+| One public WordPerch client for every household | Every server would depend on one registration that the project holds. A provider could end sign-in everywhere at once. It also goes against the rule that nothing passes through the project. |
+| Each household registers its own client | It is work for the owner, and none of these providers offers it for a personal plan. It stays the way to go for a provider that asks for one. |
+| The server registers itself | Best where a provider offers it, because nobody has to do anything. [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) does, for open-source apps on the reader's own computer. Its terms rule out keeping the tokens on a server someone else runs, so that route is [deferred](providers.md#chatgpt). The other three don't document one. |
+| Using the client id of a provider's program in WordPerch's own code | WordPerch would pass itself off as that program and hold its tokens. Anthropic's and Google's pages rule it out. |
+
+## Returning to the app
+
+**Decided: no provider sign-in returns to the app.** A pasted code or a device code works the same on every platform, on a server without a public address, and when a second device does the signing in. If a provider ever offers only a redirect, this is what each platform needs:
+
+| Platform | Return address | What it needs |
+| --- | --- | --- |
+| iPhone and iPad | `ASWebAuthenticationSession` with an app scheme, or with an https address [from iOS 17.4](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback) | A few lines of native code. An https address must be on a domain tied to the app, and a household's own server name isn't. |
+| Android | [Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab) (Chrome 137 and later) with an app scheme or an https address, or a Custom Tab with an intent filter | The same limit: an https address needs Digital Asset Links on that domain. |
+| Web | The server's own https address | The provider must accept an address it can't reach. The browser does the redirect, so the server needs no public address. |
+| TV | None | It never signs in. It shows the QR code. |
+
+[RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html) prefers an https address that belongs to the app, and asks for PKCE and the system's browser. An app installed for many household servers has no such address of its own, so an app scheme with PKCE is the choice left. The server would make and keep the verifier and state, and the app would pass on only the one-time code, once, over the reader's session.
+
+**The browser surface today.** The provider's page opens in the system's in-app browser (`LaunchMode.inAppBrowserView`: a Custom Tab on Android, `SFSafariViewController` on iPhone and iPad) or in a new tab on the web, and never in a web view WordPerch can read. A code sign-in needs no more than that.
+
+## OpenRouter without a key to copy
+
+OpenRouter's PKCE sign-in with a code to paste would fit the paste-code route as it is: no redirect, no registration, and a spending limit filled in for the reader to confirm. The reader would copy a short-lived code instead of a lasting key. It isn't built, because the key works today and only a real sign-in can show that the code page works on a phone. It is the best first use if signing in to OpenRouter turns out to be too hard.
+
+## What only a real sign-in can show
+
+- **Claude:** that the page shows its code on an iPhone and an Android phone, and that copying it across works.
+- **ChatGPT:** where the setting for device codes is, and what Codex says when it is off.
+- **Antigravity:** that Google's page shows the code in the in-app browser, and that the program keeps its sign-in in the volume without a system keyring.
+- **All:** that signing out on one device shows on the others, and appears under **Recent sign-ins**.
 
 ## Ending access at the provider
 

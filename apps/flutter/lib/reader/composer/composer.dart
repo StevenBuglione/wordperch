@@ -14,6 +14,7 @@ import '../../ui/hint_ink.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
 import '../../ui/wp_glyph.dart';
+import '../chat/message_length.dart';
 import '../i18n/language.dart';
 import '../live/stage.dart';
 import '../live/talk.dart';
@@ -226,7 +227,8 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       extras:
           quotes +
           (chips ? ContextChip.heightOf(context) + 14 : 0) +
-          (desk.queue.length + (_waiting ? 1 : 0)) * _queueRow(context) +
+          (desk.queue.length + (_waiting ? 1 : 0) + (_lengthy ? 1 : 0)) *
+              _queueRow(context) +
           (dictating && speech.words.value.isNotEmpty
               ? math.min(measured(widget.settled - 36), line * 4) + 16
               : 0),
@@ -244,6 +246,8 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       : [...desk.attachments.where((item) => item.quoted)];
 
   bool get _waiting => desk.offline && desk.hasDraft;
+
+  bool get _lengthy => !dictating && nearLongest(desk.draft.text);
 
   double _queueRow(BuildContext context) =>
       22 + MediaQuery.textScalerOf(context).scale(15) * 1.3;
@@ -315,7 +319,7 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   }
 
   void _send() {
-    if (!desk.hasDraft || desk.offline) return;
+    if (!desk.hasDraft || desk.offline || pastLongest(desk.draft.text)) return;
     Haptics.press();
     if (widget.live case final live?
         when live.active && desk.attachments.isEmpty) {
@@ -527,6 +531,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                 lines: 1,
               ),
             ),
+          ),
+        if (_lengthy)
+          Container(
+            height: _queueRow(context),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            alignment: AlignmentDirectional.centerStart,
+            child: MessageLength(desk.draft.text, size: 15),
           ),
         for (final item in desk.queue)
           SizedBox(
