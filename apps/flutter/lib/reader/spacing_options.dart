@@ -109,7 +109,9 @@ enum Spacing {
         w.figures(value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')),
       ),
       margins => w.readerLayoutPoints(value.round()),
-      _ => '${this != Spacing.lines && percent > 0 ? '+' : ''}$percent%',
+      _ => w.readerPercent(
+        '${this != Spacing.lines && percent > 0 ? '+' : ''}$percent',
+      ),
     };
   }
 }

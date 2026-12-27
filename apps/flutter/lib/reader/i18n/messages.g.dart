@@ -3255,9 +3255,9 @@ class ReaderStrings {
   String librarySeriesRecap(Object? v1) => _language == 'es' ? "Resumen de $v1 hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåþ $v1 šö ƒåŕ ŏñé⟧" : "Recap $v1 so far";
   String get librarySeriesSearch => _language == 'es' ? "Buscar series" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ šéŕîéš ŏñé⟧" : "Search series";
   String librarySeriesSearchCount(Object? v1) => _language == 'es' ? "Buscar en $v1 series" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ $v1 šéŕîéš ŏñé⟧" : "Search $v1 series";
-  String librarySeriesVolumeProgress(Object? v1, Object? v2, Object? v3, Object? v4) => _language == 'es' ? "Libro $v1 de $v2, $v3% de $v4" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 öƒ $v2, $v3% îñţö $v4 ŏñé ţ⟧" : "Book $v1 of $v2, $v3% into $v4";
+  String librarySeriesVolumeProgress(Object? v1, Object? v2, Object? v3, Object? v4) => _language == 'es' ? "Libro $v1 de $v2, $v3 % de $v4" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 öƒ $v2, $v3% îñţö $v4 ŏñé ţ⟧" : "Book $v1 of $v2, $v3% into $v4";
   String librarySeriesWhereLine(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "Libro $v1, $v2. $v3 % leído." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1, $v2. $v3% ŕéåđ. ŏñé ţ⟧" : "Book $v1, $v2. $v3% read.";
-  String librarySeriesWhereVolume(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "Libro $v1, $v2. $v3% leído." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1, $v2. $v3% ŕéåđ. ŏñé ţ⟧" : "Book $v1, $v2. $v3% read.";
+  String librarySeriesWhereVolume(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "Libro $v1, $v2. $v3 % leído." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1, $v2. $v3% ŕéåđ. ŏñé ţ⟧" : "Book $v1, $v2. $v3% read.";
   String get librarySeriesWhereYouAre => _language == 'es' ? "Dónde vas" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ýöû åŕé ŏñé⟧" : "Where you are";
   String get librarySeriesWhosWho => _language == 'es' ? "Quién es quién hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥö'š ŵĥö šö ƒåŕ ŏñé ţ⟧" : "Who's who so far";
   String get libraryShelfAddGenre => _language == 'es' ? "Añade un género, como Misterio" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ĝéñŕé, šûçĥ åš Ṁýšţéŕý ŏñé ţŵŏ⟧" : "Add a genre, such as Mystery";
@@ -3408,7 +3408,7 @@ class ReaderStrings {
   String libraryVolumeNumber(Object? v1) => _language == 'es' ? "Libro $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 ŏñ⟧" : "Book $v1";
   String libraryVolumeOf(Object? v1, Object? v2) => _language == 'es' ? "Libro $v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 öƒ $v2 ŏñé⟧" : "Book $v1 of $v2";
   String get libraryVolumeRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
-  String libraryVolumeReading(Object? v1) => _language == 'es' ? "Leyendo · $v1%" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ · $v1% ŏñé⟧" : "Reading · $v1%";
+  String libraryVolumeReading(Object? v1) => _language == 'es' ? "Leyendo · $v1 %" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ · $v1% ŏñé⟧" : "Reading · $v1%";
   String libraryVolumeResume(Object? v1) => _language == 'es' ? "Seguir con el libro $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšûɱé Ɓööķ $v1 ŏñé⟧" : "Resume Book $v1";
   String libraryVolumeStart(Object? v1) => _language == 'es' ? "Empezar el libro $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ Ɓööķ $v1 ŏñé⟧" : "Start Book $v1";
   String get libraryVolumeUnread => _language == 'es' ? "Sin leer" : kDebugMode && _language == 'en-XA' ? "⟦Ûñŕéåđ ŏñ⟧" : "Unread";
@@ -3750,7 +3750,7 @@ class ReaderStrings {
   String get musicUseBook => _language == 'es' ? "Usar en este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ƒöŕ ţĥîš ƀööķ ŏñé ţ⟧" : "Use for this book";
   String get musicUseChapter => _language == 'es' ? "Usar en este capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ƒöŕ ţĥîš çĥåþţéŕ ŏñé ţŵ⟧" : "Use for this chapter";
   String musicUseChapters(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Usar en $v1 capítulo" : "Usar en $v1 capítulos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Ûšé ƒöŕ $v1 çĥåþţéŕ ŏñé ţ⟧" : "⟦Ûšé ƒöŕ $v1 çĥåþţéŕš ŏñé ţ⟧") : (count == 1 ? "Use for $v1 chapter" : "Use for $v1 chapters");
-  String musicVolume(Object? v1) => _language == 'es' ? "Volumen de la música: $v1%" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûšîç ʋöļûɱé $v1% ŏñé⟧" : "Music volume $v1%";
+  String musicVolume(Object? v1) => _language == 'es' ? "Volumen de la música: $v1 %" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûšîç ʋöļûɱé $v1% ŏñé⟧" : "Music volume $v1%";
   String get musicWaiting => _language == 'es' ? "Esperando la conexión" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ƒöŕ ţĥé çöññéçţîöñ ŏñé ţŵŏ⟧" : "Waiting for the connection";
   String get musicWhileReading => _language == 'es' ? "Música mientras lees" : kDebugMode && _language == 'en-XA' ? "⟦Ṁûšîç ŵĥîļé ýöû ŕéåđ ŏñé ţŵ⟧" : "Music while you read";
   String get musicWho => _language == 'es' ? "Quién puede poner esta música" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥö çåñ þļåý ţĥîš ɱûšîç ŏñé ţŵŏ⟧" : "Who can play this music";

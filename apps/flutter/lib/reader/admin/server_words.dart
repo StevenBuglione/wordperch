@@ -62,52 +62,56 @@ String _part(ReaderStrings w, SetupPart part) => switch (part) {
   SetupPart.people => w.setupPhonePeople,
 };
 
-({String title, String note}) _alert(
-  ReaderStrings w,
-  ServerAlert alert,
-) => switch (alert.kind) {
-  'backup_failed' => (title: w.careBackupFailed, note: w.careBackupFailedNote),
-  'backup_missing' => (
-    title: w.careBackupMissing,
-    note: w.careBackupFailedNote,
-  ),
-  'copy_failed' => (title: w.careCopyFailed, note: w.careCopyFailedNote),
-  'copy_gone' => (title: w.careCopyGone, note: w.careCopyGoneNote),
-  'disk_full' => (title: w.careDiskFull(alert.name), note: w.careDiskFullNote),
-  'library_silent' => (
-    title: w.careLibrarySilent(alert.name),
-    note: w.careLibrarySilentNote,
-  ),
-  'approval_waiting' => (
-    title: w.careApproval(alert.name),
-    note: w.careApprovalNote,
-  ),
-  'update_failed' => (
-    title: w.careUpdateFailed(alert.name),
-    note: w.careUpdateFailedNote,
-  ),
-  'address_trouble' => (
-    title: w.careAddress,
-    note: addressFault(w, alert.name) ?? w.addressFaultStopped,
-  ),
-  'sign_in_ends' => (
-    title: switch (alert.name) {
-      '0' => w.careSignInToday,
-      '1' => w.careSignInTomorrow,
-      final days => w.careSignInEnds(days),
-    },
-    note: w.addressAgainNote,
-  ),
-  'server_update' => (
-    title: w.serverNewVersion,
-    note: w.serverNewVersionNote(alert.name),
-  ),
-  ServerAlert.pluginFailed => (
-    title: w.carePluginFailed(alert.name),
-    note: w.carePluginFailedNote,
-  ),
-  _ => (title: w.careUnknown, note: w.careUnknownNote),
-};
+({String title, String note}) _alert(ReaderStrings w, ServerAlert alert) =>
+    switch (alert.kind) {
+      'backup_failed' => (
+        title: w.careBackupFailed,
+        note: w.careBackupFailedNote,
+      ),
+      'backup_missing' => (
+        title: w.careBackupMissing,
+        note: w.careBackupFailedNote,
+      ),
+      'copy_failed' => (title: w.careCopyFailed, note: w.careCopyFailedNote),
+      'copy_gone' => (title: w.careCopyGone, note: w.careCopyGoneNote),
+      'disk_full' => (
+        title: w.careDiskFull(w.figures(alert.name)),
+        note: w.careDiskFullNote,
+      ),
+      'library_silent' => (
+        title: w.careLibrarySilent(alert.name),
+        note: w.careLibrarySilentNote,
+      ),
+      'approval_waiting' => (
+        title: w.careApproval(alert.name),
+        note: w.careApprovalNote,
+      ),
+      'update_failed' => (
+        title: w.careUpdateFailed(alert.name),
+        note: w.careUpdateFailedNote,
+      ),
+      'address_trouble' => (
+        title: w.careAddress,
+        note: addressFault(w, alert.name) ?? w.addressFaultStopped,
+      ),
+      'sign_in_ends' => (
+        title: switch (alert.name) {
+          '0' => w.careSignInToday,
+          '1' => w.careSignInTomorrow,
+          final days => w.careSignInEnds(days),
+        },
+        note: w.addressAgainNote,
+      ),
+      'server_update' => (
+        title: w.serverNewVersion,
+        note: w.serverNewVersionNote(alert.name),
+      ),
+      ServerAlert.pluginFailed => (
+        title: w.carePluginFailed(alert.name),
+        note: w.carePluginFailedNote,
+      ),
+      _ => (title: w.careUnknown, note: w.careUnknownNote),
+    };
 
 ServerPlace matterPlace(ServerMatter matter) => switch (matter) {
   AlertMatter(:final alert) => switch (alert.kind) {

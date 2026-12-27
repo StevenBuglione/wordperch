@@ -43,7 +43,7 @@
     <string name="music_quiet_chapter">Este capítulo no tiene música</string>
     <string name="music_other">Elegir otra música</string>
     <string name="music_turn_off">Quitar la música</string>
-    <string name="music_volume">Volumen de la música: %1$s%</string>
+    <string name="music_volume">Volumen de la música: %1$s %</string>
     <string name="music_place_in_song">%1$s de %2$s</string>
     <string name="music_use_book">Usar en este libro</string>
     <string name="music_in_book">En este libro</string>

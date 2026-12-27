@@ -31,6 +31,8 @@ void main() {
 
   test('Spanish sets the percent sign apart', () {
     expect(spanish.readerPercent(24), '24\u00a0%');
+    expect(figuresIn('es', '93%'), '93\u00a0%');
+    expect(figuresIn('en', '93%'), '93%');
     expect(english.readerPercent(24), '24%');
   });
 

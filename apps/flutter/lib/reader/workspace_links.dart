@@ -264,7 +264,7 @@ class WorkspaceLinks {
           if (active()) ask(route, book);
         case 'remote':
           if (id != null && !session.api.isDisplay) {
-            page(RemoteScreen(session, id, 'TV'));
+            page(RemoteScreen(session, id, context.words.settingsDeviceTv));
           }
         case 'inbox':
           if (active()) {
