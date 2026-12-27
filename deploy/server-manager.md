@@ -2,7 +2,11 @@
 
 One file installs WordPerch on a Linux computer, for one person, without administrator rights. The same command updates it, goes back and removes it. You don't need Docker or Nix.
 
-It works on Debian, Ubuntu, Fedora and other distributions from about 2019 on that use systemd. No release has been published yet, so for now you [build the file yourself](#build-the-file).
+It works on Debian, Ubuntu, Fedora and other distributions from about 2019 on that use systemd. No release has been published yet, so for now you [build the file yourself](#build-the-file). Once there is one, `wordperch install` and `wordperch update` find it without a file, and one command does it all on a new computer:
+
+```sh
+curl -fsSL https://github.com/StevenBuglione/wordperch/releases/download/downloads/install.sh | sh
+```
 
 ## Install
 
@@ -71,6 +75,8 @@ WordPerch checks the file and tries the new version on a copy of your data while
 You can close the terminal during an update. If the computer loses power, WordPerch finishes or undoes the update when it starts again.
 
 You need free space for the new version and a few copies of the database. WordPerch checks before it begins.
+
+Without `--file`, it takes the newest release, once there is one. `--version 0.2.0` picks a release. Looking for a new release sends nothing about your server, its people or its books. WordPerch refuses a release that was changed, isn't signed or was withdrawn.
 
 ### Update from your phone
 

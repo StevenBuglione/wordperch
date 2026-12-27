@@ -176,7 +176,9 @@ impl<H: Host> Installer<H> {
                 .tree(root, &self.place.managers().join(&release.name), None)
                 .map_err(looking)?;
         }
-        found.tree(root, &self.place.work(), None).map_err(looking)?;
+        for folder in [self.place.work(), self.place.downloads()] {
+            found.tree(root, &folder, None).map_err(looking)?;
+        }
         if let Some(command) = &record.command {
             found.link(command, root);
         }

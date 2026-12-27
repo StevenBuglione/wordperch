@@ -9,11 +9,12 @@ use crate::record::Installation;
 use crate::{COMMAND, Host, Installer, Lock, SERVICE, failed};
 
 const PORT: u16 = 8785;
-const KNOWN: [&str; 14] = [
+const KNOWN: [&str; 15] = [
     "address",
     "backups",
     "current",
     "data",
+    "downloads",
     "installation.json",
     "installation.json.next",
     "kept",
@@ -132,7 +133,7 @@ impl<H: Host> Installer<H> {
         Ok(change)
     }
 
-    fn already_installed(
+    pub(crate) fn already_installed(
         &self,
         record: &Installation,
         release: &Release,
@@ -144,7 +145,11 @@ impl<H: Host> Installer<H> {
                 Code::OtherVersionInstalled,
                 format!("{} is installed in {} already.", current.words(), self.place.shown()),
             )
-            .fixed_by(format!("wordperch update --file {}", request.bundle.file.display())));
+            .fixed_by(if request.bundle.file.as_os_str().is_empty() {
+                "wordperch update".to_owned()
+            } else {
+                format!("wordperch update --file {}", request.bundle.file.display())
+            }));
         }
         if request.port.is_some_and(|port| port != record.port) {
             return Err(Problem::new(

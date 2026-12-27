@@ -2,8 +2,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use wordperch_manager_api::{
-    Books, BooksAnswer, Bundle, Code, Guide, Install, Kind, LibraryState, Need, Outcome, Part, PartFound, PartState,
-    Problem, Progress, Service, Setup, SetupFacts, SetupState, Shelves, Start, Step, Tailscale, Watch,
+    Books, BooksAnswer, Bundle, Change, Code, Guide, Install, Kind, LibraryState, Need, Outcome, Part, PartFound,
+    PartState, Problem, Progress, Service, Setup, SetupFacts, SetupState, Shelves, Start, Step, Tailscale, Wanted,
+    Watch,
 };
 
 use crate::connect::phone_reads;
@@ -142,25 +143,34 @@ impl<H: Host> Installer<H> {
         Ok(state)
     }
 
+    fn install_for(&self, request: &Setup, watch: &dyn Watch) -> Result<Change, Problem> {
+        let install = |bundle: Bundle| Install {
+            bundle: Bundle {
+                dry_run: request.dry_run,
+                ..bundle
+            },
+            port: request.port,
+            key: request.key.clone(),
+            start: true,
+        };
+        if let Some(bundle) = &request.bundle {
+            return self.install_bundle(&install(bundle.clone()), watch);
+        }
+        if request.releases.is_none() && request.key.is_none() && crate::keys::trusted(None).is_empty() {
+            return Err(self.not_installed().fixed_by("wordperch setup --file <bundle>"));
+        }
+        let wanted = Wanted {
+            from: request.releases.clone(),
+            version: None,
+            key: request.key.clone(),
+        };
+        self.install_published(&wanted, &install(Bundle::default()), watch)
+    }
+
     fn make_it_run(&self, request: &Setup, guide: &dyn Guide, state: &mut SetupState) -> Result<bool, Problem> {
         let watch = AsSetup(guide);
         let Some(record) = self.record()?.filter(|record| record.complete) else {
-            let bundle = request
-                .bundle
-                .as_ref()
-                .ok_or_else(|| self.not_installed().fixed_by("wordperch setup --file <bundle>"))?;
-            let change = self.install_bundle(
-                &Install {
-                    bundle: Bundle {
-                        dry_run: request.dry_run,
-                        ..bundle.clone()
-                    },
-                    port: request.port,
-                    key: request.key.clone(),
-                    start: true,
-                },
-                &watch,
-            )?;
+            let change = self.install_for(request, &watch)?;
             state.notes.extend(
                 change
                     .notes

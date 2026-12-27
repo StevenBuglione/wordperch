@@ -19,7 +19,7 @@ pub use answer::{
 pub use checkup::{Before, Check, Checkup, Condition, Entry, Finding, Logs, More};
 pub use code::{Code, Exit, catalogue};
 pub use problem::{Details, Problem};
-pub use request::{Bundle, Install, Removal, Source, Start, Takeover, Trust};
+pub use request::{Bundle, Install, Removal, Source, Start, Takeover, Trust, Wanted};
 pub use setup::{
     Books, BooksAnswer, BooksFound, Guide, LibraryState, Need, Part, PartFound, PartState, Setup, SetupFacts,
     SetupFile, SetupState, Shelves, Tailscale,

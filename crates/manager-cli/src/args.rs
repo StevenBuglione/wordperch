@@ -34,10 +34,28 @@ pub(crate) struct Source {
     #[arg(
         long,
         value_name = "BUNDLE",
-        help = "The WordPerch bundle, a .tar file on this computer"
+        conflicts_with_all = ["version", "releases"],
+        help = "Use this WordPerch bundle, a .tar file on this computer, instead of a release"
     )]
-    pub(crate) file: PathBuf,
-    #[arg(long, help = "Accept a bundle nobody signed, such as one you built yourself")]
+    pub(crate) file: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "VERSION",
+        help = "Use this release, such as 0.2.0. The newest unless you name one"
+    )]
+    pub(crate) version: Option<String>,
+    #[arg(
+        long,
+        value_name = "URL",
+        help = "Take the release from this address, for a mirror or your own builds. It holds a signed releases.json"
+    )]
+    pub(crate) releases: Option<String>,
+    #[arg(
+        long,
+        requires = "file",
+        conflicts_with_all = ["version", "releases"],
+        help = "Accept a bundle nobody signed, such as one you built yourself"
+    )]
     pub(crate) unsigned: bool,
     #[arg(long, help = "Check everything and say what would happen, without doing it")]
     pub(crate) dry_run: bool,
@@ -51,6 +69,13 @@ pub(crate) struct Guided {
         help = "The WordPerch bundle, if WordPerch isn't installed yet"
     )]
     pub(crate) file: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "URL",
+        conflicts_with = "file",
+        help = "Take the release from this address, for a mirror or your own builds"
+    )]
+    pub(crate) releases: Option<String>,
     #[arg(long, help = "Accept a bundle nobody signed, such as one you built yourself")]
     pub(crate) unsigned: bool,
     #[arg(
@@ -181,7 +206,7 @@ pub(crate) enum Command {
     },
     #[command(
         about = "Show or choose where new versions come from",
-        long_about = "Shows the folder new versions come from and the newest one there. With a folder chosen, an admin updates from the app, and WordPerch updates by itself at night unless someone turns that off in the app. Only bundles signed with a key this installation trusts count."
+        long_about = "Shows where new versions come from and the newest one there. With a folder or an address chosen, an admin updates from the app, and WordPerch updates by itself at night unless someone turns that off in the app. Only bundles signed with a key this installation trusts count."
     )]
     Updates {
         #[arg(
@@ -190,7 +215,16 @@ pub(crate) enum Command {
             help = "Take new versions from the bundles in this folder"
         )]
         from: Option<PathBuf>,
-        #[arg(long, conflicts_with = "from", help = "Stop taking new versions from a folder")]
+        #[arg(
+            long,
+            value_name = "URL",
+            num_args = 0..=1,
+            default_missing_value = wordperch_manager::releases::RELEASES,
+            conflicts_with = "from",
+            help = "Take new versions from WordPerch's releases, or from the address you name"
+        )]
+        releases: Option<String>,
+        #[arg(long, conflicts_with_all = ["from", "releases"], help = "Take new versions only from a file you name")]
         by_hand: bool,
     },
     #[command(about = "Show what is installed and whether it works")]
@@ -321,6 +355,20 @@ pub(crate) enum Work {
         #[arg(long)]
         output: PathBuf,
     },
+    List {
+        #[arg(long)]
+        bundle: Vec<PathBuf>,
+        #[arg(long, default_value = ".")]
+        folder: String,
+        #[arg(long)]
+        key: PathBuf,
+        #[arg(long)]
+        before: Option<PathBuf>,
+        #[arg(long)]
+        blocked: Option<PathBuf>,
+        #[arg(long)]
+        output: PathBuf,
+    },
     Sign {
         #[arg(long)]
         file: PathBuf,
@@ -410,7 +458,29 @@ mod tests {
     #[test]
     fn deleting_data_is_never_confirmed_by_accident() {
         assert!(Line::try_parse_from(["wordperch", "uninstall", "--confirm", "wordperch"]).is_err());
-        assert!(Line::try_parse_from(["wordperch", "install"]).is_err());
         assert!(Line::try_parse_from(["wordperch", "install", "--file", "x", "--port", "80"]).is_err());
+    }
+
+    #[test]
+    fn a_release_and_a_file_are_never_mixed() {
+        let reads = |words: &str| Line::try_parse_from(words.split(' ')).is_ok();
+        for sound in [
+            "wordperch install",
+            "wordperch update --version 0.2.0",
+            "wordperch update --releases https://books.example.com/wordperch",
+            "wordperch updates --releases",
+            "wordperch updates --releases https://books.example.com/wordperch",
+        ] {
+            assert!(reads(sound), "{sound}");
+        }
+        for mixed in [
+            "wordperch install --file x.tar --version 0.2.0",
+            "wordperch update --file x.tar --releases https://a.example.com",
+            "wordperch update --unsigned",
+            "wordperch install --releases https://a.example.com --unsigned",
+            "wordperch updates --releases --by-hand",
+        ] {
+            assert!(!reads(mixed), "{mixed}");
+        }
     }
 }
