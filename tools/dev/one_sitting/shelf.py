@@ -165,11 +165,15 @@ def bees(desk):
 def main_book(desk):
     """The book for the steps with an AI. It was read last, so Home offers to catch the reader up."""
     chapters, into = almanac.STANDS
-    recording = next(one for one in desk.ask("me/audiobooks")["audiobooks"] if one["title"] == ALMANAC)["id"]
+    found = next(one for one in desk.ask("me/audiobooks")["audiobooks"] if one["title"] == ALMANAC)
+    recording, length = found["id"], found["lengthMs"]
     # The recording stands at the same place. The text was used after it, so Home goes on with the text.
     found = desk.ask(f"me/audiobooks/{recording}")
     here, after = (found["chapters"][n]["startMs"] for n in (chapters, chapters + 1))
-    desk.ask(f"me/audiobooks/{recording}/place", dict(version=found["version"], part=0, atMs=int(here + (after - here) * into)), method="PUT",
+    stands = int(here + (after - here) * into)
+    if length - stands < 10 * 60_000:
+        raise RuntimeError(f"less than ten minutes of {ALMANAC} are left to hear")
+    desk.ask(f"me/audiobooks/{recording}/place", dict(version=found["version"], part=0, atMs=stands), method="PUT",
              headers={"WordPerch-Reader": desk.id, "Idempotency-Key": secrets.token_urlsafe(24), "If-None-Match": "*"})
     desk.site.rows("UPDATE audiobook_place SET saved_at=? WHERE principal_id=?", int(time.time() - (AWAY + 1) * 86_400), desk.id)
     desk.read(ALMANAC, chapters, into, days=AWAY, minutes=95)
@@ -222,7 +226,7 @@ def joined(site, admin, desk):
 
 
 def numbered(desk):
-    """Gives the recordings their numbers in the series, as "Edit details" does. A recording's file can't say it (287, 288),
+    """Gives the recordings their numbers in the series, as the Details page does. A recording's file can't say it (287, 288),
     and without a number nothing says which recording follows which."""
     for title, book in desk.books.items():
         if title.startswith(SERIES):

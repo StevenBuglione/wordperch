@@ -132,7 +132,7 @@ def recordings(folder, program):
             one.result()
 
 
-def read_aloud(folder, program, title, author, story, pace=112):
+def read_aloud(folder, program, title, author, story, pace=104):
     """A whole book, one chapter after the other, so that its text and its sound can be put together."""
     with tempfile.TemporaryDirectory() as temporary:
         samples, chapters = array("h"), []
@@ -140,7 +140,7 @@ def read_aloud(folder, program, title, author, story, pace=112):
             begins = len(samples)
             for text in (f"{name}.".replace(":", "."), *texts):
                 samples.extend(spoken(program, text, temporary, pace))
-                samples.extend(array("h", bytes(RATE)))
+                samples.extend(array("h", bytes(RATE * 3)))
             chapters.append((name, begins * 1000 // RATE, len(samples) * 1000 // RATE))
         sound = Path(temporary, "book.wav")
         stored(sound, samples)
