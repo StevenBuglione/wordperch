@@ -97,6 +97,7 @@ enum Operation {
   cancelAiSignIn('DELETE', '/api/v2/me/ai/{provider}/sign-in/{flow}'),
   agreeToAiDisclosure('POST', '/api/v2/me/ai/{provider}/agreement'),
   answerAiQuestion('POST', '/api/v2/me/ai/{provider}/answer'),
+  settleAiAccess('DELETE', '/api/v2/me/ai/{provider}/unresolved'),
   startAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff'),
   redeemAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff/redeem'),
   listCredentials('GET', '/api/v2/me/credentials'),

@@ -9,6 +9,7 @@ use wordperch_voice_api::{Asked, LiveTool, LiveTools, Unmet};
 use super::*;
 use crate::api::ai::space::tests::script::{Step, say};
 use crate::api::ai::space::tests::world::{ANN, World as Space, text_of};
+use crate::api::voice::chat::Picks;
 use crate::api::voice::helper::{About as Asking, helper};
 
 const THEORY: &str = "Suspects Mara hid the lantern herself.";
@@ -217,7 +218,10 @@ async fn the_agent_an_owners_voice_asks_remembers_and_forgets_as_in_a_typed_chat
         speaker: Speaker::Reader,
         text: "Hello again.".into(),
     }];
-    let picks = vec![ModelChoice::account("account:small")];
+    let picks = Picks {
+        recent: vec![ModelChoice::account("account:small")],
+        ..Picks::default()
+    };
     let desk = Box::pin(helper(&world.api, &"A".repeat(43).into(), about, picks, &earlier))
         .await
         .unwrap();

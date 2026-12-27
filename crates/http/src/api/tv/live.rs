@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
+use wordperch_accounts_api::display::Lent;
 use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
 
@@ -75,10 +76,24 @@ struct Shown {
     report: Option<Report>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Said(Option<Lent>);
+
 pub(super) struct Tv {
     reader: String,
     pub(super) line: Line,
     shown: Mutex<Shown>,
+    said: Mutex<Option<Said>>,
+}
+
+impl Tv {
+    pub(super) fn knows(&self, ai: Option<Lent>) -> bool {
+        lock(&self.said).is_none_or(|said| said == Said(ai))
+    }
+
+    pub(super) fn says(&self, ai: Option<Lent>) {
+        *lock(&self.said) = Some(Said(ai));
+    }
 }
 
 pub(in crate::api) struct Live {
@@ -176,6 +191,7 @@ impl Live {
             reader: reader.to_owned(),
             line: Line::new(HELD_BY_A_TV, self.next()),
             shown: Mutex::default(),
+            said: Mutex::default(),
         });
         tvs.insert(device.to_owned(), Arc::clone(&tv));
         tv

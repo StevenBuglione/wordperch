@@ -370,7 +370,7 @@ async fn a_loan_holds_through_another_library_when_the_lender_loses_the_first() 
 async fn the_borrowers_place_and_confirmed_reading_outlast_the_loan() {
     let (home, _north) = Shelves::reaching(connect);
     let cellar = home.library("Cellar", "The Iron Gate", None);
-    home.library("Attic", "The Lantern Road", None);
+    let attic = home.library("Attic", "The Lantern Road", None);
     let ada = home.enroll("ada").await;
     let bea = home.enroll("bea").await;
     let bea_id = home.id("bea");
@@ -429,5 +429,17 @@ async fn the_borrowers_place_and_confirmed_reading_outlast_the_loan() {
     assert_eq!(back.body["offset"], 40, "{}", back.body);
     let theirs = home.house.call("GET", &place, &ada, Value::Null).await;
     assert_ne!(theirs.body["offset"], 40, "the lender's place is their own");
+    assert_eq!(confirmed(bea_id.clone()), before);
+
+    let borrowed = home
+        .house
+        .call("GET", &format!("books/{lantern}/loans"), &bea, Value::Null)
+        .await;
+    let loan = format!("loans/{}", borrowed.body["borrowed"]["id"].as_str().unwrap());
+    assert_eq!(home.house.call("DELETE", &loan, &bea, Value::Null).await.status, 204);
+    home.only_sees("bea", &[&cellar, &attic]);
+    assert_eq!(home.prepares(&bea, &lantern).await.body["editionId"], edition.as_str());
+    let owned = home.house.call("GET", &place, &bea, Value::Null).await;
+    assert_eq!(owned.body["offset"], 40, "the book is their own now: {}", owned.body);
     assert_eq!(confirmed(bea_id), before);
 }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/audiobooks.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/plays_here.dart';
 import 'package:wordperch_playground/data/recorded_details.dart';
 import 'package:wordperch_playground/reader/admin/same_book.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
@@ -34,7 +35,14 @@ import 'support/recording.dart' as fake;
 
 const _phone = Size(402, 874);
 
-Json _recorded(int id, {bool alone = true, int? percent, String? title}) => {
+Json _recorded(
+  int id, {
+  bool alone = true,
+  int? percent,
+  String? title,
+  String format = 'mp3',
+  bool playable = true,
+}) => {
   ...FrontServer.book(
     id,
     title: title,
@@ -45,7 +53,8 @@ Json _recorded(int id, {bool alone = true, int? percent, String? title}) => {
   'recording': {
     'id': 'night-ferry',
     'alone': alone,
-    'playable': true,
+    'playable': playable,
+    'format': format,
     'narrator': 'Jonah Reed',
     'lengthMs': 6 * 3600000,
     'percent': ?percent,
@@ -291,6 +300,89 @@ void main() {
       expect(find.text('Listen').hitTestable(), findsOne);
       expect(find.text('Start'), findsNothing);
     });
+  });
+
+  testWidgets('a format this device cannot play is told on Home and on the '
+      'book page', (tester) async {
+    addTearDown(() => unheardFormats.value = const {});
+    final why = find.textContaining('in the Ogg format, which this device');
+    await _open(tester, _Shelf(_recorded(1, percent: 41, format: 'ogg')), (
+      tour,
+    ) async {
+      expect(why, findsNothing);
+      unheardFormats.value = {'ogg'};
+      await tour.settle();
+      expect(
+        find.descendant(of: find.byType(HomeOpening), matching: why),
+        findsOne,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomeOpening),
+          matching: find.text('Resume'),
+        ),
+        findsNothing,
+      );
+      final book = CatalogBook.fromJson(
+        _recorded(1, percent: 41, format: 'ogg'),
+      );
+      (tester.state(find.byType(Workspace)) as dynamic).open(book);
+      await tour.settle();
+      expect(why, findsWidgets);
+      expect(find.text('Listen'), findsNothing);
+      expect(find.text('Resume'), findsNothing);
+      unheardFormats.value = const {};
+      await tour.settle();
+      expect(find.text('Resume'), findsWidgets);
+    });
+  });
+
+  for (final (screen, platform, here) in const [
+    (Size(402, 874), TargetPlatform.iOS, 'this iPhone'),
+    (Size(1194, 834), TargetPlatform.iOS, 'this iPad'),
+    (Size(402, 874), TargetPlatform.android, 'this device'),
+  ]) {
+    for (final alone in [true, false]) {
+      testWidgets('chapters $here cannot play are named before play '
+          '${alone ? 'when there is only the recording' : 'beside a text'}', (
+        tester,
+      ) async {
+        addTearDown(() => unheardFormats.value = const {});
+        unheardFormats.value = {'ogg'};
+        tester.view.display
+          ..devicePixelRatio = 1
+          ..size = screen;
+        addTearDown(tester.view.display.reset);
+        final first = _recorded(1, alone: alone);
+        final shelf = _Shelf(first);
+        shelf.audio.parts = [
+          file(1000, 60000),
+          {...file(2000, 40000), 'mediaType': 'audio/ogg'},
+        ];
+        await _open(tester, shelf, screen: screen, (tour) async {
+          final book = CatalogBook.fromJson(first);
+          (tester.state(find.byType(Workspace)) as dynamic).open(book);
+          await tour.settle();
+          final said = find.text('1 chapter can’t play on $here.');
+          expect(said, findsOne);
+          expect(find.text('Can’t play here'), alone ? findsOne : findsNothing);
+          unheardFormats.value = const {};
+          await tour.settle();
+          expect(said, findsNothing);
+        });
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+  }
+
+  test('a book with text is read where its recording cannot play', () {
+    addTearDown(() => unheardFormats.value = const {});
+    CatalogBook book() => CatalogBook.fromJson(
+      _recorded(1, alone: false, percent: 41, format: 'opus'),
+    );
+    expect(book().heard, isNotNull);
+    unheardFormats.value = {'opus'};
+    expect(book().heard, isNull);
+    expect(book().recording!.unheard, 'opus');
   });
 
   testWidgets('a long chapter name takes two lines, and nothing stands in '

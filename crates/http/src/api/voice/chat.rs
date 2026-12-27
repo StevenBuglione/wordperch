@@ -11,6 +11,7 @@ use wordperch_voice_api::VoiceAgent;
 
 use crate::api::Api;
 use crate::api::account::Stop;
+use crate::api::ai::connected::picked_default;
 use crate::api::ai::{account_ids, accounts, space};
 use crate::hosts::{Saves, SharedAccounts};
 use crate::{Ports, Services};
@@ -47,27 +48,40 @@ pub(in crate::api) struct Past<S: Services> {
     pub(in crate::api) saves: Option<Saves<S>>,
     pub(in crate::api) earlier: Vec<EarlierMessage>,
     pub(in crate::api) model: Option<String>,
-    pub(in crate::api) picks: Vec<ModelChoice>,
+    pub(in crate::api) picks: Picks,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(in crate::api) struct Picks {
+    pub(in crate::api) chosen: Option<ModelChoice>,
+    pub(in crate::api) recent: Vec<ModelChoice>,
 }
 
 pub(in crate::api) async fn picks<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,
     thread: Option<String>,
-) -> Result<Vec<ModelChoice>, Stop> {
+) -> Result<Picks, Stop> {
     let threads = api.threads()?;
     let known: SharedAccounts<S> = Arc::new(accounts::<S>(reader.to_owned(), account_ids(api, reader).await?));
+    let by_default = picked_default(api, reader).await?;
     let who = reader.to_owned();
-    Ok(api
+    let (chosen, recent) = api
         .db(move |store| {
             store.read(|db| {
                 let recent = S::AiThreads::recent(db, &who)?;
-                let Some(thread) = thread else { return Ok(recent) };
+                let Some(thread) = thread else {
+                    return Ok((None, recent));
+                };
                 let chosen = threads.page(db, &who, &thread, known.as_ref())?.thread.choice;
-                Ok(chosen.into_iter().chain(recent).collect())
+                Ok((chosen, recent))
             })
         })
-        .await?)
+        .await?;
+    Ok(Picks {
+        chosen: chosen.or(by_default),
+        recent,
+    })
 }
 
 pub(in crate::api) async fn past<S: Services>(
@@ -113,8 +127,14 @@ pub(in crate::api) async fn past<S: Services>(
         })
         .await?;
     let ours = |choice: &ModelChoice| account.as_deref() == Some(choice.account.as_str());
-    let picks: Vec<ModelChoice> = chosen.into_iter().chain(recent).collect();
-    let choice = picks.iter().find(|choice| ours(choice)).cloned();
+    let choice = chosen.iter().chain(&recent).find(|choice| ours(choice)).cloned();
+    let picks = Picks {
+        chosen: match chosen {
+            Some(chosen) => Some(chosen),
+            None => picked_default(api, reader).await?,
+        },
+        recent,
+    };
     let choice = choice.or_else(|| account.clone().map(ModelChoice::account));
     Ok(Past {
         picks,

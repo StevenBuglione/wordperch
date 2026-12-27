@@ -129,6 +129,7 @@ class _WordState extends State<_Word> {
                     widget.desk.session,
                     _help.undefined(w),
                     connected: _help.again,
+                    task: 'word',
                     size: 17,
                   )
                 : _help.waiting && meaning == null

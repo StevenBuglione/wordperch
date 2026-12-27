@@ -13,8 +13,10 @@ class AccountList {
     this.personal,
     this.freeOnly, {
     this.retired = const [],
+    this.unresolved = const [],
   });
   final List<VaultEntry> retired;
+  final List<wire.AiUnresolved> unresolved;
   final List<AiAccount> all;
   final bool personal;
   final bool? freeOnly;
@@ -49,6 +51,7 @@ class AiAccounts {
       !api.isDisplay && data.signInHere,
       freeOnly,
       retired: retired,
+      unresolved: api.isDisplay ? const [] : data.unresolved ?? const [],
     );
   }
 
@@ -174,11 +177,17 @@ class AiAccounts {
     return value.state.wire;
   }
 
-  Future<bool> disconnect(AiAccount a) async {
+  Future<wire.AiDisconnected> disconnect(AiAccount a) async {
     final result = (await _request(
       Operation.disconnectAiProvider,
       a,
     )).decode(wire.AiDisconnected.fromJson);
-    return result.provider == a.id && result.removed;
+    if (result.provider != a.id) {
+      throw const ApiFailure(502, 'provider_mismatch');
+    }
+    return result;
   }
+
+  Future<void> settle(String provider) =>
+      ApiCalls(api).settleAiAccess(reader: reader, provider: provider);
 }

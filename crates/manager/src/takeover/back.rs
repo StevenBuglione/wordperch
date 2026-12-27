@@ -184,6 +184,9 @@ impl<H: Host> Installer<H> {
             writes: Some(writes),
             add_back: (writes > 0)
                 .then(|| format!("{} backup import-writes {}", old.start().display(), file.display())),
+            brought: None,
+            left_out: Vec::new(),
+            tvs_signed_out: 0,
         });
         self.note_down(operation)?;
         self.host.passed(Step::GoBack, "exchanged");

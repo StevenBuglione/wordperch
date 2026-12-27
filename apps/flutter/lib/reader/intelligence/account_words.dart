@@ -1,3 +1,4 @@
+import '../../data/api/models.g.dart' as wire;
 import '../../domain/ai_account.dart';
 import '../i18n/language.dart';
 
@@ -17,6 +18,17 @@ extension AccountWords on AiAccount {
     (false, true) => w.aiAccountAgain,
     (false, false) => w.aiAccountSignIn,
   };
+
+  String? ended(ReaderStrings w, wire.AiDisconnected result) =>
+      switch (result.access) {
+        wire.AiDisconnectedAccess.revoked => w.aiAccessRevoked(label),
+        wire.AiDisconnectedAccess.open =>
+          key
+              ? w.aiAccessOpenKey(label, accessPage.host)
+              : w.aiAccessOpen(label, accessPage.host),
+        wire.AiDisconnectedAccess.unresolved => null,
+        null => result.removed ? null : w.aiAccountUnsure(accessPage.host),
+      };
 
   String removal(ReaderStrings w) => key
       ? w.aiAccountRemoveKey

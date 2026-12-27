@@ -9,6 +9,7 @@ use super::remembering::{Heard, put};
 use super::*;
 use crate::api::ai::space::tests::script::{Step, say};
 use crate::api::ai::space::tests::world::{ANN, OTHER_BOOK, World as Space};
+use crate::api::voice::chat::Picks;
 use crate::api::voice::helper::{About as Asking, helper};
 
 const TELLS: &str = "Riverside Tales by Jory Fenn is next, the one with Zyra.";
@@ -68,7 +69,10 @@ async fn a_running_talk_forgets_a_book_as_soon_as_it_is_private() {
             thread: Some(thread.clone()),
             saves,
         };
-        let picks = vec![ModelChoice::account("account:small")];
+        let picks = Picks {
+            recent: vec![ModelChoice::account("account:small")],
+            ..Picks::default()
+        };
         let desk = Box::pin(helper(&world.api, &"A".repeat(43).into(), about, picks, &[]))
             .await
             .unwrap();

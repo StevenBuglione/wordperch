@@ -239,7 +239,7 @@ impl Inner {
             return Ok(Disconnection::Unconfirmed);
         };
         let Some(sandbox) = self.open(reader, false).await? else {
-            return Ok(Disconnection::Removed);
+            return Ok(Disconnection::Absent);
         };
         if !self.sign_out(&sandbox).await.unwrap_or(false) {
             return Ok(Disconnection::Unconfirmed);

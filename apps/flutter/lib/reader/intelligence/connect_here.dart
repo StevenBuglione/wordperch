@@ -10,6 +10,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/one_task.dart';
 import 'accounts.dart';
+import 'missing_account.dart';
 
 Future<void> connectAnAccount(
   BuildContext context,
@@ -49,6 +50,23 @@ bool _onPhone(BuildContext context, LibrarySession session) =>
 
 void tellUnmade(BuildContext context, OneTask task, String otherwise) {
   final session = task.session;
+  if (task.accountMissing) {
+    return toast(
+      context,
+      _onPhone(context, session)
+          ? '${missingAccount(context.words, null)} '
+                '${context.words.aiAccountMissingOnPhone}'
+          : missingAccount(context.words, null),
+      action: _onPhone(context, session)
+          ? null
+          : (
+              label: context.words.aiAccountChooseAnother,
+              tap: () {
+                if (context.mounted) unawaited(chooseAccount(context, session));
+              },
+            ),
+    );
+  }
   if (!task.needsAccount) {
     return toast(context, task.trouble ?? otherwise);
   }
@@ -74,16 +92,28 @@ class NeedsAccount extends StatelessWidget {
     this.session,
     this.line, {
     required this.connected,
+    this.task,
     this.size = 16,
     super.key,
   });
   final LibrarySession session;
   final String line;
   final VoidCallback connected;
+  final String? task;
   final double size;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => task == null || !session.reader.canAsk
+      ? _connect(context)
+      : PickedAccount(
+          session,
+          task!,
+          changed: connected,
+          otherwise: _connect(context),
+          size: size,
+        );
+
+  Widget _connect(BuildContext context) {
     final words = context.words, allowed = session.reader.canAsk;
     final elsewhere = _onPhone(context, session);
     Future<void> connect() async {

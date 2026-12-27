@@ -64,7 +64,7 @@ The library is generated from a seed, and served by a stand-in Kavita (`large` i
 ## Limits
 
 - The Series and Authors lists still arrive whole. With stored summaries they fit the catalog-page budget at 20,000 books. Paging them would mean reworking their A–Z layout, so that is left until a library outgrows the budget.
-- Until the first sync ends, the shelf pages by Kavita's page numbers. The cursor also names the last series shown, so series added meanwhile repeat nothing unless they fill a whole page. A series removed meanwhile can hide one until the sync ends.
+- Until the first sync ends, the shelf pages by Kavita's page numbers. The cursor also names the last few series shown and the library's size, and the next page starts after them wherever they are by then. When none of them is on the page and the size has changed, the server looks on: up to ten pages further after additions, up to three pages back after removals. So nothing repeats or goes missing, and an unchanged library still costs one request a page. A library that changes by more than that between two pages can still repeat or miss a series until the sync ends.
 - Prefix search doesn't find a word from its middle: "arbor" doesn't find "Harbor". Japanese and Chinese titles match from the start of each run of characters.
 - The budgets time the server with Kavita on loopback. A Kavita across the network adds its own round trips to every request, and opening a book also waits for its file to download.
 - The first sync asks Kavita for each series, so with a real Kavita it can take minutes for 20,000 books. Until then the shelf and search fall back to asking Kavita directly. Later refreshes read only the series that changed.

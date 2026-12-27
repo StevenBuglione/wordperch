@@ -10,6 +10,7 @@ import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'account_question.dart';
 import 'account_words.dart';
+import 'left_access.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -25,6 +26,7 @@ class PhoneAccountPage extends StatelessWidget {
     required this.scan,
     required this.disconnect,
     required this.answer,
+    required this.refresh,
     super.key,
   });
   final AiAccount account;
@@ -33,6 +35,7 @@ class PhoneAccountPage extends StatelessWidget {
   final bool busy;
   final String? notice;
   final VoidCallback connect, scan, disconnect, answer;
+  final Future<void> Function() refresh;
 
   @override
   Widget build(BuildContext context) {
@@ -43,6 +46,9 @@ class PhoneAccountPage extends StatelessWidget {
         a.linked ||
         (a.key || a.disclosure != null) && a.state == 'needs_sign_in';
     final starts = here && a.canStart && !a.linked;
+    final unsettled = list.unresolved.any(
+      (left) => left.provider == a.id && securePage(left.page) != null,
+    );
     return PhoneSettingsPage(a.label, [
       _Summary(a),
       if (notice case final message?)
@@ -58,6 +64,7 @@ class PhoneAccountPage extends StatelessWidget {
             ),
           ),
         ),
+      ...leftAccess(remote, list, refresh, only: a.id),
       if (starts || !here && a.canStart && !a.key)
         Padding(
           padding: const EdgeInsets.only(bottom: 28),
@@ -101,7 +108,7 @@ class PhoneAccountPage extends StatelessWidget {
           account: a,
           key: ObjectKey(list),
         ),
-      if (here)
+      if (here && (a.key && a.linked || !unsettled))
         PhoneGroup([
           if (a.key && a.linked)
             SettingsItem(
@@ -109,17 +116,17 @@ class PhoneAccountPage extends StatelessWidget {
               action: SettingAction.perform,
               onTap: busy ? null : connect,
             ),
-          PhoneRow(
-            w.connectManageAt((a.manageAt ?? Uri.https(a.domain)).host),
-            disclosure: false,
-            trailing: WpGlyph(
-              Icons.open_in_new,
-              size: 20,
-              color: Tones.of(context).secondary,
+          if (!unsettled)
+            PhoneRow(
+              w.connectManageAt(a.accessPage.host),
+              disclosure: false,
+              trailing: WpGlyph(
+                Icons.open_in_new,
+                size: 20,
+                color: Tones.of(context).secondary,
+              ),
+              onTap: () => openProvider(context, a.accessPage),
             ),
-            onTap: () =>
-                openProvider(context, a.manageAt ?? Uri.https(a.domain)),
-          ),
         ]),
       if (here && removable)
         PhoneGroup([

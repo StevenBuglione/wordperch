@@ -3,6 +3,9 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "readers/leaving.rs"]
+mod leaving;
+
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -57,6 +60,7 @@ enum Act {
 struct Scripted {
     declaration: Declaration,
     act: Mutex<Act>,
+    leaves: Mutex<Disconnection>,
     readied: Mutex<Vec<String>>,
     usage: Option<Usage>,
 }
@@ -115,7 +119,8 @@ impl AccountProvider for Scripted {
         })
     }
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
-        Box::pin(async { Ok(Disconnection::Removed) })
+        let left = *self.leaves.lock().unwrap();
+        Box::pin(async move { Ok(left) })
     }
     fn stand_by(&self, reader: &str) {
         self.readied.lock().unwrap().push(reader.to_owned());
@@ -166,6 +171,7 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
     let provider = Arc::new(Scripted {
         declaration: declaration(),
         act: Mutex::new(act),
+        leaves: Mutex::new(Disconnection::Removed),
         readied: Mutex::default(),
         usage,
     });
@@ -532,7 +538,7 @@ async fn sign_ins_belong_to_one_reader_and_expire() {
     assert_eq!(readers.progress("ann", &third.id), "waiting");
     readers.cancel_sign_in("ann", &third.id);
     assert_eq!(readers.progress("ann", &third.id), "cancelled");
-    assert!(readers.disconnect("ann").await.unwrap());
+    assert!(readers.disconnect("ann").await.unwrap().removed);
 }
 
 #[tokio::test]

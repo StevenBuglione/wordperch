@@ -69,7 +69,7 @@ If the power goes between `switch` and `keep`, the new service starts through th
 `wordperch takeover --go-back` returns to the old server, at any time while its folder is there. With `--dry-run` it prepares everything, throws it away and lists what would happen and what would stay behind:
 
 1. The new server stops.
-2. What readers did since the switch goes to `kept/<time>/writes.json`: places, bookmarks, notes and highlights. This is [the same export](server-manager.md#going-back) a rollback makes.
+2. What readers did since the switch goes to `kept/<time>/writes.json`: places, bookmarks, notes and highlights. It doesn't cover the Notebook or chats, and nothing is added to the old server by itself, unlike [`wordperch rollback`](server-manager.md#going-back). Those stay in the newer database, which is kept beside the file.
 3. **What was withdrawn since stays withdrawn.** `backup hand-back` prepares a copy of the old database from the switch with today's access: removed devices, sessions, keys and readers are gone, roles are today's and changed passwords stay changed. Sign-ins made since come along. The new server has stopped by then, so a door that was closed in the last second counts too. If today's access can't be read, going back stops before anything has changed. The old database of the moment of the switch is moved to `kept/<time>/` in the old folder, and this is the only thing going back changes there.
 4. The old service may start again, starts and has to become ready. If it doesn't, the new server runs again.
 5. The new server's data moves to `kept/<time>/`, so nothing is lost and another takeover starts clean.

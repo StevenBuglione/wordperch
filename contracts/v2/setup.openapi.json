@@ -1830,10 +1830,10 @@
       ],
       "delete": {
         "operationId": "disconnectAiProvider",
-        "description": "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.",
+        "description": "Signs this reader out of the provider, removes the token held on the server and, where the provider lets WordPerch, ends the access there (#195). Readers only; a TV gets 403.",
         "responses": {
           "200": {
-            "description": "Disconnected; removed is false when the provider could not confirm sign-out",
+            "description": "Disconnected; removed is false when the program could not confirm sign-out",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiDisconnected"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
@@ -2031,6 +2031,25 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/{provider}/unresolved": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "delete": {
+        "operationId": "settleAiAccess",
+        "description": "This reader checked an access that nobody confirmed had ended (#195), so it is no longer shown. Nothing is sent to the provider. It works for a provider that has since been removed. Readers only; a TV gets 403.",
+        "responses": {
+          "204": {"description": "Settled"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -17152,6 +17171,10 @@
           "question": {
             "oneOf": [{"$ref": "#/components/schemas/AiQuestion"}, {"type": "null"}],
             "description": "What the program's maker asks this reader the first time they talk with it (#320). Only for the reader who may use its voice. Null when it asks nothing."
+          },
+          "manage": {
+            "type": ["string", "null"],
+            "description": "The provider's page where the reader sees and ends the access. Null when none is known."
           }
         }
       },
@@ -17163,6 +17186,11 @@
           "signInHere": {
             "type": "boolean",
             "description": "False on a TV, which shows Connect from your phone instead."
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiUnresolved"},
+            "description": "Accounts this reader disconnected without a confirmation that the access ended (#195). Each stays until settleAiAccess. Empty on a TV."
           }
         }
       },
@@ -17202,7 +17230,14 @@
       "AiDisconnected": {
         "type": "object",
         "required": ["provider", "removed"],
-        "properties": {"provider": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "provider": {"type": "string"},
+          "removed": {"type": "boolean", "description": "Whether the sign-in is gone from this server."},
+          "access": {
+            "oneOf": [{"type": "string", "enum": ["revoked", "open", "unresolved"]}, {"type": "null"}],
+            "description": "What became of the access at the provider. revoked: the provider confirmed it ended. open: only this server's copy is gone, because WordPerch can't end it there. unresolved: nobody confirmed it, and listAiConnections shows it until settleAiAccess. Null when nothing was connected."
+          }
+        }
       },
       "AiHandoff": {
         "type": "object",
@@ -17806,6 +17841,20 @@
           "count": {"type": ["integer", "null"]},
           "chars": {"type": ["integer", "null"]},
           "seconds": {"type": ["integer", "null"]}
+        }
+      },
+      "AiUnresolved": {
+        "type": "object",
+        "required": ["provider", "label", "held", "since"],
+        "properties": {
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "page": {"type": ["string", "null"], "description": "The provider's page where the reader ends the access."},
+          "held": {
+            "type": "boolean",
+            "description": "Whether the sign-in may still be on this server, because its program could not sign out."
+          },
+          "since": {"type": "integer", "format": "int64"}
         }
       },
       "ApiKey": {
@@ -19038,6 +19087,10 @@
             "description": "True when the library has no text of the book, so that it can only be listened to"
           },
           "playable": {"type": "boolean", "description": "False when its files are copy-protected or can't be read"},
+          "format": {
+            "type": "string",
+            "description": "What all its files are: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Missing when they differ. Not every device plays `ogg` and `opus`."
+          },
           "narrator": {"type": "string"},
           "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
           "leftMs": {"type": "integer", "description": "What this reader has yet to hear"},
@@ -25194,7 +25247,7 @@
           "since": {"type": "integer", "description": "When this version replaced it, in Unix seconds"},
           "keepsWriting": {
             "type": "boolean",
-            "description": "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is kept in a file on the server."
+            "description": "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is added to it where the older version can store it. All of it is kept in a file on the server."
           }
         }
       },

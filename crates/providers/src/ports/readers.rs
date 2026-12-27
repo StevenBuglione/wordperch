@@ -8,6 +8,7 @@ use wordperch_providers_api::gate::Receipt;
 use wordperch_providers_api::gate::Usage;
 use wordperch_providers_api::readers::Agreement;
 use wordperch_providers_api::readers::Disclosure;
+use wordperch_providers_api::readers::Disconnected;
 use wordperch_providers_api::readers::Pending;
 use wordperch_providers_api::readers::QrReference;
 use wordperch_store::Result;
@@ -64,7 +65,11 @@ impl wordperch_providers_api::readers::ReaderProviders<wordperch_store::Sqlite, 
         ReaderProviders::cancel_sign_in(self, reader, flow);
     }
     #[inline]
-    fn disconnect(&self, reader: &str) -> impl Future<Output = Result<bool>> + Send {
+    fn access_page(&self) -> Option<&str> {
+        ReaderProviders::access_page(self)
+    }
+    #[inline]
+    fn disconnect(&self, reader: &str) -> impl Future<Output = Result<Disconnected>> + Send {
         ReaderProviders::disconnect(self, reader)
     }
     #[inline]

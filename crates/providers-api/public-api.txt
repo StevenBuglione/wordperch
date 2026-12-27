@@ -1,6 +1,6 @@
 # [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , NotAllowed , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
-# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
+# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Absent , Removed , Revoked , Unresolved , Unconfirmed , }
 # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Capability { pub task : & 'static str , pub prose : bool , }
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Declaration { pub id : Text , pub label : Text , pub recipient : Text , pub payer : Text , pub tasks : Vec < Capability > , pub cost : Text , pub data_handling : Text , pub monogram : Option < Text > , pub via : Option < Text > , }
@@ -8,6 +8,7 @@
 accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
+accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unresolved { pub provider : String , pub label : String , pub page : Option < String > , pub held : bool , pub since : i64 , }
 accounts::impl < A >Setup < '_ , A > : std :: fmt :: Debug
 accounts::impl < A >Setup < '_ , A >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : Clone
@@ -26,6 +27,8 @@ accounts::trait Accounts< D : Db , P : Hosts < D > >::fn get (& self , id : & st
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn owner_voices (& self) -> Result < Vec < OwnerVoice > , D :: Failure >
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn question (& self , id : & str , reader : & str , owner : bool) -> Result < Option < Asked > , D :: Failure >
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn routes (& self) -> Result < Vec < Arc < P :: AccountRoute > > , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn settle (& self , reader : & str , id : & str) -> Result < () , D :: Failure >
+accounts::trait Accounts< D : Db , P : Hosts < D > >::fn unresolved (& self , reader : & str) -> Result < Vec < Unresolved > , D :: Failure >
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn voices (& self) -> impl Future < Output = Vec < Arc < dyn VoiceAgent > > > + Send
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn waiting_owner_voices (& self , reader : & str , owns : bool ,) -> impl Future < Output = Result < Vec < OwnerVoice > , D :: Failure > > + Send
 catalog::# [derive (Debug , Clone , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "the model's features, as the menu lists them")] pub struct Model { pub id : String , pub label : String , pub hint : Option < String > , pub description : Option < String > , pub context : Option < i32 > , pub reasoning : bool , pub tools : bool , pub vision : bool , pub free : bool , pub price : Option < String > , pub section : Option < String > , }
@@ -100,13 +103,16 @@ pub type Text = Cow < 'static , str > ;
 pub use codes :: code ;
 readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
 readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
+readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Access { Revoked , Open , Unresolved , }
 readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Agreement { NotGiven , Outdated , Given , }
+readers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Disconnected { pub removed : bool , pub access : Option < Access > , }
 readers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Disclosure { pub version : String , pub adults_only : bool , pub points : Vec < String > , pub manage : Option < String > , }
 readers::impl Pending : std :: fmt :: Debug
 readers::impl Pending::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 readers::impl QrReference : std :: fmt :: Debug
 readers::impl QrReference::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn access_page (& self) -> Option < & str >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn agree (& self , reader : & str , version : & str , adult : bool) -> Result < () , D :: Failure >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn agreement (& self , reader : & str) -> Result < Agreement , D :: Failure >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn begin (& self , reader : & str , surface : Surface) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
@@ -115,7 +121,7 @@ readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn cancel_sign_in (&
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn complete (& self , reader : & str , surface : Surface , flow : & str , code : & str ,) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn declaration (& self) -> & Declaration
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
-readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < bool , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < Disconnected , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
@@ -172,6 +178,7 @@ trait AccountProvider
 trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Box < dyn SignIn > , Failure > >
 trait AccountProvider::fn declaration (& self) -> & Declaration
 trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
+trait AccountProvider::fn ends_access (& self) -> bool
 trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
 trait AccountProvider::fn stand_by (& self , _reader : & str)
 trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >

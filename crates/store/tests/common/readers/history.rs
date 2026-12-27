@@ -567,4 +567,8 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         super::CORRECTED_CHAPTERS,
         &["INSERT INTO audiobook_chapter_correction VALUES('tide-recording',1,'m',0,'The Old Pier',NULL,1700008400)"],
     ),
+    (
+        super::AI_ACCESS_LEFT_OPEN,
+        &["INSERT INTO reader_ai_unresolved VALUES('alice','codex','ChatGPT','https://chatgpt.com/',0,1700008500)"],
+    ),
 ];
