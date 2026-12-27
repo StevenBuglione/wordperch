@@ -63,6 +63,10 @@ def verify(engine, width, height):
                 page.wait_for_timeout(250)
             else:
                 raise AssertionError("The synthetic note was not delivered on resume.")
+            # The file is there a moment before the server notes that it was sent.
+            sends = target.removeprefix(wp.origin + "/api/v2/") + "/deliveries"
+            while wp.request(sends, session=reader)[0]["deliveries"][0]["state"] != "delivered" and time.monotonic() < end:
+                page.wait_for_timeout(250)
             with page.expect_response(target + "/deliveries") as recent:
                 row("Recent sends").click()
             assert recent.value.json()["deliveries"][0]["state"] == "delivered"

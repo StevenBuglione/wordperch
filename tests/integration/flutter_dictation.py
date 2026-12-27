@@ -3,6 +3,7 @@ import json
 from urllib.parse import quote
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 
@@ -68,6 +69,7 @@ def stand_in_account(page, allowed, questions):
 
 
 def verify(engine, width, height, name):
+    asks_a_model("POST /api/v2/me/ai/threads/{id}/messages")
     phone = width < 600
     errors, questions = [], []
     allowed = {("POST", THREADS)}
@@ -146,7 +148,7 @@ def verify(engine, width, height, name):
                 send()
             visit("ask")
             expect(button(page, WORDS.composerDictate)).to_be_visible()
-            leave(WORDS.composerDictate, WORDS.appTabNotes)
+            leave(WORDS.composerDictate, WORDS.composerHistory if phone else WORDS.appTabNotes)
             visit("")
             click(page, "The Lantern")
             click(page, WORDS.libraryStart)

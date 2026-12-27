@@ -18,6 +18,7 @@ NOTE = "Who agreed to keep the lantern lit?"
 NOTE_ROW = re.compile(rf"^{re.escape(NOTE)}\s+The Lantern$")
 
 
+READY = "/api/v2/me/ai/ready"
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
     "pad": (834, 1194), "tablet": (1194, 834), "android": (800, 1280),
@@ -267,7 +268,8 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
         path = urlsplit(req.url).path
         if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/"):
             errors.append("Off-origin request")
-        if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
+        # An open chat gets its account ready on the server. That asks no model (model_requests.py).
+        if "/ai/" in path and req.method != "GET" and path != READY and (req.method, path) not in allowed_ai_writes:
             errors.append(f"Unexpected AI write: {req.method} {path}")
 
     context.on("request", inspect)

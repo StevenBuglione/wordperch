@@ -170,6 +170,7 @@ files = [
   "tests/integration/browser.py",
   "tests/integration/flutter_signin.swift",
   "tests/integration/intelligence_demo.py",
+  "tests/integration/model_requests.py",
   "tests/integration/oidc_provider.py",
   "tests/integration/receivers.py",
   "tests/integration/router.py",

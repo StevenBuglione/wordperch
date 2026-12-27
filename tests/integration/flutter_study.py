@@ -3,6 +3,7 @@ import re
 from urllib.parse import urlsplit
 from browser import expect, sync_playwright
 from flutter_reader import NOTE, button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 
@@ -50,6 +51,7 @@ def verify(engine, width, height):
             expect(page.locator("flt-semantics-host").get_by_text(saved, exact=True)).to_be_visible()
             click(page, WORDS.commonTryAgain)
             assert not posts, posts
+            asks_a_model("POST /api/v2/books/{id}/intelligence/run")
             choose_tab(page, WORDS.aiFeatureExplain)
             expect(page.get_by_role("checkbox", name=WORDS.clientEarlierPassages, exact=True)).to_be_visible()
             expect(button(page, WORDS.studyAboutAnswer)).to_have_count(0)

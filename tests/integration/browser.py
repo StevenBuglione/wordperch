@@ -3,7 +3,8 @@
 Every check starts its browsers here, so a result names the browser it came from. CHROME_BIN, WEBKIT_BIN and
 FIREFOX_BIN choose the program for each engine; without them Playwright uses its own. After each launch the browser
 runs a script that tells the engines apart by what they can do, and a check stops if another engine answers. No browser
-started here can reach this computer's speakers (tools/dev/silent.py).
+started here can reach this computer's speakers (tools/dev/silent.py). When a browser is closed, its check fails if the app
+asked a model for something the check hadn't named (model_requests.py).
 
 Server checks share this code and run in the gate, where Playwright isn't installed.
 """
@@ -13,6 +14,7 @@ import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "tools/dev"))
 from silent import silenced  # noqa: E402  Before Playwright starts anything.
+from model_requests import Watch, nothing_unasked  # noqa: E402
 
 try:
     from playwright.async_api import async_playwright as _async_playwright, expect as async_expect
@@ -95,6 +97,43 @@ def _async_newest(open_one):
     return opened
 
 
+def _watched(open_one, watch):
+    def opened(**options):
+        made = open_one(**options)
+        watch.on(getattr(made, "context", made))
+        return made
+    return opened
+
+
+def _async_watched(open_one, watch):
+    async def opened(**options):
+        made = await open_one(**options)
+        watch.on(getattr(made, "context", made))
+        return made
+    return opened
+
+
+def _ends(close, watch):
+    def closed(**options):
+        close(**options)
+        watch.check()
+    return closed
+
+
+def _async_ends(close, watch):
+    async def closed(**options):
+        await close(**options)
+        watch.check()
+    return closed
+
+
+def _watch_models(browser, watched, ends):
+    watch = Watch()
+    for name in ("new_context", "new_page"):
+        setattr(browser, name, watched(getattr(browser, name), watch))
+    browser.close = ends(browser.close, watch)
+
+
 def _show_newest(browser, asked, prepared):
     if asked == "webkit":
         for name in ("new_context", "new_page"):
@@ -138,6 +177,7 @@ class _SyncEngine(_Engine):
             browser.close()
             raise
         _show_newest(browser, self._asked, _newest)
+        _watch_models(browser, _watched, _ends)
         return browser
 
 
@@ -153,6 +193,7 @@ class _AsyncEngine(_Engine):
             await browser.close()
             raise
         _show_newest(browser, self._asked, _async_newest)
+        _watch_models(browser, _async_watched, _async_ends)
         return browser
 
 
@@ -172,7 +213,10 @@ class sync_playwright:
         return _Browsers(self._manager.__enter__(), _SyncEngine)
 
     def __exit__(self, *problem):
-        return self._manager.__exit__(*problem)
+        handled = self._manager.__exit__(*problem)
+        if problem[0] is None:
+            nothing_unasked()
+        return handled
 
 
 class async_playwright:
@@ -181,4 +225,7 @@ class async_playwright:
         return _Browsers(await self._manager.__aenter__(), _AsyncEngine)
 
     async def __aexit__(self, *problem):
-        return await self._manager.__aexit__(*problem)
+        handled = await self._manager.__aexit__(*problem)
+        if problem[0] is None:
+            nothing_unasked()
+        return handled

@@ -3,7 +3,8 @@ from urllib.parse import quote, urlsplit
 
 from browser import expect, sync_playwright
 from flutter_dictation import THREADS, stand_in_account
-from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+from flutter_reader import READY, accessible, button, click, focus_field, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 QUESTION = "Who holds the key?"
@@ -11,11 +12,10 @@ QUESTION = "Who holds the key?"
 LINKS = ("ask/{book}/{question}", "ask/{book}", "ask", "chats", "book/{book}", "reader/{book}", "listen/{book}", "debrief/{book}/1",
          "finished/{book}", "search/{question}", "notebook", "highlights", "inbox", "settings/intelligence", "export")
 WAIT = 1500
-READY = "/api/v2/me/ai/ready"
 
 
 def verify(engine, width, height):
-    errors, questions, asked, allowed = [], [], [], {("POST", THREADS), ("POST", READY)}
+    errors, questions, asked, allowed = [], [], [], {("POST", THREADS)}
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed, service_workers="block")
         stand_in_account(page, allowed, questions)
@@ -46,6 +46,7 @@ def verify(engine, width, height):
         expect(box).to_have_value(QUESTION)
         assert not asked and not questions, "looking at a prepared question sent it"
         # The same page does ask once the reader says so. Without this, a page that can't ask at all would pass too.
+        asks_a_model("POST /api/v2/me/ai/threads/{id}/messages")
         click(page, WORDS.composerSend)
         for _ in range(100):
             if questions:

@@ -12,6 +12,7 @@ import wave
 
 from browser import expect, sync_playwright
 from flutter_reader import button, click, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 # Override capture before opening the reader. This is a deterministic device
@@ -87,6 +88,7 @@ def call(page, *, allowed):
 
 
 def talk(page):
+    asks_a_model("GET /api/v2/me/voice/live")
     click(page, WORDS.libraryStart)
     click(page, WORDS.clientReadingMode)
     click(page, WORDS.readerTalk)
