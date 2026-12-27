@@ -525,4 +525,13 @@
     <string name="notes_added_by">Added by %1$s</string>
     <string name="notes_anchored_elsewhere">Anchored to another edition</string>
     <string name="notes_recent_title">Recent Notes</string>
+    <string name="notes_filter_due">Due for review</string>
+    <string name="notes_filter_unplaced">Needs a passage</string>
+    <string name="notes_from_television">Television</string>
+    <string name="notes_kept_closed">Notes on a book you can’t open right now stay on this device. They go to your server once you can open it again.</string>
+    <string name="notes_review_place">%1$s   ·   %2$s of %3$s</string>
+    <string name="notes_ask_plainly">Explain the first passage in plain language. Why does it matter?</string>
+    <string name="notes_moment_who">What's happening with %1$s in %2$s?</string>
+    <string name="notes_moment_quote">What does this passage in %1$s mean: “%2$s”</string>
+    <string name="notes_moment_recap">Recap %1$s</string>
 </resources>

@@ -6,13 +6,15 @@ import 'agent_downloads.dart';
 import 'common.dart';
 import 'phone_style.dart';
 
-String describe(String value) => switch (value) {
-  'library:read' => 'Read the library catalog',
-  'storage' => 'Keep its own data on this server',
-  'text:read' => 'Read book text',
-  'folders:read' => 'Read files in the folders you choose',
-  'network:service' => 'Connect to the address you enter',
-  _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
+String describe(ReaderStrings w, String value) => switch (value) {
+  'library:read' => w.adminPluginMayLibraryRead,
+  'storage' => w.adminPluginMayStorage,
+  'text:read' => w.adminPluginMayTextRead,
+  'folders:read' => w.adminPluginMayFolders,
+  'network:service' => w.adminPluginMayService,
+  _ when value.startsWith('network:') => w.adminPluginMayNetwork(
+    value.substring(8),
+  ),
   _ => value,
 };
 Widget declaration(BuildContext context, Json entry) {
@@ -76,7 +78,11 @@ Widget permissions(BuildContext context, Json entry) {
     children: [
       if (grants.isEmpty) empty(context.words.clientNoPermissionsRequested),
       for (final grant in grants)
-        Text('${added.contains(grant) ? "New · " : ""}${describe(grant)}'),
+        Text(
+          added.contains(grant)
+              ? context.words.adminPermissionNew(describe(context.words, grant))
+              : describe(context.words, grant),
+        ),
     ],
   );
 }
@@ -93,7 +99,7 @@ class PluginRegistries extends StatelessWidget {
         OwnerField('url', c.words.clientRegistryURL),
         OwnerField('key', c.words.clientPublicSigningKey),
       ],
-      detail: 'Use the publisher’s verified public key.',
+      detail: c.words.adminRegistryKeyNote,
       ok: c.words.adminAddRegistry,
     );
     if (data != null && c.mounted) {

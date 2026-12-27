@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use wordperch_contract::types::{PluginChangeHow, PluginInfo};
+use wordperch_core::language::Language;
 
 use super::package::{self, InvalidPlugin, Package};
 use super::{Entry, Host, HostError, lock};
@@ -80,7 +81,7 @@ impl Host {
         if reviewed || standing.developer {
             return Ok(());
         }
-        Err(InvalidPlugin(reviewed::DEVELOPER_OFF.into()).into())
+        Err(InvalidPlugin(reviewed::developer_off(Language::English).into()).into())
     }
 
     pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {

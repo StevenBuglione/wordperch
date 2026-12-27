@@ -92,7 +92,7 @@ class _SavedSettings extends State<SavedSettings> {
           context,
           entry == null
               ? context.words.clientRemoveDownloadsFromThisDevice
-              : 'Remove ${entry.book.title} from this device?',
+              : context.words.settingsRemoveBookTitle(entry.book.title),
           entry == null
               ? context.words.settingsRemoveDownloadsBody
               : context.words.settingsRemoveBookBody,
@@ -103,7 +103,9 @@ class _SavedSettings extends State<SavedSettings> {
     }
     try {
       final stayed = await widget.downloads.remove(entry);
-      if (stayed > 0 && mounted) toast(context, unsentPlace);
+      if (stayed > 0 && mounted) {
+        toast(context, context.words.libraryPlaceUnsent);
+      }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
@@ -133,7 +135,7 @@ class _SavedSettings extends State<SavedSettings> {
         if (waiting > 0) ...[
           PhoneRow(
             w.settingsWaitingToSend,
-            value: waiting == 1 ? w.client1Place : '$waiting places',
+            value: w.settingsPlacesWaiting(waiting, waiting),
           ),
           SettingsItem(
             w.settingsSendNow,
@@ -201,7 +203,8 @@ class _SavedSettings extends State<SavedSettings> {
                 title: Text(context.words.settingsDownloads),
                 subtitle: Text(
                   [
-                    if (entries.isNotEmpty) '${sizeLabel(total)} used.',
+                    if (entries.isNotEmpty)
+                      context.words.settingsSpaceUsed(sizeLabel(total)),
                     ?note(entries),
                   ].join(' '),
                 ),
@@ -218,9 +221,7 @@ class _SavedSettings extends State<SavedSettings> {
                 ListTile(
                   title: Text(context.words.settingsWaitingToSend),
                   subtitle: Text(
-                    waiting == 1
-                        ? context.words.client1Place
-                        : '$waiting places',
+                    context.words.settingsPlacesWaiting(waiting, waiting),
                   ),
                   trailing: TextButton(
                     onPressed: send,

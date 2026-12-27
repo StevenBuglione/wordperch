@@ -92,6 +92,7 @@ class Api {
   final Future<Map<String, String>>? device;
   final PluginPowers powers;
   final RequestWatch? watch;
+  String? language;
   bool _closed = false;
   void Function()? onUnauthorized;
   void Function(String mark)? onChanged;
@@ -248,6 +249,7 @@ class Api {
           }] =
           reader;
     }
+    if (language case final spoken?) headers['Accept-Language'] = spoken;
     if (display != null) headers['X-WordPerch-Display'] = display;
     if (surface != null) headers['X-WordPerch-Surface'] = surface;
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;

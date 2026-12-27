@@ -118,7 +118,7 @@ class _NoticeState extends State<_Notice> {
             Center(
               child: ScanCode(
                 widget.store.link.toString(),
-                'Code to scan with your phone’s camera',
+                context.words.aiFreeQr,
                 side: 260,
               ),
             ),

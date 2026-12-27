@@ -75,7 +75,6 @@ needs::impl Need::const fn id (self) -> & 'static str
 needs::impl Need::const fn words (self) -> & 'static str
 pub use format :: Creation ;
 pub use needs :: Need ;
-run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Language { English , Spanish , }
 run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Screen { Own , SharedTv { agreed : bool } , }
 run::# [derive (Debug , Clone , Copy)] pub enum Around < 'a > { Day { day : i64 , today : i64 } , Moment { day : i64 , today : i64 , minute : u16 } , Length (i64) , OneOf (usize) , First (& 'a Creation) , Before (& 'a Creation) , May (& 'a Creation) , Waits (& 'a Creation) , Found , Stopped , Unread , Dated (i64) , Added { helper : & 'a str , book : & 'a str } , PageGone , PageFull , Unwritten , }
 run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Plain { pub rules : Vec < Sentence > , pub shows : Vec < Sentence > , pub keeps : Vec < Sentence > , pub assistant : Option < Sentence > , }
@@ -94,6 +93,7 @@ run::# [derive (Debug , Default)] pub struct Before { pub rows : Vec < Swapped >
 run::# [derive (Debug)] pub struct Asked < 'a > { pub today : i64 , pub language : Language , pub chosen : & 'a BTreeMap < String , Value > , pub kept : & 'a Kept , pub because : Because , pub open_book : Option < String > , pub screen : Screen , }
 run::pub type Kept = BTreeMap < String , Vec < Row > > ;
 run::pub type Sentence = Vec < Said > ;
+run::pub use wordperch_core :: language :: Language ;
 trait Creations
 trait Creations::fn around (around : run :: Around < '_ > , language : run :: Language) -> String
 trait Creations::fn chosen_words (creation : & Creation , chosen : & BTreeMap < String , library :: Value > , lost : & [String] , language : run :: Language ,) -> BTreeMap < String , String >

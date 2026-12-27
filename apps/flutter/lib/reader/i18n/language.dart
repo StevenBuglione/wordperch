@@ -15,15 +15,22 @@ Locale? languageLocale(String tag) {
   return readerLocales.where((l) => l.toLanguageTag() == tag).firstOrNull;
 }
 
+ReaderStrings _shown = const ReaderStrings('en');
+ReaderStrings get shownWords => _shown;
+
 class ReaderStringsDelegate extends LocalizationsDelegate<ReaderStrings> {
   const ReaderStringsDelegate();
   @override
   bool isSupported(Locale locale) => readerLocales.contains(locale);
   @override
   Future<ReaderStrings> load(Locale locale) =>
-      SynchronousFuture(ReaderStrings(locale.toLanguageTag()));
+      SynchronousFuture(_shown = ReaderStrings(locale.toLanguageTag()));
   @override
   bool shouldReload(ReaderStringsDelegate old) => false;
+}
+
+extension SourceLanguage on ReaderStrings {
+  bool get asWritten => _language == 'en';
 }
 
 extension ReaderCopy on BuildContext {

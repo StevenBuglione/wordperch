@@ -19,7 +19,7 @@ class EscapeCloses extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
-      if (displayOf(context).roomy)
+      if (displayOf(context) case final d when d.roomy || d.couch)
         const SingleActivator(LogicalKeyboardKey.escape): _close,
     },
     child: child,

@@ -57793,28 +57793,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "places",
-       "kind": "table",
-       "title": "Places so far",
-       "caption": "Up to Chapter 2",
-       "columns": [
-        "Place",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "5"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -57841,28 +57819,6 @@
        "bars": [],
        "notes": [],
        "quiz": []
-      },
-      {
-       "id": "quiz",
-       "kind": "quiz",
-       "title": "A quick quiz",
-       "caption": "Up to Chapter 2",
-       "columns": [],
-       "rows": [],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": [
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Kim first appears in Chapter 1."
-        }
-       ]
       }
      ],
      "plain": "sha256:325d4bc8469631093ffd35393e42461929fbd0eef7353ce33c3abd70dbd3f26f",
@@ -58542,23 +58498,6 @@
      "passages": [],
      "parts": [
       {
-       "id": "chart",
-       "kind": "chart",
-       "title": "Most mentioned so far",
-       "caption": "Up to Chapter 2",
-       "columns": [],
-       "rows": [],
-       "tabs": [],
-       "bars": [
-        {
-         "label": "Kim",
-         "value": 5
-        }
-       ],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -59028,31 +58967,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "glossary",
-       "kind": "glossary",
-       "title": "Glossary",
-       "caption": "Up to Chapter 2",
-       "columns": [],
-       "rows": [],
-       "tabs": [
-        {
-         "name": "Places",
-         "entries": [
-          {
-           "term": "Kim",
-           "detail": "First in Chapter 1. Mentioned 5 times.",
-           "chapter": 1
-          }
-         ]
-        }
-       ],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:aeb3a8badc91ebb166086f5439c38eee168705b8eb04002908b422943b7ae268",
      "unwritten": "sha256:aeb3a8badc91ebb166086f5439c38eee168705b8eb04002908b422943b7ae268",
      "brief": null,
@@ -62889,33 +62804,6 @@
          ],
          "answer": 1,
          "explain": "Ada Lovelace first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Imre first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Imre first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Zoë first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 0,
-         "explain": "Zoë first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Duncan Idaho first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 1"
-         ],
-         "answer": 1,
-         "explain": "Duncan Idaho first appears in Chapter 1."
         }
        ]
       }
@@ -63721,22 +63609,6 @@
         {
          "label": "Ada Lovelace",
          "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 5
-        },
-        {
-         "label": "Zoë",
-         "value": 5
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 3
-        },
-        {
-         "label": "Port Vale",
-         "value": 3
         }
        ],
        "notes": [],
@@ -64156,22 +64028,6 @@
         {
          "label": "Ada Lovelace",
          "value": 6
-        },
-        {
-         "label": "Imre",
-         "value": 5
-        },
-        {
-         "label": "Zoë",
-         "value": 5
-        },
-        {
-         "label": "Duncan Idaho",
-         "value": 3
-        },
-        {
-         "label": "Port Vale",
-         "value": 3
         }
        ],
        "notes": [],
@@ -66496,20 +66352,7 @@
        1,
        5
       ],
-      "connections": [
-       {
-        "name": "Port Vale",
-        "together": 3
-       },
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Imre",
-        "together": 2
-       }
-      ],
+      "connections": [],
       "moments": [
        {
         "chapter": 2,
@@ -66542,33 +66385,13 @@
      "name": "Imre",
      "person": {
       "name": "Imre",
-      "kind": "place",
+      "kind": "person",
       "upTo": 2,
-      "total": 5,
-      "firstChapter": 1,
-      "chapters": [
-       1,
-       4
-      ],
-      "connections": [
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       },
-       {
-        "name": "Ada Lovelace",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Anne-Marie! ledger Duncan Idaho ?the town … chapters harbour at O’Neil Imre ships Tobias Finch in Ada Lovelace…Duncan’ ledger Skye .",
-        "href": "c2.xhtml",
-        "start": 96,
-        "end": 228
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -67939,11 +67762,6 @@
            "term": "Duncan Idaho",
            "detail": "First in Chapter 1. Mentioned 9 times.",
            "chapter": 1
-          },
-          {
-           "term": "Σοφία",
-           "detail": "First in Chapter 1. Mentioned 9 times.",
-           "chapter": 1
           }
          ]
         }
@@ -68034,10 +67852,6 @@
        "bars": [
         {
          "label": "Duncan Idaho",
-         "value": 9
-        },
-        {
-         "label": "Σοφία",
          "value": 9
         }
        ],
@@ -68221,11 +68035,6 @@
        "rows": [
         [
          "Duncan Idaho",
-         "Chapter 1",
-         "9"
-        ],
-        [
-         "Σοφία",
          "Chapter 1",
          "9"
         ]
@@ -68696,10 +68505,6 @@
         {
          "label": "Duncan Idaho",
          "value": 9
-        },
-        {
-         "label": "Σοφία",
-         "value": 9
         }
        ],
        "notes": [],
@@ -68753,16 +68558,6 @@
          ],
          "answer": 0,
          "explain": "Duncan Idaho first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Σοφία first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Σοφία first appears in Chapter 1."
         }
        ]
       }
@@ -69295,16 +69090,6 @@
          ],
          "answer": 0,
          "explain": "Duncan Idaho first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Σοφία first appear?",
-         "choices": [
-          "Chapter 3",
-          "Chapter 1",
-          "Chapter 2"
-         ],
-         "answer": 1,
-         "explain": "Σοφία first appears in Chapter 1."
         }
        ]
       }
@@ -71398,12 +71183,7 @@
        2,
        2
       ],
-      "connections": [
-       {
-        "name": "Σοφία",
-        "together": 2
-       }
-      ],
+      "connections": [],
       "moments": [],
       "about": null,
       "offer": null
@@ -71413,30 +71193,13 @@
      "name": "Σοφία",
      "person": {
       "name": "Σοφία",
-      "kind": "place",
+      "kind": "person",
       "upTo": 3,
-      "total": 9,
-      "firstChapter": 1,
-      "chapters": [
-       2,
-       6,
-       1
-      ],
-      "connections": [
-       {
-        "name": "Duncan Idaho",
-        "together": 2
-       }
-      ],
-      "moments": [
-       {
-        "chapter": 2,
-        "quote": "Σοφία at Σοφία: well-known Ada Lovelace voted  in Port Vale last visited walked Port Vale letters.",
-        "href": "c2.xhtml",
-        "start": 61,
-        "end": 159
-       }
-      ],
+      "total": 0,
+      "firstChapter": null,
+      "chapters": [],
+      "connections": [],
+      "moments": [],
       "about": null,
       "offer": null
      }
@@ -72907,31 +72670,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "quiz",
-       "kind": "quiz",
-       "title": "A quick quiz",
-       "caption": "Up to Chapter 3",
-       "columns": [],
-       "rows": [],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": [
-        {
-         "question": "Where does Kim first appear?",
-         "choices": [
-          "Chapter 1",
-          "Chapter 2",
-          "Chapter 3"
-         ],
-         "answer": 0,
-         "explain": "Kim first appears in Chapter 1."
-        }
-       ]
-      }
-     ],
+     "parts": [],
      "plain": "sha256:a1711baa0684a6fc274002ba3c18d96abf84b0c800b27996160b416253861966",
      "unwritten": "sha256:a1711baa0684a6fc274002ba3c18d96abf84b0c800b27996160b416253861966",
      "brief": null,
@@ -72989,48 +72728,7 @@
       "passages": []
      },
      "passages": [],
-     "parts": [
-      {
-       "id": "glossary",
-       "kind": "glossary",
-       "title": "Glossary",
-       "caption": "Up to Chapter 3",
-       "columns": [],
-       "rows": [],
-       "tabs": [
-        {
-         "name": "Places",
-         "entries": [
-          {
-           "term": "Kim",
-           "detail": "First in Chapter 1. Mentioned 4 times.",
-           "chapter": 1
-          }
-         ]
-        }
-       ],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
-       "id": "chart",
-       "kind": "chart",
-       "title": "Most mentioned so far",
-       "caption": "Up to Chapter 3",
-       "columns": [],
-       "rows": [],
-       "tabs": [],
-       "bars": [
-        {
-         "label": "Kim",
-         "value": 4
-        }
-       ],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:77782a20dcd258cb92689875e08f80981b11afc8882d66ea8980866cc85fe4f5",
      "unwritten": "sha256:77782a20dcd258cb92689875e08f80981b11afc8882d66ea8980866cc85fe4f5",
      "brief": {
@@ -73763,28 +73461,6 @@
      ],
      "parts": [
       {
-       "id": "places",
-       "kind": "table",
-       "title": "Places so far",
-       "caption": "Up to Chapter 3",
-       "columns": [
-        "Place",
-        "First seen",
-        "Mentions"
-       ],
-       "rows": [
-        [
-         "Kim",
-         "Chapter 1",
-         "4"
-        ]
-       ],
-       "tabs": [],
-       "bars": [],
-       "notes": [],
-       "quiz": []
-      },
-      {
        "id": "chapters",
        "kind": "chapters",
        "title": "Chapter by chapter",
@@ -74374,25 +74050,7 @@
       4,
       5
      ],
-     "parts": [
-      {
-       "id": "chart",
-       "kind": "chart",
-       "title": "Most mentioned so far",
-       "caption": "Up to Chapter 3",
-       "columns": [],
-       "rows": [],
-       "tabs": [],
-       "bars": [
-        {
-         "label": "Kim",
-         "value": 4
-        }
-       ],
-       "notes": [],
-       "quiz": []
-      }
-     ],
+     "parts": [],
      "plain": "sha256:8978a15b81813fed70004703d95e7dff0a4431241b4787f5f4ee4bd9d4da7aa7",
      "unwritten": "sha256:8978a15b81813fed70004703d95e7dff0a4431241b4787f5f4ee4bd9d4da7aa7",
      "brief": {
@@ -78361,10 +78019,6 @@
        "tabs": [],
        "bars": [
         {
-         "label": "Jory",
-         "value": 3
-        },
-        {
          "label": "Skye",
          "value": 3
         }
@@ -78532,11 +78186,6 @@
         {
          "name": "Places",
          "entries": [
-          {
-           "term": "Jory",
-           "detail": "First in Chapter 2. Mentioned 3 times.",
-           "chapter": 2
-          },
           {
            "term": "Skye",
            "detail": "First in Chapter 2. Mentioned 3 times.",
@@ -78723,23 +78372,13 @@
        "notes": [],
        "quiz": [
         {
-         "question": "Where does Jory first appear?",
+         "question": "Where does Skye first appear?",
          "choices": [
           "Chapter 2",
           "Chapter 1",
           "Chapter 3"
          ],
          "answer": 0,
-         "explain": "Jory first appears in Chapter 2."
-        },
-        {
-         "question": "Where does Skye first appear?",
-         "choices": [
-          "Chapter 1",
-          "Chapter 2",
-          "Chapter 3"
-         ],
-         "answer": 1,
          "explain": "Skye first appears in Chapter 2."
         }
        ]
@@ -83831,11 +83470,6 @@
          "Ada Lovelace",
          "Chapter 1",
          "5"
-        ],
-        [
-         "Port Vale Anne",
-         "Chapter 1",
-         "3"
         ]
        ],
        "tabs": [],
@@ -84371,16 +84005,6 @@
          ],
          "answer": 1,
          "explain": "Élodie first appears in Chapter 1."
-        },
-        {
-         "question": "Where does Port Vale Anne first appear?",
-         "choices": [
-          "Chapter 2",
-          "Chapter 3",
-          "Chapter 1"
-         ],
-         "answer": 2,
-         "explain": "Port Vale Anne first appears in Chapter 1."
         }
        ]
       }
@@ -84543,10 +84167,6 @@
         {
          "label": "Élodie",
          "value": 5
-        },
-        {
-         "label": "Port Vale Anne",
-         "value": 3
         }
        ],
        "notes": [],

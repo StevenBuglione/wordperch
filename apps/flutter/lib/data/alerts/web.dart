@@ -30,7 +30,7 @@ class _Browser implements AlertDevice {
   @override
   final String form, name;
   @override
-  String get service => "this browser's push service";
+  AlertRoute get route => AlertRoute.browser;
   @override
   bool get localReminders => false;
   @override

@@ -12,6 +12,7 @@ use axum::response::Response;
 use serde::Serialize;
 use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::backup::{self, Origin, Plan, Saved};
 use wordperch_jobs_api::{Backup as _, Queue as _, ServerJob};
 use wordperch_plugins_api::host::S3_STORAGE;
@@ -19,7 +20,7 @@ use wordperch_store::replace::{self, Phase, Restoration, Status};
 use wordperch_store::{Error, Store, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here};
-use super::support::{error, private_json};
+use super::support::{error, language, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -119,7 +120,7 @@ pub(super) fn refuse(status: StatusCode, code: &str) -> Stop {
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let mut found = listed(api).await?;
+    let mut found = listed(api, language(parts)).await?;
     if super::script_keys::carried(parts)
         && let Some(restore) = &mut found.restore
     {
@@ -129,12 +130,12 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     Ok(ok(&found))
 }
 
-pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>) -> Result<Listing, Stop> {
+pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Listing, Stop> {
     let registered = super::jobs::registered(api).await;
     let directory = api.config.backups.clone();
     let state = api.config.state.clone();
     let nightly = api.config.upkeep.nightly_backups;
-    let storage_plugin = super::marketplace::need(api, S3_STORAGE).await;
+    let storage_plugin = super::marketplace::need(api, S3_STORAGE, language).await;
     let (sending, fetching) = (api.copies.sending(), api.copies.fetching());
     Ok(api
         .db(move |store| {
@@ -263,7 +264,7 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> 
         return Err(refuse(StatusCode::NOT_FOUND, "backup_not_found"));
     }
     api.alerts.look();
-    Ok(ok(&listed(api).await?))
+    Ok(ok(&listed(api, language(parts)).await?))
 }
 
 async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
@@ -277,7 +278,7 @@ async fn restore<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) ->
         Ok(Err(_)) | Err(_) => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE, "restore_write_failed")),
     }
     super::jobs::wake();
-    Ok(private_json(StatusCode::ACCEPTED, &listed(api).await?))
+    Ok(private_json(StatusCode::ACCEPTED, &listed(api, language(parts)).await?))
 }
 
 pub(super) async fn run_waiting_restore<S: Services>(api: &Arc<Api<S>>) -> bool {

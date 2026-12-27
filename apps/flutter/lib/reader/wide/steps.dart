@@ -9,7 +9,7 @@ class PageSteps extends NavigatorObserver {
   ReaderNavigation? outer;
   Route<dynamic>? quiet;
 
-  static const base = ReaderLocation(['settings'], 'Settings');
+  static const base = ReaderLocation(['settings']);
 
   static ReaderLocation? _place(Route<dynamic> route) =>
       switch (route.settings.arguments) {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/domain/ai_account.dart';
-import 'package:wordperch_playground/domain/ai_problems.dart';
+import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 
 AiAccount account(
   String id, {

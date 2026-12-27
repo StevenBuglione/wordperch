@@ -134,6 +134,10 @@ impl Tasks {
         lock(&self.live).get(id).cloned()
     }
 
+    pub fn cards(&self, id: &str) -> Vec<Part> {
+        lock(&self.trails).get(id).map_or_else(Vec::new, |trail| trail.cards())
+    }
+
     pub fn trail(&self, id: &str) -> Vec<Part> {
         let trail = lock(&self.trails).remove(id);
         trail.map_or_else(Vec::new, |t| t.parts(self.now()))

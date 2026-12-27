@@ -1,5 +1,7 @@
-use super::{Api, Arc, Call, Deserialize, Error, Method, Response, Services, StatusCode, Stop, ok, sent_from_here};
-use crate::api::support::{error, query};
+use super::{
+    Api, Arc, Call, Deserialize, Error, Method, Parts, Response, Services, StatusCode, Stop, ok, sent_from_here,
+};
+use crate::api::support::{error, language, query};
 use serde::Serialize;
 use wordperch_folders_api::{Correction, Folders as _, UPLOAD_LIMIT};
 use wordperch_library_api::members::Members as _;
@@ -32,7 +34,11 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Action> {
     }
 }
 
-pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, input: super::NewLibrary) -> Result<Response, Stop> {
+pub(super) async fn add<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    input: super::NewLibrary,
+) -> Result<Response, Stop> {
     let writable = match input.provider.as_str() {
         "managed" => true,
         "folder" => false,
@@ -42,7 +48,7 @@ pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, input: super::NewLibrary
         return Err(Stop::Fail(Error::Failure("invalid_library")));
     }
     let files = api.library_files();
-    let mut response = super::change_members(api, move |tx, now| {
+    let mut response = super::change_members(api, language(parts), move |tx, now| {
         let id = S::LibraryMembers::register(tx, &input.name, &input.location, &input.provider, now)?;
         S::Folders::connect(tx, files.job(&id), &input.location, writable)
     })

@@ -16,7 +16,7 @@ use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, MESSAGE_CHARS, PASSAGE_TOOL};
-use wordperch_mcp_api::turn::{Limit, ToolEvent, TurnGrant, Unmet};
+use wordperch_mcp_api::turn::{Card, Limit, ToolEvent, TurnGrant, Unmet};
 use wordperch_store::Error;
 use wordperch_voice_api::{FINISH, GO_ON};
 
@@ -32,6 +32,7 @@ use crate::hosts::ReaderAccounts;
 use crate::{Ports, Services};
 
 mod chats;
+mod helpers;
 mod pages;
 
 const SPENT: &str = "turn_budget_used";
@@ -49,6 +50,9 @@ fn rule(reason: &str) -> Option<&'static str> {
         "memory_not_asked" => "You didn't ask to forget anything",
         "notebook_not_asked" => "You didn't ask for that to be written",
         "notebook_past_place" => "You haven't read that far yet",
+        "helper_not_asked" => "You didn't ask for a helper to change",
+        "helper_private" => "It uses a book you keep private from AI",
+        "helpers_off" => "Helpers are turned off for you on this server",
         "voice_action_not_asked" => "You didn't ask for that",
         SPENT => "This answer has used all its lookups",
         _ => return None,
@@ -61,6 +65,17 @@ pub(super) struct Answer {
     pub(super) json: String,
     pub(super) count: Option<i32>,
     pub(super) summary: String,
+}
+
+struct Shown {
+    answer: Answer,
+    card: Option<Card>,
+}
+
+impl From<Answer> for Shown {
+    fn from(answer: Answer) -> Self {
+        Self { answer, card: None }
+    }
 }
 
 impl From<Told> for Answer {
@@ -77,11 +92,9 @@ fn short(summary: &str) -> String {
     utf16::take(sentence(summary), 120).into_owned()
 }
 
-pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
-    let id = grant.begin();
-    let numbered = numbered(api, grant, call).await;
-    let event = |state: &'static str, summary: Option<String>| ToolEvent {
-        call_id: id.clone().unwrap_or_else(|| "over-budget".to_owned()),
+fn event(id: Option<&str>, call: &Call, numbered: bool, state: &'static str, summary: Option<String>) -> ToolEvent {
+    ToolEvent {
+        call_id: id.unwrap_or("over-budget").to_owned(),
         tool: call.tool.name.to_owned(),
         args: call.arguments.clone(),
         numbered,
@@ -90,7 +103,14 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
         count: None,
         chars: 0,
         spent: None,
-    };
+        card: None,
+    }
+}
+
+pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> String {
+    let id = grant.begin();
+    let numbered = numbered(api, grant, call).await;
+    let event = |state: &'static str, summary: Option<String>| event(id.as_deref(), call, numbered, state, summary);
     let failed = |summary: &str| grant.emit(event("failed", Some(short(summary))));
     let unmet = |reason: &str, words: &str| match rule(reason) {
         Some(told) => grant.emit(ToolEvent {
@@ -124,8 +144,8 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
             }
         };
     }
-    match Box::pin(run(api, grant, call)).await {
-        Ok(answer) => {
+    match Box::pin(shown(api, grant, call)).await {
+        Ok(Shown { answer, card }) => {
             let sent = i32::try_from(utf16::utf16_len(&answer.json)).unwrap_or(i32::MAX);
             if !grant.afford(sent) && !call.tool.write {
                 return refused(SPENT);
@@ -133,6 +153,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
             grant.emit(ToolEvent {
                 count: answer.count,
                 chars: sent,
+                card,
                 ..event("done", Some(answer.summary))
             });
             S::McpRpc::result(&answer.json)
@@ -221,6 +242,15 @@ async fn on_stage<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call
 
 fn sentence(text: &str) -> &str {
     text.split('.').next().unwrap_or_default()
+}
+
+async fn shown<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> Result<Shown, Fail> {
+    let name = call.tool.name;
+    if !["list_helpers", "describe_helper", "change_helper"].contains(&name) {
+        return run(api, grant, call).await.map(Shown::from);
+    }
+    let args = Arguments::new(&call.arguments, &call.tool)?;
+    helpers::helper_tool(api, grant, name, &args).await
 }
 
 async fn run<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call: &Call) -> Result<Answer, Fail> {

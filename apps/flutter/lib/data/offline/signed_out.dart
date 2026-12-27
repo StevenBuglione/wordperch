@@ -31,22 +31,14 @@ Future<bool> leaveIfSignedOutRemotely(
     if (store() case final saved?) {
       await saved.access(searchKeys, forgetSearches);
       if (await lastReader(saved, api.server) case final reader?) {
-        await DeviceReports.of(
-          api,
-        )?.erase(ownerKey(api.server, reader, display: false));
-        await SavedBooks(
-          saved,
-          files(),
-          ownerKey(api.server, reader, display: false),
-        ).erase();
+        final owner = ownerKey(api.server, reader, display: false);
+        await DeviceReports.of(api)?.erase(owner);
+        await SavedBooks(saved, files(), owner).leave();
         if (sounds() case final heard?) {
-          await KeptRecordings(
-            saved,
-            heard,
-            ownerKey(api.server, reader, display: false),
-          ).erase();
+          await KeptRecordings(saved, heard, owner).leave();
         }
         await adding();
+        await rememberOwner(saved, null);
       }
     }
   } on Object catch (_) {

@@ -5,12 +5,15 @@ use wordperch_agents::updates::Outcome;
 use wordperch_contract::types::{
     AgentDownloadApproval, MarketplaceGet, MarketplaceItem, MarketplaceProgram, PluginChangeHow, PluginUpdateKind,
 };
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::settings::{Change, OpenCodeChange, SettingsCalls as _};
+use wordperch_library_api::inbox::told::Told;
 use wordperch_plugins_api::market::{Market as _, Setup, SetupState};
 use wordperch_store::now;
 
-use super::items::{self, Known, NO_SANDBOX, Programs};
+use super::items::{self, Known, Programs};
 use super::updates::{self, rows::Row};
+use super::why::{Why, no_sandbox};
 use super::{Plugins, conflict, not_found, refused};
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -18,7 +21,6 @@ use crate::{Ports, Services};
 
 const LOOK_EVERY: Duration = Duration::from_millis(500);
 const LOOKS_WITHOUT_NEWS: u32 = 20;
-const LOST: &str = "It stopped before it finished. Try again.";
 
 pub(super) async fn get<S: Services>(
     api: &Arc<Api<S>>,
@@ -26,8 +28,9 @@ pub(super) async fn get<S: Services>(
     id: &str,
     wanted: &MarketplaceGet,
     reader: Option<String>,
+    language: Language,
 ) -> Result<MarketplaceItem, Stop> {
-    let offer = items::offer(plugins, id, wanted.registry.as_deref())
+    let offer = items::offer(plugins, id, wanted.registry.as_deref(), Language::English)
         .await?
         .ok_or_else(not_found)?;
     let fresh = offer.item.installed.is_none();
@@ -44,7 +47,7 @@ pub(super) async fn get<S: Services>(
     {
         let asked = (PluginUpdateKind::Plugin, id, &allowing(wanted, &row));
         updates::this(api, plugins, &programs, &row, asked).await?;
-        return items::one(api, plugins, id).await;
+        return items::one(api, plugins, id, language).await;
     }
     let in_place = offer.item.installed.as_deref() == Some(wanted.version.as_str());
     if !in_place
@@ -67,7 +70,7 @@ pub(super) async fn get<S: Services>(
         };
         begin(api, plugins, &programs, order).await?;
     }
-    items::one(api, plugins, id).await
+    items::one(api, plugins, id, language).await
 }
 
 fn allowing(wanted: &MarketplaceGet, row: &Row) -> MarketplaceGet {
@@ -96,7 +99,7 @@ pub(in crate::api) async fn connect<S: Services>(
     if connected.iter().any(|connector| connector.program == program) {
         return Ok(());
     }
-    let offers = plugins.market.offers().await.map_err(refused)?.offers;
+    let offers = plugins.market.offers(Language::English).await.map_err(refused)?.offers;
     let offer = offers
         .into_iter()
         .find(|offer| offer.program.as_deref() == Some(program) && offer.item.installed.is_none());
@@ -119,7 +122,7 @@ pub(in crate::api) async fn connect<S: Services>(
 
 fn brings(programs: &Programs, brought: &MarketplaceProgram, wanted: &MarketplaceGet) -> Result<(), Stop> {
     if !programs.sandboxed() {
-        return Err(conflict("sandbox_unavailable", NO_SANDBOX));
+        return Err(conflict("sandbox_unavailable", no_sandbox(Language::English)));
     }
     if wanted.terms.as_deref() == Some(brought.terms.as_str()) {
         return Ok(());
@@ -134,7 +137,7 @@ fn unread(vendor: &str) -> Stop {
 fn possible(programs: &Programs, program: &str, wanted: &MarketplaceGet) -> Result<(), Stop> {
     let known = programs.known(program).ok_or_else(not_found)?;
     if !programs.sandboxed() {
-        return Err(conflict("sandbox_unavailable", NO_SANDBOX));
+        return Err(conflict("sandbox_unavailable", no_sandbox(Language::English)));
     }
     if let Some(why) = &known.recipe.unavailable {
         return Err(conflict("program_unavailable", why));
@@ -195,7 +198,7 @@ async fn begin<S: Services>(
         return Ok(());
     };
     if !programs.sandboxed() {
-        return Err(conflict("sandbox_unavailable", NO_SANDBOX));
+        return Err(conflict("sandbox_unavailable", no_sandbox(Language::English)));
     }
     agreed(programs, &known, terms)?;
     if fresh {
@@ -258,7 +261,7 @@ pub(in crate::api) async fn claim<S: Services>(api: &Arc<Api<S>>, reader: &str) 
 
 pub(super) enum End {
     Done(Outcome),
-    Failed(Option<String>),
+    Failed(Option<Why>),
     Lost,
 }
 
@@ -274,7 +277,7 @@ pub(super) async fn settled<S: Services>(api: &Arc<Api<S>>, program: &str, befor
             return match record.outcome {
                 Outcome::Failed => {
                     tracing::warn!(program, reasons = ?record.reasons, "an AI program could not be installed");
-                    End::Failed(items::why(&record, vendor.as_deref().unwrap_or("the vendor")))
+                    End::Failed(Why::of(&record, vendor))
                 }
                 outcome @ (Outcome::Updated | Outcome::Unchanged | Outcome::WaitingForIdle) => End::Done(outcome),
             };
@@ -309,13 +312,13 @@ fn follow<S: Services>(api: &Arc<Api<S>>, setup: Setup, before: Option<SystemTim
         }
         let problem = match end {
             End::Done(_) => None,
-            End::Failed(why) => Some(why.unwrap_or_else(|| LOST.to_owned())),
-            End::Lost => Some(LOST.to_owned()),
+            End::Failed(why) => Some(why.unwrap_or(Why::Interrupted)),
+            End::Lost => Some(Why::Interrupted),
         };
         let ready = problem.is_none();
         let finished = Setup {
             state: if ready { SetupState::Ready } else { SetupState::Stopped },
-            problem,
+            problem: problem.as_ref().and_then(Why::kept),
             ..setup
         };
         if let Err(why) = market.save_setup(&finished) {
@@ -333,8 +336,8 @@ async fn tell<S: Services>(api: &Arc<Api<S>>, market: &S::PluginMarket, setup: &
     let Some(connector) = connectors.into_iter().find(|one| one.plugin == setup.plugin) else {
         return;
     };
-    let title = format!("{} is ready", connector.name);
-    if crate::api::push::tell_reader(api, reader, "plugin_ready", &title, "Sign in to start using it.")
+    let ready = Told::PluginReady { name: connector.name };
+    if crate::api::push::tell_reader(api, reader, "plugin_ready", ready)
         .await
         .is_err()
     {
@@ -346,6 +349,7 @@ pub(super) async fn cancel<S: Services>(
     api: &Arc<Api<S>>,
     plugins: &Plugins<S>,
     id: &str,
+    language: Language,
 ) -> Result<MarketplaceItem, Stop> {
     let setups = plugins.market.setups().map_err(refused)?;
     let running = setups
@@ -366,7 +370,7 @@ pub(super) async fn cancel<S: Services>(
             .map_err(refused)?;
         stop(&Programs::read(api).await, &program).await?;
     }
-    items::one(api, plugins, id).await
+    items::one(api, plugins, id, language).await
 }
 
 pub(super) async fn stop(programs: &Programs, program: &str) -> Result<(), Stop> {

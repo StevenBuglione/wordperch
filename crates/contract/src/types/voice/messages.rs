@@ -2,10 +2,11 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
-    VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceChooseReplies, VoiceConfirm, VoiceConnected, VoiceDenied,
-    VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMissed, VoiceMute, VoiceOpen, VoiceOutcome,
-    VoicePage, VoicePainted, VoicePerformed, VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow, VoiceSpeaking,
-    VoiceSpeech, VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear, VoiceWorking, VoiceWrote,
+    VoiceAction, VoiceAnswer, VoiceAt, VoiceCancel, VoiceCard, VoiceChooseReplies, VoiceConfirm, VoiceConnected,
+    VoiceDenied, VoiceDropped, VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceMissed, VoiceMute, VoiceOpen,
+    VoiceOutcome, VoicePage, VoicePainted, VoicePerformed, VoicePlayed, VoiceQuestion, VoiceSaved, VoiceShow,
+    VoiceSpeaking, VoiceSpeech, VoiceStep, VoiceStopped, VoiceText, VoiceThinking, VoiceTouch, VoiceUnclear,
+    VoiceWorking, VoiceWrote,
 };
 use crate::wire::{Registry, Value, Wire, tagged};
 
@@ -75,6 +76,7 @@ voice_union! {
         "working" => Working(VoiceWorking),
         "thinking" => Thinking(VoiceThinking),
         "step" => Step(VoiceStep),
+        "card" => Card(VoiceCard),
         "saved" => Saved(VoiceSaved),
         "wrote" => Wrote(VoiceWrote),
         "dropped" => Dropped(VoiceDropped),

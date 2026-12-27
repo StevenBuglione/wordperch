@@ -12,6 +12,7 @@ import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'shelf_words.dart';
 import 'smart_rules.dart';
 
 class ShelfEditor extends StatefulWidget {
@@ -68,8 +69,8 @@ class _ShelfEditor extends State<ShelfEditor> {
         widget.original?['mine'] == false) {
       return;
     }
-    if (draft.problem != null) {
-      setState(() => error = draft.problem);
+    if (draft.problem case final problem?) {
+      setState(() => error = shelfProblem(context.words, problem));
       return;
     }
     setState(() {
@@ -91,7 +92,7 @@ class _ShelfEditor extends State<ShelfEditor> {
         setState(() {
           saving = false;
           error = e is ApiFailure && e.code == 'shelf_limit'
-              ? 'You’ve reached the shelf limit.'
+              ? context.words.libraryShelfLimitReached
               : humanError(e);
         });
       }
@@ -101,15 +102,15 @@ class _ShelfEditor extends State<ShelfEditor> {
   @override
   Widget build(BuildContext context) {
     final title = widget.original != null
-        ? 'Edit ${widget.original!['name']}'
+        ? context.words.libraryShelfEditTitle(widget.original!['name'])
         : widget.smart
-        ? 'New smart shelf'
-        : 'New collection';
+        ? context.words.libraryShelfNewSmart
+        : context.words.libraryShelfNewCollection;
     final sorts = {
-      if (!widget.smart) 'manual': 'Your order',
-      'added': 'Recently added',
-      'title': 'Title',
-      'author': 'Author',
+      if (!widget.smart) 'manual': context.words.libraryShelfSortManual,
+      'added': context.words.appRowRecent,
+      'title': context.words.librarySortTitle,
+      'author': context.words.librarySortAuthor,
     };
     return Subpage.flowing(
       title,
@@ -154,12 +155,17 @@ class _ShelfEditor extends State<ShelfEditor> {
                       gap(12),
                       Semantics(
                         liveRegion: true,
-                        child: Text(
-                          draft.ruleError ??
-                              (count == null
-                                  ? ''
-                                  : '$count ${count == 1 ? 'book' : 'books'}'),
-                        ),
+                        child: Text(switch ((draft.ruleError, count)) {
+                          (final problem?, _) => shelfProblem(
+                            context.words,
+                            problem,
+                          ),
+                          (_, final count?) => context.words.settingsBooks(
+                            count,
+                            count,
+                          ),
+                          _ => '',
+                        }),
                       ),
                     ],
                     gap(20),

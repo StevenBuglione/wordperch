@@ -6835,6 +6835,7 @@ dependencies = [
 name = "wordperch-creations-api"
 version = "0.0.0"
 dependencies = [
+ "wordperch-core",
  "workspace-hack",
 ]
 
@@ -7336,6 +7337,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-library-api",
  "wordperch-net",
  "wordperch-notify-api",
  "wordperch-reading-api",
@@ -7354,6 +7356,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-library-api",
  "wordperch-reading-api",
  "workspace-hack",
 ]
@@ -7719,6 +7722,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "wordperch-core",
  "wordperch-signals",
  "wordperch-store",
  "wordperch-telemetry-api",

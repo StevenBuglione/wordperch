@@ -1,8 +1,10 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_library_api::inbox::Post;
+use wordperch_library_api::inbox::told::{Matter, Told};
 pub use wordperch_reading_api::feedback::{Change, Input, Item, List, Reply};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
@@ -86,25 +88,26 @@ pub fn reply<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
         "UPDATE reader_feedback SET reply=?, reply_up_to=?, state=CASE state WHEN 'new' THEN 'read' ELSE state END, updated_at=? WHERE id=?",
         params![text, up_to, now, id],
     )?;
-    let what = match kind.as_str() {
-        "idea" => "idea".to_owned(),
-        "problem" => "problem report".to_owned(),
-        _ => format!(
-            "report about {}",
-            match &book {
-                Some(book) => L::book_title(db, book)?,
-                None => "a book".to_owned(),
-            }
-        ),
+    let about = match (kind.as_str(), &book) {
+        ("idea", _) => Matter::Idea,
+        ("problem", _) => Matter::Problem,
+        (_, Some(book)) => Matter::Book(Some(L::book_title(db, book)?)),
+        (_, None) => Matter::Book(None),
     };
+    let told = Told::Replied {
+        about,
+        reply: text.to_owned(),
+    };
+    let words = told.words(Language::English);
     let source = format!("feedback:{id}");
     L::post_to_inbox(
         db,
         &Post {
             principal: &principal,
             kind: "reply",
-            title: &format!("Your admin replied to your {what}"),
-            body: text,
+            title: &words.title,
+            body: &words.body,
+            told: Some(&told),
             source: &source,
             book: book.as_deref(),
             spoiler_chapter: up_to.filter(|_| book.is_some()),

@@ -85,6 +85,15 @@ void go() => rise
     ]) {
       expect(violations(page, code), isEmpty, reason: code);
     }
+    const leaving = '''
+final travel = controller;
+if (travel.isAnimating) travel.animateBack(0, duration: time);
+travel.animateTo(1, duration: time);
+''';
+    expect(violations(page, leaving), isEmpty);
+    expect(violations(page, '$leaving\nscroll.animateTo(0, duration: time);'), [
+      endsWith('scroll.animateTo('),
+    ]);
     expect(
       violations('lib/ui/motion.dart', 'animateTo(to, duration: time)'),
       isEmpty,

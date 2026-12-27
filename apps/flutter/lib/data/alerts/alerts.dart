@@ -16,6 +16,7 @@ class DeviceAlerts extends ChangeNotifier {
   DeviceAlerts(
     this.account,
     String reader, {
+    required this.wording,
     this.locate = platform.device,
     this.read = store.read,
     this.write = store.write,
@@ -29,6 +30,7 @@ class DeviceAlerts extends ChangeNotifier {
   final Future<Values> Function(List<String>) read;
   final Future<void> Function(Map<String, String?>) write;
   final DateTime Function() clock;
+  final ReminderWords Function() wording;
   AlertDevice? _device;
   AlertDevice? get device => _device;
   bool get remindsHere => _device?.localReminders ?? !kIsWeb;
@@ -50,6 +52,7 @@ class DeviceAlerts extends ChangeNotifier {
     'alerts.readDay',
     'alerts.remindedDay',
     'alerts.book',
+    'alerts.language',
     'push.state',
     'push.device',
     'push.registered',
@@ -115,6 +118,10 @@ class DeviceAlerts extends ChangeNotifier {
   Future<void> changed(Values values) => _queue(() async {
     if (_device != null) await _sync(values);
   });
+  Future<void> languageChanged() => _queue(() async {
+    if (_device != null) await _sync();
+  });
+
   Future<bool> enable(bool on) async {
     final host = _device;
     if (host == null || _closed || _leaving) return false;
@@ -166,6 +173,8 @@ class DeviceAlerts extends ChangeNotifier {
       ).hasMatch(_local['push.device'] ?? '')) {
         await _save({'push.device': newPushId()});
       }
+      final language = account.api.language;
+      if (language != null) await _save({'alerts.language': language});
       await registration.register(_id, host, sub, _minutes);
       await _save({'push.registered': '1'});
       await _setStatus('on');
@@ -221,13 +230,12 @@ class DeviceAlerts extends ChangeNotifier {
       offsetMinutes: _minutes,
       slackSeconds: host.slackSeconds,
     );
+    final words = wording();
     await _try(
       () => host.reminders(
         times,
-        'Time to read',
-        book == null
-            ? 'Your library is waiting.'
-            : 'Pick up $book where you left off.',
+        words.title,
+        book == null ? words.waiting : words.resume(book),
       ),
     );
   }

@@ -58,7 +58,7 @@ WordPerch has no service of its own that your server reports to. A server instal
 - **Raspberry Pi and other ARM computers:** there is a version for them, but nobody has started it.
 - **Firefox on Windows, Mac and Android, and Safari on a Mac:** not tried.
 - **Ogg audiobooks** don't play on an iPhone or in Safari. WordPerch says so.
-- **Spanish** is a draft made by a machine. Languages written from right to left aren't supported.
+- **Spanish** is a draft made by a machine, and parts of the app are still in English. Languages written from right to left aren't supported.
 - **The last page you turned** can be lost if the browser or app is closed within two seconds.
 
 Did something go wrong? [Tell us](https://github.com/StevenBuglione/wordperch/issues/new/choose), and leave out the titles of private books and the address of your server.

@@ -281,6 +281,7 @@ impl Opened {
         }
         card.diary = written.map(|written| written.card);
         Ok(t::Helper {
+            fingerprint: Some(fingerprint(&made)),
             state,
             sentences,
             also,
@@ -436,7 +437,7 @@ impl Opened {
         })
     }
 
-    fn history<S: Services>(&self, db: &Connection, id: &str) -> Result<t::HelperHistory> {
+    pub(super) fn history<S: Services>(&self, db: &Connection, id: &str) -> Result<t::HelperHistory> {
         self.check::<S>(db)?;
         let helper = self.one::<S>(db, id)?;
         let zone = zone::<S>(db, &helper.principal)?;

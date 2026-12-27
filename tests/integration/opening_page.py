@@ -34,7 +34,7 @@ def written(html):
     return html.replace("@OPENINGS@", '["one"]').replace("@SIZES@", "{}")
 
 
-def opened(browser, saved=(), installed=False, change=written, **options):
+def opened(browser, saved=(), installed=False, change=written, scene="", **options):
     context = browser.new_context(service_workers="block", viewport={"width": 402, "height": 874}, **options)
     context.add_init_script(WATCH)
     for name, value in dict(saved).items():
@@ -49,7 +49,7 @@ def opened(browser, saved=(), installed=False, change=written, **options):
         name = urlsplit(route.request.url).path.removeprefix("/reader/")
         if name == "":
             return route.fulfill(body=change((WEB / "index.html").read_text()), content_type="text/html")
-        return route.fulfill(body="", content_type="application/javascript" if name.endswith(".js") else "text/plain")
+        return route.fulfill(body=scene if name.startswith("opening/") else "", content_type="application/javascript" if name.endswith(".js") else "text/plain")
 
     context.route("**/*", answer)
     page.goto(START)
@@ -130,6 +130,59 @@ def starts_in_its_colour(browser):
     print("Dark, paper and high contrast start in the app's colours, as a tab and as a Home Screen app")
 
 
+CHIP = """
+const END = 1.5, NIGHT = {}, DAY = {}, SCENE = {}, { max, min } = Math, mix = (a, b, t) => a + (b - a) * t;
+class Performance { constructor(scene, stage) { this.stage = stage; } paint() {} }
+class Stage {
+    resize() {}
+    close() {}
+    rehearse(draw, then) { draw(); setTimeout(then, TAKES.shift()); }
+}
+"""
+
+
+def draws_for(browser, *takes):
+    """What the scene's script answers when the graphics chip takes this many milliseconds for each rehearsal."""
+    run = (WEB / "opening/run.js").read_text()
+
+    def answer(route):
+        script = f"const TAKES = {list(takes)};{CHIP}{run}" if route.request.url.endswith(".js") else "<title>Chip</title>"
+        route.fulfill(body=script, content_type="application/javascript" if route.request.url.endswith(".js") else "text/html")
+
+    page = browser.new_page()
+    page.route("**/*", answer)
+    page.goto(START)
+    said = page.evaluate("""() => new Promise(done => {
+        const worker = new Worker('chip.js');
+        worker.onmessage = ({ data }) => done(data);
+        worker.onerror = event => done({ problem: event.message });
+        const canvas = new OffscreenCanvas(1, 1);
+        worker.postMessage({ canvas, place: {}, began: 0, dark: true, ground: [0, 0, 0] }, [canvas]);
+    })""")
+    page.close()
+    return "scene" if said.get("ready") else said["problem"]
+
+
+def leaves_a_slow_chip_to_the_app(browser):
+    """Preparing the shaders makes the first pictures slow on any chip. Only one that stays slow gets no scene (#386)."""
+    assert draws_for(browser, 5) == "scene"
+    assert draws_for(browser, 600, 5) == "scene", "Waiting for the scene's shaders turned the scene away"
+    assert draws_for(browser, 200, 200) == "slow"
+    slow = "onmessage = () => postMessage({ closed: true, problem: 'slow', still: null, frames: [] });"
+    context, page, asked = opened(browser, scene=slow)
+    if not any("/opening/" in url for url in asked):
+        page.wait_for_timeout(300)
+    page.wait_for_function("getComputedStyle(document.querySelector('#opening .bird')).opacity === '1'")
+    assert not page.evaluate("document.querySelector('#opening canvas')"), "The scene's canvas stayed"
+    page.evaluate("new Promise(resolve => setTimeout(resolve, 1100)).then(() => wordperchOpening.finish(false))")
+    asked.clear()
+    page.reload()
+    page.wait_for_timeout(300)
+    assert not [url for url in asked if "/opening/" in url], "The next visit tried the scene again"
+    context.close()
+    print("A chip that stays slow gets no scene, and the page's own bird lands. Slow shaders alone change nothing")
+
+
 def reaches_only_its_server(browser):
     context, page, asked = opened(browser)
     page.wait_for_timeout(1300)
@@ -155,5 +208,6 @@ if __name__ == "__main__":
         appears_in_its_place(browser)
         keeps_still(browser)
         starts_in_its_colour(browser)
+        leaves_a_slow_chip_to_the_app(browser)
         reaches_only_its_server(browser)
         browser.close()

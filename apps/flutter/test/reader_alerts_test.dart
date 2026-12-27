@@ -10,6 +10,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show InboxItem;
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
+import 'package:wordperch_playground/reader/alert_words.dart';
 
 News item(int at, {String kind = 'book', bool read = false}) => News(
   InboxItem.fromJson({
@@ -28,7 +29,7 @@ class _Phone implements AlertDevice {
   @override
   String get form => 'phone';
   @override
-  String get service => 'test';
+  AlertRoute get route => AlertRoute.push;
   @override
   bool get background => true;
   @override
@@ -190,6 +191,7 @@ void main() {
     alerts = DeviceAlerts(
       ReaderAccount(api),
       'reader',
+      wording: reminderWords,
       locate: () async => phone,
       clock: () => now,
       read: (keys) async => Map.of(local),
@@ -303,6 +305,22 @@ void main() {
       expect(phone.due, isEmpty);
     },
   );
+  test('the server is told the language again when it changes', () async {
+    create();
+    await alerts.start();
+    await alerts.enable(true);
+    Iterable<String?> languages() => calls
+        .where((r) => r.method == 'PUT')
+        .map((r) => r.headers['Accept-Language']);
+    expect(languages(), [null]);
+    alerts.account.api.language = 'es';
+    await alerts.languageChanged();
+    expect(languages(), [null, 'es']);
+    expect(local['alerts.language'], 'es');
+    await alerts.account.inbox().then((_) {}, onError: (_) {});
+    expect(calls.last.url.path, '/api/v2/me/inbox');
+    expect(calls.last.headers['Accept-Language'], 'es');
+  });
   test('returning from a background notification does not repeat it', () async {
     create();
     await alerts.start();

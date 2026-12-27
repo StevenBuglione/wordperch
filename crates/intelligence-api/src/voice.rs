@@ -46,6 +46,7 @@ pub struct Open {
     pub shows: bool,
     pub thinks: bool,
     pub saves: bool,
+    pub cards: bool,
     pub thread: Option<String>,
     pub pages: Pages,
     pub purpose: Option<Purpose>,
@@ -141,6 +142,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
         shows: live && open.get("shows") == Some(&Value::Bool(true)),
         thinks: live && open.get("thinks") == Some(&Value::Bool(true)),
         saves,
+        cards: live && open.get("cards") == Some(&Value::Bool(true)),
         pages: Pages::read(&open, live && open.get("pages") == Some(&Value::Bool(true))),
         thread: string(&open, "thread").filter(|id| saves && (1..=64).contains(&id.len())),
     })

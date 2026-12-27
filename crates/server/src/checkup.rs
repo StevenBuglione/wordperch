@@ -6,6 +6,7 @@ use wordperch_agents::getting;
 use wordperch_agents::host::Env;
 use wordperch_agents::image_rules::{self, ImageRules};
 use wordperch_agents::service::Engines;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::Queue as _;
 use wordperch_jobs_api::backup::{Ended, KIND, NIGHTLY_SUBJECT, Origin, Plan, SUBJECT};
 use wordperch_manager_api::{Before, Check, Code, Entry, Finding, Logs, More, Problem};
@@ -131,13 +132,13 @@ pub(crate) fn problems(number: Option<i64>) -> Result<Option<String>, String> {
     let entries = match (records()?, number) {
         (None, _) => Vec::new(),
         (Some(records), None) => records
-            .problems(None, MOST_ENTRIES)
+            .problems(None, MOST_ENTRIES, Language::English)
             .map_err(|error| failed(&error))?
             .into_iter()
             .map(|found| entry(found, None))
             .collect(),
         (Some(records), Some(number)) => records
-            .problem(number)
+            .problem(number, Language::English)
             .map_err(|error| failed(&error))?
             .map(|detail| {
                 let more = More {

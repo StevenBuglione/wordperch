@@ -26,7 +26,7 @@ const SAVING: Duration = Duration::from_secs(6);
 const OPENED: &str = "The reader has just opened a page of their notebook. The agent can read it with read_page.";
 const CLOSED: &str = "The reader has just left the page of their notebook.";
 const MOST_TURNS: u32 = 60;
-const WORK: [&str; 3] = ["show", "thinking", "step"];
+const WORK: [&str; 4] = ["show", "thinking", "step", "card"];
 
 #[derive(Debug, Default)]
 struct Painted {
@@ -57,6 +57,7 @@ pub(super) struct Board {
     state: Mutex<State>,
     ready: Notify,
     tells: bool,
+    cards: bool,
     asked: watch::Sender<Option<Asked>>,
     words: watch::Sender<Words>,
     pages: Mutex<Pages>,
@@ -87,6 +88,7 @@ impl Board {
             }),
             ready: Notify::new(),
             tells,
+            cards: false,
             asked: watch::Sender::new(None),
             words: watch::Sender::new(Words::default()),
             pages: Mutex::new(pages),
@@ -95,6 +97,11 @@ impl Board {
             going: None,
             tools: Tools::default(),
         }
+    }
+
+    pub(super) const fn with_cards(mut self, cards: bool) -> Self {
+        self.cards = cards;
+        self
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -403,6 +410,21 @@ impl LiveTools for Board {
                     .push(json!({"type": "working", "on": true, "chapter": chapter}));
             }
             state.stage.look(Some(chapter));
+        });
+    }
+
+    fn cards(&self) -> bool {
+        self.cards
+    }
+
+    fn card(&self, card: &str) {
+        let Ok(card) = serde_json::from_str::<Value>(card) else {
+            return;
+        };
+        self.change(|state| {
+            if !state.cut {
+                state.frames.push(json!({"type": "card", "card": card}));
+            }
         });
     }
 

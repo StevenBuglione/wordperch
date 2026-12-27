@@ -185,9 +185,10 @@ class _PluginState extends State<_Plugin> {
     final heading = CardHeading(plugin['name'] as String, [
       [
         plugin['author'] as String?,
-        if (plugin['version'] case final String version) 'Version $version',
+        if (plugin['version'] case final String version)
+          context.words.notesHistoryVersion(version),
       ].nonNulls.join(' · '),
-      pluginState(plugin['status'] as String),
+      pluginState(context.words, plugin['status'] as String),
     ]);
     return OwnerCard(
       heading,
@@ -256,10 +257,14 @@ class _PluginState extends State<_Plugin> {
   }
 }
 
-String pluginState(String status) {
-  final words = status.replaceAll('_', ' ').toLowerCase();
-  return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
-}
+String pluginState(ReaderStrings w, String status) => switch (status) {
+  'RUNNING' => w.adminPluginRunning,
+  'AWAITING_APPROVAL' => w.adminPluginAwaitingApproval,
+  'NEEDS_SETTINGS' => w.adminPluginNeedsSettings,
+  'DISABLED' => w.adminPluginDisabled,
+  'FAILED' => w.adminPluginFailed,
+  _ => w.adminPluginInvalid,
+};
 
 class PluginSettings extends StatefulWidget {
   const PluginSettings(this.fields, this.id, this.page, {super.key});
@@ -338,7 +343,7 @@ class _PluginSettingsState extends State<PluginSettings> {
       decoration: InputDecoration(
         labelText: label,
         helperText: secret && entry['isSet'] == true
-            ? 'Saved. Leave blank to keep it.'
+            ? context.words.adminSpeechCertificateSaved
             : spec['help'] as String?,
         helperMaxLines: 5,
       ),

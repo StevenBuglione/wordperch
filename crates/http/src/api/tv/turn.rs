@@ -9,7 +9,8 @@ use rusqlite::Connection;
 use wordperch_accounts_api::Common as _;
 use wordperch_accounts_api::display::{Display as _, Turn};
 use wordperch_contract::types::{DisplayAskFirst, DisplayTurn, DisplayTurnAnswer};
-use wordperch_notify_api::push::{Message, Push as _};
+use wordperch_library_api::inbox::told::Told;
+use wordperch_notify_api::push::{Notice, Push as _};
 use wordperch_reading_api::remote::Remote as _;
 use wordperch_store::{Error, now};
 
@@ -146,15 +147,13 @@ async fn alert_phones<S: Services>(api: &Arc<Api<S>>, turn: &Turn) -> Result<(),
     let phones = api
         .db(move |store| store.read(|db| Ok(S::NotifyPush::elsewhere(db, &reader, &[0; 32])?)))
         .await?;
-    let message = Message {
+    let notice = Notice {
         id: format!("turn-{}", turn.id),
         kind: "inbox".to_owned(),
-        title: format!("Is it you at {}?", turn.name),
-        body: "Open WordPerch to say yes.".to_owned(),
-        book: None,
+        told: Told::IsItYou { tv: turn.name.clone() },
         at: now(),
     };
-    super::super::push::tell(api, phones, message);
+    super::super::push::tell(api, phones, notice);
     Ok(())
 }
 

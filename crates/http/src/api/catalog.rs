@@ -9,6 +9,7 @@ pub(super) use arriving::{FirstSync, Reach, Silent, arriving, out_of_reach, unan
 pub(super) use components::{connection, endpoint, plugin_of, present};
 pub(super) use reached::Reached;
 use refresh::refresh;
+use sources::no_longer_linked;
 pub(super) use sources::{Opening, available, borrowed_books, combined, combined_with};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -266,11 +267,12 @@ where
     let (c, l) = (reader.connection.clone(), reader.linked.clone());
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &l, &c, now())))
-        .await?
-        .map_err(|e| match e {
-            KeyFailure::Reader(code) => Stop::Fail(Error::Failure(code)),
-            KeyFailure::Unexpected => Stop::Fail(Error::Internal("the reader's key could not be opened")),
-        })?;
+        .await?;
+    let key = match key {
+        Ok(key) => key,
+        Err(KeyFailure::Reader(code)) => return Err(no_longer_linked(api, reader, code).await),
+        Err(KeyFailure::Unexpected) => return Err(Error::Internal("the reader's key could not be opened").into()),
+    };
     let (reached, extra) = tokio::join!(heard(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
     match reached {
         Ok((libraries, can_download, age)) => {
@@ -572,6 +574,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
     let view = upstream.view();
     let (g, c) = (reader.grant, reader.connection);
     let notices = super::signed_in::Notices::of(parts, display);
+    let language = super::support::language(parts);
     let inbox = api
         .db(move |store| {
             store.write(|tx| {
@@ -581,7 +584,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 }
                 let borrowed = borrowed_books::<S>(tx, &g.id, &view, now)?;
                 let device = S::AccountsDevices::id_of(tx, &g.digest)?;
-                S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), now, &mut |ids: &[String]| {
+                S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), language, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

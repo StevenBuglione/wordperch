@@ -1,5 +1,7 @@
 // The page sends a canvas and later the moment to play from. After that nothing here waits for the page.
 const now = () => performance.timeOrigin + performance.now();
+// The milliseconds a graphics chip may take for the four pictures of the rehearsal, and what it took.
+const SLOW = 40, drawn = [];
 const DETAIL = [[1, 1], [.8, .7], [.6, .45], [.45, .3]];
 let show, place, began, t = 0, last = 0, rate = 1, step = 0, usual = 1 / 60, late = 0, frames = 0, asked = 0, closed = false;
 // Frames the graphics chip hasn't finished, when it last finished one and the longest it left the picture standing.
@@ -63,7 +65,7 @@ function stop(problem) {
   if (asked && self.cancelAnimationFrame) cancelAnimationFrame(asked);
   show?.stage.close();
   standing();
-  postMessage({ closed: true, problem, step, first, still: shown ? still : null, frames: log });
+  postMessage({ closed: true, problem, step, first, still: shown ? still : null, drawn, frames: log });
   self.close();
 }
 
@@ -75,8 +77,19 @@ self.onmessage = ({ data }) => {
       const stage = new Stage(data.canvas, data.dark ? NIGHT : DAY, data.ground);
       stage.resize(place, 1);
       show = new Performance(SCENE, stage);
-      // Say so once the graphics chip has really drawn the scene, out of sight.
-      stage.rehearse(() => { for (const moment of [.2, .8, 1.35, END]) show.paint(moment); }, () => postMessage({ ready: true }));
+      // Say so once the graphics chip has really drawn the scene, out of sight. A chip that is slow twice in a row would
+      // take the time from the app's own start, so it gets no scene and the page's own bird lands. Once says nothing: the
+      // first pictures may have waited for the scene's shaders or for the app.
+      const rehearse = then => {
+        const begun = performance.now();
+        stage.rehearse(() => { for (const moment of [.2, .8, 1.35, END]) show.paint(moment); }, () => {
+          if (closed) return;
+          drawn.push(Math.round(performance.now() - begun));
+          then(drawn.at(-1) > SLOW);
+        });
+      };
+      const ready = () => postMessage({ ready: true });
+      rehearse(slow => slow ? rehearse(still => still ? stop('slow') : ready()) : ready());
     } catch (problem) {
       return stop(String(problem));
     }

@@ -75,4 +75,5 @@ pub trait Upstream<D: Db> {
         now: i64,
     ) -> Result<(), D::Failure>;
     fn key_rejected(tx: &D::Tx<'_>, linked: &Linked, now: i64) -> Result<(), D::Failure>;
+    fn was_refused(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
 }

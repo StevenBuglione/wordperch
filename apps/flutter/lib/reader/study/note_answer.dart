@@ -31,7 +31,7 @@ class _NoteAnswerState extends State<NoteAnswer> {
     widget.session.api,
     widget.session.reader.id,
     book,
-  ).explain(widget.item['id'] as String, stop);
+  ).explain(widget.item['id'] as String, shownWords.notesAskPlainly, stop);
   late Future<BookAnswer> pending = request();
   @override
   void dispose() {

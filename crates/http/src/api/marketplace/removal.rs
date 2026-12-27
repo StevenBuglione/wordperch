@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_core::language::Language;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_plugins_api::registry::Registries as _;
@@ -25,7 +26,9 @@ pub(super) async fn remove<S: Services>(
     id: &str,
     sign_ins: Option<&str>,
 ) -> Result<(), Stop> {
-    let offer = items::offer(plugins, id, None).await?.ok_or_else(not_found)?;
+    let offer = items::offer(plugins, id, None, Language::English)
+        .await?
+        .ok_or_else(not_found)?;
     if offer.item.installed.is_none() {
         if offer.item.missing != Some(true) {
             return Err(not_found());

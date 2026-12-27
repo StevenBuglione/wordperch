@@ -388,6 +388,12 @@ class KeptRecordings {
     }
   }
 
+  Future<void> leave() async {
+    for (final one in await all()) {
+      if (!one.waiting) await remove(one.id);
+    }
+  }
+
   Future<void> remove(String id) async {
     await _index.update<void>(
       (rows) => rows.removeWhere(
@@ -408,12 +414,6 @@ class KeptRecordings {
     });
     for (final row in gone) {
       await files.remove(row['recording'] as String);
-    }
-  }
-
-  Future<void> erase() async {
-    for (final one in await all()) {
-      await remove(one.id);
     }
   }
 }

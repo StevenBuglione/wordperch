@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use wordperch_contract::types::{HarnessInstall, MarketplaceProgress, PluginChange, PluginUpdate, PluginUpdateKind};
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Connector, Decision, Market as _};
 
 use crate::Services;
@@ -141,10 +142,18 @@ fn only_underway<S: Services>(api: &Api<S>, programs: &Programs, program: &str) 
     })
 }
 
+fn new_terms(vendor: &str, language: Language) -> String {
+    match language {
+        Language::English => format!("{vendor}'s terms changed. Read them before it updates."),
+        Language::Spanish => format!("{vendor} cambió sus condiciones. Léelas antes de que se actualice."),
+    }
+}
+
 pub(super) fn program_part<S: Services>(
     plugins: &Plugins<S>,
     programs: &Programs,
     connector: &Connector,
+    language: Language,
 ) -> Result<Option<PluginUpdate>, Stop> {
     let kind = PluginUpdateKind::Program;
     let Some(known) = programs.known(&connector.program).filter(Known::updatable) else {
@@ -169,10 +178,7 @@ pub(super) fn program_part<S: Services>(
         registry: None,
         permissions: Vec::new(),
         asks: if changed {
-            vec![format!(
-                "{}'s terms changed. Read them before it updates.",
-                recipe.vendor
-            )]
+            vec![new_terms(&recipe.vendor, language)]
         } else {
             Vec::new()
         },
@@ -190,10 +196,11 @@ fn of_connector<S: Services>(
     programs: &Programs,
     connector: &Connector,
     plugin: Option<PluginUpdate>,
+    language: Language,
 ) -> Result<Option<Row>, Stop> {
     let comes_with_it = plugin.is_some() && programs.host.recipes.brought_by_a_plugin(&connector.program);
     let offered = |part: &PluginUpdate| !comes_with_it && (part.from != part.to || !part.asks.is_empty());
-    let part = program_part(plugins, programs, connector)?.filter(offered);
+    let part = program_part(plugins, programs, connector, language)?.filter(offered);
     let downloading = part.as_ref().and_then(|part| part.progress.clone());
     let mut row = match (plugin, part) {
         (Some(plugin), Some(program)) => Row::of_both(plugin, program),
@@ -205,7 +212,7 @@ fn of_connector<S: Services>(
         row.shown = shown;
         Some(progress)
     } else {
-        let problem = api.updating.problem_of(&connector.program, &row);
+        let problem = api.updating.problem_of(&connector.program, &row, language);
         downloading.or_else(|| problem.map(|problem| items::stopped(Some(problem))))
     };
     row.shown.progress = progress;
@@ -216,14 +223,15 @@ pub(in crate::api::marketplace) async fn read<S: Services>(
     api: &Arc<Api<S>>,
     plugins: &Plugins<S>,
     programs: &Programs,
+    language: Language,
 ) -> Result<Vec<Row>, Stop> {
-    let mut changed = plugins.market.updates().await.map_err(refused)?;
+    let mut changed = plugins.market.updates(language).await.map_err(refused)?;
     let mut of_ais = Vec::new();
     let connectors = plugins.market.connectors().map_err(refused)?;
     for connector in &connectors {
         let place = changed.iter().position(|update| update.id == connector.plugin);
         let plugin = place.map(|place| changed.remove(place));
-        of_ais.extend(of_connector(api, plugins, programs, connector, plugin)?);
+        of_ais.extend(of_connector(api, plugins, programs, connector, plugin, language)?);
     }
     let mut being_swapped = api.updating.running();
     being_swapped.retain(|program| connectors.iter().all(|connector| connector.program != *program));

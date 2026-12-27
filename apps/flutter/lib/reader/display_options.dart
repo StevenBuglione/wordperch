@@ -44,6 +44,12 @@ class PageTone {
       r.focus ? night : from(context, r.look);
 
   String get name => PageTheme.earlierName(theme, light: light) ?? theme.name;
+  String said(ReaderStrings w) => switch (name) {
+    'night' => w.readerThemeNight,
+    'graphite' => w.readerThemeGraphite,
+    'sepia' => w.readerThemeSepia,
+    _ => w.readerThemePaper,
+  };
   Color get background => this == night
       ? base
       : Color(0xff000000 | theme.colors(light: light).paper);
@@ -135,21 +141,25 @@ class DisplayOptions extends StatelessWidget {
                 key: ValueKey(look.phoneTop),
               )
             else ...[
-              text('${r.wpm} words per minute', 18, phone: PhoneText.body),
+              text(
+                context.words.readerWordsPerMinute(r.wpm),
+                18,
+                phone: PhoneText.body,
+              ),
               if (look.speeds.length > 1)
                 ReaderSlider(
                   max: (look.speeds.length - 1).toDouble(),
                   divisions: look.speeds.length - 1,
                   value: look.speedIndex.toDouble(),
-                  semanticFormatterCallback: (v) =>
-                      '${look.speeds[v.round()]} words per minute',
+                  semanticFormatterCallback: (v) => context.words
+                      .readerWordsPerMinute(look.speeds[v.round()]),
                   onChanged: (v) => r.pace(look.speeds[v.round()]),
                 ),
             ],
-            choices(context.words.settingsWordsAtATime, 'focusWords', const {
-              '1': 'One',
-              '2': 'Two',
-              '3': 'Three',
+            choices(context.words.settingsWordsAtATime, 'focusWords', {
+              '1': context.words.readerOne,
+              '2': context.words.readerTwo,
+              '3': context.words.readerThree,
             }, '1'),
             SwitchListTile(
               title: Text(context.words.settingsFocusPause),
@@ -172,8 +182,7 @@ class DisplayOptions extends StatelessWidget {
                   Semantics(
                     selected: PageTone.of(context, r) == theme,
                     child: IconButton(
-                      tooltip:
-                          theme.name[0].toUpperCase() + theme.name.substring(1),
+                      tooltip: theme.said(context.words),
                       onPressed: () => r.adjust('theme', theme.name),
                       icon: Container(
                         width: 46,
@@ -205,7 +214,7 @@ class DisplayOptions extends StatelessWidget {
             gap(20),
           ],
           text(
-            'Text size · ${(look.scale * 100).round()}%',
+            context.words.readerTextSizeNow((look.scale * 100).round()),
             18,
             phone: PhoneText.body,
           ),

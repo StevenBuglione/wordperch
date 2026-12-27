@@ -21178,7 +21178,11 @@
           "before": {"type": "string", "description": "What to call the books after the first: \"Sundays before\"."},
           "next": {"type": "string", "description": "When it runs next, in words: \"Sunday at 4 pm\"."},
           "may": {"type": "string"},
-          "stopped": {"type": "string", "description": "Why it stopped, in words."}
+          "stopped": {"type": "string", "description": "Why it stopped, in words."},
+          "fingerprint": {
+            "type": "string",
+            "description": "Exactly what it is made of now. Compare it with the ones on a suggestion from a chat."
+          }
         }
       },
       "HelperBook": {
@@ -21274,6 +21278,16 @@
         "description": "One thing at a time: words, a version to go back to, on or off, the TV, or messages.",
         "properties": {
           "changes": {"type": "array", "items": {"$ref": "#/components/schemas/HelperChange"}},
+          "from": {
+            "type": "string",
+            "description": "Only with `changes`: what the helper was made of when they were shown. Anything else by now is `helper_changed`.",
+            "maxLength": 64
+          },
+          "to": {
+            "type": "string",
+            "description": "Only with `changes`: what they were shown to make of it. Sending it again changes nothing.",
+            "maxLength": 64
+          },
           "backTo": {"type": "integer", "minimum": 1},
           "on": {"type": "boolean"},
           "onTv": {"type": "boolean"},
@@ -28074,6 +28088,12 @@
         "required": ["type"],
         "properties": {"type": {"type": "string", "const": "cancel"}}
       },
+      "VoiceCard": {
+        "type": "object",
+        "description": "A card that waits for the reader's own press, as a `card` part: a change to one of their helpers. Nothing has changed yet, and a yes by voice changes nothing. A later card about the same helper takes its place. Sent to an app that asked for `cards`.",
+        "required": ["type", "card"],
+        "properties": {"type": {"type": "string", "const": "card"}, "card": {"$ref": "#/components/schemas/AiPart"}}
+      },
       "VoiceChooseReplies": {
         "type": "object",
         "description": "Changes how the voice answers from now on: spoken unless `text`.",
@@ -28154,6 +28174,10 @@
           "thinks": {
             "type": "boolean",
             "description": "Present when the app asked for the work behind a spoken question. A voice that can't share its thinking sends only its steps."
+          },
+          "cards": {
+            "type": "boolean",
+            "description": "Present when the app asked for cards and the reader may change their helpers by talking."
           },
           "saves": {
             "type": "boolean",
@@ -28335,6 +28359,10 @@
           "thinks": {
             "type": "boolean",
             "description": "Says the app can show the work behind a spoken question while it runs: it gets `thinking` and `step`. Needs `live`. A server that can send them says `thinks` in `connected`."
+          },
+          "cards": {
+            "type": "boolean",
+            "description": "Says the app can show a card that waits for the reader's own press, such as a change to one of their helpers: it gets `card`. Needs `live`. A server that can send one says `cards` in `connected`."
           },
           "saves": {
             "type": "boolean",
@@ -28525,6 +28553,7 @@
           {"$ref": "#/components/schemas/VoiceWorking"},
           {"$ref": "#/components/schemas/VoiceThinking"},
           {"$ref": "#/components/schemas/VoiceStep"},
+          {"$ref": "#/components/schemas/VoiceCard"},
           {"$ref": "#/components/schemas/VoiceSaved"},
           {"$ref": "#/components/schemas/VoiceWrote"},
           {"$ref": "#/components/schemas/VoiceDropped"},
@@ -28549,6 +28578,7 @@
             "working": "#/components/schemas/VoiceWorking",
             "thinking": "#/components/schemas/VoiceThinking",
             "step": "#/components/schemas/VoiceStep",
+            "card": "#/components/schemas/VoiceCard",
             "saved": "#/components/schemas/VoiceSaved",
             "wrote": "#/components/schemas/VoiceWrote",
             "dropped": "#/components/schemas/VoiceDropped",

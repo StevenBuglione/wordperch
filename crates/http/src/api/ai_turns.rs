@@ -10,10 +10,11 @@ use wordperch_mcp_api::turn::{
     TurnProject, Unmet, Wrote,
 };
 use wordperch_providers_api::BoxFuture;
-use wordperch_providers_api::turns::{Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
+use wordperch_providers_api::turns::{Card, Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
 use wordperch_voice_api::LiveTools;
 
 use super::Api;
+use super::helpers::may_be_asked;
 use super::mcp::turn_answer;
 use crate::Services;
 
@@ -169,7 +170,7 @@ fn shown<S: Services>(event: ToolEvent, project: Option<&TurnProject>) -> ToolCa
         _ if name == "book_id" => false,
         "remember" => name == "text" && event.state == "done",
         "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change"
-        | "change_note_rules" | "try_note_rules" | "keep_note_trial" => false,
+        | "change_note_rules" | "try_note_rules" | "keep_note_trial" | "describe_helper" | "change_helper" => false,
         "write_page" | "show" => name == "title",
         READS | "recap" => event.numbered || !["chapter", "from", "to"].contains(&name),
         _ => true,
@@ -194,11 +195,24 @@ fn shown<S: Services>(event: ToolEvent, project: Option<&TurnProject>) -> ToolCa
     }
 }
 
+fn offers_helpers<S: Services>(api: &Api<S>, turn: &Turn) -> bool {
+    let shows = match &turn.live {
+        Some(tools) => tools.cards(),
+        None => !turn.spoken && turn.thread.is_some(),
+    };
+    let asked = || {
+        let store = api.store()?;
+        store.read(|db| may_be_asked::<S>(db, &turn.reader))
+    };
+    !turn.bare && shows && asked().unwrap_or(false)
+}
+
 impl<S: Services> Turns for Desk<S> {
     fn open(&self, turn: Turn, used: ToolFn) -> Opened {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
+        let helpers = offers_helpers(&api, &turn);
         let live = turn.live.as_ref().map(live);
         let drawing = turn.drawing.as_ref().filter(|_| turn.book.is_some()).map(drawing);
         let may_act = turn.spoken || turn.live.is_none();
@@ -216,6 +230,7 @@ impl<S: Services> Turns for Desk<S> {
             passage: turn.passage.is_some(),
             project: project.is_some(),
             pages: turn.thread.is_some() || live.is_some(),
+            helpers,
         });
         let extra = live.iter().map(|live| &live.tools);
         let extra = extra.chain(drawing.iter().map(|drawing| &drawing.tools));
@@ -237,6 +252,7 @@ impl<S: Services> Turns for Desk<S> {
             spoken: turn.spoken,
             acts,
             chats,
+            helpers,
             result_bytes: turn.result_bytes,
         };
         let listener = Box::new(move |event: ToolEvent| {
@@ -247,7 +263,17 @@ impl<S: Services> Turns for Desk<S> {
                 turn::Limit::Steps => Limit::Steps,
                 turn::Limit::Text => Limit::Text,
             });
+            let card = event.card.clone().map(|card| Card {
+                kind: card.kind,
+                id: card.id,
+                data: card.data,
+            });
+            if let Some((tools, card)) = tools.as_ref().zip(card.as_ref()) {
+                let part = serde_json::json!({ "type": "card", "kind": card.kind, "data": card.data });
+                tools.card(&part.to_string());
+            }
             used(Used {
+                card,
                 call: shown::<S>(event, project.as_ref()),
                 spent,
             });

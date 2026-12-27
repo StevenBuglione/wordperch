@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listening/play_book.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
@@ -51,6 +52,56 @@ void main() {
       expect(server.marked, isEmpty);
       await sentOnce(server, phone);
     });
+  }
+
+  for (final size in const [Size(402, 874), Size(1440, 900)]) {
+    testWidgets(
+      'a book finished without the server says so, ${size.width.round()} wide',
+      (tester) async {
+        final server = AudiobookServer();
+        final phone = ListeningPhone(server);
+        await PhoneTour.run(
+          tester,
+          screen: size,
+          replies: {
+            '*': (http.BaseRequest request) async {
+              if (server.away) throw http.ClientException('away');
+              return request.url.path.endsWith('/marks')
+                  ? await server.answer(request as http.Request)
+                  : null;
+            },
+          },
+          (tour) async {
+            final home = tester.state(find.byType(Workspace));
+            final session = (home as dynamic).session as LibrarySession;
+            session.downloads = phone.downloads;
+            server.away = true;
+            unawaited(
+              finishBook(
+                tour.context,
+                session,
+                CatalogBook.fromJson(const {
+                  'id': 'test',
+                  'title': 'Salt Roads',
+                  'library': 'sample',
+                }),
+              ),
+            );
+            await tour.settle();
+            const promise =
+                'Your server can’t be reached right now. The book will be '
+                'marked as finished, with today’s date, as soon as it can.';
+            expect(find.text(promise), findsOneWidget);
+            await tour.tap('Try again');
+            expect(find.text(promise), findsOneWidget);
+            await sentOnce(server, phone);
+            await tour.tap('Try again');
+            expect(find.text(promise), findsNothing);
+            expect(find.text('Finished'), findsWidgets);
+          },
+        );
+      },
+    );
   }
 
   testWidgets('a recording heard to its end without the server keeps its day', (

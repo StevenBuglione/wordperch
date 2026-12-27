@@ -1,3 +1,4 @@
+use wordperch_core::language::Language;
 use wordperch_plugins::market::missing::after_restore;
 use wordperch_plugins::{state, versions};
 
@@ -48,7 +49,7 @@ async fn a_plugin_this_server_does_not_have_is_named_until_its_file_is_added() {
     assert_eq!(facts(&kavita), ("Kavita", MarketplaceState::Unavailable, Some(true)));
     assert_eq!(facts(&item(&market, LAB).await).2, Some(true));
     assert!(kavita.problem.unwrap().contains("Its settings are still here"));
-    let need = market.need(KAVITA).unwrap().unwrap();
+    let need = market.need(KAVITA, Language::English).unwrap().unwrap();
     assert_eq!((need.name.as_str(), need.state), ("Kavita", MarketplaceState::Get));
     assert!(need.problem.is_some());
 
@@ -66,7 +67,7 @@ async fn a_missing_plugin_can_be_let_go_with_or_without_its_settings() {
     assert_eq!(code(market.adopt_waiting().await), "shelf_unavailable");
     market.forget_missing(KAVITA, true).unwrap();
     market.forget_missing(VOICE_SERVICE, false).unwrap();
-    assert_eq!(market.offers().await.unwrap().offers.len(), 0);
+    assert_eq!(market.offers(Language::English).await.unwrap().offers.len(), 0);
     let record = |id| state::record(&shop.lab.store, id).unwrap();
     assert_eq!(record(KAVITA).map(|record| record.enabled), Some(false));
     assert_eq!(record(VOICE_SERVICE), None);
@@ -108,5 +109,5 @@ async fn the_plugin_a_copy_was_fetched_with_stays_after_an_older_backup() {
     shop.lab.host.reconcile().await.unwrap();
     market.settle(&[(S3_STORAGE, false)]).unwrap();
     assert_eq!(market.adopt_waiting().await.unwrap(), [S3_STORAGE]);
-    assert_eq!(market.need(S3_STORAGE).unwrap(), None);
+    assert_eq!(market.need(S3_STORAGE, Language::English).unwrap(), None);
 }

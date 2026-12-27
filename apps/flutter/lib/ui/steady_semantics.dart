@@ -2,11 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-import 'spoken_headings.dart';
+import 'spoken_nodes.dart';
 
 mixin SteadySemantics on RendererBinding {
   int get semanticsFinishedAgain => _owner.finishedAgain;
   late final _owner = _SteadyOwner();
+  final _buttons = <int>{};
 
   @override
   PipelineOwner createRootPipelineOwner() => _owner;
@@ -14,7 +15,7 @@ mixin SteadySemantics on RendererBinding {
   @override
   SemanticsUpdateBuilder createSemanticsUpdateBuilder() {
     final told = super.createSemanticsUpdateBuilder();
-    return kIsWeb ? told : SpokenHeadings(told);
+    return SpokenNodes(told, browserButtons: kIsWeb ? _buttons : null);
   }
 }
 

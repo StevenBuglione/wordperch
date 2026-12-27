@@ -11,25 +11,24 @@ import '../data/offline/storage.dart';
 import '../domain/note_facts.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
+import 'i18n/language.dart';
 
 enum NoteFilter {
-  all('All notes'),
-  note('Notes'),
-  highlight('Highlights'),
-  question('Questions'),
-  quote('Quotes'),
-  pinned('Pinned'),
-  study('Study'),
-  due('Due for review'),
-  unplaced('Needs a passage');
-
-  const NoteFilter(this.label);
-  final String label;
+  all,
+  note,
+  highlight,
+  question,
+  quote,
+  pinned,
+  study,
+  due,
+  unplaced,
 }
 
 class NotebookIndex extends ChangeNotifier {
   StreamSubscription<void>? _notesEvents, _gradeEvents;
-  NotebookIndex(this.repository) {
+  NotebookIndex(this.repository, {QueueStore? pinned})
+    : _pinStore = pinned ?? platformStore() {
     _gradeEvents = repository.reviews?.events.listen((_) => notifyListeners());
     final queue = repository.notes.queue;
     if (queue == null) return;
@@ -46,9 +45,13 @@ class NotebookIndex extends ChangeNotifier {
       }
     });
   }
+  static String _named(int? chapter) => chapter == null
+      ? shownWords.notesKindHighlight
+      : shownWords.notesChapter(chapter);
   final Notebook repository;
+  final QueueStore? _pinStore;
   late final pins = NotePins(
-    platformStore(),
+    _pinStore,
     ownerKey(
       repository.api.server,
       repository.notes.reader,
@@ -62,20 +65,21 @@ class NotebookIndex extends ChangeNotifier {
   Future<void> restorePins() async {
     try {
       await pins.load();
-      if (!_closed) notifyListeners();
     } on Object catch (_) {}
+    if (!_closed) notifyListeners();
   }
 
-  Future<void> togglePin(String id) async {
+  Future<void> pin(String id, {required bool pinned}) async {
     if (!catalog.byId.containsKey(id)) return;
-    await pins.toggle(id);
+    await pins.put(id, pinned: pinned);
     if (!_closed) notifyListeners();
   }
 
   final _remote = <String, Json>{};
   void _project() {
     final visible =
-        repository.notes.queue?.overNotebook(_remote.values) ?? _remote.values;
+        repository.notes.queue?.overNotebook(_remote.values, _named) ??
+        _remote.values;
     catalog = NoteCatalog(visible);
     notifyListeners();
   }

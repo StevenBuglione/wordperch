@@ -15,12 +15,12 @@ typedef SettingMap = Map<String, String>;
 typedef Changes = Map<String, String?>;
 
 enum ReadingWay {
-  focus('focus', 'Focus'),
-  listen('listen', 'Listen'),
-  page('read', 'Page');
+  focus('focus'),
+  listen('listen'),
+  page('read');
 
-  const ReadingWay(this.key, this.label);
-  final String key, label;
+  const ReadingWay(this.key);
+  final String key;
   static ReadingWay? parse(String? key) =>
       values.where((v) => v.key == key).firstOrNull;
 }
@@ -37,12 +37,12 @@ enum PageTurn {
 }
 
 enum Appearance {
-  dark('DARK', 'Dark'),
-  paper('PAPER', 'Paper'),
-  contrast('CONTRAST', 'High contrast');
+  dark('DARK'),
+  paper('PAPER'),
+  contrast('CONTRAST');
 
-  const Appearance(this.key, this.label);
-  final String key, label;
+  const Appearance(this.key);
+  final String key;
 }
 
 class ReadingSettings {
@@ -230,10 +230,9 @@ class ReadingSettings {
       Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
       Appearance.dark;
   void chooseAppearance(Appearance value) => _apply({'mode': value.key});
-  ReadingWay get way =>
-      ReadingWay.parse(_values[_wayKey]) ??
-      ReadingWay.parse(_values['reader.way']) ??
-      ReadingWay.page;
+  ReadingWay? get ownWay => ReadingWay.parse(_values[_wayKey]);
+  ReadingWay? get chosenWay => ReadingWay.parse(_values['reader.way']);
+  ReadingWay get way => ownWay ?? chosenWay ?? ReadingWay.page;
   void chooseWay(ReadingWay way) {
     if (book != null && _wayKey == null) return;
     _apply({_wayKey ?? 'reader.way': way.key});

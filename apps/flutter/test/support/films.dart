@@ -484,11 +484,12 @@ class PretendPlayer extends ChangeNotifier implements FilmPlayer {
     Uri address, {
     required Duration start,
     List<FilmSubtitles> beside = const [],
+    bool plays = true,
   }) async {
     this.beside = beside;
     opened.add(address);
     closed = false;
-    becomes(FilmState.playing, at: start);
+    becomes(plays ? FilmState.playing : FilmState.paused, at: start);
   }
 
   @override

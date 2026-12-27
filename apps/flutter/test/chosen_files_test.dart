@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/chosen_files.dart';
 import 'package:wordperch_playground/domain/free_models_page.dart';
 import 'package:wordperch_playground/domain/wire_values.dart' show ApiFailure;
+import 'package:wordperch_playground/reader/components.dart';
 
 Matcher refusedWith(int status, String code) => throwsA(
   isA<ApiFailure>()
@@ -53,11 +54,11 @@ void main() {
     ]);
     expect(chosen.refused, ['Holiday.jpg', 'Empty.epub', 'Huge.cbz', 'README']);
     expect(
-      const FilesRefused(['Holiday.jpg']).reason,
+      humanError(const FilesRefused(['Holiday.jpg'])),
       startsWith('Couldn’t add Holiday.jpg.'),
     );
     expect(
-      FilesRefused(chosen.refused).reason,
+      humanError(FilesRefused(chosen.refused)),
       startsWith('Couldn’t add 4 files.'),
     );
   });

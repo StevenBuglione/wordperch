@@ -24,6 +24,7 @@ import 'library_session.dart';
 import 'listening/heard_door.dart';
 import 'listening/play_book.dart';
 import 'listening_dock.dart';
+import 'notes/queue_words.dart';
 import 'reading_page.dart';
 
 typedef OfflineLibrary = ({String reader, List<KeptItem> books});
@@ -88,8 +89,8 @@ class _OfflineHome extends State<OfflineHome> {
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
     session.playRecording = (book) => unawaited(door.show(context, book));
-    session.resumePending((value) {
-      if (mounted) toast(context, value);
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     widget.prepared?.call(session);
   }
@@ -110,7 +111,7 @@ class _OfflineHome extends State<OfflineHome> {
   }
 
   Future<void> read(CatalogBook book) async {
-    if (book.recorded) return playBook(context, session, book);
+    if (book.recorded) return playBook(context, session, book, plays: false);
     CatalogBook? next = book;
     while (mounted && next != null) {
       next = await showPage<CatalogBook>(

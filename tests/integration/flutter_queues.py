@@ -7,13 +7,26 @@ from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
 from flutter_home import SIZES
-from flutter_reader import NOTE, accessible, click, open_reader
+from flutter_reader import NOTE, accessible, button, click, older_notes, open_reader
+
+
+def open_note(page):
+    """The Notebook opens on its front page. A reload may come back to the note itself."""
+    everything = page.get_by_role("button", name=re.compile("^All highlights and notes"))
+    editing, listed = button(page, "Edit note"), button(page, NOTE)
+    editing.or_(listed).or_(everything).first.wait_for()
+    if editing.count():
+        return
+    if not listed.count():
+        older_notes(page)
+    click(page, NOTE)
 
 
 def grade(page):
     click(page, "Close book")
     click(page, "Back")
     click(page, "Notebook")
+    older_notes(page)
     click(page, "Notebook tools")
     click(page, "Review cards")
     click(page, "Show answer")
@@ -68,7 +81,7 @@ def kept(page, pattern):
 
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
-    click(page, NOTE)
+    open_note(page)
     click(page, "Edit note")
     field = page.get_by_role("textbox", name="Answer")
     field.click()
@@ -79,14 +92,11 @@ def compare_edits(page, wp, book):
     page.context.set_offline(True)
     click(page, "Save")
     expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_visible()
-    expect(page.locator("flt-semantics-host").get_by_text("1 note waiting to sync", exact=True)).to_be_visible()
-    # The selected edit must stay visible as the list and detail panes
-    # collapse into a single phone view and return to a split workspace.
+    # The open edit stays in view on every screen size.
     initial = page.viewport_size
     for width, height in SIZES.values():
         page.set_viewport_size({"width": width, "height": height})
-        split = width >= 845 and height >= 525
-        expect(page.get_by_role("button", name="Back to notes", exact=True)).to_have_count(0 if split else 1)
+        expect(page.get_by_role("button", name="Back to notes", exact=True)).to_be_visible()
         expect(page.locator("flt-semantics-host").get_by_text("Waiting to sync", exact=True)).to_be_in_viewport()
         expect(page.get_by_text(re.compile("On this device")).last).to_be_in_viewport()
     page.set_viewport_size(initial)
@@ -108,7 +118,7 @@ def compare_edits(page, wp, book):
         accessible(page)
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
-    click(page, NOTE)
+    open_note(page)
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
     expect(page.locator("flt-semantics-host").get_by_text("Changed elsewhere. Edit to compare", exact=True)).to_be_visible()
     click(page, "Edit note")

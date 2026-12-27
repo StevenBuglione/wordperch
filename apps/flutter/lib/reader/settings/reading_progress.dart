@@ -75,7 +75,7 @@ class ReadingProgress extends StatelessWidget {
                   _MinuteMeasure(stats.minutes, minutes, accent, short)
                 else ...[
                   text(
-                    '${stats.minutes} min',
+                    context.words.libraryMinutesShort(stats.minutes),
                     short ? 39 : 46,
                     label: true,
                     height: 1.12,
@@ -83,7 +83,7 @@ class ReadingProgress extends StatelessWidget {
                   ),
                   if (target)
                     text(
-                      'of $minutes min',
+                      context.words.settingsMinutesGoal(minutes),
                       18,
                       color: muted,
                       align: TextAlign.center,
@@ -129,7 +129,7 @@ class ReadingProgress extends StatelessWidget {
         _Fortnight(stats, accent),
         gap(12),
         text(
-          'Last 14 days  ·  ${stats.streak} day streak',
+          context.words.settingsFortnight(stats.streak),
           17,
           tracking: -.22,
           color: muted,
@@ -138,7 +138,7 @@ class ReadingProgress extends StatelessWidget {
         if (books != null) ...[
           gap(10),
           text(
-            '$finished of $books books this year',
+            context.words.settingsGoalBooksLine(finished, books),
             19,
             tracking: -.25,
             align: TextAlign.center,
@@ -180,7 +180,7 @@ class _MinuteMeasure extends StatelessWidget {
       align: TextAlign.center,
     );
     return Semantics(
-      label: '$value of $goal min',
+      label: context.words.settingsMinutesOfGoal(value, goal),
       excludeSemantics: true,
       child: Column(
         children: [
@@ -198,7 +198,9 @@ class _MinuteMeasure extends StatelessWidget {
             ),
           ),
           text(
-            reached ? '$value min' : 'of $goal min',
+            reached
+                ? context.words.libraryMinutesShort(value)
+                : context.words.settingsMinutesGoal(goal),
             20,
             tracking: -.27,
             align: TextAlign.center,
@@ -319,8 +321,10 @@ class _Fortnight extends StatelessWidget {
                   final day = stats.today - i, n = counts[day] ?? 0;
                   return Tooltip(
                     triggerMode: TooltipTriggerMode.tap,
-                    message:
-                        '${local.formatMediumDate(stats.day(day))} · $n min',
+                    message: c.words.settingsDayMinutes(
+                      local.formatMediumDate(stats.day(day)),
+                      n,
+                    ),
                     child: Container(
                       height: 48,
                       alignment: Alignment.bottomCenter,

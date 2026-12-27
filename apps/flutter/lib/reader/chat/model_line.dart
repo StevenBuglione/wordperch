@@ -89,16 +89,16 @@ class ModelRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    final m = line.model;
+    final m = line.model, w = context.words;
     final label = line.named ? '${m.owner.label} · ${m.label}' : m.label;
     final facts = [
-      if (m.context != null) '${tokens(m.context!)} context',
-      if (m.free) 'Free' else if (m.price != null) m.price!,
+      if (m.context != null) w.aiModelContext(tokens(m.context!)),
+      if (m.free) w.aiModelFree else if (m.price != null) m.price!,
     ];
     final badges = [
-      if (m.reasoning) 'Reasoning',
-      if (m.tools) 'Tools',
-      if (m.vision) 'Images',
+      if (m.reasoning) w.aiModelReasoning,
+      if (m.tools) w.aiModelTools,
+      if (m.vision) w.aiModelVision,
     ];
     final small = tv ? 20.0 : 12.0;
     return PanelRow(
@@ -157,8 +157,8 @@ class ModelRow extends StatelessWidget {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 tooltip: starred
-                    ? 'Remove $label from favorites'
-                    : 'Add $label to favorites',
+                    ? w.aiModelUnstar(label)
+                    : w.aiModelStar(label),
                 onPressed: toggle,
                 icon: WpGlyph(
                   starred ? Icons.star_rounded : Icons.star_border_rounded,

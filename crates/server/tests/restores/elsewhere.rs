@@ -252,7 +252,7 @@ pub(super) fn there_and_back(place: &Value) {
     let empty: Vec<_> = empty.map(|(name, _)| *name).collect();
     assert_eq!(
         empty,
-        ["push devices"],
+        ["push devices", "the language a device gets its notifications in"],
         "the server forgets the seeded ones as it starts"
     );
 

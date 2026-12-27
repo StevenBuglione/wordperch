@@ -164,6 +164,15 @@ class FirstSign(TestCase):
         self.assertIn("provider_unavailable", made.ended)
         self.assertEqual(made.ledger.asked("claude"), [step.name])
 
+    def test_the_marked_passage_is_sent_as_the_reader_sends_explain(self):
+        made = a_round(self, "claude")
+        made.lab.settings.return_value = {"book": "a-book"}
+        with mock.patch.object(round_lab.chat_lab, "Chat") as chat:
+            chat.return_value.ask.return_value = {}
+            made._question(asks.PASSAGE_STEP)
+        chat.return_value.ask.assert_called_once_with("Explain this in plain words.", stop=False, about={
+            "kind": "selection", "label": "Selected passage", "book": "a-book", "upToChapter": 1, "quote": asks.PASSAGE})
+
     def test_a_question_is_on_disk_before_it_is_sent(self):
         made, seen = a_round(self, "claude"), []
         with mock.patch.object(made, "_question", side_effect=lambda step: seen.append(made.ledger.asked("claude")) or {}):

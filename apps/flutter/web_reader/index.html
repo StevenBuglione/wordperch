@@ -339,6 +339,8 @@
                 report = data;
                 worker = null;
                 if (!data.problem && data.still !== null && !away) remember({ still: data.still, without: 0 });
+                // A chip too slow for the scene is left alone for some visits.
+                if (data.problem === 'slow' && !away) remember({ still: 1, without: 0 });
                 if (data.problem) alone();
               }
             };

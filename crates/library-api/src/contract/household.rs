@@ -257,6 +257,7 @@ where
         kind: "reply",
         title: "The owner replied",
         body: "Thanks for the note about the lantern.",
+        told: None,
         source: "feedback:1",
         book: Some(BOOK),
         spoiler_chapter: Some(2),

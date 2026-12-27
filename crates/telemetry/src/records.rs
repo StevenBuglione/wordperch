@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, Transaction, params};
 use serde_json::{Map, Value};
+use wordperch_core::language::Language;
 use wordperch_signals::hub::{self, Forget};
 use wordperch_signals::metric::{self, Histogram, Sample};
 use wordperch_signals::record::{Field, Level, Record};
@@ -457,14 +458,14 @@ impl Records for Kept {
         Ok(Taken::New)
     }
 
-    fn problems(&self, reader: Option<&str>, limit: u32) -> Result<Vec<Problem>> {
-        let mut found = problems::all(&self.reading()?, reader)?;
+    fn problems(&self, reader: Option<&str>, limit: u32, language: Language) -> Result<Vec<Problem>> {
+        let mut found = problems::all(&self.reading()?, reader, language)?;
         found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
         Ok(found)
     }
 
-    fn problem(&self, id: i64) -> Result<Option<Detail>> {
-        Ok(problems::one(&self.reading()?, id, &self.version)?)
+    fn problem(&self, id: i64, language: Language) -> Result<Option<Detail>> {
+        Ok(problems::one(&self.reading()?, id, &self.version, language)?)
     }
 
     fn timings(&self) -> Result<Vec<Timing>> {

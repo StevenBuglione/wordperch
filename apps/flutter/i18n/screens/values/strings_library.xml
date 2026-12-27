@@ -705,4 +705,25 @@
     <string name="library_here_ipad">this iPad</string>
     <string name="library_here_browser">this browser</string>
     <string name="library_here_device">this device</string>
+    <plurals name="library_import_pages">
+        <item quantity="one">%1$s notebook page</item>
+        <item quantity="other">%1$s notebook pages</item>
+    </plurals>
+    <plurals name="library_import_helpers">
+        <item quantity="one">%1$s helper</item>
+        <item quantity="other">%1$s helpers</item>
+    </plurals>
+    <string name="library_reading_list_empty">No books in this list.</string>
+    <string name="library_no_books_yet">No books yet.</string>
+    <string name="library_shelf_limit_reached">You’ve reached the shelf limit.</string>
+    <string name="library_rule_length_at">Length in hours at %1$s wpm</string>
+    <string name="library_rule_shortest">Shortest</string>
+    <string name="library_rule_longest">Longest</string>
+    <string name="library_place_unsent">Your place here hasn’t reached your server yet. It stays until it’s sent.</string>
+    <string name="library_admin_sees_book">Your administrator will see your name and message with this book. Leave out passwords and keys.</string>
+    <string name="library_details_for">Details for %1$s</string>
+    <string name="library_missing_list">Missing from your library · %1$s</string>
+    <string name="library_open_notebook">Open Notebook</string>
+    <string name="library_check_access">Check library access</string>
+    <string name="library_export_too_large">Choose an export up to 32 MB.</string>
 </resources>

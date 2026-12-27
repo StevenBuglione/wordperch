@@ -46,6 +46,7 @@ class DiscoveryView extends StatelessWidget {
     required this.listen,
     required this.passage,
     required this.visit,
+    required this.goOn,
     this.talk,
     this.resume,
     this.listeningBook,
@@ -53,7 +54,7 @@ class DiscoveryView extends StatelessWidget {
     super.key,
   });
   final LibrarySession session;
-  final BookAction details, read, listen;
+  final BookAction details, read, listen, goOn;
   final VoidCallback library;
   final OpenStudyNote notebook;
   final AskFromBook ask;
@@ -82,12 +83,16 @@ class DiscoveryView extends StatelessWidget {
       failure: (e) => Arrived(
         child: session.api.isDisplay && CouchFailure.silent(e)
             ? Unreached(session.api, session.refresh)
-            : e is ApiFailure && (e.libraryRejected || e.unavailable)
-            ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
+            : e is ApiFailure && (_refused(e) || e.unavailable)
+            ? HomeStatus(session, failed: true, reconnect: _refused(e))
             : Notice(humanError(e), retry: session.refresh),
       ),
     ),
   );
+
+  bool _refused(ApiFailure failure) =>
+      failure.libraryRejected ||
+      failure.code == 'no_library' && session.reader.libraryAvailable;
 
   Widget _shelves(BuildContext context, Discovery home) {
     final d = displayOf(context), book = home.featured;
@@ -130,6 +135,7 @@ class DiscoveryView extends StatelessWidget {
         details: details,
         read: read,
         listen: listen,
+        goOn: goOn,
         library: library,
         passage: passage,
         visit: visit,
@@ -508,10 +514,7 @@ class _BookShelf extends State<BookShelf> {
                   onPressed: () => showPage<void>(
                     context,
                     Arrange(widget.session, upNext: true),
-                    location: const ReaderLocation([
-                      'shelf',
-                      'upnext',
-                    ], 'Up next'),
+                    location: const ReaderLocation(['shelf', 'upnext']),
                   ),
                   child: Text(context.words.libraryHomeEdit),
                 ),

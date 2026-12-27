@@ -37,7 +37,9 @@ class _Membership extends State<Membership> {
   Widget build(BuildContext context) {
     final lists = widget.lists;
     final repo = widget.session.shelves;
-    final title = lists ? 'New list' : 'New collection';
+    final title = lists
+        ? context.words.libraryMenuNewList
+        : context.words.libraryShelfNewCollection;
     return AccountPanel<List<Json>>(
       lists
           ? context.words.libraryMenuAddToList

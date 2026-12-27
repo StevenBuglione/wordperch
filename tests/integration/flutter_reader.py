@@ -33,9 +33,8 @@ def button(page, name):
         # A phone's shelves say the author and how much is read after the title.
         return page.get_by_role("button", name=re.compile(r"^The Lantern(, .*)?$")).first
     if name in (WORDS.readerChromePlay, WORDS.readerPlaybackPause):
-        # An upright phone has no button for it in Focus. The word itself starts and stops, and it also carries the
-        # speed, so browsers announce it as a slider.
-        held = page.get_by_role("slider", name=re.compile(f"^{name} "))
+        # An upright phone has no button for it in Focus. The word itself starts and stops, and says the speed too.
+        held = page.get_by_role("button", name=re.compile(rf"^{name}\b.* [\d,.]+ wpm$"))
         return page.get_by_role("button", name=name, exact=True).or_(held).first
     if name == WORDS.libraryStart:
         # The first page of a book that was never opened, wherever it stands: its own page, Home or the welcome.
@@ -193,7 +192,8 @@ def note_errors(context, origin, errors):
     """Add every error a page raises to errors."""
     # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
     # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
-    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+    scheme, _, address = origin.partition(":")
+    refused = (f"Fetch API cannot load {scheme}", address.removeprefix("/") +
                "/api/v2/me/diagnostics/reports due to access control checks.")
     context.on("weberror", lambda e: errors.append(str(e.error)[:120])
                if (e.error.name, e.error.message) != refused else None)

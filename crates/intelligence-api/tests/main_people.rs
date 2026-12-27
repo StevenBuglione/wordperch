@@ -37,7 +37,7 @@ fn novels() -> Vec<Novel> {
         .books
 }
 
-fn people_in(sections: &[(String, String)]) -> Vec<(String, i32)> {
+fn listed_in(sections: &[(String, String)], kind: &str) -> Vec<(String, i32)> {
     let (last, text) = sections.last().unwrap();
     let end = i32::try_from(text.encode_utf16().count()).unwrap();
     let scope = ask_scope(sections, &HashMap::new(), Some((last, end)), &[]).unwrap();
@@ -45,7 +45,7 @@ fn people_in(sections: &[(String, String)]) -> Vec<(String, i32)> {
         .unwrap()
         .entries
         .into_iter()
-        .filter(|entry| entry.kind == "person")
+        .filter(|entry| entry.kind == kind)
         .map(|entry| (entry.name, entry.total))
         .collect()
 }
@@ -138,18 +138,21 @@ fn nine_of_ten_main_people_are_found_in_every_novel() {
             short.push(format!("{}: no pg{}.epub to read", book.title, book.gutenberg));
             continue;
         };
-        let listed = people_in(&sections);
+        let listed = listed_in(&sections, "person");
         let counted = count(&book.people, &listed);
-        let whole: Vec<String> = listed.iter().map(|(name, total)| format!("{name} {total}")).collect();
+        let told = |(name, total): &(String, i32)| format!("{name} {total}");
+        let whole: Vec<String> = listed.iter().map(told).collect();
+        let places: Vec<String> = listed_in(&sections, "place").iter().map(told).collect();
         writeln!(
             sheet,
-            "{}: {} of {} found\n  missed: {}\n  other names: {}\n  whole list: {}\n",
+            "{}: {} of {} found\n  missed: {}\n  other names: {}\n  whole list: {}\n  places: {}\n",
             book.title,
             counted.right,
             book.people.len(),
             counted.missed.join(", "),
             counted.others.join(", "),
             whole.join(", "),
+            places.join(", "),
         )
         .unwrap();
         if counted.right * 10 < book.people.len() * 9 {

@@ -46,7 +46,7 @@ void showRemote(
     showPage<void>(
       context,
       RemoteScreen(session, id, name, ask: ask),
-      location: ReaderLocation(['remote', id], 'Remote'),
+      location: ReaderLocation(['remote', id]),
     ),
   );
 }
