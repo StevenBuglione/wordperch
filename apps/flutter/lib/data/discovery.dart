@@ -37,6 +37,7 @@ class Discovery {
         for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),
       ],
       highlight = result.highlight,
+      helpers = result.helpers,
       passageChapter = result.passage?.chapter,
       passage = result.passage?.text {
     List<CatalogBook> books(List<wire.HomeBook>? rows) => [
@@ -94,6 +95,19 @@ class Discovery {
       );
     }
   }
+  static const _evening = 180;
+
+  CatalogBook? get shortRead {
+    final waiting = [
+      for (final rows in groups.values)
+        for (final row in rows)
+          for (final book in row.books)
+            if (book.status == 'unread' && book.id != featured?.id) book,
+    ];
+    bool short(CatalogBook book) => (book.minutes ?? _evening + 1) <= _evening;
+    return waiting.where(short).firstOrNull ?? waiting.firstOrNull;
+  }
+
   bool get hasBooks => featured != null || groups.isNotEmpty;
   final String readerName;
   final String? deviceName;
@@ -101,6 +115,7 @@ class Discovery {
   final Arrival? arriving;
   final List<Json> notes, catchUp;
   final wire.HomeHighlight? highlight;
+  final wire.HomeHelpers? helpers;
   final String? passage;
   final int? passageChapter;
   late final List<CatalogBook> upNext, titles, reading;
@@ -108,10 +123,11 @@ class Discovery {
   late final HomeReturn? returning;
   final groups = <String, List<BookRow>>{};
 
-  static Future<Discovery> load(Api api) async => Discovery(
-    await ApiCalls(
-      api,
-    ).readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
+  static Future<Discovery> load(Api api, {String? language}) async => Discovery(
+    await ApiCalls(api).readerHome(
+      utcOffset: DateTime.now().timeZoneOffset.inMinutes,
+      language: language,
+    ),
   );
 }
 

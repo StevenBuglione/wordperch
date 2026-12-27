@@ -193,6 +193,10 @@ pub struct ImportReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub pages: Option<i64>,
+    #[wire(description = "Helpers that were put back.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub helpers: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub already_here: Option<i64>,

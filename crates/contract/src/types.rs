@@ -13,6 +13,7 @@ mod display;
 mod editions;
 mod folders;
 mod genres;
+mod helpers;
 mod highlights;
 mod home;
 mod loans;
@@ -141,6 +142,12 @@ pub use folders::{
     FolderSource, FolderUpload,
 };
 pub use genres::{Genre, Genres};
+pub use helpers::{
+    AdminHelpers, AdminHelpersChange, AdminHelpersReader, Helper, HelperBook, HelperCard, HelperChange, HelperClock,
+    HelperEdit, HelperExample, HelperHistory, HelperKeep, HelperOption, HelperPress, HelperPressed, HelperPreview,
+    HelperQuote, HelperRow, HelperRun, HelperRunEnded, HelperRunUndo, HelperSentence, HelperState, HelperTry,
+    HelperTurn, HelperTurnKind, HelperVersion, HelperWord, Helpers, HomeHelper, HomeHelpers,
+};
 pub use highlights::{
     HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
     HighlightPage,
@@ -268,7 +275,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     register_se_to_sp(registry);
     books::register_questions_and_words(registry);
     editions::register(registry);
+    display::register(registry);
     folders::register(registry);
+    helpers::register(registry);
     home::register(registry);
     highlights::register(registry);
     metadata::register(registry);
@@ -364,21 +373,10 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
 
 fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
-    registry.include::<DisplayBookOpen>();
     pairings::register(registry);
     registry.include::<DisplayDevices>();
     registry.include::<DisplayExchange>();
-    registry.include::<DisplayNowInput>();
-    registry.include::<DisplayNowReply>();
-    registry.include::<DisplayProgressSave>();
-    registry.include::<DisplayReading>();
     registry.include::<DisplayRequest>();
-    registry.include::<DisplaySaveReply>();
-    registry.include::<DisplaySectionContent>();
-    registry.include::<DisplaySectionInfo>();
-    registry.include::<DisplayStateInput>();
-    registry.include::<DisplayPhone>();
-    registry.include::<DisplayWaiting>();
     registry.include::<EgressRefusalView>();
     registry.include::<EgressView>();
     registry.include::<Error>();

@@ -25,22 +25,23 @@ class Member {
     this.library = 'standard',
     this.music,
     this.own,
+    this.before,
   });
   final String id, name, library;
   bool asks, resting = false, said = false, refused = false, there = true;
   final SampleMusic? music;
   final Future<http.Response?> Function(http.Request request)? own;
-  late final http.Client books = _client(library, music);
+  final void Function(StudioLibrary library)? before;
+  late final http.Client books = _client();
   final seen = <String>[];
   Completer<void>? holds;
   int held = 0;
 
-  static http.Client _client(String state, SampleMusic? music) {
+  http.Client _client() {
     late http.Client found;
-    StudioLibrary(
-      state,
-      music: music,
-    ).open(tv: true, wrap: (inner) => found = inner);
+    final studio = StudioLibrary(library, music: music);
+    before?.call(studio);
+    studio.open(tv: true, wrap: (inner) => found = inner);
     return found;
   }
 
