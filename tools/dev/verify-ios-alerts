@@ -3,6 +3,7 @@
 # without Flutter. A service that never answers must not stop the app, and the last of several quick changes must win.
 # The next background check and Face ID must be asked for off the main thread too.
 # A UI test presses Allow, because iOS refuses every reminder without permission.
+# Use iOS 26.5: the 27.2 simulator of Xcode 26.6 refuses every reminder even then.
 # To compare with another version: ALERT_BRIDGE=its-file SIMCTL_CHILD_ANSWERING_ONLY=1 leaves the first part out.
 set -euo pipefail
 umask 077
