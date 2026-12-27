@@ -122,6 +122,11 @@ class ShelfIndex extends StatelessWidget {
       );
     }
 
+    final none = lists
+        ? context.words.clientNoReadingListsYet
+        : tv
+        ? context.words.libraryShelfNoneTv
+        : context.words.libraryShelfNoneNote;
     return SliverPadding(
       padding: d.roomy
           ? WideColumn.rows(context).add(const EdgeInsets.only(bottom: 40))
@@ -158,14 +163,20 @@ class ShelfIndex extends StatelessWidget {
             ),
           if (mine.isEmpty && shared.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Notice(
-                lists
-                    ? context.words.clientNoReadingListsYet
-                    : tv
-                    ? context.words.libraryShelfNoneTv
-                    : context.words.libraryShelfNoneNote,
-              ),
+              padding: d.roomy
+                  ? inside + const EdgeInsets.only(top: 12)
+                  : const EdgeInsets.only(top: 24),
+              child: d.roomy
+                  ? Semantics(
+                      liveRegion: true,
+                      child: text(
+                        none,
+                        18,
+                        color: muted,
+                        phone: PhoneText.body,
+                      ),
+                    )
+                  : Notice(none),
             ),
           for (final row in mine) tile(row),
           if (shared.isNotEmpty) ...[
