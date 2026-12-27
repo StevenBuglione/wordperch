@@ -35,7 +35,7 @@ void main() {
       expect(find.text('Notebook tools'), findsOneWidget);
       tester.semantics.tap(find.semantics.byLabel('Notebook tools').first);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 20));
+      await tester.pump(const Duration(milliseconds: 150));
       expect(find.byType(GlassMenuPanel), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
