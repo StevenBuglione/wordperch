@@ -35,6 +35,17 @@ Details are worked out from the stored records every time: a person's change fir
 
 The offline cache never deletes the file of an added book and doesn't count it. When the last person who has a book removes it, its file goes at once, with the prepared text, pages, converted copy and cover kept from it. If that is interrupted, the hourly tidying finishes it. Progress, notes and changes stay, so the same file added again brings back the same book. A cover of a book that only one person sees is never kept for the sign-in page.
 
+## Looking a book up
+
+When an admin has turned on an [outside source](outside-sources.md) for books, each added book is looked up once. Fixed rules in `crates/sources/src/books/judging.rs` decide which record is the book, and nothing is filled in from a record they don't settle on:
+
+- **Taken without asking.** A record found by the file's ISBN, if neither its title nor its author says otherwise. Or the only record with the same title by the same author, in the same language and with the same number in its series.
+- **An ISBN of another book.** If the title or the author of its record is another, the ISBN proves nothing. The book is searched by title and author, and if that settles nothing the reader is asked.
+- **Asked about.** The author is missing, two records fit, the subtitle, language or number is another, the title is one many books have, such as "Selected Poems", or one word of the title is misspelt. The question offers at most four records. Until it is answered the book stays as the file says.
+- **Nothing found.** No record fits. The file's own details stay, the app says that nothing more was found, and the reader can search by hand.
+
+The same file with the same answers always ends the same, whatever order a source answers in and however often it is asked. A source can bring an identifier or a field that WordPerch doesn't know. Both are kept and shown under the source's name, but a new field can't be edited.
+
 ## Author names
 
 A file often names its author twice: the way it is said and the way it is sorted. The one that is said is shown and the other is kept beside it. A file that only has "Linden, Mae" is shown as "Mae Linden". `wordperch_core::names::shown` decides this, and turns a name round only when all of this holds:
@@ -132,4 +143,5 @@ Backups and copies elsewhere hold the files of all added books, private ones inc
 
 - `wordperch-folders-api::adding` is the contract and `crates/folders/src/adding` the implementation. `crates/http/src/api/adding.rs` serves it.
 - The view `private_copy` names the copies only one person sees. Matching, linking and notifications leave them out, and titles come from a copy everyone may see if there is one.
+- `crates/http/src/api/adding/tests/looking/classics.rs` looks up fourteen files of public-domain books with good, wrong and missing details. `sample.rs` beside it runs the sample source of the [plugin guide](plugin-kit.md) in a server.
 - Run `tools/dev/cargo nextest run -p wordperch-folders -p wordperch-http adding` and `tools/dev/cargo nextest run -p wordperch-server --test restores added`.
