@@ -36,6 +36,12 @@ double pageBottomInset(
   return showPageProgress(context) ? 68 : 45;
 }
 
+(double, double) roomBehindBars(BuildContext context) {
+  final corners = CornerRoom.of(context);
+  final air = displayOf(context).roomy ? 22.0 : 0.0;
+  return (corners.top + air, corners.bottom + air / 2);
+}
+
 class PageRoom extends InheritedWidget {
   const PageRoom({
     required this.top,
@@ -46,12 +52,11 @@ class PageRoom extends InheritedWidget {
   });
 
   factory PageRoom.behindBars(BuildContext context, {required Widget child}) {
-    final corners = CornerRoom.of(context);
-    final air = displayOf(context).roomy ? 22.0 : 0.0;
+    final (top, foot) = roomBehindBars(context);
     return PageRoom(
-      top: corners.top + air,
-      foot: corners.bottom + air / 2,
-      clear: corners.bottom,
+      top: top,
+      foot: foot,
+      clear: CornerRoom.of(context).bottom,
       child: child,
     );
   }

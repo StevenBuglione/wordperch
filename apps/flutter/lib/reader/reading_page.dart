@@ -62,6 +62,7 @@ import 'page_body.dart';
 import 'page_controls.dart';
 import 'page_heading.dart';
 import 'page_room.dart';
+import 'pages_ready.dart';
 import 'past_chapter.dart';
 import 'places.dart';
 import 'player_pull.dart';
@@ -576,6 +577,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (widget.move?.way case final way? when !r.original) {
       way == ReadingWay.listen ? r.listen() : r.mode(way == ReadingWay.focus);
     }
+    if (mounted) await PagesReady.open(context, r);
     if (mounted) {
       if (widget.citation != null && !r.markCitation(widget.citation!)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
