@@ -14,6 +14,7 @@ import '../server/live_tile.dart';
 import '../server/moment.dart';
 import '../server/settings_list.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import 'author_sources.dart';
 import 'common.dart';
 import 'lending.dart';
@@ -85,23 +86,32 @@ class _Shelves extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
+  Widget build(BuildContext context) {
+    final head = [
       _card(context),
       for (final library in libraries)
         if (library.troubled)
           LibraryTrouble(page, library, again: again, openPlugins: openPlugins),
+    ];
+    final shelves = [
       if (libraries.isNotEmpty)
         LibraryOrder(page, libraries, (library) => _openOne(context, library)),
-      _adding(context),
+    ];
+    final adding = _adding(context);
+    final keeping = [
       ..._files(context),
       TidyUpRow(api),
       AuthorSourcesRow(api),
       LendingSwitch(api),
-      if (connected) _moving(context),
-    ],
-  );
+    ];
+    final moving = [if (connected) _moving(context)];
+    return PaneFlow(
+      [...head, ...shelves, adding, ...keeping, ...moving],
+      head: head,
+      first: [...shelves, ...keeping],
+      second: [adding, ...moving],
+    );
+  }
 
   Widget _card(BuildContext context) {
     final w = context.words;

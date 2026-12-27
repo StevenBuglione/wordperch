@@ -5,6 +5,7 @@ import '../../../data/catalog.dart';
 import '../../../domain/evening.dart';
 import '../../../domain/quotation.dart';
 import '../../../kit.dart';
+import '../../chapter_name.dart' show namedChapter;
 import '../../chats/words.dart' show monthTitle;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -48,7 +49,10 @@ class StoppedHere extends StatelessWidget {
     final here = stop.at?.stopped?.chapter;
     return here != null && chapter < here
         ? words.couchEndOfChapter('$chapter')
-        : words.liveChapter('$chapter');
+        : (chapter == book.chapter
+                  ? namedChapter(words, book.chapterSaid, book.chapterTitle)
+                  : null) ??
+              words.liveChapter('$chapter');
   }
 
   Widget _card(BuildContext context, String lines, String? place) {

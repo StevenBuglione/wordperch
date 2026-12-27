@@ -8,7 +8,6 @@ import 'package:http/http.dart' as http;
 import '../domain/store_build.dart';
 import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
-import 'personal.dart';
 import 'request_watch.dart';
 import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
@@ -64,15 +63,13 @@ class Api {
     this.server, {
     required http.Client client,
     this.isDisplay = false,
-    PersonalAccounts? personal,
     SessionCookies? cookies,
     this.timeout = const Duration(seconds: 30),
     this.device,
     this.uploadTimeout = const Duration(minutes: 10),
     this.powers = const PluginPowers(),
     this.watch,
-  }) : personal = isDisplay ? null : personal,
-       _client = client,
+  }) : _client = client,
        _cookies = cookies {
     if (!server.hasAuthority ||
         server.host.isEmpty ||
@@ -83,11 +80,11 @@ class Api {
       throw ArgumentError('Choose a WordPerch server address.');
     }
   }
-  final PersonalAccounts? personal;
   final Uri server;
   final bool isDisplay;
   final http.Client _client;
   final SessionCookies? _cookies;
+  Future<String?> cookieFor(Uri address) async => _cookies?.load(address);
   final Duration timeout, uploadTimeout;
   final Future<Map<String, String>>? device;
   final PluginPowers powers;

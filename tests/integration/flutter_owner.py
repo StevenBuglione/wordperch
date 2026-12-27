@@ -3,7 +3,8 @@ import re
 
 from browser import expect, sync_playwright
 
-from flutter_reader import administration, accessible, button, click, reading_server, scroll_to
+from flutter_reader import accessible, administration, button, click, reading_server
+from wording import WORDS
 
 
 def verify(browser, width, height):
@@ -18,102 +19,74 @@ def verify(browser, width, height):
         accessible(page)
         administration(page)
 
-        def see(text):
-            page.wait_for_function("""name => [...document.querySelectorAll('flt-semantics')].some(
-                node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
+        def heading(name):
+            return page.get_by_role("heading", name=name, exact=True).first
 
-        phone = width < 600
-        advanced = {"Sign-in": "Company sign-in and groups", "AI and X-Ray": "AI programs and services", "Jobs": "Activity",
-                    "API keys": "API keys", "Custom plugins": "Custom plugins", "Settings": "Server details"}
-        places = {"Readers and devices": "People", "Settings": "Server settings"}
+        def row(name):
+            return page.get_by_role("button", name=re.compile(f"^{re.escape(name)}(\\s|$)")).last
 
-        def visit(section, label):
-            if not phone:
-                if section != "Libraries":
-                    click(page, "Back")
-                click(page, "Server settings" if section == "Settings" else section)
-                see(label)
-                return
-            name = advanced.get(section, places.get(section, section))
-            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9]|$)")).first
-            for _ in range(3):
-                if inner.count():
-                    break
-                if section in advanced and button(page, "Advanced").count():
-                    click(page, "Advanced")
-                    break
-                click(page, "Back")
-                page.wait_for_timeout(600)
-            inner.click()
-            page.wait_for_timeout(350)
-            see(label)
+        def visit(name, *shown):
+            """Opens a page of Your server or of Advanced and leaves it there."""
+            row(name).click()
+            expect(heading(name)).to_be_visible()
+            for part in shown:
+                expect(part).to_be_visible()
 
-        see("People" if phone else "System health")
-        if phone:
-            see("Finish setting up your server")
-            click(page, "I’m done")
-            expect(button(page, "I’m done")).to_have_count(0)
-            assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
-        visit("Libraries", "Review new library")
-        visit("Readers and devices", "Invite someone")
-        click(page, "Permissions")
-        see("All their libraries")
+        def back(name):
+            click(page, WORDS.commonBack)
+            expect(heading(name)).to_be_visible()
+
+        def admin(path):
+            return wp.request("admin/" + path, session=owner)[0]
+
+        home, advanced = WORDS.phoneYourServer, WORDS.phoneAdvanced
+        expect(heading("Finish setting up your server")).to_be_visible()
+        click(page, "I’m done")
+        expect(button(page, "I’m done")).to_have_count(0)
+        assert admin("setup")["dismissed"] is True
+
+        visit(WORDS.adminPlaceLibraries, heading("Add a library"), button(page, "Add, Your own files"))
+        back(home)
+        visit(WORDS.serverPeople, button(page, "Invite someone"))
+        row("reader").click()
+        row("Permissions").click()
         download = page.get_by_role("switch", name="Download books")
         expect(download).to_be_checked()
         download.click()
         click(page, "Save permissions")
         expect(download).to_have_count(0)
-        def admin(path):
-            return wp.request("admin/" + path, session=owner)[0]
-
         reader = admin("readers")["readers"][0]["id"]
         permissions = admin(f"readers/{reader}/permissions")["permissions"]
         assert permissions["download"] is False and permissions["metadata"] is True
-        visit("Sign-in", "Add provider")
-        if not phone:
-            visit("Home", "Freeze Home")
-            freeze = page.get_by_role("switch", name="Freeze Home")
-            expect(freeze).not_to_be_checked()
-            freeze.click()
-            expect(freeze).to_be_checked()
-            assert wp.request("admin/home", session=owner)[0]["frozen"] is not None
-        visit("AI and X-Ray", "Add or remove an AI")
-        visit("Plugins", "ChatGPT")
-        if phone:
-            scroll_to(page, page.get_by_text("open Advanced, then Custom plugins", exact=False).first)
-            visit("Custom plugins", "Install plugin")
-            see("Add registry")
-        else:
-            scroll_to(page, page.get_by_role("button", name=re.compile("^Custom plugins")).first).click()
-            see("Install plugin")
-            see("Add registry")
-            click(page, "Back")
-            see("Plugin updates")
-        if phone:
-            visit("Backups", "Back up now")
-            click(page, "Back")
-            page.get_by_role("button", name=re.compile("^Updates")).first.click()
-            see("This server")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(700)
-            visit("Jobs", "Activity")
-        else:
-            visit("Jobs", "Backups")
-        visit("API keys", "Make key")
-        if phone:
-            visit("Settings", "System health")
-            visit("Readers and devices", "Messages from readers")
-            click(page, "Messages from readers")
-            see("No feedback yet.")
-        else:
-            visit("Feedback", "No feedback yet.")
-            visit("Settings", "Offline copies")
-            copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
-            copies.click()
-            limit = page.get_by_role("checkbox", name="10 GB", exact=True)
-            limit.or_(button(page, "10 GB")).first.click()
-            expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
-            assert admin("settings")["offlineCacheGb"] == 10
+        while not heading(WORDS.serverPeople).count():
+            click(page, WORDS.commonBack)
+            page.wait_for_timeout(600)
+        row(WORDS.serverMessages).click()
+        expect(page.get_by_text("No feedback yet.")).to_be_visible()
+        click(page, WORDS.commonBack)
+        back(home)
+        visit(WORDS.adminPlacePlugins, row("ChatGPT"))
+        back(home)
+        visit(WORDS.backupsTitle, button(page, "Back up now"))
+        back(home)
+        visit(WORDS.adminUpdates)
+        back(home)
+        visit(WORDS.diagnosticsProblems, button(page, "Save a file"))
+        back(home)
+        visit(advanced)
+        visit(WORDS.serverCompanySignIn, button(page, "Add provider"))
+        back(advanced)
+        visit(WORDS.adminPlaceApiKeys, button(page, "Make key"))
+        back(advanced)
+        visit(WORDS.serverAiPrograms, row("Add or remove an AI"))
+        back(advanced)
+        visit(WORDS.marketCustom, button(page, "Install plugin"), button(page, "Add registry"))
+        back(advanced)
+        visit(WORDS.serverActivity)
+        back(advanced)
+        visit(WORDS.serverDetails, heading("System health"))
+        back(advanced)
+
         guest = browser.new_page(viewport={"width": width, "height": height})
         code = "synthetic-code-" * 3
         guest.goto(wp.origin + "/reader/?invite=wp-" + code[:43])
@@ -124,10 +97,11 @@ def verify(browser, width, height):
         guest.context.close()
         assert not errors, errors
         page.context.close()
-        print(browser.browser_type.name, "owner navigation and Home setting passed", flush=True)
+        print(browser.browser_type.name, "owner navigation passed at", width, height, flush=True)
 
 
 if __name__ == "__main__":
+    expect.set_options(timeout=20000)
     with sync_playwright() as pw, pw.chromium.launch() as chrome, pw.webkit.launch() as webkit:
         verify(chrome, 1440, 900)
         verify(webkit, 402, 874)

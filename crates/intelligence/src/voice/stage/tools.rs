@@ -1,7 +1,9 @@
 use serde_json::{Map, Value, json};
 use wordperch_voice_api::{LiveTool, Unmet};
 
-use super::draw::unmet;
+use super::cards::told_by_agent;
+use super::draw::{listed, unmet};
+use super::picture::Kind;
 
 pub(super) const LONGEST_TOUCH: usize = 200;
 const LONGEST_CALL: usize = 16 * 1_024;
@@ -42,6 +44,11 @@ impl Draws {
     }
 }
 
+fn kinds(wanted: fn(Kind) -> bool) -> Vec<String> {
+    let kinds = Kind::ALL.into_iter().filter(|kind| wanted(*kind));
+    kinds.map(|kind| kind.name().to_lowercase()).collect()
+}
+
 fn show(spoken: bool) -> Value {
     let text = |about: &str| json!({"type": "string", "description": about});
     let texts = |about: &str| json!({"type": "array", "items": {"type": "string"}, "description": about});
@@ -55,8 +62,8 @@ fn show(spoken: bool) -> Value {
         "description": "Points [x, y], x from 0 to 100 and y from 0 to 130."});
     let mut fields = json!({
         "picture": text("Your short name for this picture, such as web. Use it again to change the picture."),
-        "kind": {"type": "string", "enum": ["passage", "edge", "ties", "place", "count"]},
-        "summary": text("place and count: the picture in one or two sentences, for a reader who can't see it."),
+        "kind": {"type": "string", "enum": kinds(|_| true)},
+        "summary": text(&format!("{}: the picture in one or two sentences, for a reader who can't see it.", listed(&kinds(told_by_agent)))),
         "title": text("edge and ties: a few words, only if it helps."),
         "quote": text("The book's exact words, at least four. passage needs it. place and count grow from it."),
         "echo": text("passage: a second exact quote that answers the first."),

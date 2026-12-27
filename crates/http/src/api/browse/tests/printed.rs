@@ -2,8 +2,11 @@ use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_library_api::highlights::{ExportRequest, Filter, Highlights as _};
 use wordperch_library_api::notebook::Notebook as _;
+use wordperch_notify_api::automations::{EventRow, Record};
+use wordperch_notify_api::targets::{Book, Event};
 
 use super::stocked::{PLAIN, Stocked, Volume};
+use crate::api::automations::{event, markdown_notes};
 
 type Kept = <crate::Tested as crate::Services>::LibraryHighlights;
 
@@ -146,10 +149,7 @@ async fn automations_and_agents_are_told_it_too() {
         found
     };
     let written = Kept::notes_in_order(db, &stocked.ada, "one").unwrap();
-    assert_eq!(
-        sorted(written.into_iter().map(|(_, _, chapter)| chapter).collect()),
-        printed
-    );
+    assert_eq!(sorted(written.into_iter().map(|note| note.chapter).collect()), printed);
     let recent = Kept::recent_notes(db, &stocked.ada, 50).unwrap();
     assert_eq!(sorted(recent.into_iter().map(|note| note.chapter).collect()), printed);
     stocked.run(
@@ -158,4 +158,78 @@ async fn automations_and_agents_are_told_it_too() {
     );
     let cards = Kept::cards(db, &stocked.ada, true, 50, 10).unwrap();
     assert_eq!(sorted(cards.into_iter().map(|card| card.2).collect()), printed);
+}
+
+fn told(stocked: &Stocked, kind: &str, data: &Value) -> Event {
+    let row = EventRow {
+        id: "event".into(),
+        principal: stocked.ada.clone(),
+        kind: kind.into(),
+        book: "one".into(),
+        data: data.as_object().unwrap().clone(),
+        at: 1,
+    };
+    let book = Book {
+        id: "one".into(),
+        title: "Harbour".into(),
+        authors: Vec::new(),
+    };
+    event::<crate::Tested>(&stocked.linked.house.db, &row, book)
+        .unwrap()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn automations_and_exported_highlights_say_a_chapters_name() {
+    let stocked = library(true).await;
+    stocked.run("UPDATE reading_chapter SET title='The Oiled Gate' WHERE number=1", []);
+    stocked.run("UPDATE reading_chapter SET title='II.' WHERE number=2", []);
+    mark_everywhere(&stocked).await;
+    let notes = stocked.get("books/one/notes").await;
+    let told_of: Vec<Option<String>> = notes["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|note| {
+            let sent = told(&stocked, "highlight.created", &json!({"note": note["id"]}));
+            sent.highlight.unwrap().chapter_name
+        })
+        .collect();
+    let (gate, second) = (Some("The Oiled Gate".to_owned()), Some("Chapter 2".to_owned()));
+    let names = [None, gate.clone(), gate, second.clone(), second, None];
+    assert_eq!(told_of, names);
+
+    let markdown = exported(&stocked, "markdown");
+    assert_eq!(markdown.matches("— The Oiled Gate ·").count(), 2, "{markdown}");
+    assert_eq!(markdown.matches("— Chapter 2 ·").count(), 2, "{markdown}");
+    assert!(exported(&stocked, "csv").contains(",The Oiled Gate,word,"));
+
+    let finished = |edition: &str| {
+        let sent = told(&stocked, "chapter.completed", &json!({"href": "a", "edition": edition}));
+        sent.chapter.unwrap().name
+    };
+    assert_eq!(finished("one").as_deref(), Some("The Oiled Gate; Chapter 2"));
+    assert_eq!(finished("elsewhere"), None);
+
+    let record = Record {
+        id: "vault".into(),
+        principal: stocked.ada.clone(),
+        target: "markdown".into(),
+        label: "Notes".into(),
+        events: vec!["highlight.created".into()],
+        config: serde_json::Map::new(),
+        paused: false,
+    };
+    let db = &stocked.linked.house.db;
+    let (mut written, _) = markdown_notes::<crate::Tested>(db, &record, "one").unwrap();
+    let mut names = names.to_vec();
+    written.sort_by(|a, b| a.chapter.cmp(&b.chapter));
+    names.sort();
+    assert_eq!(written.into_iter().map(|note| note.chapter).collect::<Vec<_>>(), names);
+
+    stocked.run(
+        "INSERT INTO ai_book_policy(principal_id, book_id, private, revision) VALUES(?, 'one', 1, 1)",
+        [&stocked.ada],
+    );
+    assert_eq!(finished("one"), None);
 }

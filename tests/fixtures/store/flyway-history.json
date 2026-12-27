@@ -129,6 +129,7 @@
     {"installed_rank": 127, "version": "143", "description": "copies by chapter", "type": "SQL", "script": "V143__copies_by_chapter.sql", "checksum": -1457793771, "success": true},
     {"installed_rank": 128, "version": "144", "description": "who is reading", "type": "SQL", "script": "V144__who_is_reading.sql", "checksum": -1432986786, "success": true},
     {"installed_rank": 129, "version": "145", "description": "corrected chapters", "type": "SQL", "script": "V145__corrected_chapters.sql", "checksum": -1929506011, "success": true},
-    {"installed_rank": 130, "version": "146", "description": "ai on a tv", "type": "SQL", "script": "V146__ai_on_a_tv.sql", "checksum": 787359661, "success": true}
+    {"installed_rank": 130, "version": "146", "description": "ai on a tv", "type": "SQL", "script": "V146__ai_on_a_tv.sql", "checksum": 787359661, "success": true},
+    {"installed_rank": 131, "version": "147", "description": "own series", "type": "SQL", "script": "V147__own_series.sql", "checksum": 1761076353, "success": true}
   ]
 }

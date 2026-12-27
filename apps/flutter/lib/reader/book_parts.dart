@@ -27,6 +27,17 @@ class BookParts {
     section['title'] as String?,
   );
 
+  static List<String> named(ReaderStrings words, List<Json> sections) {
+    final counted = sections.any((section) => section['chapter'] is int);
+    final parts = BookParts(sections, const []);
+    return [
+      for (final (i, row) in parts.rows(words, _files(sections)).indexed)
+        counted || _own(words, sections[i]) != null
+            ? row.name
+            : words.libraryChapter(i + 1),
+    ];
+  }
+
   List<OutlineEntry> _inside(int section) {
     final starts = <int, OutlineEntry>{
       for (final entry in _outline)

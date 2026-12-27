@@ -5,6 +5,7 @@ import '../../domain/answer_source.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
+import '../chapter_name.dart' show namedChapter;
 import '../i18n/language.dart';
 import 'look.dart';
 
@@ -41,9 +42,8 @@ extension SourceWords on ReaderStrings {
     if (source.kind == SourceKind.chat) {
       return source.chatTitle ?? answerMarkChat;
     }
-    final label = source.label.replaceAll(' · ', ', ');
-    final title = source.title;
-    return title == null || title == label ? label : '$label, $title';
+    return namedChapter(this, source.chapter, source.title) ??
+        source.label.replaceAll(' · ', ', ');
   }
 
   String nameOf(AnswerSource source) {

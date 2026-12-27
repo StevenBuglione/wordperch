@@ -113,7 +113,10 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final offered = access?.canLink == true || forgotten;
+    final plain = kind == BiometricKind.none && displayOf(context).roomy;
+    final offered = plain
+        ? access?.canLink == true && access?.password == true
+        : access?.canLink == true || forgotten;
     return widget.builder(
       context,
       !ready
@@ -121,7 +124,9 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
           : (
               offer: offered
                   ? (
-                      title: w.adminLinkOffer(biometricName(w, kind)),
+                      title: plain
+                          ? w.wideAdminOffer
+                          : w.adminLinkOffer(biometricName(w, kind)),
                       note: byCode ? w.newAdminNewCode : w.adminLinkNote,
                       run: link,
                     )

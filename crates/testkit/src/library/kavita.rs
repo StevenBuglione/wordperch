@@ -1,12 +1,13 @@
 mod counts;
 mod lists;
 mod people;
+mod wire;
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufReader, Read as _, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -14,6 +15,8 @@ use serde_json::{Value, json};
 
 use super::data::{self, Account, Book, ReadingList, Series};
 use lists::Lists;
+pub(crate) use wire::decode;
+use wire::{part_of, read};
 
 type Answer = (u16, &'static str, Vec<u8>, Option<String>);
 
@@ -24,6 +27,10 @@ struct Holdings {
     download_wait: AtomicU64,
     covers_sent: AtomicU64,
     asked: AtomicU64,
+    whole_only: AtomicBool,
+    download_answer: AtomicU16,
+    downloads_asked: AtomicU64,
+    sent: AtomicU64,
 }
 
 #[derive(Debug)]
@@ -48,6 +55,10 @@ impl FakeKavita {
             download_wait: AtomicU64::new(0),
             covers_sent: AtomicU64::new(0),
             asked: AtomicU64::new(0),
+            whole_only: AtomicBool::new(false),
+            download_answer: AtomicU16::new(200),
+            downloads_asked: AtomicU64::new(0),
+            sent: AtomicU64::new(0),
         });
         let (flag, shared) = (Arc::clone(&stopped), Arc::clone(&holdings));
         std::thread::spawn(move || accept(&listener, &flag, &shared));
@@ -94,6 +105,7 @@ struct Request {
     route: String,
     query: HashMap<String, String>,
     key: Option<String>,
+    span: Option<String>,
     body: Value,
 }
 
@@ -121,6 +133,7 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     let Some(request) = read(&mut reader) else { return };
     holdings.asked.fetch_add(1, Ordering::SeqCst);
     if request.route == "Download/chapter" {
+        holdings.downloads_asked.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(holdings.download_wait.load(Ordering::SeqCst)));
     }
     if matches!(request.route.as_str(), "Image/series-cover" | "Image/chapter-cover") {
@@ -128,62 +141,15 @@ fn serve(stream: TcpStream, holdings: &Holdings) {
     }
     let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, holdings)))
         .unwrap_or_else(|_| failed());
-    respond(stream, answer);
-}
-
-fn read(reader: &mut BufReader<TcpStream>) -> Option<Request> {
-    let mut line = String::new();
-    reader.read_line(&mut line).ok()?;
-    let target = line.split_whitespace().nth(1)?.to_owned();
-    let (mut key, mut length) = (None, 0usize);
-    loop {
-        let mut header = String::new();
-        if reader.read_line(&mut header).ok()? <= 2 {
-            break;
-        }
-        let (name, value) = header.split_once(':')?;
-        match name.trim().to_ascii_lowercase().as_str() {
-            "x-api-key" => key = Some(value.trim().to_owned()),
-            "content-length" => length = value.trim().parse().ok()?,
-            _ => {}
-        }
+    if request.route != "Download/chapter" {
+        return respond(stream, answer, None);
     }
-    let mut body = vec![0; length];
-    reader.read_exact(&mut body).ok()?;
-    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
-    Some(Request {
-        route: path.strip_prefix("/api/").unwrap_or(path).to_owned(),
-        query: query
-            .split('&')
-            .filter(|p| !p.is_empty())
-            .map(|p| {
-                let (k, v) = p.split_once('=').unwrap_or((p, ""));
-                (decode(k), decode(v))
-            })
-            .collect(),
-        key,
-        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
-    })
-}
-
-pub(crate) fn decode(text: &str) -> String {
-    let mut out = Vec::new();
-    let mut rest = text.as_bytes();
-    while let Some((&byte, tail)) = rest.split_first() {
-        rest = tail;
-        match (byte, tail) {
-            (b'+', _) => out.push(b' '),
-            (b'%', [high, low, after @ ..]) => {
-                let hex = std::str::from_utf8(&[*high, *low])
-                    .ok()
-                    .and_then(|h| u8::from_str_radix(h, 16).ok());
-                out.push(hex.unwrap_or(b'%'));
-                rest = after;
-            }
-            (byte, _) => out.push(byte),
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    let span = request.span.filter(|_| !holdings.whole_only.load(Ordering::SeqCst));
+    let (answer, placed) = part_of(answer, span.as_deref());
+    holdings
+        .sent
+        .fetch_add(u64::try_from(answer.2.len()).unwrap_or(u64::MAX), Ordering::SeqCst);
+    respond(stream, answer, placed);
 }
 
 fn json(value: &Value) -> Answer {
@@ -218,7 +184,7 @@ fn handle(request: &Request, holdings: &Holdings) -> Answer {
     let visible = data::seen_by(&account, lock(&holdings.series).clone());
     account_routes(request, &account, &visible)
         .or_else(|| series_routes(request, &account, &visible))
-        .or_else(|| book_routes(request, &account, &visible))
+        .or_else(|| book_routes(request, &account, &visible, holdings))
         .or_else(|| list_routes(request, &account, &visible, &holdings.lists))
         .unwrap_or_else(|| detail(request, &visible))
 }
@@ -400,7 +366,7 @@ fn page(request: &Request, account: &Account, visible: &[Series]) -> Answer {
     )
 }
 
-fn book_routes(request: &Request, account: &Account, visible: &[Series]) -> Option<Answer> {
+fn book_routes(request: &Request, account: &Account, visible: &[Series], holdings: &Holdings) -> Option<Answer> {
     let book = || {
         let id = request.number("chapterId").unwrap_or(-1);
         visible
@@ -412,7 +378,10 @@ fn book_routes(request: &Request, account: &Account, visible: &[Series]) -> Opti
         "Download/chapter" => match book() {
             None => status(404),
             Some(_) if !account.can_download => status(403),
-            Some((_, b)) => (200, "application/epub+zip", b.content.clone(), None),
+            Some((_, b)) => match holdings.download_answer.load(Ordering::SeqCst) {
+                200 => (200, "application/epub+zip", b.content.clone(), None),
+                refused => status(refused),
+            },
         },
         "Reader/get-progress" => {
             let id = request.number("chapterId").unwrap_or(-1);
@@ -561,9 +530,10 @@ fn chapter(account: &Account, s: &Series, b: &Book) -> Value {
     c
 }
 
-fn respond(mut stream: TcpStream, (status, kind, body, pagination): Answer) {
+fn respond(mut stream: TcpStream, (status, kind, body, pagination): Answer, placed: Option<String>) {
     let reason = match status {
         200 => "OK",
+        206 => "Partial Content",
         401 => "Unauthorized",
         403 => "Forbidden",
         404 => "Not Found",
@@ -578,6 +548,9 @@ fn respond(mut stream: TcpStream, (status, kind, body, pagination): Answer) {
     }
     if let Some(pagination) = pagination {
         let _ = write!(head, "Pagination: {pagination}\r\n");
+    }
+    if let Some(placed) = placed {
+        let _ = write!(head, "Content-Range: {placed}\r\n");
     }
     head.push_str("\r\n");
     drop(stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body)));

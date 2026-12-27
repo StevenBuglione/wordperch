@@ -99,7 +99,15 @@ pub struct Page {
 }
 
 pub type Card = (String, String, Option<i32>, String, String, i32, i64);
-pub type NoteText = (String, String, Option<i32>);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoteText {
+    pub quote: String,
+    pub body: String,
+    pub chapter: Option<i32>,
+    pub edition: String,
+    pub href: String,
+    pub start: i32,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span<'a> {

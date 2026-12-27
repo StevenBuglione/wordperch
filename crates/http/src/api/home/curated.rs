@@ -47,6 +47,7 @@ impl<'a> Placements<'a> {
             .iter()
             .filter(|b| b.shown_in.is_none() && targets.contains(b.upstream_series.as_str()))
             .map(|b| b.upstream_series.as_str())
+            .chain(all.iter().filter(|b| b.settled).filter_map(|b| b.shown_in.as_deref()))
             .collect();
         let mut placements = Self {
             open,

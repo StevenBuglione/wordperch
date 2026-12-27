@@ -349,9 +349,18 @@ fn collect(
 pub fn notes_in_order(db: &Connection, principal: &str, book: &str) -> Result<Vec<NoteText>> {
     Ok(db
         .prepare_cached("SELECT quote, body, (SELECT c.number FROM reading_chapter c WHERE c.edition_id=reader_note.edition_id AND c.href=reader_note.href
-                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1) FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
+                AND c.utf16_offset<=reader_note.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), edition_id, href, start_offset FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
              ORDER BY reader_note.chapter IS NULL, reader_note.chapter, href, start_offset, created_at")?
-        .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .query_map([principal, book], |r| {
+            Ok(NoteText {
+                quote: r.get(0)?,
+                body: r.get(1)?,
+                chapter: r.get(2)?,
+                edition: r.get(3)?,
+                href: r.get(4)?,
+                start: r.get(5)?,
+            })
+        })?
         .collect::<rusqlite::Result<_>>()?)
 }
 

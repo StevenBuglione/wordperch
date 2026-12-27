@@ -42,9 +42,13 @@ Map<String, Object> _replies({
   String? lines = _lines,
   int chapter = 4,
   bool marked = true,
+  String? title,
   List<int> minutes = const [0, 38, 22, 0, 41, 16, 27],
 }) {
-  final book = _book(1, 'Salt Roads', percent: percent);
+  final book = {
+    ..._book(1, 'Salt Roads', percent: percent),
+    if (title != null) ...{'chapter': 4, 'chapterTitle': title},
+  };
   return {
     'display/home': {
       'readerName': 'Reader',
@@ -192,6 +196,13 @@ void main() {
       expect(couch.focused, startsWith('2 h 24 min'));
       expect(tester.takeException(), isNull);
     }, replies: _replies());
+  });
+
+  testWidgets('Where You Stopped says the name of the chapter', (tester) async {
+    await Couch.app(tester, (couch) async {
+      await _down(couch, 'Where You Stopped');
+      expect(find.text('Salt Roads · The Oiled Gate'), findsOneWidget);
+    }, replies: _replies(title: 'The Oiled Gate'));
   });
 
   testWidgets('the last words of a chapter are told with that chapter', (

@@ -1,7 +1,8 @@
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
-    LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Person,
+    LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Part, Person,
     PersonDetail, ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+    Span,
 };
 
 use crate::browse::Filter;
@@ -176,6 +177,10 @@ impl LibraryProvider for KavitaLibraryProvider {
                 declared_bytes: r.declared_bytes,
             })
         })
+    }
+
+    fn part<'a>(&'a self, link: &'a str, book: &'a str, span: Span) -> Call<'a, Part> {
+        call(self.client.part(link, book, span))
     }
 
     fn progress<'a>(&'a self, link: &'a str, book: &'a str) -> Call<'a, Option<ProgressLocator>> {

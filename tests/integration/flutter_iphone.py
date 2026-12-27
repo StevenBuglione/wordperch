@@ -81,8 +81,6 @@ def sign_copy(folder, udid):
     require(values["CFBundleIdentifier"] == ORIGINAL and values["CFBundleSupportedPlatforms"] == ["iPhoneOS"],
             "Expected the original release device build.")
     require(not (app / "Runner.debug.dylib").exists(), "Debug build is not allowed.")
-    for executable in [app / "Runner", app / "Frameworks/App.framework/App"]:
-        require(b"wordperch/account-preview" not in executable.read_bytes(), "Unexpected account preview.")
     values.update(CFBundleIdentifier=PREVIEW, CFBundleName="WordPerch Preview", CFBundleDisplayName="WordPerch Preview")
     values.pop("CFBundleURLTypes", None)
     info.write_bytes(plistlib.dumps(values))

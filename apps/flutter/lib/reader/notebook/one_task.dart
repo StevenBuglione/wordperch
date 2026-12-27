@@ -7,6 +7,8 @@ import '../../data/notebook/page_writer.dart' show freshId;
 import '../../domain/task_state.dart';
 import '../library_session.dart';
 
+const _noAccount = 'ai_model_required';
+
 class OneTask extends ChangeNotifier {
   OneTask(this.session) {
     session.activity?.addListener(_heard);
@@ -14,7 +16,7 @@ class OneTask extends ChangeNotifier {
   final LibrarySession session;
   String? _task, trouble;
   Completer<bool>? _done;
-  bool _asking = false, closed = false;
+  bool _asking = false, closed = false, needsAccount = false;
 
   bool get running => _asking || _done != null;
 
@@ -25,6 +27,7 @@ class OneTask extends ChangeNotifier {
   Future<bool> run(Future<Json> Function(String operation) start) async {
     if (running) return true;
     trouble = null;
+    needsAccount = false;
     _asking = true;
     tell();
     final done = Completer<bool>();
@@ -33,7 +36,8 @@ class OneTask extends ChangeNotifier {
       _task = task['id'] as String;
       _done = done;
       if (!taskRunning(task)) _finish(task);
-    } on ApiFailure catch (_) {
+    } on ApiFailure catch (failure) {
+      needsAccount = failure.code == _noAccount;
       return false;
     } finally {
       _asking = false;
@@ -53,7 +57,11 @@ class OneTask extends ChangeNotifier {
     _done = null;
     _task = null;
     final made = task['status'] == 'done';
-    if (!made) trouble = (task['error'] as Json?)?['message'] as String?;
+    if (!made) {
+      final error = task['error'] as Json?;
+      trouble = error?['message'] as String?;
+      needsAccount = error?['code'] == _noAccount;
+    }
     done?.complete(made || task['status'] == 'cancelled');
     tell();
   }

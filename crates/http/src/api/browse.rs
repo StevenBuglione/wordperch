@@ -87,6 +87,8 @@ pub(super) struct ShelfBook {
     #[serde(skip_serializing_if = "Option::is_none")]
     words: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    words_left: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     rating: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     finished_at: Option<i64>,
@@ -136,6 +138,7 @@ impl ShelfBook {
             started_in: None,
             estimate: false,
             words: None,
+            words_left: None,
             rating: None,
             finished_at: None,
             cover_state: None,
@@ -160,6 +163,10 @@ impl ShelfBook {
             self.status = state.status;
             self.started_in.clone_from(&state.started_in);
             self.estimate = state.estimate;
+            if let Some(count) = state.words {
+                self.words = Some(count.whole.into());
+                self.words_left = Some(count.left);
+            }
         }
         self
     }

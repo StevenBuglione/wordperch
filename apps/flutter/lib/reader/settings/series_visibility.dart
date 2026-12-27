@@ -4,6 +4,7 @@ import '../../data/reader_account.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'pane.dart';
 import 'phone_rows.dart';
 
 class SeriesVisibility extends StatefulWidget {
@@ -49,7 +50,8 @@ class _SeriesVisibilityState extends State<SeriesVisibility> {
             busy ? null : change,
           ),
         ],
-        title: w.settingsSeries,
+        title: SettingsPane.holds(context) ? null : w.settingsSeries,
+        after: SettingsPane.holds(context) ? 20 : null,
         footer: w.clientHideGapsNote,
       ),
       retry: () => setState(() => request = account.preferences()),

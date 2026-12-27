@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_library_api::catalog::states::CHAPTER_MIN_CHARS;
+use wordperch_library_api::notes::called;
 use wordperch_store::CachedReads as _;
 
 type Counted = HashMap<String, i32>;
@@ -9,22 +10,6 @@ type Counted = HashMap<String, i32>;
 pub(crate) struct Called<'a> {
     db: &'a Connection,
     counted: HashMap<String, Counted>,
-}
-
-fn only_a_number(title: &str) -> bool {
-    let numeral = |c: char| c.is_numeric() || "ivxlcdmIVXLCDM".contains(c);
-    let mark = |c: char| c.is_whitespace() || ".:)\u{2013}\u{2014}-".contains(c);
-    title.chars().all(|c| numeral(c) || mark(c))
-}
-
-fn called(number: Option<i32>, title: Option<&str>) -> Option<String> {
-    let title = title.map(str::trim).filter(|title| !title.is_empty());
-    match (number, title) {
-        (Some(number), Some(title)) if only_a_number(title) => Some(format!("Chapter {number}")),
-        (_, Some(title)) => Some(title.to_owned()),
-        (Some(number), None) => Some(format!("Chapter {number}")),
-        (None, None) => None,
-    }
 }
 
 impl<'a> Called<'a> {

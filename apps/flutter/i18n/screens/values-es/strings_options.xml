@@ -11,9 +11,6 @@
     <string name="options_departure_delete_title">Antes de eliminar tu perfil</string>
     <string name="options_departure_delete_action">Revisar la eliminación</string>
     <string name="options_departure_delete_explanation">Eliminar tu perfil no revoca el acceso de la IA. Desconecta estas cuentas ahora o podrías perder el acceso a sus controles.</string>
-    <string name="options_departure_checking">Comprobando las cuentas de este dispositivo…</string>
-    <string name="options_departure_none">No quedan conexiones ni recordatorios en este dispositivo.</string>
-    <string name="options_departure_back">Volver a las cuentas</string>
     <string name="options_account_unchecked">No se pudo comprobar este dispositivo</string>
 
     <!-- Personal AI accounts. %1$d is the account's number. -->
@@ -31,11 +28,7 @@
     <string name="options_account_finish_sign_out">Termina de cerrar sesión</string>
     <string name="options_account_review_access">Revisa el acceso</string>
     <string name="options_account_review_keys">Revisa las claves</string>
-    <string name="options_account_own_sign_in">Cada cuenta o espacio de trabajo tiene su propio inicio de sesión en este dispositivo.</string>
     <string name="options_open_claude">Abrir Claude</string>
-    <string name="options_reading_access">Acceso a la lectura</string>
-    <string name="options_reading_access_local">Los libros, las notas y las preguntas se quedan en tu servidor. Esta conexión no puede usar la voz ni realizar acciones.</string>
-    <string name="options_model_capabilities">Capacidades del modelo</string>
     <string name="options_capability_explain">Explicar resaltados</string>
     <string name="options_capability_live">Conversación en directo</string>
     <string name="options_capability_recorded">Audio grabado</string>
@@ -50,13 +43,10 @@
     <string name="options_expanded">Expandido</string>
     <string name="options_collapsed">Contraído</string>
     <string name="options_review_connection">No pudimos confirmar que el acceso terminó. En ChatGPT, abre Settings → Security and login → Sign in with ChatGPT y revisa WordPerch.</string>
-    <string name="options_how_to_disconnect">Cómo desconectar</string>
-    <string name="options_sign_out_revoke">Cerrar sesión y revocar</string>
     <string name="options_session_ended">Sesión terminada</string>
     <string name="options_practice_complete">Práctica completada</string>
     <string name="options_try_explain">Prueba Explicar con ChatGPT</string>
     <string name="options_practice_explanation_title">Practica una explicación</string>
-    <string name="options_continue_chatgpt">Continuar con ChatGPT</string>
     <string name="options_status_cancelling">Cancelando el inicio de sesión…</string>
     <string name="options_status_cancel_failed">No se pudo confirmar la cancelación. Cierra la ventana de inicio de sesión o vuelve a tocar Cancelar.</string>
     <string name="options_status_finish_browser">Termina de iniciar sesión en tu navegador.</string>
@@ -77,19 +67,11 @@
     <string name="options_status_identity">Sesión iniciada, pero ChatGPT no permitió que WordPerch usara tu plan.</string>
     <string name="options_status_plan">Conectado a tu plan de ChatGPT. No se envía nada de tus libros hasta que elijas un modelo y apruebes un pasaje.</string>
     <string name="options_status_key">Clave personal guardada en este dispositivo. Todavía no se envía nada de tus libros con ella.</string>
-    <string name="options_status_no_connection">No hay ninguna conexión guardada en este dispositivo.</string>
     <string name="options_status_chatgpt_intro">Usa tu propio plan de ChatGPT. Las solicitudes que cumplan los requisitos cuentan para tu plan o tus créditos.</string>
     <string name="options_status_openrouter_intro">Crea una clave personal real. Mantén el límite de $0.01 sin reinicio. Aquí no se gastará ningún crédito.</string>
     <string name="options_check_again">Volver a comprobar</string>
-    <string name="options_dismiss_chatgpt_note">Descartar este recordatorio no revoca el acceso en ChatGPT.</string>
-    <string name="options_dismiss_warning">Descartar el aviso</string>
     <string name="options_manage_keys">Gestionar claves</string>
     <string name="options_manage_usage">Gestionar el uso</string>
-    <string name="options_dismiss_openrouter_note">Descartar este recordatorio no desactiva ninguna clave en OpenRouter.</string>
-    <string name="options_remove_from_device">Quitar de este dispositivo</string>
-    <string name="options_removing_leaves_key">Quitar la copia local deja la clave activa en OpenRouter.</string>
-    <string name="options_connect_eligible">Para adultos que cumplan los requisitos. Tu inicio de sesión se queda en este dispositivo. Conectar no envía datos de lectura.</string>
-    <string name="options_connect_openrouter">Conectar OpenRouter</string>
 
     <!-- The account's preferred ChatGPT model -->
     <string name="options_plan_checking">Comprobando esta cuenta con ChatGPT…</string>
@@ -105,9 +87,7 @@
     <string name="options_plan_saved">Preferencia guardada para esta cuenta en este dispositivo.</string>
     <string name="options_plan_cleared">Preferencia borrada. Tus ajustes de lectura no cambian.</string>
     <string name="options_plan_intro">Comprueba los modelos disponibles con ChatGPT. No se envía texto de libros ni notas.</string>
-    <string name="options_plan_preferred">Modelo preferido</string>
     <string name="options_plan_no_preference">Sin preferencia</string>
-    <string name="options_plan_clear">Borrar la preferencia</string>
 
     <!-- Recent activity: where a request ran and how it ended -->
     <string name="options_processing_plan">Plan de ChatGPT</string>

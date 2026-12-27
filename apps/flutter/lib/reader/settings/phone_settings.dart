@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/owner_place.dart';
 import '../../domain/settings_map.dart';
+import '../../kit.dart';
 import '../activity_page.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -15,7 +17,8 @@ import '../owner_page.dart' if (dart.library.js_interop) '../owner_web.dart';
 import '../primary_bar.dart';
 import '../shelves.dart';
 import '../slots.dart';
-import '../wide/settings.dart';
+import '../wide/settings_find.dart';
+import '../wide/settings_index.dart';
 import 'heading.dart';
 import 'phone_account_page.dart';
 import 'phone_ai.dart';
@@ -108,6 +111,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     StyleScope.of(context)?.settings,
   );
   ServerStanding standing = const ServerStanding();
+  Set<OwnerPlace> _offered = const {};
 
   @override
   void initState() {
@@ -119,7 +123,11 @@ class _PhoneSettingsState extends State<PhoneSettings> {
 
   Future<void> _stand() async {
     final found = await session.access.standing();
-    if (mounted) setState(() => standing = found);
+    if (!mounted) return;
+    setState(() => standing = found);
+    if (widget.beside == null || !found.open) return;
+    final places = await offeredPlaces(session.api);
+    if (mounted) setState(() => _offered = places);
   }
 
   Future<void> _count() async {
@@ -163,6 +171,56 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     } else {
       await _stand();
     }
+  }
+
+  static const _parts = [
+    {SettingsRow.account},
+    {SettingsRow.inbox, SettingsRow.activity, SettingsRow.aiActivity},
+    {SettingsRow.theme, SettingsRow.intelligence},
+    {SettingsRow.devices, SettingsRow.notifications, SettingsRow.library},
+    {SettingsRow.server, SettingsRow.claim, SettingsRow.help},
+  ];
+
+  Widget? _news(SettingsRow row, int devices) => switch (row) {
+    SettingsRow.inbox => UnreadCount(session.account.unread),
+    SettingsRow.aiActivity => ActivityStanding(session.activity!),
+    SettingsRow.devices when devices > 0 => text(
+      '$devices',
+      PhoneText.second.size,
+      color: muted,
+    ),
+    _ => null,
+  };
+
+  List<Widget> _menu(BuildContext context, int devices) {
+    final w = context.words, name = session.reader.name;
+    final chosen = widget.beside?.chosen;
+    final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    return [
+      if (standing.finishes || session.reader.finishAccount)
+        SettingsMenuRow(
+          w.finishAccountTitle,
+          () => unawaited(finishAccount()),
+          leading: PreferenceIcon(
+            SettingsRow.server.name,
+            Icons.person_add_alt_1_outlined,
+          ),
+        ),
+      for (final (i, part) in _parts.indexed) ...[
+        if (i > 0) const SizedBox(height: 14),
+        for (final row in rows.where(part.contains))
+          SettingsMenuRow(
+            row == SettingsRow.account ? name : row.title(w),
+            () => unawaited(open(row)),
+            subtitle: row == SettingsRow.account ? row.title(w) : null,
+            leading: row == SettingsRow.account
+                ? ExcludeSemantics(child: AccountPortrait(name, 40))
+                : PreferenceIcon(row.name, row.icon),
+            trailing: _news(row, devices),
+            chosen: row == chosen,
+          ),
+      ],
+    ];
   }
 
   @override
@@ -247,7 +305,12 @@ class _PhoneSettingsState extends State<PhoneSettings> {
         ];
         return beside == null
             ? PhoneSettingsPage(w.settingsTitle, groups, sheet: sheet)
-            : SettingsIndex(w.settingsTitle, groups);
+            : SettingsIndex(
+                w.settingsTitle,
+                find: SettingsFinder(session, standing, _offered, w).find,
+                cards: (_) => groups,
+                menu: (_) => _menu(context, facts.data?.devices ?? 0),
+              );
       },
     );
   }

@@ -7,6 +7,7 @@ import '../../data/diagnostics/reports.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
+import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
 import 'open_troubles.dart';
@@ -77,21 +78,19 @@ class _OwnerProblemsState extends State<OwnerProblems> {
   }
 
   @override
-  Widget build(BuildContext context) => OwnerSection(
-    widget.api,
-    Operation.serverDiagnostics,
-    (context, data, p) {
-      final w = context.words;
-      final found = ServerDiagnostics.fromJson(data);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+  Widget build(BuildContext context) =>
+      OwnerSection(widget.api, Operation.serverDiagnostics, (context, data, p) {
+        final w = context.words;
+        final found = ServerDiagnostics.fromJson(data);
+        final open = [
           if (displayOf(context).mobile) OpenTroubles(widget.api),
           if (found.paused)
             PhoneGroup([
               PhoneRow(w.diagnosticsPaused, subtitle: w.diagnosticsPausedNote),
             ]),
-          _problems(found.problems),
+        ];
+        final recent = _problems(found.problems);
+        final kept = [
           if (found.developmentReaders.isNotEmpty)
             PhoneGroup([
               PhoneRow(
@@ -111,8 +110,12 @@ class _OwnerProblemsState extends State<OwnerProblems> {
               onTap: () => _delete(p),
             ),
           ], footer: w.diagnosticsKept),
-        ],
-      );
-    },
-  );
+        ];
+        return PaneFlow(
+          [...open, recent, ...kept],
+          head: const [],
+          first: [recent],
+          second: [...open, ...kept],
+        );
+      });
 }

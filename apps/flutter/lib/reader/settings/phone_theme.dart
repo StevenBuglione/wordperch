@@ -13,14 +13,19 @@ import '../i18n/language.dart';
 import '../i18n/language_picker.dart';
 import '../library_session.dart';
 import '../typefaces.dart';
+import '../wide/settings_theme.dart';
 import 'heading.dart';
 import 'item.dart';
+import 'pane.dart';
 import 'phone_choice.dart';
 import 'phone_rows.dart';
 
-class PhoneThemePage extends StatelessWidget {
+class PhoneThemePage extends StatelessWidget implements BroadSettings {
   const PhoneThemePage(this.session, {super.key});
   final LibrarySession session;
+
+  @override
+  bool get broad => true;
 
   Future<void> _restore(BuildContext context, DeviceStyle style) async {
     final w = context.words;
@@ -57,6 +62,51 @@ class PhoneThemePage extends StatelessWidget {
       (on) => style.change((s) => s.toggle(name, on)),
       key: ValueKey(setting),
     );
+    final more = [
+      PhoneGroup([
+        LanguagePicker(
+          session.account,
+          key: const ValueKey(PhoneSetting.language),
+        ),
+      ]),
+      PhoneGroup(
+        [
+          kept(
+            PhoneSetting.reduceTransparency,
+            'solid',
+            w.settingsReduceTransparency,
+          ),
+          if (look.enabled('detail') ||
+              MediaQuery.accessibleNavigationOf(context))
+            kept(
+              PhoneSetting.screenReaderDetail,
+              'detail',
+              w.phoneReadHighlights,
+            ),
+          if (look.enabled('bold'))
+            kept(PhoneSetting.boldText, 'bold', w.settingsBoldText),
+          if (look.enabled('motion'))
+            kept(PhoneSetting.reduceMotion, 'motion', w.settingsReduceMotion),
+          if (look.enabled('ring'))
+            kept(PhoneSetting.focusRing, 'ring', w.settingsFocusRing),
+          if (!look.enabled('follow'))
+            kept(PhoneSetting.followVoice, 'follow', w.settingsFollowVoice),
+        ],
+        footer: displayOf(context).roomy
+            ? w.widePhoneAccessNote
+            : w.phoneAccessNote,
+      ),
+      if (look.rearranged)
+        PhoneGroup([
+          SettingsItem(
+            w.phoneUsualLayout,
+            key: const ValueKey(PhoneSetting.usualLayout),
+            action: SettingAction.perform,
+            onTap: () => _restore(context, style),
+          ),
+        ], footer: w.phoneUsualLayoutNote),
+    ];
+    if (SettingsPane.holds(context)) return WideTheme(session, style, more);
     return PhoneSettingsPage(w.phoneThemeText, [
       PhoneGroup([
         Padding(
@@ -105,48 +155,7 @@ class PhoneThemePage extends StatelessWidget {
           ),
         ),
       ], footer: w.phoneTextNote),
-      PhoneGroup([
-        LanguagePicker(
-          session.account,
-          key: const ValueKey(PhoneSetting.language),
-        ),
-      ]),
-      PhoneGroup(
-        [
-          kept(
-            PhoneSetting.reduceTransparency,
-            'solid',
-            w.settingsReduceTransparency,
-          ),
-          if (look.enabled('detail') ||
-              MediaQuery.accessibleNavigationOf(context))
-            kept(
-              PhoneSetting.screenReaderDetail,
-              'detail',
-              w.phoneReadHighlights,
-            ),
-          if (look.enabled('bold'))
-            kept(PhoneSetting.boldText, 'bold', w.settingsBoldText),
-          if (look.enabled('motion'))
-            kept(PhoneSetting.reduceMotion, 'motion', w.settingsReduceMotion),
-          if (look.enabled('ring'))
-            kept(PhoneSetting.focusRing, 'ring', w.settingsFocusRing),
-          if (!look.enabled('follow'))
-            kept(PhoneSetting.followVoice, 'follow', w.settingsFollowVoice),
-        ],
-        footer: displayOf(context).roomy
-            ? w.widePhoneAccessNote
-            : w.phoneAccessNote,
-      ),
-      if (look.rearranged)
-        PhoneGroup([
-          SettingsItem(
-            w.phoneUsualLayout,
-            key: const ValueKey(PhoneSetting.usualLayout),
-            action: SettingAction.perform,
-            onTap: () => _restore(context, style),
-          ),
-        ], footer: w.phoneUsualLayoutNote),
+      ...more,
     ]);
   }
 }

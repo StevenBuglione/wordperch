@@ -66,6 +66,10 @@ Settings → Automations. A plugin can offer more targets as hooks.
 - **Excerpt caps.** Quotes are capped at 1,000 characters and notes at 4,000, as for an agent's notes over MCP (#109).
   Events carry only what the reader highlighted or wrote, never passages of the book. So the spoiler fence holds:
   nothing goes beyond what the reader marked.
+- **Chapter names.** A webhook gets the name from the book's contents beside the number: `chapter.name` for a finished
+  chapter, `highlight.chapterName` for a note. A Markdown export puts it above the notes. The names are only of chapters
+  the reader marked or finished, and a private book's finished chapter has none. A plugin's hook still gets the number
+  alone, because its event is part of the plugin contract.
 - **Visibility.** Each event's book is checked again when it is sent, against the reader's libraries, the owner's
   narrowing and their age limit, as for an agent. A `book.added` goes only to readers who can see that book; the rest
   skip it.

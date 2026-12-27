@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_content::cover::{RULES_VERSION, Verdict};
 use wordperch_library_api::catalog::query::View;
-pub use wordperch_library_api::cover_checks::{CoverState, Due, Judged, Printed, Seen};
+pub use wordperch_library_api::cover_checks::{CoverState, Cut, Due, Judged, Printed, Seen, Shown};
 use wordperch_store::CachedReads as _;
 
 use crate::catalog::query::{JOINED, view_visible};
@@ -57,6 +57,44 @@ pub fn ever_seen(db: &Connection, view: &View) -> rusqlite::Result<bool> {
         view_visible(view)
     );
     db.query_row_cached(&sql, [], |row| row.get(0))
+}
+
+pub fn perhaps_cut(db: &Connection, view: &View) -> rusqlite::Result<Vec<Cut>> {
+    let sql = format!(
+        "SELECT b.copy_id, b.book_id, b.upstream_series, b.upstream_chapter, b.only_chapter, c.digest, c.library_changed_at
+         {JOINED} JOIN cover_check c ON c.copy_id=b.copy_id
+         WHERE {} AND b.recorded=0 AND coalesce(b.format,'epub')='epub' AND c.verdict='cover' AND c.borrowed=0
+             AND c.digest IS NOT NULL AND NOT EXISTS(SELECT 1 FROM own_cover o WHERE o.copy_id=b.copy_id)
+         ORDER BY b.added_at DESC, b.copy_id",
+        view_visible(view)
+    );
+    db.prepare_cached(&sql)?
+        .query_map([], |row| {
+            Ok(Cut {
+                book: row.get(1)?,
+                series: row.get(2)?,
+                chapter: row.get(3)?,
+                file: row.get(4)?,
+                shown: Shown {
+                    copy: row.get(0)?,
+                    digest: row.get(5)?,
+                    changed: row.get(6)?,
+                },
+            })
+        })?
+        .collect()
+}
+
+pub fn all_shown(db: &Connection) -> rusqlite::Result<Vec<Shown>> {
+    db.prepare_cached("SELECT copy_id, digest, library_changed_at FROM cover_check WHERE digest IS NOT NULL")?
+        .query_map([], |row| {
+            Ok(Shown {
+                copy: row.get(0)?,
+                digest: row.get(1)?,
+                changed: row.get(2)?,
+            })
+        })?
+        .collect()
 }
 
 pub fn keep(db: &Connection, book: &Due, seen: Option<&Seen>, now: i64) -> rusqlite::Result<()> {

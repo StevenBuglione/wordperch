@@ -9,16 +9,18 @@ import '../../../ui/couch/big_letter.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/side_list.dart';
 import '../../collection_page.dart' show showGroup;
+import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../looks_again.dart';
 import '../../rereads.dart';
-import '../../search/results_model.dart';
+import '../../search/library_find.dart';
 import '../../shelves.dart';
 import '../covers_once_still.dart';
 import '../empty_shelf.dart';
 import 'book_feed.dart';
 import 'filed_groups.dart';
 import 'find_entry.dart';
+import 'library_find.dart';
 import 'library_views.dart';
 import 'look.dart';
 import 'missed_shelf.dart';
@@ -26,10 +28,9 @@ import 'shelved_grid.dart';
 import 'unreached.dart';
 
 class CouchLibrary extends StatefulWidget {
-  const CouchLibrary(this.session, this.open, {required this.find, super.key});
+  const CouchLibrary(this.session, this.open, {super.key});
   final LibrarySession session;
   final BookAction open;
-  final ValueChanged<Scope> find;
 
   @override
   State<CouchLibrary> createState() => _CouchLibraryState();
@@ -110,12 +111,13 @@ class _CouchLibraryState extends State<CouchLibrary>
   FiledGroups _rows(GroupType type) =>
       _filed[type] ??= FiledGroups(_contents!.groups(type));
 
-  Scope? get _finds => switch (_view) {
-    PartView(part: LibraryPart.all) => Scope.books,
-    PartView(part: LibraryPart.series) => Scope.series,
-    PartView(part: LibraryPart.authors) => Scope.authors,
-    _ => null,
-  };
+  void _look(FindIn within) => findInLibrary(
+    context,
+    session,
+    widget.open,
+    within,
+    before: within.whole ? const [] : _feeds[_view]?.first(24) ?? const [],
+  );
 
   void _group(CollectionRef one) =>
       unawaited(showGroup(context, session, widget.open, one.type, one.id));
@@ -217,7 +219,7 @@ class _CouchLibraryState extends State<CouchLibrary>
 
   Widget _page(BuildContext context, LibraryContents contents) {
     final room = MediaQuery.paddingOf(context);
-    final finds = _finds;
+    final within = LibraryContents.finds(_view);
     return Stack(
       children: [
         Positioned.fill(
@@ -233,7 +235,12 @@ class _CouchLibraryState extends State<CouchLibrary>
                 SliverToBoxAdapter(
                   child: SizedBox(
                     height: room.top + _down(_view),
-                    child: finds == null ? null : FindEntry(finds, widget.find),
+                    child: within == null
+                        ? null
+                        : FindEntry(
+                            findHint(context.words, within),
+                            () => _look(within),
+                          ),
                   ),
                 ),
                 PassingRow(held: _handle.run.passing, _grid(contents)),
@@ -253,6 +260,9 @@ class _CouchLibraryState extends State<CouchLibrary>
               chosen: _view,
               choose: _choose,
               into: _into,
+              acts: {
+                LibraryContents.search: () => _look(const FindIn.library()),
+              },
               top: room.top + 23,
               bottom: room.bottom + 40,
               first: true,

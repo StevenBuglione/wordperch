@@ -70,6 +70,8 @@ pub enum Part {
         #[serde(default)]
         chapter: Option<i32>,
         #[serde(default)]
+        chapter_title: Option<String>,
+        #[serde(default)]
         quote: Option<String>,
         #[serde(default)]
         before: Option<String>,
@@ -154,6 +156,7 @@ impl Wire for Part {
             Self::Citation {
                 label,
                 chapter,
+                chapter_title,
                 quote,
                 before,
                 after,
@@ -167,6 +170,7 @@ impl Wire for Part {
             } => Obj::typed(mode, "citation")
                 .put("label", label.as_str())
                 .opt("chapter", *chapter)
+                .some("chapterTitle", chapter_title.as_deref())
                 .opt("quote", quote.as_deref())
                 .some("before", before.as_deref())
                 .some("after", after.as_deref())

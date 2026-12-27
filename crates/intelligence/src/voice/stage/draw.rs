@@ -5,6 +5,7 @@ use wordperch_voice_api::Unmet;
 
 use super::asked::{Asked, Question};
 use super::book::{Book, Excerpt};
+use super::cards::told_by_agent;
 use super::check::{self, plain};
 use super::picture::{Kind, Picture, Source};
 use super::words::words;
@@ -185,10 +186,10 @@ impl Artist<'_> {
             if node.hidden {
                 blanks.push(name.clone());
             }
-            nodes.push(json!({"id": name, "name": name, "detail": detail}));
+            nodes.push((name, detail));
         }
-        let there = |name: &str| nodes.iter().any(|node| node.get("id").is_some_and(|id| id == name));
-        let (mut joined, mut lines, mut first) = (Vec::new(), Vec::new(), None);
+        let there = |name: &str| nodes.iter().any(|(known, _)| known == name);
+        let (mut joined, mut lines, mut cited) = (Vec::new(), Vec::new(), Vec::new());
         for link in &asked.links {
             let (from, to) = (utf16::trim(&link.from), utf16::trim(&link.to));
             if !there(from) || !there(to) || from == to {
@@ -203,7 +204,7 @@ impl Artist<'_> {
                 (Some(_), false) => "quoted",
                 (None, false) => "reading",
             };
-            first = first.or(quoted);
+            cited.extend(quoted);
             lines.push(match (label.is_empty(), link.cause) {
                 (true, _) => format!("{from} and {to}."),
                 (false, true) => sentence(&format!("{from}, then {to}: {label}")),
@@ -232,16 +233,31 @@ impl Artist<'_> {
             .filter(|lit| there(lit))
             .into_iter()
             .collect();
+        let nodes: Vec<Value> = nodes
+            .iter()
+            .map(|(name, detail)| {
+                let line = self.line(name, &cited, &blanks);
+                json!({"id": name, "name": name, "detail": detail, "line": line})
+            })
+            .collect();
         Ok(Picture {
             kind: Kind::Ties,
             source: imagined(asked.imagined || asked.links.iter().any(|link| link.imagined)),
             plain: format!("{} {told}", sentence(&title)).trim_start().to_owned(),
-            quoted: first,
+            quoted: cited.into_iter().next(),
             data: fields(
                 json!({"title": title, "nodes": nodes, "links": joined, "focus": focus.unwrap_or_default(),
                 "shape": if asked.ring { "ring" } else { "web" }, "blanks": blanks, "lit": lit}),
             ),
         })
+    }
+
+    fn line<'a>(&self, name: &str, quotes: &'a [Excerpt], blanks: &[String]) -> &'a str {
+        let tells = |quote: &Excerpt, name: &str| quote.mark.contains(name) || self.book.names_in(quote, name);
+        let line = quotes
+            .iter()
+            .find(|quote| tells(quote, name) && !blanks.iter().any(|blank| tells(quote, blank)));
+        mark(line)
     }
 
     fn place(&self, asked: &Asked) -> Result<Picture, Unmet> {
@@ -280,7 +296,7 @@ impl Artist<'_> {
         Ok(Picture {
             kind: Kind::Place,
             source: imagined(made_up),
-            plain: self.summary(asked)?,
+            plain: String::new(),
             data: fields(
                 json!({"line": mark(quoted.as_ref()), "waters": waters, "ways": ways, "places": places,
                 "people": people, "rise": asked.rise, "focus": focus}),
@@ -324,7 +340,7 @@ impl Artist<'_> {
         Ok(Picture {
             kind: Kind::Count,
             source: imagined(asked.imagined),
-            plain: self.summary(asked)?,
+            plain: String::new(),
             data: fields(data),
             quoted,
         })
@@ -435,7 +451,7 @@ pub(super) fn edge(book: &Book, names: &[String], moments: &[Excerpt], title: &s
         plain: head.into_iter().chain(told).collect::<Vec<_>>().join(" "),
         quoted: moments.first().cloned(),
         data: fields(
-            json!({"title": title, "chapters": chapters, "people": people, "moments": marked,
+            json!({"title": title, "chapters": chapters, "people": people, "moments": marked, "left": book.left(),
             "open": open.map_or_else(String::new, |at| format!("moment-{}", at + 1))}),
         ),
     }
@@ -453,6 +469,9 @@ pub(super) fn draw(book: &Book, asked: &Map<String, Value>, moved: Option<f64>) 
         Kind::Place => artist.place(&read)?,
         Kind::Count => artist.count(&read, moved)?,
     };
+    if told_by_agent(kind) {
+        picture.plain = artist.summary(&read)?;
+    }
     if let Some(question) = &read.question {
         picture.data.insert("ask".to_owned(), artist.question(question)?);
     }

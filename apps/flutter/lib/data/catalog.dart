@@ -139,7 +139,7 @@ class CatalogBook {
       minutes = null,
       minutesLeft = null,
       words = book.words,
-      wordsLeft = null,
+      wordsLeft = book.wordsLeft,
       coverState = book.coverState?.wire,
       rating = book.rating?.wire,
       finishedAt = book.finishedAt,

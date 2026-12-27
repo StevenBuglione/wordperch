@@ -76,7 +76,6 @@ A changed Dart file costs about 40 seconds whatever else is reused: Flutter comp
 - **One build at a time.** Each folder has a lock. A second build says it is waiting.
 - **Starting clean.** A different Xcode, Flutter SDK or CocoaPods, or a change to these scripts, empties the folder first. So does a release archive that didn't finish and pass its checks. To force a clean build, remove `~/.cache/wordperch/ios-builds.noindex`.
 - **Flutter's seal.** Flutter signs its framework before it removes assets that are gone, so a deleted asset would stay listed in the seal. Each development build therefore puts the assets together again, which takes no measurable time.
-- **Simulator with the account preview.** `WORDPERCH_ACCOUNT_PREVIEW=1` builds in a folder of its own.
 
 Folder names end in `.noindex` so Spotlight doesn't index them while the compiler runs.
 

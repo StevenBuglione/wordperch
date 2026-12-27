@@ -81,6 +81,22 @@ pub const COVER_CHECK: Kind = Kind {
     ],
 };
 
+pub const WHOLE_COVERS: Kind = Kind {
+    id: "whole_covers",
+    lanes: 1,
+    pausable: true,
+    reasons: &[
+        (
+            "reader_signed_out",
+            "The reader whose library this was isn't signed in any more. The covers left over are fetched after the next library sync.",
+        ),
+        (
+            "library_unreachable",
+            "The library didn't answer. The covers left over are fetched after the next library sync. Until then they are shown as the library sends them.",
+        ),
+    ],
+};
+
 pub const BACKUP: Kind = Kind {
     id: "backup",
     lanes: 1,
@@ -115,10 +131,11 @@ pub const NOTEBOOK_WHOLE: Kind = Kind {
     reasons: &[],
 };
 
-pub const KINDS: [&Kind; 6] = [
+pub const KINDS: [&Kind; 7] = [
     &CATALOG_SYNC,
     &PDF_PAGES,
     &COVER_CHECK,
+    &WHOLE_COVERS,
     &BACKUP,
     &NOTEBOOK_TIDY,
     &NOTEBOOK_WHOLE,
@@ -138,6 +155,7 @@ impl Registered {
             "notebook_whole" => Some(&NOTEBOOK_WHOLE),
             "pdf_pages" if self.library => Some(&PDF_PAGES),
             "cover_check" if self.library => Some(&COVER_CHECK),
+            "whole_covers" if self.library => Some(&WHOLE_COVERS),
             "catalog_sync" if self.library && self.catalog_syncs => Some(&CATALOG_SYNC),
             _ => None,
         }

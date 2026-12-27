@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/text_ruler.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
 import 'parts.dart';
@@ -102,35 +105,89 @@ List<FactCell> seriesFacts(
 }
 
 class FactStrip extends StatelessWidget {
-  const FactStrip(this.cells, {super.key});
+  const FactStrip(this.cells, {this.contained = false, super.key});
   final List<FactCell> cells;
+  final bool contained;
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.5,
     child: Builder(
-      builder: (context) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-        child: IntrinsicHeight(
-          child: Row(
+      builder: (context) => contained
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: LayoutBuilder(
+                builder: (context, box) => _long(context) <= box.maxWidth
+                    ? _line(context)
+                    : _rows(context),
+              ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: _line(context),
+            ),
+    ),
+  );
+
+  static const _between = 29.0;
+
+  double _long(BuildContext context) {
+    final ruler = TextRuler(context);
+    var whole = _between * (cells.length - 1) + 1;
+    for (final cell in cells) {
+      whole += [
+        ruler.width(cell.label, PhoneText.note.size, tracking: -.05),
+        ruler.width(
+          cell.value,
+          PhoneText.lead.size,
+          weight: FontWeight.w600,
+          tracking: -.45,
+        ),
+        if (cell.note case final note?)
+          ruler.width(note, PhoneText.note.size, tracking: -.05),
+      ].reduce(math.max);
+    }
+    ruler.dispose();
+    return whole;
+  }
+
+  Widget _rows(BuildContext context) {
+    final across = (cells.length / 2).ceil();
+    return Table(
+      children: [
+        for (var row = 0; row < cells.length; row += across)
+          TableRow(
             children: [
-              for (final (i, cell) in cells.indexed) ...[
-                if (i > 0)
-                  VerticalDivider(
-                    width: 29,
-                    thickness: .6,
-                    indent: 6,
-                    endIndent: 6,
-                    color: Tones.of(context).ink.withValues(alpha: .2),
-                  ),
-                _face(context, cell),
-              ],
+              for (var i = row; i < row + across; i++)
+                Padding(
+                  padding: EdgeInsets.only(top: row > 0 ? 16 : 0),
+                  child: i < cells.length
+                      ? _face(context, cells[i])
+                      : const SizedBox.shrink(),
+                ),
             ],
           ),
-        ),
-      ),
+      ],
+    );
+  }
+
+  Widget _line(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      children: [
+        for (final (i, cell) in cells.indexed) ...[
+          if (i > 0)
+            VerticalDivider(
+              width: _between,
+              thickness: .6,
+              indent: 6,
+              endIndent: 6,
+              color: Tones.of(context).ink.withValues(alpha: .2),
+            ),
+          _face(context, cell),
+        ],
+      ],
     ),
   );
 

@@ -7,6 +7,7 @@ import '../../domain/chat_answer.dart';
 import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../answers/card.dart';
+import '../answers/marks.dart';
 import '../chat/answer_text.dart';
 import '../i18n/language.dart';
 import 'panes.dart';
@@ -83,13 +84,7 @@ class CouchAnswer extends StatelessWidget {
   Widget _source(BuildContext context, AnswerSource source) {
     final words = context.words;
     final (name, line) = switch (source.kind) {
-      SourceKind.book => (
-        source.title ??
-            (source.chapter == null
-                ? source.label
-                : words.readerXrayChapter(source.chapter)),
-        source.quote,
-      ),
+      SourceKind.book => (words.placeOf(source), source.quote),
       SourceKind.web => (source.label, source.site),
       SourceKind.chat => (source.chatTitle ?? words.appTabChats, source.quote),
     };

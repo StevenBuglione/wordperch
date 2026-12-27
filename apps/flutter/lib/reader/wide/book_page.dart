@@ -19,6 +19,7 @@ import '../library_session.dart';
 import '../listening/recorded_line.dart';
 import '../loan_actions.dart';
 import '../phone_book_actions.dart';
+import '../shelves.dart' show BookShelf;
 import 'opening.dart';
 import 'parts.dart';
 import 'room.dart';
@@ -84,11 +85,13 @@ class WideBookPage extends StatelessWidget {
                 for (final part in more)
                   SliverPadding(
                     padding: const EdgeInsets.only(top: 36),
-                    sliver: SliverToBoxAdapter(child: WideRow(part)),
+                    sliver: SliverToBoxAdapter(
+                      child: WideRow(part, bleeds: part is BookShelf),
+                    ),
                   ),
               ] else
                 SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
+                  padding: EdgeInsetsDirectional.only(start: side),
                   sliver: SliverCrossAxisGroup(
                     slivers: [
                       SliverCrossAxisExpanded(
@@ -101,17 +104,20 @@ class WideBookPage extends StatelessWidget {
                       ),
                       SliverCrossAxisExpanded(
                         flex: 8,
-                        sliver: SliverPadding(
-                          padding: const EdgeInsets.only(top: 8),
-                          sliver: SliverToBoxAdapter(
-                            child: FocusTraversalGroup(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: 34,
-                                children: [
-                                  for (final part in more) Measured(part),
-                                ],
-                              ),
+                        sliver: SliverToBoxAdapter(
+                          child: FocusTraversalGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 34,
+                              children: [
+                                for (final part in more)
+                                  Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      end: part is BookShelf ? 0 : side,
+                                    ),
+                                    child: Measured(part),
+                                  ),
+                              ],
                             ),
                           ),
                         ),

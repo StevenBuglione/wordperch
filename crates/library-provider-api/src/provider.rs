@@ -163,6 +163,65 @@ pub struct ContentReceipt {
     pub declared_bytes: Option<i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Span {
+    Last(u64),
+    From(u64, u64),
+}
+
+impl Span {
+    #[must_use]
+    pub const fn most(self) -> u64 {
+        match self {
+            Self::Last(size) | Self::From(_, size) => size,
+        }
+    }
+
+    #[must_use]
+    pub fn asked(self) -> String {
+        match self {
+            Self::Last(size) => format!("bytes=-{size}"),
+            Self::From(start, size) => format!("bytes={start}-{}", start.saturating_add(size.saturating_sub(1))),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placed {
+    pub start: u64,
+    pub size: u64,
+    pub whole: u64,
+}
+
+impl Placed {
+    #[must_use]
+    pub fn read(content_range: &str) -> Option<Self> {
+        let (span, whole) = content_range.trim().strip_prefix("bytes ")?.split_once('/')?;
+        let (start, last) = span.split_once('-')?;
+        let [start, last, whole] = [start, last, whole].map(|number| number.trim().parse::<u64>().ok());
+        let (start, last, whole) = (start?, last?, whole?);
+        (start <= last && last < whole).then(|| Self {
+            start,
+            size: last - start + 1,
+            whole,
+        })
+    }
+
+    #[must_use]
+    pub const fn answers(self, span: Span) -> bool {
+        match span {
+            Span::Last(size) => self.start + self.size == self.whole && self.size <= size,
+            Span::From(start, size) => self.start == start && self.size <= size,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub placed: Placed,
+    pub bytes: Vec<u8>,
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ProgressLocator {
     pub book: String,
@@ -251,6 +310,9 @@ pub trait LibraryProvider: Send + Sync {
         limit: u64,
         sink: &'a mut dyn ContentSink,
     ) -> Call<'a, ContentReceipt>;
+    fn part<'a>(&'a self, _link: &'a str, _book: &'a str, _span: Span) -> Call<'a, Part> {
+        unsupported()
+    }
     fn progress<'a>(&'a self, link: &'a str, book: &'a str) -> Call<'a, Option<ProgressLocator>>;
     fn write_progress<'a>(&'a self, _link: &'a str, _book: &'a str, _position: &'a ProgressLocator) -> Call<'a, ()> {
         unsupported()

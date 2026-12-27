@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/notebook/visuals/way_body.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/connect_here.dart';
 import 'doors.dart';
 import 'page/frame.dart';
 import 'page/look.dart';
@@ -46,11 +47,14 @@ class _WayPageState extends State<WayPage> {
     final trouble = await work;
     if (trouble == null || !mounted) return;
     final w = context.words;
-    toast(context, switch (trouble) {
-      WayTrouble.unsaved => w.pagesWayUnsaved,
-      WayTrouble.full => w.pagesWayFull,
-      WayTrouble.unshown => keeping.trouble ?? w.pagesWayFailed,
-    });
+    switch (trouble) {
+      case WayTrouble.unsaved:
+        toast(context, w.pagesWayUnsaved);
+      case WayTrouble.full:
+        toast(context, w.pagesWayFull);
+      case WayTrouble.unshown:
+        tellUnmade(context, keeping, w.pagesWayFailed);
+    }
   }
 
   Future<void> _undo() async {
