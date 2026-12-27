@@ -1,7 +1,7 @@
 """Admin's plugin upload and the real, permissionless view-lab fixture on an isolated server.
 
 Plugins are WebAssembly components (#269): Admin sends `application/wasm` and the server installs the component (201).
-A JAR, here a synthetic one, is refused with 422 `invalid_plugin`, and Admin says Java plugins no longer run. The reader
+A JAR, here a synthetic one, is refused with 422 `invalid_plugin`, and Admin says it was made for an older WordPerch. The reader
 views install the committed view-lab component.
 """
 from io import BytesIO
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
 # The view-lab component comes with the WebAssembly fixtures (#269, slice 4).
 VIEWS_COMPONENT = ROOT / "plugins/fixtures/view-lab/view-lab.wasm"
-JAVA = "Java plugins no longer run on WordPerch."
+JAVA = "This plugin was made for an older WordPerch."
 
 
 def synthetic_jar():

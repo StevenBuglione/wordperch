@@ -82,7 +82,7 @@ class _ReadingAloudState extends State<ReadingAloud> {
               w.settingsSpeed,
               {
                 for (final n in listenRates)
-                  n: n == 1 ? w.settingsSpeedNormal : '$n×',
+                  n: n == 1 ? w.settingsSpeedNormal : w.figures('$n×'),
               },
               rate,
               (v) => style.change((s) => s.setRate(v)),

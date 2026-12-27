@@ -370,7 +370,7 @@
     <string name="settings_model_overrides_note">Cambiar el predeterminado no altera estas elecciones.</string>
     <string name="settings_default">Predeterminado</string>
     <string name="settings_available_tv">Disponible en este televisor</string>
-    <string name="settings_available_tv_note">Cambia los valores predeterminados en Inteligencia desde tu teléfono o computadora. Las cuentas y la actividad son privadas.</string>
+    <string name="settings_available_tv_note">Cambia los valores predeterminados en Inteligencia desde tu teléfono o ordenador. Las cuentas y la actividad son privadas.</string>
     <string name="settings_unavailable">No disponible</string>
     <string name="settings_ready">Listo</string>
     <string name="settings_sources_only">Solo fuentes</string>
@@ -1153,7 +1153,7 @@
     <string name="connect_approve">Aprobar</string>
     <string name="connect_approve_named">¿Aprobar %1$s?</string>
     <string name="connect_catalog_note">Añade este catálogo a tu app de lectura e inicia sesión con el nombre de usuario y la contraseña que crees abajo. Otras apps no sincronizan tu posición con WordPerch.</string>
-    <string name="connect_mcp_note">Añádelo como servidor MCP remoto en tu app de IA y envía el token que crees abajo como token Bearer.</string>
+    <string name="connect_mcp_note">En tu app de IA, añade un servidor MCP con esta dirección. Cuando la app pida un token, pega el que crees abajo.</string>
     <string name="connect_ending">Termina en %1$s</string>
     <string name="connect_revoke_app_note">Esa app no podrá explorar ni descargar tus libros.</string>
     <string name="connect_revoke_agent_note">Ese agente no podrá acceder a tu biblioteca.</string>

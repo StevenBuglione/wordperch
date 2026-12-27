@@ -500,7 +500,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                         icon: const WpGlyph(Icons.skip_next_rounded),
                       ),
                     action(
-                      audio.rate == 1 ? '1×' : '${audio.rate}×',
+                      audio.rate == 1
+                          ? '1×'
+                          : context.words.figures('${audio.rate}×'),
                       null,
                       audio.cycle,
                       flat: true,

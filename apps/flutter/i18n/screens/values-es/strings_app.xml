@@ -114,8 +114,8 @@
     <string name="setup_connecting">Conectando…</string>
     <string name="setup_continue">Continuar</string>
     <string name="setup_finish_web_title">Termina la configuración en la web</string>
-    <string name="setup_finish_web_body_tv">Este servidor es nuevo. Su propietario lo configura una vez en un navegador y después todos leen aquí. Escanea el código con un teléfono o abre la dirección en una computadora.</string>
-    <string name="setup_finish_web_body">Este servidor es nuevo. Su propietario lo configura una vez en un navegador y después todos leen aquí. Abre la dirección en una computadora o escanea el código con otro dispositivo.</string>
+    <string name="setup_finish_web_body_tv">Este servidor es nuevo. Su propietario lo configura una vez en un navegador y después todos leen aquí. Escanea el código con un teléfono o abre la dirección en un ordenador.</string>
+    <string name="setup_finish_web_body">Este servidor es nuevo. Su propietario lo configura una vez en un navegador y después todos leen aquí. Abre la dirección en un ordenador o escanea el código con otro dispositivo.</string>
     <string name="setup_finish_web_qr">Un código que abre la configuración de este servidor en un navegador</string>
     <string name="setup_check_again">Comprobar de nuevo</string>
     <string name="setup_finish_web_not_yet">La configuración aún no ha terminado.</string>
@@ -211,9 +211,9 @@
     <string name="setup_kavita_too_old">Esta versión de Kavita es demasiado antigua para WordPerch. Actualiza Kavita e inténtalo de nuevo.</string>
     <string name="setup_kavita_key_rejected">Kavita no aceptó esa Auth Key. En Kavita, abre los ajustes de tu usuario, vuelve a copiar una Auth Key y pégala aquí.</string>
     <string name="setup_kavita_other_origin">Esta instalación ya está vinculada a otro origen de Kavita.</string>
-    <string name="setup_kavita_format">Comprueba la URL de Kavita y el formato de la clave de verificación.</string>
+    <string name="setup_kavita_format">Esa dirección o Auth Key no parece correcta. Revisa las dos.</string>
     <string name="setup_kavita_owner_again">Vuelve a iniciar sesión como propietario e inténtalo otra vez.</string>
-    <string name="setup_kavita_failed">No se pudo verificar Kavita. Comprueba la dirección del servidor, TLS y que la versión sea compatible.</string>
+    <string name="setup_kavita_failed">No se pudo comprobar Kavita. Revisa su dirección y que sea una versión compatible con WordPerch.</string>
     <string name="setup_kavita_unreachable">No se pudo conectar con WordPerch. Inténtalo de nuevo.</string>
     <string name="setup_kavita_address">Dirección de Kavita</string>
     <string name="setup_kavita_address_help">La dirección en la que este servidor encuentra Kavita. Para Kavita gestionado, escribe http://kavita:5000.</string>
@@ -393,7 +393,7 @@
     <string name="tv_reader_bookmarks">Marcadores</string>
     <string name="tv_reader_speak_note">Dictar una nota</string>
     <string name="tv_reader_note">Nota</string>
-    <string name="tv_reader_about_book">Sobre el libro</string>
+    <string name="tv_reader_about_book">Acerca del libro</string>
     <string name="tv_reader_bookmark_failed">No se pudo añadir el marcador. %1$s</string>
     <string name="tv_reader_talk_title">Conversa sobre este pasaje</string>
     <plurals name="tv_reader_bookmark_count">
