@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 
 import '../domain/cover_shape.dart';
+import '../ui/foot_room.dart';
 import '../ui/tokens.dart';
 
 abstract final class PortraitDock {
@@ -33,9 +34,7 @@ abstract final class PortraitDock {
       ? 10
       : safe <= 0
       ? 12
-      : safe <= 40
-      ? 21
-      : safe + gap;
+      : FootRoom.over(safe, otherwise: 21);
 
   static double _through(Interval part, double fold) => fold <= 0
       ? fold
