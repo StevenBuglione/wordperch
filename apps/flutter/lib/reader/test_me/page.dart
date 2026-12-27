@@ -41,7 +41,12 @@ class TestPage extends StatefulWidget {
 }
 
 class _TestPageState extends State<TestPage> {
-  late final run = TestRun(widget.source, widget.book.id, widget.round);
+  late final run = TestRun(
+    widget.source,
+    widget.book.id,
+    widget.round,
+    unsent: widget.session.unsentWords,
+  );
   final _reading = <int, ScrollController>{};
   CoverAura? _aura;
 

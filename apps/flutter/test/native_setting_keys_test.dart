@@ -10,6 +10,7 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/data/recent_finds.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
 import 'package:wordperch_playground/data/unread_chats.dart';
+import 'package:wordperch_playground/data/unsent_words.dart';
 
 import 'queue_fixture.dart';
 
@@ -75,6 +76,7 @@ void main() {
       await RecentFinds(store, owner).load();
       await ChatDrafts(store, owner).read('thread');
       await NoteDrafts(store, owner).find('note');
+      await UnsentWords(store, owner).find('line/a', from: const ['']);
       await UnreadChats(store, owner).read();
       await lastReader(store, Uri.parse('https://books.example'));
       final pages = PageStore(store, owner);
@@ -88,6 +90,7 @@ void main() {
           'search.found',
           'chat.drafts.$owner',
           'notes.drafts.$owner',
+          'notes.words.$owner',
           'chat.unread.$owner',
           'notebook.page.$owner.page-1',
         ]),
