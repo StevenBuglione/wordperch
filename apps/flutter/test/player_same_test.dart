@@ -204,9 +204,15 @@ void main() {
     }
   }
 
-  for (final screen in const [Size(402, 430), Size(420, 460)]) {
+  for (final screen in const [
+    Size(402, 430),
+    Size(420, 460),
+    Size(402, 874),
+    Size(360, 800),
+    Size(320, 568),
+  ]) {
     for (final shape in const [1.0, .67]) {
-      testWidgets('a player pulled up beside its cover lands where it stands '
+      testWidgets('a player pulled up lands where it stands '
           'at $screen, cover $shape', (tester) async {
         await PhoneTour.run(tester, screen: screen, (tour) async {
           final book = Recording(
@@ -231,7 +237,8 @@ void main() {
           face.value = CoverFace(shape: shape);
           await tour.settle(20);
           final standing = places();
-          expect(standing.first.right, lessThan(standing.last.left));
+          final beside = screen.height < 500;
+          expect(standing.first.right < standing.last.left, beside);
 
           final height = ValueNotifier(PortraitDock.height);
           addTearDown(height.dispose);
@@ -265,6 +272,7 @@ void main() {
                 PortraitDock.height +
                 (screen.height - PortraitDock.height) * part;
             await tour.settle(2);
+            if (!beside) continue;
             expect(
               tester.getRect(title).left,
               greaterThanOrEqualTo(tester.getRect(cover).right),
