@@ -397,6 +397,8 @@ With `--journey-only` it follows one server through its whole life, with one per
 
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 
+With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
+
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
 With `--releases-only` it makes a page of releases with `tools/release/release`, signs it with a key made for the run, and serves it inside the machine. The one-line command installs from it, the app updates from it, a blocked and an older version are refused, and every request the page heard is compared with a plain download.

@@ -202,7 +202,27 @@ While the disk was full, the server didn't answer in some steps. It answered aga
 
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, what the helper waits for and what it put in a collection. Only Debian was tried this way. The household updater, signed TV updates and expired signing weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
+
+### Rehearsal of the household updater
+
+On December 27, 2026, `tools/release/household` updated a server on a throwaway Debian 12 machine that WordPerch's manager runs, from build 287 to builds made from an early 288. `server_manager.py --household-only` repeats it. After every step the server had the same identity, note, reading place and signed-in devices.
+
+| What was tried | What happened |
+| --- | --- |
+| `update --dry-run` | It said what it would build. It changed nothing, asked no Mac and left the server running. With uncommitted changes in the checkout it refused. |
+| The build failed | The server kept running and the phone kept its app. |
+| The phone was away | The server was updated, and the log said to retry only the phone. The same command then updated only the phone, without restarting the server. |
+| The phone accepted an app and still ran the old one | The updater didn't call it done. |
+| Nobody waited for the update | It finished in the background, and `follow` said so. |
+| The new version stopped by itself after starting | The server went back to the earlier build. The phone got nothing. |
+| The updater was killed while the manager made its backup | The manager finished the update by itself. The same command then finished the phone. |
+| The power was cut while the versions were switched | The server came back on the new version. The same command then finished the phone. |
+| The iPhone's signing had run out | The update stopped before the server and the phone. After a renewal the same command went on. |
+
+The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Nothing warns before a profile runs out.
+
+**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Signed TV updates weren't part of it.
 
 **A broken update.** The complete run of `server_manager.py` from 286 to the early build of the 288 round passed on Debian 12 as well. The updater was killed, and the power cut, at each of nine steps of an update. Each time the update was finished or undone. Versions that couldn't start went back by themselves, and what was written on a version with a newer database was kept when going back.
 
