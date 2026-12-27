@@ -209,6 +209,19 @@ On 26 December 2026 the Android 16 phone emulator saved on over a slow connectio
 - `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart test/format_check_test.dart` in `apps/flutter`.
 - `python3 tests/integration/series_order.py` puts ordinary tagged files in a folder library of a real server and compares the order on a phone and a TV. It needs `ffmpeg`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
-- `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet, so the iPhone's lock screen is unchecked. The test runner used to hang because it is started stopped over SSH; the script now lets it go on. On 27 December 2026 the runner then ran on iOS 26.5, but couldn't load the test, which was linked to the app's plugins. The link is gone, and the next run has to show whether that is enough.
+- `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and looks for the buttons. It ends in a failure on iOS 26.5, because that simulator shows none: see [the lock screen in a simulator](#the-lock-screen-in-a-simulator).
 - `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.
 - The test files are generated tones: see [the fixtures](../../../tests/fixtures/README.md).
+
+### The lock screen in a simulator
+
+Run on December 27, 2026 with the iPhone 17 Pro simulator of iOS 26.5, on the code of build 296 with the first changes for 297. It used a debug build, a server inside the app and generated tones. The last of its three complete runs gave this:
+
+| Question for [#127](https://github.com/StevenBuglione/wordperch/issues/127) | What the simulator showed |
+| --- | --- |
+| Does the recording go on when the screen is locked? | Yes, and the music under it too. Both reached 70 seconds through five locks |
+| Does the app hand the system what it needs? | Yes. The system's own record has the chapter's name, the speed, and six buttons: play, pause, both in one, 15 seconds back, 30 ahead and a place to move to |
+| Do the buttons show on the lock screen? | Not shown. The simulator drew none there, and its Control Centre was empty |
+| Does a press reach the book? Does the next chapter's name appear? | Not tried, since there was nothing to press |
+
+A simulator can't answer these at all, so only a real iPhone can: headphone buttons, a call or Siri in between, another app that takes the sound, a phone locked for an hour in a pocket, and what iOS stops to save the battery. The two unanswered questions above belong to the same walk. Until someone has done it, the criterion about the lock screen on phones stays open.
