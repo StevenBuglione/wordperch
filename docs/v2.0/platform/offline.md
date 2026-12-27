@@ -49,6 +49,25 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - Covers of books the reader kept carry a small download mark in the corner. Covers too small to hold one (thumbnails under 72 dp) go without.
   - Settings → Library and server → **On this phone / tablet / browser** shows a storage line ("4.7 MB used. 3 books available offline.") with **Remove downloads**, and lists each kept book, the automatic copy and any places waiting to be sent.
 
+### When a reader may no longer open a book
+
+A reader can lose a book when its library is taken from them, an age limit changes or a loan ends. The book then leaves everything that shows it, and the reader's own work stays.
+
+| | While access is gone | When it comes back |
+| --- | --- | --- |
+| The book on the server: text, file, cover, contents, X-Ray, search, chat about it | Refused with `book_not_found`, or left out of lists | As before |
+| A TV that shows it | The next request is refused | The reader sends it to the TV again |
+| A study question that was queued | Its answer is refused, even if it arrives later | It can be read until it expires |
+| Notes, highlights with the words they mark, saved study questions, notebook pages and chats | They stay the reader's. They can be read, changed, exported and deleted | As before, on the same passages |
+| Places, bookmarks and reading history | They stay on the server, out of sight | As before |
+| A book kept on a device | It stays until the device next reaches the server. Then its text and pictures go | The reader keeps it again |
+| A place read offline and not sent yet | The device keeps the place without the book | It is sent once, unless a newer place was saved elsewhere |
+| A note or notebook page written offline and not sent yet | It stays on the device, and nothing else waits for it | It is sent once |
+
+- A device that is offline can't know that access ended. Until it reaches the server, a kept book can still be read there.
+- Work that waits on a device belongs to the reader who wrote it. It is never sent for another reader who signs in on the same device.
+- An audiobook kept on a device goes the same way, but a listening place that wasn't sent yet goes with it.
+
 ## Alternatives considered
 
 - **Caching Kavita's responses rather than WordPerch's prepared books.** Rejected. Kavita's answers carry its own sessions and paging. Reading needs only the prepared text and the original, which WordPerch already owns.
@@ -66,10 +85,6 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 ## Verification
 
 - The conformance suite runs against a Kavita stand-in that can go down. "a book reads on while its library is down" (`suite/reading.rs`) and "a book opens from the copy kept while its library is down" (`suite/prepare.rs`) check that a book the reader opened still reads while Kavita returns 503, and that other books and other readers are refused.
-- `apps/flutter/test/saved_books_test.dart` covers devices:
-  - automatic keeping holds only the current and next chapter, fetches only what's new and is replaced by the next book;
-  - a book kept whole is left as it is;
-  - a place read offline is sent on reconnect;
-  - removing one book, or all of them with Remove downloads, keeps only books with a place still to send;
-  - comics kept with their pages, and borrowed books never kept.
+- `a_book_taken_away_leaves_only_the_readers_own_words_and_comes_back_whole` (`crates/http/src/api/catalog/scheduled/tests/taken.rs`) asks every read operation of the API, on a phone and a paired TV, before a book is taken away, while it is gone and after it is back. A second reader in the same household is asked too.
+- On devices, `kept_books_refused_test.dart` covers a kept book that is refused and its place, `note_queue_test.dart` a note, `page_writer_test.dart` a notebook page, and `kept_books_owner_test.dart` and `kept_books_inherited_place_test.dart` a device that changed readers (all in `apps/flutter/test`).
 - `apps/flutter/test/offline_pictures_test.dart` covers a kept book's pictures: size, failures, Wi-Fi, permission, removal, and a book kept before pictures were.

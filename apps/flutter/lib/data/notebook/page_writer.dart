@@ -376,6 +376,7 @@ class PageWriter extends ChangeNotifier {
         if (!_closed) notifyListeners();
       } on ApiFailure catch (error) {
         if (_closed) return;
+        if (error.code == 'book_not_found') return _wait();
         if (error.status == 404) {
           await _rebear(draft);
           continue;
