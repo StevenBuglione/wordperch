@@ -7320,6 +7320,7 @@ final class BookJournal {
     required this.questions,
     required this.scraps,
     required this.scrapCount,
+    this.unnumbered,
     this.next,
     this.canMakeOnePage,
   });
@@ -7332,6 +7333,7 @@ final class BookJournal {
     questions: switch (json['questions']) { final v? => [for (final e in v as List) NoteQuestion.fromJson(e as Json)], _ => throw const FormatException('questions') },
     scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
     scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
+    unnumbered: switch (json['unnumbered']) { null => null, final v => [for (final e in v as List) NoteUnnumbered.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => v as String },
     canMakeOnePage: switch (json['canMakeOnePage']) { null => null, final v => v as bool },
   );
@@ -7343,6 +7345,7 @@ final class BookJournal {
   final List<NoteQuestion> questions;
   final List<NoteScrap> scraps;
   final int scrapCount;
+  final List<NoteUnnumbered>? unnumbered;
   final String? next;
   final bool? canMakeOnePage;
 
@@ -7354,6 +7357,7 @@ final class BookJournal {
     'questions': [for (final e in questions) e.toJson()],
     'scraps': [for (final e in scraps) e.toJson()],
     'scrapCount': scrapCount,
+    if (unnumbered != null) 'unnumbered': [for (final e in unnumbered!) e.toJson()],
     if (next != null) 'next': next!,
     if (canMakeOnePage != null) 'canMakeOnePage': canMakeOnePage!,
   };
@@ -16115,6 +16119,26 @@ final class NoteTrialRequest {
     'page': page,
     if (rule != null) 'rule': rule!,
     if (layout != null) 'layout': layout!,
+  };
+}
+
+final class NoteUnnumbered {
+  const NoteUnnumbered({
+    required this.title,
+    this.after,
+  });
+
+  factory NoteUnnumbered.fromJson(Json json) => NoteUnnumbered(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    after: switch (json['after']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String title;
+  final int? after;
+
+  Json toJson() => {
+    'title': title,
+    if (after != null) 'after': after!,
   };
 }
 

@@ -51,6 +51,7 @@ class Journal {
     this.scrapCount = 0,
     this.next,
     this.canMakeOnePage = false,
+    this.unnumbered = const {},
   });
 
   factory Journal.fromJson(Json json) => Journal(
@@ -65,6 +66,10 @@ class Journal {
     scrapCount: (json['scrapCount'] as num?)?.toInt() ?? 0,
     next: json['next'] as String?,
     canMakeOnePage: json['canMakeOnePage'] == true,
+    unnumbered: {
+      for (final chapter in items(json, 'unnumbered'))
+        chapter['title'] as String: (chapter['after'] as num?)?.toInt() ?? 0,
+    },
   );
 
   final String book, title;
@@ -74,6 +79,7 @@ class Journal {
   final int pageCount, scrapCount;
   final String? next;
   final bool canMakeOnePage;
+  final Map<String, int> unnumbered;
 
   PageCard? get onePage =>
       pages.where((page) => page.kind == PageKind.book).firstOrNull;
@@ -94,6 +100,7 @@ class Journal {
     scrapCount: scrapCount,
     next: more.next,
     canMakeOnePage: canMakeOnePage,
+    unnumbered: {...more.unnumbered, ...unnumbered},
   );
 }
 
@@ -152,26 +159,35 @@ JournalThread threadOf(Journal journal, {int? here}) {
   for (final scrap in scraps) {
     at(scrap.chapter, scrap.chapterTitle).scraps.add(scrap);
   }
-  final placed = [
-    for (final stretch in stretches.values)
-      if (stretch.chapter != null) stretch,
-  ]..sort((a, b) => a.chapter!.compareTo(b.chapter!));
+  final loose = stretches.remove((chapter: null, name: null));
+  final order = journal.unnumbered.keys.toList();
+  (int, int) spot(JournalStretch stretch) => switch (stretch.place) {
+    (chapter: final int number, name: _) => (number, -1),
+    (chapter: _, name: final name) => (
+      journal.unnumbered[name] ?? 0,
+      order.indexOf(name ?? ''),
+    ),
+  };
+  final placed = stretches.values.toList()
+    ..sort((a, b) {
+      final (one, two) = (spot(a), spot(b));
+      final apart = one.$1.compareTo(two.$1);
+      return apart == 0 ? one.$2.compareTo(two.$2) : apart;
+    });
   return (
     people: [
       for (final page in journal.pages)
         if (page.kind == PageKind.person) page,
     ],
     read: [
-      for (final stretch in stretches.values)
-        if (stretch.place.name != null) stretch,
       for (final stretch in placed)
-        if (here == null || stretch.chapter! <= here) stretch,
+        if (here == null || spot(stretch).$1 <= here) stretch,
     ],
     later: [
       for (final stretch in placed)
-        if (here != null && stretch.chapter! > here) stretch,
+        if (here != null && spot(stretch).$1 > here) stretch,
     ],
-    loose: stretches[(chapter: null, name: null)],
+    loose: loose,
   );
 }
 

@@ -23,6 +23,7 @@ use super::tidying::whole::{by_hand, offered};
 use crate::{Ports, Services};
 
 mod tv;
+mod unnumbered;
 mod way;
 
 const LARGEST: usize = 4_000_000;
@@ -136,7 +137,7 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
             let (book, before) = (book.clone(), query(&call.parts.uri, "before"));
             let read = move |db: &Connection, grant: &Grant, _: i64| {
                 let journal = S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())?;
-                offered::<S>(db, &grant.id, journal)
+                offered::<S>(db, &grant.id, unnumbered::placed::<S>(db, &grant.id, journal)?)
             };
             Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }

@@ -1,6 +1,5 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/notebook/stage.dart';
 import 'package:wordperch_playground/reader/notebook/thread.dart';
@@ -138,8 +137,18 @@ void main() {
             said(find.byType(NotebookStage), 'Chapter 7, $_long'),
             findsWidgets,
           );
-          whole(tester, find.byType(NotebookStage), RegExp('(^|, )Part Two'));
         }
+        final part = RegExp('(^|, )Part Two');
+        for (
+          var pull = 0;
+          pull < 10 &&
+              said(find.byType(NotebookStage), part).evaluate().isEmpty;
+          pull++
+        ) {
+          await tester.dragFrom(const Offset(195, 1200), const Offset(0, -400));
+          await tour.settle(4);
+        }
+        whole(tester, find.byType(NotebookStage), part);
         tour.start(openNotePage(tour.context, stage.doors, id: 'gate'));
         await tour.settle(20);
         final page = find.byType(NotePageView);

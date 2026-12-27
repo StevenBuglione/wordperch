@@ -216,6 +216,7 @@ pub(crate) fn journal<P: Ports<Sqlite>>(
     };
     Ok(BookJournal {
         can_make_one_page: None,
+        unnumbered: Vec::new(),
         title: P::title(db, &work)?,
         pages: read::listed(db, reader, &only, LISTED)?.pages,
         page_count: read::count(db, reader, &books)?,

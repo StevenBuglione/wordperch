@@ -53,7 +53,7 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Bookmarks and highlights | `chapterTitle` beside `chapter` |
 | Highlights and notes, for one book and in the list of all | `chapterTitle` beside `chapter` |
 | Citations in a chat | `chapterTitle` beside `chapter`, when a chat is read |
-| The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. In a book's journal, notes of a chapter without a number stand under its name. |
+| The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. In a book's journal, notes of a chapter without a number stand under its name, in the book's order: `unnumbered` says after which number each comes. |
 | "Where You Stopped" | `lastLinesTitle` in the book's `catch-up` |
 | Automations | `chapter.name` and `highlight.chapterName` for a webhook, and above the notes in a Markdown export. A plugin's hook [hears it](automations.md) through `event-chapters`. |
 | Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |

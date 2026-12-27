@@ -63,6 +63,12 @@ pub struct BookJournal {
     #[wire(description = "Up to 60 highlights, notes and questions no page has used yet, newest first.")]
     pub scraps: Vec<NoteScrap>,
     pub scrap_count: i64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(
+        optional,
+        description = "Where the chapters without a number stand that these pages, questions and scraps name. Absent when they name none."
+    )]
+    pub unnumbered: Vec<NoteUnnumbered>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
@@ -75,6 +81,19 @@ pub struct BookJournal {
         description = "True when the reader has finished the book and can ask for what they kept to be put on one page. Absent otherwise."
     )]
     pub can_make_one_page: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteUnnumbered {
+    #[wire(description = "The chapter's name in the book's own table of contents.")]
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The number of the last numbered chapter before it. Absent when it comes before them all."
+    )]
+    pub after: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

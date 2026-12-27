@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../market/parts.dart' show largeText;
 
 class NotesRow extends StatelessWidget {
   const NotesRow({
@@ -24,6 +25,8 @@ class NotesRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final large = largeText(context);
+    final lines = large ? 4 : 2;
     final more = detail?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
     return Press(
       [name, if (more.isNotEmpty) more, ?trailing].join('. '),
@@ -54,7 +57,7 @@ class NotesRow extends StatelessWidget {
                     children: [
                       Text(
                         name,
-                        maxLines: 2,
+                        maxLines: lines,
                         overflow: TextOverflow.ellipsis,
                         style: italic
                             ? type(
@@ -75,13 +78,15 @@ class NotesRow extends StatelessWidget {
                           more,
                           15,
                           color: tone.coverCaption,
-                          lines: 2,
+                          lines: lines,
                           height: 1.32,
                         ),
+                      if (trailing case final said? when large)
+                        text(said, 15, color: tone.coverCaption),
                     ],
                   ),
                 ),
-                if (trailing case final said?)
+                if (trailing case final said? when !large)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 12),
                     child: text(said, 15, color: tone.coverCaption),

@@ -83,6 +83,40 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
 }
 
 #[tokio::test]
+async fn a_journal_says_where_the_chapters_without_a_number_stand() {
+    let world = World::new();
+    world.read(ANN, "e1", "three", 900);
+    let path = format!("me/notebook/books/{BOOK}");
+    let sections: Vec<String> = {
+        let mut asked = world
+            .db
+            .prepare("SELECT href FROM reading_chapter WHERE edition_id='e1' ORDER BY number")
+            .unwrap();
+        let found = asked.query_map([], |r| r.get(0)).unwrap();
+        found.collect::<Result<_, _>>().unwrap()
+    };
+    let between = "UPDATE reading_chapter SET number=NULL, title=?1 WHERE edition_id='e1' AND href=?2";
+    world.db.execute(between, ["Part One", &sections[0]]).unwrap();
+    world.db.execute(between, ["Interlude", &sections[2]]).unwrap();
+    note(&world, "late", &sections[2], 40);
+    let journal: BookJournal = get(&world, ANN, &path).await;
+    let placed: Vec<_> = journal
+        .unnumbered
+        .iter()
+        .map(|one| (one.title.as_str(), one.after))
+        .collect();
+    assert_eq!(placed, [("Interlude", Some(2))], "only a name that is told is placed");
+    note(&world, "early", &sections[0], 40);
+    let journal: BookJournal = get(&world, ANN, &path).await;
+    let placed: Vec<_> = journal
+        .unnumbered
+        .iter()
+        .map(|one| (one.title.as_str(), one.after))
+        .collect();
+    assert_eq!(placed, [("Part One", None), ("Interlude", Some(2))]);
+}
+
+#[tokio::test]
 async fn a_model_is_given_only_scraps_the_reader_has_reached() {
     let world = World::new();
     world.read(ANN, "e1", "one", 900);

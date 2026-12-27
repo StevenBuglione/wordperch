@@ -200,8 +200,8 @@ pub use note_pages::{
     NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin,
     NotePageChanged, NotePageConflict, NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink,
     NotePageTouched, NotePageUndone, NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap,
-    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook,
-    NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
+    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NoteUnnumbered,
+    NotebookBook, NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{

@@ -17722,6 +17722,11 @@
             "description": "Up to 60 highlights, notes and questions no page has used yet, newest first."
           },
           "scrapCount": {"type": "integer"},
+          "unnumbered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteUnnumbered"},
+            "description": "Where the chapters without a number stand that these pages, questions and scraps name. Absent when they name none."
+          },
           "next": {
             "type": "string",
             "description": "Send it back as before for older scraps; absent when these are the last."
@@ -21464,6 +21469,17 @@
           "page": {"type": "string", "maxLength": 64},
           "rule": {"type": "string", "maxLength": 64},
           "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      },
+      "NoteUnnumbered": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string", "description": "The chapter's name in the book's own table of contents."},
+          "after": {
+            "type": "integer",
+            "description": "The number of the last numbered chapter before it. Absent when it comes before them all."
+          }
         }
       },
       "NotebookBook": {
