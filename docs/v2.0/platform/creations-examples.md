@@ -547,6 +547,53 @@ When you finish one, the next in your list is ready.
 - **The list can be deleted.** Closed: the helper waits and asks "Which collection now?"
 - **Order in a collection** has to exist. Smart shelves have a rule instead of an order, so only collections can be chosen here.
 
+## Keep what I finish
+
+Finished books gather in one place by themselves.
+
+> When you finish a book, it goes into **Which collection?**.
+>
+> On Home, you see up to **twelve** books from **Which collection?**.
+
+**Needs:** the books you can open, what you read, putting books in a collection you choose.
+
+```json
+{
+  "format": 1,
+  "name": "Keep what I finish",
+  "icon": "bookmark",
+  "choices": {"shelf": {"label": "Which collection", "kind": "own-collection"}},
+  "rules": [
+    {
+      "id": "keep",
+      "when": [{"event": "book.finished"}],
+      "then": [{"shelve": {"in": {"choice": "shelf"}, "book": {"event": "book"}}}]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "kept",
+          "from": "books",
+          "shelf": {"choice": "shelf"},
+          "sort": {"by": "shelf-place", "down": true},
+          "most": 12
+        }
+      ],
+      "parts": [{"covers": {"books": "kept"}}],
+      "empty": "The next book you finish goes in here."
+    }
+  ]
+}
+```
+
+**Gaps**
+
+- **A shared collection belongs to someone else.** So only the reader's own can be chosen.
+- **Books finished earlier** aren't added. It starts with the next one.
+
 # Plugins
 
 Shown as the part of the manifest that is new, and what the plugin calls. The interfaces are in
