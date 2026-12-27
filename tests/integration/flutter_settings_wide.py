@@ -132,7 +132,7 @@ def special_days(settings, wp, owner):
     page.wait_for_timeout(700)
     held = []
     slow = re.compile("admin/home/dates/")
-    page.route(slow, held.append)
+    page.route(slow, lambda route: held.append(route))
     button(page, WORDS.commonRemove).last.click()
     page.wait_for_timeout(700)
     page.keyboard.press("Escape")
