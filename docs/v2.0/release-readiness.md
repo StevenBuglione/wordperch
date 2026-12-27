@@ -134,7 +134,7 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone, and from 291 to 292, back and forward again with a script in place of the app. Web reader only |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
 | A signed TV update | Real on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807) and [December 27](WP-10-OPERATIONS.md#rehearsal-with-a-television). With mixed versions on an emulator |
-| Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
+| Restore on another computer | [Tested](WP-10-OPERATIONS.md#rehearsal-of-december-27-2026) on December 27 with the release bundle of build 295, Kavita included: every check passed. Also without the encryption key, with a wrong one, and with the right one back |
 | Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader or an admin closed stays closed when a backup is restored ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
 | Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. Last repeated on December 27, on Debian 12 without internet |
 
@@ -151,7 +151,6 @@ Release Please is still the only GitHub Action.
 | Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
 | Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
-| Restoring everything on another computer, Kavita included, was last done with the old server | Before | The team. No person needed | [#80](https://github.com/StevenBuglione/wordperch/issues/80) |
 | Android phones: emulator only | Say so | Someone with an Android phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#253](https://github.com/StevenBuglione/wordperch/issues/253) |
 | The TV remote, and changing readers on a real TV | Say so | Someone at the TV | [#5](https://github.com/StevenBuglione/wordperch/issues/5) |
 | ARM computers, Firefox outside Linux, Safari on a Mac | Say so | Anyone who has one | [#362](https://github.com/StevenBuglione/wordperch/issues/362) |
@@ -169,11 +168,10 @@ Release Please is still the only GitHub Action.
 
 ## From "not yet" to "go"
 
-1. The restore on another computer is repeated with this server.
-2. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
-3. The owner answers the open questions, says which issues can wait, and makes the release key.
-4. #86 repeats the checks on the last commit, also those the full gate doesn't run because they need a real Kavita, Docker and a browser: `tools/verify household`, the same with `--private-ca` and with `--same-origin-replacement`, and `tests/integration/flutter_fresh_kavita.py` ([what each one covers](platform/kavita-component.md#isolated-verification)). This page then gets that commit, its date and a new recommendation.
-5. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
-6. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
+1. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
+2. The owner answers the open questions, says which issues can wait, and makes the release key.
+3. #86 repeats the checks on the last commit, also those the full gate doesn't run because they need a real Kavita, Docker and a browser: `tools/verify household`, the same with `--private-ca` and with `--same-origin-replacement`, and `tests/integration/flutter_fresh_kavita.py` ([what each one covers](platform/kavita-component.md#isolated-verification)). This page then gets that commit, its date and a new recommendation.
+4. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
+5. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
 
 **For 1.0: put it off.** It also needs a real Android phone, iPad and TV with its remote, screen readers on each, and a signed update on each. Those are the open criteria of [#294](https://github.com/StevenBuglione/wordperch/issues/294), [#253](https://github.com/StevenBuglione/wordperch/issues/253) and [#7](https://github.com/StevenBuglione/wordperch/issues/7).
