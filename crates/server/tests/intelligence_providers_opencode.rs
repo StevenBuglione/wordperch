@@ -12,6 +12,7 @@ mod opencode_harness {
     mod beside;
     mod blank;
     mod image;
+    mod parity;
     mod refusals;
     mod relay;
     mod spending;
