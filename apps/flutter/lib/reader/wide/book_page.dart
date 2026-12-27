@@ -175,7 +175,7 @@ class WideBookPage extends StatelessWidget {
     final known = detail.book;
     final author = known.author ?? detail.writers.firstOrNull;
     final saved = session.readingSpot.value;
-    final heard = known.recording?.playable ?? false ? known.recording : null;
+    final heard = known.recording;
     final told = _told(context);
     final length = readingLength(context, known);
     final said = known.recorded && known.percent <= 0
@@ -240,7 +240,8 @@ class WideBookPage extends StatelessWidget {
                           tracking: -.35,
                           color: Tones.of(context).coverCaption,
                         ),
-                      if (heard case final copy?) RecordedLine(known, copy),
+                      if (heard case final copy?)
+                        RecordedLine(known, copy, details: detail.recording),
                       if (known.loan case final loan?)
                         text(
                           borrowedUntil(context, loan),

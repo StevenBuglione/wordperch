@@ -24,8 +24,8 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) {
-            intent.getStringExtra(STOP)?.let { tell?.invoke("stop", it) }
+        if (intent?.action == PAUSE) {
+            intent.getStringExtra(PAUSE)?.let { tell?.invoke("pause", it) }
             if (said == null) stopSelf()
         } else if (!raise() || said == null) {
             end()
@@ -36,7 +36,7 @@ class DownloadService : Service() {
     override fun onTimeout(startId: Int, type: Int) {
         val telling = tell
         end()
-        telling?.invoke("paused", null)
+        telling?.invoke("ended", null)
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) = end()
@@ -58,7 +58,7 @@ class DownloadService : Service() {
                 startForeground(ID, shown)
             }
         } catch (refused: IllegalStateException) {
-            tell?.invoke("paused", null)
+            tell?.invoke("ended", null)
             return false
         }
         if (awake == null) {
@@ -81,13 +81,13 @@ class DownloadService : Service() {
         val text: String,
         val percent: Int,
         val heading: String,
-        val stop: String,
+        val pause: String,
     )
 
     companion object {
         private const val ID = 114
         private const val CHANNEL = "downloads"
-        private const val STOP = "stop"
+        private const val PAUSE = "pause"
         private const val LONGEST = 6 * 60 * 60 * 1000L
         private var running: DownloadService? = null
         private var said: Said? = null
@@ -148,11 +148,11 @@ class DownloadService : Service() {
                 .addAction(
                     Notification.Action.Builder(
                         Icon.createWithResource(context, R.drawable.ic_alert),
-                        said.stop,
+                        said.pause,
                         PendingIntent.getService(
                             context,
                             0,
-                            Intent(context, DownloadService::class.java).setAction(STOP).putExtra(STOP, said.id),
+                            Intent(context, DownloadService::class.java).setAction(PAUSE).putExtra(PAUSE, said.id),
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                         ),
                     ).build(),

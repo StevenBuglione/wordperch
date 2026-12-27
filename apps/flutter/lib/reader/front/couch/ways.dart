@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
 import '../../../data/reading_settings.dart';
+import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
 import '../../first_words.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../listening/recorded_line.dart';
 import '../../previously/open.dart';
 import '../../shelves.dart';
 import '../reading_button.dart';
@@ -68,7 +70,9 @@ class CouchWays extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     final run = book.recorded ? null : read, aloud = listen;
-    final spoken = aloud != null && (read != null || book.recording != null);
+    final copy = book.recording;
+    final silent = book.recorded && !copy!.playable;
+    final spoken = aloud != null && !silent && (read != null || copy != null);
     return FirstWords(
       session,
       aloud == null || book.recording != null ? null : book,
@@ -129,6 +133,11 @@ class CouchWays extends StatelessWidget {
                 round: true,
               ),
             ),
+            if (silent)
+              SizedBox(
+                width: 760,
+                child: text(unheardIn(words, copy.unheard), 24, lines: 3),
+              ),
           ],
         ),
       ),
