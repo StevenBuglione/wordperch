@@ -39,6 +39,7 @@ fn helpers(code: &str) -> Option<u16> {
         "helper_not_found" => 404,
         "helpers_full" | "helper_changed" | "helper_enough" | "helper_entry_changed" => 409,
         "invalid_helper" => 422,
+        "helper_failed" => 503,
         _ => return None,
     })
 }

@@ -6,7 +6,7 @@ use super::{PATH, Shelves, ids, turned, words};
 const DIARY: &str = "reading-diary";
 
 impl Shelves {
-    fn printed(&self, book: &str) {
+    pub(super) fn printed(&self, book: &str) {
         let edition = format!("{book}-e");
         self.stocked.run(
             "INSERT INTO reading_edition VALUES(?1,?2,?1,'epub-text-v1')",
@@ -20,7 +20,7 @@ impl Shelves {
         }
     }
 
-    fn highlights(&self, book: &str, nth: i64, quote: &str) {
+    pub(super) fn highlights(&self, book: &str, nth: i64, quote: &str) {
         self.stocked.run(
             "INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,created_at,updated_at)
              VALUES(?1||'-'||?3,?2,?1,?1||'-e','two',?3,?3+9,?4,'',?3,?3)",
@@ -67,20 +67,20 @@ impl Shelves {
         (shelves, own)
     }
 
-    async fn finished(&self, own: &str, book: &str) -> Value {
+    pub(super) async fn finished(&self, own: &str, book: &str) -> Value {
         self.finishes(book);
         self.at(now()).await;
         self.done("GET", own, Value::Null).await
     }
 
-    async fn on_paper(&self, page: &Value) -> Vec<String> {
+    pub(super) async fn on_paper(&self, page: &Value) -> Vec<String> {
         let id = page["card"]["diary"]["page"].as_str().unwrap();
         let page = self.done("GET", &format!("me/notebook/pages/{id}"), Value::Null).await;
         let blocks = page["blocks"].as_array().unwrap().iter();
         blocks.map(|block| block["text"].as_str().unwrap().to_owned()).collect()
     }
 
-    async fn runs(&self, own: &str) -> Vec<Value> {
+    pub(super) async fn runs(&self, own: &str) -> Vec<Value> {
         let history = self.done("GET", &format!("{own}/history"), Value::Null).await;
         history["runs"].as_array().unwrap().clone()
     }
