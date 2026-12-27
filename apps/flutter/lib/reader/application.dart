@@ -522,7 +522,14 @@ class _ReaderApplication extends State<ReaderApplication>
               if (!reader.libraryAvailable && !widget.api.isDisplay) {
                 entered = true;
                 _watch(reader);
-                return _finishing(reader, EmptyLibrary(access, reader));
+                return _finishing(
+                  reader,
+                  ApprovalWatch(
+                    widget.api,
+                    me: reader.name,
+                    child: EmptyLibrary(access, reader),
+                  ),
+                );
               }
               final style = StyleScope.of(context);
               if (!widget.api.isDisplay &&
@@ -539,6 +546,7 @@ class _ReaderApplication extends State<ReaderApplication>
                   ).copyWith(viewInsets: phoneInsets),
                   child: ApprovalWatch(
                     widget.api,
+                    me: reader.name,
                     child: SoundRoom(
                       root: true,
                       Workspace(

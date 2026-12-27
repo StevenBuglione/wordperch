@@ -64,9 +64,9 @@ fn a_backup_over_a_gigabyte_is_copied_and_brought_back_in_little_memory() {
     for (id, size) in ["one", "two", "three"].into_iter().zip(BOOKS) {
         old.add_large_book(id, size);
     }
-    let small = old.newest("nightly");
+    let small = old.by_hand();
     old.copy_now();
-    old.until("the large backup is made", || old.newest("nightly") != small);
+    old.until("the large backup is made", || old.by_hand() != small);
     old.everyone_is_signed_in();
     let (mut idle, mut busy) = (Vec::new(), Vec::new());
     for _ in 0..50 {

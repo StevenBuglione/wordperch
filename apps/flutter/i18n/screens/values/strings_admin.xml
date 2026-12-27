@@ -832,4 +832,20 @@
     <string name="admin_open_in_browser">Open %1$s in browser</string>
     <!-- %1$s is a price, such as 0.02 USD. -->
     <string name="admin_usage_about_price">About %1$s</string>
+    <string name="admin_approval_other_body">%1$s wants to open Your server on another device. Say yes only if you know it’s them.</string>
+    <string name="admin_approval_other_yes">Yes, it’s %1$s</string>
+    <string name="admin_approval_other_no">It isn’t them. Sign it out</string>
+    <string name="admin_plugin_may_provide">Show the books of another library here</string>
+    <string name="admin_plugin_may_write">Change the details of books in that library</string>
+    <string name="admin_plugin_may_finished">Know when someone finishes a book</string>
+    <string name="admin_plugin_may_chapter">Know when someone finishes a chapter</string>
+    <string name="admin_plugin_may_highlight">Know when someone highlights a passage</string>
+    <string name="admin_plugin_may_note">Know when someone writes a note</string>
+    <string name="admin_plugin_may_quiz">Know when someone finishes a quiz</string>
+    <string name="admin_plugin_may_added">Know when a book is added</string>
+    <string name="problem_registry">Check the name and the address. An address looks like ghcr.io/example/plugins.</string>
+    <string name="problem_registry_key">That isn’t a public key WordPerch can use. Paste the publisher’s whole key, from its first line to its last.</string>
+    <string name="problem_registry_added">That registry is already added.</string>
+    <string name="problem_registry_silent">That registry didn’t answer. Check its address, or try again later.</string>
+    <string name="problem_registry_unsigned">This registry isn’t signed with the key you added, so nothing in it can be installed.</string>
 </resources>

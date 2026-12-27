@@ -346,12 +346,16 @@ async fn a_text_and_a_recording_of_the_same_title_wait_for_an_admin() {
         .into();
     let store = shelf.house.server.store().unwrap();
     let matches = store
-        .read(|db| Ok::<_, wordperch_store::Error>(wordperch_library::works::matches(db, &[])?))
+        .read(|db| Ok::<_, wordperch_store::Error>(wordperch_library::works::matches(db, &[], "An earlier library")?))
         .unwrap();
     let [offered] = matches.suggestions.as_slice() else {
         panic!("{matches:?}");
     };
     assert!(!offered.same_library);
+    assert_eq!(
+        (&*offered.a.library, &*offered.b.library),
+        ("An earlier library", "An earlier library")
+    );
     let admin = |path: &'static str| shelf.ask(&shelf.house.owner, "GET", path, Value::Null);
     let pair = admin("admin/works/matches").await.body["suggestions"][0].clone();
     assert_eq!(

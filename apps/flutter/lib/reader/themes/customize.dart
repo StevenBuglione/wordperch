@@ -56,7 +56,8 @@ class ThemeCustomize extends StatelessWidget {
     final w = context.words, look = edit.look, focus = edit.r.focus;
     final widest =
         (MediaQuery.sizeOf(context).width * .22 / 4).floorToDouble() * 4;
-    String percent(double v) => '${(v * 100).round()}%';
+    String percent(double v) =>
+        context.words.readerChapterShare((v * 100).round());
     Widget row(
       String key,
       String label,

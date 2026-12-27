@@ -36,10 +36,8 @@ fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
         "UPDATE api_key SET revoked_at=2 WHERE id='k2';
          UPDATE reader_account SET password_hash='now',recovery_verifier=randomblob(32);",
     );
-    assert_eq!(
-        server.as_owner("GET", &check).body,
-        json!({"passwords": ["Ann"], "passkeys": []})
-    );
+    let from_a_browser = server.send("GET", &check, "", Some(&server.owner), None).unwrap();
+    assert_eq!(from_a_browser.body, json!({"passwords": ["Ann"], "passkeys": []}));
     assert_eq!(server.as_owner("GET", "admin/backups/another").status, 404);
     let unsigned = server.ask("GET", &check, None, None);
     assert_eq!(

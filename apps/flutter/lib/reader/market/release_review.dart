@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart' show MarketplaceRelease;
 import '../admin/decision_sheet.dart';
+import '../admin/plugin_grants.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 
@@ -13,6 +14,11 @@ String _origin(ReaderStrings w, MarketplaceRelease release) {
   };
   return '${release.source} · $channel';
 }
+
+bool _outside(MarketplaceRelease release) => release.channel != 'bundled';
+
+String _said(ReaderStrings w, List<String> grants) =>
+    [for (final grant in grants) pluginMay(w, grant)].join('\n');
 
 class ReleaseOrigin extends StatelessWidget {
   const ReleaseOrigin(this.release, {super.key});
@@ -45,13 +51,13 @@ Future<bool> reviewRelease(
   points: (w) => [
     if (program != null) (title: w.marketProgramRequired, text: program),
     if (additions.isNotEmpty)
-      (title: w.marketAsksNew, text: additions.join('\n')),
+      (title: w.marketAsksNew, text: _said(w, additions)),
     (
       title: w.marketGrants,
-      text: permissions.isEmpty ? w.marketNoGrants : permissions.join('\n'),
+      text: permissions.isEmpty ? w.marketNoGrants : _said(w, permissions),
     ),
-    if (release.signer.isNotEmpty)
+    if (_outside(release) && release.signer.isNotEmpty)
       (title: w.marketSigner, text: release.signer),
-    (title: w.marketFingerprint, text: release.digest),
+    if (_outside(release)) (title: w.marketFingerprint, text: release.digest),
   ],
 );

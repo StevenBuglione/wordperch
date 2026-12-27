@@ -11,6 +11,6 @@ extension BookStanding on ReaderStrings {
   String readSoFarShort(CatalogBook book) => switch (book) {
     CatalogBook(:final startedIn?) => libraryStartedIn(startedIn),
     CatalogBook(estimate: true) => libraryAboutPercent(book.percent),
-    _ => '${book.percent}%',
+    _ => readerChapterShare(book.percent),
   };
 }

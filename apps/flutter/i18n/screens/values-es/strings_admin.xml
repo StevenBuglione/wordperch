@@ -739,4 +739,20 @@
     <string name="admin_free_model_named">Modelo gratuito · %1$s</string>
     <string name="admin_open_in_browser">Abrir %1$s en el navegador</string>
     <string name="admin_usage_about_price">Alrededor de %1$s</string>
+    <string name="admin_approval_other_body">%1$s quiere abrir Tu servidor en otro dispositivo. Acepta solo si sabes que es esa persona.</string>
+    <string name="admin_approval_other_yes">Sí, es %1$s</string>
+    <string name="admin_approval_other_no">No es esa persona. Cerrar su sesión</string>
+    <string name="admin_plugin_may_provide">Mostrar aquí los libros de otra biblioteca</string>
+    <string name="admin_plugin_may_write">Cambiar los datos de los libros de esa biblioteca</string>
+    <string name="admin_plugin_may_finished">Saber cuándo alguien termina un libro</string>
+    <string name="admin_plugin_may_chapter">Saber cuándo alguien termina un capítulo</string>
+    <string name="admin_plugin_may_highlight">Saber cuándo alguien resalta un pasaje</string>
+    <string name="admin_plugin_may_note">Saber cuándo alguien escribe una nota</string>
+    <string name="admin_plugin_may_quiz">Saber cuándo alguien termina un cuestionario</string>
+    <string name="admin_plugin_may_added">Saber cuándo se añade un libro</string>
+    <string name="problem_registry">Revisa el nombre y la dirección. Una dirección tiene esta forma: ghcr.io/example/plugins.</string>
+    <string name="problem_registry_key">WordPerch no puede usar esa clave pública. Pega la clave completa del editor, de la primera línea a la última.</string>
+    <string name="problem_registry_added">Ese registro ya está añadido.</string>
+    <string name="problem_registry_silent">Ese registro no ha respondido. Revisa su dirección o inténtalo más tarde.</string>
+    <string name="problem_registry_unsigned">Este registro no está firmado con la clave que añadiste, así que no se puede instalar nada de él.</string>
 </resources>

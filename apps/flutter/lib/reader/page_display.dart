@@ -328,8 +328,9 @@ class _TypeScale extends StatelessWidget {
                 value: value,
                 activeColor: ink,
                 inactiveColor: ink.withValues(alpha: .22),
-                label: '${(value * 100).round()}%',
-                semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+                label: context.words.readerChapterShare((value * 100).round()),
+                semanticFormatterCallback: (v) =>
+                    context.words.readerChapterShare((v * 100).round()),
                 onChanged: apply,
               ),
             ),

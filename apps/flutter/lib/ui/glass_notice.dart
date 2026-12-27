@@ -14,6 +14,11 @@ typedef NoticeAction = ({String label, VoidCallback tap});
 
 VoidCallback? _standing;
 
+OverlayState _within(BuildContext context) => switch (context) {
+  StatefulElement(state: NavigatorState(:final overlay?)) => overlay,
+  _ => Overlay.of(context),
+};
+
 VoidCallback showGlassNotice(
   BuildContext context,
   String label, {
@@ -22,7 +27,7 @@ VoidCallback showGlassNotice(
   ValueNotifier<double>? foot,
   VoidCallback? gone,
 }) {
-  final overlay = Overlay.of(context);
+  final overlay = Overlay.maybeOf(context) ?? _within(context);
   final isLong =
       label.length > 66 || MediaQuery.accessibleNavigationOf(context);
   final route = ModalRoute.of(context);

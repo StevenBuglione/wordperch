@@ -26,7 +26,7 @@ Future<void> answerSecurityNotice(
     await lock?.whenOpen();
     if (!context.mounted) return;
     if (asking != null && asking.isNotEmpty) {
-      await askIsThisYou(context, door, asking.first);
+      await askIsThisYou(context, door, asking.first, me: session.reader.name);
       return;
     }
     final device = news.device;

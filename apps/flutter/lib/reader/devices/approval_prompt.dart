@@ -64,13 +64,15 @@ Future<bool> adminPassword(
 Future<void> askIsThisYou(
   BuildContext context,
   AdminDoor door,
-  AdminApprovalRequest asking,
-) => showPhoneForm(context, IsThisYou(door, asking));
+  AdminApprovalRequest asking, {
+  required String me,
+}) => showPhoneForm(context, IsThisYou(door, asking, me: me));
 
 class IsThisYou extends StatefulWidget {
-  const IsThisYou(this.door, this.asking, {super.key});
+  const IsThisYou(this.door, this.asking, {required this.me, super.key});
   final AdminDoor door;
   final AdminApprovalRequest asking;
+  final String me;
   @override
   State<IsThisYou> createState() => _IsThisYou();
 }
@@ -152,6 +154,7 @@ class _IsThisYou extends State<IsThisYou> {
     final w = context.words;
     final tones = Tones.of(context);
     final asking = widget.asking;
+    final other = asking.account == widget.me ? null : asking.account;
     final at = TimeOfDay.fromDateTime(
       DateTime.fromMillisecondsSinceEpoch(asking.requestedAt * 1000),
     );
@@ -168,7 +171,9 @@ class _IsThisYou extends State<IsThisYou> {
             Semantics(
               header: true,
               child: text(
-                w.adminApprovalTitle,
+                other == null
+                    ? w.adminApprovalTitle
+                    : w.addingAskOneAuthor(other),
                 26,
                 bold: true,
                 align: TextAlign.center,
@@ -179,7 +184,9 @@ class _IsThisYou extends State<IsThisYou> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: text(
-                w.adminApprovalBody,
+                other == null
+                    ? w.adminApprovalBody
+                    : w.adminApprovalOtherBody(other),
                 PhoneType.row,
                 height: 1.3,
                 color: muted,
@@ -209,12 +216,14 @@ class _IsThisYou extends State<IsThisYou> {
             PhoneSignInButton(
               busy: busy,
               submit: approve,
-              label: w.adminApprovalYes,
+              label: other == null
+                  ? w.adminApprovalYes
+                  : w.adminApprovalOtherYes(other),
             ),
             gap(12),
             PhoneGroup([
               SettingsItem(
-                w.adminApprovalNo,
+                other == null ? w.adminApprovalNo : w.adminApprovalOtherNo,
                 action: SettingAction.destructive,
                 onTap: busy ? null : refuse,
               ),

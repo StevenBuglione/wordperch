@@ -97,7 +97,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
             super::people::order::serve(api, &mut call, action).await,
         ),
         Route::Tidy(action) => (Private::Before, super::tidy::serve(api, &mut call, action).await),
-        Route::Matches => (Private::Before, matches(api).await),
+        Route::Matches => (Private::Before, matches(api, language(&call.parts)).await),
         Route::Split { work, copy } => (Private::After, split(api, &call.parts, work, copy).await),
         Route::Decide => (Private::After, decide(api, &mut call).await),
         Route::Reverse { a, b } => (Private::After, reverse(api, &call.parts, a, b).await),
@@ -115,13 +115,14 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(private, result))
 }
 
-async fn matches<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn matches<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Response, Stop> {
     let names = api
         .db(|store| store.read(|db| Ok(S::LibraryMembers::names(db)?)))
         .await
         .map_err(|e| Stop::Reply(failure(&e)))?;
+    let gone = language.pick("An earlier library", "Una biblioteca anterior");
     let found = api
-        .db(move |store| store.read(|db| Ok(S::LibraryWorks::matches(db, &names)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryWorks::matches(db, &names, gone)?)))
         .await?;
     Ok(ok(&found))
 }

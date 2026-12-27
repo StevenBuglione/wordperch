@@ -143,7 +143,7 @@ All with stand-in vendors, synthetic packages and keys, a fake container engine 
 
 ## Reviewing an exact release
 
-An owner can inspect the source and channel on the plugin page. For a package with release metadata the final sheet names the publisher, program, permission set, additions, signing key when present and package fingerprint. Cancel sends no install request. Studio uses synthetic Stump metadata. Store builds omit installation and private registry credential management.
+An owner can inspect the source and channel on the plugin page. For a package with release metadata the final sheet names the publisher, program, permissions and additions, each permission in words (`pluginMay`). A package that didn't come with the server also shows its signing key, when it has one, and its fingerprint. Cancel sends no install request. Studio uses synthetic Stump metadata. Store builds omit installation and private registry credential management.
 
 The reader echoes the opaque receipt from the listing or update. The server recomputes it from the source identity, signer, listing, permissions and immutable package descriptor. An approval cannot transfer to a different source, signer or package, even at the same version. On a conflict, refresh and review the new offer. A bundled package uses its file hash. Clients from before this change can still use the bundled shelf. Registry marketplace installations require a fresh receipt. An owner using the separate low-level registry API is authorizing that direct operation.
 

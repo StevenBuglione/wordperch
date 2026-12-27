@@ -126,7 +126,9 @@ class ViewPart extends StatelessWidget {
             LinearProgressIndicator(
               value: percent,
               semanticsLabel: label,
-              semanticsValue: '${(percent * 100).toInt()}%',
+              semanticsValue: context.words.readerChapterShare(
+                (percent * 100).toInt(),
+              ),
             ),
           ],
         );

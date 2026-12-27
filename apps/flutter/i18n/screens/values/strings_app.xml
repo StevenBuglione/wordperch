@@ -242,7 +242,7 @@
     <string name="setup_kavita_ca">Check that the mounted Kavita CA bundle contains readable CA certificates.</string>
     <string name="setup_kavita_tls">Kavita's certificate wasn't trusted. Check the address's name matches the certificate, or use http:// inside your network.</string>
     <string name="setup_kavita_dns">This server can't find that name. Check the spelling, or use Kavita's IP address. For Kavita in the same Docker setup, enter http://kavita:5000.</string>
-    <string name="setup_kavita_unavailable">Nothing answered at that address. Check Kavita is running and the port is right. For Kavita in the same Docker setup, enter http://kavita:5000.</string>
+    <string name="setup_kavita_unavailable">Nothing answered at that address. Check Kavita is running and the port is right. If Kavita runs on the same server as WordPerch, try http://kavita:5000.</string>
     <string name="setup_kavita_not_kavita">Something answered at that address, but it isn't Kavita. Check the address and port: Kavita usually listens on 5000.</string>
     <string name="setup_kavita_too_old">This Kavita is too old for WordPerch. Update Kavita, then try again.</string>
     <string name="setup_kavita_key_rejected">Kavita didn't accept that Auth Key. In Kavita, open your user settings, copy an Auth Key again and paste it here.</string>

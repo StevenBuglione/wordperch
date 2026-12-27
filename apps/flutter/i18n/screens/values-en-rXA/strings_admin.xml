@@ -698,4 +698,20 @@
     <string name="admin_free_model_named">⟦Ƒŕéé ɱöđéļ · %1$s ŏñé⟧</string>
     <string name="admin_open_in_browser">⟦Öþéñ %1$s îñ ƀŕöŵšéŕ ŏñé ţ⟧</string>
     <string name="admin_usage_about_price">⟦Åƀöûţ %1$s ŏñ⟧</string>
+    <string name="admin_approval_other_body">⟦%1$s ŵåñţš ţö öþéñ Ýöûŕ šéŕʋéŕ öñ åñöţĥéŕ đéʋîçé. Šåý ýéš öñļý îƒ ýöû ķñöŵ îţ’š ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="admin_approval_other_yes">⟦Ýéš, îţ’š %1$s ŏñé⟧</string>
+    <string name="admin_approval_other_no">⟦Îţ îšñ’ţ ţĥéɱ. Šîĝñ îţ öûţ ŏñé ţŵŏ⟧</string>
+    <string name="admin_plugin_may_provide">⟦Šĥöŵ ţĥé ƀööķš öƒ åñöţĥéŕ ļîƀŕåŕý ĥéŕé ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="admin_plugin_may_write">⟦Çĥåñĝé ţĥé đéţåîļš öƒ ƀööķš îñ ţĥåţ ļîƀŕåŕý ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="admin_plugin_may_finished">⟦Ķñöŵ ŵĥéñ šöɱéöñé ƒîñîšĥéš å ƀööķ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_plugin_may_chapter">⟦Ķñöŵ ŵĥéñ šöɱéöñé ƒîñîšĥéš å çĥåþţéŕ ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="admin_plugin_may_highlight">⟦Ķñöŵ ŵĥéñ šöɱéöñé ĥîĝĥļîĝĥţš å þåššåĝé ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="admin_plugin_may_note">⟦Ķñöŵ ŵĥéñ šöɱéöñé ŵŕîţéš å ñöţé ŏñé ţŵŏ ţ⟧</string>
+    <string name="admin_plugin_may_quiz">⟦Ķñöŵ ŵĥéñ šöɱéöñé ƒîñîšĥéš å ǫûîž ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_plugin_may_added">⟦Ķñöŵ ŵĥéñ å ƀööķ îš åđđéđ ŏñé ţŵŏ⟧</string>
+    <string name="problem_registry">⟦Çĥéçķ ţĥé ñåɱé åñđ ţĥé åđđŕéšš. Åñ åđđŕéšš ļööķš ļîķé ĝĥçŕ.îö/éхåɱþļé/þļûĝîñš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="problem_registry_key">⟦Ţĥåţ îšñ’ţ å þûƀļîç ķéý ŴöŕđÞéŕçĥ çåñ ûšé. Þåšţé ţĥé þûƀļîšĥéŕ’š ŵĥöļé ķéý, ƒŕöɱ îţš ƒîŕšţ ļîñé ţö îţš ļåšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
+    <string name="problem_registry_added">⟦Ţĥåţ ŕéĝîšţŕý îš åļŕéåđý åđđéđ. ŏñé ţŵŏ ţ⟧</string>
+    <string name="problem_registry_silent">⟦Ţĥåţ ŕéĝîšţŕý đîđñ’ţ åñšŵéŕ. Çĥéçķ îţš åđđŕéšš, öŕ ţŕý åĝåîñ ļåţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="problem_registry_unsigned">⟦Ţĥîš ŕéĝîšţŕý îšñ’ţ šîĝñéđ ŵîţĥ ţĥé ķéý ýöû åđđéđ, šö ñöţĥîñĝ îñ îţ çåñ ƀé îñšţåļļéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
 </resources>
