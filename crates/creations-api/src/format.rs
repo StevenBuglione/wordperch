@@ -51,6 +51,7 @@ pub enum ChoiceKind {
     Connection,
     Minutes,
     Number,
+    Lines,
     Weekday,
 }
 
@@ -240,6 +241,7 @@ pub enum Deed {
     Message { text: Point },
     Join { books: String, keep: Point },
     Shelve { shelf: String, book: Point },
+    Write { book: Point, lines: String },
     Send { to: String, text: Point },
 }
 

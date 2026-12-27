@@ -13,9 +13,9 @@ use wordperch_helpers_api::{Cause, Clock, Edit, Helper, Helpers as _, New, Outco
 use wordperch_store::{Connection, Error, Result, now};
 
 use super::pages::{INVALID, Made, ahead, allowed, bare, fingerprint, made, page_of, zone};
-use super::shelving;
 use super::told::lost;
 use super::{Opened, asking, opened};
+use super::{diary, shelving};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, personal};
@@ -128,6 +128,9 @@ fn edited<S: Services>(db: &Connection, opened: &Opened, id: &str, edit: &t::Hel
         .or_else(|| edit.on_tv.map(Edit::OnTv))
         .or_else(|| edit.messages.map(Edit::Messages))
         .ok_or(Error::Failure(INVALID))?;
+    if matches!(edit, Edit::State(State::On)) {
+        diary::start_afresh::<S>(db, &helper)?;
+    }
     S::Helpers::edit(db, principal, id, edit, now)?.map_err(|refused| refusal(&refused))?;
     Ok(())
 }
@@ -255,6 +258,7 @@ pub(super) async fn press<S: Services>(
                 outcome: tried.outcome,
                 took_ms: tried.took_ms,
                 now: now(),
+                wrote: None,
             };
             store
                 .write(|tx| shelving::settle::<S>(tx, settle))?
@@ -279,6 +283,7 @@ pub(super) async fn undo<S: Services>(
                 opened.check::<S>(tx)?;
                 let (reader, now) = (&opened.reader.grant.id, now());
                 let undone = S::Helpers::undo(tx, reader, &id, &run, now)?.map_err(|refused| refusal(&refused))?;
+                diary::take_back::<S>(tx, reader, &undone.entries, now)?;
                 shelving::take_out::<S>(tx, reader, undone.shelved, now)
             })?;
             Ok((opened, id))

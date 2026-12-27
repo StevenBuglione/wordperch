@@ -85,6 +85,7 @@ fn applied<P: Ports<Sqlite>>(
         asked: tidying.asked,
         about: Some(&tidying.about),
         book: Some(&packet.book),
+        helped: false,
     };
     Ok(match apply::weighed::<P>(db, reader, &tidying.edits, weighed, now)? {
         Outcome::Applied(applied) => {

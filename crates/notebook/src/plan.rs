@@ -96,7 +96,7 @@ pub(crate) struct Finished {
     pub(crate) written: Vec<Block>,
 }
 
-fn units(blocks: &[Block]) -> usize {
+pub(crate) fn units(blocks: &[Block]) -> usize {
     let one = |block: &Block| {
         let words = |value: &serde_json::Value| value.to_string().len();
         utf16::utf16_len(&block.content.text) + block.content.fields.values().map(words).sum::<usize>()

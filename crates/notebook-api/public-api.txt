@@ -22,6 +22,7 @@ contract::impl < D : Db >NoBooks::fn title (_ : & D :: Conn , book : & str) -> R
 contract::impl < D : Db >NoBooks::fn work (_ : & D :: Conn , book : & str) -> Result < String , D :: Failure >
 macro notebook_contract
 pub use change :: { Applied , Draft , Edits , NewPage , Operation , Outcome , PageEdit , Place , Step } ;
+pub use diary :: { Diary , DiaryEntry , DiaryKept , DiaryLine , DiaryPlace , DiaryState , DiaryWish } ;
 pub use ports :: { Asked , NotedBook , Ports , Spot } ;
 pub use quiet :: { Asks , Choice , ComesBack , Offered , Passed , QUESTION_GONE , Settled , Unsettled , Wonder , Wondered , Wonders , } ;
 pub use tidy :: { Asking , Excerpt , KnownBlock , KnownPage , OpenQuestion , Packet , Passage , Reading , StorySoFar , Tidied , Tidying , } ;
@@ -43,10 +44,12 @@ trait Notebook< D : Db >::fn chapter_question < P : Ports < D > > (db : & D :: C
 trait Notebook< D : Db >::fn chapter_question_shown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , question : & str , operation : & str , now : i64 ,) -> Result < () , D :: Failure >
 trait Notebook< D : Db >::fn chapter_questions_passed_over (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 trait Notebook< D : Db >::fn choose_layout (db : & D :: Conn , reader : & str , layout : & str , now : i64) -> Result < () , D :: Failure >
+trait Notebook< D : Db >::fn diary (db : & D :: Conn , reader : & str , page : & str) -> Result < Diary , D :: Failure >
 trait Notebook< D : Db >::fn drafted < P : Ports < D > > (db : & D :: Conn , reader : & str , writing : & Writing) -> Result < Edits , D :: Failure >
 trait Notebook< D : Db >::fn export < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < Value , D :: Failure >
 trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > ,) -> Result < Vec < Markdown > , D :: Failure >
 trait Notebook< D : Db >::fn forget_tidied < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
+trait Notebook< D : Db >::fn has_room_for_a_page (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 trait Notebook< D : Db >::fn history (db : & D :: Conn , reader : & str , page : & str , before : Option < i64 >) -> Result < NotePageHistory , D :: Failure >
 trait Notebook< D : Db >::fn home < P : Ports < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < NotebookHome , D :: Failure >
 trait Notebook< D : Db >::fn journal < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , before : Option < & str > ,) -> Result < BookJournal , D :: Failure >
@@ -68,9 +71,11 @@ trait Notebook< D : Db >::fn save_trial < P : Ports < D > > (db : & D :: Conn , 
 trait Notebook< D : Db >::fn save_whole < P : Ports < D > > (db : & D :: Conn , reader : & str , whole : & Whole , written : & Tidying , now : i64 ,) -> Result < Tidied , D :: Failure >
 trait Notebook< D : Db >::fn scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str) -> Result < Vec < NoteScrap > , D :: Failure >
 trait Notebook< D : Db >::fn start_counting_chapter_questions_again (db : & D :: Conn , reader : & str) -> Result < () , D :: Failure >
+trait Notebook< D : Db >::fn take_from_diary (db : & D :: Conn , reader : & str , entry : & str , now : i64) -> Result < bool , D :: Failure >
 trait Notebook< D : Db >::fn tidy < P : Ports < D > > (db : & D :: Conn , reader : & str , packet : & Packet , tidying : & Tidying , now : i64 ,) -> Result < Tidied , D :: Failure >
 trait Notebook< D : Db >::fn trial_lines (trying : & Trying) -> Vec < String >
 trait Notebook< D : Db >::fn trying < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str , goal : & Goal , operation : & str ,) -> Result < Trying , D :: Failure >
 trait Notebook< D : Db >::fn undo (db : & D :: Conn , reader : & str , change : & str , now : i64) -> Result < NotePageUndone , D :: Failure >
 trait Notebook< D : Db >::fn way < P : Ports < D > > (db : & D :: Conn , reader : & str , eyes : Eyes) -> Result < NotebookWay , D :: Failure >
 trait Notebook< D : Db >::fn whole < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , finished : i64) -> Result < Option < Whole > , D :: Failure >
+trait Notebook< D : Db >::fn write_in_diary < P : Ports < D > > (db : & D :: Conn , reader : & str , wish : & DiaryWish < '_ > , now : i64 ,) -> Result < () , D :: Failure >

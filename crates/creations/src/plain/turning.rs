@@ -8,7 +8,7 @@ use wordperch_creations_api::run::{Language, Pickable, Turn, Turns};
 
 use super::phrase::{Phrase, Title, Tongue};
 use super::tongue;
-use crate::read::{self, DAYS};
+use crate::read::{self, DAYS, LINES};
 
 const EVERY_DAY: &str = "every-day";
 const COUNTS: [i64; 8] = [1, 2, 3, 4, 5, 6, 8, 12];
@@ -131,6 +131,7 @@ fn of_choice(choice: &Choice, chosen: &BTreeMap<String, Value>, tongue: &dyn Ton
     let turns = match choice.kind {
         ChoiceKind::Minutes => Turns::One(numbers(&allowed(&LENGTHS), &now, |minutes| tongue.minutes(minutes))),
         ChoiceKind::Number => Turns::One(numbers(&allowed(&COUNTS), &now, |count| tongue.few(count, None))),
+        ChoiceKind::Lines => Turns::One(numbers(&LINES, &now, |count| tongue.lines(count).to_owned())),
         ChoiceKind::Weekday => Turns::One(days(tongue, false)),
         ChoiceKind::Book
         | ChoiceKind::Shelf
@@ -195,6 +196,10 @@ fn choose(choice: &Choice, chosen: &mut BTreeMap<String, Value>, value: &str) ->
             let number: i64 = value.parse().ok()?;
             let fits = number >= choice.least.unwrap_or(1) && number <= choice.most.unwrap_or(10_000);
             fits.then_some(Value::Number(number))?
+        }
+        ChoiceKind::Lines => {
+            let lines = value.parse().ok().filter(|lines| LINES.contains(lines));
+            Value::Number(lines?)
         }
         ChoiceKind::Weekday => DAYS.contains(&value).then(|| Value::Text(value.to_owned()))?,
         ChoiceKind::Book => Value::Book(value.to_owned()),
@@ -272,6 +277,7 @@ pub(crate) fn chosen_words(
         }
         let words = match (chosen.get(&choice.id)?, choice.kind) {
             (Value::Number(minutes), ChoiceKind::Minutes) => tongue.minutes(*minutes),
+            (Value::Number(lines), ChoiceKind::Lines) => tongue.lines(*lines).to_owned(),
             (Value::Number(number), _) => tongue.few(*number, None),
             (Value::Text(day), ChoiceKind::Weekday) => tongue.weekday(day),
             (Value::Text(_) | Value::Book(_) | Value::Day(_) | Value::YesNo(_), _) => return None,

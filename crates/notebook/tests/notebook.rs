@@ -11,6 +11,8 @@ mod archives;
 mod bench;
 #[path = "notebook/changes.rs"]
 mod changes;
+#[path = "notebook/diary.rs"]
+mod diary;
 #[path = "notebook/forgetting.rs"]
 mod forgetting;
 #[path = "notebook/journals.rs"]

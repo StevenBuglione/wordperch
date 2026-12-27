@@ -11,7 +11,7 @@ use wordperch_store::{CachedReads as _, Result, uuid};
 
 use crate::keeping::{self, one, reader};
 use crate::schedule::{self, DAY};
-use crate::{events, lists, shelving, stored};
+use crate::{diary, events, lists, shelving, stored};
 
 fn read_due(row: &Found<'_>) -> rusqlite::Result<Due> {
     Ok(Due {
@@ -100,9 +100,12 @@ const fn ended_name(ended: Ended) -> &'static str {
 fn said(changes: &[Change]) -> (Option<String>, Option<String>) {
     let messages = changes.iter().filter_map(|change| match change {
         Change::Message { text, book } => Some((text.as_str(), book.as_ref())),
-        Change::Put { .. } | Change::Set { .. } | Change::Join { .. } | Change::Shelve { .. } | Change::Send { .. } => {
-            None
-        }
+        Change::Put { .. }
+        | Change::Set { .. }
+        | Change::Join { .. }
+        | Change::Shelve { .. }
+        | Change::Write { .. }
+        | Change::Send { .. } => None,
     });
     let (texts, books): (Vec<&str>, Vec<Option<&String>>) = messages.unzip();
     let text = texts.join("\n");
@@ -153,8 +156,12 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, 
         Outcome::Ran(changes) => changes,
     };
     let mut kept = lists::kept(db, &helper.id)?;
-    let before = C::keep(&keeping::read::<C>(helper)?, &mut kept, changes);
-    lists::write_changed(db, &helper.id, &helper.principal, &kept, &touched(&before))?;
+    let mut before = C::keep(&keeping::read::<C>(helper)?, &mut kept, changes);
+    let mut moved = touched(&before);
+    if let Some(wrote) = &settle.wrote {
+        diary::write(&mut kept, &mut before, &mut moved, wrote);
+    }
+    lists::write_changed(db, &helper.id, &helper.principal, &kept, &moved)?;
     let (message, about) = said(changes);
     let shelved = shelving::shelved(changes);
     let told = !pressed && message.is_some() && told_on(db, &helper.id, day)? < helper.messages;
@@ -386,12 +393,14 @@ pub(crate) fn undo<C: Creations>(
     let before = lists::remembered(db, run)?;
     let changed = touched(&before);
     let mut kept = lists::kept(db, helper)?;
+    let entries = diary::entries(&before);
     let left = C::undo(&mut kept, before);
     lists::write_changed(db, helper, principal, &kept, &changed)?;
     db.execute("UPDATE helper_run SET undone_at=? WHERE id=?", params![now, run])?;
     Ok(Ok(Undone {
         left,
         shelved: shelving::remembered(db, run)?,
+        entries,
     }))
 }
 

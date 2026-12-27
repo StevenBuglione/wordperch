@@ -73,6 +73,13 @@ fn deed(env: &Env<'_>, does: &Deed) -> Result<Option<Change>, Stopped> {
             shelf: env.asked.chosen.get(shelf).map_or_default(raw),
             book: env.text(book)?,
         }),
+        Deed::Write { book, lines } => Some(Change::Write {
+            book: env.text(book)?,
+            lines: match env.asked.chosen.get(lines) {
+                Some(Value::Number(lines)) => usize::try_from(*lines).unwrap_or(0),
+                _ => 0,
+            },
+        }),
         Deed::Send { to, text } => Some(Change::Send {
             to: env.asked.chosen.get(to).map_or_default(raw),
             text: env.text(text)?,

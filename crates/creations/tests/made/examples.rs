@@ -44,6 +44,10 @@ fn what_each_may_do_is_worked_out_from_its_parts() {
     assert_eq!(needs("found-twice"), [Need::Books, Need::ChangeBooks]);
     assert_eq!(needs("reading-order"), [Need::Books, Need::Reading, Need::Message]);
     assert_eq!(needs("keep-finished"), [Need::Books, Need::Reading, Need::Shelve]);
+    assert_eq!(
+        needs("reading-diary"),
+        [Need::Books, Need::Reading, Need::Notes, Need::Write]
+    );
 }
 
 #[test]
@@ -85,6 +89,21 @@ fn a_choice_that_was_made_is_said_by_its_name() {
         "Every [Sunday] at [4 pm] it picks [one] of the books in [Rainy days] you haven’t started, at most [2 hours] \
          long, never the same one twice, and sends you a message."
     );
+}
+
+#[test]
+fn a_finished_book_goes_in_the_diary_with_as_many_lines_as_they_chose() {
+    let creation = made("reading-diary");
+    let library = MadeUp::moonstone(150);
+    for lines in [0, 1, 3] {
+        let chosen = BTreeMap::from([("lines".to_owned(), Value::Number(lines))]);
+        let event = Because::Event(row(&[("book", Value::Book("m1".to_owned()))], &[]));
+        let kept = Kept::new();
+        let ran = Made::run(&creation, "write", &asked(&chosen, &kept, event), &library, NOBODY).unwrap();
+        let book = "m1".to_owned();
+        let lines = usize::try_from(lines).unwrap();
+        assert_eq!(ran.changes, [Change::Write { book, lines }]);
+    }
 }
 
 #[test]

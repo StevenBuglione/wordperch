@@ -105,7 +105,28 @@ pub(crate) fn forget_tidied<P: Ports<Sqlite>>(
     let work = P::work(db, book)?;
     way::forget(db, reader, &work)?;
     quiet::forget(db, reader, &work)?;
-    let newest_first = record::tidied(db, reader, &work)?;
+    let written = record::tidied(db, reader, &work)?;
+    let met = record::meeting(db, reader, &work)?;
+    without(db, reader, (&work, written, met), now)
+}
+
+pub(crate) fn forget_diary<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    now: i64,
+) -> Result<Vec<(String, i64)>> {
+    let work = P::work(db, book)?;
+    let written = record::helped(db, reader, &work)?;
+    without(db, reader, (&work, written, Vec::new()), now)
+}
+
+fn without(
+    db: &Connection,
+    reader: &str,
+    (work, newest_first, met): (&str, Vec<String>, Vec<String>),
+    now: i64,
+) -> Result<Vec<(String, i64)>> {
     let changes: HashSet<String> = newest_first.iter().cloned().collect();
     let mut pages: BTreeMap<String, Traces> = BTreeMap::new();
     for change in newest_first {
@@ -115,13 +136,13 @@ pub(crate) fn forget_tidied<P: Ports<Sqlite>>(
             traces.steps.push((change.clone(), touch.before));
         }
     }
-    for page in record::meeting(db, reader, &work)? {
+    for page in met {
         pages.entry(page).or_default();
     }
     let mut touched = Vec::new();
     for (id, traces) in &pages {
         let tidied = Tidied {
-            book: &work,
+            book: work,
             changes: &changes,
             traces,
         };

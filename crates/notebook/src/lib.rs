@@ -3,6 +3,7 @@ use workspace_hack as _;
 mod apply;
 mod archive;
 mod check;
+mod diary;
 mod fence;
 mod forget;
 mod journal;
@@ -26,8 +27,8 @@ use wordperch_contract::types::{
     NotebookWay,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Restored, Reworked,
-    RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
+    Applied, Asking, Diary, DiaryWish, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Restored,
+    Reworked, RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -93,6 +94,36 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     #[inline]
     fn scraps<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<NoteScrap>> {
         journal::scraps::<P>(db, reader, book)
+    }
+
+    #[inline]
+    fn diary(db: &Connection, reader: &str, page: &str) -> Result<Diary> {
+        diary::diary(db, reader, page)
+    }
+
+    #[inline]
+    fn has_room_for_a_page(db: &Connection, reader: &str) -> Result<bool> {
+        diary::has_room(db, reader)
+    }
+
+    #[inline]
+    fn write_in_diary<P: Ports<Sqlite>>(db: &Connection, reader: &str, wish: &DiaryWish<'_>, now: i64) -> Result<()> {
+        diary::write::<P>(db, reader, wish, now)
+    }
+
+    #[inline]
+    fn take_from_diary(db: &Connection, reader: &str, entry: &str, now: i64) -> Result<bool> {
+        diary::take_back(db, reader, entry, now)
+    }
+
+    #[inline]
+    fn forget_diary<P: Ports<Sqlite>>(
+        db: &Connection,
+        reader: &str,
+        book: &str,
+        now: i64,
+    ) -> Result<Vec<(String, i64)>> {
+        forget::forget_diary::<P>(db, reader, book, now)
     }
 
     #[inline]
