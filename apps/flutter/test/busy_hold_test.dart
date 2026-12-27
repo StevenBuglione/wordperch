@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
+import 'package:wordperch_playground/ui/lifted_menu.dart';
 import 'package:wordperch_playground/ui/press.dart';
 
 void main() {
@@ -40,6 +42,56 @@ void main() {
   ) async {
     expect(await press(tester, const Duration(milliseconds: 900)), ['menu']);
   });
+
+  for (final (how, late) in const [
+    ('an ordinary hold', false),
+    ('a hold a busy app noticed late', true),
+  ]) {
+    testWidgets('$how opens one menu, and a choice leaves none', (
+      tester,
+    ) async {
+      final chosen = <String?>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (page) => Center(
+              child: Builder(
+                builder: (row) => Press(
+                  'Ferry crossing',
+                  () => chosen.add('opened'),
+                  const SizedBox(width: 200, height: 48),
+                  onLongPress: () async => chosen.add(
+                    await showLiftedMenu<String>(
+                      row,
+                      dismiss: 'Close',
+                      lifted: const SizedBox(width: 200, height: 48),
+                      items: const [
+                        GlassMenuItem('pin', 'Pin', Icons.push_pin_outlined),
+                        GlassMenuItem('rename', 'Rename', Icons.edit_outlined),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final turn in [1, 2]) {
+        final finger = await tester.createGesture();
+        const at = Duration(seconds: 5), held = Duration(milliseconds: 900);
+        await finger.down(tester.getCenter(find.byType(Press)), timeStamp: at);
+        if (!late) await tester.pump(held);
+        await finger.up(timeStamp: at + held);
+        await tester.pumpAndSettle();
+        expect(find.text('Pin'), findsOneWidget);
+        await tester.tap(find.text('Pin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Pin'), findsNothing);
+        expect(chosen, List.filled(turn, 'pin'));
+      }
+    });
+  }
 
   testWidgets('a short press while the app was busy opens the book', (
     tester,
