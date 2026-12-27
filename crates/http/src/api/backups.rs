@@ -108,7 +108,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let call = Call { parts, body };
     let result = match route {
         Route::List => list(api, &call.parts).await,
-        Route::Effects(name) => effects(api, &call.parts, name).await,
+        Route::Effects(name) => effects(api, name).await,
         Route::Delete(name) => delete(api, &call.parts, name).await,
         Route::Restore(name) => restore(api, &call.parts, name).await,
     };
@@ -200,8 +200,7 @@ fn shown(saved: Saved) -> t::SavedBackup {
     }
 }
 
-async fn effects<S: Services>(api: &Arc<Api<S>>, parts: &Parts, name: String) -> Result<Response, Stop> {
-    sent_from_here(api, parts)?;
+async fn effects<S: Services>(api: &Arc<Api<S>>, name: String) -> Result<Response, Stop> {
     known(api, &name).await?;
     let backup = api.config.backups.join(name);
     let found = api
