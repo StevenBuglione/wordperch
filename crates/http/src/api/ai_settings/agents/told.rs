@@ -100,4 +100,33 @@ mod tests {
         }
         assert_eq!(spanish("get_passage", "Something older"), None);
     }
+    #[test]
+    fn every_act_kept_for_an_agent_has_its_spanish() {
+        let sources = [
+            include_str!("../../mcp/tools/marks.rs"),
+            include_str!("../../mcp/tools/quote.rs"),
+            include_str!("../../mcp/tools/shelves.rs"),
+            include_str!("../../mcp/tools/study.rs"),
+        ];
+        let starts = ["let summary = format!(\"", "=> format!(\""];
+        let kept: Vec<&str> = sources
+            .into_iter()
+            .flat_map(|source| starts.into_iter().flat_map(|start| source.split(start).skip(1)))
+            .filter_map(|rest| rest.split('"').next())
+            .collect();
+        assert_eq!(kept.len(), 8, "{kept:?}");
+        let tools = [
+            "create_note",
+            "add_bookmark",
+            "create_collection",
+            "start_study_session",
+            "get_passage",
+            "recap",
+            "add_to_collection",
+            "remove_from_collection",
+        ];
+        for one in kept {
+            assert!(tools.iter().any(|tool| spanish(tool, one).is_some()), "{one}");
+        }
+    }
 }
