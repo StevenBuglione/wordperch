@@ -430,8 +430,11 @@ def app_of(root, mode):
 
 
 def screen(phone):
-    """What is on screen, from Android's accessibility tree. The app keeps that tree on until it restarts."""
-    out = phone.shell("uiautomator dump /data/local/tmp/look.xml >/dev/null 2>&1; cat /data/local/tmp/look.xml", check=False)
+    """What is on screen, from Android's accessibility tree. The app keeps that tree on until it restarts.
+
+    Empty when Android can't read the screen, as when the app stands still. An earlier reading never takes its place."""
+    out = phone.shell("rm -f /data/local/tmp/look.xml; uiautomator dump /data/local/tmp/look.xml >/dev/null 2>&1; "
+                      "cat /data/local/tmp/look.xml 2>/dev/null", check=False)
     try:
         nodes = ElementTree.fromstring(out).iter("node")
     except ElementTree.ParseError:
@@ -445,6 +448,30 @@ def screen(phone):
     return found
 
 
+def emulator_froze(threads):
+    """Whether Android's drawing thread waits for the emulator's graphics, the sign in docs/contributing/phone-screens.md."""
+    drawing = next((part for part in re.split(r'\n(?=")', threads) if part.startswith('"RenderThread"')), "")
+    return all(name in drawing for name in ("qemu_pipe_read", "vkQueueWaitIdle", "vkQueueSubmit"))
+
+
+def give_up(phone, what):
+    """Ends with what is on screen now, or with why nothing can be read."""
+    words = [word for word, _ in screen(phone)][:20]
+    looks = []
+    for _ in range(2):
+        looks.append(phone.shell(f"su 0 debuggerd -b $(pidof {APP})", check=False))
+        time.sleep(1)
+    kept = phone.folder / "threads.txt"
+    kept.write_text("\n\n".join(looks))
+    if all(map(emulator_froze, looks)):
+        sys.exit(f"look: {what} The emulator's graphics stopped answering, so the app stands still. That isn't the app's fault: "
+                 f"stop the phone, start it and open again. Threads: {kept}. See docs/contributing/phone-screens.md.")
+    if not words:
+        sys.exit(f"look: {what} The screen can't be read, and it isn't the emulator's known freeze. "
+                 f"Look for the cause in the app. Threads: {kept}")
+    sys.exit(f"look: {what} On screen: {words}")
+
+
 def press(phone, *labels, seconds=40):
     until = time.monotonic() + seconds
     while time.monotonic() < until:
@@ -453,7 +480,7 @@ def press(phone, *labels, seconds=40):
                 tap(phone, (left + right) / 2, (top + bottom) / 2)
                 return word
         time.sleep(.3)
-    sys.exit(f"look: {' or '.join(labels)} didn't appear. On screen: {[w for w, _ in screen(phone)][:20]}")
+    give_up(phone, f"{' or '.join(labels)} didn't appear.")
 
 
 def launch(phone):
@@ -529,7 +556,7 @@ def sign_in(phone, server):
         if "Library" in words:
             return
         time.sleep(.3)
-    sys.exit(f"look: signing in didn't reach Home. On screen: {words[:20]}")
+    give_up(phone, "Signing in didn't reach Home.")
 
 
 def theme(phone, light):

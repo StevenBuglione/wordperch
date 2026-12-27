@@ -170,6 +170,48 @@ class Machines(Look):
         self.assertTrue(self.look.has_place("fast", fast))
 
 
+FROZEN = """
+"main" sysTid=1
+#00 pc 01  libc.so (__epoll_pwait+10)
+"RenderThread" sysTid=2
+#00 pc 01  libc.so (read+7)
+#01 pc 02  vulkan.ranchu.so (qemu_pipe_read+18)
+#02 pc 03  vulkan.ranchu.so (gfxstream::vk::VkEncoder::vkQueueWaitIdle(VkQueue_T*, unsigned int)+234)
+#03 pc 04  vulkan.ranchu.so (gfxstream::vk::ResourceTracker::on_vkQueueSubmit(void*, VkResult)+1)
+"1.raster" sysTid=3
+#00 pc 01  libc.so (syscall+24)
+"""
+IDLE = FROZEN.replace("RenderThread", "Other").replace("1.raster", "RenderThread")
+
+
+class StandingStill(Look):
+    def told(self, *threads, screen=""):
+        """What `look` says when it gives up, on a phone whose threads and screen read like this."""
+        answers = iter(threads)
+        phone = mock.Mock(folder=self.folder)
+        phone.shell.side_effect = lambda command, **_: next(answers) if "debuggerd" in command else screen
+        with mock.patch.object(self.look.time, "sleep"):
+            return self.refusal(self.look.give_up, phone, "Signing in didn't reach Home.")
+
+    def test_the_emulators_freeze_is_named(self):
+        self.assertIn("isn't the app's fault", self.told(FROZEN, FROZEN))
+        self.assertIn("RenderThread", (self.folder / "threads.txt").read_text())
+
+    def test_a_drawing_thread_that_goes_on_is_not_the_emulators_freeze(self):
+        for threads in ((FROZEN, IDLE), (IDLE, FROZEN), (IDLE, IDLE), ("", "")):
+            self.assertIn("Look for the cause in the app", self.told(*threads))
+
+    def test_a_screen_that_can_be_read_is_told(self):
+        self.assertIn("['Username']", self.told(IDLE, IDLE, screen='<hierarchy><node text="Username" bounds="[0,0][3,3]"/></hierarchy>'))
+
+    def test_an_earlier_reading_is_thrown_away_before_the_next(self):
+        phone = mock.Mock()
+        phone.shell.return_value = ""
+        self.assertEqual(self.look.screen(phone), [])
+        command = phone.shell.call_args.args[0]
+        self.assertLess(command.index("rm -f /data/local/tmp/look.xml"), command.index("uiautomator dump"))
+
+
 class Stopping(Look):
     def setUp(self):
         super().setUp()
