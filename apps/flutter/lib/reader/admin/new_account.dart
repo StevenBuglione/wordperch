@@ -57,7 +57,9 @@ class NewAccountPage extends StatefulWidget {
 class _NewAccountPageState extends State<NewAccountPage> {
   late final name = TextEditingController(text: suggestedUsername(widget.name));
   final password = TextEditingController();
-  String? problem, recovery;
+  String? recovery;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool busy = false, ended = false, proven = false;
 
   @override
@@ -70,21 +72,21 @@ class _NewAccountPageState extends State<NewAccountPage> {
   void leave(NewAccountResult result) => Navigator.pop(context, result);
 
   Future<void> submit() async {
-    final w = context.words;
     final username = name.text.trim();
     final refusal = !validUsername(username)
-        ? w.setupPhoneNameRule
+        ? (ReaderStrings w) => w.setupPhoneNameRule
         : !longEnoughPassword(password.text)
-        ? w.setupPhonePasswordShort
+        ? (ReaderStrings w) => w.setupPhonePasswordShort
         : null;
     if (busy || ended) return;
-    if (refusal != null) return setState(() => problem = refusal);
+    if (refusal != null) return setState(() => problemSaid = refusal);
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? code, failure;
+    String? code;
+    Retold? failure;
     var already = false;
     try {
       code = widget.reason == NewAccountReason.reader
@@ -104,16 +106,17 @@ class _NewAccountPageState extends State<NewAccountPage> {
       }.contains(error.code)) {
         already = await _already();
         ended = !already;
-        failure = widget.afterCode ? w.newAdminLate : w.finishAccountEnded;
+        failure = (w) =>
+            widget.afterCode ? w.newAdminLate : w.finishAccountEnded;
       } else {
-        failure = switch (error.code) {
+        failure = (w) => switch (error.code) {
           'invalid_account_name' => w.setupPhoneNameRule,
           'admin_linked_elsewhere' => w.adminLinkElsewhere,
           _ => setupProblem(w, error),
         };
       }
     } on Object catch (error) {
-      failure = humanError(error);
+      failure = (_) => humanError(error);
     }
     if (!mounted) return;
     if (already) return leave(NewAccountResult.made);
@@ -126,7 +129,7 @@ class _NewAccountPageState extends State<NewAccountPage> {
     setState(() {
       busy = false;
       recovery = code;
-      problem = code == null ? failure : null;
+      problemSaid = code == null ? failure : null;
     });
   }
 
@@ -194,13 +197,13 @@ class _NewAccountPageState extends State<NewAccountPage> {
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
               decoration: phoneCredential(context, w.settingsUsername),
-              onChanged: (_) => setState(() => problem = null),
+              onChanged: (_) => setState(() => problemSaid = null),
             ),
             PasswordField(
               password,
               label: w.settingsPassword,
               enabled: !busy && !ended,
-              onChanged: (_) => setState(() => problem = null),
+              onChanged: (_) => setState(() => problemSaid = null),
               onSubmitted: () => unawaited(submit()),
             ),
           ], footer: w.setupPhonePasswordRule),

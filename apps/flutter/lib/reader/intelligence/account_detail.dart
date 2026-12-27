@@ -58,7 +58,8 @@ class AccountDetail extends StatefulWidget {
 class _AccountDetailState extends State<AccountDetail> {
   late AccountList list = widget.initial;
   bool busy = false;
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   Future<void> refresh() async {
     final latest = await widget.remote.list();
     if (mounted) setState(() => list = latest);
@@ -72,7 +73,7 @@ class _AccountDetailState extends State<AccountDetail> {
     if (busy || !mounted || (!list.personal && !qr)) return;
     setState(() {
       busy = true;
-      notice = null;
+      noticeSaid = null;
     });
     try {
       if (remove) {
@@ -87,7 +88,7 @@ class _AccountDetailState extends State<AccountDetail> {
         if (!mounted || !confirmed) return;
         final result = await widget.remote.disconnect(a);
         if (!mounted) return;
-        notice = a.ended(context.words, result);
+        noticeSaid = (w) => a.ended(w, result);
       } else {
         final ok = await connectAccount(
           context,
@@ -116,7 +117,7 @@ class _AccountDetailState extends State<AccountDetail> {
       }
       if (mounted) await refresh();
     } on Object catch (e) {
-      notice = humanError(e);
+      noticeSaid = (_) => humanError(e);
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 
 Future<T?> showCouchSide<T>(
   BuildContext context,
   Widget panel, {
   double width = 760,
-}) => showGeneralDialog<T>(
+}) => showSpokenPanel<T>(
   context: context,
-  barrierDismissible: true,
   barrierColor: Colors.transparent,
   barrierLabel: context.words.commonClose,
   transitionDuration: motion(context, 260),

@@ -26,7 +26,8 @@ class ProblemPage extends StatefulWidget {
 
 class _ProblemPageState extends State<ProblemPage> {
   ServerProblemDetail? _found;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -35,7 +36,7 @@ class _ProblemPageState extends State<ProblemPage> {
   }
 
   Future<void> _look() async {
-    if (_failure != null) setState(() => _failure = null);
+    if (_failure != null) setState(() => _failureSaid = null);
     try {
       final found = await ApiCalls(
         widget.api,
@@ -45,9 +46,9 @@ class _ProblemPageState extends State<ProblemPage> {
       if (!mounted) return;
       final gone = error is ApiFailure && error.code == 'problem_not_found';
       setState(
-        () => _failure = gone
-            ? context.words.diagnosticsProblemGone
-            : humanError(error),
+        () =>
+            _failureSaid = (w) =>
+                gone ? w.diagnosticsProblemGone : humanError(error),
       );
     }
   }

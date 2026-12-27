@@ -28,7 +28,8 @@ class _ShelfEditor extends State<ShelfEditor> {
   late final draft = ShelfDraft(widget.smart, original: widget.original);
   late Future<Json> shelves = widget.session.shelves.shelves();
   bool saving = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   Timer? debounce;
   int? count;
   int revision = 0;
@@ -70,11 +71,11 @@ class _ShelfEditor extends State<ShelfEditor> {
       return;
     }
     if (draft.problem case final problem?) {
-      setState(() => error = shelfProblem(context.words, problem));
+      setState(() => errorSaid = (w) => shelfProblem(w, problem));
       return;
     }
     setState(() {
-      error = null;
+      errorSaid = null;
       saving = true;
     });
     try {
@@ -91,8 +92,8 @@ class _ShelfEditor extends State<ShelfEditor> {
       if (mounted) {
         setState(() {
           saving = false;
-          error = e is ApiFailure && e.code == 'shelf_limit'
-              ? context.words.libraryShelfLimitReached
+          errorSaid = (w) => e is ApiFailure && e.code == 'shelf_limit'
+              ? w.libraryShelfLimitReached
               : humanError(e);
         });
       }

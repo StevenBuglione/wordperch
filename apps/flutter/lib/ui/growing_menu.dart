@@ -20,9 +20,10 @@ import 'menu_motion.dart';
 import 'menu_placement.dart';
 import 'menu_source.dart';
 import 'motion.dart';
+import 'spoken_barrier.dart';
 import 'tokens.dart';
 
-class MenuRoute<T> extends RawDialogRoute<T> {
+class MenuRoute<T> extends RawDialogRoute<T> with SpokenBarrier<T> {
   MenuRoute({
     required super.pageBuilder,
     required super.barrierLabel,

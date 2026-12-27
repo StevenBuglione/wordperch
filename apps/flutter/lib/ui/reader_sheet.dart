@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'form_card.dart';
 import 'motion.dart';
 import 'sheet_pull.dart';
+import 'spoken_barrier.dart';
 import 'tokens.dart';
 import 'tones.dart';
 
@@ -63,16 +64,12 @@ Future<T?> showReaderSheet<T>({
       : null;
   final clip = rounded ? Clip.antiAlias : Clip.none;
   final pulls = !display.couch && !edgeToEdge;
-  return showModalBottomSheet<T>(
+  return showSpokenSheet<T>(
     context: context,
-    useRootNavigator: true,
     routeSettings: routeSettings,
-    isScrollControlled: true,
     useSafeArea: !edgeToEdge,
     enableDrag: !pulls,
-    showDragHandle: false,
     constraints: constraints,
-    elevation: 0,
     shape: pulls ? null : shape,
     clipBehavior: pulls ? Clip.none : clip,
     barrierColor: shade,

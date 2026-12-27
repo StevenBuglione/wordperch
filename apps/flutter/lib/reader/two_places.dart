@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/progress.dart';
 import '../ui/adaptive.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/typography.dart' show dialogWords;
 import 'contents/names.dart';
 import 'i18n/language.dart';
@@ -61,7 +62,7 @@ Future<WhichPlace?> askPlace(
       ),
     );
   }
-  return showDialog<WhichPlace>(
+  return showSpokenDialog<WhichPlace>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(c.words.tvPlaceTwo),

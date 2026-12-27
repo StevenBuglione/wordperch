@@ -29,7 +29,8 @@ class OwnerStep extends StatefulWidget {
 class _OwnerStepState extends State<OwnerStep> {
   late final code = TextEditingController(text: widget.code);
   final focus = FocusNode();
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void dispose() {
@@ -41,11 +42,11 @@ class _OwnerStepState extends State<OwnerStep> {
   Future<void> submit() async {
     final entry = serverCode(code.text);
     if (entry == null) {
-      setState(() => problem = context.words.ownerCodeShape);
+      setState(() => problemSaid = (w) => w.ownerCodeShape);
       return;
     }
     focus.unfocus();
-    setState(() => problem = null);
+    setState(() => problemSaid = null);
     await widget.session.enterOwner(entry);
     if (!mounted) return;
     if (widget.session.failure == null) {
@@ -101,7 +102,7 @@ class _OwnerStepState extends State<OwnerStep> {
           ? null
           : preferenceInput(context, w.setupPhoneCodeHint),
       read: serverCode,
-      changed: () => setState(() => problem = null),
+      changed: () => setState(() => problemSaid = null),
       submit: submit,
     );
     return PerchLook.on(context)

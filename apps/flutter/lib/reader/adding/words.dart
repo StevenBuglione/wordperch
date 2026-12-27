@@ -252,8 +252,10 @@ String factShown(ReaderStrings words, BookFact fact) => switch (fact.field) {
   _ => fact.words,
 };
 
-String addingProblem(BuildContext context, Object error) {
-  final words = context.words;
+String addingProblem(BuildContext context, Object error) =>
+    _addingProblem(context.words, error);
+
+String _addingProblem(ReaderStrings words, Object error) {
   return switch (error) {
     ApiFailure(code: 'book_joined') => words.addingCantBePrivate,
     ApiFailure(code: 'book_already_shared') => words.addingAlreadyShared,
@@ -268,7 +270,7 @@ String addingProblem(BuildContext context, Object error) {
   };
 }
 
-Future<String?> problemIn(
+Future<Retold?> problemIn(
   BuildContext context,
   Future<void> Function() work,
 ) async {
@@ -276,7 +278,7 @@ Future<String?> problemIn(
     await work();
     return null;
   } on Object catch (error) {
-    return context.mounted ? addingProblem(context, error) : '';
+    return (ReaderStrings w) => _addingProblem(w, error);
   }
 }
 

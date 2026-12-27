@@ -141,7 +141,8 @@ class _LinkForm extends StatefulWidget {
 class _LinkFormState extends State<_LinkForm> {
   final secret = TextEditingController();
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     secret.clear();
@@ -153,7 +154,7 @@ class _LinkFormState extends State<_LinkForm> {
     if (busy || secret.text.trim().length < 8) return;
     setState(() {
       busy = true;
-      error = null;
+      errorSaid = null;
     });
     try {
       final accounts = await holdPage(
@@ -164,7 +165,7 @@ class _LinkFormState extends State<_LinkForm> {
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          error = humanError(e);
+          errorSaid = (_) => humanError(e);
           busy = false;
         });
       }

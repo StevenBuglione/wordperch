@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/ai_accounts.dart';
 import '../../kit.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -47,7 +48,7 @@ Future<bool> connectAccount(
     if (d.mobile) {
       await showPanel<void>(context, ConnectSheet(flow, reader));
     } else {
-      await showDialog<void>(
+      await showSpokenDialog<void>(
         context: context,
         builder: (c) => Dialog(
           backgroundColor: Tones.of(c).raised,

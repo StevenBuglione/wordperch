@@ -54,7 +54,8 @@ class _BackupsPageState extends State<BackupsPage>
   ServerBackups? _found;
   ServerNights? _nights;
   RestoreWatch? _watch;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   bool _busy = false;
   int _turn = 0;
 
@@ -107,7 +108,7 @@ class _BackupsPageState extends State<BackupsPage>
       _watch = RestoreWatch.ofCopy(found.restore, DateTime.now());
     }
     _found = found;
-    _failure = null;
+    _failureSaid = null;
     _watch
       ?..fetching(found)
       ..heard(found.restore);
@@ -116,7 +117,7 @@ class _BackupsPageState extends State<BackupsPage>
   void _missed(Object failure) {
     if (_watch?.missed(failure, DateTime.now()) ?? false) return;
     _watch = null;
-    _failure = humanError(failure);
+    _failureSaid = (_) => humanError(failure);
   }
 
   Future<void> _bringBack(Json chosen) async {

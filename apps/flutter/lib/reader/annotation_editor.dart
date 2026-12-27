@@ -20,6 +20,7 @@ import '../ui/glass_menu.dart';
 import '../ui/leave_page.dart';
 import '../ui/menu_button.dart';
 import '../ui/riding_title.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -235,7 +236,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         destructive: true,
       );
     }
-    return await showDialog<bool>(
+    return await showSpokenDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
             title: Text(c.words.commonDiscardChanges),

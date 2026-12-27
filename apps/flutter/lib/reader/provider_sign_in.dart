@@ -19,7 +19,9 @@ class ProviderSignIn extends StatefulWidget {
 }
 
 class _ProviderSignIn extends State<ProviderSignIn> {
-  String? provider, notice;
+  String? provider;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   bool linked = false, busy = false;
   @override
   void initState() {
@@ -42,7 +44,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
         if (!mounted) return;
         setState(() {
           linked = false;
-          notice = null;
+          noticeSaid = null;
         });
       }
       final current = await access.api.get(Operation.readerSignInMethods);
@@ -52,11 +54,11 @@ class _ProviderSignIn extends State<ProviderSignIn> {
         provider = name;
         linked = current['linked'] != null;
         if (name != null) {
-          notice = signInResult(shownWords, access.takeResult(), name);
+          noticeSaid = (w) => signInResult(w, access.takeResult(), name);
         }
       });
     } on Object catch (e) {
-      if (mounted && remove) setState(() => notice = humanError(e));
+      if (mounted && remove) setState(() => noticeSaid = (_) => humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
