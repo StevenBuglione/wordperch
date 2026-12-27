@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::discovery::{NONE, OLDEST};
+use crate::discovery::NONE;
 
 const RELEASE: [&str; 2] = ["/etc/os-release", "/usr/lib/os-release"];
 const CONTAINED: [&str; 2] = ["/.dockerenv", "/run/.containerenv"];
@@ -30,9 +30,8 @@ fn podman(reason: &str, release: &str) -> Option<Getting> {
         return None;
     }
     if let Some(later) = newer_system(release) {
-        let (major, minor) = OLDEST;
-        let name = value(release, "PRETTY_NAME").unwrap_or("This system");
-        let says = format!("{name} itself brings one older than {major}.{minor}. {later} brings one that works");
+        let name = value(release, "PRETTY_NAME").unwrap_or("this system");
+        let says = format!("The one that comes with {name} is too old. {later} brings one that works");
         return Some(Getting { says, command: None });
     }
     missing.then(|| installs(release))
