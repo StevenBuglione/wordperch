@@ -203,9 +203,11 @@ class _PickerState extends State<_Picker> {
     ModelAccount? above;
     final rows = <Widget>[];
     for (final model in shelf.inUse) {
+      if (above != null && above != model.owner) rows.add(_terms(above));
       rows.add(_row(model, marked: model.owner != above));
       above = model.owner;
     }
+    if (above != null) rows.add(_terms(above));
     return ListView(
       key: const ValueKey('models'),
       shrinkWrap: true,
@@ -287,6 +289,7 @@ class _PickerState extends State<_Picker> {
             ],
           ),
         ),
+        _terms(service.account, named: false),
         if (service.models.length > searched) _find(),
         Flexible(
           child: ListView(
@@ -327,6 +330,17 @@ class _PickerState extends State<_Picker> {
         hintText: context.words.composerFindModel,
         hintStyle: type(17, color: hintInk(context)),
       ),
+    ),
+  );
+
+  Widget _terms(ModelAccount account, {bool named = true}) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(50, 2, 18, 10),
+    child: text(
+      accountTerms(account, named: named),
+      13,
+      color: muted,
+      height: 1.3,
+      phone: PhoneText.note,
     ),
   );
 
@@ -410,6 +424,15 @@ class _PlainRow extends StatelessWidget {
     ),
   );
 }
+
+String accountTerms(ModelAccount account, {required bool named}) => [
+  if (named) account.label,
+  account.cost,
+  account.privacy,
+].where((said) => said.isNotEmpty).map(_sentence).join(' ');
+
+String _sentence(String said) =>
+    RegExp(r'[.!?…]$').hasMatch(said) ? said : '$said.';
 
 String? modelPurpose(ReaderStrings words, Model model) {
   final said = [
