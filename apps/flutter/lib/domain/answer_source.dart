@@ -20,6 +20,7 @@ class AnswerSource {
     this.thread,
     this.page,
     this.block,
+    this.book,
   });
 
   factory AnswerSource.read(Json part) => AnswerSource(
@@ -43,12 +44,24 @@ class AnswerSource {
     thread: part['thread'] as String?,
     page: part['page'] as String?,
     block: part['block'] as String?,
+    book: part['book'] as String?,
   );
 
   final SourceKind kind;
   final String label;
   final int? n, chapter, start, end;
-  final String? title, quote, before, after, href, url, thread, page, block;
+  final String? title,
+      quote,
+      before,
+      after,
+      href,
+      url,
+      thread,
+      page,
+      block,
+      book;
+
+  bool get whole => kind == SourceKind.book && book != null && href == null;
 
   bool get placed => href != null && start != null && onPage != null;
 
@@ -73,6 +86,7 @@ class AnswerSource {
 
   static const _unnamed = {
     'Another chat about this book',
+    'Another chat in this project',
     'A chat from later in this book',
     'A chat you deleted',
     untitledChat,

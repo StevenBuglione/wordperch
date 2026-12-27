@@ -240,6 +240,60 @@ void main() {
     });
   });
 
+  testWidgets('the books of a project are opened, removed and added', (
+    tester,
+  ) async {
+    await visit(tester, (tour, rooms) async {
+      await open(tour);
+      Finder shelf(String name) => find.descendant(
+        of: find.byType(ProjectShelf),
+        matching: find.bySemanticsLabel(name),
+      );
+      await tester.dragUntilVisible(
+        find.byType(ProjectShelf),
+        find.byType(RoomPage),
+        const Offset(0, -160),
+      );
+      await tour.settle(6);
+      await photograph(tour, 'books');
+      await tester.longPress(shelf('The River Gate'));
+      await tour.settle();
+      await photograph(tour, 'book-menu');
+      await tester.tap(find.text('Remove from project').last);
+      await tour.settle(20);
+      expect(rooms.room!.books.map((b) => b.title), [
+        'The Last Light',
+        'A World of Tides',
+      ]);
+      await tester.tap(shelf('Add or remove'));
+      await tour.settle(20);
+      expect(find.byType(ProjectForm), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tour.settle(20);
+      await tester.tap(shelf('The Last Light'));
+      await tour.settle(20);
+      expect(find.byType(RoomPage), findsNothing);
+      await photograph(tour, 'book-opened');
+    });
+  });
+
+  testWidgets('an answer names the books it looked in and opens them', (
+    tester,
+  ) async {
+    await visit(tester, (tour, rooms) async {
+      await open(tour);
+      await tester.tap(find.text('Is the keeper telling the truth').last);
+      await tour.settle(24);
+      await tester.tap(find.text('2 books'));
+      await tour.settle(20);
+      await photograph(tour, 'sources');
+      await tester.tap(find.text('The River Gate').last);
+      await tour.settle(20);
+      expect(find.text('2 books'), findsNothing);
+      expect(find.text('The River Gate'), findsWidgets);
+    });
+  });
+
   testWidgets('a collection starts a project with its books', (tester) async {
     await PhoneTour.run(
       tester,
@@ -261,7 +315,10 @@ void main() {
         await tour.visit(['shelf', 'shelf', shelf, 'Winter reading']);
         await tour.settle(20);
         await photograph(tour, 'collection');
-        await tester.tap(find.text('Start a project').first);
+        await tester.tap(find.bySemanticsLabel('More').last);
+        await tour.settle();
+        await photograph(tour, 'collection-menu');
+        await tester.tap(find.text('Start a project').last);
         await tour.settle(20);
         expect(
           tester.widget<ProjectForm>(find.byType(ProjectForm)).books,

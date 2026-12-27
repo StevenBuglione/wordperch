@@ -20,10 +20,11 @@ class ChatSummary {
       updated = v['updatedAt'] as int,
       pinned = v['pinned'] == true,
       book = v['bookTitle'] as String?,
+      project = v['projectName'] as String?,
       preview = v['preview'] as String?,
       live = v['liveTask'] as String?;
   final String id, title, mode;
-  final String? book, preview, live;
+  final String? book, project, preview, live;
   final int updated;
   final bool pinned;
   String line(Json? task, int now) {

@@ -10154,5 +10154,13 @@
   "aiProjectAiOff": {
     "en": "AI is off for these books. WordPerch isn’t using these chats or remembering anything new.",
     "es": "La IA está desactivada para estos libros. WordPerch no usa estos chats ni recuerda nada nuevo."
+  },
+  "aiProjectChangeBooks": {
+    "en": "Add or remove",
+    "es": "Añadir o quitar"
+  },
+  "aiProjectRemoveBook": {
+    "en": "Remove from project",
+    "es": "Quitar del proyecto"
   }
 }

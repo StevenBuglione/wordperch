@@ -71,10 +71,18 @@ String copiedAnswer(
 String sourcesTold(ReaderStrings words, List<AnswerSource> sources) {
   final web = sources.where((s) => s.kind == SourceKind.web).length;
   final notes = sources.where((s) => s.kind == SourceKind.note).length;
-  final pages = sources.length - web - notes;
+  final books = [
+    for (final source in sources)
+      if (source.whole) source.label,
+  ];
+  final pages = sources.length - web - notes - books.length;
   return [
     if (pages > 0)
       pages == 1 ? words.answerPassageOne : words.answerPassages(pages),
+    if (books.isNotEmpty)
+      books.length == 1
+          ? books.first
+          : words.adminLibraryBooks(books.length, books.length),
     if (web > 0) web == 1 ? words.answerSiteOne : words.answerSites(web),
   ].join(', ');
 }
@@ -306,6 +314,7 @@ class SourceList extends StatelessWidget {
         SourceKind.web => words.answerFromWeb,
         SourceKind.chat => words.answerMarkChat,
         SourceKind.note => words.answerMarkNote,
+        SourceKind.book when source.whole => words.aiProjectBooks,
         SourceKind.book => words.placeOf(source),
       };
       groups.putIfAbsent(head, () => []).add(source);
@@ -403,7 +412,9 @@ class SourceList extends StatelessWidget {
     return Press(
       said,
       () {
-        if (source.kind == SourceKind.chat || source.kind == SourceKind.note) {
+        if (source.whole ||
+            source.kind == SourceKind.chat ||
+            source.kind == SourceKind.note) {
           Navigator.pop(context);
         }
         leave();

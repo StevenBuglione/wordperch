@@ -321,6 +321,7 @@ class _PassageCardState extends State<PassageCard> {
       SourceKind.web => words.answerOpenSite(source.site),
       SourceKind.chat => words.answerOpenChat,
       SourceKind.note => words.answerOpenNote,
+      SourceKind.book when source.whole => words.notesOpenBook,
       SourceKind.book => words.answerOpenPage,
     };
     final accent = Tones.of(context).accent;

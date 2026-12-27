@@ -690,6 +690,18 @@ class ChatPreviewClient extends http.BaseClient {
     for (final id in SampleProjects.waterChats) {
       if (_threads.containsKey(id)) _move(id, SampleProjects.water);
     }
+    final answer = _messages[SampleProjects.compared]?.last;
+    if (answer == null) return;
+    answer['parts'] = [
+      ...answer['parts'] as List,
+      for (final book in ['v1', 'test'])
+        {
+          'type': 'citation',
+          'origin': 'book',
+          'book': book,
+          'label': _title(book),
+        },
+    ];
   }
 
   http.StreamedResponse _space(http.BaseRequest request, String path) {

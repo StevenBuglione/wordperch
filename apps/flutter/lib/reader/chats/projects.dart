@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoAlertDialog, showCupertinoDialog;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../domain/chat_projects.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
@@ -179,20 +181,7 @@ class ProjectsRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: MediaQuery.textScalerOf(context).scale(17) > 26
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [ChatHeading(w.aiProjects), fresh],
-                  )
-                : Row(
-                    children: [
-                      Expanded(child: ChatHeading(w.aiProjects)),
-                      fresh,
-                    ],
-                  ),
-          ),
+          _Heading(w.aiProjects, fresh),
           gap(8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -279,6 +268,174 @@ class _Tile extends StatelessWidget {
       radius: 10,
     );
   }
+}
+
+class ProjectShelf extends StatelessWidget {
+  const ProjectShelf(this.rooms, this.project, {super.key});
+  final ChatRooms rooms;
+  final ChatProject project;
+
+  static const _width = 92.0;
+
+  void _open(BuildContext context, ProjectBook book) {
+    if (book.standing == BookAccess.closed) {
+      return toast(context, context.words.aiProjectClosed(book.title));
+    }
+    rooms.desk.session.showBook?.call(
+      CatalogBook.fromJson({'id': book.id, 'title': book.title, 'library': ''}),
+    );
+  }
+
+  Future<void> _remove(BuildContext context, ProjectBook book) async {
+    try {
+      await rooms.reshape(
+        project,
+        books: [
+          for (final other in project.books)
+            if (other.id != book.id) other.id,
+        ],
+      );
+    } on Object catch (error) {
+      if (context.mounted) toast(context, humanError(error));
+    }
+  }
+
+  Future<void> _menu(BuildContext context, ProjectBook book) async {
+    final w = context.words;
+    final open = await showGlassMenu<bool>(
+      context,
+      dismiss: w.commonClose,
+      origin: AlignmentDirectional.topStart,
+      items: [
+        if (book.standing != BookAccess.closed)
+          GlassMenuItem(true, w.notesOpenBook, Icons.menu_book_outlined),
+        GlassMenuItem(
+          false,
+          w.aiProjectRemoveBook,
+          Icons.remove_circle_outline,
+          destructive: true,
+        ),
+      ],
+    );
+    if (open == null || !context.mounted) return;
+    open ? _open(context, book) : await _remove(context, book);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tone = Tones.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Heading(
+            w.aiProjectBooks,
+            Press(
+              w.aiProjectChangeBooks,
+              () => unawaited(editProject(context, rooms, project)),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: text(
+                  w.aiProjectChangeBooks,
+                  17,
+                  weight: FontWeight.w500,
+                  color: tone.accent,
+                  phone: PhoneText.body,
+                ),
+              ),
+              grow: false,
+              radius: 10,
+            ),
+          ),
+          gap(8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 16,
+              children: [
+                for (final book in project.books) _book(context, tone, book),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _book(BuildContext context, Tones tone, ProjectBook book) => Builder(
+    key: ValueKey(book.id),
+    builder: (anchor) => Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: context.words.aiProjectRemoveBook): () =>
+            unawaited(_remove(context, book)),
+      },
+      child: Press(
+        book.title,
+        () => _open(context, book),
+        SizedBox(
+          width: _width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  ChatCover(rooms.desk.session, book.volume, _width),
+                  if (book.standing == BookAccess.closed)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tone.canvas.withValues(alpha: .62),
+                          borderRadius: BorderRadius.circular(UiCorner.small),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              gap(9),
+              text(
+                book.title,
+                14,
+                lines: 2,
+                height: 1.2,
+                color: tone.coverCaption,
+                phone: PhoneText.note,
+              ),
+            ],
+          ),
+        ),
+        onLongPress: () => unawaited(_menu(anchor, book)),
+        grow: false,
+        radius: 8,
+      ),
+    ),
+  );
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.name, this.act);
+  final String name;
+  final Widget act;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: MediaQuery.textScalerOf(context).scale(17) > 26
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [ChatHeading(name), act],
+          )
+        : Row(
+            children: [
+              Expanded(child: ChatHeading(name)),
+              act,
+            ],
+          ),
+  );
 }
 
 class ProjectCovers extends StatelessWidget {

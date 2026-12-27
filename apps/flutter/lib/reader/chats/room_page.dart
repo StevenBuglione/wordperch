@@ -159,6 +159,8 @@ class RoomPageState extends State<RoomPage> {
                       SliverToBoxAdapter(child: _none(context))
                     else
                       ..._list(context, chats, now),
+                    if (widget.room case ProjectRoom(:final project))
+                      SliverToBoxAdapter(child: ProjectShelf(rooms, project)),
                     for (final moved in space?.moved ?? const <MovedChats>[])
                       SliverToBoxAdapter(child: _moved(context, moved)),
                     if (space case final found? when found.kept.isNotEmpty)

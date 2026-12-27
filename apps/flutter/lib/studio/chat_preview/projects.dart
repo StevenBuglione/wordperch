@@ -6,7 +6,7 @@ class SampleProjects {
   final laterChats = <String, int>{};
   int _made = 0;
 
-  static const water = 'water';
+  static const water = 'water', compared = 'lamp';
   static const waterChats = ['lamp', 'moon', 'crossing'];
 
   void seed() {
