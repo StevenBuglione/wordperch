@@ -315,8 +315,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
-        openrouter_api: String,
-        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+        setup: wordperch_providers_api::accounts::Setup<'_, hosts::Accounts<Self>>,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
     fn harnesses(plugins: Option<Self::PluginHost>) -> Arc<dyn wordperch_harness_api::Harnesses>;
@@ -499,16 +498,10 @@ impl Services for Tested {
         aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
         host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         harnesses: Arc<dyn wordperch_harness_api::Harnesses>,
-        openrouter_api: String,
-        turns: Arc<dyn wordperch_providers_api::turns::Turns>,
+        setup: wordperch_providers_api::accounts::Setup<'_, wordperch_providers::accounts::Accounts>,
     ) -> wordperch_providers::accounts::Accounts {
         wordperch_providers::wiring::accounts::<<Self as Services>::AccountsVault, <Self as Services>::Ai>(
-            store,
-            aead,
-            host,
-            harnesses,
-            openrouter_api,
-            turns,
+            store, aead, host, harnesses, setup,
         )
     }
 

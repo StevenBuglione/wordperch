@@ -96,3 +96,15 @@ impl<D: Db, P: Hosts<D>> std::fmt::Debug for Entry<D, P> {
         write!(f, "Entry({})", self.id)
     }
 }
+
+pub struct Setup<'a, A> {
+    pub openrouter_api: String,
+    pub turns: Arc<dyn crate::turns::Turns>,
+    pub earlier: Option<&'a A>,
+}
+
+impl<A> std::fmt::Debug for Setup<'_, A> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Setup")
+    }
+}
