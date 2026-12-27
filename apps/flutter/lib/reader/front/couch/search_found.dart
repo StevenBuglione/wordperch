@@ -215,11 +215,14 @@ class CouchFoundState extends State<CouchFound> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(
-                      words.tvSearchNoMatches(widget.term),
-                      CouchSize.heading,
-                      weight: FontWeight.w700,
-                      lines: 1,
+                    Semantics(
+                      liveRegion: true,
+                      child: text(
+                        words.tvSearchNoMatches(widget.term),
+                        CouchSize.heading,
+                        weight: FontWeight.w700,
+                        lines: 1,
+                      ),
                     ),
                     text(
                       words.tvSearchTryShorter,
@@ -237,8 +240,10 @@ class CouchFoundState extends State<CouchFound> {
     ];
   }
 
-  Widget _heading(String heading) =>
-      text(heading, CouchSize.heading, weight: FontWeight.w700, lines: 1);
+  Widget _heading(String heading) => Semantics(
+    liveRegion: true,
+    child: text(heading, CouchSize.heading, weight: FontWeight.w700, lines: 1),
+  );
 
   Widget _tabs(BuildContext context, List<Scope> scopes) => Row(
     children: [
