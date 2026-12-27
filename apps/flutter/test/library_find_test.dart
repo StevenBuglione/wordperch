@@ -7,6 +7,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/kept_item.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
@@ -110,11 +111,31 @@ class _Downloads extends Fake implements Downloads {
   Future<List<KeptItem>> items() async => kept;
 }
 
+class _Films extends Fake implements Films {
+  final asked = <String>[];
+  bool away = false;
+  @override
+  Future<List<VideoCard>> find(String asked) async {
+    this.asked.add(asked);
+    if (away) throw const ApiFailure(503, 'unavailable');
+    return [
+      VideoCard(
+        work: 'one',
+        kind: VideoKind.film,
+        title: 'Film $asked',
+        pictures: const [],
+      ),
+    ];
+  }
+}
+
 class _Session extends Fake implements LibrarySession {
   @override
   final _Catalog catalog = _Catalog();
   @override
   final Browse browse = _Browse();
+  @override
+  final _Films films = _Films();
   @override
   final ShelfRepository shelves = _Shelves();
   @override
@@ -169,6 +190,42 @@ void main() {
     expect(find.found!.authors.single.name, 'Author tid');
     expect(find.found!.series.single.name, 'Series tid');
     expect(find.found!.count, 4);
+  });
+
+  testWidgets('films come with the whole library and never hold it back', (
+    tester,
+  ) async {
+    final session = _Session(), find = start(session);
+    find.type('tid', now: true);
+    await tester.pump();
+    expect(find.found!.films.single.title, 'Film tid');
+    session.films.away = true;
+    find.type('tide', now: true);
+    await tester.pump();
+    expect(_titles(find), ['tide 0', 'tide 1']);
+    expect(find.found!.films, isEmpty);
+    session.films.asked.clear();
+    find.look(const FindIn.shelf('finished'));
+    await tester.pump();
+    expect(session.films.asked, isEmpty);
+    session.offline = true;
+    find.look(const FindIn.library());
+    await tester.pump();
+    expect(session.films.asked, isEmpty);
+  });
+
+  testWidgets('among the films only films are found', (tester) async {
+    final session = _Session();
+    final find = start(session, const FindIn.films());
+    find.type('tid', now: true);
+    await tester.pump();
+    expect(find.found!.films.single.title, 'Film tid');
+    expect(find.found!.books, isEmpty);
+    expect(session.catalog.asked, isEmpty);
+    session.films.away = true;
+    find.refresh();
+    await tester.pump();
+    expect(find.problem, isA<ApiFailure>());
   });
 
   testWidgets('an older answer never replaces a newer one', (tester) async {

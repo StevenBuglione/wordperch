@@ -39,7 +39,7 @@ class Films extends ChangeNotifier {
   FilmPlayer Function()? player;
 
   static const _fresh = Duration(minutes: 2);
-  static const _room = 24 << 20;
+  static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
   bool _films = false, _series = false, _closed = false;
@@ -58,22 +58,30 @@ class Films extends ChangeNotifier {
 
   Future<VideoShelf> shelf({
     VideoKind? kind,
+    String? query,
     FilmOrder order = FilmOrder.title,
     String? after,
     int? limit,
   }) => api.isDisplay
       ? _calls.displayVideo(
           kind: kind?.wire,
+          query: query,
           order: order.name,
           after: after,
           limit: limit,
         )
       : _calls.getVideo(
           kind: kind?.wire,
+          query: query,
           order: order.name,
           after: after,
           limit: limit,
         );
+
+  Future<List<VideoCard>> find(String asked) async =>
+      offline || (_asked != null && !any)
+      ? const []
+      : (await shelf(query: asked, limit: _found)).works;
 
   Future<VideoWork> about(String work) => api.isDisplay
       ? _calls.displayVideoWork(work: work)

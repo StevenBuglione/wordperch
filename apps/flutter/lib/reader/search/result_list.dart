@@ -50,6 +50,7 @@ class _Results extends State<ResultList> {
     Scope.series => tv ? w.tvSearchSeries : w.librarySeries,
     Scope.authors => tv ? w.tvSearchAuthors : w.libraryAuthors,
     Scope.notes => tv ? w.tvSearchNotes : w.libraryNotes,
+    Scope.films => w.watchFilmsAndSeries,
   };
   Widget heading(String title) => Semantics(
     header: true,

@@ -10,6 +10,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
 import 'open.dart';
+import 'words.dart';
 
 class ShownFilm {
   ShownFilm(BookFilm film)
@@ -27,11 +28,8 @@ class ShownFilm {
   final VideoCard card;
   final bool series, watchable;
 
-  String line(ReaderStrings words) => [
-    if (series) words.watchTvSeries else words.watchFilm,
-    if (card.year case final year?) '$year',
-    if (!watchable) words.watchTrailer,
-  ].join(' · ');
+  String line(ReaderStrings words) =>
+      [filmKind(words, card), if (!watchable) words.watchTrailer].join(' · ');
 
   void open(BuildContext context, LibrarySession session, BookAction book) =>
       unawaited(

@@ -9531,6 +9531,10 @@
     "en": "Search these books",
     "es": "Busca en estos libros"
   },
+  "findTheseFilms": {
+    "en": "Search films and series",
+    "es": "Busca en películas y series"
+  },
   "findTheseCollections": {
     "en": "Search these collections",
     "es": "Busca en estas colecciones"

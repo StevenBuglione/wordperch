@@ -683,6 +683,12 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
   *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
   settings exists only while a video plugin is installed.
+- **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for
+  the books, at the width of a cover, and the search field then looks among them only.
+- **Search on Library** finds films and series by the words of their titles, as rows such as *Film · 2019* after the
+  authors, series and collections. The server decides what the reader may watch. Films that can't be reached leave the
+  books' answer as it is, and a server without films isn't asked. The TV gives them a tab of their own and puts the
+  first two among the top results.
 - **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
   stands in the line of facts.
 - **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the

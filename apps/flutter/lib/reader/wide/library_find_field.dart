@@ -8,6 +8,7 @@ import '../collections/shelf_index.dart';
 import '../library_session.dart';
 import '../search/library_find.dart';
 import '../shelves.dart';
+import '../watch/open.dart';
 import 'find_field.dart';
 import 'room.dart';
 
@@ -35,6 +36,9 @@ VoidCallback? firstFound(
       shelf.name,
       list: shelf.list,
     );
+  }
+  if (found.films.firstOrNull case final film? when found.books.isEmpty) {
+    return () => unawaited(openFilm(context, session, film, open));
   }
   final book = found.books.firstOrNull;
   return book == null ? null : () => open(book);

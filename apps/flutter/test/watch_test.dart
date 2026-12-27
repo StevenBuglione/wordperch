@@ -597,11 +597,35 @@ void main() {
       (scene) async {
         expect(find.text('Continue Watching'), findsOneWidget);
         await scene.tour.tap('Library');
+        await scene.scroll(520);
         final row = scene.tester.getRect(find.byType(PhoneFilms));
         final below = scene.tester.getRect(find.text('Authors'));
         expect(below.top, greaterThan(row.bottom));
         await scene.tour.tap('Films & Series');
         expect(find.bySemanticsLabel(RegExp('^Nine Doors')), findsOneWidget);
+      },
+    );
+
+    _visit(
+      'have their pill after Listening on a wide Library',
+      screen: const Size(1440, 900),
+      made: _FilmsAndRecordings.new,
+      (scene) async {
+        await scene.tour.visit(['library']);
+        await scene.tour.settle(20);
+        final pills = scene.tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byKey(const ValueKey('library pills')),
+                matching: find.byType(Text),
+              ),
+            )
+            .map((one) => one.data)
+            .toList();
+        final listening = pills.indexOf('Listening');
+        expect(listening, greaterThan(0));
+        expect(pills[listening + 1], '5');
+        expect(pills[listening + 2], 'Films & Series');
       },
     );
 
@@ -626,6 +650,7 @@ void main() {
       (scene) async {
         expect(find.text('Continue Watching'), findsNothing);
         await scene.tour.tap('Library');
+        await scene.scroll(520);
         expect(find.text('Authors'), findsOneWidget);
         expect(find.text('Films & Series'), findsNothing);
       },
@@ -957,7 +982,7 @@ void main() {
     });
 
     shoot('phone-home', (scene) async {
-      await scene.scroll(420);
+      await scene.scroll(520);
     });
     shoot('phone-library', (scene) async {
       await scene.tour.tap('Library');
@@ -1015,7 +1040,7 @@ void main() {
     shoot('phone-home-on-tv', (scene) async {
       scene.server.watches();
       await scene.hear();
-      await scene.scroll(420);
+      await scene.scroll(520);
     });
     shoot('phone-film-on-tv', (scene) async {
       scene.server.watches();
@@ -1039,7 +1064,7 @@ void main() {
     });
     shoot('side-library', screen: _sideways, (scene) async {
       await scene.tour.tap('Library');
-      await scene.scroll(420);
+      await scene.scroll(520);
     });
     shoot('side-shelf', screen: _sideways, (scene) async {
       await scene.tour.tap('Library');

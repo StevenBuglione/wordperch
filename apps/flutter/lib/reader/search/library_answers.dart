@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
+import '../../data/films.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../collection_page.dart' show showGroup;
@@ -16,6 +17,7 @@ import '../front/search_group_books.dart' show MoreFound;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../watch/open.dart';
 import '../wide/parts.dart';
 import '../wide/room.dart';
 import 'library_find.dart';
@@ -192,6 +194,9 @@ class _NamesState extends State<_Names> {
     list: one.list,
   );
 
+  void _film(VideoCard one) =>
+      unawaited(openFilm(context, widget.session, one, widget.open));
+
   Widget _abreast(BuildContext context, List<Widget> rows) {
     final across = MediaQuery.sizeOf(context).width >= WideRoom.columns ? 3 : 2;
     return Wrap(
@@ -207,7 +212,7 @@ class _NamesState extends State<_Names> {
 
   @override
   Widget build(BuildContext context) {
-    final LibraryFound(:authors, :series, :collections) = widget.found;
+    final LibraryFound(:authors, :series, :collections, :films) = widget.found;
     final rows = [
       for (final one in _some(authors))
         FoundRow.group(widget.session, one, () => _group(one)),
@@ -215,8 +220,11 @@ class _NamesState extends State<_Names> {
         FoundRow.group(widget.session, one, () => _group(one)),
       for (final one in _some(collections))
         FoundRow.shelf(widget.session, one, () => _shelf(one)),
+      for (final one in _some(films))
+        FoundRow.film(widget.session, one, () => _film(one)),
     ];
-    final whole = authors.length + series.length + collections.length;
+    final whole =
+        authors.length + series.length + collections.length + films.length;
     if (rows.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 18),

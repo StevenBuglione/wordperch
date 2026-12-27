@@ -15,7 +15,7 @@ import '../shelves.dart';
 import 'film_feed.dart';
 import 'open.dart';
 import 'phone_cards.dart';
-import 'phone_rows.dart';
+import 'words.dart';
 
 class PhoneFilmShelf extends StatefulWidget {
   const PhoneFilmShelf(this.session, this.book, {super.key});
@@ -43,7 +43,7 @@ class _PhoneFilmShelfState extends State<PhoneFilmShelf> {
       heading: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: TopRow(
-          PhoneFilms.title(context.words, widget.session.films),
+          filmsTitle(context.words, widget.session.films),
           leading: GlassSurface(
             child: circle(
               context.words.commonBack,

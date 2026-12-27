@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/films.dart';
 import '../collection_chrome.dart';
 import '../components.dart';
 import '../front/parts.dart';
@@ -17,6 +16,7 @@ import 'phone_shelf.dart';
 import 'picture.dart';
 import 'plays_on_tv.dart';
 import 'with_films.dart';
+import 'words.dart';
 
 class PhoneWatching extends StatelessWidget {
   const PhoneWatching(this.session, this.book, {super.key});
@@ -61,13 +61,6 @@ class PhoneFilms extends StatelessWidget {
 
   static const _width = 116.0;
 
-  static String title(ReaderStrings words, Films films) =>
-      switch ((films.films, films.series)) {
-        (true, false) => words.watchFilms,
-        (false, true) => words.watchTvSeries,
-        _ => words.watchFilmsAndSeries,
-      };
-
   @override
   Widget build(BuildContext context) => WithFilms(session.films, (context) {
     final films = session.films, newest = films.newest;
@@ -75,7 +68,7 @@ class PhoneFilms extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 42),
       child: PhoneLane(
-        title(context.words, films),
+        filmsTitle(context.words, films),
         width: _width,
         count: newest.length,
         all: () => unawaited(

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/domain/search_words.dart';
 
 const _minute = 60000;
 
@@ -18,7 +19,7 @@ class FilmServer {
   int _plays = 0;
   final forgotten = <String>{};
   bool bookAway = false;
-  final asked = <String>[];
+  final asked = <String>[], sought = <String>[];
   final reports = <(String, Json)>[];
   final states = <Json>[];
   final sent = <String>[];
@@ -306,7 +307,12 @@ class FilmServer {
   ) {
     asked.add('${request.method} ${path.join('/')}');
     return switch (path) {
-      [] => _say(_shelf(request.url.queryParameters['kind'])),
+      [] => _say(
+        _shelf(
+          request.url.queryParameters['kind'],
+          request.url.queryParameters['query'],
+        ),
+      ),
       ['continue'] => _say({
         'works': [
           for (final work in ['lamp', 'brass-3', 'light'])
@@ -324,17 +330,21 @@ class FilmServer {
     };
   }
 
-  Json _shelf(String? kind) => {
-    'films': films,
-    'series': series,
-    'works': [
-      for (final key in _titles.keys)
-        if (key == 'brass'
-            ? series && kind != 'film'
-            : films && kind != 'series')
-          film(key),
-    ],
-  };
+  Json _shelf(String? kind, String? query) {
+    if (query != null) sought.add(query);
+    return {
+      'films': films,
+      'series': series,
+      'works': [
+        for (final key in _titles.keys)
+          if (key == 'brass'
+              ? series && kind != 'film'
+              : films && kind != 'series')
+            if (query == null || wordsFind(query, [_titles[key]!.$1]))
+              film(key),
+      ],
+    };
+  }
 
   http.Response _drawn(String work, String picture) {
     final from = art, base = work.split('-').first;

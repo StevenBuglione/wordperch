@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
+import '../../data/films.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/browse_layout.dart';
@@ -22,6 +23,8 @@ import '../rereads.dart';
 import '../search/library_answers.dart';
 import '../search/library_find.dart';
 import '../shelves.dart';
+import '../watch/wide_films.dart';
+import '../watch/words.dart';
 import 'arrows.dart';
 import 'find_field.dart';
 import 'library_find_field.dart';
@@ -80,35 +83,64 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
 
   late final find = LibraryFind(widget.session, list: grid.scroll);
   final _typing = FocusNode(debugLabel: 'Search the library');
-  bool _opens = false;
+  bool _opens = false, _asksFilms = false;
   double? _left;
+
+  Films get _films => widget.session.films;
+  bool get _there => !widget.session.offline && _films.any;
+  bool get _onFilms => _asksFilms && _there;
+  FindIn get _within => _onFilms
+      ? const FindIn.films()
+      : grid.status == 'all'
+      ? const FindIn.library()
+      : FindIn.shelf(grid.status);
 
   @override
   LibrarySession get source => widget.session;
   @override
-  void reread() => find.refresh();
+  void reread() {
+    find.refresh();
+    unawaited(_films.look());
+  }
 
   @override
   void initState() {
     super.initState();
     find.addListener(_found);
     _typing.addListener(_rested);
+    _films.addListener(_filmsMoved);
+    unawaited(_films.look());
   }
 
   @override
   void didUpdateWidget(WideLibrary old) {
     super.didUpdateWidget(old);
-    find.look(
-      grid.status == 'all' ? const FindIn.library() : FindIn.shelf(grid.status),
-    );
+    find.look(_within);
   }
 
   @override
   void dispose() {
+    _films.removeListener(_filmsMoved);
     grid.aside = false;
     find.dispose();
     _typing.dispose();
     super.dispose();
+  }
+
+  void _filmsMoved() {
+    if (!mounted) return;
+    setState(() => grid.aside = find.searching || _onFilms);
+    find.look(_within);
+  }
+
+  void _turn(String? status) {
+    final films = status == null;
+    if (films == _onFilms && (films || status == grid.status)) return;
+    setState(() => _asksFilms = films);
+    grid.aside = find.searching || films;
+    if (grid.scroll.hasClients) grid.scroll.jumpTo(0);
+    if (status != null) grid.turn(status: status);
+    find.look(_within);
   }
 
   void _rested() {
@@ -127,7 +159,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
       _left = null;
       _return(left);
     }
-    grid.aside = find.searching;
+    grid.aside = find.searching || _onFilms;
     if (_opens) _enter();
     if (mounted) setState(() {});
   }
@@ -212,7 +244,13 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
           SliverToBoxAdapter(child: _controls(context, inBar: inBar || alone)),
           if (find.searching)
             ArrowReach(LibraryAnswers(widget.session, find, open))
-          else ...[
+          else if (_onFilms) ...[
+            ?_noted(context),
+            _filmed(context),
+            SliverToBoxAdapter(
+              child: gap(PhoneChrome.clearanceOf(context) + 24),
+            ),
+          ] else ...[
             ?_noted(context),
             ..._books(context),
             grid.footing(PhoneChrome.clearanceOf(context) + 24, more: false),
@@ -244,15 +282,23 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
     };
     final counts = grid.tally(displayOf(context));
     final pills = [
-      for (final MapEntry(:key, :value) in names.entries)
+      for (final MapEntry(:key, :value) in names.entries) ...[
+        if (key == 'saved' && _there)
+          _Pill(
+            filmsTitle(words, _films),
+            count: null,
+            chosen: _onFilms,
+            run: () => _turn(null),
+          ),
         if (counts.containsKey(key) &&
             ((counts[key] ?? 0) > 0 || grid.status == key))
           _Pill(
             value,
             count: counts[key],
-            chosen: grid.status == key,
-            run: () => grid.turn(status: key),
+            chosen: !_onFilms && grid.status == key,
+            run: () => _turn(key),
           ),
+      ],
     ];
     final ruler = TextRuler(context);
     final asked =
@@ -301,6 +347,21 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
   }
 
   static const _short = 240.0, _apart = 8.0;
+
+  Widget _filmed(BuildContext context) {
+    final side = WideRoom.sideOf(context);
+    final room = MediaQuery.sizeOf(context).width - 2 * side;
+    return ArrowReach(
+      WideFilms(
+        widget.session,
+        open,
+        order: grid.sort == 'added' ? FilmOrder.added : FilmOrder.title,
+        across: WideLibrary.across(context, room),
+        side: side,
+        space: displayOf(context).spacing,
+      ),
+    );
+  }
 
   List<Widget> _books(BuildContext context) {
     if (widget.listed && grid.status != 'saved') {

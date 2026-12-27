@@ -79,6 +79,18 @@ String filmName(ReaderStrings words, VideoCard card) => switch (card.within) {
   null => card.title,
 };
 
+String filmsTitle(ReaderStrings words, Films films) =>
+    switch ((films.films, films.series)) {
+      (true, false) => words.watchFilms,
+      (false, true) => words.watchTvSeries,
+      _ => words.watchFilmsAndSeries,
+    };
+
+String filmKind(ReaderStrings words, VideoCard card) => [
+  card.isSeries ? words.watchTvSeries : words.watchFilm,
+  if (card.year case final year?) '$year',
+].join(' · ');
+
 String filmSpoken(ReaderStrings words, VideoCard card) => [
   filmName(words, card),
   ?card.within?.long(words),

@@ -154,6 +154,7 @@ class LibraryContents {
   }
 
   static FindIn? finds(LibraryView view) => switch (view) {
+    FilmView() => const FindIn.films(),
     GenreView(:final name) => FindIn.shelf('all', genre: name),
     PartView(:final part) => switch (part) {
       LibraryPart.added => null,
