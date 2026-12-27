@@ -436,7 +436,9 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
                 subtitle: Text(entryLabel(entry)),
                 trailing: const WpGlyph(Icons.chevron_right),
                 onTap: () => entry.book.recorded
-                    ? unawaited(playBook(c, widget.session, entry.book))
+                    ? unawaited(
+                        playBook(c, widget.session, entry.book, plays: false),
+                      )
                     : widget.read!(entry.book),
               );
             },

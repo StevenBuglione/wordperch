@@ -51,6 +51,7 @@ Future<void> playFilm(
   bool trailer = false,
   bool beginning = false,
   bool rises = false,
+  bool rests = false,
   Duration? from,
   String? on,
 }) async {
@@ -102,6 +103,7 @@ Future<void> playFilm(
         run,
         trailer: trailer,
         beginning: beginning,
+        rests: rests,
         from: from,
       ),
     );

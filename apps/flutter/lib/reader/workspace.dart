@@ -187,8 +187,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     context,
     session,
     open,
-    (book, [place]) => book.recorded ? openHeard(book) : read(book, place),
-    (book) => book.heard?.playable ?? false ? openHeard(book) : hear(book),
+    read,
+    (book) => (book.heard?.playable ?? false) && !session.api.isDisplay
+        ? openHeard(book)
+        : hear(book),
     selectLink,
     askLink,
     settings,
@@ -1041,6 +1043,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   FilmDoors filmDoors(VideoCard film) => (
     resume: () =>
         unawaited(playFilm(context, session, film, open, rises: true)),
+    open: () => unawaited(
+      playFilm(context, session, film, open, rises: true, rests: true),
+    ),
     page: () => unawaited(openFilm(context, session, film, open)),
     startOver: () =>
         unawaited(playFilm(context, session, film, open, beginning: true)),
@@ -1059,6 +1064,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         : null;
     return (
       resume: () => unawaited(openRun(context, session, run)),
+      open: () => unawaited(openRun(context, session, run)),
       page: () {
         if (run.watching.card case final film?) {
           unawaited(openFilm(context, session, film, open));
@@ -1231,7 +1237,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         );
 
   Future<void> openHeard(CatalogBook book) =>
-      playBook(context, session, book, plays: session.api.isDisplay);
+      playBook(context, session, book, plays: false);
 
   bool _beginning = false;
   Future<void> again(CatalogBook book, [ReadingWay? way]) async {
@@ -1322,7 +1328,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ReaderPlace? from,
   ]) async {
     if (listening.saving) return;
-    if (book.recorded) return playBook(context, session, book);
+    if (book.recorded) return openHeard(book);
     bookOpened();
     final parked = listening.item;
     final same =

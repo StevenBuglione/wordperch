@@ -110,7 +110,7 @@ class _OfflineHome extends State<OfflineHome> {
   }
 
   Future<void> read(CatalogBook book) async {
-    if (book.recorded) return playBook(context, session, book);
+    if (book.recorded) return playBook(context, session, book, plays: false);
     CatalogBook? next = book;
     while (mounted && next != null) {
       next = await showPage<CatalogBook>(

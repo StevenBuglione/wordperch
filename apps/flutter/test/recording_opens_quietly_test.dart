@@ -38,8 +38,9 @@ Future<void> _open(
   WidgetTester tester,
   Size screen,
   Json first,
-  Future<void> Function(PhoneTour tour, LibrarySession session) body,
-) {
+  Future<void> Function(PhoneTour tour, LibrarySession session) body, {
+  bool tv = false,
+}) {
   final server = FrontServer(
     [first, ...FrontServer.shelf(9).skip(2)],
     home: {
@@ -77,23 +78,27 @@ Future<void> _open(
 
   return runZoned(
     zoneValues: {MusicOutput: Ear.new},
-    () => PhoneTour.run(tester, screen: screen, replies: {'*': answer}, (
-      tour,
-    ) async {
-      final session =
-          (tester.state(find.byType(Workspace)) as dynamic).session
-              as LibrarySession;
-      session.readingSpot.value = ReadingSpot(
-        CatalogBook.fromJson(first),
-        ReadingWay.listen,
-        null,
-        41,
-      );
-      await tour.settle();
-      await body(tour, session);
-      session.heard.value?.pause();
-      await tour.settle(4);
-    }),
+    () => PhoneTour.run(
+      tester,
+      screen: screen,
+      tv: tv,
+      replies: {'*': answer},
+      (tour) async {
+        final session =
+            (tester.state(find.byType(Workspace)) as dynamic).session
+                as LibrarySession;
+        session.readingSpot.value = ReadingSpot(
+          CatalogBook.fromJson(first),
+          ReadingWay.listen,
+          null,
+          41,
+        );
+        await tour.settle();
+        await body(tour, session);
+        session.heard.value?.pause();
+        await tour.settle(4);
+      },
+    ),
   );
 }
 
@@ -131,6 +136,18 @@ void main() {
       }
     }
 
+    testWidgets('a card opens a recording paused at $screen', (tester) async {
+      await _open(tester, screen, _recorded(alone: true), (
+        tour,
+        session,
+      ) async {
+        session.readBook!(CatalogBook.fromJson(_recorded(alone: true)));
+        await tour.settle(40);
+        expect(find.byType(HeardPage), findsOneWidget);
+        expect(session.heard.value?.playing, isFalse);
+      });
+    });
+
     for (final link in ['reader', 'listen']) {
       testWidgets('a $link link opens a recording paused at $screen', (
         tester,
@@ -147,4 +164,16 @@ void main() {
       });
     }
   }
+
+  testWidgets('a phone opens a recording paused on the TV', (tester) async {
+    await _open(tester, const Size(1920, 1080), _recorded(alone: true), (
+      tour,
+      session,
+    ) async {
+      session.readFrom!(CatalogBook.fromJson(_recorded(alone: true)));
+      await tour.settle(40);
+      expect(find.byType(HeardPage), findsOneWidget);
+      expect(session.heard.value?.playing, isFalse);
+    }, tv: true);
+  });
 }

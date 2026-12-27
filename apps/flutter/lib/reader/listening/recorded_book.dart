@@ -7,6 +7,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/api/models.g.dart';
 import '../../data/audiobooks.dart';
 import '../../data/catalog.dart';
+import '../../data/plays_here.dart';
 import '../../data/reading_settings.dart';
 import '../../data/recorded_details.dart';
 import '../../domain/narration.dart';
@@ -55,6 +56,7 @@ class RecordedBook extends ChangeNotifier
       null => AudiobookJournal.placed(book.audiobook.place),
     });
     _life = AppLifecycleListener(onResume: () => unawaited(_look()));
+    unheardFormats.addListener(_notify);
   }
 
   static Future<RecordedBook> open(
@@ -731,6 +733,7 @@ class RecordedBook extends ChangeNotifier
     _rest();
     unawaited(_keep());
     _closed = true;
+    unheardFormats.removeListener(_notify);
     music?.dispose();
     SoundFloor.shared.leave(this);
     _timer?.cancel();
