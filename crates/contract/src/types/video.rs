@@ -106,6 +106,13 @@ pub struct VideoCards {
         description = "Newest first. A film the reader is in the middle of, and of a series the episode they are in or the next one."
     )]
     pub works: Vec<VideoCard>,
+    #[wire(
+        optional,
+        format = "int64",
+        description = "When the reader last watched, in seconds since 1970, if the first of works carries that on. Absent when the last thing they watched is finished and has no next episode."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_watched_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

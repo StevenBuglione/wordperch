@@ -9,6 +9,7 @@ uniform float uStrength;
 uniform vec3 uFirst;
 uniform vec3 uSecond;
 uniform vec3 uCanvas;
+uniform float uGrain;
 
 out vec4 fragColor;
 
@@ -48,6 +49,6 @@ void main() {
     c = c / (1.0 + c * 0.5);
     float shown = 1.0 - smoothstep(0.35, 1.0, u.y);
     c = mix(uCanvas, max(c, uCanvas * 0.6), shown);
-    c += (hash(at) - 0.5) * 0.012;
+    c += (hash(at) - 0.5) * 0.012 * uGrain;
     fragColor = vec4(max(c, 0.0), 1.0);
 }

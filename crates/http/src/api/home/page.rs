@@ -481,7 +481,10 @@ fn reading_order(
     reading.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| recency(&b.0).cmp(&recency(&a.0))));
     reading
         .into_iter()
-        .map(|(b, _)| b)
+        .map(|(b, at)| Book {
+            last_read_at: (at > 0).then_some(at),
+            ..b
+        })
         .filter(|b| !leave_off.contains(&b.id) && !shelved.contains(&b.id))
         .collect()
 }

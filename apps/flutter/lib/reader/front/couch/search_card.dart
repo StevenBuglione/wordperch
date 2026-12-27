@@ -11,6 +11,7 @@ import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../artwork.dart' show PlainCover;
 import '../../book_year.dart';
+import '../../first_met.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../watch/picture.dart';
@@ -134,13 +135,14 @@ class FoundCard {
     VoidCallback open,
   ) {
     final words = context.words;
-    final (book, chapter) = (one['bookTitle'], one['firstChapter']);
     return FoundCard(
       one['name'] as String,
-      switch (one['mentions'] ?? 1) {
-        1 => words.librarySearchPersonOnce(book, chapter),
-        final many => words.librarySearchPersonTimes(book, chapter, many),
-      },
+      metInSearch(
+        words,
+        one['bookTitle'] as String,
+        one['mentions'] as int? ?? 1,
+        one['firstChapter'],
+      ),
       open,
       (_) => _Sign(
         one['kind'] == 'place' ? Icons.place_outlined : Icons.person_outline,

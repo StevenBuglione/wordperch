@@ -51,14 +51,19 @@ function webKitWasm() {
 // one to blur it behind glass took 650 ms, and 0.5 ms from an antialiased canvas, which stays in graphics memory (#362).
 // Intel graphics copy quickly either way, and draw an antialiased canvas slower, so they keep the one Flutter asks for.
 // Firefox starts the card's name with NVIDIA under Linux and with ANGLE on Windows. On iPhone it names itself FxiOS.
-function copiesSlowly() {
-  if (!/ Firefox\//.test(navigator.userAgent)) return false;
+// Without WebGL the processor draws every page. The app then shows the sign-in page's still picture and holds the
+// Notebook's moving light still (#367). Only Firefox is asked: both move well in WebKit and Chromium.
+function firefoxCard() {
+  if (!/ Firefox\//.test(navigator.userAgent)) return undefined;
   const gl = document.createElement('canvas').getContext('webgl2');
-  const card = gl?.getParameter(gl.RENDERER);
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return /^NVIDIA/.test(card ?? '');
+  if (!gl) return null;
+  const card = gl.getParameter(gl.RENDERER) ?? '';
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return card;
 }
-if (copiesSlowly()) {
+const card = firefoxCard();
+globalThis.wordperchWithoutWebGL = card === null;
+if (/^NVIDIA/.test(card ?? '')) {
   const open = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, options) {
     return open.call(this, kind, kind === 'webgl2' ? {...options, antialias: true} : options);

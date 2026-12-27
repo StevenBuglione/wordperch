@@ -78,8 +78,22 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     accept_free_terms(cx)?;
     cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     let ask = format!("/api/v2/books/{}/ask", cx.book);
+    for automatic in [
+        json!({"question": "Who is Mara?"}),
+        json!({"question": "Who is Mara?", "choice": "auto"}),
+    ] {
+        cx.client
+            .post(cx.reader(), &ask, &automatic)?
+            .expect(200)
+            .context("Automatic without an account")?;
+    }
     let question = json!({"question": "Who is Mara?", "choice": ACCOUNT, "operationId": operation(1)});
-    unreachable(&cx.client.post(cx.reader(), &ask, &question)?).context("before an account")?;
+    refused(
+        &cx.client.post(cx.reader(), &ask, &question)?,
+        409,
+        "intelligence_account_required",
+    )
+    .context("before an account")?;
     connect(cx)?;
     let menu = cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     ensure!(menu.json()?.to_string().contains(ACCOUNT), "{:?}", menu.body);

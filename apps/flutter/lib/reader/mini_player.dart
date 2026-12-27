@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import 'artwork.dart';
+import 'bar_lift.dart';
 import 'components.dart';
 import 'held_bar.dart';
 import 'held_book.dart';
@@ -277,7 +278,7 @@ class MiniPlayer extends ShelfPlayer {
         choose: choose,
       );
     }
-    return _Lift(
+    return BarLift(
       expand: expand,
       child: GlassSurface(overArtwork: portrait, child: row()),
     );
@@ -315,53 +316,4 @@ class _RetractingSkip extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Lift extends StatefulWidget {
-  const _Lift({required this.expand, required this.child});
-  final VoidCallback expand;
-  final Widget child;
-  @override
-  State<_Lift> createState() => _LiftState();
-}
-
-class _LiftState extends State<_Lift> {
-  double travel = 0;
-  bool dragging = false;
-
-  void settle([DragEndDetails? end]) {
-    if (!dragging) return;
-    final velocity = end?.primaryVelocity ?? 0;
-    final open =
-        end != null && (velocity < -260 || (velocity < 120 && travel >= 58));
-    setState(() {
-      dragging = false;
-      travel = 0;
-    });
-    if (open) widget.expand();
-  }
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    excludeFromSemantics: true,
-    onVerticalDragStart: (_) => setState(() => dragging = true),
-    onVerticalDragUpdate: (event) => setState(() {
-      travel = (travel - event.delta.dy).clamp(0.0, 240.0);
-    }),
-    onVerticalDragEnd: settle,
-    onVerticalDragCancel: settle,
-    child: Listener(
-      onPointerCancel: (_) => settle(),
-      child: TweenAnimationBuilder<double>(
-        duration: dragging ? Duration.zero : motion(context, 240),
-        curve: Curves.easeOutCubic,
-        tween: Tween(end: MediaQuery.disableAnimationsOf(context) ? 0 : travel),
-        builder: (_, amount, child) => Transform.translate(
-          offset: Offset(0, -amount / (1 + amount / 85)),
-          child: Transform.scale(scale: 1 + amount / 4900, child: child),
-        ),
-        child: widget.child,
-      ),
-    ),
-  );
 }

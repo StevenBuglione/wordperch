@@ -2,10 +2,11 @@
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
+from flutter_reader import (NOTE, WORDS, accessible, button, click, note_errors, older_notes, reading_modes, reading_server,
+                            sign_in)
 
 
-def verify(browser, width, height, open_notes=older_notes):
+def verify(browser, width, height):
     with reading_server() as (wp, book):
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(9000)
@@ -37,9 +38,9 @@ def verify(browser, width, height, open_notes=older_notes):
             accessible(page)
             sign_in(page)
             click(page, "Start reading")
-            expect(button(page, "Start" if width < 900 else "Start reading")).to_be_visible()
+            expect(button(page, "Start")).to_be_visible()
             at(item)
-            click(page, "Start" if width < 900 else "Start reading")
+            click(page, "Start")
             expect(button(page, "Reading mode")).to_be_visible()
             at(reading)
             reading_modes(page)
@@ -71,25 +72,22 @@ def verify(browser, width, height, open_notes=older_notes):
             # Enter a fresh hash while the reader is saving its checkpoint.
             # The tab must appear even with a detail route beneath the reader.
             click(page, "The Lantern")
-            click(page, "Start" if width < 900 else "Start reading")
+            click(page, "Start")
             expect(button(page, "Reading mode")).to_be_visible()
             page.goto(reader + "#/notebook")
             at("#/notebook")
-            if width < 845:
-                open_notes(page)
-            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            older_notes(page)
+            expect(button(page, NOTE)).to_be_visible()
             page.reload()
             accessible(page)
-            if width < 845:
-                open_notes(page)
-            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            older_notes(page)
+            expect(button(page, NOTE)).to_be_visible()
             at("#/notebook")
-            if width < 845:
-                # A phone opens a book's notes from the Notebook tab, so Back returns there first.
-                back()
-                expect(button(page, "New page")).to_be_visible()
-                expect(button(page, "Chapter 1 The Lantern")).to_have_count(0)
-                at("#/notebook")
+            # The notes open from the Notebook tab, so Back returns there first.
+            back()
+            expect(button(page, "New page")).to_be_visible()
+            expect(button(page, NOTE)).to_have_count(0)
+            at("#/notebook")
             back()
             at("#/")
             page.goto(reader + "#/search?q=Lantern")
@@ -102,36 +100,23 @@ def verify(browser, width, height, open_notes=older_notes):
             at("#/search/Lantern")
             expect(button(page, "The Lantern")).to_be_visible()
             page.goto(reader + "#/search")
-            expect(button(page, "Lantern")).to_be_visible()
-            click(page, "Clear")
-            page.wait_for_function("localStorage.getItem('wordperch.search.recent') === null")
+            # Search keeps what was opened, and holding one of them offers to clear them all.
+            recent = button(page, "The Lantern, Book")
+            expect(recent).to_be_visible()
+            recent.click(delay=900)
+            click(page, WORDS.libraryClearRecent)
+            page.wait_for_function("localStorage.getItem('wordperch.search.found') === null")
+            expect(recent).to_have_count(0)
             page.goto(reader + "#/settings/accessibility")
-            phone = page.viewport_size["width"] < 600
-            expect(page.get_by_role("heading", name="Theme & text" if phone else "Accessibility")).to_be_visible()
-            if phone:
-                solid = page.get_by_role("switch", name="Reduce transparency", exact=False)
-                solid.click()
-                expect(solid).to_be_checked()
-                page.reload()
-                accessible(page)
-                expect(solid).to_be_checked()
-                assert not errors, errors
-                print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, display setting and reload passed", flush=True)
-                return
-            bold = page.get_by_role("switch", name="Bold text", exact=False)
-            loose = page.get_by_role("checkbox", name="Loose", exact=True)
-            bold.click()
-            loose.click()
-            expect(bold).to_be_checked()
-            expect(loose).to_be_checked()
+            expect(page.get_by_role("heading", name="Theme & text")).to_be_visible()
+            solid = page.get_by_role("switch", name="Reduce transparency", exact=False)
+            solid.click()
+            expect(solid).to_be_checked()
             page.reload()
             accessible(page)
-            expect(bold).to_be_checked()
-            expect(loose).to_be_checked()
-            assert page.evaluate("localStorage.getItem('wordperch.a11y.bold')") == "on"
-            assert page.evaluate("localStorage.getItem('wordperch.reader.letters')") == "loose"
+            expect(solid).to_be_checked()
             assert not errors, errors
-            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, accessibility and reload passed", flush=True)
+            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, display setting and reload passed", flush=True)
         finally:
             page.context.close()
 
