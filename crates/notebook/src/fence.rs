@@ -7,7 +7,7 @@ use wordperch_store::{Connection, Error, Result, Sqlite};
 use crate::model::{Block, blocks, kept_page, live_page};
 use crate::read;
 
-struct Fence<'a> {
+pub(crate) struct Fence<'a> {
     db: &'a Connection,
     reader: &'a str,
     private: HashMap<String, bool>,
@@ -16,7 +16,7 @@ struct Fence<'a> {
 }
 
 impl<'a> Fence<'a> {
-    fn new(db: &'a Connection, reader: &'a str) -> Self {
+    pub(crate) fn new(db: &'a Connection, reader: &'a str) -> Self {
         Self {
             db,
             reader,
@@ -26,7 +26,7 @@ impl<'a> Fence<'a> {
         }
     }
 
-    fn private<P: Ports<Sqlite>>(&mut self, book: &str) -> Result<bool> {
+    pub(crate) fn private<P: Ports<Sqlite>>(&mut self, book: &str) -> Result<bool> {
         if let Some(known) = self.private.get(book) {
             return Ok(*known);
         }
@@ -64,7 +64,7 @@ impl<'a> Fence<'a> {
         Ok(carried.is_some_and(|spot| spot <= here.spot()))
     }
 
-    fn open<P: Ports<Sqlite>>(&mut self, places: &[Place]) -> Result<bool> {
+    pub(crate) fn open<P: Ports<Sqlite>>(&mut self, places: &[Place]) -> Result<bool> {
         for place in places {
             if !self.reached::<P>(place)? {
                 return Ok(false);
@@ -73,7 +73,7 @@ impl<'a> Fence<'a> {
         Ok(true)
     }
 
-    fn shown<P: Ports<Sqlite>>(&mut self, block: &Block) -> Result<bool> {
+    pub(crate) fn shown<P: Ports<Sqlite>>(&mut self, block: &Block) -> Result<bool> {
         for source in &block.content.sources {
             if let Some(book) = &source.book
                 && self.private::<P>(book)?

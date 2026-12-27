@@ -5,6 +5,7 @@ mod change;
 pub mod contract;
 mod ports;
 mod quiet;
+mod recall;
 mod tidy;
 mod way;
 mod whole;
@@ -15,6 +16,7 @@ pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use quiet::{
     Asks, Choice, ComesBack, Offered, Passed, QUESTION_GONE, Settled, Unsettled, Wonder, Wondered, Wonders,
 };
+pub use recall::{Recall, Recalled};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
@@ -71,6 +73,7 @@ pub trait Notebook<D: Db> {
     fn undo(db: &D::Conn, reader: &str, change: &str, now: i64) -> Result<NotePageUndone, D::Failure>;
 
     fn readable<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
+    fn recalled<P: Ports<D>>(db: &D::Conn, reader: &str, recall: &Recall) -> Result<Vec<Recalled>, D::Failure>;
     fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
 
     fn drafted<P: Ports<D>>(db: &D::Conn, reader: &str, writing: &Writing) -> Result<Edits, D::Failure>;

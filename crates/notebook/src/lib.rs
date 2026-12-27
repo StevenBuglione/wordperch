@@ -13,6 +13,7 @@ mod plan;
 mod printed;
 mod quiet;
 mod read;
+mod recall;
 mod record;
 mod tidy;
 mod undo;
@@ -26,8 +27,8 @@ use wordperch_contract::types::{
     NotebookWay,
 };
 use wordperch_notebook_api::{
-    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Restored, Reworked,
-    RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
+    Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Recall, Recalled, Restored,
+    Reworked, RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
 };
 use wordperch_store::{Connection, Result, Sqlite};
 
@@ -88,6 +89,11 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     #[inline]
     fn readable<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<NotePage> {
         fence::readable::<P>(db, reader, page)
+    }
+
+    #[inline]
+    fn recalled<P: Ports<Sqlite>>(db: &Connection, reader: &str, recall: &Recall) -> Result<Vec<Recalled>> {
+        recall::recalled::<P>(db, reader, recall)
     }
 
     #[inline]

@@ -14,7 +14,7 @@ const PAGE: &str = "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.ti
                 AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
                 ORDER BY c.utf16_offset DESC LIMIT 1))
               FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=p.id), p.revision, p.created_at, p.updated_at, p.deleted_at, p.state_change";
-const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
+pub(crate) const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
     b.revision, b.content_change, b.order_change";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,7 +171,7 @@ fn page_row(r: &Row<'_>) -> rusqlite::Result<Page> {
     })
 }
 
-fn block_row(r: &Row<'_>) -> rusqlite::Result<Block> {
+pub(crate) fn block_row(r: &Row<'_>) -> rusqlite::Result<Block> {
     Ok(Block {
         id: r.get(0)?,
         sort: r.get(1)?,
