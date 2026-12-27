@@ -10,6 +10,7 @@ import 'page_measure.dart';
 import 'phone_pages.dart';
 import 'phone_tour.dart';
 import 'steady_binding.dart';
+import 'titles_through.dart';
 
 const _backdrop = 700.0, _notch = 59.0;
 double _above = 59, _below = 34;
@@ -163,6 +164,7 @@ void checkPageTops(
   String appearance = 'DARK',
   Set<String>? only,
 }) {
+  final light = appearance == 'PAPER';
   _sideways = screen.width > screen.height && screen.height < 510;
   if (_sideways) {
     _above = 0;
@@ -229,6 +231,7 @@ void checkPageTops(
                 ..addAll(_otherFades(measure))
                 ..addAll(_throughTheClock(measure));
             }
+            found.addAll(TitleMeasure(tester).through(light: light));
             await photograph('scrolled');
           }
           await reach(top: false);
@@ -268,6 +271,49 @@ void checkPageTops(
     }
     expect(pageClasses().difference(seen), unopened.keys.toSet());
   });
+}
+
+void checkPageTitles(
+  Size screen, {
+  FakeViewPadding edges = FakeViewPadding.zero,
+  Set<String>? only,
+}) {
+  SteadyTestBinding.ensureInitialized();
+  setUpAll(PhoneTour.loadFonts);
+  final pages = [
+    for (final page in phonePages)
+      if (only?.contains(page.name) ?? true) page,
+  ];
+  test('Every page asked for exists', () {
+    expect(pages.length, only?.length ?? phonePages.length);
+  });
+  for (final page in pages) {
+    testWidgets('no letters show through a title of ${page.name}', (
+      tester,
+    ) async {
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          await page.open(tour);
+          final found = <String>{};
+          for (final by in [24.0, 48.0, 90.0, 400.0]) {
+            await scrollLists(tester, by, () => tour.settle(5));
+            found.addAll(TitleMeasure(tester).through(light: false));
+          }
+          expect(found, isEmpty, reason: '${page.name}: ${found.join('; ')}');
+        },
+        screen: screen,
+        edges: edges,
+        state: page.state,
+        signedOut: page.signedOut,
+        welcomed: page.welcomed,
+        path: page.path,
+        layout: page.layout,
+        replies: page.replies,
+        music: page.sampleMusic,
+      );
+    });
+  }
 }
 
 final _frame = RegExp(

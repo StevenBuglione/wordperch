@@ -43,6 +43,21 @@ void main() {
     }
   });
 
+  test('a low window narrower than a phone on its side stays upright', () {
+    for (final browser in const [false, true]) {
+      for (final (width, height) in const [
+        (360.0, 340.0),
+        (402.0, 380.0),
+        (480.0, 400.0),
+      ]) {
+        expect(_name(width, height, browser: browser), 'phone');
+      }
+      for (final (width, height) in const [(568.0, 320.0), (667.0, 375.0)]) {
+        expect(_name(width, height, browser: browser), 'landscape');
+      }
+    }
+  });
+
   test('a phone stays a phone when its browser claims more width', () {
     expect(_name(980, 1800, phoneScreen: true, browser: true), 'phone');
   });

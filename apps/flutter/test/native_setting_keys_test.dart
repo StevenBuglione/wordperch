@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/chat_drafts.dart';
+import 'package:wordperch_playground/data/note_drafts.dart';
 import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
@@ -73,6 +74,7 @@ void main() {
       await RecentSearches(store, owner).load();
       await RecentFinds(store, owner).load();
       await ChatDrafts(store, owner).read('thread');
+      await NoteDrafts(store, owner).find('note');
       await UnreadChats(store, owner).read();
       await lastReader(store, Uri.parse('https://books.example'));
       final pages = PageStore(store, owner);
@@ -85,6 +87,7 @@ void main() {
         containsAll([
           'search.found',
           'chat.drafts.$owner',
+          'notes.drafts.$owner',
           'chat.unread.$owner',
           'notebook.page.$owner.page-1',
         ]),

@@ -521,6 +521,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_recall()));
     }
     DeviceReports.of(widget.session.api)?.focusing = _focusing;
+    widget.session.heard.addListener(_giveWay);
+  }
+
+  void _giveWay() {
+    if (widget.session.heard.value == null) return;
+    reader?.setNarration?.call(false);
+    reader?.pause();
+    reader?.music?.rest();
   }
 
   bool _focusing() => reader?.focus ?? false;
@@ -856,6 +864,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    widget.session.heard.removeListener(_giveWay);
     _pageKeys.dispose();
     if (reader?.music case final music? when sounds?.music.value == music) {
       sounds?.music.value = null;

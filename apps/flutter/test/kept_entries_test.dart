@@ -39,6 +39,7 @@ void main() {
     for (final key in [
       'notes.waiting',
       'notes.waiting.reader',
+      'notes.drafts.reader',
       'cards.waiting.reader',
       'places.left.finished.reader',
       'reader.waiting.reader',

@@ -84,4 +84,29 @@ void main() {
       }),
     );
   }
+
+  for (final (window, name) in const [
+    (Size(1194, 834), 'The Long and Winding History of the River Gate'),
+    (Size(1440, 900), 'The Long and Winding History of the River Gate'),
+    (Size(1440, 900), 'Tide'),
+  ]) {
+    testWidgets('“$name” is heard before its author at $window', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await PhoneTour.run(tester, screen: window, (tour) async {
+        final book = tour.library.books.first..['title'] = name;
+        await tour.visit(['book', book['id'] as String]);
+        await tour.settle(20);
+        final heard = [
+          for (final said in tester.semantics.simulatedAccessibilityTraversal())
+            said.label,
+        ];
+        final author = heard.indexWhere((said) => said.startsWith('By '));
+        expect(author, isPositive, reason: '$heard');
+        expect(heard.indexOf(name), inExclusiveRange(-1, author));
+      });
+      semantics.dispose();
+    });
+  }
 }

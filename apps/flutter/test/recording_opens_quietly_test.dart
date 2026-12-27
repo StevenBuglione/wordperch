@@ -7,9 +7,13 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/front/couch/reading_lane.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
+import 'package:wordperch_playground/reader/listening/play_book.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
 import 'package:wordperch_playground/reader/workspace.dart';
@@ -20,6 +24,8 @@ import 'package:wordperch_playground/ui/press.dart';
 import 'support/audiobook.dart';
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
+import 'support/reads_aloud.dart';
+import 'support/recording.dart';
 
 Json _recorded({required bool alone}) => {
   ...FrontServer.book(1, status: 'reading', percent: 41),
@@ -207,6 +213,79 @@ void main() {
       expect(session.heard.value?.playing, isTrue);
     }, tv: true);
   });
+
+  for (final (window, tv) in const [
+    (Size(1920, 1080), true),
+    (Size(402, 874), false),
+    (Size(834, 1194), false),
+  ]) {
+    testWidgets(
+      'a recording played over an open book at $window has its page',
+      (tester) async {
+        final book = _recorded(alone: true);
+        await _open(tester, window, book, (tour, session) async {
+          session.readBook!(CatalogBook.fromJson(FrontServer.book(2)));
+          await tour.settle(40);
+          expect(find.byType(ReadingPage), findsOneWidget);
+          final over = tester.element(find.byType(ReadingPage));
+          unawaited(
+            finishBook(
+              over,
+              session,
+              CatalogBook.fromJson(FrontServer.book(2)),
+            ),
+          );
+          await tour.settle(40);
+          expect(find.byType(FinishedBook), findsOneWidget);
+          if (tv) {
+            session.readNext!(CatalogBook.fromJson(book), ReadingWay.focus);
+          } else {
+            unawaited(
+              playBook(
+                tester.element(find.byType(FinishedBook)),
+                session,
+                CatalogBook.fromJson(book),
+              ),
+            );
+          }
+          await tour.settle(60);
+          expect(session.heard.value?.playing, isTrue);
+          expect(find.byType(HeardPage).hitTestable(), findsOneWidget);
+        }, tv: tv);
+      },
+    );
+  }
+
+  for (final window in const [Size(402, 874), Size(834, 1194)]) {
+    testWidgets('a recording silences the book under it at $window', (
+      tester,
+    ) async {
+      final voice = Voice(tester);
+      await PhoneTour.run(tester, screen: window, (tour) async {
+        final session =
+            (tester.state(find.byType(Workspace)) as dynamic).session
+                as LibrarySession;
+        await tour.visit(['reader', 'test']);
+        await tour.settle(40);
+        final r = tester.widget<PageBody>(find.byType(PageBody)).reader;
+        await tour.steps(['Reading mode', 'Listen']);
+        await tour.settle(20);
+        r.setNarration!(true);
+        await tour.settle(20);
+        expect(voice.said, isNotEmpty);
+        expect(r.narrating!(), isTrue);
+        final place = (r.href, r.offset);
+        final recording = Recording(names: const ['Harbour'])..playing = true;
+        expect(session.playRecording!(recording), isTrue);
+        await tour.settle(60);
+        expect(recording.playing, isTrue);
+        expect(find.byType(HeardPage).hitTestable(), findsOneWidget);
+        expect(r.narrating!(), isFalse);
+        expect((r.href, r.offset), place);
+        recording.pause();
+      });
+    });
+  }
 
   testWidgets('a phone opens a recording paused on the TV', (tester) async {
     await _open(tester, const Size(1920, 1080), _recorded(alone: true), (

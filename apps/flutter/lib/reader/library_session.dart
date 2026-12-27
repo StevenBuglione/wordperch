@@ -26,6 +26,7 @@ import '../data/home_rest.dart';
 import '../data/kept_answers.dart';
 import '../data/last_film.dart';
 import '../data/music_shelf.dart';
+import '../data/note_drafts.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
 import '../data/notebook/page_store.dart';
@@ -153,6 +154,7 @@ class LibrarySession extends ChangeNotifier {
     }
     unawaited(_connect(store));
     if (!api.isDisplay) {
+      notes.drafts = NoteDrafts(store, owner);
       notes.queue =
           NoteQueue(
               store,
@@ -289,7 +291,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
-  void Function(HeardBook book)? playRecording;
+  bool Function(HeardBook book)? playRecording;
   void Function(ListeningItem item)? openListening;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);

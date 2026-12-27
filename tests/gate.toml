@@ -57,6 +57,7 @@ daily = [
   # The longest one starts first, so nothing waits for it at the end.
   "tests/integration/flutter_settings_wide.py",
   "tests/integration/browser_silence.py",
+  "tests/integration/flutter_picked_words.py",
   "tests/integration/browser_startup.py",
   "tests/integration/flutter_accounts.py",
   "tests/integration/flutter_activity.py",
@@ -69,6 +70,7 @@ daily = [
   "tests/integration/flutter_dictation.py",
   "tests/integration/flutter_evidence.py",
   "tests/integration/flutter_finish.py",
+  "tests/integration/flutter_half_written_note.py",
   "tests/integration/flutter_firefox.py",
   "tests/integration/flutter_folder_library.py",
   "tests/integration/flutter_fonts.py",

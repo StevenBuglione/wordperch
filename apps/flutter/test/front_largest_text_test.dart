@@ -116,6 +116,37 @@ void main() {
     }
   }
 
+  for (final name in const ['Library', 'Empty library']) {
+    final page = phonePages.firstWhere((page) => page.name == name);
+    for (final (window, scale) in const [
+      (Size(402, 380), 1.0),
+      (Size(402, 380), 1.35),
+      (Size(360, 340), 1.0),
+      (Size(480, 400), 1.0),
+    ]) {
+      testWidgets('$name keeps its words whole in a low window of '
+          '${window.width} by ${window.height} at $scale', (tester) async {
+        await PhoneTour.run(
+          tester,
+          (tour) async {
+            await page.open(tour);
+            final broken = brokenWords(tester, upTo: _anyLength)
+              ..removeWhere((words) => words.contains('is cut off'));
+            expect(broken, isEmpty, reason: broken.join('\n'));
+          },
+          screen: window,
+          edges: FakeViewPadding.zero,
+          textScale: scale,
+          state: page.state,
+          path: page.path,
+          layout: page.layout,
+          replies: page.replies,
+          music: page.sampleMusic,
+        );
+      });
+    }
+  }
+
   for (final page in phonePages) {
     if (!_front.contains(page.name)) continue;
     check(page, page.name, page.replies);

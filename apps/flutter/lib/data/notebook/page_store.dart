@@ -12,8 +12,10 @@ class PageStore {
   final QueueStore? store;
   final String owner;
 
-  late final _hint = 'notebook.hint.$owner';
-  late final _index = 'notebook.unsent.$owner';
+  static String hintFor(String owner) => 'notebook.hint.$owner';
+  static String indexFor(String owner) => 'notebook.unsent.$owner';
+  late final _hint = hintFor(owner);
+  late final _index = indexFor(owner);
   String _base(String id) => 'notebook.page.$owner.$id';
   String _steps(String id) => 'notebook.steps.$owner.$id';
 

@@ -10274,5 +10274,13 @@
   "aiProjectRemoveBook": {
     "en": "Remove from project",
     "es": "Quitar del proyecto"
+  },
+  "notesDraftKept": {
+    "en": "Your unsaved text is back.",
+    "es": "Tu texto sin guardar está de vuelta."
+  },
+  "notesDraftChangedElsewhere": {
+    "en": "Your unsaved text is back. The note has changed elsewhere since. Save to compare both.",
+    "es": "Tu texto sin guardar está de vuelta. La nota ha cambiado en otro lugar desde entonces. Guarda para comparar los dos."
   }
 }

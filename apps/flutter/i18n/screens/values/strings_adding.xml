@@ -79,7 +79,7 @@
     <string name="adding_remove_stays">The shared file goes away for everyone. The book stays, because another library has it too.</string>
     <string name="adding_shared_by">%1$s shared it.</string>
     <string name="adding_remove_reason">Remove a shared book</string>
-    <string name="adding_profile_body">Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. Your Kavita account stays as it is. Books only you can see are deleted.</string>
+    <string name="adding_profile_body">Your notes, reading history, private summaries, schedules and paired TVs are removed, and so is anything you wrote on this device that hasn’t been sent yet. You’re signed out everywhere. Your Kavita account stays as it is. Books only you can see are deleted.</string>
     <string name="adding_profile_shared">Books you shared stay in the library.</string>
     <string name="adding_ask_book">Is it one of these?</string>
     <string name="adding_ask_one_book">Is it this one?</string>
