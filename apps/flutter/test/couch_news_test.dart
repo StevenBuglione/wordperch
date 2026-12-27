@@ -108,6 +108,7 @@ void main() {
           final shown = goals ? findsOneWidget : findsNothing;
           expect(find.text(_w.couchGoalMinutes(30)), shown);
           expect(find.text(_w.optionsGoalOf(12)), shown);
+          expect(find.text('1,127'), findsOneWidget);
         },
         textScale: scale,
         replies: {
@@ -122,7 +123,7 @@ void main() {
                     if (goals) ...{'minutesPerDay': 30, 'booksPerYear': 12},
                   },
                   'year': {
-                    'minutes': 900,
+                    'minutes': 1127,
                     'activeDays': 50,
                     'booksFinished': 4,
                   },
