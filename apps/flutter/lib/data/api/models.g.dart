@@ -7226,6 +7226,34 @@ final class BookCatchUp {
   };
 }
 
+final class BookCopy {
+  const BookCopy({
+    required this.id,
+    required this.library,
+    this.format,
+    this.bytes,
+  });
+
+  factory BookCopy.fromJson(Json json) => BookCopy(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    library: switch (json['library']) { final v? => v as String, _ => throw const FormatException('library') },
+    format: switch (json['format']) { null => null, final v => v as String },
+    bytes: switch (json['bytes']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String id;
+  final String library;
+  final String? format;
+  final int? bytes;
+
+  Json toJson() => {
+    'id': id,
+    'library': library,
+    if (format != null) 'format': format!,
+    if (bytes != null) 'bytes': bytes!,
+  };
+}
+
 final class BookDetail {
   const BookDetail({
     required this.book,
@@ -7239,6 +7267,8 @@ final class BookDetail {
     this.series,
     this.shared,
     this.ownCover,
+    this.copies,
+    this.unavailable,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -7253,6 +7283,8 @@ final class BookDetail {
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
     shared: switch (json['shared']) { null => null, final v => v as bool },
     ownCover: switch (json['ownCover']) { null => null, final v => BookOwnCover.fromJson(v as Json) },
+    copies: switch (json['copies']) { null => null, final v => [for (final e in v as List) BookCopy.fromJson(e as Json)] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final HomeBook book;
@@ -7266,6 +7298,8 @@ final class BookDetail {
   final BookSeries? series;
   final bool? shared;
   final BookOwnCover? ownCover;
+  final List<BookCopy>? copies;
+  final bool? unavailable;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -7279,6 +7313,8 @@ final class BookDetail {
     if (series != null) 'series': series!.toJson(),
     if (shared != null) 'shared': shared!,
     if (ownCover != null) 'ownCover': ownCover!.toJson(),
+    if (copies != null) 'copies': [for (final e in copies!) e.toJson()],
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 
@@ -9959,6 +9995,7 @@ final class DisplayBookOpen {
     this.revision,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory DisplayBookOpen.fromJson(Json json) => DisplayBookOpen(
@@ -9973,6 +10010,7 @@ final class DisplayBookOpen {
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     layout: switch (json['layout']) { null => null, final v => DisplayBookOpenLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => DisplayBookOpenPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -9986,6 +10024,7 @@ final class DisplayBookOpen {
   final int? revision;
   final DisplayBookOpenLayout? layout;
   final DisplayBookOpenPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -9999,6 +10038,7 @@ final class DisplayBookOpen {
     if (revision != null) 'revision': revision!,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -17816,6 +17856,26 @@ enum PersonRole {
   String toJson() => wire;
 }
 
+final class PlaceElsewhere {
+  const PlaceElsewhere({
+    required this.href,
+    required this.offset,
+  });
+
+  factory PlaceElsewhere.fromJson(Json json) => PlaceElsewhere(
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    offset: switch (json['offset']) { final v? => (v as num).toInt(), _ => throw const FormatException('offset') },
+  );
+
+  final String href;
+  final int offset;
+
+  Json toJson() => {
+    'href': href,
+    'offset': offset,
+  };
+}
+
 final class PluginChange {
   const PluginChange({
     required this.kind,
@@ -20484,6 +20544,7 @@ final class ReadingCopy {
     required this.textVersion,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory ReadingCopy.fromJson(Json json) => ReadingCopy(
@@ -20493,6 +20554,7 @@ final class ReadingCopy {
     textVersion: switch (json['textVersion']) { final v? => v as String, _ => throw const FormatException('textVersion') },
     layout: switch (json['layout']) { null => null, final v => ReadingCopyLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => ReadingCopyPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -20501,6 +20563,7 @@ final class ReadingCopy {
   final String textVersion;
   final ReadingCopyLayout? layout;
   final ReadingCopyPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -20509,6 +20572,7 @@ final class ReadingCopy {
     'textVersion': textVersion,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -23744,6 +23808,7 @@ final class ShelfBook {
     this.estimate,
     this.summary,
     this.genres,
+    this.unavailable,
   });
 
   factory ShelfBook.fromJson(Json json) => ShelfBook(
@@ -23769,6 +23834,7 @@ final class ShelfBook {
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
     summary: switch (json['summary']) { null => null, final v => v as String },
     genres: switch (json['genres']) { null => null, final v => [for (final e in v as List) e as String] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -23793,6 +23859,7 @@ final class ShelfBook {
   final bool? estimate;
   final String? summary;
   final List<String>? genres;
+  final bool? unavailable;
 
   Json toJson() => {
     'id': id,
@@ -23817,6 +23884,7 @@ final class ShelfBook {
     if (estimate != null) 'estimate': estimate!,
     if (summary != null) 'summary': summary!,
     if (genres != null) 'genres': genres!,
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 

@@ -9,10 +9,13 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::coverage::ReadRange;
 use wordperch_core::reading::edition_map::{self, Texts};
+use wordperch_core::utf16::utf16_len;
 use wordperch_store::Result;
 
 use crate::evidence;
-pub use wordperch_reading_api::prepared::{Carried, Contents, REUSABLE_TEXT_VERSIONS, Section};
+pub use wordperch_reading_api::prepared::{Carried, Contents, Elsewhere, REUSABLE_TEXT_VERSIONS, Section};
+
+const ABOUT_A_PAGE: u32 = 1_800;
 
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db
@@ -142,14 +145,13 @@ struct Last {
     offset: i32,
     saved_by: Option<String>,
     saved_at: i64,
-    same_pdf: bool,
+    section_only: bool,
 }
 
 fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Option<Last>> {
     Ok(db
         .query_row_cached(
-            "SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by, c.saved_at,
-                    e.source_sha256 = (SELECT source_sha256 FROM reading_edition WHERE id=?3) AND e.text_version LIKE 'wp-pdf-text-%'
+            "SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by, c.saved_at, c.section_only
              FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
              WHERE c.principal_id=?1 AND c.edition_id<>?3
                AND (e.series_id=?2 OR e.series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))
@@ -162,7 +164,7 @@ fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Re
                     offset: r.get(2)?,
                     saved_by: r.get(3)?,
                     saved_at: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
-                    same_pdf: r.get::<_, Option<i64>>(5)?.unwrap_or(0) != 0,
+                    section_only: r.get(5)?,
                 })
             },
         )
@@ -183,54 +185,104 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
     let mut others = Others::new(db);
     let mut moved = carry_bookmarks::<L>(db, principal, book, edition, &texts, &mut others)?;
     crate::music::carry(db, principal, book, edition, &texts, &mut others)?;
-    let own: Option<(i64, bool)> = db
-        .query_row_cached(
-            "SELECT COALESCE(saved_at, 0), section_only FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
-            params![principal, edition],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
     moved += carry_confirmed(db, principal, book, edition, &texts, &mut others)?;
-    let last = last_place(db, principal, book, edition)?;
-    let mut lost_place = own.is_some_and(|(_, section_only)| section_only);
-    if let (Some((own, _)), Some(last)) = (own, &last)
-        && last.same_pdf
-        && last.saved_at > own
-        && let Some((href, offset)) = others.follow(&last.edition, &texts, &last.href, last.offset)?
+    let own = own_place(db, principal, edition)?;
+    let Some(last) = last_place(db, principal, book, edition)? else {
+        return Ok(Carried {
+            moved,
+            lost_place: own.is_some_and(|own| own.section_only),
+            elsewhere: None,
+        });
+    };
+    if let Some(own) = &own
+        && (last.section_only || last.saved_at <= own.saved_at)
     {
-        db.execute(
-            "UPDATE reading_checkpoint SET href=?, utf16_offset=?, revision=revision+1, saved_at=CAST(strftime('%s','now') AS INTEGER), saved_by=?,
-                section_only=0
-             WHERE principal_id=? AND edition_id=?",
-            params![href, offset, last.saved_by, principal, edition],
-        )?;
-        lost_place = false;
-        moved += 1;
+        return Ok(Carried {
+            moved,
+            lost_place: own.section_only,
+            elsewhere: None,
+        });
     }
-    if own.is_none()
-        && let Some(last) = last
-    {
-        let found = others.follow(&last.edition, &texts, &last.href, last.offset)?;
-        let place = match &found {
-            Some(place) => Some(place.clone()),
-            None => others
-                .section(&last.edition, &last.href)?
-                .and_then(|old| edition_map::section(&old, &texts))
-                .map(|href| (href, 0)),
-        };
-        lost_place = found.is_none();
-        if let Some((href, offset)) = place {
-            db.execute(
-                "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by,section_only)
-                 VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?,?)",
-                params![principal, edition, href, offset, last.saved_by, lost_place],
-            )?;
-        }
-        if found.is_some() {
+    if let Some((href, offset)) = others.follow(&last.edition, &texts, &last.href, last.offset)? {
+        if own.is_none_or(|own| (own.href.as_str(), own.offset) != (href.as_str(), offset)) {
+            put(db, principal, edition, (&href, offset), &last, false)?;
             moved += 1;
         }
+        return Ok(Carried {
+            moved,
+            lost_place: false,
+            elsewhere: None,
+        });
     }
-    Ok(Carried { moved, lost_place })
+    let section = others
+        .section(&last.edition, &last.href)?
+        .and_then(|old| edition_map::section(&old, &texts).map(|href| (href, utf16_len(&old))));
+    let elsewhere = if let Some(own) = own.filter(|own| !own.section_only) {
+        section.and_then(|(href, length)| another_place(&own, &last, &texts, href, length))
+    } else {
+        if let Some((href, _)) = section {
+            put(db, principal, edition, (&href, 0), &last, true)?;
+        }
+        None
+    };
+    Ok(Carried {
+        moved,
+        lost_place: true,
+        elsewhere,
+    })
+}
+
+fn another_place(own: &Here, last: &Last, texts: &Texts, href: String, length: usize) -> Option<Elsewhere> {
+    if href != own.href {
+        return Some(Elsewhere { href, offset: 0 });
+    }
+    let here = i64::from(texts.length_of(&href)?);
+    let there = i64::try_from(length).ok()?.max(1);
+    let offset = i32::try_from(i64::from(last.offset).min(there) * here / there).ok()?;
+    (own.offset.abs_diff(offset) > ABOUT_A_PAGE).then_some(Elsewhere { href, offset })
+}
+
+struct Here {
+    href: String,
+    offset: i32,
+    saved_at: i64,
+    section_only: bool,
+}
+
+fn own_place(db: &Connection, principal: &str, edition: &str) -> Result<Option<Here>> {
+    Ok(db
+        .query_row_cached(
+            "SELECT href, utf16_offset, COALESCE(saved_at, 0), section_only FROM reading_checkpoint
+             WHERE principal_id=? AND edition_id=?",
+            params![principal, edition],
+            |r| {
+                Ok(Here {
+                    href: r.get(0)?,
+                    offset: r.get(1)?,
+                    saved_at: r.get(2)?,
+                    section_only: r.get(3)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+fn put(
+    db: &Connection,
+    principal: &str,
+    edition: &str,
+    (href, offset): (&str, i32),
+    last: &Last,
+    section_only: bool,
+) -> Result<()> {
+    db.execute(
+        "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by,section_only)
+         VALUES(?,?,?,?,1,CAST(strftime('%s','now') AS INTEGER),?,?)
+         ON CONFLICT(principal_id,edition_id) DO UPDATE SET href=excluded.href,utf16_offset=excluded.utf16_offset,
+            revision=revision+1,saved_at=excluded.saved_at,saved_by=excluded.saved_by,section_only=excluded.section_only",
+        params![principal, edition, href, offset, last.saved_by, section_only],
+    )?;
+    Ok(())
 }
 
 fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
