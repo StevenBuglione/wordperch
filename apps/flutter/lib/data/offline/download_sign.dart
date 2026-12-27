@@ -9,15 +9,15 @@ typedef DownloadSaid = ({
   String text,
   int percent,
   String heading,
-  String stop,
+  String pause,
 });
 
 abstract interface class DownloadSign {
   Future<bool> show(DownloadSaid said);
   Future<void> hide();
   void listen({
-    required void Function(String id) stop,
-    required void Function() paused,
+    required void Function(String id) pause,
+    required void Function() ended,
   });
   void leave();
 }
@@ -42,7 +42,7 @@ class PhoneDownloadSign implements DownloadSign {
             'text': said.text,
             'percent': said.percent,
             'heading': said.heading,
-            'stop': said.stop,
+            'pause': said.pause,
           }) ??
           false;
     } on PlatformException catch (_) {
@@ -60,14 +60,14 @@ class PhoneDownloadSign implements DownloadSign {
 
   @override
   void listen({
-    required void Function(String id) stop,
-    required void Function() paused,
+    required void Function(String id) pause,
+    required void Function() ended,
   }) => channel.setMethodCallHandler((call) async {
     switch (call.method) {
-      case 'stop':
-        stop(call.arguments as String);
-      case 'paused':
-        paused();
+      case 'pause':
+        pause(call.arguments as String);
+      case 'ended':
+        ended();
     }
   });
 

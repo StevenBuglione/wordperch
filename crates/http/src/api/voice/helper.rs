@@ -20,8 +20,10 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::Stop;
+use crate::api::ai::connected::still_connected;
 use crate::api::ask::{Turned, aloud, choose};
 use crate::api::catalog::Reader;
+use crate::api::voice::chat::Picks;
 use crate::api::{catalog, running};
 
 const MOST_SAID: usize = 12;
@@ -67,9 +69,10 @@ fn why(stop: &Stop) -> String {
         "intelligence_limit_daily" | "intelligence_limit_monthly" | "intelligence_limit_spend" => {
             "The reader has reached their limit for the agent for now."
         }
-        "sign_in_required" | "intelligence_account_required" => {
-            "The agent's account needs the reader to sign in again."
+        "intelligence_account_required" => {
+            "The AI account the reader chose isn't connected any more, so nothing was sent. They can choose another in Settings, under AI accounts."
         }
+        "sign_in_required" => "The agent's account needs the reader to sign in again.",
         _ => return String::new(),
     };
     format!("{words} Tell the reader so in a few words, and don't guess an answer.")
@@ -83,12 +86,17 @@ pub(in crate::api) async fn answering<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: Option<&str>,
-    picks: Vec<ModelChoice>,
+    picks: Picks,
 ) -> Option<(ModelChoice, String)> {
     let routes = running::routes_for(api, &reader.grant.id).await.ok()?;
+    if let Some(chosen) = picks.chosen {
+        let route = routes.iter().find(|route| route.choice_id() == chosen.account);
+        let label = route.map_or_else(String::new, |route| route.declaration().label.to_string());
+        return Some((chosen, label));
+    }
     let known = routes.iter().map(|route| ModelChoice::account(route.choice_id()));
     let mut tried: Vec<String> = Vec::new();
-    for choice in picks.into_iter().chain(known) {
+    for choice in picks.recent.into_iter().chain(known) {
         if tried.contains(&choice.account) {
             continue;
         }
@@ -106,7 +114,7 @@ pub(in crate::api) async fn helper<S: Services>(
     api: &Arc<Api<S>>,
     token: &Token,
     about: About,
-    picks: Vec<ModelChoice>,
+    picks: Picks,
     earlier: &[EarlierMessage],
 ) -> Option<Arc<dyn Backing>> {
     let reader = catalog::reader(api, Some(token.clone()), false).await.ok()?;
@@ -171,6 +179,11 @@ impl<S: Services> Asking<S> {
         let api = self.api.upgrade().ok_or_else(String::new)?;
         let reader = catalog::reader(&api, Some(self.token.clone()), false).await;
         let reader = reader.map_err(|stop| why(&stop))?;
+        let routes = running::routes_for(&api, &self.reader)
+            .await
+            .map_err(|stop| why(&stop))?;
+        let connected = still_connected::<S>(&routes, &self.reader, &self.choice.account).await;
+        connected.map_err(|stop| why(&stop))?;
         self.without_what_is_gone(&api, &mut said).await;
         let tools = Arc::clone(&question.aloud.tools);
         let (id, text, over) = (question.id.clone(), question.text.clone(), Arc::clone(&question.over));

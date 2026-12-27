@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/api/models.g.dart' show AudiobookDetails;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../data/plays_here.dart';
 import '../data/recorded_details.dart';
 import '../data/remote.dart';
 import '../domain/reader_citation.dart';
@@ -109,18 +111,30 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         : 1.0;
     final found = await session.catalog.details(widget.book.id);
     var details = Details.fromJson(found);
-    if (details.book case CatalogBook(recorded: true, :final recording?)) {
-      details = RecordedDetails.of(
-        found,
-        await session.recordings.details(recording.id),
-        rate,
-      );
+    if (details.book case CatalogBook(:final recorded, :final recording?)) {
+      if (recorded) {
+        final copy = await session.recordings.details(recording.id);
+        details = RecordedDetails.of(found, copy, rate);
+      } else if (unheardFormats.value.isNotEmpty) {
+        final copy = await _beside(session.recordings.details(recording.id));
+        details = Details.fromJson(found, recording: copy);
+      }
     }
     session.tellGone(widget.book.id, gone: details.unavailable);
     shared = details.shared;
     if (mounted) setState(() => now = details.book);
     awaitChapters(details);
     return details;
+  }
+
+  static Future<AudiobookDetails?> _beside(
+    Future<AudiobookDetails> asked,
+  ) async {
+    try {
+      return await asked;
+    } on ApiFailure catch (_) {
+      return null;
+    }
   }
 
   bool preparing(Details details) =>
@@ -178,11 +192,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
+    unheardFormats.addListener(_heardFormats);
     if (widget.book.recording != null) {
       unawaited(correctsChapters(widget.session).then((may) => admin = may));
     }
   }
 
+  void _heardFormats() =>
+      now.recording == null || now.recorded ? setState(() {}) : refresh();
   void refresh() => setState(() {
     view = orKept(load(), view);
   });
@@ -190,6 +207,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   void dispose() {
     widget.session.removeListener(refresh);
     chapterTimer?.cancel();
+    unheardFormats.removeListener(_heardFormats);
     answers.dispose();
     scroll.dispose();
     super.dispose();

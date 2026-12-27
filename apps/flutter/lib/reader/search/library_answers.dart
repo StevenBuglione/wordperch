@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/films.dart';
 import '../../kit.dart';
@@ -36,7 +37,14 @@ class LibraryAnswers extends StatelessWidget {
         ...switch (find) {
           LibraryFind(:final found?) => _answers(context, found),
           LibraryFind(:final problem?) => [
-            _box(Notice(humanError(problem), retry: find.refresh)),
+            _box(
+              Notice(
+                problem is ApiFailure && problem.unavailable
+                    ? context.words.serverUnreachable
+                    : humanError(problem),
+                retry: find.refresh,
+              ),
+            ),
           ],
           _ => [
             _box(
@@ -156,7 +164,9 @@ class _Nothing extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Line(words.librarySearchNoMatchesFor(found.term)),
+        _Line(findNothing(words, find, found.term)),
+        if (found.elsewhere case final more? when more > 0)
+          MoreFound(words.findInWholeLibrary(more), find.widen),
         if (found.suggestion case final near?)
           MoreFound(
             words.librarySearchDidYouMean(near),

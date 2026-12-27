@@ -23,6 +23,7 @@ pub mod router;
 pub mod routes;
 pub mod settings;
 mod turn_taking;
+pub mod unresolved;
 pub mod wiring;
 
 pub use wordperch_providers_api::task;

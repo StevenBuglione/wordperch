@@ -12,6 +12,7 @@ import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'front/parts.dart' show readingGold;
 import 'i18n/language.dart';
 
 class BookTabs extends StatelessWidget {
@@ -460,7 +461,12 @@ class _Chapter extends StatelessWidget {
         ? name
         : own;
     final minutes = StyleScope.pace(context).section(section);
-    final duration = minutes == null ? null : w.libraryMinutesShort(minutes);
+    final silent = section['unheard'] == true;
+    final duration = silent
+        ? w.libraryChapterUnheard
+        : minutes == null
+        ? null
+        : w.libraryMinutesShort(minutes);
     final tint = selected
         ? GlassSurface.selection(context)
         : Tones.of(context).ink;
@@ -529,6 +535,7 @@ class _Chapter extends StatelessWidget {
           final inline =
               phone &&
               !stacked &&
+              !silent &&
               !done &&
               notes == 0 &&
               subtitle &&
@@ -606,7 +613,7 @@ class _Chapter extends StatelessWidget {
                 LinearProgressIndicator(
                   value: fraction,
                   minHeight: 2,
-                  color: tint,
+                  color: tv ? tint : readingGold(context),
                   backgroundColor: glass,
                 ),
               ],

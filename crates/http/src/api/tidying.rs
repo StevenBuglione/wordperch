@@ -16,6 +16,7 @@ use wordperch_store::{Error, Result, Store, now};
 
 use super::Api;
 use super::account::Stop;
+use super::ai::connected::why_nobody_answers;
 use super::ai::space::{ai_on, settle};
 use super::chapter_question::wondering;
 use crate::hosts::Handle;
@@ -349,7 +350,9 @@ async fn tried_again<S: Services>(
     };
     let work = Work::Tidy(packet).under(operation);
     let choice = chosen(api, reader, work.book()).await?;
-    let choice = choice.ok_or(Error::Failure("ai_model_required"))?;
+    let Some(choice) = choice else {
+        return Err(why_nobody_answers(api, reader).await);
+    };
     let filing = Filing {
         work,
         choice: &choice,

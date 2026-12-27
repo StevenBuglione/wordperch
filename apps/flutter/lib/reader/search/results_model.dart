@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/films.dart' show VideoCard;
 import '../../data/recent_searches.dart';
 import '../notebook_index.dart';
 import 'library_find.dart' show LibraryFound;
@@ -12,7 +13,7 @@ import 'library_find.dart' show LibraryFound;
 enum Scope { top, books, people, series, authors, notes, films }
 
 class SearchResults {
-  SearchResults(Matches hits, this.notes, bool canAsk)
+  SearchResults(Matches hits, this.notes, bool canAsk, {this.films = const []})
     : suggestion = hits.suggestion,
       books = hits.books,
       best = hits.top ?? hits.books.firstOrNull,
@@ -21,6 +22,7 @@ class SearchResults {
       authors = hits.groups.where((g) => g.type == GroupType.author).toList();
   SearchResults.library(LibraryFound found)
     : notes = const [],
+      films = const [],
       people = const [],
       suggestion = found.suggestion,
       books = found.books,
@@ -32,6 +34,7 @@ class SearchResults {
   final List<CatalogBook> books;
   final List<Json> people, notes;
   final List<CollectionRef> series, authors;
+  final List<VideoCard> films;
   CollectionRef? collectionFor(String term) {
     final q = term.trim().toLowerCase();
     if (q.isEmpty ||
@@ -77,6 +80,7 @@ class SearchResults {
     Scope.series: series.length,
     Scope.authors: authors.length,
     Scope.notes: notes.length,
+    Scope.films: films.length,
   }..removeWhere((_, n) => n == 0);
   bool get empty => best == null && counts.length == 1;
 }
@@ -88,6 +92,7 @@ class ResultsModel extends ChangeNotifier {
     this.canAsk,
     this.recent, {
     this.keeps = false,
+    this.films,
   }) {
     index.addListener(_project);
     unawaited(index.load(all: true));
@@ -97,10 +102,12 @@ class ResultsModel extends ChangeNotifier {
   final NotebookIndex index;
   final bool canAsk, keeps;
   final RecentSearches? recent;
+  final Future<List<VideoCard>> Function(String asked)? films;
   String query = '', shown = '';
   SearchResults? result;
   Object? error;
   Matches? _hits;
+  List<VideoCard> _films = const [];
   bool _saved = false, _closed = false;
   int _version = 0;
   bool get waiting => query.isNotEmpty && result == null && error == null;
@@ -114,7 +121,7 @@ class ResultsModel extends ChangeNotifier {
   void _project() {
     final hits = _hits;
     if (hits == null || _closed) return;
-    final found = SearchResults(hits, index.visible, canAsk);
+    final found = SearchResults(hits, index.visible, canAsk, films: _films);
     result = found;
     shown = query;
     if (!_saved && !found.empty && recent != null && query.length >= 2) {
@@ -122,6 +129,14 @@ class ResultsModel extends ChangeNotifier {
       unawaited(_history(recent!.add(query)));
     }
     notifyListeners();
+  }
+
+  Future<List<VideoCard>> _filmed(String asked) async {
+    try {
+      return await films?.call(asked) ?? const [];
+    } on Object catch (_) {
+      return const [];
+    }
   }
 
   Future<void> find(String term, {bool refresh = false}) async {
@@ -137,12 +152,15 @@ class ResultsModel extends ChangeNotifier {
     if (refresh) index.reset();
     notifyListeners();
     if (term.isEmpty) return;
+    final filmed = _filmed(term);
     try {
       final hits = await browse.search(
         query,
         covers: browse.api.isDisplay ? null : 3,
       );
+      final watched = await filmed;
       if (_closed || run != _version) return;
+      _films = watched;
       _hits = hits;
       _project();
     } on Object catch (e) {

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/front/found_row.dart';
 import 'package:wordperch_playground/reader/search/find_field.dart';
 import 'package:wordperch_playground/reader/search/library_find.dart';
 import 'package:wordperch_playground/reader/watch/phone_cards.dart';
@@ -45,6 +46,11 @@ Future<void> _type(PhoneTour tour, Type field, String words) async {
   );
   await tour.tester.pump(LibraryFind.rests);
   await tour.settle(20);
+}
+
+Future<void> _reach(PhoneTour tour, Finder what) async {
+  await Scrollable.ensureVisible(tour.tester.element(what), alignment: .5);
+  await tour.settle();
 }
 
 void main() {
@@ -107,6 +113,68 @@ void main() {
       expect(find.byType(PhoneFilm), findsOneWidget);
     });
   }
+
+  for (final screen in const [
+    _phone,
+    Size(834, 1194),
+    Size(1194, 834),
+    Size(1440, 900),
+  ]) {
+    _visit('Search shows films and series of their own at $screen', (
+      tour,
+      server,
+    ) async {
+      final wide = screen != _phone;
+      await tour.visit(['search', 't']);
+      await tour.settle(20);
+      expect(server.sought, ['t']);
+      expect(find.text('Films & Series'), wide ? findsOneWidget : findsNothing);
+      expect(find.byType(FoundRow), findsNWidgets(5));
+      if (wide) {
+        final title = tour.tester.getRect(find.text('Films & Series'));
+        final row = tour.tester.getRect(find.byType(FoundRow).first);
+        expect(row.top, greaterThan(title.bottom));
+        expect(title.left, inInclusiveRange(row.left, row.left + 40));
+      }
+      final more = find.text('Show all 7');
+      await _reach(tour, more);
+      await tour.tester.tap(more);
+      await tour.settle();
+      expect(find.byType(FoundRow), findsNWidgets(7));
+      await _reach(tour, find.byType(FoundRow).first);
+      await tour.tester.tap(find.byType(FoundRow).first);
+      await tour.settle(20);
+      expect(find.byType(PhoneFilm), findsOneWidget);
+    }, screen: screen);
+
+    _visit(
+      'Search says nothing of films where there are none at $screen',
+      (tour, server) async {
+        await tour.visit(['search', 't']);
+        await tour.settle(20);
+        expect(server.sought, isEmpty);
+        expect(find.byType(FoundRow), findsNothing);
+        expect(find.text('Films & Series'), findsNothing);
+      },
+      screen: screen,
+      made: _none,
+    );
+  }
+
+  _visit('only a film matching is an answer too', (tour, server) async {
+    await tour.visit(['search', 'nine doors']);
+    await tour.settle(20);
+    expect(find.bySemanticsLabel('Nine Doors, Film · 2024'), findsOneWidget);
+    expect(find.textContaining('No matches'), findsNothing);
+  }, screen: const Size(1440, 900));
+
+  _visit('the TV finds films on Search', screen: _tv, (tour, server) async {
+    await tour.visit(['search', 'lamp']);
+    await tour.settle(20);
+    expect(server.sought.last, 'lamp');
+    expect(find.text('Film · 2019'), findsOneWidget);
+    expect(find.text('Films & Series'), findsOneWidget);
+  });
 
   _visit('another pill brings the books back', screen: const Size(1440, 900), (
     tour,

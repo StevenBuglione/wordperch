@@ -38,6 +38,11 @@
     <string name="library_keep_stop_title">Stop saving this recording?</string>
     <string name="library_keep_stop_body">The part saved so far is removed from this device.</string>
     <string name="library_keep_stop">Stop saving</string>
+    <string name="library_keep_paused">Paused. %1$s% is saved.</string>
+    <string name="library_keep_paused_title">Saving is paused</string>
+    <string name="library_keep_paused_body">%1$s% of this recording is on this device.</string>
+    <string name="library_keep_resume">Resume saving</string>
+    <string name="library_keep_resume_percent">Resume saving… %1$s%</string>
     <string name="library_keep_browser">A browser can’t keep recordings. Use the WordPerch app on a phone or tablet.</string>
     <string name="library_home_offline_heard">You can still read and hear what’s saved on this device.</string>
     <string name="library_no_books">No books yet</string>
@@ -193,6 +198,7 @@
     </plurals>
     <string name="library_book_fact_series">Series</string>
     <string name="library_book_fact_published">Published</string>
+    <string name="library_book_fact_this_edition">This edition</string>
     <string name="library_book_fact_genres">Genres</string>
     <string name="library_book_fact_language">Language</string>
     <string name="library_book_fact_pages">Pages</string>
@@ -687,4 +693,15 @@
     <string name="library_chapters_name">Chapter name</string>
     <string name="library_chapters_start">Start where I am</string>
     <string name="library_chapters_changed">The chapters were changed somewhere else. This is how they are now.</string>
+    <string name="library_recording_format">These files are in the %1$s format, which this device can’t play. You can listen on an Android device, or in Chrome on a computer.</string>
+    <string name="library_recording_unplayable">This audiobook can’t be played because its files are copy-protected or can’t be read.</string>
+    <plurals name="library_chapters_unheard">
+        <item quantity="one">%1$d chapter can’t play on %2$s.</item>
+        <item quantity="other">%1$d chapters can’t play on %2$s.</item>
+    </plurals>
+    <string name="library_chapter_unheard">Can’t play here</string>
+    <string name="library_here_iphone">this iPhone</string>
+    <string name="library_here_ipad">this iPad</string>
+    <string name="library_here_browser">this browser</string>
+    <string name="library_here_device">this device</string>
 </resources>

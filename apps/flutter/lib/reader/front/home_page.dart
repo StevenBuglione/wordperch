@@ -25,7 +25,9 @@ import '../phone_chrome.dart';
 import '../returning/home_card.dart';
 import '../shelves.dart';
 import '../watch/phone_rows.dart';
+import '../wide/arrows.dart';
 import '../wide/home.dart';
+import '../wide/home_beside.dart';
 import '../wide/opening.dart';
 import '../wide/parts.dart';
 import 'book_shelf.dart';
@@ -74,6 +76,7 @@ class FrontHome extends StatefulWidget {
 class _FrontHomeState extends State<FrontHome> {
   late HomeFeed _feed;
   int? _wpm;
+  bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
@@ -93,7 +96,10 @@ class _FrontHomeState extends State<FrontHome> {
     if (oldWidget.home != home) _load();
   }
 
-  void _load() => _feed = HomeFeed(session, home, _wpm!);
+  void _load() {
+    _feed = HomeFeed(session, home, _wpm!);
+    _films = session.films.known;
+  }
 
   void _all(String title, List<CatalogBook> books) => unawaited(
     showBookGrid(
@@ -152,16 +158,7 @@ class _FrontHomeState extends State<FrontHome> {
             row.books,
             widget.details,
             all: switch (id) {
-              'upnext' => () => unawaited(
-                showPage<void>(
-                  context,
-                  Arrange(session, upNext: true),
-                  location: const ReaderLocation([
-                    'shelf',
-                    'upnext',
-                  ], 'Up next'),
-                ),
-              ),
+              'upnext' => _arrange,
               'recent' => widget.library,
               _ when row.books.length > HomeShelf.most => () => _all(
                 homeTitle(context, id, row.title),
@@ -258,9 +255,34 @@ class _FrontHomeState extends State<FrontHome> {
         },
       );
 
-  List<HomeSection> _wide(BuildContext context) => [
+  List<BesidePart> _beside(BuildContext context) {
+    final words = context.words;
+    if (!HomeBeside.fits(context)) return const [];
+    return HomeBeside.choose(
+      home,
+      widget.rows.phoneLayout,
+      title: (id) => switch (id) {
+        'also' => words.libraryAlsoOpen,
+        'series' => words.libraryNextInYourSeries,
+        _ => homeTitle(context, id, ''),
+      },
+      all: (id, books) => id == 'upnext'
+          ? _arrange
+          : () => _all(homeTitle(context, id, words.libraryAlsoOpen), books),
+    );
+  }
+
+  void _arrange() => unawaited(
+    showPage<void>(
+      context,
+      Arrange(session, upNext: true),
+      location: const ReaderLocation(['shelf', 'upnext'], 'Up next'),
+    ),
+  );
+
+  List<HomeSection> _wide(BuildContext context, Set<String> placed) => [
     for (final id in widget.rows.phoneLayout)
-      if (!_feed.leavesOut(id))
+      if (!_feed.leavesOut(id) && !placed.contains(id))
         for (final child in _section(context, id))
           (id: id, child: child, shelf: child is HomeShelf || id == 'personal'),
     if (_feed.small)
@@ -277,7 +299,7 @@ class _FrontHomeState extends State<FrontHome> {
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
 
   Widget _watching(BuildContext context) {
-    final row = PhoneWatching(session, widget.details);
+    final row = PhoneWatching(session, widget.details, films: _films);
     return displayOf(context).abreast ? WideRow(row, bleeds: true) : row;
   }
 
@@ -318,73 +340,82 @@ class _FrontHomeState extends State<FrontHome> {
   );
 
   @override
-  Widget build(BuildContext context) => ReachTop(
+  Widget build(BuildContext context) => _page(context, _beside(context));
+
+  Widget _page(BuildContext context, List<BesidePart> beside) => ReachTop(
     heading: displayOf(context).abreast
         ? WideTitle(context.words.appTabHome)
         : const PhoneHomeTitle(),
     (context, status) => RefreshIndicator(
       edgeOffset: status,
       onRefresh: widget.refresh,
-      child: ListView(
-        key: const PageStorageKey('discovery'),
-        controller: widget.scroll,
-        clipBehavior: Clip.none,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(
-          top: status,
-          bottom: PhoneChrome.clearanceOf(context) + 24,
-        ),
-        children: home.hasBooks
-            ? [
-                if (home.offline)
-                  _offline(context)
-                else if (session.arriving case final late?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: LateLine(late),
-                  ),
-                if (home.featured case final book?
-                    when displayOf(context).abreast)
-                  WideOpening(
-                    session,
-                    book,
-                    passage: home.passage,
-                    details: widget.details,
-                    read: home.canRead ? widget.read : null,
-                    listen: home.canRead ? widget.listen : null,
-                  )
-                else if (home.featured case final book?)
-                  HomeOpening(
-                    session,
-                    book,
-                    details: widget.details,
-                    read: home.canRead ? widget.read : null,
-                    listen: home.canRead ? widget.listen : null,
-                  ),
-                ?_return(),
-                if (!home.offline && !session.offline) _watching(context),
-                if (home.helpers case final found? when !session.offline) ...[
-                  if (found.offer ?? false)
-                    HomeSpan(
-                      HelperOffer(
-                        session,
-                        widget.details,
-                        book: home.shortRead,
+      child: ArrowReach(
+        ListView(
+          key: const PageStorageKey('discovery'),
+          controller: widget.scroll,
+          clipBehavior: Clip.none,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(
+            top: status,
+            bottom: PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: home.hasBooks
+              ? [
+                  if (home.offline)
+                    _offline(context)
+                  else if (session.arriving case final late?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: LateLine(late),
+                    ),
+                  if (home.featured case final book?
+                      when displayOf(context).abreast)
+                    WideOpening(
+                      session,
+                      book,
+                      passage: home.passage,
+                      beside: beside.isEmpty
+                          ? null
+                          : HomeBeside(session, beside, widget.details),
+                      details: widget.details,
+                      read: home.canRead ? widget.read : null,
+                      listen: home.canRead ? widget.listen : null,
+                    )
+                  else if (home.featured case final book?)
+                    HomeOpening(
+                      session,
+                      book,
+                      details: widget.details,
+                      read: home.canRead ? widget.read : null,
+                      listen: home.canRead ? widget.listen : null,
+                    ),
+                  ?_return(),
+                  if (!home.offline && !session.offline) _watching(context),
+                  if (home.helpers case final found? when !session.offline) ...[
+                    if (found.offer ?? false)
+                      HomeSpan(
+                        HelperOffer(
+                          session,
+                          widget.details,
+                          book: home.shortRead,
+                        ),
                       ),
-                    ),
-                  for (final helper in found.cards)
-                    HomeSpan(
-                      HelperShelf(session, helper, widget.details),
-                      shelf: helper.card.quote == null,
-                    ),
-                ],
-                if (displayOf(context).abreast)
-                  WideSections(_wide(context))
-                else
-                  for (final section in _sections(context))
-                    _spacesItself(section) ? section : _spaced(section),
-              ]
-            : [EmptyShelf(session, arriving: session.arriving)],
+                    for (final helper in found.cards)
+                      HomeSpan(
+                        HelperShelf(session, helper, widget.details),
+                        shelf: helper.card.quote == null,
+                      ),
+                  ],
+                  if (displayOf(context).abreast)
+                    WideSections(
+                      _wide(context, {for (final part in beside) part.id}),
+                    )
+                  else
+                    for (final section in _sections(context))
+                      _spacesItself(section) ? section : _spaced(section),
+                ]
+              : [EmptyShelf(session, arriving: session.arriving)],
+        ),
       ),
     ),
   );

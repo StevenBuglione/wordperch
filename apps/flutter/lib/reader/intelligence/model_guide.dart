@@ -3,6 +3,34 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/reading_models.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
+
+String runningName(ReaderStrings w, ModelSettings state, String task) {
+  final running = state.running(task);
+  return switch (running.reason) {
+    ModelReason.sourcesOnly => w.optionsSourcesOnly,
+    ModelReason.nothingConnected => w.aiChoiceNone,
+    ModelReason.choiceUnavailable =>
+      state.find(running.wanted)?.service ?? w.optionsUnavailable,
+    _ => switch (running.model) {
+      final model? when model.service == model.label => model.label,
+      final model? => '${model.service} · ${model.label}',
+      null => w.optionsUnavailable,
+    },
+  };
+}
+
+String? runningReason(ReaderStrings w, ModelSettings state, String task) =>
+    switch (state.running(task).reason) {
+      ModelReason.choiceUnavailable => w.aiChoiceMissing,
+      ModelReason.chosenForTask => w.aiChoiceForThis,
+      ModelReason.sourcesOnly when state.tasks.containsKey(task) =>
+        w.aiChoiceForThis,
+      ModelReason.chosenAsDefault ||
+      ModelReason.sourcesOnly => w.aiChoiceDefault,
+      ModelReason.automatic => w.phoneModelAuto,
+      ModelReason.bookKeptPrivate || ModelReason.nothingConnected => null,
+    };
 
 Future<String?> chooseModel(
   BuildContext context,

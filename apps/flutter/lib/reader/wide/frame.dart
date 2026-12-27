@@ -191,13 +191,16 @@ class WideFrame extends StatelessWidget {
                         ),
                       if (composer case final field?)
                         PositionedDirectional(
-                          start: start,
-                          width: width,
+                          start: start + (seat?.start ?? 0),
+                          width: seat?.width ?? width,
                           top: first,
                           bottom: foot,
                           child: MediaQuery(
                             data: around.copyWith(
-                              size: Size(width, around.size.height),
+                              size: Size(
+                                seat?.width ?? width,
+                                around.size.height,
+                              ),
                             ),
                             child: _turn(5, field),
                           ),

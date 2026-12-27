@@ -402,9 +402,15 @@ The previous audio settings come back when the conversation ends, so reading alo
 another app that takes the microphone mutes the conversation.
 
 On an iPhone, `AVAudioEngine` can stop itself when the audio hardware changes, for example just after voice processing
-starts. It announces this from a background thread, possibly while the app is letting that engine go, so
-`VoiceBridge` never touches the engine the announcement names: keeping it alive crashes the app. The bridge restarts its
-current engine once, then builds a new one. After any change to it, run the check on a Mac with a booted simulator:
+starts. It announces this from a background thread, possibly while the app is letting that engine go. Two rules in
+`VoiceBridge` follow from that, because breaking either one crashes the app:
+
+- It never touches the engine the announcement names.
+- It keeps an engine for one second after stopping it. Apple's announcement still uses the engine, and an engine let go
+  at that moment is released twice ([#339](https://github.com/StevenBuglione/wordperch/issues/339)).
+
+The bridge restarts its current engine once, then builds a new one. After any change to it, run the check on a Mac with a
+booted simulator:
 
 ```bash
 tools/dev/remote run mac --role ios -- tools/dev/verify-ios-voice

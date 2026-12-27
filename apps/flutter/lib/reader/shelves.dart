@@ -7,6 +7,7 @@ import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'book_year.dart';
 import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
@@ -351,7 +352,7 @@ class _BookShelf extends State<BookShelf> {
         : scale.scale(labelSize) * 2.85 + 12;
     String? bylineFor(CatalogBook book) {
       if (!widget.authorShelf) return book.author;
-      final year = book.year?.toString();
+      final year = firstYear(context, book);
       final number = book.volumeNumber;
       if (book.series == null || number == null) return year;
       final volume = context.words.libraryVolumeNumber(number);

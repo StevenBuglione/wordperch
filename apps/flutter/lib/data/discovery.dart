@@ -132,7 +132,7 @@ class Discovery {
 }
 
 class Details {
-  Details.fromJson(Json data)
+  Details.fromJson(Json data, {this.recording})
     : book = CatalogBook.fromJson({
         ...data['book'] as Json,
         'unavailable': data['unavailable'],
@@ -152,6 +152,7 @@ class Details {
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
+  final wire.AudiobookDetails? recording;
   final bool canRead, shared, unavailable;
   final List<wire.BookCopy> copies;
   bool get opens => canRead || book.recorded && book.recording!.playable;

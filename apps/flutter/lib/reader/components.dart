@@ -159,12 +159,15 @@ class Notice extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                text(
-                  message,
-                  18,
-                  color: muted,
-                  align: TextAlign.center,
-                  phone: PhoneText.body,
+                Semantics(
+                  liveRegion: true,
+                  child: text(
+                    message,
+                    18,
+                    color: muted,
+                    align: TextAlign.center,
+                    phone: PhoneText.body,
+                  ),
                 ),
                 if (retry != null) ...[
                   gap(20),

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/films.dart' show VideoCard;
 import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
@@ -15,12 +18,14 @@ import '../notes/placed.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
-import '../wide/column.dart';
-import '../wide/parts.dart';
+import '../watch/open.dart';
+import '../watch/words.dart';
+import '../wide/found_columns.dart';
 import 'author_page.dart';
 import 'authors_list.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
+import 'found_row.dart';
 import 'library_sections.dart';
 import 'parts.dart';
 import 'reading_button.dart';
@@ -56,7 +61,7 @@ class SearchFound extends StatefulWidget {
 
 class _SearchFoundState extends State<SearchFound> {
   static const _few = 5;
-  bool all = false;
+  bool all = false, _allFilms = false;
 
   SearchResults get hits => widget.hits;
 
@@ -70,13 +75,31 @@ class _SearchFoundState extends State<SearchFound> {
     null => null,
   };
 
-  static Widget _noteRoom(BuildContext context, Widget note) =>
-      displayOf(context).abreast
-      ? ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: WideColumn.words),
-          child: note,
-        )
-      : note;
+  String _notes(ReaderStrings words) =>
+      hits.notes.every((note) => note['kind'] == 'highlight')
+      ? words.libraryInYourHighlights
+      : words.librarySearchInNotes;
+
+  void _film(VideoCard one) =>
+      unawaited(openFilm(context, widget.session, one, widget.open));
+
+  Iterable<VideoCard> get _films {
+    final films = hits.films;
+    return _allFilms || films.length <= _few + 1 ? films : films.take(_few);
+  }
+
+  List<Widget> _filmRows(ReaderStrings words) => [
+    for (final one in _films)
+      FoundRow.film(widget.session, one, () => _film(one)),
+    if (_films.length < hits.films.length)
+      MoreFound(
+        words.studyShowAll(hits.films.length),
+        () => setState(() => _allFilms = true),
+      ),
+  ];
+
+  static FoundPart _part(String title, num rows, List<Widget> children) =>
+      (weight: rows + .6, child: _stacked([FrontHeading(title), ...children]));
 
   static Widget _stacked(List<Widget> parts) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
@@ -129,7 +152,12 @@ class _SearchFoundState extends State<SearchFound> {
     final series = hits.series.where((one) => one != promoted).toList();
     final authors = hits.authors.where((one) => one != promoted).toList();
     final shown = all || books.length <= _few + 1 ? books : books.take(_few);
-    final others = books.isNotEmpty || series.isNotEmpty || authors.isNotEmpty;
+    final films = hits.films;
+    final others =
+        books.isNotEmpty ||
+        series.isNotEmpty ||
+        authors.isNotEmpty ||
+        films.isNotEmpty;
     final lead = [
       if (promoted != null) ...[
         _BestGroup(widget.session, promoted, () => widget.group(promoted)),
@@ -152,7 +180,11 @@ class _SearchFoundState extends State<SearchFound> {
             widget.session,
             book,
             widget.open,
-            last: book == books.last && series.isEmpty && authors.isEmpty,
+            last:
+                book == books.last &&
+                series.isEmpty &&
+                authors.isEmpty &&
+                films.isEmpty,
           ),
         if (shown.length < books.length)
           MoreFound(
@@ -166,21 +198,73 @@ class _SearchFoundState extends State<SearchFound> {
             widget.session,
             one,
             () => widget.group(one),
-            last: one == authors.last,
+            last: one == authors.last && films.isEmpty,
           ),
+        ..._filmRows(words),
       ],
     ];
+    if (displayOf(context).abreast) {
+      return [
+        FoundColumns(last: _ask, [
+          if (promoted != null) ...[
+            (weight: 2.2, child: lead.first),
+            _part(words.libraryBooks, 6.5, [lead.last]),
+          ] else if (lead.isNotEmpty)
+            (weight: 2.8, child: _stacked(lead)),
+          if (books.isNotEmpty)
+            _part(words.libraryBooks, shown.length, [
+              for (final book in shown)
+                ShelfRow(
+                  widget.session,
+                  book,
+                  widget.open,
+                  linked: true,
+                  last: book == books.last,
+                ),
+              if (shown.length < books.length)
+                MoreFound(
+                  words.studyShowAll(books.length),
+                  () => setState(() => all = true),
+                ),
+            ]),
+          if (authors.isNotEmpty)
+            _part(words.libraryAuthors, authors.length, [
+              for (final one in authors)
+                WriterRow(
+                  widget.session,
+                  one,
+                  () => widget.group(one),
+                  last: one == authors.last,
+                ),
+            ]),
+          if (series.isNotEmpty)
+            _part(words.librarySeries, series.length, [
+              for (final one in series)
+                _SeriesFound(widget.session, one, () => widget.group(one)),
+            ]),
+          if (films.isNotEmpty)
+            _part(
+              filmsTitle(words, widget.session.films),
+              _films.length,
+              _filmRows(words),
+            ),
+          if (hits.people.isNotEmpty)
+            _part(words.libraryPeople, hits.people.length, [
+              for (final person in hits.people)
+                _edged(PersonMatch(person, () => widget.person(person))),
+            ]),
+          if (hits.notes.isNotEmpty)
+            _part(_notes(words), hits.notes.length * 1.4, [
+              for (final note in hits.notes)
+                _FoundNote(note, () => widget.note(note)),
+            ]),
+        ]),
+      ];
+    }
     return [
-      if (displayOf(context).abreast)
-        Abreast(gap: 8, [
-          for (final part in [lead, also])
-            if (part.isNotEmpty) _stacked(part),
-        ])
-      else ...[
-        ...lead,
-        if (others) gap(34),
-        ...also,
-      ],
+      ...lead,
+      if (others) gap(34),
+      ...also,
       if (hits.people.isNotEmpty) ...[
         gap(34),
         FrontHeading(words.libraryPeople),
@@ -189,13 +273,9 @@ class _SearchFoundState extends State<SearchFound> {
       ],
       if (hits.notes.isNotEmpty) ...[
         gap(34),
-        FrontHeading(
-          hits.notes.every((note) => note['kind'] == 'highlight')
-              ? words.libraryInYourHighlights
-              : words.librarySearchInNotes,
-        ),
+        FrontHeading(_notes(words)),
         for (final note in hits.notes)
-          _noteRoom(context, _FoundNote(note, () => widget.note(note))),
+          _FoundNote(note, () => widget.note(note)),
       ],
       if (_ask case final ask?) ...[gap(20), ask],
     ];

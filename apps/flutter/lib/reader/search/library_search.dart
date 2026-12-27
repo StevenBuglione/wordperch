@@ -24,6 +24,7 @@ import '../notebook_index.dart';
 import '../phone_chrome.dart';
 import '../rereads.dart';
 import '../shelves.dart';
+import '../wide/arrows.dart';
 import 'phone_header.dart';
 import 'result_list.dart';
 import 'results_model.dart';
@@ -78,6 +79,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
             platformStore(),
             ownerKey(session.api.server, session.reader.id, display: false),
           ),
+    films: session.films.find,
   );
   late final finds = RecentFinds(
     session.api.isDisplay ? null : platformStore(),
@@ -451,14 +453,16 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
       );
     }
     if (front) {
-      return PhoneSearchView(
-        controller: input,
-        account: profile,
-        back: widget.back,
-        edit: changed,
-        submit: (value) => changed(value, now: true),
-        inset: inset,
-        results: results,
+      return ArrowReach(
+        PhoneSearchView(
+          controller: input,
+          account: profile,
+          back: widget.back,
+          edit: changed,
+          submit: (value) => changed(value, now: true),
+          inset: inset,
+          results: results,
+        ),
       );
     }
     return Padding(

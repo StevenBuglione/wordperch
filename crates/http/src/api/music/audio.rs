@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use futures_util::stream;
-use tokio::sync::{OwnedSemaphorePermit, watch};
+use tokio::sync::watch;
 use wordperch_music_api::{Audio, Failure, Info};
 use wordperch_store::Error;
 
@@ -13,6 +13,7 @@ use super::{Found, asked, may_use, refused};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
+use crate::api::listeners::Place;
 use crate::api::prepare::ranges::{Asked, range};
 use crate::api::support::private;
 
@@ -57,7 +58,7 @@ struct Listening<S: Services> {
     audio: Box<dyn Audio>,
     left: u64,
     access: watch::Receiver<()>,
-    _place: OwnedSemaphorePermit,
+    _place: Place,
 }
 
 impl<S: Services> Listening<S> {
@@ -132,9 +133,11 @@ pub(super) async fn track<S: Services>(
     if !found.can().streams() {
         return Err(refused(&Failure::NotSupported));
     }
-    let place = Arc::clone(&api.music.listeners)
-        .try_acquire_owned()
-        .map_err(|_| refused(&Failure::Busy(Some(5))))?;
+    let place = api
+        .music
+        .listeners
+        .place(&reader)
+        .ok_or_else(|| refused(&Failure::Busy(Some(5))))?;
     let (audio, part) = opened(&found, track, &parts.headers)
         .await
         .map_err(|failure| refused(&failure))?;

@@ -98,7 +98,7 @@ python tests/integration/flutter_reader.py
 
 The output must say `browser: webkit` and its version. If WebKit stops with `Unknown option --use-gl=angle`, the Python environment has a `sitecustomize.py` that adds Chromium's graphics options to every browser. Those options belong to Chromium only: add them there when `browser_type.name` is `chromium`, or use an environment without that file.
 
-`tests/integration/flutter_films.py PLUGIN PICTURES` plays a made-up film with subtitles, seeks, and goes on with it in the other browser: from Chromium to WebKit at phone size and back in a desktop window. `PLUGIN` is a Video Files package that `plugins/draft/allowed.sha256` lists. WebKit on NixOS stops at the first film or sound because it doesn't find its decoders. Name the plugin folders of the GStreamer version it is linked to, from the same nixpkgs:
+`tests/integration/flutter_films.py PLUGIN PICTURES` plays a made-up film with subtitles inside it and in a file beside it, seeks, and goes on with it in the other browser: from Chromium to WebKit at phone size and back in a desktop window. `PLUGIN` is a Video Files package that `plugins/draft/allowed.sha256` lists. WebKit on NixOS stops at the first film or sound because it doesn't find its decoders. Name the plugin folders of the GStreamer version it is linked to, from the same nixpkgs:
 
 ```bash
 folders=

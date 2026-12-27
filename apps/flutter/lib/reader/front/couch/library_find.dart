@@ -164,7 +164,7 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
 
   String? _heading(LibraryFound? found) {
     final words = context.words;
-    return switch (widget.within) {
+    return switch (_find.within) {
       FindIn(whole: true) => null,
       FindIn(group: GroupType.series) => words.librarySeries,
       FindIn(group: GroupType.author) => words.libraryAuthors,
@@ -173,6 +173,15 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
       _ => bookCount(context, found?.count ?? 0),
     };
   }
+
+  ({String label, VoidCallback run})? _wider(LibraryFound? found) =>
+      switch (found?.elsewhere) {
+        final more? when more > 0 => (
+          label: context.words.findInWholeLibrary(more),
+          run: _find.widen,
+        ),
+        _ => null,
+      };
 
   Widget _cards(SearchResults hits, LibraryFound? found) => CouchFound(
     session,
@@ -185,6 +194,10 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
     films: found?.films ?? const [],
     film: _film,
     near: _find.more,
+    nothing: found == null || _find.within.whole || found.elsewhere == 0
+        ? null
+        : findNothing(context.words, _find, found.term),
+    wider: _wider(found),
     scroll: _scroll,
     group: _group,
     complete: _complete,

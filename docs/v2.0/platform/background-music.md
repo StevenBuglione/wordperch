@@ -167,7 +167,7 @@ files again.
 | Text from a tag | 300 characters |
 | Files in one helper | 64, with 512 MiB of memory and 30 seconds |
 | Covers drawn at once | 2 |
-| Listeners at once, every source together | 64 |
+| Listeners at once, every source together | 64, the last 16 only for readers with fewer than four open |
 
 ### An index for any plugin
 

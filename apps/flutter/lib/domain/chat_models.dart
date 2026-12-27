@@ -123,6 +123,16 @@ class ChatModels {
     return resolve(id, exact: id != null) ?? _planModel(id?.account);
   }
 
+  String? missing(Json? thread, {String mode = 'ask'}) {
+    final picked = thread?['choice'] as Json?;
+    final account = picked == null
+        ? defaults[thread?['mode'] ?? mode]?.account
+        : modelId(picked).account;
+    return account == null || accounts.any((a) => a.id == account)
+        ? null
+        : account;
+  }
+
   Model? _planModel(String? account) {
     final model = accounts
         .where((a) => a.id == account)

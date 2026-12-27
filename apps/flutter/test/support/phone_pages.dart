@@ -966,6 +966,7 @@ const unopened = <String, String>{
   'WideBook': _wide,
   'WideLibrary': _wide,
   'WideGroups': _wide,
+  'WideChats': _wide,
   'WideNotebook': _wide,
   'FoundBeside': _wide,
   'WideNested': _wide,

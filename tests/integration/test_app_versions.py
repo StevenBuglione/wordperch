@@ -38,6 +38,8 @@ HANDLED = {
         (UPDATES, "an install this app has no word for shows the version alone"),
     "GET /api/v2/admin/server-update: answer ServerUpdate.whatsNew is needed but never sent":
         (UPDATES, "a server from before Updates shows its version and no button"),
+    "GET /api/v2/me/inbox: answer InboxItem.kind may be helper, which the other side doesn't know":
+        ("crates/http/src/api/helpers/tests/timing.rs", "a_due_helper_tells_an_app_from_before_in_a_kind_it_knows"),
     "GET /api/v2/me/ai/tasks/events: answer AiTaskEvent.type may be changed, which the other side doesn't know":
         ("apps/flutter/test/unknown_task_event_test.dart", "an event this app has no word for is skipped"),
     "POST /api/v2/admin/home/dates: request AdminHomeDateInput.words is needed but may be left out": SPECIAL_DAYS,
@@ -106,7 +108,8 @@ class AppVersions(unittest.TestCase):
             real |= {*breaks(then, self.now), *breaks(self.now, then)}
         self.assertEqual(set(), HANDLED.keys() - real)
         for file, name in HANDLED.values():
-            self.assertRegex((ROOT / file).read_text(), rf"'{re.escape(name)}'")
+            test = rf"fn {name}\(" if file.endswith(".rs") else rf"'{re.escape(name)}'"
+            self.assertRegex((ROOT / file).read_text(), test)
 
 
 class Comparisons(unittest.TestCase):

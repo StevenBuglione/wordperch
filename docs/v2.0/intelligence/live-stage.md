@@ -105,6 +105,8 @@ The catalog is `https://wordperch.app/a2ui/stage/1`. Every surface has one compo
 
 The fields, their limits and who writes each picture's plain text are in one list, `contracts/cards/stage.v1.json`. `tools/dev/cargo xtask cards` writes the server's check (`crates/intelligence/src/voice/stage/cards.rs`) and the app's field names (`apps/flutter/lib/ui/a2ui/stage_cards.g.dart`) from it, and the gate fails when either is out of date. A field is on the list only when the server fills it and the app draws it. A test on each side checks that, with the sample cards in `tests/fixtures/cards/stage.json`. A change that an installed app couldn't draw needs a new number at the end of the catalog's address.
 
+The app reads the messages with `a2ui_core` and `a2ui_flutter`. [The card renderer](card-renderer.md) records what those packages cost and why they stay for now.
+
 In a chat a picture stands in a card. Long names, titles and quotes get smaller there, then end in an ellipsis, so the drawing keeps its room. A picture the app can't draw shows its plain text.
 
 ### Passage

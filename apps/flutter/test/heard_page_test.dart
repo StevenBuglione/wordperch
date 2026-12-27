@@ -4,11 +4,13 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/plays_here.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/listening/heard_cover.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/tv/heard_picture.dart';
 
+import 'support/audiobook.dart';
 import 'support/phone_tour.dart';
 import 'support/recording.dart';
 import 'support/tv_sofa.dart';
@@ -61,6 +63,42 @@ void main() {
       }),
     );
   }
+
+  testWidgets(
+    'the player says once which chapters cannot play here',
+    (tester) => PhoneTour.run(tester, screen: _phone, (tour) async {
+      addTearDown(() => unheardFormats.value = const {});
+      unheardFormats.value = {'ogg'};
+      final server = AudiobookServer()
+        ..parts = [
+          {...file(1000, 60000), 'mediaType': 'audio/ogg'},
+          file(2000, 40000),
+        ]
+        ..leftOut = 1;
+      final (book, _) = await openRecording(server);
+      const said = '2 chapters can’t play on this device.';
+      final session = tour.session;
+      Future<void> look() async {
+        await tour.show(HeardPage(session, book, close: () {}));
+        await tour.settle();
+      }
+
+      await look();
+      expect(find.text(said), findsOne);
+      await tester.pump(const Duration(seconds: 10));
+      await tour.settle();
+      await look();
+      expect(find.text(said), findsNothing);
+      await tour.tap('Chapters');
+      await tour.settle();
+      expect(find.text('Can’t play here'), findsExactly(2));
+      expect(
+        find.text('$said One file can’t be played, so it’s left out.'),
+        findsOne,
+      );
+      book.dispose();
+    }),
+  );
 
   for (final (device, size) in const [('phone', _phone), ('web', _web)]) {
     testWidgets(

@@ -4,7 +4,7 @@ Phones have one short Settings page ([#318](https://github.com/StevenBuglione/wo
 
 Tapping your picture at the top of a page opens it. A red dot on the picture means the Inbox has something new, or that an AI request needs you. The Inbox count comes from the last time the app read it, and the AI count from the activity feed already open, so the dot adds no requests of its own.
 
-An admin sees eleven rows. Everyone else sees ten, without Your server. AI activity shows only for someone who can ask.
+An admin sees twelve rows. Everyone else sees eleven, without Your server. AI activity shows only for someone who can ask, and Helpers only while the phone is online and the server has helpers.
 
 Every page keeps the grey surface of the sheet it was opened from, Your server included. A page you go into has back at the left. A sheet has close at the right.
 
@@ -14,6 +14,7 @@ Every page keeps the grey surface of the sheet it was opened from, Your server i
 | Inbox | New books, guides, replies and sign-in notices, with the number not read yet. |
 | Reading activity | Time read, streaks, finished books and goals. |
 | AI activity | AI work that needs you, is running, is waiting or ended in the last week. Stop a request, open its chat or fix what stopped it. **Requests and costs** and AI accounts are linked at the end. |
+| Helpers | The reader's own helpers: what each one does, when it does it next, and helpers to try. |
 | Theme & text | App theme, text size, font, the reader's own fonts, language, and switches for what the device can't tell us. |
 | AI & voice | AI accounts, one model, live voice and its voice, what AI has read, other AI apps. Setting up voice shows only while there is no voice agent, and speaking a question only when this phone can’t do it. Listen’s own controls set its voice and speed. The model here is for recaps, quizzes, X-Ray and word help; a new chat starts with the model last chosen in a chat. |
 | Devices | Phones, browsers and TVs signed in to this account. [Those unused for 90 days](devices.md#devices-not-used-lately) are folded away. |
@@ -73,7 +74,7 @@ Old links such as `#/settings/privacy` and `#/admin/home` open the page that has
 
 [settings_map.dart](../../../apps/flutter/lib/domain/settings_map.dart) lists the rows, every phone setting and the old links. [owner_place.dart](../../../apps/flutter/lib/domain/owner_place.dart) lists the admin pages and which requests each admin task makes. `test/phone_settings_test.dart` fails when:
 
-- the menu isn't eleven rows for an admin and ten for everyone else;
+- the menu isn't twelve rows for an admin and eleven for everyone else, or has a row that the table above doesn't;
 - a setting is missing, or is on two pages;
 - a page under `lib/reader/admin` makes an admin request that no phone task lists, or a task's page can't make its request;
 - a technical word such as "registry" or "webhook" appears outside Advanced.

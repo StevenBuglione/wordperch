@@ -37,6 +37,11 @@
     <string name="library_keep_stop_title">⟦Šţöþ šåʋîñĝ ţĥîš ŕéçöŕđîñĝ? ŏñé ţŵŏ⟧</string>
     <string name="library_keep_stop_body">⟦Ţĥé þåŕţ šåʋéđ šö ƒåŕ îš ŕéɱöʋéđ ƒŕöɱ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="library_keep_stop">⟦Šţöþ šåʋîñĝ ŏñé⟧</string>
+    <string name="library_keep_paused">⟦Þåûšéđ. %1$s% îš šåʋéđ. ŏñé ţŵ⟧</string>
+    <string name="library_keep_paused_title">⟦Šåʋîñĝ îš þåûšéđ ŏñé ţ⟧</string>
+    <string name="library_keep_paused_body">⟦%1$s% öƒ ţĥîš ŕéçöŕđîñĝ îš öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="library_keep_resume">⟦Ŕéšûɱé šåʋîñĝ ŏñé⟧</string>
+    <string name="library_keep_resume_percent">⟦Ŕéšûɱé šåʋîñĝ… %1$s% ŏñé ţ⟧</string>
     <string name="library_keep_browser">⟦Å ƀŕöŵšéŕ çåñ’ţ ķééþ ŕéçöŕđîñĝš. Ûšé ţĥé ŴöŕđÞéŕçĥ åþþ öñ å þĥöñé öŕ ţåƀļéţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="library_home_offline_heard">⟦Ýöû çåñ šţîļļ ŕéåđ åñđ ĥéåŕ ŵĥåţ’š šåʋéđ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="library_no_books">⟦Ñö ƀööķš ýéţ ŏñé⟧</string>
@@ -178,6 +183,7 @@
     </plurals>
     <string name="library_book_fact_series">⟦Šéŕîéš ŏñ⟧</string>
     <string name="library_book_fact_published">⟦Þûƀļîšĥéđ ŏñé⟧</string>
+    <string name="library_book_fact_this_edition">⟦Ţĥîš éđîţîöñ ŏñé⟧</string>
     <string name="library_book_fact_genres">⟦Ĝéñŕéš ŏñ⟧</string>
     <string name="library_book_fact_language">⟦Ļåñĝûåĝé ŏñ⟧</string>
     <string name="library_book_fact_pages">⟦Þåĝéš ŏñ⟧</string>
@@ -648,4 +654,15 @@
     <string name="library_chapters_name">⟦Çĥåþţéŕ ñåɱé ŏñé⟧</string>
     <string name="library_chapters_start">⟦Šţåŕţ ŵĥéŕé Î åɱ ŏñé ţ⟧</string>
     <string name="library_chapters_changed">⟦Ţĥé çĥåþţéŕš ŵéŕé çĥåñĝéđ šöɱéŵĥéŕé éļšé. Ţĥîš îš ĥöŵ ţĥéý åŕé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="library_recording_format">⟦Ţĥéšé ƒîļéš åŕé îñ ţĥé %1$s ƒöŕɱåţ, ŵĥîçĥ ţĥîš đéʋîçé çåñ’ţ þļåý. Ýöû çåñ ļîšţéñ öñ åñ Åñđŕöîđ đéʋîçé, öŕ îñ Çĥŕöɱé öñ å çöɱþûţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
+    <string name="library_recording_unplayable">⟦Ţĥîš åûđîöƀööķ çåñ’ţ ƀé þļåýéđ ƀéçåûšé îţš ƒîļéš åŕé çöþý-þŕöţéçţéđ öŕ çåñ’ţ ƀé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <plurals name="library_chapters_unheard">
+        <item quantity="one">⟦%1$d çĥåþţéŕ çåñ’ţ þļåý öñ %2$s. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$d çĥåþţéŕš çåñ’ţ þļåý öñ %2$s. ŏñé ţŵŏ⟧</item>
+    </plurals>
+    <string name="library_chapter_unheard">⟦Çåñ’ţ þļåý ĥéŕé ŏñé⟧</string>
+    <string name="library_here_iphone">⟦ţĥîš îÞĥöñé ŏñé⟧</string>
+    <string name="library_here_ipad">⟦ţĥîš îÞåđ ŏñé⟧</string>
+    <string name="library_here_browser">⟦ţĥîš ƀŕöŵšéŕ ŏñé⟧</string>
+    <string name="library_here_device">⟦ţĥîš đéʋîçé ŏñé⟧</string>
 </resources>

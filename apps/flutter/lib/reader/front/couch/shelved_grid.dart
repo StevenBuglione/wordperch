@@ -9,6 +9,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../book_year.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_time.dart';
@@ -62,10 +63,7 @@ String? posterFacts(BuildContext context, CatalogBook book) {
   final words = context.words;
   final minutes = readingMinutes(context, book);
   final facts = [
-    ?switch (book.firstPublished) {
-      final year? when year > 0 => '$year',
-      _ => null,
-    },
+    ?firstYear(context, book),
     if (minutes != null && minutes >= 60)
       words.adminUptimeHours((minutes / 60).round(), (minutes / 60).round())
     else if (minutes != null && minutes > 0)

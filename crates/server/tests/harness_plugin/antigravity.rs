@@ -472,6 +472,6 @@ async fn nothing_connects_or_answers_before_an_adult_agrees() {
     assert_eq!(later.status(ANN).await.unwrap(), AccountStatus::SignedOut);
     assert_eq!(readers.status(ANN).await.unwrap(), AccountStatus::Connected);
 
-    assert!(readers.disconnect(ANN).await.unwrap());
+    assert!(readers.disconnect(ANN).await.unwrap().removed);
     assert_eq!(readers.agreement(ANN).unwrap(), Agreement::NotGiven);
 }
