@@ -18,9 +18,16 @@ final _solid = {
 };
 
 class CircleMark extends StatelessWidget {
-  const CircleMark(this.icon, this.circle, {required this.color, super.key});
+  const CircleMark(
+    this.icon,
+    this.circle, {
+    required this.color,
+    this.plain,
+    super.key,
+  });
   final IconData icon;
   final double circle;
+  final double? plain;
   final Color color;
 
   @override
@@ -32,7 +39,7 @@ class CircleMark extends StatelessWidget {
       _ when glass && _leavingGlass.contains(icon) => (.76, null),
       Icons.play_arrow_rounded => (.48, null),
       _ when glass && !_solid.contains(icon) => (.64, SymbolWeight.medium),
-      _ => (.5, null),
+      _ => (plain == null ? .5 : plain! / circle, null),
     };
     return WpGlyph(icon, size: circle * share, stem: weight, color: color);
   }

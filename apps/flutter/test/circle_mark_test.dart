@@ -1,11 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/kit.dart';
+import 'package:wordperch_playground/ui/circle_mark.dart';
 import 'package:wordperch_playground/ui/phone_tabs.dart';
 import 'package:wordperch_playground/ui/symbol_view.dart';
 import 'package:wordperch_playground/ui/wp_glyph.dart';
 
+import 'support/phone_pages.dart';
+import 'support/phone_tour.dart';
+import 'support/steady_binding.dart';
+
 void main() {
+  SteadyTestBinding.ensureInitialized();
+  setUpAll(PhoneTour.loadFonts);
+
   Future<void> show(WidgetTester tester, Widget child, Size screen) {
     tester.view
       ..physicalSize = screen
@@ -68,6 +76,46 @@ void main() {
       expect(await mark(tester, icon, phone, glass: false), (22, null));
     }
   });
+
+  for (final name in ['Notebook', 'Chats', 'Authors', 'A quiz']) {
+    testWidgets('$name has no smaller symbol in a round glass button', (
+      tester,
+    ) async {
+      final page = phonePages.firstWhere((page) => page.name == name);
+      await PhoneTour.run(
+        tester,
+        (tour) async {
+          await page.open(tour);
+          final glass = find.byWidgetPredicate(
+            (widget) => widget is GlassSurface,
+          );
+          final small = [
+            for (final surface in glass.evaluate())
+              if (surface.size case final size?
+                  when size.width == size.height && size.width <= 48)
+                for (final mark
+                    in find
+                        .descendant(
+                          of: find.byElementPredicate(
+                            (each) => each == surface,
+                          ),
+                          matching: find.byType(WpGlyph),
+                        )
+                        .evaluate())
+                  if (mark.findAncestorWidgetOfExactType<CircleMark>() == null)
+                    '${(mark.widget as WpGlyph).icon}',
+          ];
+          expect(glass, findsWidgets);
+          expect(small, isEmpty);
+        },
+        screen: phone,
+        state: page.state,
+        path: page.path,
+        layout: page.layout,
+        replies: page.replies,
+      );
+    });
+  }
 
   testWidgets('the bar’s icons fill the space Apple’s do above their labels', (
     tester,
