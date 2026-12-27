@@ -176,6 +176,11 @@ impl Returning<'_> {
             if known.is_some_and(|kind| !comes_back(kind)) {
                 continue;
             }
+            if let Some(kind) = known
+                && self.makes_room(kind, &changes.changed)?
+            {
+                found.waiting.push(name.clone());
+            }
             match known {
                 Some(kind) if !self.fits(kind, &changes.changed)? => found.waiting.push(name.clone()),
                 Some(kind) if has_a_place(&self.older.db, kind)? => partly.push((kind, &changes.changed)),
@@ -189,6 +194,21 @@ impl Returning<'_> {
             self.complete(kind, rows, found)?;
         }
         Ok(())
+    }
+
+    fn makes_room(&self, kind: &Kind, given: &[Row]) -> Result<bool, WritesError> {
+        let mut made = false;
+        for row in given {
+            if let Some(source) = kind.source_missing_in(self.db, row)?
+                && kind.source_missing_in(&self.older.db, row)?.is_some()
+            {
+                made |= self.db.execute(
+                    "INSERT INTO source_state(source,name,enabled) VALUES(?1,?1,0)",
+                    [source],
+                )? > 0;
+            }
+        }
+        Ok(made)
     }
 
     fn fits(&self, kind: &Kind, given: &[Row]) -> Result<bool, WritesError> {
@@ -222,7 +242,8 @@ impl Returning<'_> {
         let columns = kind.carried(&columns_of(self.db, "main", kind.table)?);
         for row in given {
             let brought = only(row, &known);
-            let refused = self.older.refuses(kind.table, &brought)?;
+            let refused =
+                self.older.refuses(kind.table, &brought)? || kind.source_missing_in(&self.older.db, row)?.is_some();
             let new = self.new_values(kind.table, (&known, &columns), kind.follows, row);
             let parts = self.new_parts(kind, row)?;
             if !refused && new.is_empty() && parts.is_empty() {

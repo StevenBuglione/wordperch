@@ -270,6 +270,7 @@ Left-out reader writes stay in `writes.json`. The answer names them in plain wor
 - Only what the older version had no place for: a kind of thing it had no table for, a column it lacked, or a value it refused. Everything else had come along when the server went back, so if it is missing now, somebody removed it.
 - A helper that was set aside returns whole, with what it collected and did, once the version running can read it.
 - A detail returns only to something nobody changed since. What was changed or removed on the older version stays that way, and nothing newer is overwritten.
+- Details somebody chose from a source the older version doesn't have return with that source turned off, until the server has looked at its plugins and its agreement. If the source isn't there after the update, the details wait for the next one.
 - Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
 - The line counts only what a reader can see again. A remembered removal isn't counted, and if nothing else returned, the update says nothing.
 - Access, agreements with an AI service, spending limits, TVs that were signed out, new loans and new automations never return by themselves.

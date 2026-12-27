@@ -1,6 +1,8 @@
+use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::Value as Json;
 
-use super::Row;
+use super::query::columns_of;
+use super::{Row, WritesError};
 
 mod chats;
 mod choices;
@@ -13,6 +15,7 @@ mod reading;
 
 pub(super) const FULL: &str = "1";
 pub(super) const PART: char = '@';
+pub(super) const OF_A_SOURCE: (&str, &str) = ("source", "source_state");
 pub(super) const BEFORE: &str = "@before";
 
 pub(super) struct Kind {
@@ -69,6 +72,19 @@ impl Kind {
         const BOOK: [(&str, &str); 2] = [("book_id", "library_series"), ("edition_id", "reading_edition")];
         let book: &[_] = if self.needs_its_book { &BOOK } else { &[] };
         READER.iter().chain(book).chain(self.requires)
+    }
+
+    pub(super) fn source_missing_in(&self, db: &Connection, row: &Row) -> Result<Option<String>, WritesError> {
+        let source = row.get("source").and_then(Json::as_str);
+        let Some(source) = source.filter(|_| self.requires.contains(&OF_A_SOURCE)) else {
+            return Ok(None);
+        };
+        let there = !columns_of(db, "main", "source_state")?.is_empty()
+            && db
+                .query_row("SELECT 1 FROM source_state WHERE source=?", [source], |_| Ok(()))
+                .optional()?
+                .is_some();
+        Ok((!there).then(|| source.to_owned()))
     }
 
     pub(super) fn order(&self) -> String {
@@ -172,6 +188,7 @@ pub(super) fn thing(table: &str) -> &'static str {
         "reader_shelf" => "shelf",
         "screen_works" => "film",
         "helper" => "helper",
+        "source_state" => "source",
         _ => "study note",
     }
 }
