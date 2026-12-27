@@ -7,7 +7,9 @@ import 'package:wordperch_playground/data/admin_door.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/biometrics.dart' show NoBiometrics;
 import 'package:wordperch_playground/data/chat_drafts.dart';
+import 'package:wordperch_playground/data/note_drafts.dart';
 import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/erased_reader.dart';
 import 'package:wordperch_playground/data/offline/left_places.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/signed_out.dart';
@@ -16,6 +18,8 @@ import 'package:wordperch_playground/data/recent_finds.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
 import 'package:wordperch_playground/data/unread_chats.dart';
 import 'package:wordperch_playground/domain/chat_draft.dart';
+
+import 'note_draft.dart';
 
 class ShelfFiles implements BookFiles {
   final contents = <String, String>{};
@@ -28,6 +32,7 @@ class ShelfFiles implements BookFiles {
 }
 
 typedef Seen = ({
+  String? note,
   Map<String, ChatDraft> drafts,
   String? place,
   Set<String> unread,
@@ -108,6 +113,7 @@ class Device {
       ),
       place: 'a',
     );
+    await NoteDrafts(store, reader).keep(noteDraft('Only my note'));
     await UnreadChats(store, reader).keep({'a'});
     await RecentSearches(store, reader).add('divorce');
     await RecentFinds(
@@ -129,6 +135,7 @@ class Device {
       titles = [for (final book in await books(reader).list()) book.id];
     } on Object catch (_) {}
     return (
+      note: (await NoteDrafts(store, reader).find('note-1'))?.entry.front,
       drafts: drafts.all,
       place: place,
       unread: await UnreadChats(store, reader).read(),
@@ -140,6 +147,7 @@ class Device {
 }
 
 void expectNothing(Seen seen) {
+  expect(seen.note, isNull);
   expect(seen.drafts, isEmpty);
   expect(seen.place, isNull);
   expect(seen.unread, isEmpty);
@@ -148,7 +156,8 @@ void expectNothing(Seen seen) {
   expect(seen.books, isEmpty);
 }
 
-void expectOwnChats(Seen seen) {
+void expectOwnWriting(Seen seen) {
+  expect(seen.note, 'Only my note');
   expect(seen.drafts['a']?.text, 'Only for me');
   expect(seen.drafts['a']?.queue.single.text, 'And this next');
   expect(seen.place, 'a');
@@ -165,7 +174,7 @@ void twoReaders(
     await device.arrive(device.ann);
     await device.use(device.ann);
     final own = await device.look(device.ann);
-    expectOwnChats(own);
+    expectOwnWriting(own);
     expect(own.books, ['harbor']);
     expect(own.searches, ['divorce']);
 
@@ -176,7 +185,7 @@ void twoReaders(
 
     await device.leave();
     await device.arrive(device.ann);
-    expectOwnChats(await device.look(device.ann));
+    expectOwnWriting(await device.look(device.ann));
   });
 
   test('nor when the last one’s session ended by itself', () async {
@@ -196,8 +205,22 @@ void twoReaders(
     expectNothing(await device.look(device.elsewhere));
   });
 
+  test('a deleted profile leaves nothing it wrote, and nobody else’s goes '
+      'with it', () async {
+    final device = Device(open());
+    await device.arrive(device.bob);
+    await device.use(device.bob);
+    await device.leave();
+    await device.arrive(device.ann);
+    await device.use(device.ann);
+    await device.signOut(device.ann);
+    await eraseReader(device.store, device.ann);
+    expectNothing(await device.look(device.ann));
+    expectOwnWriting(await device.look(device.bob));
+  });
+
   test('signing out removes the books kept here at once, and the reader’s '
-      'own chats wait', () async {
+      'own chats and notes wait', () async {
     final device = Device(open());
     await device.arrive(device.ann);
     await device.use(device.ann);
@@ -209,7 +232,7 @@ void twoReaders(
     await device.arrive(device.ann);
     final back = await device.look(device.ann);
     expect(back.books, isEmpty);
-    expectOwnChats(back);
+    expectOwnWriting(back);
   });
 
   for (final (how, signOut) in [

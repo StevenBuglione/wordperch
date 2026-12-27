@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/chat_drafts.dart';
+import 'package:wordperch_playground/data/note_drafts.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_store.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
@@ -8,6 +9,7 @@ import 'package:wordperch_playground/domain/notebook/block.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
 
 import 'support/fake_pages.dart';
+import 'support/note_draft.dart';
 import 'support/phone_store.dart';
 
 void main() {
@@ -73,10 +75,25 @@ void main() {
       expect(kept.warned.isEmpty, isTrue);
     });
 
+    test(
+      '$name keeps a half-written note and warns before erasing it',
+      () async {
+        final kept = phone();
+        await NoteDrafts(kept, owner).keep(noteDraft('She lied about the key'));
+        final back = await NoteDrafts(kept, owner).find('note-1');
+        expect(back?.entry.front, 'She lied about the key');
+        expect(back?.source, 'She lied');
+        expect(kept.warned.notes, 1);
+        await NoteDrafts(kept, owner).keep(noteDraft('She lied'));
+        expect(kept.warned.isEmpty, isTrue);
+      },
+    );
+
     test('$name erases what the lock says it erases', () async {
       final kept = phone();
       await rememberOwner(kept, owner);
       await ChatDrafts(kept, owner).keep('thread', const ChatDraft('Hm', []));
+      await NoteDrafts(kept, owner).keep(noteDraft('Hm'));
       await PageStore(kept, owner).keep('p', base: null, steps: const {});
       expect(kept.left, isEmpty);
     });

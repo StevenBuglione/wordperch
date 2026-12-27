@@ -69,6 +69,7 @@ daily = [
   "tests/integration/flutter_dictation.py",
   "tests/integration/flutter_evidence.py",
   "tests/integration/flutter_finish.py",
+  "tests/integration/flutter_half_written_note.py",
   "tests/integration/flutter_firefox.py",
   "tests/integration/flutter_folder_library.py",
   "tests/integration/flutter_fonts.py",

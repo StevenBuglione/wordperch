@@ -20,7 +20,11 @@ class ChatDrafts {
   final QueueStore? store;
   final String owner;
   static const unnamed = ['chat.drafts', 'chat.place'];
-  late final _key = 'chat.drafts.$owner', _place = 'chat.place.$owner';
+  static List<String> keysFor(String owner) => [
+    'chat.drafts.$owner',
+    'chat.place.$owner',
+  ];
+  late final _key = keysFor(owner).first, _place = keysFor(owner).last;
   Map<String, ChatDraft> _drafts = const {};
   String? _last, _next;
   final _waiting = <String, ChatDraft>{}, _held = <String, ChatDraft>{};
