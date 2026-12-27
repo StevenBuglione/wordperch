@@ -1,10 +1,10 @@
 """The count of English server texts sees what a person would read, and only ever goes down."""
 import pathlib
 import sys
-from pathlib import Path
-from tempfile import TemporaryDirectory
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import main, TestCase
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
