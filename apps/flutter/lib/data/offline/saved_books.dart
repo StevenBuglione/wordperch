@@ -111,24 +111,47 @@ class SavedBooks {
     return restored;
   }
 
-  Future<void> _setAsideUnsent() async {
+  Future<void> leave() => store.sendInTurn('books', () async {
+    await _setAsideUnsent(leaving: true);
+    var gone = const <SavedEntry>[];
+    await store.access([_index, _listed, _whose, _reader], (bucket) {
+      final whose = bucket[_whose] ?? bucket[_reader];
+      if (whose != owner || bucket[_listed] == null) return;
+      final entries = _decode(bucket[_index]);
+      gone = entries.where((e) => !e.waiting).toList();
+      entries.removeWhere(gone.contains);
+      bucket[_index] = entries.isEmpty
+          ? null
+          : jsonEncode([for (final entry in entries) entry.data]);
+    });
+    await _discard(gone);
+  });
+
+  Future<void> _setAsideUnsent({bool leaving = false}) async {
     String? index, whose;
+    var listed = false;
     await store.access([_reader, _index, _listed, _whose], (bucket) {
       index = bucket[_index];
-      whose =
-          bucket[_whose] ?? (bucket[_listed] == null ? bucket[_reader] : null);
+      listed = bucket[_listed] != null;
+      whose = bucket[_whose] ?? (leaving || !listed ? bucket[_reader] : null);
     });
     final last = whose;
-    if (index == null || last == null || last == owner) return;
+    if (index == null || last == null || (last == owner) != leaving) return;
     final copies = <SavedCopy>[];
+    final List<SavedEntry> entries;
     try {
-      for (final entry in _decode(index)) {
-        if (entry.unnamed) return;
-        final copy = await _read(entry);
-        if (copy != null && copy.waiting) copies.add(copy);
-      }
+      entries = _decode(index);
     } on Object catch (_) {
       return;
+    }
+    for (final entry in entries) {
+      if (entry.unnamed) return;
+      try {
+        final copy = await _read(entry);
+        if (copy != null && copy.waiting) copies.add(copy);
+      } on Object catch (_) {
+        if (entry.waiting || !listed) return;
+      }
     }
     final places = LeftPlaces.keyFor(last);
     await store.access([_index, _listed, places], (bucket) {
@@ -454,19 +477,6 @@ class SavedBooks {
       bucket[_dropped] = null;
     });
     return dropped;
-  }
-
-  Future<void> erase() async {
-    var mine = false;
-    await store.access([_reader, _whose], (bucket) => mine = _mine(bucket));
-    if (mine) await _run(_erase);
-  }
-
-  Future<void> _erase(List<SavedEntry> entries) async {
-    final gone = List.of(entries);
-    entries.clear();
-    await _publish(entries);
-    await _discard(gone);
   }
 
   Future<void> _discard(List<SavedEntry> gone) async {

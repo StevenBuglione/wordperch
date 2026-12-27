@@ -227,6 +227,18 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     Ok(())
 }
 
+pub fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+    let slot = members::slot(connection);
+    Ok(db
+        .query_row_cached(
+            "SELECT 1 FROM reader_credential WHERE principal_id=? AND kind=? AND provider=? AND state='needs_relink'",
+            params![linked.id, slot.kind, slot.provider],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
 fn audit(tx: &Transaction<'_>, principal: &str, handle: &str, slot: Slot, now: i64) -> Result<()> {
     tx.execute(
         "INSERT INTO credential_audit(principal_id,handle,kind,provider,action,actor,occurred_at) VALUES(?,?,?,?,'needs_relink','server',?)",

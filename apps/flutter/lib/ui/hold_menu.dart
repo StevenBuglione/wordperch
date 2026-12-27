@@ -3,6 +3,37 @@ import 'package:flutter/widgets.dart';
 
 import 'hold_slide.dart';
 
+class HeldPress extends LongPressGestureRecognizer {
+  HeldPress({super.duration, super.debugOwner});
+  Duration? _pressed;
+  bool _opened = false;
+
+  @override
+  void didExceedDeadline() {
+    _opened = true;
+    super.didExceedDeadline();
+  }
+
+  @override
+  void handlePrimaryPointer(PointerEvent event) {
+    if (event is PointerDownEvent) {
+      _pressed = event.timeStamp;
+      _opened = false;
+    }
+    if (event is PointerUpEvent &&
+        !_opened &&
+        state == GestureRecognizerState.possible) {
+      if ((_pressed, deadline) case (
+        final pressed?,
+        final least?,
+      ) when event.timeStamp - pressed >= least) {
+        didExceedDeadline();
+      }
+    }
+    super.handlePrimaryPointer(event);
+  }
+}
+
 class HoldMenu extends StatefulWidget {
   const HoldMenu({
     required this.open,
@@ -56,23 +87,15 @@ class _HoldMenuState extends State<HoldMenu> {
                   (press) => press.onSecondaryTap = widget.open,
                 ),
           if (holds)
-            LongPressGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  LongPressGestureRecognizer
-                >(
-                  () => LongPressGestureRecognizer(
-                    duration: widget.after,
-                    debugOwner: this,
-                  ),
-                  (press) => press
-                    ..onLongPressStart = _hold
-                    ..onLongPressMoveUpdate = ((touch) =>
-                        _slide?.move(touch.globalPosition))
-                    ..onLongPressEnd = _letGo
-                    ..gestureSettings = MediaQuery.maybeGestureSettingsOf(
-                      context,
-                    ),
-                ),
+            HeldPress: GestureRecognizerFactoryWithHandlers<HeldPress>(
+              () => HeldPress(duration: widget.after, debugOwner: this),
+              (press) => press
+                ..onLongPressStart = _hold
+                ..onLongPressMoveUpdate = ((touch) =>
+                    _slide?.move(touch.globalPosition))
+                ..onLongPressEnd = _letGo
+                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context),
+            ),
         },
         child: widget.child,
       ),

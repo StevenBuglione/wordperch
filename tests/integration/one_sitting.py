@@ -98,10 +98,17 @@ def catch_up(look):
 
 def notebook(look):
     look.tap("^Notebook$")
-    look.sees("3 cards are ready for you", "The ninth of March", "Bees in spring", label="Notebook")
+    look.sees("8 cards are ready for you", "The ninth of March", "Bees in spring", label="Notebook")
     look.tap("^Worth remembering")
     look.tap("^Show answer")
     look.sees("Got it", label="a card with its answer")
+    look.page.go_back()
+    look.page.wait_for_timeout(1_500)
+    look.tap("^All highlights and notes")
+    look.tap("^There is one step more")
+    look.sees("On this passage", "Read passage", label="the saved explanation")
+    look.page.go_back()
+    look.page.wait_for_timeout(1_500)
     look.page.go_back()
     look.page.wait_for_timeout(1_500)
     look.tap("^The ninth of March")

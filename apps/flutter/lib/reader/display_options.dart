@@ -135,21 +135,25 @@ class DisplayOptions extends StatelessWidget {
                 key: ValueKey(look.phoneTop),
               )
             else ...[
-              text('${r.wpm} words per minute', 18, phone: PhoneText.body),
+              text(
+                context.words.readerWordsPerMinute(r.wpm),
+                18,
+                phone: PhoneText.body,
+              ),
               if (look.speeds.length > 1)
                 ReaderSlider(
                   max: (look.speeds.length - 1).toDouble(),
                   divisions: look.speeds.length - 1,
                   value: look.speedIndex.toDouble(),
-                  semanticFormatterCallback: (v) =>
-                      '${look.speeds[v.round()]} words per minute',
+                  semanticFormatterCallback: (v) => context.words
+                      .readerWordsPerMinute(look.speeds[v.round()]),
                   onChanged: (v) => r.pace(look.speeds[v.round()]),
                 ),
             ],
-            choices(context.words.settingsWordsAtATime, 'focusWords', const {
-              '1': 'One',
-              '2': 'Two',
-              '3': 'Three',
+            choices(context.words.settingsWordsAtATime, 'focusWords', {
+              '1': context.words.readerOne,
+              '2': context.words.readerTwo,
+              '3': context.words.readerThree,
             }, '1'),
             SwitchListTile(
               title: Text(context.words.settingsFocusPause),
@@ -205,7 +209,7 @@ class DisplayOptions extends StatelessWidget {
             gap(20),
           ],
           text(
-            'Text size · ${(look.scale * 100).round()}%',
+            context.words.readerTextSizeNow((look.scale * 100).round()),
             18,
             phone: PhoneText.body,
           ),

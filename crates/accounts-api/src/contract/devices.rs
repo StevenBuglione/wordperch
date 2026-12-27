@@ -27,7 +27,7 @@ where
     let described = <A as Devices<D>>::describe(PHONE);
     let arrival = some(
         "arrival",
-        held("arrived", <A as Devices<D>>::arrived(tx, &token, None, &described, NOW))?,
+        held("arrived", <A as Devices<D>>::arrived(tx, &token, &[], &described, NOW))?,
     )?;
     assert_eq!(arrival.principal, reader);
     Ok((token, arrival.device))

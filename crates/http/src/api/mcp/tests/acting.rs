@@ -58,6 +58,7 @@ fn answering(world: &World, (thread, turn): (Option<&str>, &str), spoken: bool, 
         spoken,
         acts: true,
         chats: false,
+        helpers: false,
         live: None,
         drawing: None,
         result_bytes: None,
@@ -273,6 +274,7 @@ async fn no_turn_can_write_a_note_or_a_bookmark_itself() {
         spoken: true,
         acts: true,
         chats: true,
+        helpers: false,
         result_bytes: None,
     };
     let token = world.minted(every, PLENTY);

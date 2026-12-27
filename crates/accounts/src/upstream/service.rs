@@ -74,4 +74,9 @@ impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
     fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<()> {
         super::key_rejected(tx, linked, now)
     }
+
+    #[inline]
+    fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+        super::was_refused(db, linked, connection)
+    }
 }

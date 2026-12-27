@@ -11,6 +11,7 @@ On a phone, **Connect a phone** on the same page shows the server's address as a
 `session_device` holds one row for each reader sign-in: a device id, a type, the name the device gave, the name its reader chose, when it signed in and when it was last used. A TV keeps its last use in `display_device`. No address and no location is stored anywhere.
 
 - The app sends `X-WordPerch-Device-Kind` (`phone`, `tablet`, `tv` or `browser`) and a percent-encoded `X-WordPerch-Device-Name`. A browser is named from its User-Agent, such as "Safari on Mac".
+- When someone changes servers in the app and the old one doesn't answer, the old one still lists the phone. The app then keeps only the SHA-256 of that sign-in, which can't sign anyone in, and sends it as `X-WordPerch-Left` when it is back at that server. The next sign-in ends the old one if it belongs to the same person, so the phone is listed once. A TV doesn't do this.
 - Last use is written at most every five minutes for each sign-in. An in-memory record keeps the other requests from touching the database.
 - Sign-ins from before this change stay signed in. They read as "Unknown device" until they are next used.
 - An admin sees a name, a type and the last use of someone else's devices. The book open on a TV is told only to its own reader.
@@ -23,7 +24,11 @@ An Android emulator reports a build name such as `sdk_google_atv64_x86_64`. List
 
 ## Signing a device out
 
-Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes every saved book, including books with an unsent reading place, and its administration secret. A sign-in that simply expired, or that the reader ended on the device itself, deletes nothing.
+Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes the saved books and recordings and its administration secret. A reader who signs out on the device itself removes the same. Either way a reading place not yet sent waits there, out of sight, until that reader signs in again. The question before a sign-out on the device says so when the reader chose to keep something. A chapter the app saved by itself goes too, without a mention.
+
+Nothing else removes a kept book. When a sign-in runs out, the server is away or starts again, or the sign-in is missing from a restored backup, the books stay on the device. Nobody else sees them, and the same reader finds them again after signing in. The next person to sign in on that device clears them, and a place not yet sent keeps waiting for its reader. A sign-in at another address counts as another person.
+
+An admin can't delete somebody else's account or sign out somebody else's device. An account closed because a restored backup doesn't hold it counts as a sign-in that ran out. **It isn’t me. Sign it out**, the answer to a request for administration, signs that device out from afar and deletes its books like any other remote sign-out.
 
 If the books can't be deleted, the app keeps the old cookie and tries again at the next start.
 

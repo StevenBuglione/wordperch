@@ -44,7 +44,9 @@ check() {
   dart run tool/layers.dart
   dart run tool/glass.dart
   dart run tool/symbols.dart
+  dart run tool/spoken.dart
   dart run tool/haptics.dart
+  dart run tool/scrolls.dart
   dart run tool/leaving.dart
   python3 "$root/tools/dev/flutter-tests"
   trap - ERR

@@ -4,6 +4,7 @@ mod home;
 mod library;
 mod pages;
 mod shelving;
+mod talk;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;
@@ -14,6 +15,7 @@ mod writing;
 
 pub(super) use home::{Shows, on_home, shows};
 pub(super) use pages::allowed;
+pub(super) use talk::{Asking, Told, WORDS_AT_ONCE, by_an_agent, may_be_asked};
 #[cfg(test)]
 pub(super) use timer::round;
 pub(super) use timer::spawn;

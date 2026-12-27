@@ -115,8 +115,11 @@ void main() {
     });
   });
 
-  asked('Listen pressed on the phone reads aloud at once', (sofa, say) async {
-    await say('open:test:listen');
+  asked('a book that was playing on the phone goes on aloud', (
+    sofa,
+    say,
+  ) async {
+    await say('open:test:listen:on');
     reads(sofa);
     await say('pause');
     expect(sofa.controls.playing, isFalse);
@@ -124,7 +127,23 @@ void main() {
     reads(sofa);
   });
 
-  for (final (way, spoken) in [('listen', true), ('focus', false)]) {
+  asked('a book that rested on the phone waits in Listen for Play', (
+    sofa,
+    say,
+  ) async {
+    await say('open:test:listen');
+    expect(find.byType(TvListen), findsOneWidget);
+    expect(sofa.controls.way, ReadingWay.listen);
+    expect(sofa.controls.playing, isFalse);
+    await sofa.press(ok);
+    reads(sofa);
+  });
+
+  for (final (way, spoken) in [
+    ('listen:on', true),
+    ('listen', false),
+    ('focus', false),
+  ]) {
     asked('$way from the phone brings back the book in the corner', (
       sofa,
       say,
@@ -137,12 +156,12 @@ void main() {
       await say('open:test:$way');
       expect(find.byType(ReadingPage), findsOneWidget);
       expect(find.byType(TvPlaying), findsNothing);
-      expect(sofa.controls.way.name, way);
+      expect(sofa.controls.way.name, way.split(':').first);
       expect(sofa.controls.playing, spoken);
     });
   }
 
-  asked('Listen from the phone speaks in a book that lies open', (
+  asked('a book that lies open goes on aloud only when the phone played', (
     sofa,
     say,
   ) async {
@@ -150,6 +169,9 @@ void main() {
     sofa.controls.setMode(ReadingWay.focus);
     await sofa.tour.settle();
     await say('open:test:listen');
+    expect(sofa.controls.way, ReadingWay.listen);
+    expect(sofa.controls.playing, isFalse);
+    await say('open:test:listen:on');
     reads(sofa);
     await say('pause');
     expect(sofa.controls.playing, isFalse);

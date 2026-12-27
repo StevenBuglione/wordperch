@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/location.dart';
 export '../data/location.dart';
 
+abstract interface class LeavesQuietly {
+  void leaveQuietly({required bool quiet});
+}
+
 class ReaderNavigation extends NavigatorObserver {
   ReaderNavigation(this.browser) {
     browser?.listen(_pop);
@@ -39,6 +43,9 @@ class ReaderNavigation extends NavigatorObserver {
     if (_above != null) _pages.values.lastOrNull ?? _root,
   ];
 
+  Route<dynamic>? get base => _open.firstOrNull;
+  List<Route<dynamic>> get above => [..._open.skip(1)];
+
   ReaderLocation? get collection {
     final current = _pages.keys.lastOrNull?.settings.arguments;
     return current is ReaderLocation && current.key == 'shelf' ? current : null;
@@ -48,6 +55,8 @@ class ReaderNavigation extends NavigatorObserver {
     _above = leave;
     _sync();
   }
+
+  bool get covering => _above != null;
 
   bool uncover() {
     final leave = _above;
@@ -146,25 +155,35 @@ class ReaderNavigation extends NavigatorObserver {
     web.replace(_depth, addresses.last);
   }
 
-  (int?, ReaderLocation)? _askedMeanwhile;
+  (int?, ReaderLocation, bool)? _askedMeanwhile;
   Future<void>? _pendingClose;
   void deferClose(Future<void> operation) {
     if (_handling) _pendingClose = operation;
   }
 
-  Future<bool> _attemptPop(NavigatorState nav) async {
+  Future<bool> _attemptPop(NavigatorState nav, {required bool shown}) async {
     if (uncover()) return true;
     _pendingClose = null;
+    final front = frontPage.value;
+    final quiet = shown && front is LeavesQuietly && front?.isCurrent == true
+        ? front! as LeavesQuietly
+        : null;
+    quiet?.leaveQuietly(quiet: true);
     try {
       final handled = await nav.maybePop();
       await _pendingClose;
       return handled;
     } finally {
+      quiet?.leaveQuietly(quiet: false);
       _pendingClose = null;
     }
   }
 
-  Future<void> _pop(int? target, ReaderLocation requested) async {
+  Future<void> _pop(
+    int? target,
+    ReaderLocation requested, {
+    bool shown = false,
+  }) async {
     final nav = navigator;
     if (_closed || nav == null) return;
     if (_appBack) {
@@ -174,7 +193,7 @@ class ReaderNavigation extends NavigatorObserver {
       return;
     }
     if (_handling) {
-      _askedMeanwhile = (target, requested);
+      _askedMeanwhile = (target, requested, shown);
       return;
     }
     _handling = true;
@@ -183,7 +202,7 @@ class ReaderNavigation extends NavigatorObserver {
         _depth = target;
         while (!_closed && _addresses.length > target) {
           final before = _addresses.length;
-          final popped = await _attemptPop(nav);
+          final popped = await _attemptPop(nav, shown: shown);
           if (!popped || before == _addresses.length) break;
         }
         if (!_closed && _addresses.length > target) {
@@ -204,7 +223,9 @@ class ReaderNavigation extends NavigatorObserver {
               (requested.key == 'chats' && requested.id == null)) {
             while (!_closed && nav.canPop()) {
               final before = _pops;
-              if (!await _attemptPop(nav) || before == _pops) return;
+              if (!await _attemptPop(nav, shown: shown) || before == _pops) {
+                return;
+              }
             }
           }
           if (!_closed) await visit?.call(requested);
@@ -215,8 +236,12 @@ class ReaderNavigation extends NavigatorObserver {
       _handling = false;
       final next = _askedMeanwhile;
       _askedMeanwhile = null;
-      if (next case (final target, final requested) when !_closed) {
-        await _pop(target, requested);
+      if (next case (
+        final target,
+        final requested,
+        final shown,
+      ) when !_closed) {
+        await _pop(target, requested, shown: shown);
       } else {
         _sync();
       }

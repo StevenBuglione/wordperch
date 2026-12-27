@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import 'doors.dart';
@@ -48,8 +49,8 @@ class _BookPlaceState extends State<BookPlace> {
       children: [
         Text(
           title ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: stacksRows(context) ? null : 2,
+          overflow: stacksRows(context) ? null : TextOverflow.ellipsis,
           style: type(
             15,
             weight: FontWeight.w600,

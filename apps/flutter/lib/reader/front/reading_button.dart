@@ -8,6 +8,7 @@ import '../../ui/glass_menu.dart';
 import '../again.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../listening/play_book.dart';
 import '../shelves.dart';
 import 'parts.dart';
 
@@ -95,7 +96,7 @@ class ReadingButton extends StatelessWidget {
                 : book.status == 'reading'
                 ? words.libraryBookResume
                 : words.libraryListen),
-        _read,
+        _over ? _read : () => unawaited(playBook(context, session, book)),
         icon: Icons.play_arrow_rounded,
         width: width,
         room: room,

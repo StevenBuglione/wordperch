@@ -179,11 +179,12 @@ class _ChapterEnd extends State<ChapterEnd> {
     final ended = r.chapterEnded;
     final done = r.completed.contains(href),
         last = r.section + 1 == r.edition.chapters.length;
+    final w = context.words;
     final label = number == null
-        ? (last ? 'Finish' : 'Continue')
+        ? (last ? w.readerChapterFinish : w.setupContinue)
         : done
-        ? (last ? 'Finish the book' : 'Next chapter')
-        : 'Complete chapter';
+        ? (last ? w.readerChapterFinishBook : w.readerChapterNext)
+        : w.readerChapterComplete;
     final ink = pageInk(context, r);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 26),
@@ -195,7 +196,7 @@ class _ChapterEnd extends State<ChapterEnd> {
             child: text(
               ended == null
                   ? context.words.readerChapterEndOfSection
-                  : 'End of Chapter $ended',
+                  : context.words.couchEndOfChapter(ended),
               20,
               color: ink,
               book: true,

@@ -126,7 +126,7 @@ class _Debrief extends State<Debrief> {
           book: widget.book,
           question: prompt,
         ),
-        location: ReaderLocation(['ask', widget.book.id], 'New chat'),
+        location: ReaderLocation(['ask', widget.book.id]),
       ),
     );
   }

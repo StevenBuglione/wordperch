@@ -528,7 +528,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 690),
-                          child: widget.dock,
+                          child: BookRoute.bar(context, widget.dock!),
                         ),
                       ),
                     ),
@@ -559,10 +559,13 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       right: d.short ? UiEdge.page : PortraitDock.edge(d.w),
                       bottom: gapBelowBar,
                       child: Builder(
-                        builder: (c) => NestedPhoneBar(
-                          widget.session,
-                          widget.navigation!(c),
-                          widget.dock,
+                        builder: (c) => BookRoute.bar(
+                          c,
+                          NestedPhoneBar(
+                            widget.session,
+                            widget.navigation!(c),
+                            widget.dock,
+                          ),
                         ),
                       ),
                     ),
@@ -586,7 +589,10 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
       view,
       scroll: scroll,
       nav: widget.navigation!(context),
-      held: widget.dock,
+      held: switch (widget.dock) {
+        final dock? => BookRoute.bar(context, dock),
+        null => null,
+      },
       jacketKey: jacketKey,
       tools: PhoneBookTools(menu, () => select(2)),
       whole: wholeSynopsis,

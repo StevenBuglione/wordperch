@@ -102,7 +102,7 @@ class _Drafts extends State<Drafts> {
                                     location: ReaderLocation([
                                       'finish-note',
                                       draft.id,
-                                    ], 'Finish note'),
+                                    ]),
                                   ) ==
                                   true &&
                               mounted) {

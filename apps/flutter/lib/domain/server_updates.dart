@@ -71,6 +71,7 @@ class ServerUpdate {
       notes = _link(data['notes'] as String?),
       whatsNew = [...?(data['whatsNew'] as List?)?.whereType<String>()],
       automatic = data['automatic'] as bool?,
+      setAside = data['setAside'] == true,
       back = switch (data['back']) {
         final Json back => EarlierVersion.from(back),
         _ => null,
@@ -86,7 +87,7 @@ class ServerUpdate {
   final String current;
   final String? latest, notes;
   final List<String> whatsNew;
-  final bool checks;
+  final bool checks, setAside;
   final bool? automatic;
   final int? checkedAt;
   final EarlierVersion? back;

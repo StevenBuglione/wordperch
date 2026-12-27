@@ -82,6 +82,7 @@ Widget text(
   int? lines,
   TextAlign? align,
   PhoneText? phone,
+  bool heading = false,
 }) => Builder(
   builder: (context) {
     final words = Text(
@@ -103,7 +104,10 @@ Widget text(
       textAlign: align,
       overflow: lines == null ? null : TextOverflow.ellipsis,
     );
-    return lines == 1 ? words : Unbroken.of(context, words);
+    final whole = lines == 1 ? words : Unbroken.of(context, words);
+    return heading
+        ? Semantics(container: true, header: true, child: whole)
+        : whole;
   },
 );
 
@@ -170,18 +174,21 @@ class PhoneTitle extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
-      child: text(
-        label,
-        size,
-        height: 1.15,
-        lines: 1,
-        weight: FontWeight.w700,
-        tracking: _nativeApple
-            ? 0
-            : landscape
-            ? -.45
-            : -.95,
-        optical: true,
+      child: Semantics(
+        header: true,
+        child: text(
+          label,
+          size,
+          height: 1.15,
+          lines: 1,
+          weight: FontWeight.w700,
+          tracking: _nativeApple
+              ? 0
+              : landscape
+              ? -.45
+              : -.95,
+          optical: true,
+        ),
       ),
     );
   }

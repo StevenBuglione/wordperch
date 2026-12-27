@@ -163,6 +163,7 @@ curl -fsSL https://github.com/StevenBuglione/wordperch/releases/download/downloa
 
    `releases.json` is the list that is published now. For the first release, use `--first` instead. The script asks once for the key's passphrase, signs both bundles, checks each one with the public half of the key, adds them to the list, signs the list and writes the install script. It can run on another computer than the build, one that never sees the network.
 4. Upload `FOLDER/v<version>` to that version's GitHub release first. Then upload `FOLDER/downloads` to the release named `downloads`, replacing the files there. In this order the list never names a file that isn't there.
+5. After the first release, run [the install command](#the-install-command) once on a clean computer, so that it downloads from GitHub itself. Until now it was tried only with a page on the test machine.
 
 **The key.** The owner makes it once, on their own computer, and keeps it and a copy away from the repository and from every build machine:
 

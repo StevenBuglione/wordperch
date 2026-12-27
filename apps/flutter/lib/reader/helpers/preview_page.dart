@@ -251,6 +251,7 @@ class _Promise extends StatelessWidget {
           text(
             diary.title,
             PhoneText.page.size,
+            heading: true,
             weight: FontWeight.w700,
             tracking: -.9,
             height: 1.12,
@@ -292,6 +293,7 @@ class _Promise extends StatelessWidget {
           text(
             book.title,
             PhoneText.title.size,
+            heading: true,
             weight: FontWeight.w700,
             tracking: -.6,
             height: 1.2,
@@ -317,6 +319,7 @@ class _Promise extends StatelessWidget {
         text(
           preview.name_,
           PhoneText.page.size,
+          heading: true,
           weight: FontWeight.w700,
           tracking: -.9,
           height: 1.12,

@@ -14,6 +14,7 @@ use wordperch_testkit::library::data::{OWNER, READER};
 use super::super::super::super::Api;
 use super::super::super::super::ai_accounts::Held;
 use super::super::super::super::ai_turns::Desk;
+use super::super::super::super::helpers;
 use super::super::super::super::note_pages;
 use super::super::super::super::prepare::contents::tests::keep;
 use super::super::super::super::served::tests::api;
@@ -244,6 +245,8 @@ impl World {
             .unwrap();
         let reply = if let Some(page) = note_pages::route(&method, local) {
             Box::pin(note_pages::serve(&self.api, request, page)).await.unwrap()
+        } else if let Some(page) = helpers::route(&method, local) {
+            Box::pin(helpers::serve(&self.api, request, page)).await.unwrap()
         } else {
             let route = route(&method, local).unwrap_or_else(|| panic!("no route for {path}"));
             Box::pin(serve(&self.api, request, route)).await.unwrap()

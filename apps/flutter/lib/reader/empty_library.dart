@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/access.dart';
 import '../data/catalog.dart';
+import '../data/reader_account.dart' show LinkedLibrary;
 import '../data/vault.dart';
 import '../data/wordperch_accounts.dart';
 import '../domain/owner_place.dart';
@@ -65,6 +66,17 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
     ReaderVault(widget.access.api, widget.reader.id).list(),
   ).wait;
 
+  late final _refused = access.then(
+    (found) => _expired(found.$1) || _stale(found.$2),
+    onError: (_) => false,
+  );
+
+  static bool _expired(List<LinkedLibrary> members) =>
+      members.any((row) => row.state == 'needs_relink');
+
+  static bool _stale(VaultList primary) =>
+      primary.acceptsKavita && primary.kavita != null;
+
   Future<void> choose() async {
     final linked = await showPage<bool>(
       context,
@@ -124,8 +136,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
-          child: FutureBuilder<bool>(
-            future: session.admin,
+          child: FutureBuilder(
+            future: (session.admin, _refused).wait,
             builder: (context, snapshot) => ListenableBuilder(
               listenable: session.adding ?? session,
               builder: (context, _) {
@@ -136,7 +148,8 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                   final queue? => AddingDesk(session, queue, enter, enter),
                   null => null,
                 };
-                final owner = snapshot.data == true;
+                final owner = snapshot.data?.$1 == true;
+                final refused = snapshot.data?.$2 == true;
                 final phone = phoneSetup(context, widget.access);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,6 +167,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       tracking: -.6,
                       align: TextAlign.center,
                       phone: PhoneText.page,
+                      heading: true,
                     ),
                     gap(12),
                     FutureBuilder(
@@ -163,13 +177,9 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         final (members, primary) =
                             snapshot.data ?? (null, null);
                         final hasMembers = members?.isNotEmpty == true;
-                        final expired =
-                            members?.any(
-                              (row) => row.state == 'needs_relink',
-                            ) ==
-                            true;
+                        final expired = members != null && _expired(members);
                         final kavita = primary?.acceptsKavita == true;
-                        final stale = kavita && primary?.kavita != null;
+                        final stale = primary != null && _stale(primary);
                         final detail = switch (snapshot.connectionState) {
                           ConnectionState.done when snapshot.hasError =>
                             words.accessLibraryError,
@@ -203,7 +213,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                                     : words.accessLibraryConnect,
                                 Icons.library_books_outlined,
                                 choose,
-                                primary: !owner,
+                                primary: !owner || expired,
                               ),
                               gap(12),
                             ],
@@ -214,6 +224,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                                     : words.kavitaConnect,
                                 Icons.link,
                                 connect,
+                                primary: stale && !expired,
                               ),
                               gap(12),
                             ],
@@ -230,7 +241,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                         context.words.libraryAddBooks,
                         Icons.add,
                         () => desk.add(context),
-                        primary: !(owner && phone),
+                        primary: !refused && !(owner && phone),
                       ),
                       gap(12),
                     ],
@@ -243,7 +254,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       ),
                       gap(12),
                     ],
-                    if (owner && phone) ...[
+                    if (owner && phone && !refused) ...[
                       action(
                         context.words.setupContinueSetup,
                         Icons.arrow_forward_rounded,
@@ -254,10 +265,14 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                     ],
                     if (owner) ...[
                       action(
-                        mayAdd
+                        refused
+                            ? context.words.libraryYourLibraries
+                            : mayAdd
                             ? context.words.setupConnectLibraryTitle
                             : context.words.libraryAddBooks,
-                        mayAdd ? Icons.library_books_outlined : Icons.add,
+                        refused || mayAdd
+                            ? Icons.library_books_outlined
+                            : Icons.add,
                         () => showPage<void>(
                           context,
                           OwnerPage(
@@ -267,7 +282,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                           ),
                           location: ReaderLocation.admin,
                         ),
-                        primary: !phone && !mayAdd,
+                        primary: !phone && !mayAdd && !refused,
                       ),
                       gap(12),
                     ],
@@ -283,7 +298,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                                 body: SafeArea(child: NotebookPage(session)),
                               ),
                       ),
-                      primary: !owner && !mayAdd,
+                      primary: !owner && !mayAdd && !refused,
                     ),
                     gap(12),
                     TextButton(

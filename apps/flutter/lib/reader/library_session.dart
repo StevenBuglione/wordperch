@@ -22,6 +22,7 @@ import '../data/cover_size.dart';
 import '../data/discovery.dart';
 import '../data/films.dart';
 import '../data/helpers.dart';
+import '../data/home_rest.dart';
 import '../data/kept_answers.dart';
 import '../data/last_film.dart';
 import '../data/music_shelf.dart';
@@ -51,6 +52,7 @@ import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/tv_covers.dart';
 import '../data/waiting_places.dart';
+import 'alert_words.dart';
 import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
@@ -226,7 +228,7 @@ class LibrarySession extends ChangeNotifier {
   Future<void> closeFilm() async => filmRun.value?.close();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
-  late final alerts = DeviceAlerts(account, reader.id);
+  late final alerts = DeviceAlerts(account, reader.id, wording: reminderWords);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
@@ -257,7 +259,8 @@ class LibrarySession extends ChangeNotifier {
     keptCovers(ownerKey(api.server, reader.id, display: true)),
   );
   static const _coversOnTv = 40 << 20;
-  final _personal = <int, Future<Map<String, BookRow>>>{};
+  late final homeRest = HomeRest(api, offline: offline);
+
   Future<bool> keepsProjects() async {
     if (_projects || startProject == null) return _projects;
     try {
@@ -268,8 +271,6 @@ class LibrarySession extends ChangeNotifier {
     }
   }
 
-  Future<Map<String, BookRow>> personal(int wpm) =>
-      _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
@@ -288,7 +289,7 @@ class LibrarySession extends ChangeNotifier {
   ValueChanged<CatalogBook>? catchUpOn;
   void Function(String name, List<CatalogBook> books)? startProject;
   bool _projects = false;
-  Future<void> Function(String book)? keepDocked;
+  Future<bool> Function(String book)? keepDocked;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)
     ..changed = elsewhere.heard;
@@ -376,7 +377,7 @@ class LibrarySession extends ChangeNotifier {
     if (_home case final existing?) return existing;
     _asking = true;
     return _show(
-      films.together(
+      _whole(
         Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
           _arriving = Arrival.slow;
           return _filled!;
@@ -386,8 +387,21 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
+  static const _patience = Duration(seconds: 1);
+
+  Future<Discovery> _whole(Future<Discovery> page, {bool again = false}) async {
+    final rest = Future.wait([
+      for (final asked in [films.look(again: again), homeRest.look()])
+        asked.then((_) {}, onError: (_) {}),
+    ]);
+    final found = await page;
+    await rest.timeout(_patience, onTimeout: () => const []);
+    return found;
+  }
+
   void speak(String language, int wpm) {
     helpers.speak(language, wpm);
+    homeRest.pace(wpm);
     final before = _language;
     _language = language;
     if (before != null && before != language && _home != null) {
@@ -437,7 +451,7 @@ class LibrarySession extends ChangeNotifier {
     final before = _home;
     final Discovery found;
     try {
-      found = await films.together(Discovery.load(api, language: _language));
+      found = await _whole(Discovery.load(api, language: _language));
     } on Object catch (_) {
       return;
     }
@@ -446,7 +460,6 @@ class LibrarySession extends ChangeNotifier {
     if (still && (found.offline || !found.hasBooks)) return;
     await _show(Future.value(found));
     if (_disposed) return;
-    _personal.clear();
     _quietly = true;
     notifyListeners();
     _quietly = false;
@@ -617,7 +630,6 @@ class LibrarySession extends ChangeNotifier {
     _ways.clear();
     _home = null;
     _readingOrder = const [];
-    _personal.clear();
     notifyListeners();
   }
 
@@ -634,6 +646,7 @@ class LibrarySession extends ChangeNotifier {
     lastFilm.dispose();
     filmSeats.dispose();
     films.dispose();
+    homeRest.dispose();
     sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();

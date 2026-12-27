@@ -36,6 +36,7 @@ class ResumeStrip extends ShelfPlayer {
     this.dismiss, {
     required this.choose,
     required this.play,
+    required this.listen,
     this.ask,
     this.tv,
     this.collapse = 0,
@@ -45,7 +46,7 @@ class ResumeStrip extends ShelfPlayer {
   final LibrarySession session;
   final ReadingSpot spot;
   final ValueChanged<ReadingLaunch> open;
-  final VoidCallback dismiss, play;
+  final VoidCallback dismiss, play, listen;
   final ValueChanged<HeldMove> choose;
   final void Function(CatalogBook?, String?)? ask;
   final TvBeside? tv;
@@ -61,6 +62,7 @@ class ResumeStrip extends ShelfPlayer {
     dismiss,
     choose: choose,
     play: play,
+    listen: listen,
     ask: ask,
     tv: tv,
     collapse: fraction,
@@ -137,7 +139,7 @@ class ResumeStrip extends ShelfPlayer {
     );
     void launch([Rect? release]) {
       if (on != null) return tv!.open();
-      if (aloud) return play();
+      if (aloud) return listen();
       final render = context.findRenderObject();
       if (render is RenderBox && render.hasSize) {
         final dock = render.localToGlobal(Offset.zero) & render.size;

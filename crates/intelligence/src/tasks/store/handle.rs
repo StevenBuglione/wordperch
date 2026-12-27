@@ -94,7 +94,15 @@ impl Handle {
         if let Some(limit) = used.spent {
             lock(&self.state).spent.get_or_insert(limit);
         }
-        self.tool(used.call)
+        let shown = self.tool(used.call)?;
+        let id = self.id();
+        if let Some(card) = used.card
+            && let Some(tasks) = self.tasks.upgrade()
+            && let Some(trail) = lock(&tasks.trails).get(&id)
+        {
+            trail.card(card);
+        }
+        Some(shown)
     }
 
     pub(super) fn reason(&self, reason: &'static str) -> &'static str {

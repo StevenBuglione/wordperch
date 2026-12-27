@@ -66,6 +66,7 @@ const BOOK: Offers = Offers {
     passage: false,
     project: false,
     pages: false,
+    helpers: false,
 };
 const PROJECT: Offers = Offers {
     book: false,

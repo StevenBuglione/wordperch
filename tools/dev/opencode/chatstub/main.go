@@ -39,7 +39,7 @@ const (
 	unread  = "open chapter 5"
 	endless = "retell chapters 1 to 3"
 	earlier = "earlier chat about this book"
-	why     = "Why would somebody do that?"
+	why     = "Explain this in plain words."
 	ties    = "to whom? Show me"
 	joined  = "connected to? Show me"
 	last    = "What was the last chapter about?"

@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
@@ -22,7 +21,8 @@ import 'phone_collection.dart';
 import 'phone_collection_light.dart';
 import 'rereads.dart';
 import 'shelves.dart';
-import 'sound_room.dart';
+import 'swiped_page.dart';
+import 'tab_places.dart';
 import 'volume_row.dart';
 
 Future<void> showGroup(
@@ -44,33 +44,22 @@ Future<void> showGroup(
     },
   );
   final page = CollectionDock.browse(context, content, bar: bar);
-  final location =
-      restored ??
-      ReaderLocation([
-        'shelf',
-        type.name,
-        id,
-      ], type == GroupType.author ? 'Author' : 'Series');
+  final location = restored ?? ReaderLocation(['shelf', type.name, id]);
   if (d.sidePanels) {
     return showCollectionSheet(context, page, location);
   }
   if (!d.mobile || restored != null) {
     return showPage<void>(context, page, location: location);
   }
-  final settings = RouteSettings(arguments: location);
-  final route = MediaQuery.disableAnimationsOf(context)
-      ? PageRouteBuilder<void>(
-          settings: settings,
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => SoundRoom(page),
-        )
-      : CupertinoPageRoute<void>(
-          settings: settings,
-          allowSnapshotting: false,
-          builder: (_) => SoundRoom(page),
-        );
-  return Navigator.of(context).push<void>(route);
+  final staying = StayingPage(page);
+  return Navigator.of(context).push<void>(
+    SwipedRoute(
+      still: MediaQuery.disableAnimationsOf(context),
+      settings: RouteSettings(arguments: location),
+      allowSnapshotting: false,
+      builder: (_) => staying,
+    ),
+  );
 }
 
 class CollectionPage extends StatefulWidget {

@@ -156,7 +156,7 @@ class AccessibilityPage extends StatelessWidget {
         gap(16),
         pick(w.settingsTopSpeed, 'focusTop', {
           for (final speed in ReadingSettings.focusSpeeds)
-            '$speed': '$speed wpm',
+            '$speed': context.words.tvReaderWpm(speed),
         }, look.top.toString()),
         toggle('follow', w.settingsFollowVoice, w.settingsFollowVoiceNote),
       ]),

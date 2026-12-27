@@ -37,10 +37,14 @@ class SampleBrowser implements BrowserHistory {
     _changed?.call(null, location);
   }
 
+  void swiped(int steps) => _go(steps, shown: true);
+
   @override
-  void go(int steps) {
+  void go(int steps) => _go(steps);
+
+  void _go(int steps, {bool shown = false}) {
     at += steps;
     final (depth, location) = entries[at];
-    scheduleMicrotask(() => _changed?.call(depth, location));
+    scheduleMicrotask(() => _changed?.call(depth, location, shown: shown));
   }
 }

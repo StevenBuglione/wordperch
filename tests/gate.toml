@@ -92,6 +92,7 @@ files = [
   "tests/integration/router.py",
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
+  "tests/integration/secure_origin.py",
   "tests/integration/server_doctor.py",
   "tests/integration/server_contacts.py",
   "tests/integration/server_household.py",
@@ -181,6 +182,7 @@ files = [
   "tests/integration/flutter_startup.py",
   "tests/integration/flutter_stays_drawn.py",
   "tests/integration/flutter_study.py",
+  "tests/integration/flutter_study_apart.py",
   "tests/integration/flutter_suggestion_retry.py",
   "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
@@ -219,6 +221,8 @@ files = ["tests/integration/music_files_upgrade.py"]
 [[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
+  "apps/flutter/ios/AlertTests/AlertCheckApp.swift",
+  "apps/flutter/ios/AlertTests/AllowAlerts.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
   "apps/flutter/ios/SoundsTests/SoundChecks.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
@@ -243,6 +247,7 @@ why = "needs a container engine"
 files = [
   "tests/integration/agent_engine.py",
   "tests/integration/flutter_container.py",
+  "tests/integration/flutter_fresh_kavita.py",
   "tests/integration/flutter_kavita.py",
   "tests/integration/install.mjs",
   "tests/integration/kavita_contract.py",

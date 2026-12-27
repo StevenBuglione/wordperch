@@ -52,6 +52,20 @@ const MANNER: &str = "always never only every each just instead from keep make w
 const BACKS_OUT: &str =
     "nevermind forget cancel stop wait olvida cancela para oublie annule vergiss stopp dimentica annulla esquece";
 
+const HELPER: &str =
+    "helper helpers ayudante ayudantes assistant assistants helfer aiutante aiutanti ajudante ajudantes";
+const WHEN: &str = "day days week weekday weekdays weekend monday mondays tuesday tuesdays wednesday wednesdays thursday thursdays \
+    friday fridays saturday saturdays sunday sundays morning mornings noon afternoon evening evenings night nights midnight \
+    hour hours minute minutes early earlier late later am pm oclock \
+    día días semana lunes martes miércoles jueves viernes sábado sábados domingo domingos mañana mañanas tarde tardes noche noches \
+    hora horas minuto minutos temprano \
+    jour jours semaine lundi mardi mercredi jeudi vendredi samedi dimanche matin matins soir soirs midi heure heures tôt tard \
+    tag tage woche montag dienstag mittwoch donnerstag freitag samstag sonntag morgens mittags abends uhr stunde stunden früher später \
+    giorno giorni settimana lunedì martedì mercoledì giovedì venerdì sabato domenica mattina sera ora ore presto tardi \
+    dia dias segunda terça quarta quinta sexta manhã noite cedo";
+const COMMON: &str = "book books chapter chapters every reading libro libros capítulo capítulos cada lectura";
+const NAMED: usize = 4;
+
 const LONGEST: usize = 4_000;
 const TELLS: usize = 3;
 
@@ -184,6 +198,65 @@ pub fn says_yes(question: &str, said: &str) -> bool {
     wondered && settled(&sentences(said), agrees)
 }
 
+impl Sentence {
+    fn proposes(&self) -> bool {
+        let supposes = |pair: &[String]| {
+            let pair = [pair.first(), pair.last()].map(|word| word.map_or("", String::as_str));
+            [
+                ["what", "if"],
+                ["how", "about"],
+                ["what", "about"],
+                ["y", "si"],
+                ["qué", "tal"],
+                ["et", "si"],
+            ]
+            .contains(&pair)
+        };
+        !self.wonders()
+            || self.opener().is_some_and(|opener| among(POLITE, opener))
+            || self.words.windows(2).take(2).any(supposes)
+    }
+
+    fn wants(&self) -> bool {
+        let instead = self.words.first().is_some_and(|word| among("not nicht", word));
+        !self.backs_out() && (instead || !self.refuses())
+    }
+
+    fn is_about(&self, names: &[Vec<String>]) -> bool {
+        let called = |word: &String| names.iter().flatten().any(|name| name == word);
+        let timed = |word: &String| word.starts_with(|c: char| c.is_ascii_digit());
+        self.holds(HELPER) || self.holds(WHEN) || self.words.iter().any(|word| called(word) || timed(word))
+    }
+}
+
+fn long_words(names: &[String]) -> Vec<Vec<String>> {
+    let long = |name: &String| {
+        let words = words(name).into_iter();
+        words
+            .filter(|word| word.chars().count() >= NAMED && !among(COMMON, word))
+            .collect()
+    };
+    names.iter().map(long).collect()
+}
+
+pub fn asks_to_change_a_helper(said: &str, names: &[String]) -> bool {
+    let names = long_words(names);
+    let asks = |sentence: &Sentence| {
+        let orders = sentence.orders(true) || !sentence.wonders() && sentence.holds(MANNER);
+        sentence.wants() && sentence.proposes() && (orders || sentence.is_about(&names))
+    };
+    let said = sentences(said);
+    let at = said.iter().rposition(asks);
+    at.is_some_and(|at| !said.iter().skip(at + 1).any(Sentence::backs_out))
+}
+
+pub fn settles_a_helper(asked: &str, question: &str, said: &str, names: &[String]) -> bool {
+    let wondered = sentences(question).last().is_some_and(|last| last.question);
+    let said = sentences(said);
+    let answers = said.iter().any(|sentence| !sentence.wonders());
+    wondered && asks_to_change_a_helper(asked, names) && answers && !said.iter().any(Sentence::backs_out)
+}
+
 fn settled(said: &[Sentence], asks: impl Fn(&Sentence) -> bool) -> bool {
     let asked = said.iter().rposition(asks);
     asked.is_some_and(|at| !said.iter().skip(at).any(Sentence::refuses))
@@ -225,6 +298,50 @@ mod tests {
         ] {
             assert!(!asks_to_write(said), "{said}");
         }
+    }
+
+    #[test]
+    fn a_helper_is_changed_only_when_the_reader_asks_for_it() {
+        let names = ["A short book every Sunday".to_owned(), "Tomorrow’s chapter".to_owned()];
+        let asks = |said: &str| asks_to_change_a_helper(said, &names);
+        for said in [
+            "Can my Sunday book come on Saturday morning?",
+            "Make it 9 in the morning.",
+            "I'd rather have it on Fridays",
+            "What if it came at 18:30?",
+            "Shorter ones, please. Not more than an hour.",
+            "Change my helper so it picks two books.",
+            "Not on Sundays any more.",
+            "Why does it come on Sunday? I want it on Saturday.",
+            "¿Puedes ponerlo el sábado por la mañana?",
+            "Quiero que mi ayudante elija libros más cortos.",
+            "Peux-tu le mettre le samedi matin ?",
+            "Mach es am Samstag um 9 Uhr.",
+        ] {
+            assert!(asks(said), "{said}");
+        }
+        for said in [
+            "",
+            "Who is Mara?",
+            "What does my Sunday helper do?",
+            "Why did it choose that on Sunday?",
+            "Leave it on Sunday.",
+            "Don't change my Sunday helper.",
+            "Can you tell me about this book?",
+            "Make it Saturday. No, leave it.",
+            "Never mind.",
+            "¿Quién es Mara?",
+            "Tell me about the lamp.",
+        ] {
+            assert!(!asks(said), "{said}");
+        }
+        let settles = |asked: &str, question: &str, said: &str| settles_a_helper(asked, question, said, &names);
+        let asked = "Can my Sunday book come earlier?";
+        assert!(settles(asked, "Saturday, or Sunday at 9?", "The first one."));
+        assert!(settles(asked, "Shall I suggest Sunday at 9?", "Yes"));
+        assert!(!settles(asked, "Shall I suggest Sunday at 9?", "No, forget it."));
+        assert!(!settles(asked, "Sunday it is.", "The first one."));
+        assert!(!settles("Who is Mara?", "Shall I change your helper?", "Yes"));
     }
 
     #[test]

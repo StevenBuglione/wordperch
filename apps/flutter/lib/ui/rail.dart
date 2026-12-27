@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
@@ -76,15 +78,12 @@ class _RailState extends State<Rail> {
       0.0,
       scroll.position.maxScrollExtent,
     );
-    if (MediaQuery.disableAnimationsOf(context)) {
-      scroll.jumpTo(next);
-    } else {
-      scroll.animateTo(
+    unawaited(
+      scroll.glide(
         next,
-        duration: const Duration(milliseconds: 330),
-        curve: curve,
-      );
-    }
+        unlessStill(context, const Duration(milliseconds: 330)),
+      ),
+    );
   }
 
   Widget arrow(bool right) {

@@ -7,6 +7,7 @@ import '../../ui/full_sheet.dart';
 import '../../ui/ground.dart';
 import '../../ui/reader_sheet.dart';
 import '../sound_room.dart';
+import '../swiped_page.dart';
 import 'pane.dart';
 
 bool inSettingsSheet(BuildContext context) {
@@ -45,7 +46,7 @@ Widget settingsBounds(Widget page) => FullSheet(
 );
 
 class SettingsDetail<T> extends PageRoute<T>
-    with CupertinoRouteTransitionMixin<T> {
+    with CupertinoRouteTransitionMixin<T>, SwipedPage<T> {
   SettingsDetail({
     required this.builder,
     required this.reduced,
@@ -58,6 +59,8 @@ class SettingsDetail<T> extends PageRoute<T>
   @override
   final String? title;
   final bool reduced, sheet;
+  @override
+  bool get still => reduced;
   bool _overSheet = false;
 
   @override
@@ -103,9 +106,12 @@ class SettingsDetail<T> extends PageRoute<T>
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final content = reduced
-        ? child
-        : super.buildTransitions(context, animation, secondaryAnimation, child);
+    final content = super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
     if (!sheet) return content;
     return Stack(
       fit: StackFit.expand,

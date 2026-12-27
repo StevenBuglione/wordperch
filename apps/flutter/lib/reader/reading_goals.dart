@@ -81,7 +81,9 @@ class _GoalsForm extends State<GoalsForm> {
         final value = v?.trim() ?? '';
         if (value.isEmpty) return null;
         final count = int.tryParse(value) ?? 0;
-        return count > 0 && count <= max ? null : 'Choose between 1 and $max';
+        return count > 0 && count <= max
+            ? null
+            : context.words.settingsGoalRange(max);
       },
     );
     if (!phone) return field;
@@ -109,8 +111,8 @@ class _GoalsForm extends State<GoalsForm> {
   @override
   Widget build(BuildContext context) {
     final fields = [
-      goal('Minutes a day', minutes, 1440),
-      goal('Books a year', books, 1000),
+      goal(context.words.settingsMinutesADay, minutes, 1440),
+      goal(context.words.settingsBooksAYear, books, 1000),
     ];
     final w = context.words;
     return Form(

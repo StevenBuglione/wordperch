@@ -1,9 +1,17 @@
 import '../api.dart';
 
+enum AlertRoute { push, relay, browser }
+
+typedef ReminderWords = ({
+  String title,
+  String waiting,
+  String Function(String book) resume,
+});
+
 abstract interface class AlertDevice {
   String get form;
   String get name;
-  String get service;
+  AlertRoute get route;
   bool get localReminders;
   bool get background;
   int get slackSeconds;

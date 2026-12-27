@@ -260,7 +260,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
             if (back != null) _sheet(back, -1),
             if (left != null)
               FadeTransition(
-                key: ValueKey(left.id),
+                key: ValueKey(('left', left.id)),
                 opacity: ReverseAnimation(_dissolve),
                 child: _inert(
                   ColoredBox(color: widget.paper, child: left.child),

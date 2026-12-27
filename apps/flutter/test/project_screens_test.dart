@@ -12,6 +12,7 @@ import 'package:wordperch_playground/studio/chat_preview/server.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
+import 'support/plain_titles.dart';
 
 const _name = 'Books about water';
 
@@ -54,6 +55,7 @@ void main() {
             await tour.settle(24);
             expect(find.byType(RoomPage), findsOneWidget);
             expect(stage.rooms.room, isA<ProjectRoom>());
+            expect(plainTitles(tester), isEmpty);
             await photograph(tour, 'wide-project-$name');
             final chat = find.text('Is the keeper telling the truth').last;
             await Scrollable.ensureVisible(tester.element(chat), alignment: .3);
@@ -85,6 +87,7 @@ void main() {
           await tester.tap(find.bySemanticsLabel(RegExp('^New project')).first);
           await tour.settle(20);
           expect(find.byType(ProjectForm), findsOneWidget);
+          expect(plainTitles(tester), isEmpty);
           await photograph(tour, 'wide-new');
         },
       );

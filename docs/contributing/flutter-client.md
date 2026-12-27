@@ -383,6 +383,10 @@ The browser keeps the earlier worker’s Inbox target. Sign-out removes the serv
 
 Android restores the existing alarm identities, UnifiedPush keys and registration. The periodic job remains available without a distributor. iOS uses local reminders, background fetch and the existing conditional relay. The OS decides when to wake the client. Neither host requests notification permission during a wake. The background engine reads the protected session and checks the Inbox through the same API. A pending sign-out prevents that check. The foreground reader rereads the delivery cutoff before showing news. Sign-out cancels the local schedule and background work.
 
+**Never wait for a system service on the iPhone's main thread.** iOS answers some calls only when another process has replied. Until then the thread stands still, and on the main thread the whole app stands still with it. On a new iOS 27.2 simulator the notification service never replied to a request to remove reminders, and Home stayed empty for as long as the app ran. The first request for the list of voices took about 100 seconds there. Reminders, the next background check, Face ID's availability and the list of voices are therefore asked for on queues of their own. Each queue is serial, so quick changes keep their order. `tools/dev/verify-ios-alerts`, on the Mac under its lock, checks both with a service that never answers and with iOS's own. `tools/dev/verify-ios-voice` checks the voices.
+
+One such call stays on the main thread on purpose: turning the audio session on and off. Reading aloud, music and calls share that session, and each expects it in the state the one before left it. Moving it means giving all of them one shared order, which only a real iPhone can prove. Until then a stalled audio service can hold up the app.
+
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
 Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
@@ -677,6 +681,16 @@ Browser tabs share one IndexedDB coordination database, sequence marker and Web 
 Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`.
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
+
+`flutter_study_apart.py` covers saved study when the connection, the tab or the browser's storage goes. It serves a made-up library over HTTPS under `/private`, in Chromium and WebKit, and needs OpenSSL. It checks that:
+
+- a saved explanation and its passage open without a connection, and the reading place stays
+- a tab the browser dropped offline comes back to a page that says so, with the kept books and **Try again**. The Notebook itself needs the server after a reload
+- a card answered in a lost tab is sent once, although two tabs come back, and a second profile's later answer doesn't count again
+- with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
+- the next person in the same browser sees nothing of the one before, online or offline
+
+Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
 ### Typing with a screen reader on
 

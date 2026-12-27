@@ -169,7 +169,7 @@ class SpacingOptions extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Decrease ${label.toLowerCase()}',
+                  tooltip: w.readerDecrease(label.toLowerCase()),
                   onPressed: current > kind.low
                       ? () => set(current - kind.step)
                       : null,
@@ -184,7 +184,7 @@ class SpacingOptions extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Increase ${label.toLowerCase()}',
+                  tooltip: w.readerIncrease(label.toLowerCase()),
                   onPressed: current < kind.high
                       ? () => set(current + kind.step)
                       : null,

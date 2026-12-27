@@ -83,9 +83,17 @@ pub enum Limit {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    pub kind: &'static str,
+    pub id: String,
+    pub data: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Used {
     pub call: ToolCall,
     pub spent: Option<Limit>,
+    pub card: Option<Card>,
 }
 
 pub type ToolFn = Arc<dyn Fn(Used) + Send + Sync>;

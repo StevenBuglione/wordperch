@@ -6,6 +6,7 @@ import 'circle_mark.dart';
 import 'couch/standing.dart';
 import 'navigation_mark.dart';
 import 'press.dart';
+import 'reader_sheet.dart';
 import 'surfaces.dart';
 import 'tokens.dart';
 import 'tones.dart';
@@ -20,6 +21,7 @@ Widget action(
   bool primary = false,
   bool prominent = false,
   bool only = false,
+  bool inRow = false,
   bool flat = false,
   bool first = false,
   bool tv = false,
@@ -70,7 +72,7 @@ Widget action(
               if (prominent && icon != null)
                 NavigationMark(icon, tones.resolve(ink), 22)
               else if (icon != null)
-                only
+                only && !inRow
                     ? CircleMark(
                         icon,
                         h,
@@ -129,6 +131,7 @@ Widget circle(
   Color? tint,
   BoxDecoration? surface,
   bool menu = false,
+  bool inRow = false,
 }) => action(
   name,
   icon,
@@ -136,6 +139,7 @@ Widget circle(
   primary: primary,
   flat: flat,
   only: true,
+  inRow: inRow,
   size: size,
   first: first,
   tint: tint,
@@ -145,17 +149,13 @@ Widget circle(
 
 Future<void> sheet(BuildContext context, String title, Widget child) {
   final tv = televisionOf(context);
-  return showModalBottomSheet<void>(
+  return showReaderSheet<void>(
     context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
+    rounded: true,
     backgroundColor: Tones.of(context).raised,
     constraints: BoxConstraints(maxWidth: tv ? 860 : 570),
-    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
     builder: (c) => SafeArea(
+      top: false,
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           onPhone(context, UiEdge.page, 22),
@@ -167,9 +167,15 @@ Future<void> sheet(BuildContext context, String title, Widget child) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SheetGrip(),
+            gap(8),
             between([
               Flexible(child: text(title, tv ? 34 : 22, bold: true)),
-              circle('Close', Icons.close, () => Navigator.pop(c)),
+              circle(
+                MaterialLocalizations.of(c).closeButtonLabel,
+                Icons.close,
+                () => Navigator.pop(c),
+              ),
             ]),
             gap(16),
             child,

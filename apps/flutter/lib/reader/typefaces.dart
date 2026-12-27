@@ -19,18 +19,14 @@ import 'settings/item.dart';
 import 'settings/pane.dart';
 import 'settings/phone_rows.dart';
 
-String _problem(Object e) => switch (e) {
+String _problem(ReaderStrings w, Object e) => switch (e) {
   ApiFailure(code: 'font_too_large' || 'request_too_large') =>
-    'That file is over 10 MB. Try WOFF2 or a subset.',
-  ApiFailure(code: 'font_collection') =>
-    'Choose one font from this collection as TTF or OTF.',
-  ApiFailure(code: 'font_limit') => 'Remove a font before adding another.',
-  ApiFailure(code: 'font_unreadable') =>
-    'WordPerch couldn’t read this font file.',
-  ApiFailure(code: 'font_bad_name') =>
-    'Give the typeface a name of up to 80 characters.',
-  ApiFailure(code: 'font_not_found') =>
-    'This font was removed on another device.',
+    w.readerFontTooLarge,
+  ApiFailure(code: 'font_collection') => w.readerFontCollection,
+  ApiFailure(code: 'font_limit') => w.readerFontLimit,
+  ApiFailure(code: 'font_unreadable') => w.readerFontUnreadable,
+  ApiFailure(code: 'font_bad_name') => w.settingsFontBadName,
+  ApiFailure(code: 'font_not_found') => w.readerFontGone,
   _ => humanError(e),
 };
 
@@ -53,7 +49,7 @@ class _Typefaces extends State<Typefaces> {
       await widget.fonts.upload(bytes);
       if (mounted) setState(() => result = widget.fonts.ensure());
     } on Object catch (e) {
-      if (mounted) toast(context, _problem(e));
+      if (mounted) toast(context, _problem(context.words, e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -67,7 +63,9 @@ class _Typefaces extends State<Typefaces> {
   String summary(List<ReaderFont> group) {
     final scripts = group.expand((f) => f.scripts).toSet();
     return [
-      group.length == 1 ? group.first.style : '${group.length} styles',
+      group.length == 1
+          ? group.first.style
+          : context.words.readerFontStyles(group.length, group.length),
       ...scripts,
     ].join(', ');
   }
@@ -95,8 +93,8 @@ class _Typefaces extends State<Typefaces> {
       PhoneGroup([
         PhoneRow(
           w.settingsFontRoom,
-          value: '$used of ${data.maxTotalBytes ~/ 1048576} MB',
-          subtitle: '${data.faces.length} of ${data.maxFonts} files',
+          value: w.addingSentOf(used, data.maxTotalBytes ~/ 1048576),
+          subtitle: w.readerFontFiles(data.faces.length, data.maxFonts),
         ),
       ]),
     ];
@@ -133,7 +131,12 @@ class _Typefaces extends State<Typefaces> {
                       ListTile(
                         title: Text(context.words.settingsFontRoom),
                         subtitle: Text(
-                          '${data.faces.length} of ${data.maxFonts} files, ${(data.used / 1048576).toStringAsFixed(1)} of ${data.maxTotalBytes ~/ 1048576} MB',
+                          context.words.readerFontFilesRoom(
+                            data.faces.length,
+                            data.maxFonts,
+                            (data.used / 1048576).toStringAsFixed(1),
+                            data.maxTotalBytes ~/ 1048576,
+                          ),
                         ),
                       ),
                       Padding(
@@ -194,7 +197,7 @@ class _FamilyState extends State<_Family> {
     if (remove &&
         !await confirmChange(
           context,
-          'Remove ${face.style}?',
+          context.words.settingsRemoveNamedTitle(face.style),
           context.words.clientTheFileWillBeRemovedFromYour,
           context.words.commonRemove,
         )) {
@@ -217,7 +220,7 @@ class _FamilyState extends State<_Family> {
       }
       sample = widget.fonts.load('font:$name');
     } on Object catch (e) {
-      if (mounted) toast(context, _problem(e));
+      if (mounted) toast(context, _problem(context.words, e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -240,7 +243,7 @@ class _FamilyState extends State<_Family> {
             future: sample,
             builder: (c, state) => Text(
               state.hasError
-                  ? _problem(state.error!)
+                  ? _problem(context.words, state.error!)
                   : han
                   ? w.settingsFontSampleHan
                   : w.settingsPreviewText,
@@ -263,7 +266,7 @@ class _FamilyState extends State<_Family> {
             )
           else
             SettingsItem(
-              'Read in $name',
+              context.words.settingsReadIn(name),
               action: SettingAction.perform,
               onTap: busy
                   ? null
@@ -298,7 +301,7 @@ class _FamilyState extends State<_Family> {
         PhoneGroup([
           PhoneRow(
             face.style,
-            subtitle: 'Weight ${face.weight}',
+            subtitle: context.words.readerFontWeight(face.weight),
             value: '${(face.size / 1024).ceil()} KB',
           ),
           SettingsItem(
@@ -367,7 +370,7 @@ class _FamilyState extends State<_Family> {
                           ),
                         ),
                         if (state.hasError)
-                          Text(_problem(state.error!))
+                          Text(_problem(context.words, state.error!))
                         else if (!state.hasData)
                           const LinearProgressIndicator(),
                       ],
@@ -379,7 +382,7 @@ class _FamilyState extends State<_Family> {
                     title: Text(
                       chosen
                           ? context.words.settingsYourTypeface
-                          : 'Read in $name',
+                          : context.words.settingsReadIn(name),
                     ),
                     subtitle: Text(
                       context.words.clientForThisDeviceYouCanChooseAnother,
@@ -403,7 +406,7 @@ class _FamilyState extends State<_Family> {
                     trailing: tv
                         ? null
                         : IconButton(
-                            tooltip: 'Remove ${f.style}',
+                            tooltip: context.words.adminRemoveNamed(f.style),
                             icon: const WpGlyph(Icons.delete_outline),
                             onPressed: busy
                                 ? null

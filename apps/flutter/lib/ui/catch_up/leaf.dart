@@ -66,9 +66,7 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
 
   void _toTop() {
     if (!mounted || !_scroll.hasClients || _scroll.offset == 0) return;
-    unawaited(
-      _scroll.animateTo(0, duration: motion(context, 260), curve: curve),
-    );
+    unawaited(_scroll.glide(0, motion(context, 260)));
   }
 
   @override

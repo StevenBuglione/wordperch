@@ -17,6 +17,7 @@ import '../speech/speaker.dart';
 import 'chapter_reading.dart';
 import 'chat/parked_question.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'listening/heard_book.dart';
 import 'listening/spoken_book.dart';
 import 'now_playing.dart';
@@ -492,8 +493,7 @@ class ListenController extends ChangeNotifier
         if (!ok) {
           _still();
           playing = false;
-          error =
-              'This device couldn’t read aloud. Check its installed voices.';
+          error = shownWords.readerNoVoice;
           _notify();
           return;
         }

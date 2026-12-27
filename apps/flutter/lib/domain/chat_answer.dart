@@ -20,7 +20,7 @@ String copiedText(Json message) => items(message, 'parts')
         {'type': 'text', 'text': final String text} => text,
         {
           'type': 'card',
-          'kind': 'picture',
+          'kind': 'picture' || 'helper-change',
           'data': {'plain': final String plain},
         } =>
           plain,

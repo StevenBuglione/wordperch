@@ -193,10 +193,25 @@ def note_errors(context, origin, errors):
     """Add every error a page raises to errors."""
     # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
     # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
-    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+    scheme, _, address = origin.partition(":")
+    refused = (f"Fetch API cannot load {scheme}", address.removeprefix("/") +
                "/api/v2/me/diagnostics/reports due to access control checks.")
     context.on("weberror", lambda e: errors.append(str(e.error)[:120])
                if (e.error.name, e.error.message) != refused else None)
+
+
+def hold(page, target, shows):
+    """Hold a button until what the hold opens is there, as a person does, and only then let go.
+
+    With a screen reader's tree on, Flutter's web engine keeps a press back for 200 ms and turns it into a tap when the
+    release arrives meanwhile. On a busy computer that can happen to a press of a second (ClickDebouncer).
+    """
+    target.scroll_into_view_if_needed()
+    box = target.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    shows.wait_for()
+    page.mouse.up()
 
 
 def hold_word(page, x, y):

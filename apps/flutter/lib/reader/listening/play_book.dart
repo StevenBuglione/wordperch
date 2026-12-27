@@ -28,6 +28,7 @@ Future<void> playBook(
   CatalogBook book, {
   int? chapter,
   bool again = false,
+  bool plays = true,
 }) async {
   final door = session.playRecording;
   final look = StyleScope.of(context)?.settings;
@@ -44,7 +45,8 @@ Future<void> playBook(
   final playing = heardNow(session, book);
   if (playing != null) {
     door(playing);
-    return _begin(playing, chapter, again: again);
+    if (plays) await _begin(playing, chapter, again: again);
+    return;
   }
   final RecordedBook opened;
   try {
@@ -56,7 +58,7 @@ Future<void> playBook(
   if (!context.mounted) return opened.dispose();
   desk.furnish(opened);
   door(opened);
-  await _begin(opened, chapter, again: again);
+  if (plays) await _begin(opened, chapter, again: again);
 }
 
 class _Desk {

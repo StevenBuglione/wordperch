@@ -168,10 +168,10 @@ class _ActivityPage extends State<ActivityPage> {
                   runSpacing: 18,
                   spacing: 8,
                   children: [
-                    for (final pair in const {
-                      'minutes': 'Minutes',
-                      'activeDays': 'Days read',
-                      'booksFinished': 'Finished',
+                    for (final pair in {
+                      'minutes': context.words.couchMinutes,
+                      'activeDays': context.words.couchDaysRead,
+                      'booksFinished': context.words.settingsFinished,
                     }.entries)
                       Column(
                         children: [
@@ -184,7 +184,7 @@ class _ActivityPage extends State<ActivityPage> {
                 if (stats.speed != null) ...[
                   gap(22),
                   text(
-                    '${stats.speed} wpm over the past 30 days',
+                    context.words.settingsActivitySpeed(stats.speed!),
                     16,
                     color: muted,
                     align: TextAlign.center,
@@ -197,6 +197,7 @@ class _ActivityPage extends State<ActivityPage> {
                   24,
                   bold: true,
                   phone: PhoneText.heading,
+                  heading: true,
                 ),
                 gap(8),
                 if (stats.books.isEmpty)
@@ -208,8 +209,13 @@ class _ActivityPage extends State<ActivityPage> {
           final dates = (row['finishDays'] as List? ?? []).cast<int>(),
               instants = (row['finishes'] as List? ?? []).cast<int>();
           final local = MaterialLocalizations.of(c);
-          final description =
-              '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}';
+          final minutes = row['minutes'] as int? ?? 0;
+          final description = dates.isEmpty
+              ? c.words.libraryMinutesShort(minutes)
+              : c.words.settingsActivityBook(
+                  minutes,
+                  local.formatMediumDate(stats.day(dates.last)),
+                );
           final entry = ExpansionTile(
             trailing: const ExpandMark(),
             expansionAnimationStyle: phone
@@ -326,14 +332,19 @@ class _Daily extends StatelessWidget {
             ),
             gap(6),
             text(
-              '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
+              minutes == null
+                  ? context.words.libraryMinutesShort(stats.minutes)
+                  : context.words.settingsMinutesOfGoal(stats.minutes, minutes),
               36,
               label: true,
               phone: PhoneText.page,
             ),
             if (books != null)
               text(
-                '${stats.periods['year']!['booksFinished'] ?? 0} of $books books this year',
+                context.words.settingsGoalBooksLine(
+                  stats.periods['year']!['booksFinished'] as int? ?? 0,
+                  books,
+                ),
                 16,
                 phone: PhoneText.body,
               ),
@@ -346,8 +357,12 @@ class _Daily extends StatelessWidget {
                     child: Builder(
                       builder: (c) {
                         final day = stats.today - i, n = counts[day] ?? 0;
-                        final label =
-                            '${MaterialLocalizations.of(c).formatMediumDate(stats.day(day))} · $n min';
+                        final label = c.words.settingsDayMinutes(
+                          MaterialLocalizations.of(
+                            c,
+                          ).formatMediumDate(stats.day(day)),
+                          n,
+                        );
                         return Tooltip(
                           message: label,
                           child: Container(
@@ -369,7 +384,7 @@ class _Daily extends StatelessWidget {
             ),
             gap(10),
             text(
-              'Last 14 days  ·  ${stats.streak} day streak',
+              context.words.settingsFortnight(stats.streak),
               15,
               color: muted,
             ),

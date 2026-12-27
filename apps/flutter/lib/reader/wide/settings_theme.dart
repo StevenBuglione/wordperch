@@ -482,7 +482,7 @@ class _FontTilesState extends State<FontTiles> {
     await openPreference<void>(
       context,
       Typefaces(widget.fonts),
-      location: const ReaderLocation(['settings', 'fonts'], 'Fonts'),
+      location: const ReaderLocation(['settings', 'fonts']),
     );
     if (mounted) setState(() {});
   }

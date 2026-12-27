@@ -6,6 +6,7 @@ import '../kit.dart';
 import '../ui/leave_page.dart';
 import '../ui/takes_keyboard.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'phone_sign_in.dart';
 import 'settings/phone_rows.dart';
 
@@ -37,7 +38,7 @@ class _PasskeySettingsState extends State<PasskeySettings> {
     if (busy) return;
     final value = password.text;
     if (value.isEmpty) {
-      setState(() => notice = 'Enter your current WordPerch password.');
+      setState(() => notice = context.words.settingsPasskeyPasswordNeeded);
       return;
     }
     FocusScope.of(context).unfocus();
@@ -55,14 +56,19 @@ class _PasskeySettingsState extends State<PasskeySettings> {
       );
       if (mounted) {
         leavePage(context);
-        toast(context, remove ? 'Passkeys removed' : 'Passkey added');
+        toast(
+          context,
+          remove
+              ? context.words.settingsPasskeysRemoved
+              : context.words.settingsPasskeyAdded,
+        );
       }
     } on Object catch (error) {
       if (mounted) {
         setState(
           () => notice = error is ApiFailure && error.status == 429
-              ? 'Wait a minute and try again.'
-              : 'Couldn’t finish. Check your password and try again.',
+              ? context.words.settingsPasskeyWait
+              : context.words.settingsPasskeyFailed,
         );
       }
     } finally {
@@ -75,16 +81,19 @@ class _PasskeySettingsState extends State<PasskeySettings> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       text(
-        remove ? 'Remove all passkeys?' : 'Add a passkey',
+        remove
+            ? context.words.settingsPasskeysRemoveAsk
+            : context.words.settingsPasskeyAddTitle,
         24,
         bold: true,
         phone: PhoneText.heading,
+        heading: true,
       ),
       gap(12),
       Text(
         remove
-            ? 'Your passkeys will no longer sign in to this account. You can still use your WordPerch password.'
-            : 'Use your device’s screen lock to sign in. Confirm your WordPerch password to continue.',
+            ? context.words.settingsPasskeysRemoveNote
+            : context.words.settingsPasskeyAddNote,
       ),
       gap(18),
       PhoneGroup([
@@ -98,7 +107,10 @@ class _PasskeySettingsState extends State<PasskeySettings> {
             autocorrect: false,
             enableSuggestions: false,
             autofillHints: const [AutofillHints.password],
-            decoration: phoneCredential(context, 'WordPerch password'),
+            decoration: phoneCredential(
+              context,
+              context.words.settingsWordperchPassword,
+            ),
             textInputAction: TextInputAction.go,
             onSubmitted: (_) => submit(),
           ),
@@ -110,7 +122,9 @@ class _PasskeySettingsState extends State<PasskeySettings> {
       PhoneSignInButton(
         busy: busy,
         submit: submit,
-        label: remove ? 'Remove all passkeys' : 'Add passkey',
+        label: remove
+            ? context.words.settingsPasskeysRemove
+            : context.words.settingsPasskeyAdd,
       ),
       TextButton(
         onPressed: busy
@@ -120,7 +134,11 @@ class _PasskeySettingsState extends State<PasskeySettings> {
                 notice = null;
                 password.clear();
               }),
-        child: Text(remove ? 'Cancel' : 'Remove all passkeys'),
+        child: Text(
+          remove
+              ? context.words.commonCancel
+              : context.words.settingsPasskeysRemove,
+        ),
       ),
     ],
   );
