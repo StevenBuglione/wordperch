@@ -5,7 +5,6 @@ import '../api/calls.g.dart';
 import '../api/models.g.dart' show SessionStatus;
 import '../diagnostics/reports.dart';
 import 'book_files.dart';
-import 'downloads.dart';
 import 'kept_recordings.dart';
 import 'platform_store.dart';
 import 'saved_books.dart';
@@ -57,21 +56,4 @@ Future<bool> leaveIfSignedOutRemotely(
   await admin.biometrics.forget(admin.secretName);
   await api.forgetRevokedSession();
   return true;
-}
-
-Future<void> leaveDevice(Downloads? downloads, {QueueStore? store}) async {
-  if (store ?? platformStore() case final saved?) {
-    await rememberOwner(saved, null);
-  }
-  if (downloads == null) return;
-  try {
-    await downloads.books.leave();
-  } on Object catch (_) {}
-  final keeper = downloads.keeper;
-  if (keeper == null) return;
-  try {
-    for (final one in await keeper.kept.all()) {
-      if (!one.waiting) await keeper.stop(one.id);
-    }
-  } on Object catch (_) {}
 }
