@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/note_browser.dart';
 import 'package:wordperch_playground/reader/wide/find_field.dart';
 
 import 'support/front_library.dart';
@@ -40,6 +41,36 @@ void main() {
         expect(_node(tester).value, 't');
         expect(_node(tester).id, before);
         expect(_node(tester).label, isNotEmpty);
+      });
+    });
+  }
+
+  for (final screen in const [Size(402, 874), Size(1194, 834)]) {
+    testWidgets('the field over all notes keeps its name at ${screen.width}', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: screen, (tour) async {
+        await tour.visit(['notebook']);
+        await tour.settle(40);
+        await tour.tap('All highlights and notes');
+        await tour.settle(20);
+        await tour.tap('Search notes, books or #tags');
+        await tour.settle(20);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(NoteSearch),
+                matching: find.byType(TextField),
+              )
+              .hitTestable(),
+        );
+        await tour.settle();
+        final before = _node(tester).id;
+        tester.testTextInput.enterText('t');
+        await tour.settle();
+        expect(_node(tester).value, 't');
+        expect(_node(tester).id, before);
+        expect(_node(tester).label, 'Search notes');
       });
     });
   }
