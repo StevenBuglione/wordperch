@@ -72,6 +72,7 @@ fn need(phase: Phase, link: &str) -> Need {
         expires_at: None,
         phone: false,
         qr: None,
+        qr_picture: None,
         code: None,
     }
 }
