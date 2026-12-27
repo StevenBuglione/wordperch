@@ -189,7 +189,6 @@ class _BackupsPageState extends State<BackupsPage>
   String _date(int seconds) => dateAt(context, seconds) ?? '';
 
   Future<void> _open(SavedBackup backup) async {
-    final w = context.words;
     final choice = await showPanel<BackupChoice>(
       context,
       BackupDetails(backup),
@@ -202,9 +201,9 @@ class _BackupsPageState extends State<BackupsPage>
         if (!mounted) return;
         final agreed = await showDecision(
           context,
-          w.backupsRestoreTitle,
-          restoreWarning(w, date, changes),
-          w.backupsRestoreConfirm,
+          (w) => w.backupsRestoreTitle,
+          (w) => restoreWarning(w, date, changes),
+          (w) => w.backupsRestoreConfirm,
         );
         if (agreed && mounted) {
           await _send(Operation.restoreServerBackup, backup: backup);
@@ -212,9 +211,9 @@ class _BackupsPageState extends State<BackupsPage>
       case BackupChoice.delete:
         if (await confirm(
               context,
-              w.backupsDeleteTitle,
-              w.backupsDeleteBody(date),
-              w.backupsDeleteConfirm,
+              (w) => w.backupsDeleteTitle,
+              (w) => w.backupsDeleteBody(date),
+              (w) => w.backupsDeleteConfirm,
               destructive: true,
             ) &&
             mounted) {

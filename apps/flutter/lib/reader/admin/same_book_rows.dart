@@ -23,12 +23,7 @@ class SameBookRow extends StatelessWidget {
   Future<void> _ask(BuildContext context) async {
     final same = await openPreference<bool>(
       context,
-      SameBookPage(
-        books.api,
-        one.a,
-        one.b,
-        why: sameBookWhy(context.words, one),
-      ),
+      SameBookPage(books.api, one.a, one.b, why: (w) => sameBookWhy(w, one)),
     );
     if (same == null) return;
     await live.change(() async {

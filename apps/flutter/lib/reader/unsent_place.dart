@@ -69,17 +69,19 @@ Future<void> _settleEarlier(
   GoTo go,
   _Left left,
 ) async {
-  final words = context.words;
   final section = r.edition.chapters.indexOf(left.href);
   if (section < 0) return left.leave();
-  final names = BookNames(r, words);
-  final said = words.placeBegunLeft(
-    names.chapterAt(r.section, r.offset),
-    names.chapterAt(section, left.offset),
-  );
+  String said(ReaderStrings w) {
+    final names = BookNames(r, w);
+    return w.placeBegunLeft(
+      names.chapterAt(r.section, r.offset),
+      names.chapterAt(section, left.offset),
+    );
+  }
+
   final choice = await askPlace(context, said, [
-    (words.placeBegunKeep, WhichPlace.there),
-    (words.placeBegunEarlier, WhichPlace.here),
+    ((w) => w.placeBegunKeep, WhichPlace.there),
+    ((w) => w.placeBegunEarlier, WhichPlace.here),
   ]);
   if (choice == null || !context.mounted) return;
   if (choice == WhichPlace.here) {
@@ -103,9 +105,9 @@ Future<void> _settleUnnamed(
   final left = copy.place!;
   final section = r.edition.chapters.indexOf(left.href);
   final choice = section >= 0 && copy.beyond(saved)
-      ? await askPlace(context, _said(context, r, left), [
-          (context.words.placeKeepThere, WhichPlace.there),
-          (context.words.placeKeepHere, WhichPlace.here),
+      ? await askPlace(context, (w) => _said(w, r, left), [
+          ((w) => w.placeKeepThere, WhichPlace.there),
+          ((w) => w.placeKeepHere, WhichPlace.here),
         ])
       : WhichPlace.here;
   if (choice == null || !context.mounted) return;
@@ -126,8 +128,8 @@ Future<void> _settleUnnamed(
   }
 }
 
-String _said(BuildContext context, ReadingSession r, Checkpoint left) {
-  final words = context.words, names = BookNames(r, words);
+String _said(ReaderStrings words, ReadingSession r, Checkpoint left) {
+  final names = BookNames(r, words);
   final far = names.chapterAt(names.section(left.href), left.offset);
   final near = names.chapterAt(r.section, r.offset);
   return far == near ? words.placeUnsentHere : words.placeUnsentBody(far, near);

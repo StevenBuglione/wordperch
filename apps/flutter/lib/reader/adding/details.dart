@@ -160,13 +160,13 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   }
 
   Future<void> _restore(List<BookFact> changed) async {
-    final words = context.words, arrival = widget.arrival;
+    final arrival = widget.arrival;
     final found = arrival != null && (facts!.found || item?.lookup != null);
     final sure = await confirm(
       context,
-      _backTo(words, facts),
-      found ? words.addingDropFoundAsk : words.addingBackToFileAsk,
-      words.addingBackToFileYes,
+      (words) => _backTo(words, facts),
+      (words) => found ? words.addingDropFoundAsk : words.addingBackToFileAsk,
+      (words) => words.addingBackToFileYes,
       destructive: found,
     );
     if (!sure || !mounted) return;

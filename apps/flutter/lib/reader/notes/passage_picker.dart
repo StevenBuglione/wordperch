@@ -50,7 +50,7 @@ class _PassagePickerState extends State<PassagePicker> {
   Widget build(BuildContext context) {
     final w = context.words;
     return Subpage.flowing(
-      w.readerPlaceChoose,
+      (w) => w.readerPlaceChoose,
       (context) => _bounded(
         Pending(
           contents,
@@ -121,7 +121,7 @@ class _ParagraphsState extends State<_Paragraphs> {
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    widget.part.name,
+    (_) => widget.part.name,
     (context) => _bounded(
       Pending(
         paragraphs,

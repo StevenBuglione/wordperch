@@ -21,14 +21,12 @@ Future<bool> reviewTerms(
     return await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(context.words.settingsFreeTermsTitle),
-            content: Text(
-              context.words.clientYouVeAlreadyReviewedThisChoiceYou,
-            ),
+            title: Text(c.words.settingsFreeTermsTitle),
+            content: Text(c.words.clientYouVeAlreadyReviewedThisChoiceYou),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: Text(context.words.commonDone),
+                child: Text(c.words.commonDone),
               ),
             ],
           ),

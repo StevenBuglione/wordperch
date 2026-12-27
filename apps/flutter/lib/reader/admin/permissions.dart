@@ -95,12 +95,11 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
   }
 
   Future<void> unlink() async {
-    final w = context.words;
     final sure = await ownerDecision(
       context,
-      w.readerUnlinkAsk(widget.name),
-      '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
-      w.adminUnlink,
+      (w) => w.readerUnlinkAsk(widget.name),
+      (w) => '${w.readerTold(widget.name)}\n\n${w.readerUnlinkNote}',
+      (w) => w.adminUnlink,
       destructive: true,
     );
     if (sure == true && mounted) {

@@ -227,27 +227,26 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (saving) return false;
     if (!dirty) return true;
     if (phoneWriting(context)) {
-      final w = context.words;
       return writingDecision(
         context,
-        title: w.commonDiscardChanges,
-        accept: w.commonDiscard,
-        cancel: w.settingsKeepWriting,
+        title: (w) => w.commonDiscardChanges,
+        accept: (w) => w.commonDiscard,
+        cancel: (w) => w.settingsKeepWriting,
         destructive: true,
       );
     }
     return await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(context.words.commonDiscardChanges),
+            title: Text(c.words.commonDiscardChanges),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: Text(context.words.settingsKeepWriting),
+                child: Text(c.words.settingsKeepWriting),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: Text(context.words.commonDiscard),
+                child: Text(c.words.commonDiscard),
               ),
             ],
           ),
@@ -278,9 +277,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     } else if (chosen == NoteOption.delete) {
       if (!await confirmNote(
             context,
-            context.words.clientDeleteThisNote,
-            context.words.clientTheHighlightAndItsRevisionsWillAlso,
-            context.words.settingsDelete,
+            (w) => w.clientDeleteThisNote,
+            (w) => w.clientTheHighlightAndItsRevisionsWillAlso,
+            (w) => w.settingsDelete,
             destructive: true,
           ) ||
           !mounted) {

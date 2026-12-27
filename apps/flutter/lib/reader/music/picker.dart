@@ -64,7 +64,7 @@ class MusicPicker extends StatefulWidget {
   final LibrarySession session;
   final BookChoices choices;
   final VoidCallback? close;
-  final String? purpose;
+  final Worded? purpose;
   final PickMusic? pick;
 
   @override
@@ -158,7 +158,7 @@ class _MusicPickerState extends State<MusicPicker> {
         desk,
         source,
         item,
-        purpose: widget.purpose ?? context.words.musicUseBook,
+        purpose: widget.purpose ?? (w) => w.musicUseBook,
         chosen: pick == null && isChosen(source, item),
         choose: () =>
             pick == null ? choices.use(source, item) : pick(source, item),

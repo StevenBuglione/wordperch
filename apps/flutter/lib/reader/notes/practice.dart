@@ -46,7 +46,7 @@ class _Round extends State<PracticeNotes> {
     final size = widget.entries.length, step = size - queue.length + 1;
     if (queue.isEmpty) {
       return Subpage.flowing(
-        w.notesReview,
+        (w) => w.notesReview,
         (context) => Center(
           child: SingleChildScrollView(
             padding: flowInsets(
@@ -85,7 +85,7 @@ class _Round extends State<PracticeNotes> {
         ? w.notesRevealWord
         : w.notesRevealPassage;
     return Subpage.flowing(
-      w.notesReview,
+      (w) => w.notesReview,
       (context) => Center(
         child: SingleChildScrollView(
           key: ValueKey((card.id, step)),

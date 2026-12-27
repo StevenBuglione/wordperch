@@ -61,12 +61,11 @@ class _LibraryBooksState extends State<LibraryBooks> {
   }
 
   Future<void> _restore(FolderEntry book) async {
-    final w = context.words;
     if (await confirm(
       context,
-      w.ownerLibraryFileDetailsTitle,
-      book.metadata.title,
-      w.clientRestore,
+      (w) => w.ownerLibraryFileDetailsTitle,
+      (_) => book.metadata.title,
+      (w) => w.clientRestore,
     )) {
       await _send(book, const FolderPatch(correction: null));
     }

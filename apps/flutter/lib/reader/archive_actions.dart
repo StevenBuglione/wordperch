@@ -68,9 +68,9 @@ class _ArchiveActions extends State<ArchiveActions> {
     if (!mounted ||
         !await confirmChange(
           context,
-          context.words.settingsDeleteProfileTitle,
+          (w) => w.settingsDeleteProfileTitle,
           body,
-          context.words.settingsDelete,
+          (w) => w.settingsDelete,
         ) ||
         !mounted) {
       return;

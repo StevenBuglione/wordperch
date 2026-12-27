@@ -176,13 +176,13 @@ class _DetailState extends State<_Detail> {
     if (busy ||
         !await confirmChange(
           context,
-          kavita
-              ? context.words.settingsRemoveKavitaTitle
-              : context.words.settingsRemoveCredentialTitle(entry.title),
-          kavita
-              ? context.words.kavitaRemoveNote
-              : context.words.connectRemoveNote(entry.title.split(' ').first),
-          context.words.commonRemove,
+          (w) => kavita
+              ? w.settingsRemoveKavitaTitle
+              : w.settingsRemoveCredentialTitle(entry.title),
+          (w) => kavita
+              ? w.kavitaRemoveNote
+              : w.connectRemoveNote(entry.title.split(' ').first),
+          (w) => w.commonRemove,
         ) ||
         !mounted) {
       return;

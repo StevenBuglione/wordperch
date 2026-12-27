@@ -113,7 +113,7 @@ class _ShelfEditor extends State<ShelfEditor> {
       'author': context.words.librarySortAuthor,
     };
     return Subpage.flowing(
-      title,
+      (_) => title,
       (context) => Pending(
         shelves,
         (data) => SingleChildScrollView(

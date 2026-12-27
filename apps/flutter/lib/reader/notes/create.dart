@@ -107,7 +107,7 @@ class _CreateNote extends State<CreateNote> {
           if (snapshot.connectionState != ConnectionState.done ||
               snapshot.hasError) {
             return Subpage(
-              book.title,
+              (_) => book.title,
               Column(
                 children: [
                   action(w.notesChangeBook, null, reset),
@@ -128,7 +128,7 @@ class _CreateNote extends State<CreateNote> {
           final at = snapshot.data;
           if (at == null) {
             return Subpage.flowing(
-              w.notesChoosePassage,
+              (w) => w.notesChoosePassage,
               (context) => Center(
                 child: SingleChildScrollView(
                   padding: flowInsets(context, const EdgeInsets.all(20)),
@@ -169,7 +169,7 @@ class _CreateNote extends State<CreateNote> {
       );
     }
     return Subpage.flowing(
-      w.notesChooseBook,
+      (w) => w.notesChooseBook,
       (context) => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 700),

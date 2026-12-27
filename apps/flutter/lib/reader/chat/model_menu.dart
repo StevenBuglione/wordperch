@@ -23,7 +23,7 @@ Future<Model?> openModels(
   if (d.touchTools) {
     return showChatSheet<Model>(
       context,
-      context.words.aiModelSheetTitle,
+      (w) => w.aiModelSheetTitle,
       (scroll) => Builder(
         builder: (sheet) => PhoneModels(
           remote,

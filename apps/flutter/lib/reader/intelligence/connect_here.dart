@@ -20,7 +20,7 @@ Future<void> connectAnAccount(
   if (displayOf(context).touchTools) {
     return showChatSheet<void>(
       context,
-      context.words.composerConnect,
+      (w) => w.composerConnect,
       (_) => IntelligenceAccounts(
         session,
         fromChat: true,

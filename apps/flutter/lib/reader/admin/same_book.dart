@@ -40,7 +40,7 @@ class SameBookPage extends StatelessWidget {
   });
   final Api api;
   final MatchBook a, b;
-  final String? why;
+  final Worded? why;
   final bool asked;
 
   @override
@@ -50,7 +50,7 @@ class SameBookPage extends StatelessWidget {
     final (first, second) = a.recording ?? false ? (b, a) : (a, b);
     return PhoneOwnerStyle(
       child: PhoneSettingsPage(w.tidySameBook, [
-        if (why case final why?) TidyAside(why),
+        if (why case final why?) TidyAside(why(w)),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 28),
           child: LayoutBuilder(

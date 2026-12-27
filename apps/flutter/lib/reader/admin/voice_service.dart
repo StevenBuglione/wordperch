@@ -50,41 +50,41 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
 
   Future<void> edit(VoiceService service, OwnerSectionState page) async {
     if (!await addPart(context, widget.api, service.plugin) || !mounted) return;
-    final w = context.words;
-    final entered = await ownerForm(context, w.adminVoiceConnect, [
+    final entered = await ownerForm(context, (w) => w.adminVoiceConnect, [
       OwnerField(
         'address',
-        w.adminSpeechAddress,
+        (w) => w.adminSpeechAddress,
         value: service.address,
-        hint: w.adminVoiceAddressHint,
+        hint: (w) => w.adminVoiceAddressHint,
       ),
       OwnerField(
         'key',
-        w.adminSpeechKey,
+        (w) => w.adminSpeechKey,
         secret: true,
         optional: true,
-        hint: service.hasKey ? w.adminSpeechKeySaved : w.adminSpeechKeyHint,
+        hint: (w) =>
+            service.hasKey ? w.adminSpeechKeySaved : w.adminSpeechKeyHint,
       ),
       OwnerField(
         'model',
-        w.adminSpeechModel,
+        (w) => w.adminSpeechModel,
         value: service.model,
         optional: true,
-        hint: w.adminSpeechModelHint,
+        hint: (w) => w.adminSpeechModelHint,
       ),
       OwnerField(
         'voices',
-        w.adminSpeechVoices,
+        (w) => w.adminSpeechVoices,
         value: service.voices.join(', '),
         optional: true,
-        hint: w.adminVoiceVoicesHint,
+        hint: (w) => w.adminVoiceVoicesHint,
       ),
       OwnerField(
         'certificate',
-        w.adminSpeechCertificate,
+        (w) => w.adminSpeechCertificate,
         optional: true,
         multiline: true,
-        hint: service.hasCertificate
+        hint: (w) => service.hasCertificate
             ? w.adminSpeechCertificateSaved
             : w.adminSpeechCertificateHint,
       ),
@@ -122,12 +122,11 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
   });
 
   Future<void> disconnect(BuildContext context, OwnerSectionState page) async {
-    final w = context.words;
     if (await confirm(
       context,
-      w.adminVoiceRemove,
-      w.adminVoiceRemoveHelp,
-      w.commonRemove,
+      (w) => w.adminVoiceRemove,
+      (w) => w.adminVoiceRemoveHelp,
+      (w) => w.commonRemove,
       destructive: true,
     )) {
       await ask(page, () async {

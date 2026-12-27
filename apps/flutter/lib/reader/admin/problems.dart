@@ -61,12 +61,11 @@ class _OwnerProblemsState extends State<OwnerProblems> {
   );
 
   Future<void> _delete(OwnerSectionState page) async {
-    final w = context.words;
     if (!await confirm(
       context,
-      w.diagnosticsDeleteAllTitle,
-      w.diagnosticsDeleteAllBody,
-      w.diagnosticsDeleteAll,
+      (w) => w.diagnosticsDeleteAllTitle,
+      (w) => w.diagnosticsDeleteAllBody,
+      (w) => w.diagnosticsDeleteAll,
       destructive: true,
     )) {
       return;

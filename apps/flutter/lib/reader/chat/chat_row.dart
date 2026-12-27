@@ -141,26 +141,34 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
   }
   return showPanel<ThreadAction>(
     context,
-    Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          header: true,
-          child: text(t.title, 19, bold: true, lines: 2, phone: PhoneText.body),
-        ),
-        gap(12),
-        ListTile(
-          leading: const WpGlyph(Icons.push_pin_outlined),
-          title: Text(t.pinned ? context.words.aiUnpin : context.words.aiPin),
-          onTap: () => Navigator.pop(context, ThreadAction.pin),
-        ),
-        ListTile(
-          leading: const WpGlyph(Icons.close),
-          title: Text(context.words.aiDeleteChat),
-          textColor: Theme.of(context).colorScheme.error,
-          onTap: () => Navigator.pop(context, ThreadAction.delete),
-        ),
-      ],
+    Builder(
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: text(
+              t.title,
+              19,
+              bold: true,
+              lines: 2,
+              phone: PhoneText.body,
+            ),
+          ),
+          gap(12),
+          ListTile(
+            leading: const WpGlyph(Icons.push_pin_outlined),
+            title: Text(t.pinned ? context.words.aiUnpin : context.words.aiPin),
+            onTap: () => Navigator.pop(context, ThreadAction.pin),
+          ),
+          ListTile(
+            leading: const WpGlyph(Icons.close),
+            title: Text(context.words.aiDeleteChat),
+            textColor: Theme.of(context).colorScheme.error,
+            onTap: () => Navigator.pop(context, ThreadAction.delete),
+          ),
+        ],
+      ),
     ),
   );
 }

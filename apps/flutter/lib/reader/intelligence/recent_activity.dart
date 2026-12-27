@@ -197,7 +197,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage.flowing(
-        title,
+        (_) => title,
         (context) => notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
             : Notice(notice!, retry: reload),
@@ -217,7 +217,7 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage.flowing(
-      title,
+      (_) => title,
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

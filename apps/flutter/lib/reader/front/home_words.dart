@@ -25,8 +25,7 @@ final _dated = RegExp(
 
 const _because = 'Because you read ';
 
-String homeTitle(BuildContext context, String id, String title) {
-  final words = context.words;
+String homeTitle(ReaderStrings words, String id, String title) {
   return switch (id) {
     'also' => words.libraryAlsoOpen,
     'upnext' => words.libraryUpNext,

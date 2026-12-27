@@ -33,7 +33,7 @@ class HomeSettings extends StatelessWidget {
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
     final tv = display.couch;
     return Subpage.flowing(
-      context.words.settingsHome,
+      (w) => w.settingsHome,
       (context) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -71,22 +71,24 @@ class HomeSettings extends StatelessWidget {
                 onTap: () async {
                   final selected = await showPanel<String>(
                     context,
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        ListTile(
-                          title: Text(context.words.settingsPutFirst),
-                          subtitle: Text(context.words.settingsRowOrderNote),
-                        ),
-                        for (final id in rows.visible.keys)
+                    Builder(
+                      builder: (context) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           ListTile(
-                            title: Text(label(id)),
-                            trailing: id == rows.visible.keys.first
-                                ? const WpGlyph(Icons.check)
-                                : null,
-                            onTap: () => Navigator.pop(context, id),
+                            title: Text(context.words.settingsPutFirst),
+                            subtitle: Text(context.words.settingsRowOrderNote),
                           ),
-                      ],
+                          for (final id in rows.visible.keys)
+                            ListTile(
+                              title: Text(label(id)),
+                              trailing: id == rows.visible.keys.first
+                                  ? const WpGlyph(Icons.check)
+                                  : null,
+                              onTap: () => Navigator.pop(context, id),
+                            ),
+                        ],
+                      ),
                     ),
                   );
                   if (selected != null && context.mounted) {

@@ -20,9 +20,9 @@ typedef PasswordCheck = Future<String?> Function(String password);
 Future<bool> adminPassword(
   BuildContext context,
   PasswordCheck check, {
-  String? title,
-  String? detail,
-  String? ok,
+  Worded? title,
+  Worded? detail,
+  Worded? ok,
 }) async {
   final w = context.words;
   var accepted = false;
@@ -44,10 +44,17 @@ Future<bool> adminPassword(
 
   await ownerForm(
     context,
-    title ?? w.adminDoorPasswordTitle,
-    [OwnerField('password', w.settingsPassword, secret: true, exact: true)],
+    (w) => title?.call(w) ?? w.adminDoorPasswordTitle,
+    [
+      OwnerField(
+        'password',
+        (w) => w.settingsPassword,
+        secret: true,
+        exact: true,
+      ),
+    ],
     detail: detail,
-    ok: ok ?? w.adminDoorContinue,
+    ok: (w) => ok?.call(w) ?? w.adminDoorContinue,
     send: (values) => checking = send(values),
   );
   await checking;

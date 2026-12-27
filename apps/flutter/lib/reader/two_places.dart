@@ -11,8 +11,8 @@ import 'reading_session.dart';
 
 enum WhichPlace { here, there }
 
-String _said(BuildContext context, ReadingSession r, Checkpoint there) {
-  final words = context.words, names = BookNames(r, words);
+String _said(ReaderStrings words, ReadingSession r, Checkpoint there) {
+  final names = BookNames(r, words);
   final far = names.chapterAt(names.section(there.href), there.offset);
   final near = names.chapterAt(r.section, r.offset);
   if (r.journal.begun) {
@@ -32,34 +32,30 @@ Future<WhichPlace?> askWhichPlace(
 ) async {
   final there = r.journal.remote;
   if (there == null) return WhichPlace.here;
-  final words = context.words;
-  return askPlace(context, _said(context, r, there), [
-    (
-      r.journal.begun ? words.placeBegunGo : words.placeKeepThere,
-      WhichPlace.there,
-    ),
-    (words.placeKeepHere, WhichPlace.here),
+  final begun = r.journal.begun;
+  return askPlace(context, (w) => _said(w, r, there), [
+    ((w) => begun ? w.placeBegunGo : w.placeKeepThere, WhichPlace.there),
+    ((w) => w.placeKeepHere, WhichPlace.here),
   ]);
 }
 
 Future<WhichPlace?> askPlace(
   BuildContext context,
-  String said,
-  List<(String, WhichPlace)> choices,
+  Worded said,
+  List<(Worded, WhichPlace)> choices,
 ) {
-  final words = context.words;
   if (displayOf(context).mobile) {
     return showCupertinoDialog<WhichPlace>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: dialogWords(words.tvPlaceTwo),
-        content: dialogWords(said),
+        title: dialogWords(c.words.tvPlaceTwo),
+        content: dialogWords(said(c.words)),
         actions: [
           for (final (label, choice) in choices)
             DialogChoice(
               isDefaultAction: choice == WhichPlace.there,
               onPressed: () => Navigator.of(c).pop(choice),
-              child: dialogWords(label),
+              child: dialogWords(label(c.words)),
             ),
         ],
       ),
@@ -68,14 +64,14 @@ Future<WhichPlace?> askPlace(
   return showDialog<WhichPlace>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text(words.tvPlaceTwo),
-      content: Text(said),
+      title: Text(c.words.tvPlaceTwo),
+      content: Text(said(c.words)),
       actions: [
         for (final (label, choice) in choices)
           TextButton(
             autofocus: choice == WhichPlace.there,
             onPressed: () => Navigator.pop(c, choice),
-            child: Text(label),
+            child: Text(label(c.words)),
           ),
       ],
     ),

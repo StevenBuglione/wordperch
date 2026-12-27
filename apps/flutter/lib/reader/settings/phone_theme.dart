@@ -28,12 +28,11 @@ class PhoneThemePage extends StatelessWidget implements BroadSettings {
   bool get broad => true;
 
   Future<void> _restore(BuildContext context, DeviceStyle style) async {
-    final w = context.words;
     if (await confirmChange(
       context,
-      w.phoneUsualLayoutTitle,
-      w.phoneUsualLayoutBody,
-      w.phoneUsualLayout,
+      (w) => w.phoneUsualLayoutTitle,
+      (w) => w.phoneUsualLayoutBody,
+      (w) => w.phoneUsualLayout,
     )) {
       style.change((s) => s.useUsualLayout());
     }

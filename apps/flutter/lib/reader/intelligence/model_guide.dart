@@ -43,28 +43,30 @@ Future<String?> chooseModel(
       : state.tasks[task] ?? 'inherit';
   return showPanel<String>(
     context,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            task == null
-                ? context.words.optionsDefaultModel
-                : taskName(context.words, task),
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-        for (final id in state.choices(task))
-          Builder(
-            builder: (c) => ListTile(
-              title: Text(modelName(context.words, state, id)),
-              selected: selected == id,
-              trailing: id == selected ? const WpGlyph(Icons.check) : null,
-              onTap: () => Navigator.pop(c, id),
+    Builder(
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              task == null
+                  ? context.words.optionsDefaultModel
+                  : taskName(context.words, task),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
-      ],
+          for (final id in state.choices(task))
+            Builder(
+              builder: (c) => ListTile(
+                title: Text(modelName(context.words, state, id)),
+                selected: selected == id,
+                trailing: id == selected ? const WpGlyph(Icons.check) : null,
+                onTap: () => Navigator.pop(c, id),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }

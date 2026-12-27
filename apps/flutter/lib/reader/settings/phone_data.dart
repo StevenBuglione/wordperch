@@ -71,9 +71,9 @@ class PhoneDataPage extends StatelessWidget {
                   onTap: () async {
                     if (await confirmChange(
                       context,
-                      w.settingsClearAskHistoryTitle,
-                      w.clientThisErasesSavedAskEntriesAndCompleted,
-                      w.clientClearHistory,
+                      (w) => w.settingsClearAskHistoryTitle,
+                      (w) => w.clientThisErasesSavedAskEntriesAndCompleted,
+                      (w) => w.clientClearHistory,
                     )) {
                       await update(() async {
                         await account.clearHistory();

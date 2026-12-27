@@ -8,36 +8,36 @@ import '../i18n/language.dart';
 
 Future<bool?> ownerDecision(
   BuildContext context,
-  String title,
-  String body,
-  String confirm, {
-  String? alternative,
-  String? dismiss,
+  Worded title,
+  Worded body,
+  Worded confirm, {
+  Worded? alternative,
+  Worded? dismiss,
   required bool destructive,
 }) {
-  final cancel = dismiss ?? context.words.commonCancel;
+  String cancel(ReaderStrings w) => dismiss?.call(w) ?? w.commonCancel;
   if (displayOf(context).readerChrome) {
     return showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: dialogWords(title),
-        content: dialogWords(body),
+        title: dialogWords(title(c.words)),
+        content: dialogWords(body(c.words)),
         actions: [
           DialogChoice(
             isDefaultAction: destructive,
             onPressed: () => Navigator.pop(c),
-            child: dialogWords(cancel),
+            child: dialogWords(cancel(c.words)),
           ),
           if (alternative != null)
             DialogChoice(
               onPressed: () => Navigator.pop(c, false),
-              child: dialogWords(alternative),
+              child: dialogWords(alternative(c.words)),
             ),
           DialogChoice(
             isDefaultAction: !destructive,
             isDestructiveAction: destructive,
             onPressed: () => Navigator.pop(c, true),
-            child: dialogWords(confirm),
+            child: dialogWords(confirm(c.words)),
           ),
         ],
       ),
@@ -47,18 +47,21 @@ Future<bool?> ownerDecision(
     context: context,
     builder: (c) => AlertDialog(
       scrollable: true,
-      title: Text(title),
-      content: Text(body),
+      title: Text(title(c.words)),
+      content: Text(body(c.words)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: Text(cancel(c.words)),
+        ),
         if (alternative != null)
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: Text(alternative),
+            child: Text(alternative(c.words)),
           ),
         FilledButton(
           onPressed: () => Navigator.pop(c, true),
-          child: Text(confirm),
+          child: Text(confirm(c.words)),
         ),
       ],
     ),

@@ -99,12 +99,11 @@ class _BookFilmPageState extends State<BookFilmPage> {
   );
 
   Future<void> _remove(ScreenLink link) async {
-    final w = context.words;
     final sure = await confirm(
       context,
-      w.screenRemoveAsk(link.film.title),
-      w.screenRemoveNote,
-      w.commonRemove,
+      (w) => w.screenRemoveAsk(link.film.title),
+      (w) => w.screenRemoveNote,
+      (w) => w.commonRemove,
       destructive: true,
     );
     if (sure && mounted) await _run(() => films.remove(link));

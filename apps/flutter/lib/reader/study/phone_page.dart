@@ -21,7 +21,7 @@ Widget studyPage(
 }) {
   final d = displayOf(context);
   final tv = d.couch;
-  if (!d.readerChrome && !tv) return Subpage(title, child);
+  if (!d.readerChrome && !tv) return Subpage((_) => title, child);
   final bookInHeader = quiet && d.mobile && !d.short;
   final backSize = tv ? 68.0 : 44.0;
   final status = d.mobile ? MediaQuery.paddingOf(context).top : 0.0;

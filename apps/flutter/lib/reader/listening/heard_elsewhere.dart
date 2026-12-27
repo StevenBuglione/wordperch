@@ -54,8 +54,7 @@ Future<bool?> _onTv(
 }
 
 Future<bool?> _onPage(BuildContext context, HeardElsewhere there) async {
-  final words = context.words;
-  final said = switch (there) {
+  String said(ReaderStrings words) => switch (there) {
     (begun: true, device: _, at: _, chapter: _, gone: _) =>
       words.placeBegunSaid,
     (:final device?, begun: _, at: _, chapter: _, gone: _) =>
@@ -64,10 +63,10 @@ Future<bool?> _onPage(BuildContext context, HeardElsewhere there) async {
   };
   final place = await askPlace(context, said, [
     (
-      there.begun ? words.placeBegunGo : words.readerChromeGoThere,
+      (w) => there.begun ? w.placeBegunGo : w.readerChromeGoThere,
       WhichPlace.there,
     ),
-    (words.tvPlaceStay, WhichPlace.here),
+    ((w) => w.tvPlaceStay, WhichPlace.here),
   ]);
   return place == null ? null : place == WhichPlace.there;
 }

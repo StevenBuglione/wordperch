@@ -187,12 +187,11 @@ class _BookActions extends State<BookActions> {
   void restart() {
     final session = widget.session, book = widget.book.id;
     open((context) async {
-      final words = context.words;
       final sure = await confirmChange(
         context,
-        words.libraryMenuStartOverTitle,
-        words.clientThisClearsYourSavedPositionAndFinished,
-        words.libraryMenuStartOver,
+        (words) => words.libraryMenuStartOverTitle,
+        (words) => words.clientThisClearsYourSavedPositionAndFinished,
+        (words) => words.libraryMenuStartOver,
       );
       if (!sure) return null;
       try {

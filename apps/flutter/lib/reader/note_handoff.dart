@@ -29,9 +29,9 @@ class _Drafts extends State<Drafts> {
   Future<void> discard(String id) async {
     if (!await confirmNote(
           context,
-          context.words.clientDiscardThisDraft,
-          context.words.clientTheOriginalBookPassageWillStayIn,
-          context.words.commonDiscard,
+          (w) => w.clientDiscardThisDraft,
+          (w) => w.clientTheOriginalBookPassageWillStayIn,
+          (w) => w.commonDiscard,
           destructive: true,
         ) ||
         !mounted) {
@@ -47,7 +47,7 @@ class _Drafts extends State<Drafts> {
 
   @override
   Widget build(BuildContext context) => Subpage.flowing(
-    context.words.clientFromYourTV,
+    (w) => w.clientFromYourTV,
     (context) => Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),

@@ -227,7 +227,7 @@ class DiscoveryView extends StatelessWidget {
                         : (d.readerChrome && !d.short) && row.builtIn == 'also'
                         ? () => showBookGrid(
                             context,
-                            context.words.libraryContinueReadingHeading,
+                            (w) => w.libraryContinueReadingHeading,
                             CoverGrid(
                               session,
                               row.books,

@@ -24,10 +24,10 @@ Future<void> inviteAccount(BuildContext context, OwnerSectionState page) async {
   final w = context.words;
   final form = await ownerForm(
     context,
-    w.readerInviteTitle,
-    [OwnerField('name', w.settingsUsername)],
-    ok: w.clientCreateInvitation,
-    detail: w.setupPhoneNameRule,
+    (w) => w.readerInviteTitle,
+    [OwnerField('name', (w) => w.settingsUsername)],
+    ok: (w) => w.clientCreateInvitation,
+    detail: (w) => w.setupPhoneNameRule,
   );
   if (form == null || !context.mounted) return;
   final name = form['name']!.trim();
@@ -61,19 +61,25 @@ Future<void> giveSignInCode(
   if (reader['wordPerchAccount'] == true) {
     final sure = await ownerDecision(
       context,
-      w.readerCodeAsk(name),
-      '${w.readerTold(name)}\n\n${w.readerCodeReplaces}',
-      w.readerCodeMake,
+      (w) => w.readerCodeAsk(name),
+      (w) => '${w.readerTold(name)}\n\n${w.readerCodeReplaces}',
+      (w) => w.readerCodeMake,
       destructive: true,
     );
     if (sure != true || !context.mounted) return;
   } else {
     final form = await ownerForm(
       context,
-      w.readerCodeMake,
-      [OwnerField('name', w.settingsUsername, value: suggestedUsername(name))],
-      ok: w.readerCodeMake,
-      detail: '${w.readerTold(name)}\n\n${w.readerCodeFirst(name)}',
+      (w) => w.readerCodeMake,
+      [
+        OwnerField(
+          'name',
+          (w) => w.settingsUsername,
+          value: suggestedUsername(name),
+        ),
+      ],
+      ok: (w) => w.readerCodeMake,
+      detail: (w) => '${w.readerTold(name)}\n\n${w.readerCodeFirst(name)}',
     );
     if (form == null || !context.mounted) return;
     username = form['name']!.trim();

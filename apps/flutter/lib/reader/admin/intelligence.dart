@@ -65,9 +65,9 @@ class OwnerIntelligence extends StatelessWidget {
                       key == 'claudeReaders' &&
                       !await reviewProvider(
                         c,
-                        label,
+                        (_) => label,
                         terms,
-                        c.words.adminClaudeConfirm,
+                        (w) => w.adminClaudeConfirm,
                       )) {
                     return;
                   }
@@ -160,12 +160,12 @@ class _OpenModels extends StatelessWidget {
   final void Function(Json) update;
 
   Future<void> change(BuildContext context) async {
-    final input = await ownerForm(context, context.words.settingsFreeModel, [
+    final input = await ownerForm(context, (w) => w.settingsFreeModel, [
       OwnerField(
         'freeModel',
-        context.words.clientOpenRouterModelID,
+        (w) => w.clientOpenRouterModelID,
         value: open['freeModel'] as String? ?? '',
-        hint: context.words.adminFreeModelExact,
+        hint: (w) => w.adminFreeModelExact,
       ),
     ]);
     if (context.mounted && input != null) update({'readerOpenCode': input});

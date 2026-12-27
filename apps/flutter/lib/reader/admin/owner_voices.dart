@@ -64,9 +64,9 @@ class OwnerVoices extends StatelessWidget {
     if (on &&
         !await reviewProvider(
           context,
-          w.adminOwnerVoiceTitle(voice.name_),
+          (w) => w.adminOwnerVoiceTitle(voice.name_),
           voice.points,
-          w.connectTermsAgree,
+          (w) => w.connectTermsAgree,
         )) {
       return;
     }

@@ -368,7 +368,7 @@ Future<void> pickHighlight(
   ).page(HighlightFilter(book: book)).then((page) => page.rows);
   final picked = await showChatSheet<Json>(
     context,
-    context.words.composerHighlights,
+    (w) => w.composerHighlights,
     (scroll) => Pending(
       rows,
       (items) => items.isEmpty
@@ -492,7 +492,7 @@ Future<void> pickPassage(
   final page = _pageOf(desk, book);
   final picked = await showChatSheet<(String, int?)>(
     context,
-    context.words.composerPassage,
+    (w) => w.composerPassage,
     (scroll) => Pending(
       page,
       (page) => ListView.separated(

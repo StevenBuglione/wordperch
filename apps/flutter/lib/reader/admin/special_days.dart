@@ -158,12 +158,11 @@ class _DaySheetState extends State<_DaySheet> {
   }
 
   Future<void> _remove(SpecialDay day) async {
-    final w = context.words;
     final sure = await confirm(
       context,
-      w.specialDaysRemove(day.title),
-      w.specialDaysRemoveNote,
-      w.commonRemove,
+      (w) => w.specialDaysRemove(day.title),
+      (w) => w.specialDaysRemoveNote,
+      (w) => w.commonRemove,
       destructive: true,
     );
     if (!sure || !mounted) return;

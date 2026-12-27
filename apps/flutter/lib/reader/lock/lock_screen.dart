@@ -116,14 +116,16 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
         : w.lockForgotUnsent(unsentSummary(w, unsent));
     if (!await confirmChange(
           context,
-          displayOf(context).roomy ? w.wideLockForgotTitle : w.lockForgotTitle,
-          [
+          (w) => displayOf(context).roomy
+              ? w.wideLockForgotTitle
+              : w.lockForgotTitle,
+          (w) => [
             ?warning,
             (displayOf(context).roomy
                 ? w.wideLockForgotBody
                 : w.lockForgotBody),
           ].join('\n\n'),
-          w.lockSignOut,
+          (w) => w.lockSignOut,
         ) ||
         !mounted) {
       return;

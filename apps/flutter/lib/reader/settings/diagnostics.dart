@@ -64,13 +64,12 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   }
 
   Future<void> _turnOn() async {
-    final w = context.words;
     final agreed = await showDecision(
       context,
-      w.diagnosticsTurnOnTitle,
-      [w.diagnosticsTurnOnLead],
-      w.diagnosticsTurnOn,
-      points: [
+      (w) => w.diagnosticsTurnOnTitle,
+      (w) => [w.diagnosticsTurnOnLead],
+      (w) => w.diagnosticsTurnOn,
+      points: (w) => [
         (title: w.diagnosticsRecords, text: w.diagnosticsRecordsBody),
         (title: w.diagnosticsSecrets, text: w.diagnosticsSecretsBody),
         (title: w.diagnosticsWho, text: w.diagnosticsWhoBody),
@@ -81,13 +80,12 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   }
 
   Future<void> _turnOff() async {
-    final w = context.words;
     final delete = await ownerDecision(
       context,
-      w.diagnosticsTurnOffTitle,
-      w.diagnosticsTurnOffBody,
-      w.diagnosticsTurnOffDelete,
-      alternative: w.diagnosticsTurnOffKeep,
+      (w) => w.diagnosticsTurnOffTitle,
+      (w) => w.diagnosticsTurnOffBody,
+      (w) => w.diagnosticsTurnOffDelete,
+      alternative: (w) => w.diagnosticsTurnOffKeep,
       destructive: true,
     );
     if (delete == null || !mounted) return;
@@ -98,12 +96,11 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   }
 
   Future<void> _save() async {
-    final w = context.words;
     if (!await confirm(
           context,
-          w.diagnosticsFileTitle,
-          w.diagnosticsFileBody,
-          w.commonSave,
+          (w) => w.diagnosticsFileTitle,
+          (w) => w.diagnosticsFileBody,
+          (w) => w.commonSave,
         ) ||
         !mounted) {
       return;
@@ -114,12 +111,11 @@ class _DiagnosticsSettingsState extends State<DiagnosticsSettings> {
   }
 
   Future<void> _delete() async {
-    final w = context.words;
     if (!await confirm(
           context,
-          w.diagnosticsDeleteTitle,
-          w.diagnosticsDeleteBody,
-          w.diagnosticsDelete,
+          (w) => w.diagnosticsDeleteTitle,
+          (w) => w.diagnosticsDeleteBody,
+          (w) => w.diagnosticsDelete,
           destructive: true,
         ) ||
         !mounted) {

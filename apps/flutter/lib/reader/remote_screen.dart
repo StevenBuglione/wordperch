@@ -162,7 +162,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
   void _ask(RemoteNow now) => unawaited(
     showPage<void>(
       context,
-      askingPage(context, session, context.words.appTabAsk, book: now.book),
+      askingPage(context, session, (w) => w.appTabAsk, book: now.book),
     ),
   );
 

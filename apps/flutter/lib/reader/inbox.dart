@@ -195,7 +195,7 @@ class _FeedbackPage extends State<FeedbackPage> {
       );
     }
     return Subpage(
-      context.words.clientContactAdministrator,
+      (w) => w.clientContactAdministrator,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

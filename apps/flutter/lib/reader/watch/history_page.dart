@@ -52,12 +52,11 @@ class _FilmHistoryPageState extends State<FilmHistoryPage> {
   }
 
   Future<void> _clear() async {
-    final words = context.words;
     final sure = await confirmNote(
       context,
-      words.watchHistoryAsk,
-      words.watchHistoryKeeps,
-      words.watchHistoryClearNow,
+      (words) => words.watchHistoryAsk,
+      (words) => words.watchHistoryKeeps,
+      (words) => words.watchHistoryClearNow,
       destructive: true,
     );
     if (!sure || !mounted) return;

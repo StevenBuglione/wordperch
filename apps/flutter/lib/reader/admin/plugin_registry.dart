@@ -93,14 +93,14 @@ class PluginRegistries extends StatelessWidget {
   Future<void> add(BuildContext c, OwnerSectionState page) async {
     final data = await ownerForm(
       c,
-      c.words.adminAddRegistry,
+      (w) => w.adminAddRegistry,
       [
-        OwnerField('label', c.words.adminName),
-        OwnerField('url', c.words.clientRegistryURL),
-        OwnerField('key', c.words.clientPublicSigningKey),
+        OwnerField('label', (w) => w.adminName),
+        OwnerField('url', (w) => w.clientRegistryURL),
+        OwnerField('key', (w) => w.clientPublicSigningKey),
       ],
-      detail: c.words.adminRegistryKeyNote,
-      ok: c.words.adminAddRegistry,
+      detail: (w) => w.adminRegistryKeyNote,
+      ok: (w) => w.adminAddRegistry,
     );
     if (data != null && c.mounted) {
       await page.send(
@@ -185,9 +185,9 @@ class _RegistryState extends State<_Registry> {
         onPressed: () async {
           if (await confirm(
             context,
-            context.words.clientRemoveRegistry,
-            context.words.clientInstalledPluginsWillStayOnTheServer,
-            context.words.commonRemove,
+            (w) => w.clientRemoveRegistry,
+            (w) => w.clientInstalledPluginsWillStayOnTheServer,
+            (w) => w.commonRemove,
             destructive: true,
           )) {
             await widget.page.send(Operation.pluginRegistryRemove, path: path);

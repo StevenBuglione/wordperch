@@ -39,12 +39,11 @@ class PluginUpdatesPage extends StatelessWidget {
     _Live live,
     PluginChange change,
   ) async {
-    final w = context.words;
     final sure = await ownerDecision(
       context,
-      w.marketGoBackTitle(change.name_, change.from ?? ''),
-      w.marketGoBackHelp(change.to),
-      w.marketGoBack,
+      (w) => w.marketGoBackTitle(change.name_, change.from ?? ''),
+      (w) => w.marketGoBackHelp(change.to),
+      (w) => w.marketGoBack,
       destructive: false,
     );
     if (sure ?? false) await live.change(() => shop.goBack(change));
@@ -74,7 +73,7 @@ class PluginUpdatesPage extends StatelessWidget {
           version: one.to,
           permissions: one.permissions,
           additions: one.asks,
-          confirm: w.marketUpdate,
+          confirm: (w) => w.marketUpdate,
         );
         if (!agreed || !live.mounted) return;
       }

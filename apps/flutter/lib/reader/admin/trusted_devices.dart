@@ -172,9 +172,9 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
   });
 
   Future<void> change(
-    String title,
-    String body,
-    String confirm,
+    Worded title,
+    Worded body,
+    Worded confirm,
     Future<void> Function() work,
   ) async {
     if (busy) return;
@@ -230,11 +230,11 @@ class _TrustedDevicesPage extends State<TrustedDevicesPage> {
                     onTap: busy
                         ? null
                         : () => change(
-                            w.adminTrustedRemove(
+                            (w) => w.adminTrustedRemove(
                               deviceTitle(w, device.name_, device.kind),
                             ),
-                            w.adminTrustedRemoveNote,
-                            w.commonRemove,
+                            (w) => w.adminTrustedRemoveNote,
+                            (w) => w.commonRemove,
                             () => door.distrust(device),
                           ),
                   ),

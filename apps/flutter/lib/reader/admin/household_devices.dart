@@ -30,12 +30,12 @@ class _HouseholdDevicesPage extends State<HouseholdDevicesPage> {
 
   Future<void> signOut(HouseholdDevice device) async {
     if (busy) return;
-    final w = context.words;
     final agreed = await ownerDecision(
       context,
-      w.devicesSignOutNamed(deviceTitle(w, device.name_, device.kind)),
-      '${w.readerTold(widget.name)}\n\n${w.devicesSignOutTheirs(widget.name)}',
-      w.settingsSignOut,
+      (w) => w.devicesSignOutNamed(deviceTitle(w, device.name_, device.kind)),
+      (w) =>
+          '${w.readerTold(widget.name)}\n\n${w.devicesSignOutTheirs(widget.name)}',
+      (w) => w.settingsSignOut,
       destructive: true,
     );
     if (agreed != true || !mounted) return;

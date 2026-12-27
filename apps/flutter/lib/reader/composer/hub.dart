@@ -120,7 +120,7 @@ class ChatHub {
         : null;
     await showChatSheet<void>(
       context,
-      w.composerConnect,
+      (w) => w.composerConnect,
       (_) => IntelligenceAccounts(
         session,
         fromChat: true,

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/leave_page.dart';
-import 'i18n/language.dart';
 import 'notes/writing.dart';
 
 class KeepsDraft extends StatefulWidget {
@@ -42,12 +41,11 @@ class _KeepsDraft extends State<KeepsDraft> {
   Future<void> _ask() async {
     if (_asking || widget.busy) return;
     _asking = true;
-    final words = context.words;
     final leaves = await writingDecision(
       context,
-      title: words.commonDiscardChanges,
-      accept: words.commonDiscard,
-      cancel: words.settingsKeepWriting,
+      title: (words) => words.commonDiscardChanges,
+      accept: (words) => words.commonDiscard,
+      cancel: (words) => words.settingsKeepWriting,
       destructive: true,
     );
     _asking = false;

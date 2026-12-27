@@ -27,7 +27,7 @@ Future<ChatChoice?> chooseChatBook(
   }
   return showChatSheet<ChatChoice>(
     context,
-    context.words.notesChooseBook,
+    (w) => w.notesChooseBook,
     (scroll) => ChatBookPicker(
       session,
       scroll: scroll,
@@ -205,7 +205,7 @@ class _ChatBookPicker extends State<ChatBookPicker> {
     );
     if (widget.scroll != null) return content;
     return Subpage(
-      w.notesChooseBook,
+      (w) => w.notesChooseBook,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 740),

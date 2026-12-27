@@ -104,7 +104,7 @@ class _Typefaces extends State<Typefaces> {
   Widget build(BuildContext context) {
     final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
     return Subpage.flowing(
-      context.words.settingsYourFonts,
+      (w) => w.settingsYourFonts,
       (context) => Pending(
         result,
         (data) => Center(
@@ -197,9 +197,9 @@ class _FamilyState extends State<_Family> {
     if (remove &&
         !await confirmChange(
           context,
-          context.words.settingsRemoveNamedTitle(face.style),
-          context.words.clientTheFileWillBeRemovedFromYour,
-          context.words.commonRemove,
+          (w) => w.settingsRemoveNamedTitle(face.style),
+          (w) => w.clientTheFileWillBeRemovedFromYour,
+          (w) => w.commonRemove,
         )) {
       return;
     }
@@ -325,7 +325,7 @@ class _FamilyState extends State<_Family> {
     final han = faces.any((f) => f.scripts.contains('Han'));
     if (displayOf(context).mobile) {
       return Subpage.flowing(
-        name,
+        (_) => name,
         (context) => ListView(
           padding: accountInsets(context) + HeadingRoom.inset(context),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -334,7 +334,7 @@ class _FamilyState extends State<_Family> {
       );
     }
     return Subpage.flowing(
-      name,
+      (_) => name,
       (context) => Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(

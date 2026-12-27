@@ -33,10 +33,10 @@ Future<void> answerSecurityNotice(
     if (device == null) {
       final look = await ownerDecision(
         context,
-        news.title,
-        '${news.body}\n\n${dateAt(context, news.at)}',
-        w.devicesSeeYours,
-        dismiss: w.commonClose,
+        (_) => news.title,
+        (_) => '${news.body}\n\n${dateAt(context, news.at)}',
+        (w) => w.devicesSeeYours,
+        dismiss: (w) => w.commonClose,
         destructive: false,
       );
       if (look == true && context.mounted) {
@@ -46,10 +46,10 @@ Future<void> answerSecurityNotice(
     }
     final remove = await ownerDecision(
       context,
-      news.title,
-      news.body,
-      w.devicesNotMe,
-      dismiss: w.devicesItWasMe,
+      (_) => news.title,
+      (_) => news.body,
+      (w) => w.devicesNotMe,
+      dismiss: (w) => w.devicesItWasMe,
       destructive: true,
     );
     if (remove != true) return;

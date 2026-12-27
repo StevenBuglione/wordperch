@@ -28,9 +28,9 @@ class ModelOverview extends StatelessWidget {
   Future<void> clear(BuildContext context) async {
     final confirmed = await confirmChange(
       context,
-      context.words.settingsResetModelsTitle,
-      context.words.settingsResetModelsBody,
-      context.words.settingsReset,
+      (w) => w.settingsResetModelsTitle,
+      (w) => w.settingsResetModelsBody,
+      (w) => w.settingsReset,
     );
     if (confirmed && context.mounted) await save({}, reset: true);
   }

@@ -15,9 +15,9 @@ class PendingNotes extends StatelessWidget {
   Future<void> recover(BuildContext context) async {
     if (!await confirmNote(
           context,
-          context.words.settingsRecoverTitle(name),
-          context.words.settingsRecoverBody,
-          context.words.settingsRecoverAction,
+          (w) => w.settingsRecoverTitle(name),
+          (w) => w.settingsRecoverBody,
+          (w) => w.settingsRecoverAction,
         ) ||
         !context.mounted) {
       return;
