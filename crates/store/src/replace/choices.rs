@@ -5,8 +5,8 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params, params_f
 use serde_json::{Map, Value as Json};
 
 use super::carry::columns;
-use super::helpers;
 use super::passwords::has_table;
+use super::{doors, helpers};
 
 struct Consent {
     table: &'static str,
@@ -66,7 +66,7 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, known: &HashSet<Stri
             complete &= keep_withdrawn(from, to, consent, known)?;
         }
     }
-    let rules: [(&str, Rule); 9] = [
+    let rules: [(&str, Rule); 15] = [
         ("source_agreement", |from, to, _| keep_sources_unasked(from, to)),
         ("reader_spend_consent", |from, to, _| keep_bounds(from, to)),
         ("voice_consent", |from, to, _| keep_talks_unsaved(from, to)),
@@ -75,6 +75,12 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, known: &HashSet<Stri
         ("notebook_pair", |from, to, _| keep_links_removed(from, to)),
         ("automation", keep_automations_off),
         ("helper", helpers::do_no_more),
+        ("server_setting", doors::keep_settings_closed),
+        ("reader_oidc_identity", doors::keep_accounts_unlinked),
+        ("reader_sign_in_email", doors::keep_emails_removed),
+        ("source_state", doors::keep_sources_off),
+        ("library_member", doors::keep_libraries_off),
+        ("book_loan", doors::keep_loans_ended),
         ("ai_preference", keep_ai_settings),
     ];
     for (table, keep) in rules {

@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 54] = [
+const CHANGED_BY_A_RESTORE: [&str; 60] = [
     "added_book",
     "added_library",
     "ai_book_hidden",
@@ -21,6 +21,7 @@ const CHANGED_BY_A_RESTORE: [&str; 54] = [
     "ai_preference",
     "api_key",
     "automation",
+    "book_loan",
     "catalog_book",
     "catalog_series",
     "enrichment_curator_grant",
@@ -47,13 +48,18 @@ const CHANGED_BY_A_RESTORE: [&str; 54] = [
     "plugin_reader_choice",
     "reader_ai_agreement",
     "reader_catch_up",
+    "reader_oidc_identity",
     "reader_passkey",
     "reader_permission",
     "reader_shelf",
+    "reader_sign_in_email",
     "reader_spend_consent",
     "reading_app_password",
     "server_job",
+    "server_secret",
+    "server_setting",
     "source_agreement",
+    "source_state",
     "speech_consent",
     "study_prompt_job",
     "video_access",
@@ -70,7 +76,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 198] = [
+const AS_IN_THE_BACKUP: [&str; 192] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -98,7 +104,6 @@ const AS_IN_THE_BACKUP: [&str; 198] = [
     "book_answer",
     "book_edit",
     "book_identifier",
-    "book_loan",
     "book_lookup",
     "book_record",
     "catalog_progress",
@@ -222,14 +227,12 @@ const AS_IN_THE_BACKUP: [&str; 198] = [
     "reader_note_absorbed",
     "reader_note_place",
     "reader_note_revision",
-    "reader_oidc_identity",
     "reader_open_edition",
     "reader_original_cover",
     "reader_preference",
     "reader_reading_goal",
     "reader_reading_time",
     "reader_shelf_book",
-    "reader_sign_in_email",
     "reader_study",
     "reader_vault_key",
     "reading_app_download",
@@ -246,10 +249,7 @@ const AS_IN_THE_BACKUP: [&str; 198] = [
     "screen_identifiers",
     "screen_links",
     "screen_works",
-    "server_secret",
-    "server_setting",
     "source_order",
-    "source_state",
     "study_note_revision",
     "tidy_apart",
     "tidy_joined",
