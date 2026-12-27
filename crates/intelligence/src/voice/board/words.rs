@@ -86,6 +86,11 @@ impl Words {
         self.go_on();
     }
 
+    pub(super) fn latest(&self) -> Option<(u32, &str)> {
+        let spoken = self.now.iter().rfind(|(_, text)| !text.is_empty());
+        spoken.map(|(turn, text)| (*turn, text.as_str()))
+    }
+
     pub(super) const fn sure(&self) -> bool {
         !self.unsure
     }
