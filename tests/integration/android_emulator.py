@@ -50,6 +50,8 @@ def emulator_app(tmp, *, tv, apk, tablet=False):
         return subprocess.check_output([sdk / "platform-tools/adb", "-s", f"emulator-{port}", *args],
                                        env=env, timeout=40, stderr=subprocess.DEVNULL)
 
+    adb.port = port
+
     def ours():
         try:
             return name.encode() in adb("emu", "avd", "name").splitlines()

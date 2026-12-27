@@ -32,6 +32,27 @@ Some things stay visible outside the app:
 
 The rules are in [the lock's domain model](../../../apps/flutter/lib/domain/app_lock.dart), storage in [the keeper](../../../apps/flutter/lib/data/app_lock.dart) and the screens in [the lock folder](../../../apps/flutter/lib/reader/lock). The bridge in [biometrics.dart](../../../apps/flutter/lib/data/biometrics.dart) is shared with other features.
 
+## Checks
+
+`tests/integration/flutter_app_lock.py` walks through the lock on an Android emulator with a fingerprint, a throwaway server and made-up books. It passed on December 27, 2026, on Android 16 with the app from 7c62f132d. That run was on another computer than the one the test usually starts its emulator on, because the emulator program itself crashes there. The crash is ours to solve and has nothing to do with the app.
+
+- Without a fingerprint on the phone, none is offered. With one, it can be turned on after the password and a touch.
+- A new start asks once. Another finger is refused. After **Cancel** nothing asks again by itself, and the password opens the app.
+- A tapped notification stays behind the lock, whether the app was running or not. The Inbox opens after unlocking. While locked, a screen reader finds nothing but the lock and Android's own question.
+- The app switcher shows one plain colour.
+- A recording plays on while the app is locked, and a headset's pause and play work.
+- A call that was answered while the app asked, and one after **Cancel**, led to one new question on return and no more.
+
+The Android app has no links or shortcuts that open a page in it. Its two entrances are its icon and its notifications. The iPhone app also has books in Spotlight, which are taken out while the lock is on, and the shortcut **Continue Reading** for Siri and Shortcuts.
+
+`tests/integration/flutter_app_lock_apple.py` walks through the lock in an iPhone 17 simulator with Face ID. It passed on December 27, 2026, on iOS 27.2 with the app from 3c4811a3e. The app was a copy that lets the test read and press what VoiceOver could. A simulator's Keychain hands out the kept secret without asking for a face, so the copy asks before it reads the secret.
+
+- Face ID can be turned on after the password. A new start asks once and shows nothing of the book meanwhile. The right face opens the app and another one doesn't.
+- iOS's picture for the app switcher is a single colour.
+- A book from Spotlight and the shortcut were opened while the app was locked. Both stayed behind the lock and went on after it. The copy opened them from inside, because nothing outside a simulator can press them. The test doesn't check that Spotlight's list is empty.
+
+The test can't press **Cancel** on Face ID's question, tap a notification, take a call or use a headset in a simulator, so those were tried on Android only. A simulator that has just started can take more than five seconds to show Face ID, and iOS then gives up. The test asks again. Face ID stays off then, without a message, and the password works.
+
 ## Limits
 
-The lock is for phones. Tablets, the web and TV don't show it. Face ID, Touch ID, fingerprints and the app switcher need checking on real phones.
+The lock is for phones. Tablets, the web and TV don't show it. No real face, finger or call has been tried yet, and that the Keychain itself refuses the secret without the right face shows only on a real iPhone.
