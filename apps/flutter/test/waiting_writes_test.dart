@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,13 +7,18 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/left_finishes.dart';
 import 'package:wordperch_playground/data/offline/left_places.dart';
+import 'package:wordperch_playground/data/offline/note_overlay.dart';
 import 'package:wordperch_playground/data/offline/notes.dart';
+import 'package:wordperch_playground/data/offline/replay.dart';
+import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/waiting_places.dart';
 import 'package:wordperch_playground/domain/waiting_writes.dart';
 
 import 'queue_fixture.dart';
+import 'support/two_readers.dart';
 
 final _shared =
     jsonDecode(
@@ -163,28 +169,195 @@ void main() {
     return await waiting.of('harbor') == null;
   });
 
-  test('a refusal nobody knows holds up only its own note, and it is tried '
-      'again later', () async {
-    ApiFailure? refusal = const ApiFailure(403, 'a_code_from_tomorrow');
-    final sent = <String>[];
+  NoteQueue queueOf(
+    ApiFailure? Function(String id) refusal,
+    List<String> tried, {
+    List<QueueNotice>? told,
+  }) {
     final queue = NoteQueue(MemoryStore(), 'ann', () async => true, (op) async {
-      if (refusal case final refusal? when op['id'] == 'first') {
-        throw refusal;
-      }
-      sent.add(op['id'] as String);
+      tried.add(op['id'] as String);
+      if (refusal(op['id'] as String) case final refusal?) throw refusal;
       return {...op, 'revision': 3};
-    });
+    })..notice = told?.add;
     addTearDown(queue.dispose);
+    return queue;
+  }
+
+  testWidgets('a refusal nobody knows holds up only its own note, and it is '
+      'tried again later', (tester) async {
+    ApiFailure? refusal = const ApiFailure(403, 'a_code_from_tomorrow');
+    final tried = <String>[];
+    final queue = queueOf((id) => id == 'first' ? refusal : null, tried);
     await queue.add('harbor', _note, attempted: true);
     await queue.add('harbor', {..._note, 'id': 'second'}, attempted: true);
-    await queue.send();
-    expect(sent, ['second']);
+    queue.sync();
+    await tester.pump();
+    expect(tried, ['first', 'second']);
     expect(queue.waiting.single['id'], 'first');
-    expect(queue.pending, isFalse);
     refusal = null;
-    await queue.reload();
-    await pumpEventQueue();
-    expect(sent, ['second', 'first']);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tried, ['first', 'second', 'first']);
     expect(queue.waiting, isEmpty);
+  });
+
+  testWidgets('a refused note is tried less and less often, stays in sight and '
+      'can be deleted', (tester) async {
+    final tried = <String>[], told = <QueueNotice>[];
+    final queue = queueOf(
+      (_) => const ApiFailure(401, 'upstream_key_rejected'),
+      tried,
+      told: told,
+    );
+    await queue.add('harbor', _note, attempted: true);
+    queue.sync();
+    await tester.pump();
+    expect(told, [(trouble: QueueTrouble.libraryNeeded, count: 1)]);
+    for (var minute = 0; minute < 60; minute++) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(tried.length, inInclusiveRange(8, 14));
+    for (var day = 0; day < 24 * 60; day++) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(tried.length, lessThan(14 + 24 * 4 + 1));
+    expect(told, hasLength(1));
+    expect(queue.waiting.single['id'], 'first');
+    expect(queue.overBook('harbor', const <Json>[]).single['id'], 'first');
+    await queue.delete('harbor', 'first', 'Whose lamp?');
+    expect(queue.overBook('harbor', const <Json>[]), isEmpty);
+  });
+
+  testWidgets('a server that is only away is asked every half minute, as '
+      'before', (tester) async {
+    final tried = <String>[], told = <QueueNotice>[];
+    final queue = queueOf(
+      (_) => const ApiFailure(0, 'network'),
+      tried,
+      told: told,
+    );
+    await queue.add('harbor', _note, attempted: true);
+    queue.sync();
+    for (var second = 0; second < 600; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(tried.length, greaterThan(20));
+    expect(told, isEmpty);
+  });
+
+  testWidgets('the wait the server asks for is kept, even when another note '
+      'is written', (tester) async {
+    ApiFailure? refusal = const ApiFailure(
+      429,
+      'request_rate_limited',
+      wait: Duration(seconds: 50),
+    );
+    final tried = <String>[];
+    final queue = queueOf((_) => refusal, tried);
+    await queue.add('harbor', _note, attempted: true);
+    queue.sync();
+    await tester.pump();
+    refusal = null;
+    await queue.add('harbor', {..._note, 'id': 'second'}, attempted: true);
+    queue.sync();
+    await tester.pump(const Duration(seconds: 49));
+    expect(tried, ['first']);
+    await tester.pump(const Duration(seconds: 2));
+    expect(tried, ['first', 'first', 'second']);
+    expect(queue.waiting, isEmpty);
+  });
+
+  test('the app reads why it has to wait, and for how long', () async {
+    final api = Api(
+      Uri.parse('https://example.test'),
+      client: MockClient(
+        (_) async => http.Response(
+          '{"code":"reader_unavailable","because":"upstream_key_rejected",'
+          '"refused":401}',
+          503,
+          headers: {'retry-after': '7'},
+        ),
+      ),
+    );
+    addTearDown(api.close);
+    await expectLater(
+      api.get(Operation.readerAddNote, path: {'id': 'harbor'}, body: _note),
+      throwsA(
+        isA<ApiFailure>()
+            .having((e) => e.status, 'status', 401)
+            .having((e) => e.libraryRejected, 'the library refused', isTrue)
+            .having((e) => e.wait, 'wait', const Duration(seconds: 7)),
+      ),
+    );
+  });
+
+  test('the TV leaves a refused place alone for longer and longer', () async {
+    final server = _Server()
+      ..refusal = const ApiFailure(401, 'upstream_key_rejected');
+    var now = DateTime(2026);
+    final waiting = DeviceStorage(
+      {},
+    ).isolate(() => WaitingPlaces(server.tv, 'ann', now: () => now));
+    await waiting.keep(
+      'harbor',
+      edition: 'one',
+      href: 'c',
+      offset: 7,
+      revision: 0,
+    );
+    for (var minute = 0; minute < 120; minute++) {
+      await waiting.send();
+      now = now.add(const Duration(minutes: 1));
+    }
+    expect(server.writes.length, inInclusiveRange(9, 13));
+    server.refusal = null;
+    now = now.add(const Duration(minutes: 15));
+    await waiting.send();
+    expect(await waiting.of('harbor'), isNull);
+  });
+
+  testWidgets('a refused finished mark is tried again by itself, less and less '
+      'often, and goes once', (tester) async {
+    var refused = true, marks = 0;
+    final told = <ApiFailure>[];
+    final api = Api(
+      Uri.parse('https://example.test'),
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/me')) {
+          return http.Response(
+            '{"id":"ann","role":"reader","name":"Ann","permissions":{}}',
+            200,
+          );
+        }
+        if (request.method == 'GET') return http.Response('{}', 200);
+        marks++;
+        return refused
+            ? http.Response(
+                '{"code":"reader_unavailable",'
+                '"because":"upstream_key_rejected","refused":401}',
+                503,
+              )
+            : http.Response('{}', 200);
+      }),
+    );
+    final downloads = Downloads(
+      SavedBooks(MemoryStore(), ShelfFiles(), 'ann'),
+      api,
+      'ann',
+      allowed: false,
+    )..held = told.add;
+    addTearDown(downloads.dispose);
+    await downloads.finishes.keep('harbor', over: true, at: DateTime(2026));
+    unawaited(downloads.sendPlaces());
+    for (var minute = 0; minute < 60; minute++) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(marks, inInclusiveRange(8, 14));
+    expect(told.first.libraryRejected, isTrue);
+    refused = false;
+    final before = marks;
+    for (var minute = 0; minute < 60; minute++) {
+      await tester.pump(const Duration(minutes: 1));
+    }
+    expect(marks, before + 1);
   });
 }

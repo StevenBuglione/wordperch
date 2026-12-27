@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import 'replay.dart';
 import 'storage.dart';
@@ -64,8 +65,11 @@ class CardQueue extends Replay {
 
   @override
   Future<void> send() async {
+    final passed = <Object?>{};
     while (active) {
-      final next = await storage.update((v) => v.firstOrNull);
+      final next = await storage.update(
+        (v) => v.where((op) => !passed.contains(op['reviewId'])).firstOrNull,
+      );
       if (!active || next == null) break;
       bool rejected = false;
       try {
@@ -85,7 +89,10 @@ class CardQueue extends Replay {
           'operation_reused',
           'invalid_card_grade',
         }.contains(e.code)) {
-          break;
+          put(e);
+          if (holdsForAll(e)) break;
+          passed.add(next['reviewId']);
+          continue;
         }
         rejected = true;
       } on Object catch (_) {

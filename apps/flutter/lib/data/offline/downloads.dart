@@ -14,6 +14,7 @@ import '../which_reading.dart';
 import 'kept_item.dart';
 import 'kept_recordings.dart';
 import 'kept_shelf.dart';
+import 'later_tries.dart';
 import 'left_finishes.dart';
 import 'left_places.dart';
 import 'picture_keeper.dart';
@@ -60,12 +61,15 @@ class Downloads {
   final _saving = <String>{}, _earlier = <String>{};
   int _window = 0;
   bool _active = true;
+  void Function(ApiFailure refusal)? held;
+  late final _tries = LaterTries(() => unawaited(sendPlaces()));
   void Function()? _unwatch;
   double Function()? _pixels;
   bool _filling = false, _again = false, _checking = false;
 
   void dispose() {
     _active = false;
+    _tries.dispose();
     _unwatch?.call();
     keeper?.dispose();
   }
@@ -560,12 +564,23 @@ class Downloads {
   Future<int> _sendPlaces() async {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
+    ApiFailure? refusal;
+    void later(ApiFailure answer) {
+      if (answer.status != 0) refusal ??= answer;
+    }
+
     try {
-      sent += await left.send(refused: _refused, mine: _signedIn);
+      sent += await left.send(refused: _refused, mine: _signedIn, held: later);
+    } on ApiFailure catch (failure) {
+      later(failure);
     } on Object catch (_) {}
     try {
-      await finishes.send(api, refused: _refused, mine: _signedIn);
+      await finishes.send(api, refused: _refused, mine: _signedIn, held: later);
+    } on ApiFailure catch (failure) {
+      later(failure);
     } on Object catch (_) {}
+    if (_active) _tries.after(refusal);
+    if (refusal case final answer? when _active) held?.call(answer);
     var waiting = const <SavedEntry>[];
     try {
       waiting = (await books.list()).where((e) => e.waiting).toList();
