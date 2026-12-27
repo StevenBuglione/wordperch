@@ -4,7 +4,7 @@ use crate::ReaderEvent;
 use crate::plugin::Exports;
 
 #[doc(hidden)]
-#[expect(clippy::mem_forget, reason = "wit-bindgen generates this code")]
+#[expect(clippy::same_length_and_capacity, reason = "wit-bindgen generates this code")]
 pub mod bindings {
     wit_bindgen::generate!({
         world: "event-chapters-plugin",
