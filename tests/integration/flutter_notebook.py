@@ -122,13 +122,11 @@ def verify(engine, width, height):
             expect(button(page, "Select notes")).to_be_visible()
             page.keyboard.press("Escape")
             expect(button(page, "Select notes")).to_have_count(0)
-            # The page behind may lose the keyboard or still hold it. The menu takes it all the same.
-            for _ in range(3 if width > 600 else 0):
-                page.keyboard.press("Escape")
-                # A mouse that rests on the button shows its hint, and the hint's words join the button's name.
+            # A mouse that rests on the button shows its hint, which must not take the Escape meant for the menu.
+            for _ in range(6 if width > 600 else 0):
                 page.mouse.move(width * .6, height * .9)
                 page.wait_for_timeout(300)
-                click(page, "Notebook tools")
+                button(page, "Notebook tools").click()
                 expect(button(page, "Select notes")).to_be_visible()
                 page.keyboard.press("Escape")
                 expect(button(page, "Select notes")).to_have_count(0)
