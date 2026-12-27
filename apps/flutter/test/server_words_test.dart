@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/admin/feedback.dart';
 import 'package:wordperch_playground/reader/admin/jobs.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
 import 'package:wordperch_playground/reader/admin/plugin_registry.dart';
@@ -39,6 +40,11 @@ void main() {
       'down',
     ], jobAction);
     expect(jobState(english, ''), isNull);
+  });
+
+  test('what a message to the owner is about is said in both languages', () {
+    bothLanguages(['problem', 'book'], feedbackKind);
+    expect(feedbackKind(spanish, 'idea'), 'Idea');
   });
 
   test('what a reader may do is said in both languages', () {

@@ -52,7 +52,7 @@ class OwnerFeedback extends StatelessWidget {
                       'done' => context.words.adminFeedbackDone,
                       _ => context.words.adminFeedbackRead,
                     },
-                    item['kind'],
+                    feedbackKind(context.words, item['kind'] as String?),
                     item['bookTitle'],
                     if (item['createdAt'] != null)
                       dateAt(context, item['createdAt'] as int?),
@@ -149,3 +149,10 @@ class _FeedbackActions extends StatelessWidget {
     );
   }
 }
+
+String? feedbackKind(ReaderStrings w, String? kind) => switch (kind) {
+  'idea' => w.adminFeedbackIdea,
+  'problem' => w.adminFeedbackProblem,
+  'book' => w.adminFeedbackBook,
+  _ => kind,
+};

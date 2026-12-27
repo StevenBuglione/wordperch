@@ -505,7 +505,11 @@ class _StepState extends State<_Step> {
                       onPressed: () => s.move('resume', row['id'] as String),
                       child: Text(context.words.libraryBookResume),
                     )
-                  : Text(row['state'] as String),
+                  : Text(
+                      row['state'] == 'done'
+                          ? context.words.commonDone
+                          : context.words.settingsNotYet,
+                    ),
             ),
           if (s.progress['dismissed'] != true &&
               s.steps.any((row) => row['state'] == 'skipped'))

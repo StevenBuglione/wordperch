@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
 import 'common.dart';
+import 'jobs.dart';
 
 class MetadataJobs extends StatelessWidget {
   const MetadataJobs(this.api, {super.key});
@@ -32,7 +33,7 @@ class MetadataJobs extends StatelessWidget {
                   job['visibility'] == 'shared'
                       ? context.words.adminJobAllReaders
                       : job['reader'],
-                  job['state'],
+                  jobState(context.words, job['state'] as String? ?? ''),
                   context.words.adminJobAmount(
                     job['completedStages'] ?? 0,
                     job['totalStages'] ?? 1,
