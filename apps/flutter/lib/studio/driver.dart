@@ -125,6 +125,9 @@ class Driver {
           _ when label.startsWith('Mae Linden, ') => 'Mae Linden',
           _ when label.startsWith('All highlights and notes. ') =>
             '@olderNotes',
+          _ when label.split(', ').first == 'The crossing' => 'Chapter 1',
+          _ when label.startsWith('The missing bridge ') =>
+            'The missing bridge The River Gate',
           'The River Gate, journal' => '@journal',
           _ when label.startsWith('Why Mara trusts the map. ') => '@notePage',
           _ when label.startsWith('Everything about tides. ') => '@longPage',
