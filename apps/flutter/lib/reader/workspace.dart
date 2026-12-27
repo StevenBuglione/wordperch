@@ -743,7 +743,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
       onHide: session.elsewhere.left,
-      onShow: () => unawaited(session.elsewhere.returned()),
+      onShow: () {
+        unawaited(session.elsewhere.returned());
+        unawaited(session.alerts.returned());
+      },
     );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());

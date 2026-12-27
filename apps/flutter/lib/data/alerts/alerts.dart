@@ -40,10 +40,12 @@ class DeviceAlerts extends ChangeNotifier {
   bool get enabled => _local['alerts.device'] == 'on';
   bool _closed = false, _leaving = false;
   bool reading = false;
+  int? _checkedOn;
   Timer? _poll;
   Future<void> _tail = Future.value();
   int get _now => clock().millisecondsSinceEpoch ~/ 1000;
   int get _minutes => clock().timeZoneOffset.inMinutes;
+  int get _today => AlertPolicy.day(_now, _minutes);
   static const _whose = 'alerts.reader';
   static const _keys = [
     _whose,
@@ -118,6 +120,9 @@ class DeviceAlerts extends ChangeNotifier {
   Future<void> changed(Values values) => _queue(() async {
     if (_device != null) await _sync(values);
   });
+  Future<void> returned() => _queue(() async {
+    if (_device != null && enabled && _checkedOn != _today) await _sync();
+  });
   Future<void> languageChanged() => _queue(() async {
     if (_device != null) await _sync();
   });
@@ -165,6 +170,7 @@ class DeviceAlerts extends ChangeNotifier {
       final sub = await host.subscribe(config);
       if (_closed || _leaving) return;
       if (sub == null) {
+        _checkedOn = _today;
         await _setStatus(host.background ? 'background' : 'unavailable');
         return;
       }
@@ -176,6 +182,7 @@ class DeviceAlerts extends ChangeNotifier {
       final language = account.api.language;
       if (language != null) await _save({'alerts.language': language});
       await registration.register(_id, host, sub, _minutes);
+      _checkedOn = _today;
       await _save({'push.registered': '1'});
       await _setStatus('on');
     } on Object {
@@ -245,7 +252,7 @@ class DeviceAlerts extends ChangeNotifier {
     return _queue(() async {
       if (_device == null) return;
       await _save({
-        'alerts.readDay': '${AlertPolicy.day(_now, _minutes)}',
+        'alerts.readDay': '$_today',
         if (title.trim().isNotEmpty) 'alerts.book': title,
       });
       await _schedule();

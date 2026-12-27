@@ -152,7 +152,8 @@ void main() {
       expect(due(0), isEmpty);
     },
   );
-  final now = DateTime.utc(2026, 6, 1, 12);
+  final noon = DateTime.utc(2026, 6, 1, 12);
+  var now = noon;
   final seconds = now.millisecondsSinceEpoch ~/ 1000;
   late List<http.Request> calls;
   late _Phone phone;
@@ -161,6 +162,7 @@ void main() {
   late Api api;
   var preferencesFail = false;
   void create({bool tv = false}) {
+    now = noon;
     preferencesFail = false;
     calls = [];
     local = {'push.device': 'prior-device'};
@@ -336,6 +338,29 @@ void main() {
     expect(registration.url.path, '/api/v2/me/push/prior-device');
     expect(registration.headers['Accept-Language'], 'es');
   });
+  test(
+    'coming back registers again once a day, and only if it is on',
+    () async {
+      create();
+      Iterable<http.Request> registrations() =>
+          calls.where((r) => r.method == 'PUT');
+      await alerts.returned();
+      await alerts.start();
+      calls.clear();
+      now = noon.add(const Duration(days: 1));
+      await alerts.returned();
+      expect(calls, isEmpty, reason: 'notifications are off');
+      await alerts.enable(true);
+      calls.clear();
+      await alerts.returned();
+      expect(calls, isEmpty, reason: 'it registered today');
+      now = noon.add(const Duration(days: 2));
+      alerts.account.api.language = 'es';
+      await alerts.returned();
+      await alerts.returned();
+      expect(registrations().single.headers['Accept-Language'], 'es');
+    },
+  );
   test('returning from a background notification does not repeat it', () async {
     create();
     await alerts.start();
