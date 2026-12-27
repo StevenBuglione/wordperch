@@ -9,6 +9,7 @@ import 'package:wordperch_playground/ui/couch/standing.dart';
 import 'support/couch.dart';
 
 const _facts = '2019 · 9 hours';
+const _around = 24.0;
 
 void main() {
   Future<Couch> open(WidgetTester tester) => Couch.page(
@@ -101,10 +102,13 @@ void main() {
             true,
             child: RepaintBoundary(
               key: shot,
-              child: PosterFrame(
-                width: width,
-                says: _facts,
-                child: const ColoredBox(color: Color(0xffffffff)),
+              child: Padding(
+                padding: const EdgeInsets.all(_around),
+                child: PosterFrame(
+                  width: width,
+                  says: _facts,
+                  child: const ColoredBox(color: Color(0xffffffff)),
+                ),
               ),
             ),
           ),
@@ -119,12 +123,13 @@ void main() {
         box.globalToLocal(seen.bottomRight),
       );
       final top = line.top;
+      final beside = line.left.round() - 5;
       final light = (await tester.runAsync(() async {
         final image = await box.toImage();
         final bytes = (await image.toByteData())!;
         final column = [
           for (var y = 0; y < image.height; y++)
-            bytes.getUint8(y * image.width * 4),
+            bytes.getUint8((y * image.width + beside) * 4),
         ];
         image.dispose();
         return column;
@@ -134,7 +139,7 @@ void main() {
       expect(at(top + line.height / 2), lessThan(26));
       expect(at(top + line.height - 2), lessThan(26));
       expect(at(top - line.height / 2), lessThan(90));
-      expect(at(width * .75), greaterThan(240));
+      expect(at(_around + width * .75), greaterThan(240));
     });
   }
 }

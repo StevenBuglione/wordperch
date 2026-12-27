@@ -12,7 +12,7 @@ use super::hosting::Hosting;
 use super::keys::VaultKeys;
 use super::opencode::{OpenCodeProvider, ReaderRoute};
 use super::plugged::PluggedProvider;
-use super::readers::{ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
+use super::readers::{Begun, ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
 use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute};
 use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
@@ -43,6 +43,7 @@ pub struct Wiring {
     pub relay: ImageFn,
     pub keys: super::keys::Keys,
     pub settings: Settings,
+    pub begun: Begun,
 }
 
 impl std::fmt::Debug for Wiring {
@@ -166,7 +167,9 @@ pub fn claude(wiring: &Wiring) -> Entry {
 
 fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
-    let connections = ReaderProviders::new(Arc::new(provider.clone())).remembering(&wiring.store);
+    let connections = ReaderProviders::new(Arc::new(provider.clone()))
+        .remembering(&wiring.store)
+        .continuing(&wiring.begun);
     (
         entry("claude", "Claude", "claude.ai", connections, "paste_code"),
         provider,
@@ -192,7 +195,8 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let check = Arc::clone(&operator);
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .operator(operator)
-        .remembering(&wiring.store);
+        .remembering(&wiring.store)
+        .continuing(&wiring.begun);
     let entry = Entry {
         slot: Some(vault::CODEX),
         not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
@@ -308,6 +312,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     });
     let connections = ReaderProviders::new(Arc::new(provider))
         .remembering(&wiring.store)
+        .continuing(&wiring.begun)
         .precheck(precheck)
         .explain(explain);
     Entry {
@@ -479,6 +484,10 @@ impl Accounts {
             named,
             plugged: Mutex::default(),
         }
+    }
+
+    pub fn begun(&self) -> Begun {
+        self.wiring.begun.clone()
     }
 
     #[must_use]

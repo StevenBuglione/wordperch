@@ -201,6 +201,7 @@ pub(super) async fn booth() -> Booth {
         relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
         keys: wordperch_providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
         settings: wordperch_providers::settings::Settings::of::<wordperch_intelligence::Intelligence>(),
+        begun: wordperch_providers::readers::Begun::default(),
     };
     let id = agy.world.supplied().id.clone();
     Booth {

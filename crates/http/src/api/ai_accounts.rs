@@ -1,10 +1,13 @@
+#[cfg(test)]
+mod tests;
+
 use crate::hosts::{Accounts, Entry};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{AiAnswer, AiQuestion, AiQuestionLink, AiQuestionState};
-use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup};
 use wordperch_providers_api::readers::{Agreement, ReaderProviders as _};
 
 use axum::http::request::Parts;
@@ -71,43 +74,74 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) struct Held<S: Services>(tokio::sync::OnceCell<Arc<Accounts<S>>>);
+pub(super) struct Held<S: Services> {
+    settled: tokio::sync::OnceCell<Arc<Accounts<S>>>,
+    before: tokio::sync::Mutex<Option<Arc<Accounts<S>>>>,
+}
 
 impl<S: Services> Default for Held<S> {
     fn default() -> Self {
-        Self(tokio::sync::OnceCell::new())
+        Self {
+            settled: tokio::sync::OnceCell::new(),
+            before: tokio::sync::Mutex::default(),
+        }
     }
 }
 
 #[cfg(test)]
 impl<S: Services> Held<S> {
     pub(super) fn holding(accounts: Accounts<S>) -> Self {
-        Self(tokio::sync::OnceCell::new_with(Some(Arc::new(accounts))))
+        Self {
+            settled: tokio::sync::OnceCell::new_with(Some(Arc::new(accounts))),
+            before: tokio::sync::Mutex::default(),
+        }
     }
 }
 
 impl<S: Services> std::fmt::Debug for Held<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("Held").field(&self.0).finish()
+        f.debug_struct("Held")
+            .field("settled", &self.settled)
+            .finish_non_exhaustive()
     }
 }
 
 pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accounts<S>>, Stop> {
-    if let Some(held) = api.ai_accounts.0.get() {
+    if let Some(held) = api.ai_accounts.settled.get() {
         return Ok(Arc::clone(held));
     }
-    let HostStart::Settled(host) = api.agent_host.soon(api).await else {
-        return Ok(assemble(api, None).await?);
-    };
-    let held = api
-        .ai_accounts
-        .0
-        .get_or_try_init(|| Box::pin(assemble(api, host.as_ref())))
-        .await?;
-    Ok(Arc::clone(held))
+    let start = api.agent_host.soon(api).await;
+    Ok(Box::pin(after(api, start)).await?)
 }
 
-async fn assemble<S: Services>(api: &Arc<Api<S>>, host: Option<&Arc<AgentHost>>) -> Result<Arc<Accounts<S>>, Error> {
+async fn after<S: Services>(api: &Arc<Api<S>>, start: HostStart) -> Result<Arc<Accounts<S>>, Error> {
+    let mut before = api.ai_accounts.before.lock().await;
+    if let Some(held) = api.ai_accounts.settled.get() {
+        return Ok(Arc::clone(held));
+    }
+    match start {
+        HostStart::Settled(host) => {
+            let accounts = assemble(api, host.as_ref(), before.as_deref()).await?;
+            let settled = api.ai_accounts.settled.get_or_init(async || accounts).await;
+            *before = None;
+            Ok(Arc::clone(settled))
+        }
+        HostStart::Waiting => {
+            if let Some(held) = before.as_ref() {
+                return Ok(Arc::clone(held));
+            }
+            let accounts = assemble(api, None, None).await?;
+            *before = Some(Arc::clone(&accounts));
+            Ok(accounts)
+        }
+    }
+}
+
+async fn assemble<S: Services>(
+    api: &Arc<Api<S>>,
+    host: Option<&Arc<AgentHost>>,
+    earlier: Option<&Accounts<S>>,
+) -> Result<Arc<Accounts<S>>, Error> {
     let store = api.store()?;
     let harnesses = S::harnesses(api.plugin_host().await);
     let weak: Weak<Api<S>> = Arc::downgrade(api);
@@ -122,8 +156,11 @@ async fn assemble<S: Services>(api: &Arc<Api<S>>, host: Option<&Arc<AgentHost>>)
         Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
         host,
         harnesses,
-        openrouter_api,
-        Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
+        Setup {
+            openrouter_api,
+            turns: Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
+            earlier,
+        },
     )))
 }
 

@@ -1,7 +1,8 @@
+mod begun;
 mod settling;
 mod standing_by;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -13,6 +14,8 @@ use super::task::{self, TaskRequest, TaskResult};
 use super::turn_taking::{Running, TurnTaking};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
 use crate::settings;
+pub use begun::Begun;
+use begun::{Flow, Handoff, Open};
 use settling::Settling;
 use wordperch_intelligence_api::tasks::problems::EMPTY;
 use wordperch_providers_api::gate::{Outcome, Receipt, Usage};
@@ -28,26 +31,13 @@ pub type PrecheckFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 pub type ExplainFn = Arc<dyn Fn(&str, &'static str) -> &'static str + Send + Sync>;
 pub type ClockFn = Arc<dyn Fn() -> i64 + Send + Sync>;
 
-struct Flow {
-    owner: String,
-    sign_in: Arc<dyn SignIn>,
-    expires: i64,
-}
-
-struct Handoff {
-    owner: String,
-    digest: [u8; 32],
-    expires: i64,
-}
-
 pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
     operator: Option<OperatorFn>,
     precheck: PrecheckFn,
     explain: ExplainFn,
     now: ClockFn,
-    flows: Mutex<HashMap<String, Flow>>,
-    handoffs: Mutex<HashMap<String, Handoff>>,
+    open: Arc<Open>,
     turns: TurnTaking,
     refused: Mutex<HashSet<String>>,
     store: Option<Arc<Store>>,
@@ -72,8 +62,7 @@ impl ReaderProviders {
             precheck: Arc::new(|_| None),
             explain: Arc::new(|_, reason| reason),
             now: Arc::new(super::now),
-            flows: Mutex::default(),
-            handoffs: Mutex::default(),
+            open: Arc::default(),
             turns: TurnTaking::default(),
             refused: Mutex::default(),
             store: None,
@@ -86,6 +75,12 @@ impl ReaderProviders {
         let known = store.read(|db| settings::refused(db, self.id())).unwrap_or_default();
         self.refused = Mutex::new(known.into_iter().collect());
         self.store = Some(Arc::clone(store));
+        self
+    }
+
+    #[must_use]
+    pub fn continuing(mut self, begun: &Begun) -> Self {
+        self.open = begun.of(self.id());
         self
     }
 
@@ -213,7 +208,7 @@ impl ReaderProviders {
     fn prune(&self) {
         let time = (self.now)();
         let expired: Vec<Flow> = {
-            let mut flows = lock(&self.flows);
+            let mut flows = lock(&self.open.flows);
             let ids: Vec<String> = flows
                 .iter()
                 .filter(|(_, f)| f.expires <= time)
@@ -224,12 +219,12 @@ impl ReaderProviders {
         for flow in expired {
             flow.sign_in.cancel();
         }
-        lock(&self.handoffs).retain(|_, h| h.expires > time);
+        lock(&self.open.handoffs).retain(|_, h| h.expires > time);
     }
 
     fn cancel_flows_of(&self, reader: &str) {
         let mine: Vec<Flow> = {
-            let mut flows = lock(&self.flows);
+            let mut flows = lock(&self.open.flows);
             let ids: Vec<String> = flows
                 .iter()
                 .filter(|(_, f)| f.owner == reader)
@@ -275,7 +270,7 @@ impl ReaderProviders {
         Self::connection(reader)?;
         self.sign_in_allowed(reader)?;
         self.prune();
-        let mut handoffs = lock(&self.handoffs);
+        let mut handoffs = lock(&self.open.handoffs);
         if handoffs.values().filter(|h| h.owner == reader).count() >= 3 {
             return Err(self.code("sign_in_busy"));
         }
@@ -301,7 +296,7 @@ impl ReaderProviders {
         }
         self.prune();
         let held = {
-            let mut handoffs = lock(&self.handoffs);
+            let mut handoffs = lock(&self.open.handoffs);
             let found = handoffs
                 .get(&key(reference))
                 .is_some_and(|h| wordperch_crypto::tokens::verifier_matches(reference, &h.digest));
@@ -333,7 +328,7 @@ impl ReaderProviders {
             expires_at: expires,
             user_code: sign_in.user_code().map(str::to_owned),
         };
-        lock(&self.flows).insert(
+        lock(&self.open.flows).insert(
             id,
             Flow {
                 owner: reader.to_owned(),
@@ -350,7 +345,7 @@ impl ReaderProviders {
         }
         self.prune();
         let sign_in = {
-            let flows = lock(&self.flows);
+            let flows = lock(&self.open.flows);
             flows
                 .get(flow)
                 .filter(|f| f.owner == reader)
@@ -359,7 +354,7 @@ impl ReaderProviders {
         let sign_in = sign_in.ok_or_else(|| self.code("sign_in_invalid"))?;
         let prepared = self.guarded(sign_in.prepare(code))?;
         let removed = {
-            let mut flows = lock(&self.flows);
+            let mut flows = lock(&self.open.flows);
             let same = flows.get(flow).is_some_and(|f| Arc::ptr_eq(&f.sign_in, &sign_in));
             if same { flows.remove(flow) } else { None }
         };
@@ -374,7 +369,7 @@ impl ReaderProviders {
     }
 
     pub fn progress(&self, reader: &str, flow: &str) -> &'static str {
-        let mut flows = lock(&self.flows);
+        let mut flows = lock(&self.open.flows);
         let Some(held) = flows.get(flow).filter(|f| f.owner == reader) else {
             return "cancelled";
         };
@@ -400,7 +395,7 @@ impl ReaderProviders {
 
     pub fn cancel_sign_in(&self, reader: &str, flow: &str) {
         let gone = {
-            let mut flows = lock(&self.flows);
+            let mut flows = lock(&self.open.flows);
             if flows.get(flow).is_some_and(|f| f.owner == reader) {
                 flows.remove(flow)
             } else {
