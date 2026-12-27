@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/reader_sheet.dart';
 import '../components.dart';
+import '../sound_room.dart';
 import 'route.dart';
 
 Future<void> openSettingsMenu(
@@ -20,6 +21,6 @@ Future<void> openSettingsMenu(
     backgroundColor: Colors.transparent,
     constraints: const BoxConstraints(),
     timing: SheetMotion.form,
-    builder: (context) => settingsBounds(page),
+    builder: (context) => settingsBounds(SoundRoom(page)),
   );
 }

@@ -17,6 +17,7 @@ import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
+import 'sound_room.dart';
 
 export '../ui/adaptive.dart';
 export 'navigation.dart';
@@ -242,7 +243,7 @@ Future<T?> showPage<T>(
   MaterialPageRoute(
     allowSnapshotting: allowSnapshotting,
     settings: RouteSettings(arguments: location),
-    builder: (_) => page,
+    builder: (_) => SoundRoom(page),
   ),
 );
 Future<T?> showPanel<T>(BuildContext context, Widget child) {
