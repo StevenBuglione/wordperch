@@ -232,7 +232,7 @@
     {"type":"table","name":"found_detail","tbl_name":"found_detail","sql":"CREATE TABLE found_detail (\n    copy_id TEXT PRIMARY KEY NOT NULL REFERENCES library_copy(id) ON DELETE CASCADE,\n    fields TEXT NOT NULL\n) STRICT"},
     {"type":"table","name":"highlight_day","tbl_name":"highlight_day","sql":"CREATE TABLE highlight_day (\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    day INTEGER NOT NULL,\n    note_id TEXT,\n    PRIMARY KEY (principal_id, day)\n) STRICT, WITHOUT ROWID"},
     {"type":"table","name":"home_book_tags","tbl_name":"home_book_tags","sql":"CREATE TABLE home_book_tags (\n    book_id TEXT PRIMARY KEY,\n    tags TEXT NOT NULL,\n    source_sha256 TEXT NOT NULL,\n    tagged_at INTEGER NOT NULL\n)"},
-    {"type":"table","name":"home_date","tbl_name":"home_date","sql":"CREATE TABLE home_date (\n    id TEXT PRIMARY KEY,\n    title TEXT NOT NULL,\n    starts TEXT NOT NULL,\n    ends TEXT NOT NULL,\n    words TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n)"},
+    {"type":"table","name":"home_date","tbl_name":"home_date","sql":"CREATE TABLE home_date (\n    id TEXT PRIMARY KEY,\n    title TEXT NOT NULL,\n    starts TEXT NOT NULL,\n    ends TEXT NOT NULL,\n    words TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n, yearly INTEGER NOT NULL DEFAULT 0 CHECK (yearly IN (0, 1)))"},
     {"type":"table","name":"home_edition","tbl_name":"home_edition","sql":"CREATE TABLE home_edition (\n    day TEXT PRIMARY KEY,\n    source TEXT NOT NULL CHECK (source IN ('rules', 'model')),\n    body TEXT NOT NULL,\n    created_at INTEGER NOT NULL\n)"},
     {"type":"table","name":"home_featured","tbl_name":"home_featured","sql":"CREATE TABLE home_featured (\n    book_id TEXT NOT NULL,\n    day TEXT NOT NULL,\n    PRIMARY KEY (book_id, day)\n)"},
     {"type":"table","name":"home_setting","tbl_name":"home_setting","sql":"CREATE TABLE home_setting (\n    id INTEGER PRIMARY KEY CHECK (id = 1),\n    body TEXT NOT NULL\n)"},
@@ -581,6 +581,7 @@
     {"version":"144","sha256":"6bbaf8453a962d1eff18fc3c2ca22d56d19d91a1760381b99298f28a3ab199ca"},
     {"version":"145","sha256":"aae1506b2d1043d5d2049eae48f6a4c69d80f5d25860a1137daf4319fb87ec75"},
     {"version":"146","sha256":"a6b9e8e292c74245701eddd4c3f52b129fe766f0444e72ea18ab768eee9f5fd2"},
-    {"version":"147","sha256":"40576b5b087a3789e6a021d0d3d33659a87c7de0da024c31775d60082127ce12"}
+    {"version":"147","sha256":"40576b5b087a3789e6a021d0d3d33659a87c7de0da024c31775d60082127ce12"},
+    {"version":"148","sha256":"5409b38768375f22d1e3a98caceac885203246beaab5d4ae93ad7c18c13ce106"}
   ]
 }
