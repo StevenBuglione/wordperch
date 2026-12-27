@@ -12,6 +12,7 @@ import '../../ui/whole_words.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../loan_actions.dart';
 import '../shelves.dart';
 import 'cover_faces.dart';
 import 'home_words.dart';
@@ -277,6 +278,7 @@ class _ShelfCover extends StatelessWidget {
     final height = heightOf(context);
     final cover = CoverRef.of(book);
     final length = readingLength(context, book);
+    final lent = loanStanding(context, book);
     final large = largeText(context);
     return ValueListenableBuilder(
       valueListenable: CoverFaces.of(session).watch(cover),
@@ -293,7 +295,7 @@ class _ShelfCover extends StatelessWidget {
           child: CoverPress(
             session,
             book,
-            [book.title, ?book.author, ?length].join(', '),
+            [book.title, ?book.author, ?lent, ?length].join(', '),
             () => open(book),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,11 +314,11 @@ class _ShelfCover extends StatelessWidget {
                   _name(context, width, PhoneText.note, quiet(context)),
                 ] else ...[
                   _name(context, width, PhoneText.second, null),
-                  if (book.author case final author?)
+                  if (lent ?? book.author case final said?)
                     text(
-                      author,
+                      said,
                       PhoneText.note.size,
-                      lines: large ? 2 : 1,
+                      lines: large || lent != null ? 2 : 1,
                       color: quiet(context),
                     ),
                   if (timed && length != null)

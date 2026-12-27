@@ -15,6 +15,7 @@ import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../listening/recorded_line.dart';
+import '../../loan_actions.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
@@ -180,7 +181,10 @@ class _CouchBookState extends State<CouchBook> {
         opened: true,
         most: 5,
         tale: details == null ? null : BookTale.whole(shown, details),
-        badge: (context, tale) => [?tale.place(words)],
+        badge: (context, tale) => [
+          ?borrowedLine(context, shown),
+          ?tale.place(words),
+        ],
         first: (_, tale) => [
           ?shown.author ?? details?.writers.firstOrNull,
           ...tale.genres,
