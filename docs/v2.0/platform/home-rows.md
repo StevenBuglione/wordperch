@@ -113,6 +113,24 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
 - **No setting.** Home's rows have no switches and no order to arrange. A choice saved by an earlier version still applies, and Theme & text shows **Use the usual layout** for it. See [what left Settings](phone-settings.md#what-left-settings).
 - **Nothing moves after Home is shown.** The reader's own shelves, the week and the films come from other requests than Home. They start together with it, and Home waits up to a second for them. A shelf or week that takes longer goes in only below the screen, where nobody is reading, or comes with the next Home. `HomeRest` holds the answers and `LateRow` finds the place.
 
+## How it looks
+
+Drawn by `home_every_display_test.dart` with invented books, from the top of Home to its end:
+
+![Home on a phone](../../images/home/phone.jpg)
+
+![Home on a phone, with Because you read Orchard hidden by a choice saved earlier](../../images/home/phone-row-off.jpg)
+
+![Home on a phone held sideways](../../images/home/phone-sideways.jpg)
+
+![Home on a tablet](../../images/home/tablet.jpg)
+
+![Home on a tablet held sideways](../../images/home/tablet-sideways.jpg)
+
+![Home on the web](../../images/home/web.jpg)
+
+![Home on a TV](../../images/home/tv.jpg)
+
 ## Verification
 
 - The unit tests in `wordperch_library::home` cover holiday windows and peaks, seasons across the year and whole-word matching.

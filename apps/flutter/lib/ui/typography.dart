@@ -82,6 +82,7 @@ Widget text(
   int? lines,
   TextAlign? align,
   PhoneText? phone,
+  bool heading = false,
 }) => Builder(
   builder: (context) {
     final words = Text(
@@ -103,7 +104,10 @@ Widget text(
       textAlign: align,
       overflow: lines == null ? null : TextOverflow.ellipsis,
     );
-    return lines == 1 ? words : Unbroken.of(context, words);
+    final whole = lines == 1 ? words : Unbroken.of(context, words);
+    return heading
+        ? Semantics(container: true, header: true, child: whole)
+        : whole;
   },
 );
 

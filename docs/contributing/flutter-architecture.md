@@ -306,7 +306,7 @@ Playwright's WebKit on Linux shows each WebGL frame only when the next one is dr
 
 ## Titles a screen reader can jump to
 
-Mark every title with `Semantics(header: true)`. This Flutter tells iPhone and Android about a heading only if it also has a `headingLevel`. `SpokenHeadings` (`lib/ui/spoken_headings.dart`) gives level 2 to every marked title without one, so no page has to. The browser does the same by itself. TalkBack and VoiceOver then say "Heading" and can move from title to title. `test/steady_semantics_test.dart` checks what the phone is told, and `test/notebook_access_test.dart` that every Notebook page has a heading, a name for each control and whole words at the largest text size.
+Mark every title with `Semantics(header: true)`. This Flutter tells iPhone and Android about a heading only if it also has a `headingLevel`. `SpokenHeadings` (`lib/ui/spoken_headings.dart`) gives level 2 to every marked title without one, so no page has to. The browser does the same by itself. TalkBack and VoiceOver then say "Heading" and can move from title to title. For words drawn with `text()` or `WholeWords`, pass `heading: true` instead. `test/phone_look_test.dart` opens every phone page and fails on large, bold words that aren't a heading, a button or a field, so add a new page to `test/support/phone_pages.dart`. A page that isn't there calls `plainTitles` in its own test. `test/steady_semantics_test.dart` checks what the phone is told, and `test/notebook_access_test.dart` that every Notebook page has a heading, a name for each control and whole words at the largest text size.
 
 ## Reproduce
 
