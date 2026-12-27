@@ -48,6 +48,7 @@ class ListeningControls extends StatelessWidget {
        bookLeft = null,
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
+  static const coverRoom = 42.0;
   final double expanded, collapse, lift;
   final HeardBook player;
   final String title;
@@ -164,7 +165,7 @@ class ListeningControls extends StatelessWidget {
     );
     final heading = Row(
       children: [
-        if (mini > 0) SizedBox(width: 42 * mini),
+        if (mini > 0) SizedBox(width: coverRoom * mini),
         Expanded(
           child: switch (contents) {
             final open? when portrait => Press(

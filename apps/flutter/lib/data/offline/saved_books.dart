@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
+import '../asked_place.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'book_files.dart';
 import 'left_places.dart';
 import 'saved_copy.dart';
@@ -228,12 +230,18 @@ class SavedBooks {
     required bool waiting,
     bool unnamed = false,
     Checkpoint? replacing,
+    WhichReading reading = anyReading,
+    WhichReading? instead,
+    AskedPlace? asked,
   }) => _run((entries) async {
     final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
     if (index < 0) return false;
     final copy = await _read(entries[index]);
     if (copy == null ||
-        replacing != null && (!copy.waiting || copy.place != replacing)) {
+        replacing != null &&
+            (!copy.waiting ||
+                copy.place != replacing ||
+                instead != null && copy.reading != instead)) {
       return false;
     }
     if (replacing == null &&
@@ -242,10 +250,17 @@ class SavedBooks {
         copy.place!.revision > value.revision) {
       return false;
     }
-    final source = jsonEncode(
-      {...copy.data, 'place': encodePlace(value), 'placeUnsent': waiting}
-        ..remove('placeNotice'),
-    );
+    final source = jsonEncode({
+      ...{...copy.data}
+        ..remove('placeNotice')
+        ..remove('placeReading')
+        ..remove('placeBegins')
+        ..remove('placeAsked'),
+      'place': encodePlace(value),
+      'placeUnsent': waiting,
+      ...reading.kept,
+      if (waiting) ...keptAsked(asked),
+    });
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,

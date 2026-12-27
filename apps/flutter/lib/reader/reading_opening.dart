@@ -11,6 +11,7 @@ import '../data/progress.dart';
 import '../data/reading_journal.dart';
 import '../data/reading_settings.dart';
 import '../data/waiting_places.dart';
+import '../data/which_reading.dart';
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
@@ -51,7 +52,13 @@ Future<ReadingSession> openReading(
     id,
     editions,
     edition,
-    ReadingJournal(progress, place),
+    ReadingJournal(
+      progress,
+      place,
+      first: edition.chapters.first,
+      reading: saved?.reading,
+      asked: saved?.asked,
+    ),
     await ReadingSettings.open(
       id,
       reader: reader,
@@ -65,8 +72,9 @@ Future<ReadingSession> openReading(
   r.notes = annotations ?? Annotations(api, reader);
   r.print = print;
   try {
-    final left = await _left(waiting, id, edition, place);
-    await _start(r, target, left ?? place, ready);
+    final left = await _left(waiting, id, edition, place, progress.began);
+    if (left?.begins ?? false) r.journal.begin();
+    await _start(r, target, left?.place ?? place, ready);
     if (left != null && target == null) r.changed = true;
     return r;
   } on Object catch (_) {
@@ -86,14 +94,17 @@ Checkpoint? _first(Checkpoint? place, {required bool unnamed}) =>
         at: place.at,
       );
 
-Future<Checkpoint?> _left(
+Future<({Checkpoint place, bool begins})?> _left(
   WaitingPlaces? waiting,
   String book,
   Edition edition,
   Checkpoint? place,
+  int? began,
 ) async {
   final left = await waiting?.of(book);
   if (left == null) return null;
+  final over = left.reading.isOver(began, revision: left.revision);
+  if (over && !WaitingPlaces.ours(left, place)) return null;
   if (left.edition != edition.id ||
       !edition.chapters.contains(left.href) ||
       !WaitingPlaces.wins(left, place)) {
@@ -101,11 +112,14 @@ Future<Checkpoint?> _left(
     return null;
   }
   return (
-    href: left.href,
-    offset: left.offset,
-    revision: place?.revision ?? 0,
-    device: null,
-    at: left.at,
+    place: (
+      href: left.href,
+      offset: left.offset,
+      revision: place?.revision ?? 0,
+      device: null,
+      at: left.at,
+    ),
+    begins: left.reading.begins && !over,
   );
 }
 

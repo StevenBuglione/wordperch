@@ -70,7 +70,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 201] = [
+const AS_IN_THE_BACKUP: [&str; 203] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -96,6 +96,7 @@ const AS_IN_THE_BACKUP: [&str; 201] = [
     "audiobook_place",
     "audiobook_place_receipt",
     "audiobook_recording",
+    "audiobook_start",
     "automation_delivery",
     "automation_event",
     "book_answer",
@@ -244,6 +245,7 @@ const AS_IN_THE_BACKUP: [&str; 201] = [
     "reading_edition",
     "reading_page",
     "reading_resource",
+    "reading_start",
     "saved_study_note",
     "screen_copies",
     "screen_identifiers",

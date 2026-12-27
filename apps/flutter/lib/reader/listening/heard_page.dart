@@ -131,8 +131,8 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
     final there = book.elsewhere;
     if (_asking || there == null) return;
     if (there == _unanswered) {
-      if (book.playing) book.stayHere();
-      return;
+      if (!book.playing) return;
+      if (!there.begun) return book.stayHere();
     }
     if (ModalRoute.isCurrentOf(context) == false) return;
     _asking = true;
@@ -304,7 +304,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
           widget.session,
           _jacket,
           layout.landscape
-              ? Size(math.min(box.maxWidth * .36, 260), layout.height)
+              ? Size(layout.cover(box.maxWidth), layout.height)
               : PlayerSeat.room(layout),
         ),
       ),
@@ -334,8 +334,8 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(width: math.min(box.maxWidth * .36, 260), child: said),
-              SizedBox(width: box.maxWidth * .045),
+              SizedBox(width: layout.cover(box.maxWidth), child: said),
+              SizedBox(width: layout.gap(box.maxWidth)),
               SizedBox(
                 width: layout.controls(box.maxWidth),
                 child: controls(1),

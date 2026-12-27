@@ -101,6 +101,8 @@ enum WpSymbol {
   personAdd(drawPersonAdd),
   personRemove(drawPersonRemove),
   folder(drawFolder),
+  folderIn(drawFolderIn),
+  folderOut(drawFolderOut),
   inbox(drawInbox),
   mail(drawMail),
   mailOpen(drawMailOpen),

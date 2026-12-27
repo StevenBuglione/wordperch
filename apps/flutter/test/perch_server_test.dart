@@ -152,6 +152,7 @@ void main() {
     await FirstStart.run(tester, (start) async {
       for (final (typed, message) in [
         ('nobody.example.com', "Can't reach https://nobody.example.com."),
+        ('stranger.example.com', "doesn't trust the certificate of"),
         ('other.example.com', 'but not as a WordPerch server'),
         ('http://books.example.com', "Enter your server's address"),
         ('my server', "Enter your server's address"),

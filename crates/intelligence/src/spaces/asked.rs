@@ -22,7 +22,7 @@ fn question(r: &Row<'_>) -> rusqlite::Result<Asked> {
 
 pub fn asked(db: &Connection, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT q.id, q.thread_id, q.text, q.href, q.utf16_offset,
+        "WITH {FENCE} SELECT q.id, q.thread_id, q.text, q.href, q.utf16_offset,
             (SELECT c.number FROM reading_chapter c WHERE c.edition_id=q.edition_id AND c.href=q.href
                 AND c.utf16_offset<=q.utf16_offset ORDER BY c.utf16_offset DESC LIMIT 1), q.created_at
             FROM (SELECT m.id, m.thread_id, substr(m.text,1,:longest) AS text, m.created_at, p.edition_id, p.utf16_offset,

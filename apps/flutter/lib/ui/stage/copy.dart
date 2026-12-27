@@ -4,6 +4,9 @@ abstract interface class StageCopy {
   String get never;
   String get always;
   String get whatHappens;
+  String get chapters;
+  String get unnamed;
+  String get missing;
   String read(int count);
   String some(int some, int read);
   String together(int count);

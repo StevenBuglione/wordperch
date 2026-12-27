@@ -1,4 +1,5 @@
 import '../../data/films.dart';
+import '../../domain/film_kind.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
 import '../returning/words.dart';
@@ -85,6 +86,23 @@ String filmsTitle(ReaderStrings words, Films films) =>
       (false, true) => words.watchTvSeries,
       _ => words.watchFilmsAndSeries,
     };
+
+String filmFault(ReaderStrings words, VideoFile file) {
+  final kind = filmKindOf(file.mediaType, file.picture, file.sounds);
+  final picture = kind.picture;
+  if (picture == null) return words.watchFaultUnread(kind.file);
+  final inside = kind.sounds.isEmpty
+      ? words.watchFaultPicture(kind.file, picture)
+      : words.watchFaultBoth(kind.file, picture, kind.sounds.join(', '));
+  return '$inside ${kind.usual ? words.watchFaultDamaged : words.watchFaultKind}';
+}
+
+String filmSilent(ReaderStrings words, VideoFile? file) => switch (file) {
+  final file? when file.sounds.isNotEmpty => words.watchSilentKind(
+    filmKindOf(file.mediaType, file.picture, file.sounds).sounds.join(', '),
+  ),
+  _ => words.watchSilent,
+};
 
 String filmKind(ReaderStrings words, VideoCard card) => [
   card.isSeries ? words.watchTvSeries : words.watchFilm,

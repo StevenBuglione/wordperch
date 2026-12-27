@@ -14,6 +14,8 @@ mod helpers;
 mod large;
 #[path = "brought_back/links.rs"]
 mod links;
+#[path = "brought_back/opened.rs"]
+mod opened;
 #[path = "common/readers.rs"]
 mod readers;
 

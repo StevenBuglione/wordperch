@@ -1,16 +1,28 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/corners/host.dart';
+import 'package:wordperch_playground/reader/front/cover_faces.dart';
+import 'package:wordperch_playground/reader/listening/heard_cover.dart';
+import 'package:wordperch_playground/reader/listening/heard_jacket.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
+import 'package:wordperch_playground/reader/listening_controls.dart';
+import 'package:wordperch_playground/reader/player_lift.dart';
+import 'package:wordperch_playground/reader/portrait_dock.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
+import 'package:wordperch_playground/reader/tv/pause/desk.dart';
+import 'package:wordperch_playground/reader/tv/row.dart';
 
+import 'support/couch.dart';
 import 'support/phone_tour.dart';
 import 'support/reads_aloud.dart';
 import 'support/recording.dart';
 import 'support/targets.dart';
+import 'support/tv_sofa.dart';
 
 const _corners = ['Close book', 'Add bookmark', 'More', 'Reading mode'];
 const _names = {
@@ -192,6 +204,85 @@ void main() {
     }
   }
 
+  for (final screen in const [Size(402, 430), Size(420, 460)]) {
+    for (final shape in const [1.0, .67]) {
+      testWidgets('a player pulled up beside its cover lands where it stands '
+          'at $screen, cover $shape', (tester) async {
+        await PhoneTour.run(tester, screen: screen, (tour) async {
+          final book = Recording(
+            names: const ['The Ticket Office', 'Fog on the Quay', 'Low Tide'],
+            chapterHere: 2,
+          )..playing = true;
+          final session = tour.session, jacket = heardJacket(session, book);
+          final face =
+              CoverFaces.of(session).watch(CoverRef.of(jacket))
+                  as ValueNotifier<CoverFace?>;
+          final cover = find.byType(HeardCover);
+          final title = find.descendant(
+            of: find.byType(ListeningControls),
+            matching: find.text(book.title),
+          );
+          List<Rect> places() => [
+            tester.getRect(cover),
+            tester.getRect(find.byType(ListeningControls)),
+          ];
+          await tour.show(HeardPage(session, book, close: () {}));
+          await tour.settle(20);
+          face.value = CoverFace(shape: shape);
+          await tour.settle(20);
+          final standing = places();
+          expect(standing.first.right, lessThan(standing.last.left));
+
+          final height = ValueNotifier(PortraitDock.height);
+          addTearDown(height.dispose);
+          await tour.show(
+            ValueListenableBuilder(
+              valueListenable: height,
+              builder: (context, tall, _) => Material(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    width: screen.width,
+                    height: tall,
+                    child: LiftedPlayer(
+                      session,
+                      (book: jacket, player: book),
+                      frame: Rect.fromLTRB(
+                        0,
+                        screen.height - tall,
+                        screen.width,
+                        screen.height,
+                      ),
+                      collapse: 0,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          for (var part = 0.0; part <= 1; part += .05) {
+            height.value =
+                PortraitDock.height +
+                (screen.height - PortraitDock.height) * part;
+            await tour.settle(2);
+            expect(
+              tester.getRect(title).left,
+              greaterThanOrEqualTo(tester.getRect(cover).right),
+              reason: 'the title at $part of the way',
+            );
+          }
+          height.value = screen.height;
+          await tour.settle(4);
+          for (final (i, place) in places().indexed) {
+            expect(place.left, closeTo(standing[i].left, 1.5));
+            expect(place.top, closeTo(standing[i].top, 1.5));
+            expect(place.width, closeTo(standing[i].width, 1.5));
+          }
+        });
+      });
+    }
+  }
+
   testWidgets('nothing plays until Play, and every step keeps its count', (
     tester,
   ) async {
@@ -290,6 +381,114 @@ void main() {
       expect(r.playing, isFalse);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await player.tour.settle(40);
+      expect(find.byType(ReadingPage), findsNothing);
+    });
+  });
+
+  for (final (way, steps) in [
+    for (final way in ReadingWay.values)
+      for (final steps in [false, true]) (way, steps),
+  ]) {
+    testWidgets('a remote ${steps ? 'steps in' : 'opens'} ${way.name} and '
+        'leaves in silence', (tester) async {
+      final voice = Voice(tester);
+      await TvSofa.run(tester, (sofa) async {
+        await sofa.open();
+        final tv = sofa.controls;
+        void quiet(String after) {
+          expect(tv.playing, isFalse, reason: after);
+          expect(voice.said, isEmpty, reason: after);
+        }
+
+        quiet('opening');
+        tv.setMode(way);
+        await sofa.tour.settle();
+        quiet('choosing ${way.name}');
+        final at = (tv.r.section, tv.r.offset);
+        await sofa.press(LogicalKeyboardKey.contextMenu);
+        final row = find.byType(TvRow);
+        expect(tester.widget<TvRow>(row).shown, isTrue);
+        for (final key in const [
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowLeft,
+        ]) {
+          await sofa.press(key);
+          expect(Couch(tester).lit, hasLength(1), reason: '$key');
+          expect((tv.r.section, tv.r.offset), at, reason: '$key');
+          quiet('$key');
+        }
+        await sofa.press(LogicalKeyboardKey.escape);
+        expect(tester.widget<TvRow>(row).shown, isFalse);
+        expect(find.byType(ReadingPage), findsOneWidget);
+        quiet('hiding the row');
+        if (steps) {
+          await sofa.press(LogicalKeyboardKey.arrowRight);
+        } else {
+          await tester.pump(PauseDesk.patience);
+          await sofa.tour.settle();
+        }
+        quiet('stepping or waiting');
+        if (steps && way != ReadingWay.page) {
+          for (final layer in const ['the place', 'the resting pause']) {
+            await sofa.press(LogicalKeyboardKey.escape);
+            expect(find.byType(ReadingPage), findsOneWidget, reason: layer);
+            expect((tv.r.section, tv.r.offset), at, reason: layer);
+            quiet(layer);
+          }
+        }
+        await sofa.press(LogicalKeyboardKey.escape);
+        await sofa.tour.settle();
+        expect(find.byType(ReadingPage), findsNothing);
+        expect(voice.said, isEmpty);
+      });
+    });
+  }
+
+  testWidgets('a book that cannot open is left in one step', (tester) async {
+    var broken = false;
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {
+        '*': (http.BaseRequest _) => broken ? http.Response('', 503) : null,
+      },
+      (tour) async {
+        final book = await tour.session.catalog.book('test');
+        broken = true;
+        await tour.show(ReadingPage(tour.session, book, null));
+        await tour.settle(40);
+        expect(find.text('Try again'), findsOneWidget);
+        final player = _Player(tour);
+        expect(player.place('Close book'), isNotNull);
+        await player.tap('Close book');
+        expect(find.byType(ReadingPage), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('with less motion the modes change and leave the same way', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await _open(tester, (player) async {
+      final r = player.r;
+      await r.load(2, 300);
+      for (final way in const [
+        ReadingWay.focus,
+        ReadingWay.listen,
+        ReadingWay.page,
+      ]) {
+        await player.choose(way);
+        player.clear(way.name);
+        expect((r.section, r.offset), (2, 300));
+        expect(r.playing || r.speaking.value, isFalse);
+      }
+      await player.back();
       expect(find.byType(ReadingPage), findsNothing);
     });
   });

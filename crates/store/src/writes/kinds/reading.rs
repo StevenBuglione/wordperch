@@ -12,6 +12,19 @@ pub(super) const COMPARED: &[Kind] = &[
         ..kind("audiobook places", "audiobook_place", &["principal_id", "recording_id"])
     },
     Kind {
+        newer: &["revision"],
+        ..kind("starts of readings", "reading_start", &["principal_id", "edition_id"])
+    },
+    Kind {
+        newer: &["revision"],
+        requires: &[("recording_id", "audiobook_recording")],
+        ..kind(
+            "starts of recordings",
+            "audiobook_start",
+            &["principal_id", "recording_id"],
+        )
+    },
+    Kind {
         newer: &["end_utf16"],
         ..kind(
             "coverage",

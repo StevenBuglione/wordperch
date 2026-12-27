@@ -5,7 +5,7 @@ use super::super::timer::round;
 use super::{PATH, Shelves, ids};
 
 impl Shelves {
-    fn next(&self) -> i64 {
+    pub(super) fn next(&self) -> i64 {
         let db = &self.stocked.linked.house.db;
         db.query_row("SELECT next_at FROM helper_due ORDER BY next_at LIMIT 1", [], |row| {
             row.get(0)

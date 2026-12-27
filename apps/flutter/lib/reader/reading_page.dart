@@ -284,9 +284,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   void quieten(ReadingSession r) {
-    _resumes |= r.listening && (r.narrating?.call() ?? false);
     r.stopVoice?.call();
     r.pause();
+  }
+
+  void _chatLeft() {
+    if (!(_chat?.live.on.value ?? false)) _resumes = false;
   }
 
   bool get _canCarryOn {
@@ -314,11 +317,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final r = reader;
     final hub = r == null ? null : chatIn(r);
     if (r == null || hub == null) return;
+    _resumes |= r.listening && (r.narrating?.call() ?? false);
     quieten(r);
     FocusManager.instance.primaryFocus?.unfocus();
-    unawaited(hub.ask(question: question, passage: passage, explain: explain));
+    void ask() => unawaited(
+      hub.ask(question: question, passage: passage, explain: explain),
+    );
     if (displayOf(context).roomy &&
         WideRoom.talks(MediaQuery.sizeOf(context))) {
+      ask();
       if (passage != null) _showAsked(r, passage);
       setState(() {
         _beside = hub;
@@ -327,13 +334,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (!heldScreen()) hub.desk.focus.requestFocus();
       return;
     }
-    await showPage<void>(
+    final chat = showPage<void>(
       context,
       ChatRoute.within(hub),
       location: ReaderLocation(['ask', widget.book.id], widget.book.title),
     );
+    ask();
+    await chat;
     if (mounted) hub.desk.focus.unfocus();
-    carryOn();
+    _chatLeft();
   }
 
   late final sounds = SoundHost.of(context);
@@ -361,7 +370,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     _returnFromAsked();
     setState(() => _beside = _asked = null);
     _pageKeys.requestFocus();
-    carryOn();
+    _chatLeft();
   }
 
   VoidCallback? talkingIn(ReadingSession r) {
@@ -591,7 +600,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           r,
           active,
           (there) => askWhichOfTwo(context, r, there),
-          followed: (place) => sayFollowed(context, r, place),
+          followed: (place, {required begun}) =>
+              sayFollowed(context, r, place, begun: begun),
           went: () => toast(context, context.words.tvPlaceBackReturns),
           failed: (e) => toast(context, humanError(e)),
         );
@@ -888,6 +898,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         restorePull();
         final decision = await askWhichPlace(context, r);
         if (!mounted || decision == null) return;
+        if (decision == WhichPlace.there && r.journal.begun) {
+          await r.saving.leave(r.journal.remote);
+        }
         if (decision == WhichPlace.here) {
           keepLocal = true;
           r.journal.acceptRevision();
@@ -1346,15 +1359,17 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       places,
       reviewed: _canAsk ? (past) => hasReview(session, book, past) : null,
     );
-    if (place == null || !mounted) return carryOn();
+    if (place == null || !mounted) return;
     if (place.review case final past?) {
-      await lookBack(context, session, book, r, past);
-      return carryOn();
+      quieten(r);
+      return lookBack(context, session, book, r, past);
     }
+    final reads = tvControls?.playing ?? false;
+    quieten(r);
     await load(place.section, place.offset);
     if (place.way == ReadingWay.listen) return tvControls?.startListening();
     if (place.way case final way?) return tvControls?.setMode(way);
-    carryOn();
+    if (reads && mounted && r.section == place.section) tvControls?.play();
   }
 
   Future<void> _tvMore(ReadingSession r) async {
@@ -1362,6 +1377,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final range = r.visiblePage;
     final music = r.music;
     if (!mounted) return;
+    VoidCallback quietly(VoidCallback open) => () {
+      quieten(r);
+      open();
+    };
     await showTvMore(
       context,
       widget.session,
@@ -1373,7 +1392,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         href: r.href,
       ),
       (
-        find: () => unawaited(_find(r)),
+        find: quietly(() => unawaited(_find(r))),
         talk: speaks && _canAsk ? talkingIn(r) : null,
         voice: r.listening ? listener : null,
         notebook: widget.notebook == null
@@ -1381,20 +1400,19 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             : () => close(destination: widget.notebook),
         speak: !speaks || range == null
             ? null
-            : () => unawaited(note(range, speak: true)),
-        note: range == null ? null : () => unawaited(note(range)),
+            : quietly(() => unawaited(note(range, speak: true))),
+        note: range == null ? null : quietly(() => unawaited(note(range))),
         about: widget.about == null
             ? null
             : () => close(destination: widget.about),
         printed: r.edition.layout == 'pdf'
-            ? () => unawaited(_printed(r))
+            ? quietly(() => unawaited(_printed(r)))
             : null,
         music: music == null || !music.offered
             ? null
             : () => unawaited(openCouchMusic(context, music)),
       ),
     );
-    carryOn();
   }
 
   Future<void> _printed(ReadingSession r) async {
@@ -1601,6 +1619,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         open();
       }
 
+      void beside(VoidCallback open) {
+        hide();
+        if (!r.listening) quieten(r);
+        open();
+      }
+
       return TvBook(
         widget.session,
         widget.book,
@@ -1613,7 +1637,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         page: body,
         listen: listens,
         acts: TvActs(
-          contents: () => paused(() => unawaited(_tvContents(r))),
+          contents: () => beside(() => unawaited(_tvContents(r))),
           bookmark: () => unawaited(_mark(tv)),
           ask: canAsk ? () => paused(ask) : null,
           xray: canAsk ? () => paused(() => tools.xray(c)) : null,
@@ -1627,12 +1651,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               ? null
               : () => close(destination: widget.about),
           read: (next) => unawaited(close(next: next)),
-          themes: () {
-            hide();
-            if (!r.listening) quieten(r);
-            unawaited(showTvThemes(c, widget.session, tv, widget.book.title));
-          },
-          more: () => paused(() => unawaited(_tvMore(r))),
+          themes: () => beside(
+            () => unawaited(
+              showTvThemes(c, widget.session, tv, widget.book.title),
+            ),
+          ),
+          more: () => beside(() => unawaited(_tvMore(r))),
           back: back,
         ),
       );

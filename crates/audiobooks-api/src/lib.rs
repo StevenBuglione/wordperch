@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 use wordperch_content::audiobook::Recording;
 use wordperch_core::db::Db;
+use wordperch_core::reading::checkpoint::Reading;
 use wordperch_folders_api::audio::Audio;
 use wordperch_folders_api::{Job, Shelved};
 use wordperch_reading_api::music::{Choice, Chosen};
@@ -160,6 +161,15 @@ pub enum Guard<'a> {
     Shown { expected: Option<i32> },
 }
 
+impl Guard<'_> {
+    pub fn stood(self) -> bool {
+        match self {
+            Self::Revision { expected, .. } => expected > 0,
+            Self::Shown { expected } => expected.is_some_and(|expected| expected > 0),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NewPlace<'a> {
     pub version: &'a str,
@@ -167,6 +177,7 @@ pub struct NewPlace<'a> {
     pub at_ms: i64,
     pub device: Option<&'a str>,
     pub guard: Guard<'a>,
+    pub reading: Reading,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +207,8 @@ pub trait Audiobooks<D: Db> {
     fn list(db: &D::Conn, asked: Asked<'_>, page: Page) -> Result<(Vec<Listed>, u32), D::Failure>;
     fn shelved(db: &D::Conn, libraries: &[String]) -> Result<Vec<Shelved>, D::Failure>;
     fn start_over(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<(), D::Error>;
+    fn began(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<i32, D::Failure>;
+    fn begun_at(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<Option<i64>, D::Error>;
     fn forget(db: &D::Conn, reader: &str, audiobooks: &[String]) -> Result<(), D::Error>;
     fn forget_library(db: &D::Conn, library: &str) -> Result<(), D::Error>;
     fn exported(db: &D::Conn, reader: &str) -> Result<Vec<Kept>, D::Failure>;

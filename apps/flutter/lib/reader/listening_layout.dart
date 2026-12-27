@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/cover_shape.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import 'corners/room.dart';
@@ -79,19 +80,21 @@ class ListeningMetrics {
         : 0.0;
     height = math.max(
       48.0,
-      math.min(
-        math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
+      [
+        maxCover,
+        width * (phone && !short ? 1.06 : .99),
         (_corners == null ? h - (phone ? topBand + foot + 8 : 44) : free) -
             reserve -
             wraps,
-      ),
+        if (beside) cover(width) / CoverShape.unknown,
+      ].reduce(math.min),
     );
     horizontal = landscape
         ? 14
         : width < 400
         ? 22
         : 30;
-    broadest = (width - 2 * horizontal) / height;
+    broadest = (beside ? cover(width) : width - 2 * horizontal) / height;
   }
 
   late final bool landscape, phone, short, largeType;
@@ -109,6 +112,12 @@ class ListeningMetrics {
     return tall / 2 >
         math.min(middle - corners.top, h - corners.bottom - middle);
   }
+
+  bool get beside => _corners != null;
+
+  double cover(double width) => math.min(width * .36, 260);
+
+  double gap(double width) => width * .045;
 
   double controls(double width) =>
       math.max(math.min(348, width * .49), _corners == null ? 0 : transport);

@@ -14,8 +14,9 @@ typedef HeardTime = ({
 });
 typedef HeardChapter = ({int number, String? name, Duration? length});
 typedef HeardElsewhere = ({
+  bool begun,
   String? device,
-  DateTime at,
+  DateTime? at,
   int? chapter,
   Duration? gone,
 });
@@ -88,6 +89,7 @@ mixin HeardBook implements Listenable {
   void setTimer(int choice);
 
   HeardElsewhere? get elsewhere => null;
+  Future<void> startAgain() => goToChapter(0);
   Future<void> goThere() async {}
   Future<void> goBack() async {}
   void stayHere() {}

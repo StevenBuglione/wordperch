@@ -18,6 +18,7 @@ Future<void> toTheBeginning(ReadingSession r) async {
   for (var tries = 0; tries < 2; tries++) {
     await r.load(0, 0);
     r.changed = true;
+    r.journal.begin();
     if (await r.save()) return;
     await r.useRemote();
   }

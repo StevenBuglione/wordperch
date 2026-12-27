@@ -43,6 +43,7 @@
     <string name="helpers_none_chosen">Nada elegido</string>
     <string name="helpers_no_collections">Todavía no tienes colecciones. Crea una en tu Biblioteca.</string>
     <string name="helpers_enough">Ya tienes todos los ayudantes que caben. Elimina uno primero.</string>
+    <string name="helpers_rests">Ya se ha usado 100 veces hoy. Podrás pulsarlo otra vez mañana.</string>
     <string name="helpers_turned_off">Quien lleva tu servidor desactivó los ayudantes.</string>
     <string name="helpers_admin_row">Pequeñas cosas que se hacen para los lectores</string>
     <string name="helpers_admin_on">Los lectores pueden tener ayudantes</string>

@@ -4,6 +4,26 @@ use crate::operations::{
 };
 use crate::types as t;
 
+pub(in crate::operations) const BEGAN: Parameter = Parameter {
+    name: "WordPerch-Reading-Began",
+    location: Location::Header,
+    required: Some(false),
+    description: Some(
+        "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+    ),
+    deprecated: false,
+    schema: Schema::Json(r#"{"type": "integer", "minimum": 0}"#),
+};
+
+pub(in crate::operations) const BEGINS: Parameter = Parameter {
+    name: "WordPerch-New-Reading",
+    location: Location::Header,
+    required: Some(false),
+    description: Some("With true, this place begins a new reading."),
+    deprecated: false,
+    schema: Schema::Json(r#"{"type": "boolean"}"#),
+};
+
 pub(in crate::operations) const PATHS: &[PathItem] = &[
     PathItem {
         path: "/api/v2/editions/{edition}/read-ranges",
@@ -251,6 +271,8 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                         deprecated: false,
                         schema: Schema::Json(r#"{"type": "string"}"#),
                     },
+                    BEGAN,
+                    BEGINS,
                 ],
                 body: Some(Body {
                     required: true,

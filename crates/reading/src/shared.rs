@@ -1,7 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_core::reading::shared::{self as rules, Command, Outcome, Receipt, Session, SharedBook, Update};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
@@ -269,6 +269,7 @@ impl SharedBook for Rows<'_> {
             href: href.to_owned(),
             offset,
             device: None,
+            reading: Reading::default(),
         };
         Ok(
             match position::save(self.db, self.user, self.edition, self.operation, base, &request)? {

@@ -39,7 +39,11 @@ class _PersonAiSwitchState extends State<PersonAiSwitch> {
         path: {'id': widget.id},
         body: {...current['permissions'] as Json, 'intelligence': on},
       );
-      if (mounted) setState(() => request = Future.value(saved));
+      if (mounted) {
+        setState(() {
+          request = Future.value(saved);
+        });
+      }
     } on Object catch (error) {
       if (mounted) toast(context, humanError(error));
     } finally {

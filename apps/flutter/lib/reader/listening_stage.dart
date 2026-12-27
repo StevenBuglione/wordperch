@@ -204,10 +204,10 @@ class _ListeningStage extends State<ListeningStage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox(
-                    width: math.min(width * .36, 260),
+                    width: layout.cover(width),
                     child: Center(child: panel),
                   ),
-                  SizedBox(width: width * .045),
+                  SizedBox(width: layout.gap(width)),
                   SizedBox(width: layout.controls(width), child: controls(1)),
                 ],
               )

@@ -70,6 +70,7 @@ class StageLook {
       paper ? const Color(0xffc4b498) : const Color(0xff8c7864);
 
   static const margin = 24.0;
+  static const largest = 1.4;
   static const stroke = 1.5;
   static const settle = Cubic(.32, .72, 0, 1);
   static const moving = Duration(milliseconds: 820);

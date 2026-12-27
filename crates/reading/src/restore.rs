@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_core::utf16;
 use wordperch_library_api::{notes, shelves};
 use wordperch_store::{Error, Result};
@@ -292,6 +292,7 @@ fn restore_places(
             href: p.anchor.href.clone(),
             offset,
             device: None,
+            reading: Reading::default(),
         };
         position::save(db, principal, edition, &operation, 0, &request)?;
         tally.report.places += 1;

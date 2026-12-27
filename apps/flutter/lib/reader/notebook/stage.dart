@@ -81,11 +81,12 @@ class NotebookStageState extends State<NotebookStage> {
     super.dispose();
   }
 
-  bool back() {
+  bool back({bool onlyPages = false}) {
     if (_deep) {
       unawaited(_beside.currentState!.maybePop());
       return true;
     }
+    if (onlyPages) return false;
     if (widget.older) {
       widget.showOlder(false);
       return true;

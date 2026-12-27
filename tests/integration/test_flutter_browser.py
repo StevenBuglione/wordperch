@@ -35,6 +35,8 @@ class FlutterBrowserTests(unittest.TestCase):
         (self.clone / "tests/integration").mkdir(parents=True)
         for name in ("flutter_browser.py", "browser.py", "reader_javascript.py"):
             shutil.copy2(HERE / name, self.clone / "tests/integration" / name)
+        (self.clone / "tools/dev").mkdir(parents=True)
+        shutil.copy2(HERE.parents[1] / "tools/dev/silent.py", self.clone / "tools/dev/silent.py")
         (self.clone / "apps/flutter/test/browser").mkdir(parents=True)
         (self.clone / "apps/flutter/pubspec.yaml").write_text("name: app\n")
         (self.root / "bin").mkdir()
