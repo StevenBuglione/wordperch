@@ -170,7 +170,7 @@
     <string name="settings_your_automations">Your automations</string>
     <string name="settings_automations_group_note">Only what you choose is sent, and never text from books you keep private.</string>
     <string name="settings_automations">Automations</string>
-    <string name="settings_automations_note">Send highlights, notes and finished books to an Obsidian folder, Readwise, a webhook or a plugin.</string>
+    <string name="settings_automations_note">Send highlights, notes and finished books to an Obsidian folder, Readwise, another service or a plugin.</string>
     <string name="settings_your_agents">Your AI agents</string>
     <string name="settings_agents_group_note">Agents read only what you can, and quote only what you've read.</string>
     <string name="settings_agents">AI agents</string>

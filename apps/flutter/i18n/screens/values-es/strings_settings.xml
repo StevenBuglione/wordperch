@@ -170,7 +170,7 @@
     <string name="settings_your_automations">Tus automatizaciones</string>
     <string name="settings_automations_group_note">Solo se envía lo que eliges, y nunca texto de los libros que mantienes privados.</string>
     <string name="settings_automations">Automatizaciones</string>
-    <string name="settings_automations_note">Envía resaltados, notas y libros terminados a una carpeta de Obsidian, Readwise, un webhook o un complemento.</string>
+    <string name="settings_automations_note">Envía resaltados, notas y libros terminados a una carpeta de Obsidian, Readwise, otro servicio o un complemento.</string>
     <string name="settings_your_agents">Tus agentes de IA</string>
     <string name="settings_agents_group_note">Los agentes solo leen lo que tú puedes leer y solo citan lo que has leído.</string>
     <string name="settings_agents">Agentes de IA</string>

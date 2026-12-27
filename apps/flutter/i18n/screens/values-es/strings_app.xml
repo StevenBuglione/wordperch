@@ -205,7 +205,7 @@
     <string name="setup_kavita_ca">Comprueba que el paquete de CA de Kavita montado contenga certificados de CA legibles.</string>
     <string name="setup_kavita_tls">No se confió en el certificado de Kavita. Comprueba que el nombre de la dirección coincida con el certificado, o usa http:// dentro de tu red.</string>
     <string name="setup_kavita_dns">Este servidor no encuentra ese nombre. Revisa cómo está escrito o usa la dirección IP de Kavita. Para Kavita en la misma instalación de Docker, escribe http://kavita:5000.</string>
-    <string name="setup_kavita_unavailable">Nada respondió en esa dirección. Comprueba que Kavita esté en marcha y que el puerto sea el correcto. Para Kavita en la misma instalación de Docker, escribe http://kavita:5000.</string>
+    <string name="setup_kavita_unavailable">Nada respondió en esa dirección. Comprueba que Kavita esté en marcha y que el puerto sea el correcto. Si Kavita está en el mismo servidor que WordPerch, prueba con http://kavita:5000.</string>
     <string name="setup_kavita_not_kavita">Algo respondió en esa dirección, pero no es Kavita. Comprueba la dirección y el puerto: Kavita suele escuchar en el 5000.</string>
     <string name="setup_kavita_too_old">Esta versión de Kavita es demasiado antigua para WordPerch. Actualiza Kavita e inténtalo de nuevo.</string>
     <string name="setup_kavita_key_rejected">Kavita no aceptó esa Auth Key. En Kavita, abre los ajustes de tu usuario, vuelve a copiar una Auth Key y pégala aquí.</string>
