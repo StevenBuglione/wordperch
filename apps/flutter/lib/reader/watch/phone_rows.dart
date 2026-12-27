@@ -13,45 +13,53 @@ import 'book_films.dart';
 import 'open.dart';
 import 'phone_cards.dart';
 import 'phone_shelf.dart';
-import 'picture.dart';
 import 'plays_on_tv.dart';
 import 'with_films.dart';
 import 'words.dart';
 
 class PhoneWatching extends StatelessWidget {
-  const PhoneWatching(this.session, this.book, {super.key});
+  const PhoneWatching(
+    this.session,
+    this.book, {
+    required this.films,
+    super.key,
+  });
   final LibrarySession session;
   final BookAction book;
+  final bool films;
 
   static const _width = 260.0;
 
   @override
-  Widget build(BuildContext context) => WithFilms(session.films, (context) {
-    final going = session.films.going;
-    final tv = PlaysOnTv(session, book);
-    if (going.isEmpty) return tv;
-    final row = Padding(
-      padding: const EdgeInsets.only(top: 46),
-      child: PhoneLane(
-        context.words.watchContinue,
-        width: _width,
-        count: going.length,
-        cell: (context, i) => filmStill(
-          context,
-          session.films,
-          going[i],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session.films,
+    builder: (context, _) {
+      final going = session.films.going;
+      final tv = PlaysOnTv(session, book);
+      if (!films || going.isEmpty) return tv;
+      final row = Padding(
+        padding: const EdgeInsets.only(top: 46),
+        child: PhoneLane(
+          context.words.watchContinue,
           width: _width,
-          open: () => unawaited(playFilm(context, session, going[i], book)),
-          hold: (cell) =>
-              unawaited(showFilmMenu(cell, session, going[i], book)),
+          count: going.length,
+          cell: (context, i) => filmStill(
+            context,
+            session.films,
+            going[i],
+            width: _width,
+            open: () => unawaited(playFilm(context, session, going[i], book)),
+            hold: (cell) =>
+                unawaited(showFilmMenu(cell, session, going[i], book)),
+          ),
         ),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [tv, row],
-    );
-  });
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [tv, row],
+      );
+    },
+  );
 }
 
 class PhoneFilms extends StatelessWidget {
@@ -92,7 +100,14 @@ class PhoneFilms extends StatelessWidget {
 }
 
 class PhoneFilmsOfBook extends StatelessWidget {
-  const PhoneFilmsOfBook(this.session, this.of, this.book, {super.key});
+  const PhoneFilmsOfBook(
+    this.session,
+    this.of,
+    this.book, {
+    this.around = const EdgeInsets.only(top: 36, bottom: 8),
+    super.key,
+  });
+  final EdgeInsets around;
   final LibrarySession session;
   final String of;
   final BookAction book;
@@ -108,7 +123,7 @@ class PhoneFilmsOfBook extends StatelessWidget {
       final whole = math.min(pageRoom(context), _widest);
       final width = shown.length == 1 ? whole : whole * .82;
       return Padding(
-        padding: const EdgeInsets.only(top: 36, bottom: 8),
+        padding: around,
         child: PhoneLane(
           words.watchFromBook,
           width: width,
@@ -119,7 +134,7 @@ class PhoneFilmsOfBook extends StatelessWidget {
             width: width,
             over: shown[i].line(words),
             title: shown[i].card.title,
-            child: FilmPicture.wide(session.films, shown[i].card, width: width),
+            child: filmFace(session.films, shown[i].card, width),
           ),
         ),
       );

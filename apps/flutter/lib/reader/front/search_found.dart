@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/films.dart' show VideoCard;
 import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
@@ -15,11 +18,14 @@ import '../notes/placed.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
+import '../watch/open.dart';
+import '../watch/words.dart';
 import '../wide/found_columns.dart';
 import 'author_page.dart';
 import 'authors_list.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
+import 'found_row.dart';
 import 'library_sections.dart';
 import 'parts.dart';
 import 'reading_button.dart';
@@ -55,7 +61,7 @@ class SearchFound extends StatefulWidget {
 
 class _SearchFoundState extends State<SearchFound> {
   static const _few = 5;
-  bool all = false;
+  bool all = false, _allFilms = false;
 
   SearchResults get hits => widget.hits;
 
@@ -65,7 +71,9 @@ class _SearchFoundState extends State<SearchFound> {
   );
 
   Widget? get _ask => switch (widget.ask) {
-    final run? => _edged(AskMatch(widget.term, run)),
+    final run? => _edged(
+      AskMatch(widget.term, run, snug: displayOf(context).abreast),
+    ),
     null => null,
   };
 
@@ -73,6 +81,24 @@ class _SearchFoundState extends State<SearchFound> {
       hits.notes.every((note) => note['kind'] == 'highlight')
       ? words.libraryInYourHighlights
       : words.librarySearchInNotes;
+
+  void _film(VideoCard one) =>
+      unawaited(openFilm(context, widget.session, one, widget.open));
+
+  Iterable<VideoCard> get _films {
+    final films = hits.films;
+    return _allFilms || films.length <= _few + 1 ? films : films.take(_few);
+  }
+
+  List<Widget> _filmRows(ReaderStrings words) => [
+    for (final one in _films)
+      FoundRow.film(widget.session, one, () => _film(one)),
+    if (_films.length < hits.films.length)
+      MoreFound(
+        words.studyShowAll(hits.films.length),
+        () => setState(() => _allFilms = true),
+      ),
+  ];
 
   static FoundPart _part(String title, num rows, List<Widget> children) =>
       (weight: rows + .6, child: _stacked([FrontHeading(title), ...children]));
@@ -128,7 +154,12 @@ class _SearchFoundState extends State<SearchFound> {
     final series = hits.series.where((one) => one != promoted).toList();
     final authors = hits.authors.where((one) => one != promoted).toList();
     final shown = all || books.length <= _few + 1 ? books : books.take(_few);
-    final others = books.isNotEmpty || series.isNotEmpty || authors.isNotEmpty;
+    final films = hits.films;
+    final others =
+        books.isNotEmpty ||
+        series.isNotEmpty ||
+        authors.isNotEmpty ||
+        films.isNotEmpty;
     final lead = [
       if (promoted != null) ...[
         _BestGroup(widget.session, promoted, () => widget.group(promoted)),
@@ -151,7 +182,11 @@ class _SearchFoundState extends State<SearchFound> {
             widget.session,
             book,
             widget.open,
-            last: book == books.last && series.isEmpty && authors.isEmpty,
+            last:
+                book == books.last &&
+                series.isEmpty &&
+                authors.isEmpty &&
+                films.isEmpty,
           ),
         if (shown.length < books.length)
           MoreFound(
@@ -165,8 +200,9 @@ class _SearchFoundState extends State<SearchFound> {
             widget.session,
             one,
             () => widget.group(one),
-            last: one == authors.last,
+            last: one == authors.last && films.isEmpty,
           ),
+        ..._filmRows(words),
       ],
     ];
     if (displayOf(context).abreast) {
@@ -208,6 +244,12 @@ class _SearchFoundState extends State<SearchFound> {
               for (final one in series)
                 _SeriesFound(widget.session, one, () => widget.group(one)),
             ]),
+          if (films.isNotEmpty)
+            _part(
+              filmsTitle(words, widget.session.films),
+              _films.length,
+              _filmRows(words),
+            ),
           if (hits.people.isNotEmpty)
             _part(words.libraryPeople, hits.people.length, [
               for (final person in hits.people)

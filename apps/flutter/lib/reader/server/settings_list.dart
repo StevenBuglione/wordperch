@@ -5,6 +5,7 @@ import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
 import '../../ui/row_ring.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../settings/pane.dart';
 import '../settings/phone_rows.dart' show CountBadge;
@@ -140,6 +141,8 @@ class SettingsLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final below = endsBelow(context, trailing);
+    final stacked = stacksRows(context);
     return Semantics(
       container: true,
       button: open != null,
@@ -165,13 +168,18 @@ class SettingsLine extends StatelessWidget {
                       const SizedBox(width: ListMeasure.beside),
                     ] else
                       const SizedBox(width: 2),
-                    Expanded(child: _words(tones)),
-                    if (badge > 0)
+                    Expanded(
+                      child: _words(tones, [
+                        if (stacked && badge > 0) CountBadge(badge),
+                        if (below) trailing!,
+                      ]),
+                    ),
+                    if (badge > 0 && !stacked)
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: CountBadge(badge),
                       ),
-                    if (trailing case final last?) ...[
+                    if (trailing case final last? when !below) ...[
                       const SizedBox(width: 10),
                       last,
                     ] else if (open != null && !action && !menu) ...[
@@ -208,7 +216,7 @@ class SettingsLine extends StatelessWidget {
     style: type(size, tracking: size > 16 ? -.3 : -.15, color: color),
   );
 
-  Widget _words(Tones tones) {
+  Widget _words(Tones tones, List<Widget> under) {
     final name = _text(title, 17, switch (action) {
       false => tones.ink,
       true when open == null => tones.secondary,
@@ -238,6 +246,7 @@ class SettingsLine extends StatelessWidget {
               padding: const EdgeInsets.only(top: 1),
               child: _text(more, 15, tones.secondary),
             ),
+          for (final end in under) EndBelow(end),
         ],
       ),
     );

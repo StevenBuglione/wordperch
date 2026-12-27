@@ -110,38 +110,36 @@ fn choices_without_a_place(db: &Connection) -> Result<Vec<String>, WritesError> 
     Ok(named)
 }
 
-struct Unread {
-    since: (&'static str, &'static str),
-    counted: &'static str,
-    why: &'static str,
-}
-
-const UNREAD: [Unread; 2] = [
-    Unread {
-        since: ("home_date", "yearly"),
-        counted: "SELECT count(*) FROM today.home_date WHERE words='[]'",
-        why: "dates on the home page: this version shows no books for a date without words",
-    },
-    Unread {
-        since: ("home_date", "yearly"),
-        counted: "SELECT count(*) FROM today.home_setting WHERE json_valid(body) AND json_extract(body,'$.holidays')=0",
-        why: "the home page: this version can't leave out holidays, so they show again",
-    },
-];
-
 fn not_understood(db: &Connection) -> Result<Vec<String>, WritesError> {
-    let mut named = Vec::new();
-    for unread in &UNREAD {
-        let (table, column) = unread.since;
-        if query::columns_of(db, "main", table)?.iter().any(|held| held == column) {
-            continue;
-        }
-        let count: i64 = db.query_row(unread.counted, [], |row| row.get(0))?;
-        if count > 0 {
-            named.push(format!("{} ({count})", unread.why));
-        }
+    if query::columns_of(db, "main", "home_date")?
+        .iter()
+        .any(|held| held == "yearly")
+    {
+        return Ok(Vec::new());
     }
-    Ok(named)
+    let wordless: i64 = db.query_row("SELECT count(*) FROM today.home_date WHERE words='[]'", [], |row| {
+        row.get(0)
+    })?;
+    let without_holidays: i64 = db.query_row(
+        "SELECT count(*) FROM today.home_setting WHERE json_valid(body) AND json_extract(body,'$.holidays')=0",
+        [],
+        |row| row.get(0),
+    )?;
+    let named = [
+        (
+            wordless,
+            "dates on the home page: this version shows no books for a date without words",
+        ),
+        (
+            without_holidays,
+            "the home page: this version can't leave out holidays, so they show again",
+        ),
+    ];
+    Ok(named
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, why)| format!("{why} ({count})"))
+        .collect())
 }
 
 fn defaults(db: &Connection) -> Result<Defaults, WritesError> {

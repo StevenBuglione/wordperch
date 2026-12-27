@@ -51,7 +51,7 @@ The agent programs are static Go for both processors. The server has Mozilla's r
 - a library has another version than the one whose licence was read;
 - a file of the bundle fits no rule, or its notice is missing or empty.
 
-`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
+`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. A new file is noticed earlier: `tools/dev/flutter-reader` checks every file of the web reader it built, and `tools/licences/test_licences.py` every asset the app's pubspec names. That test also breaks each rule once.
 
 After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When the text still comes from another version of the library, `read` there says which. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
 
@@ -94,7 +94,76 @@ The check is the one plugins and agent recipes use: a cosign bundle with a P-256
 - A bundle with no signature is refused unless `--unsigned` is given each time. `wordperch status`, the server's log and `GET /api/v2/release` then say it is a local build.
 - A bundle with a signature that doesn't check is always refused. `--unsigned` doesn't change that.
 
-To sign one, sign the manifest's digest as cosign signs an image: push `manifest.json` to a registry as an artifact, run `cosign sign` with the key and an offline signing configuration as [plugin publishing](plugin-publishing.md) describes, and save the cosign bundle. `wordperch-manager bundle sign --file <bundle> --signature <cosign bundle> --output <signed bundle>` puts it in. [#347](https://github.com/StevenBuglione/wordperch/issues/347) makes this part of a release. The key is the owner's and never enters the repository.
+`tools/release/release sign` signs the bundles of a release, as [Making a release](#making-a-release) says. A mirror or a builder with a key of their own can use it too. The hidden command `wordperch-manager bundle sign --file <bundle> --signature <cosign bundle> --output <signed bundle>` puts a signature into one bundle.
+
+## Releases
+
+`wordperch install` and `wordperch update` take the newest release for this computer, and `--version` picks one ([#347](https://github.com/StevenBuglione/wordperch/issues/347)). **Nothing is published yet**, and no release key is built in, so today both say that this installation has no key to check the list with. `--file` works as before.
+
+A release page is two files at one address, and bundles anywhere on the same server:
+
+| File | What it holds |
+| --- | --- |
+| `releases.json` | Every release: its version, build, system, processor, the database versions it opens, what's new, and its file's place, size and SHA-256. Also the versions that are blocked, each with the reason, and a number that grows with every list |
+| `releases.json.sigstore` | The signature of that file's digest, in the same form as a bundle's |
+
+WordPerch's own address is the GitHub release named `downloads`, which always holds the newest list. GitHub's "latest" address can't be used, because it leaves out prereleases. `--releases https://books.example.com/wordperch` names another address, for a mirror or your own builds. A mirror of WordPerch's releases copies the files as they are. Someone who builds their own signs with their own key and installs with `--key`.
+
+The download comes in front of the path a file takes, and changes nothing after it. The manager fetches the list, checks it, chooses a release, downloads the bundle to `downloads/`, compares its size and checksum with the list, and then installs or updates from that file exactly as with `--file`. The bundle's own signature is checked again there, so a list alone can't bring in a program. The file is deleted afterwards. An installation made from a release remembers the address, and new versions then come from it, in the app and [at night](#at-night), until `wordperch updates --by-hand` or `--from` says otherwise.
+
+These are refused, and nothing changes:
+
+- A list or bundle that was changed, isn't signed, or is signed with a key this installation doesn't trust.
+- A list with a lower number than the last one seen from that address. Sending an old list again would hide what was blocked since.
+- A version that the list blocks, also from a file with `--file` and from a folder. The last list that was fetched is kept, so this needs no network. A blocked version that is already running keeps running. An installation that only ever used files has no list and can't know.
+- A version older than the one installed.
+
+Someone who controls the address can keep sending the list from before, as long as nobody sees a newer one. The installation then learns of nothing new, but nothing wrong is installed.
+
+**What an update check sends.** Two downloads, of the list and its signature, with these lines and no others:
+
+```
+GET <the address's path>/releases.json HTTP/1.1
+accept-encoding: identity
+accept: */*
+host: <the address's host>
+```
+
+There is no version, ID, address of the server, name of a program, cookie or referring page, also after a redirect. The choice is made on this computer from a list that is the same for everyone. Whoever runs the address sees what every download shows: the network address it came from and the time. An update then downloads one bundle, whose name says the version and processor. `looking_for_updates_sends_a_plain_download_and_nothing_else` in [`crates/manager/tests/releases.rs`](../../../crates/manager/tests/releases.rs) compares every byte. The server's own look for a newer version at GitHub, which other installations use, is off here (`WORDPERCH_UPDATE_CHECK=off`).
+
+### The install command
+
+```sh
+curl -fsSL https://github.com/StevenBuglione/wordperch/releases/download/downloads/install.sh | sh
+```
+
+[`deploy/install.sh`](../../../deploy/install.sh) downloads the manager for this processor, compares its checksum with the one written in the script, and starts `wordperch setup`, which checks the signature of everything it installs. The checksum protects against a broken or swapped download, not against a changed script: like every such command, it trusts the address the script came from. Someone who wants more takes a bundle and its key and uses `--file` with `--key`. The script needs `curl` or `wget`, refuses to run as root and leaves nothing behind but the installation. Options for setup follow `sh -s --`, and `WORDPERCH_RELEASES` names another address.
+
+### Making a release
+
+`tools/release/release` makes everything in one folder and never publishes. Publishing needs the owner's approval each time ([#86](https://github.com/StevenBuglione/wordperch/issues/86)).
+
+1. Merge the release pull request, so that `VERSION` and the changelog are right, and check out its tag. Write `deploy/whats-new/<version>.txt` before that.
+2. On an x86-64 computer with Nix, run `tools/release/release build --output FOLDER`. It makes the bundles for x86-64 and ARM and the archive of sources, and stops if a licence text is missing.
+3. The owner signs. This is the only step that needs the release key:
+
+   ```sh
+   tools/release/release sign FOLDER --key release.key --before releases.json
+   ```
+
+   `releases.json` is the list that is published now. For the first release, use `--first` instead. The script asks once for the key's passphrase, signs both bundles, checks each one with the public half of the key, adds them to the list, signs the list and writes the install script. It can run on another computer than the build, one that never sees the network.
+4. Upload `FOLDER/v<version>` to that version's GitHub release first. Then upload `FOLDER/downloads` to the release named `downloads`, replacing the files there. In this order the list never names a file that isn't there.
+
+**The key.** The owner makes it once, on their own computer, and keeps it and a copy away from the repository and from every build machine:
+
+```sh
+openssl ecparam -name prime256v1 -genkey -noout | openssl ec -aes256 -out release.key
+openssl ec -in release.key -pubout -out release.pub
+```
+
+The text of `release.pub` goes into `WORDPERCH_KEYS` in [`crates/artifacts/src/signing.rs`](../../../crates/artifacts/src/signing.rs) before the first release is built. The list holds several keys, so a new one can be added a release before the old one is taken away. Whoever has the key can make a release that every server accepts.
+
+**Blocking a version.** Add it to [`deploy/blocked-releases.json`](../../../deploy/blocked-releases.json), for example `[{"version": "0.2.0", "why": "It can lose the place in long books."}]`, with `"build"` to block one build only. Then sign a list without new bundles and upload it: `tools/release/release sign EMPTY_FOLDER --key release.key --before releases.json --manager wordperch`.
 
 ## Two programs, one command name
 
@@ -121,6 +190,7 @@ Everything is in one folder, `~/.local/share/wordperch`, readable only by its ow
 | `backups/` | One backup from just before each of the last updates |
 | `kept/` | What was written after a backup that the server went back to |
 | `address/` | The choice of a secure address, its two private sockets and the sealed Tailscale sign-in. It isn't in backups or in the copy an update is tried on |
+| `downloads/` | The last signed list of releases, and a bundle while it is being installed |
 | `updates/` | The app's request to the manager, the manager's account of what is offered and running, and the choice about updates at night |
 | `settings.env` | Optional `WORDPERCH_*` settings, one per line |
 
@@ -174,7 +244,7 @@ If the older release can open the database, only the program changes and everyth
 
 **What doesn't come back:**
 
-- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers;
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn. Helpers an admin turned off since stay off, and helpers allowed again since have to be allowed again;
 - new loans and automations. They have to be set up again.
@@ -207,11 +277,11 @@ An admin updates and goes back in the app, under **Your server → Updates**. Th
 
 `wordperch-request.path` starts `wordperch-request.service` when `request.json` appears. That runs the manager, which reads the request once, deletes it and answers in `state.json`. The state outlives the server's restart, so the app picks the progress up again when the new version answers.
 
-**What a request can say.** A release's name, whether it was made at night, and an ID. Any other field is refused, so there is no way to pass a file, an address, a command or `--unsigned`. The manager also refuses a request that is a link, belongs to someone else or is larger than 1 KB. For an update it looks for that name among the bundles in the folder the admin chose with `wordperch updates --from`. It counts only plain `.tar` files signed with a key this installation trusts, made for this computer, newer than what runs and able to open its database. Then it takes the same steps as `wordperch update`, which check everything again. The server and the manager run as the same user, so this isn't a wall against someone who already controls that account. It limits what the server can be tricked into asking for.
+**What a request can say.** A release's name, whether it was made at night, and an ID. Any other field is refused, so there is no way to pass a file, an address, a command or `--unsigned`. The manager also refuses a request that is a link, belongs to someone else or is larger than 1 KB. For an update it looks for that name in the signed list of releases or among the bundles in the folder the admin chose with `wordperch updates`. It counts only releases or plain `.tar` files signed with a key this installation trusts, made for this computer, newer than what runs and able to open its database. Then it takes the same steps as `wordperch update`, which check everything again. The server and the manager run as the same user, so this isn't a wall against someone who already controls that account. It limits what the server can be tricked into asking for.
 
 **Who can ask.** Starting an update, going back and the switch need the permission to manage the server, through an admin's session that was confirmed recently, from the app or this server's own page. An API key isn't enough. The app sends the version number it showed, and the server refuses it with `version_changed` if that is no longer the one on offer.
 
-**Without a folder**, `state.json` says there is no source. The page then shows how to update by hand, and an admin can still go back.
+**Without a folder or an address**, `state.json` says there is no source. The page then shows how to update by hand, and an admin can still go back.
 
 ### At night
 
@@ -325,6 +395,8 @@ With `--nights-only` it moves the clock of each machine instead. A server update
 
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
 
+With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
+
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
-The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.
+With `--releases-only` it makes a page of releases with `tools/release/release`, signs it with a key made for the run, and serves it inside the machine. The one-line command installs from it, the app updates from it, a blocked and an older version are refused, and every request the page heard is compared with a plain download.

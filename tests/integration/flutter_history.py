@@ -3,11 +3,11 @@ import re
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
+from flutter_reader import NOTE, accessible, button, click, note_errors, older_notes, reading_modes, reading_server, sign_in
 from wording import WORDS
 
 
-def verify(browser, width, height, open_notes=older_notes):
+def verify(browser, width, height):
     with reading_server() as (wp, book):
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(9000)
@@ -77,17 +77,17 @@ def verify(browser, width, height, open_notes=older_notes):
             expect(button(page, WORDS.clientReadingMode)).to_be_visible()
             page.goto(reader + "#/notebook")
             at("#/notebook")
-            open_notes(page)
-            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            older_notes(page)
+            expect(button(page, NOTE)).to_be_visible()
             page.reload()
             accessible(page)
-            open_notes(page)
-            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            older_notes(page)
+            expect(button(page, NOTE)).to_be_visible()
             at("#/notebook")
             # A phone opens a book's notes from the Notebook tab, so Back returns there first.
             back()
             expect(button(page, WORDS.pagesNew)).to_be_visible()
-            expect(button(page, "Chapter 1 The Lantern")).to_have_count(0)
+            expect(button(page, NOTE)).to_have_count(0)
             at("#/notebook")
             back()
             at("#/")

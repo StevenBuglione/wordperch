@@ -32,6 +32,15 @@ pub(super) const KINDS: &[Kind] = &[
         newer: &["since"],
         removable: true,
         ..kind(
+            "AI accounts that may still be open at their provider",
+            "reader_ai_unresolved",
+            &["principal_id", "provider"],
+        )
+    },
+    Kind {
+        newer: &["since"],
+        removable: true,
+        ..kind(
             "when books were kept from Intelligence",
             "ai_book_hidden",
             &["principal_id", "book_id"],

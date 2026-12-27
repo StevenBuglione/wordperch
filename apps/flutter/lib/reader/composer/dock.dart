@@ -155,7 +155,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
         : PortraitDock.edge(box.maxWidth);
     final width = math.min(
       d.roomy
-          ? WideColumn.words
+          ? WideColumn.talk(box.maxWidth)
           : d.short
           ? LandscapeDock.limit
           : PortraitDock.limit,

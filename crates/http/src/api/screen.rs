@@ -167,6 +167,10 @@ fn stopped(failure: &Failure) -> Stop {
     }))
 }
 
+pub(super) fn soon<S: Services>(api: &Api<S>) {
+    api.screen.look.notify_one();
+}
+
 async fn installed<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<PluginVideo>, Stop> {
     super::plugins::video(api, reader).await
 }

@@ -41,29 +41,41 @@ typedef FilmSubtitles = ({
 });
 
 class Films extends ChangeNotifier {
-  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api);
+  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api) {
+    _open[api] = this;
+  }
   final Api api;
   final bool offline;
   final ApiCalls _calls;
   FilmPlayer Function()? player;
 
   static const _fresh = Duration(minutes: 2);
+  static const _pauses = [3, 5, 8, 15, 30];
+  static final _open = Expando<Films>();
+  static const _patience = Duration(seconds: 1);
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
   bool _films = false, _series = false, _closed = false;
   List<VideoCard> _newest = const [], _going = const [];
+  int? _watchedAt;
+  int _looks = 0;
   Stopwatch? _asked;
   Future<void>? _asking;
+  Timer? _next;
   final _line = CoverLine<MemoryImage?>(most: 4);
   final _kept = <String, Future<MemoryImage?>>{};
   final _weights = <String, int>{};
+  final _drawings = <String, MemoryImage>{};
 
   bool get films => _films;
   bool get series => _series;
   bool get any => _films || _series;
+  bool get known => _asked != null;
   List<VideoCard> get newest => _newest;
   List<VideoCard> get going => _going;
+  int? get watchedAt => _watchedAt;
+  int get looks => _looks;
 
   Future<VideoShelf> shelf({
     VideoKind? kind,
@@ -108,19 +120,45 @@ class Films extends ChangeNotifier {
     return _asking ??= _look().whenComplete(() => _asking = null);
   }
 
+  Future<void> lookAfresh() async {
+    await _asking;
+    await look(again: true);
+  }
+
+  static void expectMore(Api api) => _open[api]?._await(_pauses);
+
+  void _await(List<int> pauses) {
+    _next?.cancel();
+    if (_closed || pauses.isEmpty) return;
+    _next = Timer(Duration(seconds: pauses.first), () {
+      unawaited(look(again: true));
+      _await(pauses.sublist(1));
+    });
+  }
+
+  Future<T> together<T>(Future<T> page, {bool again = false}) async {
+    final asked = look(again: again).then((_) {}, onError: (_) {});
+    final found = await page;
+    await asked.timeout(_patience, onTimeout: () {});
+    return found;
+  }
+
   Future<void> _look() async {
     try {
-      final shelf = await this.shelf(order: FilmOrder.added, limit: 20);
-      final there = shelf.films || shelf.series;
-      final going = there ? (await _continue()).works : const <VideoCard>[];
+      final (shelf, going) = await (
+        this.shelf(order: FilmOrder.added, limit: 20),
+        _continue(),
+      ).wait;
       if (_closed) return;
       _asked = Stopwatch()..start();
       _films = shelf.films;
       _series = shelf.series;
       _newest = shelf.works;
-      _going = going;
+      _going = _films || _series ? going.works : const [];
+      _watchedAt = going.lastWatchedAt;
+      _looks++;
       notifyListeners();
-    } on ApiFailure catch (_) {}
+    } on ParallelWaitError<Object?, Object?> catch (_) {}
   }
 
   Future<void> watched(String work, {required bool watched}) async {
@@ -198,13 +236,20 @@ class Films extends ChangeNotifier {
   static int widthFor(double pixels) =>
       widths.firstWhere((one) => one >= pixels, orElse: () => widths.last);
 
+  static String _keyOf(String work, VideoPicture picture, int width) =>
+      '$work/${picture.kind.wire}/${picture.version}/$width';
+
+  MemoryImage? drawn(String work, VideoPicture picture, int width) =>
+      _drawings[_keyOf(work, picture, width)];
+
   Future<MemoryImage?> picture(String work, VideoPicture picture, int width) {
-    final key = '$work/${picture.kind.wire}/${picture.version}/$width';
+    final key = _keyOf(work, picture, width);
     final found = _kept.remove(key);
     if (found != null) return _kept[key] = found;
     while (_weights.values.fold(0, (all, one) => all + one) > _room) {
       final oldest = _weights.keys.first;
       _weights.remove(oldest);
+      _drawings.remove(oldest);
       _kept.removeWhere((key, _) => key == oldest);
     }
     return _kept[key] = _line.ask(() => _drawn(key, work, picture, width));
@@ -231,8 +276,12 @@ class Films extends ChangeNotifier {
               v: picture.version,
             ));
       if (reply.bytes.isEmpty) return null;
-      if (_kept.containsKey(key)) _weights[key] = reply.bytes.length;
-      return MemoryImage(reply.bytes);
+      final image = MemoryImage(reply.bytes);
+      if (_kept.containsKey(key)) {
+        _weights[key] = reply.bytes.length;
+        _drawings[key] = image;
+      }
+      return image;
     } on ApiFailure catch (failure) {
       if (failure.unavailable) _kept.removeWhere((one, _) => one == key);
       return null;
@@ -247,8 +296,10 @@ class Films extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _next?.cancel();
     _kept.clear();
     _weights.clear();
+    _drawings.clear();
     super.dispose();
   }
 }

@@ -16,10 +16,10 @@ use std::process::ExitCode;
 use clap::Parser as _;
 use clap::error::ErrorKind;
 use wordperch_manager::bundle::{self, Contents, Database};
-use wordperch_manager::{Installer, Outside, Place, System, host};
+use wordperch_manager::{Installer, Outside, Place, System, host, releases};
 use wordperch_manager_api::{
-    Answer, Answered, Bundle, Code, Exit, Install, Manager as _, Problem, Removal, SetupState, Source as Origin, Start,
-    Takeover, Trust, schema,
+    Answer, Answered, Bundle, Change, Code, Exit, Install, Manager as _, Problem, Removal, SetupState,
+    Source as Origin, Start, Takeover, Trust, Wanted, schema,
 };
 
 use crate::args::{Command, Line, Source, Work};
@@ -126,16 +126,8 @@ fn run(line: Line) -> Result<Said, Problem> {
             port,
             key,
             no_start,
-        } => {
-            let request = Install {
-                bundle: asked(source),
-                port,
-                key,
-                start: !no_start,
-            };
-            changed(manager()?.install(&request, &teller)?)
-        }
-        Command::Update { source } => changed(manager()?.update(&asked(source), &teller)?),
+        } => changed(install(&manager()?, source, (port, key, !no_start), &teller)?),
+        Command::Update { source } => changed(update(&manager()?, source, &teller)?),
         Command::Rollback { plan } => changed(manager()?.rollback(plan.dry_run, &teller)?),
         Command::Takeover {
             from: Some(folder),
@@ -145,8 +137,12 @@ fn run(line: Line) -> Result<Said, Problem> {
             ..
         } => changed(manager()?.take_over(&takeover(&folder, file, unsigned, plan.dry_run)?, &teller)?),
         Command::Takeover { plan, .. } => changed(manager()?.give_back(plan.dry_run, &teller)?),
-        Command::Updates { from, by_hand } => {
-            let chosen = origin(from, by_hand)?;
+        Command::Updates {
+            from,
+            releases,
+            by_hand,
+        } => {
+            let chosen = origin(from, releases, by_hand)?;
             Said::Answer(Box::new(Answered::Updates(manager()?.updates(chosen.as_ref())?)))
         }
         Command::Doctor { fix } => Said::Answer(Box::new(Answered::Checkup(manager()?.doctor(fix)?))),
@@ -190,13 +186,8 @@ fn quietly(done: Result<(), Problem>) -> Result<Said, Problem> {
 fn takeover(folder: &Path, file: PathBuf, unsigned: bool, dry_run: bool) -> Result<Takeover, Problem> {
     let folder = std::path::absolute(folder)
         .map_err(|error| Problem::new(Code::BadArguments, format!("{}: {error}", folder.display())))?;
-    let source = Source {
-        file,
-        unsigned,
-        dry_run,
-    };
     Ok(Takeover {
-        bundle: asked(source),
+        bundle: local(file, unsigned, dry_run),
         folder,
     })
 }
@@ -210,31 +201,58 @@ fn set_up(mut state: SetupState) -> Said {
     Said::Answer(Box::new(Answered::Setup(state)))
 }
 
-fn origin(from: Option<PathBuf>, by_hand: bool) -> Result<Option<Origin>, Problem> {
+fn origin(from: Option<PathBuf>, releases: Option<String>, by_hand: bool) -> Result<Option<Origin>, Problem> {
     let folder = from
         .map(std::path::absolute)
         .transpose()
         .map_err(|error| Problem::new(Code::SourceRefused, format!("That folder can't be named: {error}.")))?;
-    Ok(folder.map(Origin::Folder).or(by_hand.then_some(Origin::ByHand)))
+    let chosen = folder.map(Origin::Folder).or(releases.map(Origin::Releases));
+    Ok(chosen.or(by_hand.then_some(Origin::ByHand)))
 }
 
-fn asked(source: Source) -> Bundle {
-    Bundle {
-        file: source.file,
-        trust: if source.unsigned {
-            Trust::Unsigned
-        } else {
-            Trust::Signed
-        },
-        dry_run: source.dry_run,
+fn local(file: PathBuf, unsigned: bool, dry_run: bool) -> Bundle {
+    let trust = if unsigned { Trust::Unsigned } else { Trust::Signed };
+    Bundle { file, trust, dry_run }
+}
+
+fn asked(source: Source, key: Option<PathBuf>) -> (Bundle, Option<Wanted>) {
+    let wanted = source.file.is_none().then_some(Wanted {
+        from: source.releases,
+        version: source.version,
+        key,
+    });
+    let file = source.file.unwrap_or_default();
+    (local(file, source.unsigned, source.dry_run), wanted)
+}
+
+fn install(
+    manager: &Installer<System>,
+    source: Source,
+    (port, key, start): (Option<u16>, Option<PathBuf>, bool),
+    teller: &Teller,
+) -> Result<Change, Problem> {
+    let (bundle, wanted) = asked(source, key.clone());
+    let request = Install {
+        bundle,
+        port,
+        key,
+        start,
+    };
+    match wanted {
+        Some(wanted) => manager.install_published(&wanted, &request, teller),
+        None => manager.install(&request, teller),
     }
 }
 
-fn uninstall(
-    manager: &Installer<System>,
-    mut removal: Removal,
-    json: bool,
-) -> Result<wordperch_manager_api::Change, Problem> {
+fn update(manager: &Installer<System>, source: Source, teller: &Teller) -> Result<Change, Problem> {
+    let (bundle, wanted) = asked(source, None);
+    match wanted {
+        Some(wanted) => manager.update_published(&wanted, bundle.dry_run, teller),
+        None => manager.update(&bundle, teller),
+    }
+}
+
+fn uninstall(manager: &Installer<System>, mut removal: Removal, json: bool) -> Result<Change, Problem> {
     let first = manager.uninstall(&removal);
     let asks = !json && io::stdin().is_terminal() && io::stderr().is_terminal();
     match first {
@@ -337,6 +355,15 @@ fn build(work: &Work) -> io::Result<()> {
             };
             bundle::pack(&contents, output).map(drop)
         }
+        Work::List {
+            bundle,
+            under,
+            key,
+            before,
+            blocked,
+            output,
+        } => releases::make(bundle, under, key, before.as_deref(), blocked.as_deref())
+            .and_then(|list| releases::write(&list, output)),
         Work::Sign {
             file,
             signature,

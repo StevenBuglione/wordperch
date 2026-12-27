@@ -3,7 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, focus_field, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, accessible, button, click, focus_field, older_notes, open_reader, reading_server
 from wording import WORDS
 
 WRITTEN = re.compile(r"^Who kept the lantern lit\?.*The Lantern$", re.S)
@@ -18,7 +18,7 @@ def verify(engine, width, height):
             for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
 
             def record(request):
                 path = urlsplit(request.url).path
@@ -41,7 +41,7 @@ def verify(engine, width, height):
             page.reload()
             accessible(page)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             expect(button(page, WORDS.notesUnpin)).to_be_visible()
             click(page, WORDS.notesUnpin)
             click(page, WORDS.notesBackToList)

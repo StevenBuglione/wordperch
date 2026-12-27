@@ -15,6 +15,7 @@ import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_notice.dart';
 import '../../library_session.dart';
+import '../../loan_actions.dart';
 import '../../plugins/views.dart';
 import '../../shelves.dart';
 import '../../watch/couch_rows.dart';
@@ -66,6 +67,7 @@ class _CouchHomeState extends State<CouchHome> {
     seen: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
   )..show(home.featured);
   int? _wpm;
+  bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
@@ -76,14 +78,19 @@ class _CouchHomeState extends State<CouchHome> {
     final wpm = StyleScope.pace(context).wpm;
     if (wpm == _wpm) return;
     _wpm = wpm;
-    _feed = HomeFeed(session, home, wpm);
+    _load();
+  }
+
+  void _load() {
+    _feed = HomeFeed(session, home, _wpm!);
+    _films = session.films.known;
   }
 
   @override
   void didUpdateWidget(CouchHome oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.home == home) return;
-    _feed = HomeFeed(session, home, _wpm!);
+    _load();
     _evening.show(home.featured);
   }
 
@@ -183,10 +190,12 @@ class _CouchHomeState extends State<CouchHome> {
           ),
         for (final (:title, :books) in _all)
           if (books.length < _least)
-            for (final book in books) (book: book, reason: title),
+            for (final book in books)
+              (book: book, reason: borrowedLine(context, book) ?? title),
         for (final (:title, :books) in _all)
           if (books.length >= _least)
-            for (final book in books.take(2)) (book: book, reason: title),
+            for (final book in books.take(2))
+              (book: book, reason: borrowedLine(context, book) ?? title),
         for (final book in home.titles.take(HomeShelf.most))
           (book: book, reason: words.libraryInYourLibrary),
       ])
@@ -324,7 +333,7 @@ class _CouchHomeState extends State<CouchHome> {
               open: widget.details,
             ),
             gap(74),
-            CouchWatching(session, widget.details),
+            if (_films) CouchWatching(session, widget.details),
             ..._lanes(context, first),
           ],
         ),

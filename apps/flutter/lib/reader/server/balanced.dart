@@ -5,12 +5,18 @@ class Balanced extends StatelessWidget {
   final String words;
   final TextStyle style;
 
-  double _width(BuildContext context, double most) {
+  (double, double) _fit(BuildContext context, double most) {
+    final scaler = MediaQuery.textScalerOf(context);
     final painter = TextPainter(
       text: TextSpan(text: words, style: style),
       textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
+      textScaler: scaler,
     )..layout(maxWidth: most);
+    if (painter.minIntrinsicWidth > most) {
+      final fit = most / painter.minIntrinsicWidth * .98;
+      painter.dispose();
+      return (most, fit);
+    }
     final lines = painter.computeLineMetrics().length;
     var low = most / 2, high = most;
     while (lines > 1 && high - low > 2) {
@@ -26,17 +32,31 @@ class Balanced extends StatelessWidget {
       }
     }
     painter.dispose();
-    return high;
+    return (high, 1);
+  }
+
+  Widget _drawn(BuildContext context, double most) {
+    final (width, fit) = _fit(context, most);
+    return SizedBox(
+      width: width,
+      child: Text(
+        words,
+        textAlign: TextAlign.center,
+        style: style,
+        textScaler: fit == 1
+            ? null
+            : TextScaler.linear(
+                MediaQuery.textScalerOf(context).scale(style.fontSize!) /
+                    style.fontSize! *
+                    fit,
+              ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) => Center(
-      heightFactor: 1,
-      child: SizedBox(
-        width: _width(context, room.maxWidth),
-        child: Text(words, textAlign: TextAlign.center, style: style),
-      ),
-    ),
+    builder: (context, room) =>
+        Center(heightFactor: 1, child: _drawn(context, room.maxWidth)),
   );
 }

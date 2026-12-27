@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../corners/icons.dart';
+import '../couch/music.dart';
 import '../front/couch/lit.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -226,7 +227,17 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           run: () => unawaited(_sleep(context)),
         ),
       ]
-      ..panels = heardPanels(words, book, close: widget.close);
+      ..panels = heardPanels(
+        words,
+        book,
+        close: widget.close,
+        music: switch (book.music) {
+          final music? when music.offered => () => unawaited(
+            openCouchMusic(context, music),
+          ),
+          _ => null,
+        },
+      );
   }
 
   Future<void> _speed(BuildContext context) async {

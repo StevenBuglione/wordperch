@@ -17,6 +17,7 @@ List<PausePanel> heardPanels(
   ReaderStrings words,
   HeardBook book, {
   required VoidCallback close,
+  VoidCallback? music,
 }) {
   final chapters = book.chapters, at = book.chapterHere ?? -1;
   PauseCard tool(String name, IconData icon, VoidCallback run) => (
@@ -95,6 +96,7 @@ List<PausePanel> heardPanels(
             Icons.skip_next_rounded,
             () => go(at + 1),
           ),
+        if (music != null) tool(words.musicTitle, CornerIcons.music, music),
         tool(words.clientCloseBook, CornerIcons.close, close),
       ],
     ),

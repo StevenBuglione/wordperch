@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use wordperch_creations_api::run::{Because, Language};
-use wordperch_helpers_api::{Cause, Due, Fate, Helpers as _, Message, Outcome, Settle, Settled, limits};
+use wordperch_helpers_api::{Cause, Due, Fate, Happened, Helpers as _, Message, Outcome, Settle, Settled, limits};
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::inbox::{Inbox as _, Post};
@@ -11,6 +11,7 @@ use wordperch_store::{Connection, Result, Store, now};
 
 use super::Opened;
 use super::pages::{Made, zone};
+use super::shelving;
 use crate::Services;
 use crate::api::account::Stop;
 use crate::api::browse::DEFAULT_WPM;
@@ -36,21 +37,38 @@ pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     });
 }
 
-pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<()> {
-    let due = api
-        .db(move |store| store.read(|db| S::Helpers::due(db, now, AT_ONCE)))
-        .await?;
-    let mut readers: Vec<(String, Vec<Due>)> = Vec::new();
-    for one in due {
-        match readers.iter_mut().find(|(principal, _)| *principal == one.principal) {
-            Some((_, all)) => all.push(one),
-            None => readers.push((one.principal.clone(), vec![one])),
+type ByReader = Vec<(String, Vec<Cause>)>;
+
+fn by_reader(due: Vec<Due>, happened: Vec<Happened>) -> ByReader {
+    let due = due.into_iter().map(|due| (due.principal.clone(), Cause::Time(due)));
+    let happened = happened
+        .into_iter()
+        .map(|happened| (happened.principal.clone(), Cause::Event(happened)));
+    let mut readers = ByReader::new();
+    for (principal, cause) in due.chain(happened) {
+        match readers.iter_mut().find(|(known, _)| *known == principal) {
+            Some((_, all)) => all.push(cause),
+            None => readers.push((principal, vec![cause])),
         }
     }
-    for (principal, due) in readers {
+    readers
+}
+
+pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<()> {
+    let (due, happened) = api
+        .db(move |store| {
+            store.read(|db| {
+                Ok((
+                    S::Helpers::due(db, now, AT_ONCE)?,
+                    S::Helpers::happened(db, now, AT_ONCE)?,
+                ))
+            })
+        })
+        .await?;
+    for (principal, causes) in by_reader(due, happened) {
         let reached = reach(api, &principal).await;
         api.db(move |store| match reached {
-            Ok(opened) => every::<S>(store, &opened, &due, now),
+            Ok(opened) => every::<S>(store, &opened, &causes, now),
             Err(_) => store.write(|tx| S::Helpers::later(tx, &principal, now + limits::RETRY)),
         })
         .await?;
@@ -97,23 +115,57 @@ struct Turn {
     took_ms: i64,
 }
 
-fn tried<S: Services>(db: &Connection, opened: &Opened, due: &Due, now: i64) -> Result<Option<Turn>> {
-    let Some(helper) = S::Helpers::one(db, &due.principal, &due.helper)? else {
+struct Causing<'a> {
+    helper: &'a str,
+    principal: &'a str,
+    rule: &'a str,
+}
+
+fn causing(cause: &Cause) -> Option<Causing<'_>> {
+    let (helper, principal, rule) = match cause {
+        Cause::Time(due) => (&due.helper, &due.principal, &due.rule),
+        Cause::Event(happened) => (&happened.helper, &happened.principal, &happened.rule),
+        Cause::Press { .. } => return None,
+    };
+    Some(Causing {
+        helper,
+        principal,
+        rule,
+    })
+}
+
+fn tried<S: Services>(db: &Connection, opened: &Opened, cause: &Cause, now: i64) -> Result<Option<Turn>> {
+    let Some(causing) = causing(cause) else {
         return Ok(None);
     };
-    if S::Helpers::fate(db, due, now)? == Fate::Missed {
-        return Ok(Some(Turn {
-            version: helper.version,
-            outcome: Outcome::Missed,
-            took_ms: 0,
-        }));
-    }
+    let Some(helper) = S::Helpers::one(db, causing.principal, causing.helper)? else {
+        return Ok(None);
+    };
+    let at_once = |outcome| Turn {
+        version: helper.version,
+        outcome,
+        took_ms: 0,
+    };
     let started = Instant::now();
-    let zone = zone::<S>(db, &due.principal)?;
-    let here = opened.here::<S>(db, &zone, due.day);
-    let kept = S::Helpers::kept(db, &due.helper)?;
+    let zone = zone::<S>(db, causing.principal)?;
+    let day = match cause {
+        Cause::Time(due) if S::Helpers::fate(db, due, now)? == Fate::Missed => {
+            return Ok(Some(at_once(Outcome::Missed)));
+        }
+        Cause::Time(due) => due.day,
+        Cause::Event(_) | Cause::Press { .. } => zone.day_of(now),
+    };
+    let here = opened.here::<S>(db, &zone, day);
+    let because = match cause {
+        Cause::Event(happened) => match here.own.happened(&happened.kind, &happened.book)? {
+            Some(row) => Because::Event(row),
+            None => return Ok(Some(at_once(Outcome::Ran(Vec::new())))),
+        },
+        Cause::Time(_) | Cause::Press { .. } => Because::Time,
+    };
+    let kept = S::Helpers::kept(db, causing.helper)?;
     let outcome = match Made::of::<S>(&helper) {
-        Ok(made) => here.outcome(made.said(), &due.rule, &kept, Because::Time)?,
+        Ok(made) => here.outcome(made.said(), causing.rule, &kept, because)?,
         Err(_) => Outcome::Failed,
     };
     let took = started.elapsed();
@@ -124,10 +176,10 @@ fn tried<S: Services>(db: &Connection, opened: &Opened, due: &Due, now: i64) -> 
     }))
 }
 
-fn tell<S: Services>(db: &Connection, due: &Due, message: &Message, now: i64) -> Result<()> {
-    let source = format!("helper:{}", due.helper);
+fn tell<S: Services>(db: &Connection, helper: &str, principal: &str, message: &Message, now: i64) -> Result<()> {
+    let source = format!("helper:{helper}");
     let post = Post {
-        principal: &due.principal,
+        principal,
         kind: "helper",
         title: &message.title,
         body: &message.body,
@@ -138,8 +190,8 @@ fn tell<S: Services>(db: &Connection, due: &Due, message: &Message, now: i64) ->
     S::LibraryInbox::post(db, &post, now)
 }
 
-fn every<S: Services>(store: &Store, opened: &Opened, due: &[Due], now: i64) -> Result<()> {
-    let failed = due
+fn every<S: Services>(store: &Store, opened: &Opened, causes: &[Cause], now: i64) -> Result<()> {
+    let failed = causes
         .iter()
         .filter(|one| turn::<S>(store, opened, one, now).is_err())
         .count();
@@ -151,24 +203,26 @@ fn every<S: Services>(store: &Store, opened: &Opened, due: &[Due], now: i64) -> 
     store.write(|tx| S::Helpers::later(tx, principal, now + limits::RETRY))
 }
 
-fn turn<S: Services>(store: &Store, opened: &Opened, due: &Due, now: i64) -> Result<()> {
-    let Some(turn) = store.read(|db| tried::<S>(db, opened, due, now))? else {
+fn turn<S: Services>(store: &Store, opened: &Opened, cause: &Cause, now: i64) -> Result<()> {
+    let Some(causing) = causing(cause) else {
         return Ok(());
     };
-    let cause = Cause::Time(due.clone());
+    let Some(turn) = store.read(|db| tried::<S>(db, opened, cause, now))? else {
+        return Ok(());
+    };
     let settle = Settle {
-        helper: &due.helper,
-        principal: &due.principal,
+        helper: causing.helper,
+        principal: causing.principal,
         version: turn.version,
-        cause: &cause,
+        cause,
         outcome: turn.outcome,
         took_ms: turn.took_ms,
         now,
     };
-    store.write(|tx| match S::Helpers::settle(tx, &settle)? {
+    store.write(|tx| match shelving::settle::<S>(tx, settle)? {
         Ok(Settled::Now {
             message: Some(message), ..
-        }) => tell::<S>(tx, due, &message, now),
-        Ok(Settled::Now { message: None, .. } | Settled::Before { .. }) | Err(_) => Ok(()),
+        }) => tell::<S>(tx, causing.helper, causing.principal, &message, now),
+        Ok(Settled::Now { message: None, .. } | Settled::Before { .. } | Settled::Quiet) | Err(_) => Ok(()),
     })
 }

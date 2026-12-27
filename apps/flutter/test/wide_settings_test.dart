@@ -5,10 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/admin/server_home.dart';
+import 'package:wordperch_playground/reader/front/cover_faces.dart';
+import 'package:wordperch_playground/reader/front/group_light.dart';
 import 'package:wordperch_playground/reader/helpers/list_page.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
+import 'package:wordperch_playground/reader/settings/pane.dart';
 import 'package:wordperch_playground/reader/settings/phone_account_page.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
 import 'package:wordperch_playground/reader/settings/phone_rows.dart';
@@ -18,6 +21,7 @@ import 'package:wordperch_playground/reader/typefaces.dart';
 import 'package:wordperch_playground/reader/wide/settings.dart';
 import 'package:wordperch_playground/reader/wide/settings_index.dart';
 
+import 'support/helpers.dart';
 import 'support/phone_tour.dart';
 import 'support/sample_browser.dart';
 
@@ -79,6 +83,31 @@ void main() {
         await tester.tap(find.text('Helpers').first);
         await tour.settle(20);
         expect(find.byType(HelpersPage), findsOneWidget);
+      });
+    });
+  }
+
+  for (final window in const [_up, _side, _web]) {
+    testWidgets('a helper lights the page to its edges at $window', (
+      tester,
+    ) async {
+      deviceIn(tester, 'America/New_York');
+      await _in(tester, window, state: 'helped', (tour) async {
+        await tester.tap(find.text('Helpers').first);
+        await tour.settle(20);
+        await tour.tapStarting('Sunday pick');
+        await tour.settle(20);
+        final light = tester.getRect(
+          find.descendant(
+            of: find.byType(GroupLight),
+            matching: find.byType(CoverTinted),
+          ),
+        );
+        final settings = tester.getRect(find.byType(SettingsPane));
+        expect(light.top, 0);
+        expect(light.bottom, window.height);
+        expect(light.left, moreOrLessEquals(settings.left, epsilon: .5));
+        expect(light.right, moreOrLessEquals(window.width, epsilon: .5));
       });
     });
   }

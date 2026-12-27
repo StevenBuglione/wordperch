@@ -1,6 +1,6 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
 from browser import expect, sync_playwright
-from flutter_reader import button, click, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, button, click, older_notes, open_reader, reading_server
 from wording import WORDS
 
 
@@ -25,7 +25,7 @@ def verify(engine, width, height):
             for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             page.get_by_role("tab", name=WORDS.aiFeatureExplain).or_(button(page, WORDS.aiFeatureExplain)).first.click()
             for _ in range(40):
                 if len(requests) == 3:

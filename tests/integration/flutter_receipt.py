@@ -2,7 +2,7 @@
 import json
 from browser import expect, sync_playwright
 
-from flutter_reader import button, choose_tab, click, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, button, choose_tab, click, older_notes, open_reader, reading_server
 from wording import WORDS
 
 
@@ -36,7 +36,7 @@ def verify(engine, width, height):
             for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             choose_tab(page, WORDS.aiFeatureExplain)
             expect(button(page, WORDS.studyAboutAnswer)).to_be_visible()
             assert not reads

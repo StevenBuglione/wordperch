@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../domain/glass_press.dart';
 import 'held_card.dart';
+import 'held_facts.dart';
 import 'player_motion.dart';
-import 'player_seat.dart';
 import 'portrait_dock.dart';
 
 typedef HeldLift = ({
@@ -67,10 +67,10 @@ abstract final class HeldShape {
     double open,
     double inset, {
     required bool rtl,
-    required PlayerSeat seat,
+    required HeldPlace seat,
   }) {
     final scale = dock.height / PortraitDock.height;
-    final bar = PlayerSeat.barOf(heard: seat.heard);
+    final bar = seat.bar;
     final small = Rect.fromLTWH(
       inset * scale,
       6.5 * scale,
@@ -87,7 +87,7 @@ abstract final class HeldShape {
         : part.shift(whole.topLeft);
     return Rect.lerp(
       seat.within(across(small, dock)),
-      seat.within(across(PlayerSeat.cardOf(heard: seat.heard), card)),
+      seat.within(across(seat.card, card)),
       open,
     )!;
   }

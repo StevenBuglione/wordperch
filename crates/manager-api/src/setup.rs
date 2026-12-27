@@ -39,6 +39,7 @@ impl Tailscale {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Setup {
     pub bundle: Option<Bundle>,
+    pub releases: Option<String>,
     pub key: Option<PathBuf>,
     pub port: Option<u16>,
     pub address: Option<String>,
@@ -55,6 +56,10 @@ pub struct Setup {
 pub struct SetupFile {
     #[schemars(description = "The bundle to install. A path that isn't absolute starts at this file's folder.")]
     pub file: Option<PathBuf>,
+    #[schemars(
+        description = "Where to take the release from, for a mirror or your own builds. Without it or a bundle, WordPerch's own releases are used."
+    )]
+    pub releases: Option<String>,
     #[serde(default)]
     #[schemars(description = "Accept a bundle nobody signed. Only for one you built or whose source you trust.")]
     pub unsigned: bool,

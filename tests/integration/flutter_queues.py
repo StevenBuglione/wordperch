@@ -6,7 +6,7 @@ import re
 from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
-from flutter_reader import SIZES, accessible, click, older_notes, open_reader
+from flutter_reader import NOTE, SIZES, accessible, click, older_notes, open_reader
 from wording import WORDS
 
 
@@ -70,7 +70,7 @@ def kept(page, pattern):
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
     older_notes(page)
-    click(page, "Chapter 1 The Lantern")
+    click(page, NOTE)
     click(page, WORDS.notesEditNote)
     field = page.get_by_role("textbox", name=WORDS.talkAnswer)
     field.click()
@@ -82,7 +82,7 @@ def compare_edits(page, wp, book):
     click(page, WORDS.commonSave)
     expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesWaitingToSync, exact=True)).to_be_visible()
     click(page, WORDS.notesBackToList)
-    click(page, "Chapter 1 The Lantern")
+    click(page, NOTE)
     # The open note stays in view in a window of any size.
     initial = page.viewport_size
     for width, height in SIZES.values():
@@ -110,7 +110,7 @@ def compare_edits(page, wp, book):
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
     older_notes(page)
-    click(page, "Chapter 1 The Lantern")
+    click(page, NOTE)
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
     expect(page.locator("flt-semantics-host").get_by_text(WORDS.notesChangedElsewhere, exact=True)).to_be_visible()
     click(page, WORDS.notesEditNote)

@@ -108,6 +108,7 @@ impl Host {
                 service: None,
                 room: crate::records::Room::default(),
                 unfinished: AtomicBool::new(false),
+                films: None,
                 withheld: withheld(manifest),
             }),
             engine: self.0.engine.clone(),

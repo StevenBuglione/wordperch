@@ -187,9 +187,15 @@ class CardPress extends StatelessWidget {
 }
 
 class CardLater extends StatelessWidget {
-  const CardLater(this.words, this.run, {super.key});
+  const CardLater(
+    this.words,
+    this.run, {
+    this.align = TextAlign.center,
+    super.key,
+  });
   final String words;
   final VoidCallback? run;
+  final TextAlign align;
 
   @override
   Widget build(BuildContext context) => CardPress(
@@ -203,7 +209,7 @@ class CardLater extends StatelessWidget {
         heightFactor: 1,
         child: Text(
           words,
-          textAlign: TextAlign.center,
+          textAlign: align,
           style: type(17, tracking: -.3, color: Tones.of(context).accent),
         ),
       ),

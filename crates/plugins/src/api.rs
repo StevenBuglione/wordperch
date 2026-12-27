@@ -39,6 +39,13 @@ use crate::running::Running;
 type Plain = wordperch_plugins_api::host::HostError<wordperch_store::Error>;
 type Refused = wordperch_plugins_api::registry::Error<wordperch_store::Error>;
 
+fn after(mut told: tokio::sync::watch::Receiver<u64>, seen: Option<u64>) -> NextChange {
+    Box::pin(async move {
+        let next = told.wait_for(|now| Some(*now) != seen).await;
+        next.ok().map(|now| *now)
+    })
+}
+
 impl From<HostError> for Plain {
     fn from(error: HostError) -> Self {
         match error {
@@ -132,11 +139,11 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     }
 
     fn next_change(&self, seen: Option<u64>) -> NextChange {
-        let mut changes = self.changes();
-        Box::pin(async move {
-            let next = changes.wait_for(|generation| Some(*generation) != seen).await;
-            next.ok().map(|generation| *generation)
-        })
+        after(self.changes(), seen)
+    }
+
+    fn next_films(&self, seen: u64) -> NextChange {
+        after(self.films(), Some(seen))
     }
 
     #[inline]

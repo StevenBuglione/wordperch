@@ -70,6 +70,19 @@ class PanePlace extends StatelessWidget {
     (width - _broad) / 2,
   );
 
+  static EdgeInsets around(
+    BuildContext context,
+    SettingsPane pane,
+    double width,
+  ) {
+    final start = displayOf(context).roomy ? side(pane.width) - edge : 0.0;
+    return EdgeInsetsDirectional.only(
+      start: start,
+      end: math.max(0, pane.width - start - width),
+      top: pane.clock,
+    ).resolve(Directionality.of(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pane = SettingsPane.of(context);

@@ -8,7 +8,7 @@ import time
 from uuid import uuid4
 
 from browser import expect, sync_playwright
-from flutter_reader import button, click, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, button, click, older_notes, open_reader, reading_server
 from wording import WORDS
 
 
@@ -105,7 +105,7 @@ def verify(browser, screens=None):
             page.get_by_role("button", name=re.compile("lantern|Jory", re.I)).first.wait_for()
             click(page, WORDS.commonBack)
             older_notes(page)
-            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            expect(button(page, NOTE)).to_be_visible()
             assert not errors, errors
             print("write, lost connection, edit elsewhere, delete, undo, journal and older notes passed", flush=True)
         except Exception:

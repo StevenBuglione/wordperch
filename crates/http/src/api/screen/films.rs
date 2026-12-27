@@ -105,11 +105,20 @@ pub(super) async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display
 pub(super) async fn going<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     let watcher = Watcher::of(api, &reader, display).await?;
-    let found = api
-        .db(move |store| store.read(|db| S::Video::going(db, watcher.viewer(), MOST_CONTINUED)))
+    let (found, last_watched_at) = api
+        .db(move |store| {
+            store.read(|db| {
+                let found = S::Video::going(db, watcher.viewer(), MOST_CONTINUED)?;
+                let last = match found.first() {
+                    Some(first) => S::Video::last_watched(db, watcher.viewer(), first)?,
+                    None => None,
+                };
+                Ok((found, last))
+            })
+        })
         .await?;
     let works = wire::cards(found);
-    Ok(ok(&VideoCards { works }))
+    Ok(ok(&VideoCards { works, last_watched_at }))
 }
 
 fn file(found: &Playable) -> Option<VideoFile> {

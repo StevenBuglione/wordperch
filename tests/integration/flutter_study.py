@@ -2,7 +2,7 @@
 import re
 from urllib.parse import urlsplit
 from browser import expect, sync_playwright
-from flutter_reader import button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, button, choose_tab, click, focus_field, older_notes, open_reader, reading_server
 from wording import WORDS
 
 
@@ -22,7 +22,7 @@ def verify(engine, width, height):
             click(page, WORDS.commonBack)
             click(page, WORDS.appTabNotes)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             click(page, WORDS.notesEditNote)
             # The browser's hidden autofill inputs keep the same names, outside the semantics tree.
             field = page.locator("flt-semantics-host").get_by_role("textbox", name=WORDS.talkAnswer)

@@ -66,6 +66,8 @@ pub struct Book {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_read_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_state: Option<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub authors: Vec<Writer>,
@@ -135,6 +137,7 @@ impl Book {
             note: None,
             rating: None,
             finished_at: None,
+            last_read_at: None,
             cover_state: None,
             authors: Vec::new(),
             first_published: None,

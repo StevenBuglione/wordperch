@@ -84,7 +84,8 @@ class _HomeHeroState extends State<HomeHero> {
     super.didUpdateWidget(old);
     final shown = old.books[_at].book.id;
     final now = widget.books.indexWhere((one) => one.book.id == shown);
-    _at = now < 0 ? 0 : now;
+    final newFront = old.books.first.book.id != widget.books.first.book.id;
+    _at = now < 0 || newFront && !_group.hasFocus ? 0 : now;
     if (_here) _glow();
   }
 

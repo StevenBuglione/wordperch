@@ -32,6 +32,7 @@ pub trait Copies<D: Db> {
     fn last_read(db: &D::Conn, principal: &str, work: &str) -> Result<Vec<String>, D::Error>;
     fn gone(db: &D::Conn, principal: &str) -> Result<Vec<Gone>, D::Error>;
     fn candidates(db: &D::Conn, work: &str, principal: &str, edition: Option<&str>) -> Result<Vec<Copy>, D::Error>;
+    fn several(db: &D::Conn, work: &str, principal: &str) -> Result<bool, D::Error>;
     fn of(db: &D::Conn, connection: &str, work: &str) -> Result<Option<Copy>, D::Error>;
     fn all(db: &D::Conn, connection: &str) -> Result<Vec<Copy>, D::Error>;
     fn listed(db: &D::Conn, connection: &str, chapter: &str) -> Result<Option<(String, String)>, D::Error>;

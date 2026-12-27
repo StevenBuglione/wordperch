@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use wordperch_creations::Creations as Made;
 use wordperch_creations_api::format::Place;
 use wordperch_creations_api::library::{Assistant, Value};
-use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Shown};
+use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Shown, Stopped};
 use wordperch_creations_api::{Creations as _, Need};
 
 use crate::library::{MadeUp, SUNDAY, Stand, asked, book, pressed, row, text};
-use crate::{FILES, made};
+use crate::{FILES, made, message};
 
 const NOBODY: Option<&Stand> = None;
 
@@ -43,6 +43,7 @@ fn what_each_may_do_is_worked_out_from_its_parts() {
     assert_eq!(needs("journey"), [Need::Passages]);
     assert_eq!(needs("found-twice"), [Need::Books, Need::ChangeBooks]);
     assert_eq!(needs("reading-order"), [Need::Books, Need::Reading, Need::Message]);
+    assert_eq!(needs("keep-finished"), [Need::Books, Need::Reading, Need::Shelve]);
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn a_card_comes_back_later_each_time_it_is_known() {
     };
     step("keep", Because::Event(event), &mut kept);
     let changes = step("ask", Because::Time, &mut kept);
-    assert!(changes.contains(&Change::Message("Words to try again: 1.".to_owned())));
+    assert!(changes.contains(&message("Words to try again: 1.", None)));
     let card = kept["cards"][0].clone();
     step("knew", pressed(Some(card), &[]), &mut kept);
     assert_eq!(kept["cards"][0].get("due"), Some(&Value::Day(SUNDAY + 7)));
@@ -222,9 +223,27 @@ fn the_next_book_follows_only_a_book_from_the_list() {
     };
     assert_eq!(
         finish("b4"),
-        [Change::Message("Next on your list: The Turn of the Screw.".to_owned())]
+        [message("Next in your collection: The Turn of the Screw.", Some("b3"))]
     );
     assert_eq!(finish("b2"), []);
+}
+
+#[test]
+fn a_finished_book_goes_into_the_collection_that_was_chosen() {
+    let creation = made("keep-finished");
+    let mut library = MadeUp::evening();
+    library.shelves.insert("Ghosts".to_owned(), Vec::new());
+    let kept = Kept::new();
+    let event = || Because::Event(row(&[("book", Value::Book("b4".to_owned()))], &[]));
+    let chosen = BTreeMap::from([("shelf".to_owned(), text("Ghosts"))]);
+    let run = |library: &MadeUp| Made::run(&creation, "keep", &asked(&chosen, &kept, event()), library, NOBODY);
+    let put = Change::Shelve {
+        shelf: "Ghosts".to_owned(),
+        book: "b4".to_owned(),
+    };
+    assert_eq!(run(&library).unwrap().changes, [put]);
+    library.gone.push(text("Ghosts"));
+    assert_eq!(run(&library), Err(Stopped::ChooseAgain("shelf".to_owned())));
 }
 
 #[test]
@@ -247,9 +266,11 @@ fn a_new_book_counts_only_when_its_writer_is_known() {
         .unwrap()
         .changes
     };
+    let found = add("b7");
+    assert!(matches!(&found[0], Change::Put { list, .. } if list == "found"));
     assert_eq!(
-        add("b7"),
-        [Change::Message("New from Sheridan Le Fanu: Uncle Silas.".to_owned())]
+        found[1..],
+        [message("New from Sheridan Le Fanu: Uncle Silas.", Some("b7"))]
     );
     assert_eq!(add("b2"), []);
 }

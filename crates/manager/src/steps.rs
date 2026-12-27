@@ -20,6 +20,7 @@ impl<H: Host> Installer<H> {
     ) -> Result<Bundle, Problem> {
         let bundle = Bundle::open(&request.file, &crate::keys::trusted(own_key), request.trust)?;
         bundle.manifest.check_computer()?;
+        self.check_blocked(&bundle.manifest.release(bundle.is_local()), own_key)?;
         self.check_database(&bundle)?;
         Ok(bundle)
     }

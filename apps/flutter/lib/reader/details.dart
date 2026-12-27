@@ -632,7 +632,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   List<Widget> beside(Details v) {
     final session = widget.session;
     return [
-      if (!session.offline) PhoneFilmsOfBook(session, v.book.id, widget.open),
+      ...copies(v),
+      if (!session.offline)
+        PhoneFilmsOfBook(
+          session,
+          v.book.id,
+          widget.open,
+          around: const EdgeInsets.only(bottom: WideBookPage.apart),
+        ),
       if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
         BookShelf(
           session,
@@ -733,31 +740,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                 ),
         ),
         if (told) ...[?kept, ?keeps],
-        if (!displayOf(source).mobile) ...copies(v, source),
-        if (v.opens &&
-            v.book.loan == null &&
-            !session.offline &&
-            !session.api.isDisplay &&
-            displayOf(source).mobile)
-          switch (v.book.recording) {
-            final copy? when copy.alone => BookMusicRow(
-              session,
-              copy.id,
-              heard: [
-                for (final part in v.sections)
-                  (
-                    href: part['href'] as String,
-                    title: part['title'] as String?,
-                  ),
-              ],
-            ),
-            _ => BookMusicRow(session, v.book.id),
-          },
-        if (v.book.loan == null &&
-            !session.offline &&
-            !session.api.isDisplay &&
-            displayOf(source).mobile)
-          BookFilmRow(session, v.book),
+        if (!told) ...matched(v, source),
         if (!v.book.recorded &&
             !session.api.isDisplay &&
             !session.offline &&
@@ -766,20 +749,46 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             session.reader.permissions['download'] != false)
           OriginalFile(session.api, v.book),
         if (v.enrichments.isNotEmpty) BookGuide(v),
+        if (told) ...matched(v, source),
       ],
     );
   }
 
-  List<Widget> copies(Details v, BuildContext source) => [
+  List<Widget> matched(Details v, BuildContext source) {
+    final session = widget.session;
+    return [
+      if (v.opens &&
+          v.book.loan == null &&
+          !session.offline &&
+          !session.api.isDisplay &&
+          displayOf(source).mobile)
+        switch (v.book.recording) {
+          final copy? when copy.alone => BookMusicRow(
+            session,
+            copy.id,
+            heard: [
+              for (final part in v.sections)
+                (href: part['href'] as String, title: part['title'] as String?),
+            ],
+          ),
+          _ => BookMusicRow(session, v.book.id),
+        },
+      if (v.book.loan == null &&
+          !session.offline &&
+          !session.api.isDisplay &&
+          displayOf(source).mobile)
+        BookFilmRow(session, v.book),
+    ];
+  }
+
+  List<Widget> copies(Details v) => [
     if (v.copies.isNotEmpty && !widget.session.offline)
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FrontHeading(source.words.libraryCopiesTitle),
+          FrontHeading(context.words.libraryCopiesTitle),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: displayOf(source).mobile ? UiEdge.page : 0,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
             child: BookCopies(
               widget.session.api,
               v.book,
@@ -848,7 +857,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           ),
         ),
         chapters(v),
-        for (final part in copies(v, context))
+        for (final part in copies(v))
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(top: 28),

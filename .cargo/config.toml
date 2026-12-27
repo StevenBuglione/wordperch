@@ -2,3 +2,8 @@
 # build folders come from tools/dev/cargo, so that stable gate and release builds never see them.
 [alias]
 xtask = "run --quiet --package xtask --"
+
+# SQLite counts the memory it uses behind one lock that every allocation takes. Nothing here reads that count, and
+# without it a request takes a few percent fewer instructions (https://sqlite.org/compile.html#recommended_compile_time_options).
+[env]
+LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"

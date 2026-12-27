@@ -15,9 +15,10 @@ mod turned;
 use workspace_hack as _;
 
 use wordperch_creations::Creations as Made;
+use wordperch_creations_api::run::Change;
 use wordperch_creations_api::{Creation, Creations as _};
 
-pub(crate) const FILES: [(&str, &str); 12] = [
+pub(crate) const FILES: [(&str, &str); 13] = [
     (
         "morning-line",
         include_str!("../../../../tests/fixtures/creations/morning-line.json"),
@@ -66,7 +67,18 @@ pub(crate) const FILES: [(&str, &str); 12] = [
         "reading-order",
         include_str!("../../../../tests/fixtures/creations/reading-order.json"),
     ),
+    (
+        "keep-finished",
+        include_str!("../../../../tests/fixtures/creations/keep-finished.json"),
+    ),
 ];
+
+pub(crate) fn message(text: &str, book: Option<&str>) -> Change {
+    Change::Message {
+        text: text.to_owned(),
+        book: book.map(str::to_owned),
+    }
+}
 
 pub(crate) fn file(name: &str) -> &'static str {
     FILES.iter().find(|(known, _)| *known == name).unwrap().1

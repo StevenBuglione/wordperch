@@ -228,7 +228,10 @@ class _Empty extends StatelessWidget {
         if (room < 48) return const SizedBox.shrink();
         final tight = room < 330;
         final large = MediaQuery.textScalerOf(context).scale(17) > 26;
-        final side = WideColumn.side(context, most: WideColumn.words);
+        final side = WideColumn.side(
+          context,
+          most: WideColumn.talk(MediaQuery.sizeOf(context).width),
+        );
         final cover = (room * .40).clamp(120.0, 230.0);
         final beside = tight && room >= 150 && box.maxWidth >= 480;
         final rows = desk.unconnected || desk.offline || (tight && !beside)
