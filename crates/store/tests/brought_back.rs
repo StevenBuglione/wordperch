@@ -10,6 +10,8 @@ mod films;
 mod helpers;
 #[path = "brought_back/large.rs"]
 mod large;
+#[path = "brought_back/links.rs"]
+mod links;
 #[path = "common/readers.rs"]
 mod readers;
 

@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 47] = [
+const CHANGED_BY_A_RESTORE: [&str; 48] = [
     "added_book",
     "added_library",
     "ai_book_hidden",
@@ -35,6 +35,7 @@ const CHANGED_BY_A_RESTORE: [&str; 47] = [
     "metadata_job",
     "metadata_schedule",
     "music_access",
+    "notebook_pair",
     "offline_access",
     "oidc_group_permission",
     "plugin_reader_choice",
@@ -63,7 +64,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 205] = [
+const AS_IN_THE_BACKUP: [&str; 204] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -178,7 +179,6 @@ const AS_IN_THE_BACKUP: [&str; 205] = [
     "notebook_page_search_data",
     "notebook_page_search_docsize",
     "notebook_page_search_idx",
-    "notebook_pair",
     "notebook_question",
     "notebook_question_settled",
     "notebook_rule",

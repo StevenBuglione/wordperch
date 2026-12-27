@@ -43,6 +43,7 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - A consent they withdrew stays withdrawn: to an AI service, to a reading voice, to talking with an assistant and to spending with their own key. So does one whose terms have changed since. The lower spending limit counts. An admin's agreement to ask an outside source follows the same rule.
 - AI settings that limit what may be used, and "Keep notes" when it's off, stay as strict as the stricter side.
 - An automation that was paused, deleted or pointed elsewhere since comes back paused, and one that sends less today sends no more afterwards. A plugin a reader turned off stays off.
+- A link between two books that a reader removed from their Notebook stays removed, and WordPerch doesn't make it again. If it was made after the backup, that is still remembered as long as both pages are in the backup.
 
 A book, unlike a collection, that was deleted since comes back the way it was shared in the backup.
 
