@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/spending.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/whole_label.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/item.dart';
@@ -132,7 +133,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
           for (final n in values)
             ChoiceChip(
               showCheckmark: false,
-              label: Text(spendText(n, t.currency)),
+              label: FitLine(Text(spendText(n, t.currency))),
               selected: current == n,
               onSelected: saving || stale
                   ? null

@@ -88,16 +88,16 @@ def named_in_mp4(path, name, value):
 def in_series(folder, sound, told, chapters, label, number):
     series = SERIES if label == "M4B" else f"{SERIES} in {label}"
     colours = ("0x0b1d33", "0x3a6ea5") if number == 1 else ("0x33160b", "0xa5663a")
-    recording(folder, sound, told.with_name(f"{label}{number}.txt"), chapters, label, f"{series} {number}", "Mara Quill", colours, series)
+    recording(folder, sound, told.with_name(f"{label}{number}.txt"), chapters, label, f"{series} {number}", "Mara Quill", colours, series, number)
 
 
-def recording(folder, sound, named, chapters, label, title, author, colours, series=None):
+def recording(folder, sound, named, chapters, label, title, author, colours, series=None, number=None):
     suffix, codec = FORMATS[label]
     place = folder / title
     place.mkdir(parents=True, exist_ok=True)
     target = place / f"{title}.{suffix}"
     picture = drawn(place / "cover.jpg", title, author, colours, (800, 800))
-    tags = {"title": title, "album": title, "artist": author, "composer": "A computer voice", **({"series": series} if series else {})}
+    tags = {"title": title, "album": title, "artist": author, "composer": "A computer voice", **({"series": series, "series-part": str(number)} if series else {})}
     chapter_file(named, tags, chapters)
     inside, comments = suffix in ("m4b", "m4a", "mp3", "flac"), []
     if suffix in ("flac", "opus", "ogg"):
@@ -110,6 +110,7 @@ def recording(folder, sound, named, chapters, label, title, author, colours, ser
            "-map_chapters", "-1" if comments else "1", *comments, *codec, target)
     if series and suffix in ("m4b", "m4a"):
         named_in_mp4(target, "SERIES", series)
+        named_in_mp4(target, "SERIES-PART", str(number))
     if inside:
         picture.unlink()
 

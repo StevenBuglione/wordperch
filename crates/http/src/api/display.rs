@@ -122,7 +122,7 @@ async fn manage<S: Services, T: Send + 'static>(
         store.write(|tx| {
             let now = wordperch_store::now();
             if S::AccountsReader::source_for(tx, &grant, now)?.is_none() {
-                return Err(Error::Failure("sign_in_required"));
+                return Err(Error::Failure("no_library"));
             }
             action(tx, &grant.id, now)
         })

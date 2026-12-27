@@ -1,12 +1,12 @@
 use crate::index;
 use rusqlite::Connection;
 use sha2::{Digest as _, Sha256};
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use tokio::io::AsyncReadExt as _;
+use wordperch_content::order::{by_number, natural_order};
 use wordperch_core::java::instant;
-use wordperch_folders_api::{Entry, Files, Job, Metadata, NativeProvider, Shelved};
+use wordperch_folders_api::{Entry, Files, Job, NativeProvider, Shelved};
 use wordperch_library_provider_api::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
     LibraryFailure as Failure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest,
@@ -41,6 +41,44 @@ struct Group {
 
 pub(crate) fn stable(name: &str) -> String {
     wordperch_content::naming::person_id(name)
+}
+
+enum Held<'a> {
+    Read(&'a Entry),
+    Heard(&'a Shelved),
+}
+
+impl Held<'_> {
+    fn place(&self) -> (Option<f64>, &str) {
+        match self {
+            Self::Read(book) => (book.metadata.number, &book.metadata.title),
+            Self::Heard(book) => (book.listing.number, book.listing.title.as_deref().unwrap_or_default()),
+        }
+    }
+
+    fn note(&self, hash: &mut Sha256) {
+        match self {
+            Self::Read(book) => {
+                hash.update(book.id.as_bytes());
+                hash.update(book.digest.as_bytes());
+                hash.update(book.path.as_bytes());
+                if let Ok(meta) = serde_json::to_vec(&book.metadata) {
+                    hash.update(meta);
+                }
+            }
+            Self::Heard(book) => {
+                hash.update(book.listing.id.as_bytes());
+                hash.update(book.revision.as_bytes());
+            }
+        }
+    }
+
+    fn listing(&self) -> BookListing {
+        match self {
+            Self::Read(book) => listing(book),
+            Self::Heard(book) => book.listing.clone(),
+        }
+    }
 }
 
 fn listing(entry: &Entry) -> BookListing {
@@ -85,17 +123,8 @@ fn listing(entry: &Entry) -> BookListing {
 impl Group {
     fn summary(&self) -> SeriesListing {
         let mut hash = Sha256::new();
-        for book in &self.books {
-            hash.update(book.id.as_bytes());
-            hash.update(book.digest.as_bytes());
-            hash.update(book.path.as_bytes());
-            if let Ok(meta) = serde_json::to_vec(&book.metadata) {
-                hash.update(meta);
-            }
-        }
-        for book in &self.recorded {
-            hash.update(book.listing.id.as_bytes());
-            hash.update(book.revision.as_bytes());
+        for held in self.in_order() {
+            held.note(&mut hash);
         }
         let name = match (self.books.as_slice(), self.recorded.as_slice()) {
             ([book], []) => Some(&book.metadata.title),
@@ -138,9 +167,18 @@ impl Group {
         self.books.iter().map(|book| book.added_at).chain(recorded)
     }
 
-    fn listings(&self) -> impl Iterator<Item = BookListing> {
-        let recorded = self.recorded.iter().map(|book| book.listing.clone());
-        self.books.iter().map(listing).chain(recorded)
+    fn in_order(&self) -> Vec<Held<'_>> {
+        let recorded = self.recorded.iter().map(Held::Heard);
+        let mut held: Vec<Held<'_>> = self.books.iter().map(Held::Read).chain(recorded).collect();
+        held.sort_by(|a, b| {
+            let ((a, a_title), (b, b_title)) = (a.place(), b.place());
+            by_number(a, b).then_with(|| natural_order(a_title, b_title))
+        });
+        held
+    }
+
+    fn listings(&self) -> Vec<BookListing> {
+        self.in_order().iter().map(Held::listing).collect()
     }
 
     fn writers(&self) -> BTreeSet<String> {
@@ -223,19 +261,7 @@ fn grouped(db: &Connection, allowed: &[LibrarySection], recorded: Vec<Shelved>) 
             .or_insert_with(|| Group::new(&book.section, id, name));
         group.recorded.push(book);
     }
-    for group in series.values_mut() {
-        group.books.sort_by(|a, b| in_order(&a.metadata, &b.metadata));
-    }
     Ok((series, volumes))
-}
-
-fn in_order(a: &Metadata, b: &Metadata) -> Ordering {
-    match (a.number, b.number) {
-        (Some(a), Some(b)) => a.total_cmp(&b),
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => Ordering::Equal,
-    }
 }
 
 fn page_rows<T>(mut rows: Vec<T>, page: PageRequest) -> (Vec<T>, bool) {
@@ -359,6 +385,7 @@ impl LibraryProvider for Provider {
         Box::pin(async move {
             let books = self.group(series)?.listings();
             Ok(books
+                .into_iter()
                 .map(|book| BookRef {
                     id: book.id,
                     title: book.title,
@@ -412,8 +439,9 @@ impl LibraryProvider for Provider {
                 .values()
                 .filter(|g| {
                     g.info.name.to_lowercase().contains(&q)
-                        || g.listings()
-                            .any(|b| b.title.is_some_and(|title| title.to_lowercase().contains(&q)))
+                        || g.in_order()
+                            .iter()
+                            .any(|held| held.place().1.to_lowercase().contains(&q))
                 })
                 .map(|g| g.info.clone())
                 .collect())
@@ -444,10 +472,14 @@ impl LibraryProvider for Provider {
     fn cover<'a>(&'a self, _: &'a str, series: &'a str, book: Option<&'a str>) -> Call<'a, Cover> {
         Box::pin(async move {
             let group = self.group(series)?;
+            let wanted = |entry: &Entry| book.is_none_or(|id| id == "0" || id == entry.id);
             let entry = group
-                .books
-                .iter()
-                .find(|b| book.is_none_or(|id| id == "0" || id == b.id))
+                .in_order()
+                .into_iter()
+                .find_map(|held| match held {
+                    Held::Read(entry) if wanted(entry) => Some(entry),
+                    Held::Read(_) | Held::Heard(_) => None,
+                })
                 .ok_or(Failure::NOT_FOUND)?;
             let (bytes, content_type) = self.read(&entry.id, index::cover).await?.ok_or(Failure::NOT_FOUND)?;
             if bytes.len() > 2 * 1024 * 1024 {

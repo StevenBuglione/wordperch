@@ -3,7 +3,7 @@ use wordperch_plugin::{Contributions, Plugin, log};
 const LABEL: &str = "__label__";
 
 fn installed() -> String {
-    format!("{LABEL} is installed; plugin AI providers register once #191 lands.")
+    format!("{LABEL} is installed; the server runs no AI provider of this kind.")
 }
 
 #[derive(Default)]

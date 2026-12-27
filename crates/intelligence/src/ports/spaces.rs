@@ -2,7 +2,7 @@ use rusqlite::Connection;
 use wordperch_intelligence_api::config::Config;
 use wordperch_intelligence_api::rules::book_tools::Told;
 use wordperch_intelligence_api::spaces::{
-    Asked, Fence, Known, Ledger, Lesson, Mark, Reading, Shelf, Space, SpacesCalls,
+    Asked, Fence, Known, Ledger, Lesson, Mark, Reading, Shelf, Shut, Sight, Space, SpacesCalls,
 };
 use wordperch_store::{Result, Sqlite};
 
@@ -24,8 +24,8 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::put_places(db, marks)
     }
     #[inline]
-    fn furthest<C: Config<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Option<Mark>> {
-        spaces::furthest::<C>(db, reader, book)
+    fn furthest<C: Config<Sqlite>>(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<Mark>> {
+        spaces::furthest::<C>(db, reader, books)
     }
     #[inline]
     fn fence<C: Config<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Option<Fence>> {
@@ -36,8 +36,16 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::chat_books(db, reader)
     }
     #[inline]
-    fn book_of_chat(db: &Connection, reader: &str, thread: &str) -> Result<Option<String>> {
-        spaces::book_of_chat(db, reader, thread)
+    fn sight<C: Config<Sqlite>>(db: &Connection, reader: &str, books: &[String]) -> Result<Sight> {
+        spaces::sight::<C>(db, reader, books)
+    }
+    #[inline]
+    fn books_of(db: &Connection, reader: &str, space: &Space) -> Result<Vec<String>> {
+        spaces::books_of(db, reader, space)
+    }
+    #[inline]
+    fn books_of_chat(db: &Connection, reader: &str, thread: &str) -> Result<Vec<String>> {
+        spaces::books_of_chat(db, reader, thread)
     }
     #[inline]
     fn places<C: Config<Sqlite>>(db: &Connection, fence: &Fence, spots: &[(String, i32)]) -> Result<Vec<bool>> {
@@ -52,42 +60,36 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::asked(db, reader, book, fence)
     }
     #[inline]
-    fn shelf(db: &Connection, reader: &str, space: &Space, fence: Option<&Fence>) -> Result<Shelf> {
-        spaces::shelf(db, reader, space, fence)
+    fn shelf(db: &Connection, reader: &str, space: &Space, sight: &Sight) -> Result<Shelf> {
+        spaces::shelf(db, reader, space, sight)
     }
     #[inline]
-    fn brief(
-        db: &Connection,
-        space: &Space,
-        fence: Option<&Fence>,
-        ledger: &mut Ledger,
-        now: i64,
-    ) -> Result<Option<String>> {
-        spaces::brief(db, space, fence, ledger, now)
+    fn brief(db: &Connection, space: &Space, sight: &Sight, ledger: &mut Ledger, now: i64) -> Result<Option<String>> {
+        spaces::brief(db, space, sight, ledger, now)
     }
     #[inline]
     fn list_chats(
         db: &Connection,
         space: &Space,
-        fence: &Fence,
+        sight: &Sight,
         ledger: &mut Ledger,
         before: Option<&str>,
     ) -> Result<Told> {
-        spaces::list_chats(db, space, fence, ledger, before)
+        spaces::list_chats(db, space, sight, ledger, before)
     }
     #[inline]
-    fn search_chats(db: &Connection, space: &Space, fence: &Fence, ledger: &mut Ledger, query: &str) -> Result<Told> {
-        spaces::search_chats(db, space, fence, ledger, query)
+    fn search_chats(db: &Connection, space: &Space, sight: &Sight, ledger: &mut Ledger, query: &str) -> Result<Told> {
+        spaces::search_chats(db, space, sight, ledger, query)
     }
     #[inline]
     fn read_chat(
         db: &Connection,
         space: &Space,
-        fence: &Fence,
+        sight: &Sight,
         ledger: &mut Ledger,
         reading: Reading<'_>,
     ) -> Result<Told> {
-        spaces::read_chat(db, space, fence, ledger, reading)
+        spaces::read_chat(db, space, sight, ledger, reading)
     }
     #[inline]
     fn remember<C: Config<Sqlite>>(
@@ -122,8 +124,13 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
     }
 
     #[inline]
-    fn answers_ahead(db: &Connection, thread: &str, fence: &Fence) -> Result<std::collections::HashSet<String>> {
-        spaces::answers_ahead(db, thread, fence)
+    fn told_of(db: &Connection, thread: &str, shut: &[Shut]) -> Result<std::collections::HashSet<String>> {
+        spaces::told_of(db, thread, shut)
+    }
+
+    #[inline]
+    fn answers_ahead(db: &Connection, thread: &str, sight: &Sight) -> Result<std::collections::HashSet<String>> {
+        spaces::answers_ahead(db, thread, sight)
     }
 
     #[inline]
@@ -136,7 +143,7 @@ impl SpacesCalls<Sqlite, crate::Intelligence> for crate::Intelligence {
         spaces::forget_all(db, reader, space, now)
     }
     #[inline]
-    fn name_sources(db: &Connection, reader: &str, fence: Option<&Fence>, messages: &mut [Message]) -> Result<()> {
-        spaces::name_sources(db, reader, fence, messages)
+    fn name_sources(db: &Connection, reader: &str, sight: Option<&Sight>, messages: &mut [Message]) -> Result<()> {
+        spaces::name_sources(db, reader, sight, messages)
     }
 }

@@ -10,6 +10,7 @@ import '../../domain/focus_turn.dart';
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/haptics.dart';
+import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../reading_time.dart';
@@ -531,13 +532,20 @@ class _ChapterTurnState extends State<ChapterTurn>
                                       child: SizedBox(
                                         height: 54,
                                         child: Center(
-                                          child: text(
-                                            label,
-                                            17,
-                                            weight: FontWeight.w600,
-                                            tracking: -.25,
-                                            lines: 1,
-                                            color: widget.ink,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            ),
+                                            child: FitLine(
+                                              text(
+                                                label,
+                                                17,
+                                                weight: FontWeight.w600,
+                                                tracking: -.25,
+                                                lines: 1,
+                                                color: widget.ink,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),

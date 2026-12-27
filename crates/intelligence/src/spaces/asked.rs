@@ -2,7 +2,7 @@ use rusqlite::{Connection, Row, named_params};
 use wordperch_intelligence_api::spaces::{Asked, Fence};
 use wordperch_store::Result;
 
-use super::{TELLS_PRIVATE, VISIBLE};
+use super::{FENCE, TELLS_PRIVATE, VISIBLE, fences};
 
 const NEWEST: i64 = 500;
 const LONGEST: i64 = 2_000;
@@ -22,7 +22,7 @@ fn question(r: &Row<'_>) -> rusqlite::Result<Asked> {
 
 pub fn asked(db: &Connection, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>> {
     let mut statement = db.prepare_cached(&format!(
-        "SELECT q.id, q.thread_id, q.text, q.href, q.utf16_offset,
+        "{FENCE}SELECT q.id, q.thread_id, q.text, q.href, q.utf16_offset,
             (SELECT c.number FROM reading_chapter c WHERE c.edition_id=q.edition_id AND c.href=q.href
                 AND c.utf16_offset<=q.utf16_offset ORDER BY c.utf16_offset DESC LIMIT 1), q.created_at
             FROM (SELECT m.id, m.thread_id, substr(m.text,1,:longest) AS text, m.created_at, p.edition_id, p.utf16_offset,
@@ -39,8 +39,7 @@ pub fn asked(db: &Connection, reader: &str, book: &str, fence: Option<&Fence>) -
     let found = statement.query_map(
         named_params! {
             ":longest": LONGEST, ":reader": reader, ":book": book, ":newest": NEWEST,
-            ":edition": fence.map(|at| at.edition.as_str()), ":section": fence.map(|at| at.section),
-            ":offset": fence.map(|at| at.offset),
+            ":edition": fence.map(|at| at.edition.as_str()), ":fences": fences(fence.map_or(&[], std::slice::from_ref)),
         },
         question,
     )?;

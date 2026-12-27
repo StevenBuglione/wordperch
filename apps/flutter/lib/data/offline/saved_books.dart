@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../api.dart';
 import '../progress.dart';
 import 'book_files.dart';
+import 'left_places.dart';
 import 'saved_copy.dart';
 import 'storage.dart';
 
@@ -78,6 +79,7 @@ class SavedBooks {
   Future<bool> _connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
+      await _setAsideUnsent();
       var left = const <SavedEntry>[];
       await store.access(
         [...searchKeys, _reader, _index, _listed, _whose, _dropped],
@@ -105,6 +107,37 @@ class SavedBooks {
       await _discard(left);
     });
     return restored;
+  }
+
+  Future<void> _setAsideUnsent() async {
+    String? index, whose;
+    await store.access([_reader, _index, _listed, _whose], (bucket) {
+      index = bucket[_index];
+      whose =
+          bucket[_whose] ?? (bucket[_listed] == null ? bucket[_reader] : null);
+    });
+    final last = whose;
+    if (index == null || last == null || last == owner) return;
+    final copies = <SavedCopy>[];
+    try {
+      for (final entry in _decode(index)) {
+        if (entry.unnamed) return;
+        final copy = await _read(entry);
+        if (copy != null && copy.waiting) copies.add(copy);
+      }
+    } on Object catch (_) {
+      return;
+    }
+    final places = LeftPlaces.keyFor(last);
+    await store.access([_index, _listed, places], (bucket) {
+      if (bucket[_index] != index) return;
+      bucket[places] = LeftPlaces.adding(bucket[places], copies);
+      bucket[_index] = jsonEncode([
+        for (final entry in _decode(index))
+          {...entry.data}..remove('placeUnsent'),
+      ]);
+      bucket[_listed] = '1';
+    });
   }
 
   Future<T> _run<T>(Future<T> Function(List<SavedEntry> entries) work) async {

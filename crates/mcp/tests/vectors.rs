@@ -64,7 +64,14 @@ const BOOK: Offers = Offers {
     acts: false,
     chats: false,
     passage: false,
+    project: false,
     pages: false,
+};
+const PROJECT: Offers = Offers {
+    book: false,
+    project: true,
+    chats: true,
+    ..BOOK
 };
 const CHATS: Offers = Offers { chats: true, ..BOOK };
 const ACTS: Offers = Offers { acts: true, ..BOOK };
@@ -132,6 +139,7 @@ fn the_tool_list_is_valid_mcp() {
         (tools::turn_tools(CHATS), 13),
         (tools::turn_tools(ACTS), 17),
         (tools::turn_tools(ALL), 22),
+        (tools::turn_tools(PROJECT), 13),
         (tools::turn_tools(Offers::default()), 2),
         (tools::turn_tools(Offers { book: false, ..ALL }), 2),
         (tools::turn_tools(Offers { nothing: true, ..ALL }), 0),
@@ -160,6 +168,28 @@ fn a_turns_tools_are_named_and_titled() {
     );
     assert_eq!(tools::turn_title("search_book"), "Search the book");
     assert_eq!(tools::turn_title("elsewhere"), "Looked it up");
+}
+
+#[test]
+fn in_a_project_every_look_in_a_book_names_the_book_and_the_chats_are_the_projects() {
+    assert_eq!(tools::turn_names(PROJECT), tools::turn_names(CHATS));
+    let books = [
+        "list_chapters",
+        "get_chapter",
+        "search_book",
+        "xray",
+        "recap",
+        "list_notes",
+    ];
+    for tool in tools::turn_tools(PROJECT) {
+        let required = tool.schema["required"].as_array().cloned().unwrap_or_default();
+        let looks = books.contains(&tool.name);
+        assert_eq!(required.contains(&"book_id".into()), looks, "{}", tool.name);
+        assert_eq!(tool.properties().contains(&"book_id"), looks, "{}", tool.name);
+        assert!(!tool.description.contains("this book"), "{}", tool.description);
+        assert!(!tool.title.contains("this book"), "{}", tool.title);
+        assert!(!tool.schema.to_string().contains("this turn is about one book"));
+    }
 }
 
 #[test]

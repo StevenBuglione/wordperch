@@ -9,7 +9,8 @@ pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 pub use pages::PAGES_INSTRUCTIONS;
 use serde_json::{Map, Value, json};
 pub use turn::{
-    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
+    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, PROJECT_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names,
+    turn_title, turn_tools,
 };
 pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, PASSAGE_TOOL, Tool};
 
@@ -394,6 +395,7 @@ fn explain_rules(reason: &str) -> Option<&'static str> {
 
 fn explain_chats(reason: &str) -> Option<&'static str> {
     Some(match reason {
+        "book_not_in_project" => "That book isn't one this project can open now. Use a book_id the project lists.",
         "chats_unavailable" => {
             "This question isn't part of a saved chat, so the reader's other chats aren't available here."
         }
@@ -418,27 +420,8 @@ fn explain_chats(reason: &str) -> Option<&'static str> {
     })
 }
 
-pub fn explain(reason: &str) -> String {
-    let text = match reason {
-        "book_not_found" => "There's no such book in this reader's library, or they can't see it.",
-        "note_not_found" => "There's no such note, or it's in a book this reader can't see or keeps private from AI.",
-        "passage_not_read" => {
-            "That text is past what the reader has read, or they haven't opened the book yet. Agents only see text the reader has read."
-        }
-        "passage_allowance_used" => {
-            "This token has quoted as much of this book as it may for today. Try again tomorrow."
-        }
-        "agent_changes_off" => {
-            "This token can't make changes. The reader can turn on Allow changes for it in WordPerch's Settings."
-        }
-        "reading_place_required" => "The reader has no saved place in this book yet. Give a quote to bookmark instead.",
-        "invalid_passage" => "That section or range doesn't exist in this book. Use get_book for the sections.",
-        "invalid_note" => {
-            "A note needs a quote of 4 to 1000 characters copied from the book and some words of up to 4000 characters."
-        }
-        "invalid_bookmark" => "A bookmark's quote must be 4 to 1000 characters copied from the book.",
-        "invalid_catalog_query" => "That search is too long.",
-        "invalid_query" => "Give a few words or a name to look for.",
+fn explain_voice(reason: &str) -> Option<&'static str> {
+    Some(match reason {
         "voice_reader_not_here" => {
             "The reader doesn't have this book open in WordPerch any more, so nothing was done. They can open it and ask again."
         }
@@ -473,6 +456,31 @@ pub fn explain(reason: &str) -> String {
         }
         "voice_action_expired" => "It's too late to undo that here. The reader can delete it themselves.",
         "voice_action_failed" => "It couldn't be done. Don't say it is done.",
+        _ => return None,
+    })
+}
+
+pub fn explain(reason: &str) -> String {
+    let text = match reason {
+        "book_not_found" => "There's no such book in this reader's library, or they can't see it.",
+        "note_not_found" => "There's no such note, or it's in a book this reader can't see or keeps private from AI.",
+        "passage_not_read" => {
+            "That text is past what the reader has read, or they haven't opened the book yet. Agents only see text the reader has read."
+        }
+        "passage_allowance_used" => {
+            "This token has quoted as much of this book as it may for today. Try again tomorrow."
+        }
+        "agent_changes_off" => {
+            "This token can't make changes. The reader can turn on Allow changes for it in WordPerch's Settings."
+        }
+        "reading_place_required" => "The reader has no saved place in this book yet. Give a quote to bookmark instead.",
+        "invalid_passage" => "That section or range doesn't exist in this book. Use get_book for the sections.",
+        "invalid_note" => {
+            "A note needs a quote of 4 to 1000 characters copied from the book and some words of up to 4000 characters."
+        }
+        "invalid_bookmark" => "A bookmark's quote must be 4 to 1000 characters copied from the book.",
+        "invalid_catalog_query" => "That search is too long.",
+        "invalid_query" => "Give a few words or a name to look for.",
         "invalid_chapter" => {
             "That chapter or offset doesn't exist in what the reader has read. Use list_chapters for the chapters."
         }
@@ -486,10 +494,12 @@ pub fn explain(reason: &str) -> String {
         "book_not_in_turn" => "This turn is about one book only. Leave book_id out.",
         "turn_budget_used" => "This turn has used its budget of tool calls or text. Answer from what you have.",
         "permission_denied" => "The server's owner has turned AI off for this reader.",
+        "no_library" => "This reader has no library yet, so there are no books to look in.",
         "sign_in_required" | "reader_unavailable" | "source_changed" => {
             "This token no longer opens the reader's library."
         }
         _ => match explain_chats(reason)
+            .or_else(|| explain_voice(reason))
             .or_else(|| explain_shelves(reason))
             .or_else(|| explain_pages(reason))
             .or_else(|| explain_rules(reason))

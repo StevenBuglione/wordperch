@@ -143,6 +143,7 @@ impl wordperch_http::Services for Wired {
     type AiConsents = wordperch_intelligence::Intelligence;
     type AiLedger = wordperch_intelligence::Intelligence;
     type AiPreferences = wordperch_intelligence::Intelligence;
+    type AiProjects = wordperch_intelligence::Intelligence;
     type AiSettings = wordperch_intelligence::Intelligence;
     type AiSpaces = wordperch_intelligence::Intelligence;
     type AiStudyModel = wordperch_intelligence::Intelligence;

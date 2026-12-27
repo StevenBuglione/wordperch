@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart' show Json;
 import 'package:wordperch_playground/data/chat_drafts.dart';
 import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/left_places.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/recent_finds.dart';
@@ -54,6 +55,20 @@ class Device {
 
   Future<void> arrive(String reader) => books(reader).connect();
   Future<void> leave() => rememberOwner(store, null);
+
+  Future<List<(String, String, int)>> places(String reader) async {
+    String? kept;
+    final key = LeftPlaces.keyFor(reader);
+    await store.access([key], (bucket) => kept = bucket[key]);
+    return [
+      for (final place in (jsonDecode(kept ?? '[]') as List).cast<Json>())
+        (
+          place['bookId'] as String,
+          place['href'] as String,
+          place['offset'] as int,
+        ),
+    ];
+  }
 
   Future<void> use(String reader) async {
     await ChatDrafts(store, reader).keep(
@@ -162,26 +177,36 @@ void twoReaders(
     expect((await device.look(device.ann)).books, ['harbor']);
   });
 
-  test('a place not sent yet waits for its reader, unseen by others', () async {
-    final device = Device(open());
-    await device.arrive(device.ann);
-    await device.use(device.ann);
-    final unsent = {..._saved, 'bookId': 'quay', 'placeUnsent': true};
-    await device.books(device.ann).keep(unsent);
-    await device.arrive(device.bob);
-    expectNothing(await device.look(device.bob));
-    expect(
-      await lastReader(device.store, Uri.parse('https://books.example')),
-      'bob',
-    );
-    await device.books(device.bob).erase();
-    await device.leave();
-    await device.arrive(device.ann);
-    expect(
-      (await device.look(device.ann)).books,
-      unorderedEquals(['harbor', 'quay']),
-    );
-  });
+  for (final next in ['another reader', 'another server']) {
+    test('a place not sent yet waits for its reader while $next is here, '
+        'who can keep books and places of their own', () async {
+      final device = Device(open());
+      final other = next == 'another server' ? device.elsewhere : device.bob;
+      Json unsent(String book, int offset) => {
+        ..._saved,
+        'bookId': book,
+        'placeUnsent': true,
+        'place': {'href': 'b', 'offset': offset, 'revision': 2},
+      };
+      await device.arrive(device.ann);
+      await device.use(device.ann);
+      await device.books(device.ann).keep(unsent('quay', 7));
+      await device.leave();
+      await device.arrive(other);
+      expectNothing(await device.look(other));
+      expect(device.files.contents, isEmpty);
+      expect(await device.places(device.ann), [('quay', 'b', 7)]);
+      expect(await device.places(other), isEmpty);
+
+      await device.books(other).keep(unsent('pier', 9));
+      expect((await device.look(other)).books, ['pier']);
+      await device.leave();
+      await device.arrive(device.ann);
+      expect((await device.look(device.ann)).books, isEmpty);
+      expect(await device.places(device.ann), [('quay', 'b', 7)]);
+      expect(await device.places(other), [('pier', 'b', 9)]);
+    });
+  }
 
   for (final waiting in [false, true]) {
     for (final listed in [false, true]) {
@@ -218,13 +243,17 @@ void twoReaders(
           await device.arrive(device.ann);
           expect(
             (await device.look(device.ann)).books,
-            waiting || !listed ? ['harbor'] : isEmpty,
+            (same ? waiting || !listed : waiting && listed)
+                ? ['harbor']
+                : isEmpty,
           );
           await device.leave();
           await device.arrive(device.ann);
           expect(
             (await device.look(device.ann)).books,
-            waiting || !listed ? ['harbor'] : isEmpty,
+            (same ? waiting || !listed : waiting && listed)
+                ? ['harbor']
+                : isEmpty,
           );
           reset();
         }

@@ -46,6 +46,8 @@ pub(crate) struct Operation {
     pub(crate) asked: Option<Asked>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) old: Option<crate::takeover::Old>,
+    #[serde(default)]
+    pub(crate) returned: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,6 +86,7 @@ impl Operation {
             finished_at: None,
             asked: None,
             old: None,
+            returned: 0,
         })
     }
 

@@ -74,7 +74,7 @@ void main() {
                   () => showKnown(
                     context,
                     memory,
-                    book: 'b',
+                    place: 'b',
                     fixed: const [],
                     name: (source) => source.title,
                     open: (_) {},

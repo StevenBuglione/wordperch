@@ -40,7 +40,8 @@ HANDLED = {
         (UPDATES, "a server from before Updates shows its version and no button"),
     "GET /api/v2/me/inbox: answer InboxItem.kind may be helper, which the other side doesn't know":
         ("crates/http/src/api/helpers/tests/timing.rs", "a_due_helper_tells_an_app_from_before_in_a_kind_it_knows"),
-    "GET /api/v2/me/ai/tasks/events: answer AiTaskEvent.type may be changed, which the other side doesn't know":
+    "GET /api/v2/me/ai/tasks/events: answer AiTaskEvent.type may be changed, project, which the other side "
+    "doesn't know":
         ("apps/flutter/test/unknown_task_event_test.dart", "an event this app has no word for is skipped"),
     "POST /api/v2/admin/home/dates: request AdminHomeDateInput.words is needed but may be left out": SPECIAL_DAYS,
     "POST /api/v2/admin/home/dates: request AdminHomeDateInput.words may be null, not only array":

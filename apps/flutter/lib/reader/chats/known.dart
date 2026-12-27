@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../domain/chat_memory.dart';
+import '../../domain/chat_projects.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
@@ -17,7 +18,14 @@ import 'heading.dart';
 import 'memory.dart';
 
 class KnownPassage extends StatelessWidget {
-  const KnownPassage(this.known, this.open, {required this.later, super.key});
+  const KnownPassage(
+    this.known,
+    this.open, {
+    required this.later,
+    this.shared = false,
+    super.key,
+  });
+  final bool shared;
   final List<KnownLine> known;
   final bool later;
   final VoidCallback open;
@@ -27,7 +35,7 @@ class KnownPassage extends StatelessWidget {
     if (known.isEmpty && !later) return const SizedBox(width: double.infinity);
     final w = context.words;
     final passage = known.isEmpty
-        ? w.aiBookKnownOnlyLater
+        ? (shared ? w.aiProjectWaits : w.aiBookKnownOnlyLater)
         : known.take(3).map((line) => line.words).join(' ');
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
@@ -60,7 +68,7 @@ class KnownPassage extends StatelessWidget {
 Future<void> showKnown(
   BuildContext context,
   BookMemory memory, {
-  required String? book,
+  required String? place,
   required List<KnownLine> fixed,
   required String Function(KnownSource source) name,
   required ValueChanged<KnownSource> open,
@@ -69,24 +77,26 @@ Future<void> showKnown(
   context.words.aiBookKnown,
   (scroll) => ListenableBuilder(
     listenable: memory,
-    builder: (_, _) => _Known(memory, scroll, book, fixed, name, open),
+    builder: (_, _) => _Known(memory, scroll, place, fixed, name, open),
   ),
 );
 
 Future<void> forgetBook(
   BuildContext context,
   BookMemory memory,
-  String book,
+  String place,
 ) async {
   final w = context.words;
   final sure = await confirmChange(
     context,
-    w.aiBookForgetAllTitle,
+    projectOf(place) == null
+        ? w.aiBookForgetAllTitle
+        : w.aiProjectForgetAllTitle,
     w.aiBookForgetAllBody,
     w.aiBookForgetAllAction,
   );
   if (!sure || !context.mounted) return;
-  await _try(context, () => memory.forgetAll(book));
+  await _try(context, () => memory.forgetAll(place));
 }
 
 Future<bool> _try(BuildContext context, Future<void> Function() change) async {
@@ -109,14 +119,14 @@ class _Known extends StatefulWidget {
   const _Known(
     this.memory,
     this.scroll,
-    this.book,
+    this.place,
     this.fixed,
     this.name,
     this.open,
   );
   final BookMemory memory;
   final ScrollController scroll;
-  final String? book;
+  final String? place;
   final List<KnownLine> fixed;
   final String Function(KnownSource source) name;
   final ValueChanged<KnownSource> open;
@@ -129,13 +139,13 @@ class _KnownState extends State<_Known> {
   final unsaved = <String, String>{};
   String? _chosen;
 
-  BookSpace? get space => widget.memory.of(widget.book ?? '');
+  BookSpace? get space => widget.memory.of(widget.place ?? '');
   List<KnownLine> get known => space?.known ?? widget.fixed;
   String? get chosen =>
       known.any((line) => line.id == _chosen) ? _chosen : null;
 
   Future<void> correct(KnownLine line) async {
-    final book = widget.book;
+    final place = widget.place;
     final words = await askForWords(
       context,
       title: context.words.aiBookCorrectTitle,
@@ -143,7 +153,7 @@ class _KnownState extends State<_Known> {
       limit: KnownLine.longest,
       replaces: false,
     );
-    if (book == null || words == null || words == line.words || !mounted) {
+    if (place == null || words == null || words == line.words || !mounted) {
       return;
     }
     unsaved[line.id] = words;
@@ -152,13 +162,13 @@ class _KnownState extends State<_Known> {
     }
     final saved = await _try(
       context,
-      () => widget.memory.correct(book, line.id, words),
+      () => widget.memory.correct(place, line.id, words),
     );
     if (saved) unsaved.remove(line.id);
   }
 
   Future<void> forget(KnownLine line) async {
-    final book = widget.book;
+    final place = widget.place;
     final w = context.words;
     final sure = await confirmChange(
       context,
@@ -166,14 +176,16 @@ class _KnownState extends State<_Known> {
       w.aiBookForgetBody,
       w.aiBookForget,
     );
-    if (book == null || !sure || !mounted) return;
-    await _try(context, () => widget.memory.forget(book, line.id));
+    if (place == null || !sure || !mounted) return;
+    await _try(context, () => widget.memory.forget(place, line.id));
   }
 
   @override
   Widget build(BuildContext context) {
     final w = context.words;
     final later = space?.knownLater ?? false;
+    final shared = projectOf(widget.place ?? '') != null;
+    final forgetAll = shared ? w.aiProjectForgetAll : w.aiBookForgetAll;
     return ListView(
       controller: widget.scroll,
       padding: EdgeInsets.fromLTRB(
@@ -187,10 +199,10 @@ class _KnownState extends State<_Known> {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: text(
             later
-                ? w.aiBookKnownOnlyLater
+                ? (shared ? w.aiProjectWaits : w.aiBookKnownOnlyLater)
                 : known.isEmpty
-                ? w.aiBookKnownNone
-                : w.aiBookKnownNote,
+                ? (shared ? w.aiProjectKnownNone : w.aiBookKnownNone)
+                : (shared ? w.aiProjectKnownNote : w.aiBookKnownNote),
             16,
             height: 1.36,
             color: muted,
@@ -216,19 +228,19 @@ class _KnownState extends State<_Known> {
               phone: PhoneText.second,
             ),
           ),
-        if (widget.book case final book? when known.isNotEmpty || later)
+        if (widget.place case final place? when known.isNotEmpty || later)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Press(
-              w.aiBookForgetAll,
-              () => unawaited(forgetBook(context, widget.memory, book)),
+              forgetAll,
+              () => unawaited(forgetBook(context, widget.memory, place)),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 20,
                 ),
                 child: text(
-                  w.aiBookForgetAll,
+                  forgetAll,
                   17,
                   tracking: -.2,
                   color: Theme.of(context).colorScheme.error,

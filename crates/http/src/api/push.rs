@@ -317,7 +317,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
     };
     let upstream = match combined(api, &reader).await {
         Ok(upstream) => upstream,
-        Err(Stop::Fail(Error::Failure("sign_in_required"))) => return unopened(api, principal).await,
+        Err(Stop::Fail(Error::Failure("sign_in_required" | "no_library"))) => return unopened(api, principal).await,
         Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_) | Stop::Reply(_)) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };

@@ -85,6 +85,59 @@ void main() {
   }
 
   for (final justify in const [false, true]) {
+    test('a hyphen only stands where its line ends, justified: $justify', () {
+      const talk =
+          '“That is a failing, indeed!” cried Elizabeth. “Implacable resentment is a shade in a character. But you have chosen your fault well.” “Extraordinary (considering everything)”, she answered, “‘Unfortunately’ was the only possible explanation.”';
+      final italic = talk.indexOf('resentment');
+      for (var width = 240.0; width <= 480; width++) {
+        final shape = PageShape(
+          source: talk,
+          style: const TextStyle(
+            fontFamily: 'Newsreader',
+            fontSize: 21,
+            height: 1.38,
+          ),
+          scaler: TextScaler.noScaling,
+          width: width,
+          language: HyphenLanguage.english,
+          spacing: (
+            gap: 0.0,
+            indent: 1.42,
+            dropCaps: false,
+            hyphens: true,
+            justify: justify,
+          ),
+          markup: ChapterStyle(talk, [
+            {'kind': 'strong', 'start': italic, 'end': italic + 10},
+          ]),
+        );
+        final run = ParagraphRun.shaped(
+          shape,
+          0,
+          talk.length,
+          hyphens: shape.hyphens(0, talk.length),
+        );
+        final painter = TextPainter(
+          text: run.span,
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: width);
+        final shown = painter.plainText;
+        for (final mark in '\u2010'.allMatches(shown)) {
+          final line = painter.getLineBoundary(
+            TextPosition(offset: mark.start),
+          );
+          expect(
+            line.end,
+            mark.end,
+            reason: '$width: ${shown.substring(line.start, line.end)}',
+          );
+        }
+        painter.dispose();
+      }
+    });
+  }
+
+  for (final justify in const [false, true]) {
     test('no line is wider than the column, justified: $justify', () {
       const column = 322.0;
       for (var step = 10; step <= 60; step++) {

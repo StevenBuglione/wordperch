@@ -1,3 +1,4 @@
+import 'chat_projects.dart';
 import 'chat_shelf.dart';
 import 'wire_values.dart';
 
@@ -46,6 +47,12 @@ class BookSpace {
           (row['chatCount'] as int? ?? 0) + (row['laterChats'] as int? ?? 0),
       known = items(row, 'known').map(KnownLine.new).toList(),
       laterKnown = row['laterKnown'] as int? ?? 0,
+      laterChats = row['laterChats'] as int? ?? 0,
+      moved = movedChats(row),
+      project = switch (row['project']) {
+        final Json project => ChatProject(project),
+        _ => null,
+      },
       kept = [
         for (final kind in const ['notes', 'highlights'])
           if (row[kind] case final Json found)
@@ -57,7 +64,9 @@ class BookSpace {
   final List<SavedChat> chats;
   final List<KnownLine> known;
   final List<KeptPassage> kept;
-  final int chatCount, laterKnown, cardsDue;
+  final List<MovedChats> moved;
+  final ChatProject? project;
+  final int chatCount, laterKnown, laterChats, cardsDue;
 
   bool get knownLater => known.isEmpty && laterKnown > 0;
 

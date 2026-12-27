@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
@@ -16,6 +17,7 @@ class CouchField extends StatelessWidget {
     this.change,
     this.submit,
     this.first = false,
+    this.leaves = true,
     super.key,
   });
   final TextEditingController input;
@@ -24,12 +26,27 @@ class CouchField extends StatelessWidget {
   final IconData icon;
   final TextInputType keyboard;
   final ValueChanged<String>? change, submit;
-  final bool first;
+  final bool first, leaves;
+
+  static const _away = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
+      TraversalDirection.up,
+      ignoreTextFields: false,
+    ),
+    SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(
+      TraversalDirection.down,
+      ignoreTextFields: false,
+    ),
+  };
 
   static Color quiet(Tones tones) => tones.ink.withValues(alpha: .09);
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => leaves
+      ? Shortcuts(shortcuts: _away, child: _field(context))
+      : _field(context);
+
+  Widget _field(BuildContext context) => ListenableBuilder(
     listenable: focus,
     builder: (context, _) {
       final on = focus.hasFocus;

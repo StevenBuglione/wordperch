@@ -121,6 +121,12 @@ pub struct ServerChange {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub problem: Option<ServerFault>,
+    #[wire(
+        description = "After an update that follows going back: how many things readers wrote are here again, because the version before had no place for them"
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub returned: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -69,6 +69,7 @@ pub struct Offers {
     pub acts: bool,
     pub chats: bool,
     pub passage: bool,
+    pub project: bool,
     pub pages: bool,
 }
 

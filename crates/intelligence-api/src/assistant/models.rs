@@ -31,6 +31,7 @@ pub struct Chat {
     pub question: String,
     pub history: History,
     pub about: Option<String>,
+    pub several: bool,
     pub known: Option<String>,
     pub notes: Option<String>,
     pub passages: Vec<String>,

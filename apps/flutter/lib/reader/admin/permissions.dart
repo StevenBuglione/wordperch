@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/leave_page.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -220,7 +221,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                 ChoiceChip(
                   selected: rights[option.key] == n,
                   onSelected: (_) => put(option.key, n),
-                  label: Text(n?.toString() ?? 'No limit'),
+                  label: FitLine(Text(n?.toString() ?? 'No limit')),
                 ),
             ]),
             gap(14),

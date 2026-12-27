@@ -34,7 +34,8 @@ The limits live in `wordperch_plugins::running`. `crates/plugins/tests/limits.rs
 
 - [`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary): the production metadata plugin.
 - `plugins/samples`: Hello Assistant, Hello Library and Hello Provider, with the contract components the library and
-  provider contract kits run against (`hello-library-contract`, `hello-provider-contract`).
+  provider contract kits run against (`hello-library-contract`, `hello-provider-contract`). `hello-library` connects a
+  server that speaks the [WordPerch Library Protocol](library-protocol.md).
 - `plugins/fixtures`: plugins that try to break the host's rules, such as `boundary-lab`, `host-foreign` and `view-lab`.
 
 `plugins/fixtures/build` builds them all with Nix for `wasm32-unknown-unknown`.
@@ -77,5 +78,5 @@ Run `tools/dev/rust-gate check` for the contract, package, runtime and resource 
 
 ## Not yet
 
-- AI providers loaded from plugins ([#191](https://github.com/StevenBuglione/wordperch/issues/191)). That WIT world remains a test fixture.
+- AI providers of the `provider-plugin` world, which remains a test fixture. AI programs come as [agent harness plugins](harness-contract.md).
 - WASI preview 2, if a plugin ever needs it.

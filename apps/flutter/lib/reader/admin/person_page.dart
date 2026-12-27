@@ -20,7 +20,7 @@ class PersonPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PhoneOwnerStyle(
-    child: PhoneSettingsPage(name, rides: true, [
+    child: PhoneSettingsPage(name, pictured: true, [
       OwnerSection(api, Operation.adminReaders, (context, data, page) {
         final all = items(data, 'readers');
         final index = all.indexWhere((reader) => reader['id'] == id);

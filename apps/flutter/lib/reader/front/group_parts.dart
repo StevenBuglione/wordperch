@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../kit.dart';
+import '../../ui/circle_mark.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../settings/pane.dart';
@@ -82,7 +82,7 @@ class SortMenu<T> extends StatelessWidget {
       child: SizedBox.square(
         dimension: 44,
         child: Center(
-          child: WpGlyph(Icons.tune, size: 22, color: Tones.of(context).ink),
+          child: CircleMark(Icons.tune, 44, color: Tones.of(context).ink),
         ),
       ),
     ),

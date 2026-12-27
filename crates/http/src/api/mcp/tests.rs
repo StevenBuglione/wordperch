@@ -167,6 +167,7 @@ impl World {
         let asked = TurnFor {
             reader: "r1".into(),
             book: book.map(str::to_owned),
+            project: None,
             thread: thread.map(str::to_owned),
             turn: turn.into(),
             live: None,
@@ -403,6 +404,7 @@ async fn a_conversation_reads_the_passage_it_began_on() {
     let asked = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
+        project: None,
         thread: None,
         turn: "talk".into(),
         live: None,
@@ -456,6 +458,7 @@ async fn a_program_that_cuts_long_results_gets_a_chapter_in_pieces_that_fit() {
     let asked = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
+        project: None,
         thread: None,
         turn: "talk".into(),
         live: None,
@@ -509,6 +512,7 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
     let asked = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
+        project: None,
         thread: None,
         turn: "talk".into(),
         live: Some(live),

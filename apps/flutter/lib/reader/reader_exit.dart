@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
+import '../data/tv_people.dart';
 import 'account_controls.dart';
 import 'admin/decision.dart';
 import 'components.dart';
 import 'couch/account.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'session_host.dart';
 
 Future<bool> _agreed(
   BuildContext context, {
@@ -81,7 +83,7 @@ Future<void> signOutReader(
 Future<void> changeReaderServer(
   BuildContext context,
   LibrarySession session,
-  VoidCallback change,
+  ServerChange change,
 ) async {
   if (session.reader.finishAccount &&
           !await _agreed(context, everywhere: false, unfinished: true) ||
@@ -91,16 +93,31 @@ Future<void> changeReaderServer(
   if (!await confirmChange(
         context,
         context.words.settingsChangeServerTitle,
-        'This signs you out of ${session.api.server.host} on this device. Your library stays on that server.',
+        context.words.settingsChangeServerBody(session.api.server.host),
         context.words.settingsChange,
       ) ||
       !context.mounted) {
     return;
   }
+  final reached = await leaveServer(session, SessionHost.peopleOf(context));
+  if (platformStore() case final store?) await rememberOwner(store, null);
+  change(unreached: !reached);
+}
+
+Future<bool> leaveServer(
+  LibrarySession session,
+  TvPeople? people, {
+  Duration patience = const Duration(seconds: 3),
+}) async {
+  final quiet = _within(patience, session.alerts.forget(revoked: true));
+  final reached =
+      await (people?.leave(patience) ?? session.api.leave(patience));
+  await quiet;
+  return reached;
+}
+
+Future<void> _within(Duration patience, Future<void> work) async {
   try {
-    if (platformStore() case final store?) await rememberOwner(store, null);
-    if (context.mounted) change();
-  } on Object catch (e) {
-    if (context.mounted) toast(context, humanError(e));
-  }
+    await work.timeout(patience);
+  } on Object catch (_) {}
 }

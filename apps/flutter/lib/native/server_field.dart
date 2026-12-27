@@ -165,6 +165,7 @@ class _ServerField extends State<ServerField> {
             icon: PageIcon.server.icon,
             keyboard: TextInputType.url,
             first: true,
+            leaves: false,
             submit: (_) {
               close();
               widget.go?.call();

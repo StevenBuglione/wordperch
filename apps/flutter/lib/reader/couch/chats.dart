@@ -295,7 +295,9 @@ class CouchChatsState extends State<CouchChats> {
               return CouchRow(
                 chat.title,
                 () => _enter(chat.id),
-                detail: _writes(chat) ? words.couchWriting : chat.book,
+                detail: _writes(chat)
+                    ? words.couchWriting
+                    : chat.project ?? chat.book,
                 here: chat.id == _open,
                 focusNode: _node(chat.id),
                 focusChanged: (on) => _look(chat.id, on),

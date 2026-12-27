@@ -354,6 +354,53 @@ fn chats_kept_before_search_existed_are_indexed_by_their_own_rows() {
 }
 
 #[test]
+fn what_a_books_chats_settled_keeps_its_place_and_its_book_when_projects_come() {
+    let (_dir, db) = upgraded(
+        "155",
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('c', 1, 'https://library.test');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+            VALUES('ada','c','1','Ada',X'00',1);
+         INSERT INTO library_series(id) VALUES('bells');
+         INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('e','bells','s','v');
+         INSERT INTO ai_thread(id,principal_id,title,mode,book_id,created_at,updated_at)
+            VALUES('t','ada','Bells','ask','bells',1,1);
+         INSERT INTO ai_message(id,thread_id,principal_id,role,parts,text,created_at,seq)
+            VALUES('m','t','ada','reader','[]','Who rang it?',1,1);
+         INSERT INTO ai_memory(id,principal_id,space,space_id,kind,text,learned,by_reader,created_at,updated_at)
+            VALUES('k','ada','book','bells','view','Mine.','Theirs.',1,1,2);
+         INSERT INTO ai_memory_source(memory_id,message_id) VALUES('k','m');
+         INSERT INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own)
+            VALUES('message','m','e',0,5,1),('title','t','e',0,5,1),('item','k','e',NULL,0,1);
+         INSERT INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES('ada','item','old',3);",
+    );
+    assert_eq!(
+        rows(&db, "SELECT subject, book_id FROM ai_place ORDER BY subject"),
+        [
+            [t("item"), t("bells")],
+            [t("message"), t("bells")],
+            [t("title"), t("bells")]
+        ]
+    );
+    assert_eq!(
+        rows(&db, "SELECT space, space_id, text, learned, by_reader FROM ai_memory"),
+        [[t("book"), t("bells"), t("Mine."), t("Theirs."), i(1)]]
+    );
+    assert_eq!(rows(&db, "SELECT message_id FROM ai_memory_source"), [[t("m")]]);
+    assert_eq!(rows(&db, "SELECT subject_id FROM ai_forgotten"), [[t("old")]]);
+    assert_eq!(
+        rows(&db, "SELECT count(*) FROM ai_thread WHERE project_id IS NULL"),
+        [[i(1)]]
+    );
+    db.execute("DELETE FROM ai_message WHERE id='m'", []).unwrap();
+    assert_eq!(
+        rows(&db, "SELECT count(*) FROM ai_memory"),
+        [[i(0)]],
+        "what a chat settled still goes with it"
+    );
+    sound(&db);
+}
+
+#[test]
 fn a_book_already_private_from_ai_counts_under_every_id_it_goes_by() {
     let (_dir, db) = upgraded(
         "108",

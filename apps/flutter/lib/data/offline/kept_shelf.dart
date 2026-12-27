@@ -7,6 +7,7 @@ import '../api.dart';
 import '../api/models.g.dart';
 import '../audiobooks.dart';
 import 'kept_recordings.dart';
+import 'left_hearings.dart';
 
 class KeptShelf extends AudiobookShelf {
   KeptShelf(
@@ -17,6 +18,9 @@ class KeptShelf extends AudiobookShelf {
   });
   final KeptRecordings kept;
   final Duration patience;
+  late final _left = LeftHearings(kept.store, kept.owner);
+  final _refused = <String>{};
+  bool refused(String id) => _refused.contains(id);
 
   Future<KeptRecording?> _whole(String id) async {
     try {
@@ -118,34 +122,100 @@ class KeptShelf extends AudiobookShelf {
     final mine = await kept.whole(id);
     final here = mine?.place;
     if (mine == null || here == null || !mine.waiting) return;
+    final (:arrived, :there) = await _deliver(
+      id,
+      version: mine.version,
+      here: here,
+      revision: mine.revision,
+      ours: (there) => _ours(mine, there),
+      parts: () async => (await kept.details(id))?.parts,
+    );
+    switch (arrived) {
+      case true:
+        await _settled(id, here, there);
+      case false:
+        await kept.sent(id, there);
+      case null:
+    }
+  }
+
+  Future<({bool? arrived, AudiobookPlace? there})> _deliver(
+    String id, {
+    required String version,
+    required RecordedPlace here,
+    required int revision,
+    required bool Function(AudiobookPlace there) ours,
+    required Future<List<AudiobookPart>?> Function() parts,
+  }) async {
     final there = await place(id);
     if (there != null &&
-        there.revision != mine.revision &&
-        !_ours(mine, there) &&
+        there.revision != revision &&
+        !ours(there) &&
         Recording.beyond(AudiobookJournal.at(there), here)) {
-      return kept.sent(id, there);
+      return (arrived: false, there: there);
     }
-    Future<PlaceKept> ask(String version, RecordedPlace at) => super.keep(
-      id,
-      version: version,
-      place: at,
-      revision: there?.revision ?? 0,
-      key: operationId(),
-    );
+    Future<({bool? arrived, AudiobookPlace? there})> ask(
+      String version,
+      RecordedPlace at,
+    ) async {
+      final reply = await super.keep(
+        id,
+        version: version,
+        place: at,
+        revision: there?.revision ?? 0,
+        key: operationId(),
+      );
+      return (arrived: reply.saved ? true : null, there: reply.place);
+    }
+
     try {
-      final reply = await ask(mine.version, here);
-      if (reply.saved) await _settled(id, here, reply.place);
+      return await ask(version, here);
     } on ApiFailure catch (failure) {
       if (failure.code != 'audiobook_changed') rethrow;
-      final now = await super.details(id);
-      final old = await kept.details(id);
-      final part = old == null
-          ? null
-          : sameFile(old.parts, here.part, now.parts);
-      if (part == null) return kept.sent(id, there);
-      final reply = await ask(now.version, (part: part, at: here.at));
-      if (reply.saved) await _settled(id, here, reply.place);
+      final now = await super.details(id), old = await parts();
+      final part = old == null ? null : sameFile(old, here.part, now.parts);
+      if (part == null) return (arrived: false, there: there);
+      return ask(now.version, (part: part, at: here.at));
     }
+  }
+
+  Future<void> setAside(String id) async {
+    final mine = await kept.of(id), here = mine?.place;
+    if (mine == null || here == null || !mine.waiting) return;
+    final details = await kept.details(id);
+    await _left.keep(
+      LeftHearing.of(
+        id,
+        version: mine.version,
+        place: here,
+        revision: mine.revision,
+        parts: details?.parts ?? const [],
+      ),
+    );
+    await _settled(id, here, null);
+  }
+
+  Future<int> _sendLeft() async {
+    var sent = 0;
+    for (final left in await _left.all()) {
+      try {
+        final (:arrived, there: _) = await _deliver(
+          left.recording,
+          version: left.version,
+          here: left.place,
+          revision: left.revision,
+          ours: (_) => false,
+          parts: () async => left.parts,
+        );
+        if (arrived == null) continue;
+        await _left.remove(left);
+        if (arrived) sent++;
+      } on ApiFailure catch (failure) {
+        if (failure.unavailable) return sent;
+        if (failure.status == 400) await _left.remove(left);
+      }
+    }
+    return sent;
   }
 
   Future<void> _settled(
@@ -153,11 +223,15 @@ class KeptShelf extends AudiobookShelf {
     RecordedPlace sent,
     AudiobookPlace? there,
   ) async {
-    if ((await kept.whole(id))?.place == sent) await kept.sent(id, there);
+    if ((await kept.of(id))?.place == sent) await kept.sent(id, there);
   }
 
   Future<int> sendAll() async {
     var sent = 0;
+    _refused.clear();
+    try {
+      sent += await _sendLeft();
+    } on Object catch (_) {}
     for (final one in await kept.list()) {
       if (!one.waiting) continue;
       try {
@@ -165,9 +239,7 @@ class KeptShelf extends AudiobookShelf {
         sent++;
       } on ApiFailure catch (failure) {
         if (failure.unavailable) return sent;
-        if (failure.status == 404) {
-          await _quietly(() => kept.sent(one.id, null));
-        }
+        if (failure.status == 404) _refused.add(one.id);
       } on Object catch (_) {
         continue;
       }

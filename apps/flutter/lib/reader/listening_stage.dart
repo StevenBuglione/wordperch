@@ -114,6 +114,7 @@ class _ListeningStage extends State<ListeningStage> {
           screenHeight: available,
           mobile: d.mobile,
           typeScale: MediaQuery.textScalerOf(context).scale(1),
+          corners: ListeningMetrics.cornersIn(context),
         );
         final landscape = layout.landscape, phone = layout.phone;
         final short = layout.short;
@@ -122,15 +123,17 @@ class _ListeningStage extends State<ListeningStage> {
         final mode = widget.status != null || readAlong;
         Widget controls(double lift) => FloatingHere(
           child: KeepClear(
-            child: ListeningControls(
-              p,
-              lift: lift,
-              title: widget.book.title,
-              more: cornered ? null : tools,
-              bookmark: widget.bookmark,
-              contents: widget.dock.contents,
-              short: short && !landscape,
-              gapY: gapY,
+            child: layout.lettered(
+              ListeningControls(
+                p,
+                lift: lift,
+                title: widget.book.title,
+                more: cornered ? null : tools,
+                bookmark: widget.bookmark,
+                contents: widget.dock.contents,
+                short: short && !landscape,
+                gapY: gapY,
+              ),
             ),
           ),
         );
@@ -205,10 +208,7 @@ class _ListeningStage extends State<ListeningStage> {
                     child: Center(child: panel),
                   ),
                   SizedBox(width: width * .045),
-                  SizedBox(
-                    width: math.min(348, width * .49),
-                    child: controls(1),
-                  ),
+                  SizedBox(width: layout.controls(width), child: controls(1)),
                 ],
               )
             : ConstrainedBox(

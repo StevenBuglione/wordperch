@@ -7,6 +7,7 @@ import '../../data/reading_settings.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
 import '../../ui/reader_slider.dart';
+import '../../ui/unbroken.dart';
 import '../device_style.dart';
 import '../display_options.dart';
 import '../i18n/language.dart';
@@ -194,24 +195,27 @@ class _PagePreviewState extends State<PagePreview> {
       child: LayoutBuilder(
         builder: (context, box) {
           final line = MediaQuery.textScalerOf(context).scale(size) * 1.5;
-          return Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '${w.wideThemePreviewTitle}\n',
-                  style: body.copyWith(
-                    fontSize: size * 1.5,
-                    height: 2,
-                    fontWeight: FontWeight.w600,
+          return Unbroken.of(
+            context,
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${w.wideThemePreviewTitle}\n',
+                    style: body.copyWith(
+                      fontSize: size * 1.5,
+                      height: 2,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                for (final (i, words) in paragraphs.indexed)
-                  TextSpan(text: '${i == 0 ? '' : '\n\u2003'}$words'),
-              ],
+                  for (final (i, words) in paragraphs.indexed)
+                    TextSpan(text: '${i == 0 ? '' : '\n\u2003'}$words'),
+                ],
+              ),
+              style: body,
+              maxLines: math.max(3, (box.maxHeight / line).floor() - 1),
+              overflow: TextOverflow.clip,
             ),
-            style: body,
-            maxLines: math.max(3, (box.maxHeight / line).floor() - 1),
-            overflow: TextOverflow.clip,
           );
         },
       ),

@@ -71,7 +71,12 @@ Widget action(
                 NavigationMark(icon, tones.resolve(ink), 22)
               else if (icon != null)
                 only
-                    ? CircleMark(icon, h, color: tones.resolve(ink))
+                    ? CircleMark(
+                        icon,
+                        h,
+                        filled: !flat,
+                        color: tones.resolve(ink),
+                      )
                     : WpGlyph(
                         icon,
                         color: tones.resolve(ink),
