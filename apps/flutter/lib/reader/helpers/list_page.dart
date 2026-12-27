@@ -223,7 +223,8 @@ class _Examples extends StatelessWidget {
         final across = giantText(context)
             ? 1
             : math.max(2, (box.maxWidth / 230).floor());
-        final width = (box.maxWidth - _between * (across - 1)) / across;
+        final free = box.maxWidth - _between * (across - 1);
+        final width = math.max(0.0, free / across);
         return Wrap(
           spacing: _between,
           runSpacing: 22,

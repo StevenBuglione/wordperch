@@ -70,7 +70,7 @@ Future<void> showKnown(
   BookMemory memory, {
   required String? place,
   required List<KnownLine> fixed,
-  required String Function(KnownSource source) name,
+  required String Function(BuildContext context, KnownSource source) name,
   required ValueChanged<KnownSource> open,
 }) => showChatSheet<void>(
   context,
@@ -127,7 +127,7 @@ class _Known extends StatefulWidget {
   final ScrollController scroll;
   final String? place;
   final List<KnownLine> fixed;
-  final String Function(KnownSource source) name;
+  final String Function(BuildContext context, KnownSource source) name;
   final ValueChanged<KnownSource> open;
 
   @override
@@ -369,7 +369,7 @@ class _KnownState extends State<_Known> {
   }
 
   Widget _source(BuildContext context, KnownSource source) {
-    final name = widget.name(source);
+    final name = widget.name(context, source);
     return Semantics(
       label: context.words.aiBookFromChat(name),
       button: true,

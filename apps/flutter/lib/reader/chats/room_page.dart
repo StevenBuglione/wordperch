@@ -301,10 +301,11 @@ class RoomPageState extends State<RoomPage> {
   SavedChat? _kept(KnownSource source) =>
       rooms.chats?.where((chat) => chat.id == source.thread).firstOrNull;
 
-  String _named(KnownSource source) => switch (_kept(source)) {
-    final chat? => chatName(context, chat),
-    _ => source.title,
-  };
+  String _named(BuildContext context, KnownSource source) =>
+      switch (_kept(source)) {
+        final chat? => chatName(context, chat),
+        _ => source.title,
+      };
 
   void _source(KnownSource source) => widget.open(
     _kept(source) ??
