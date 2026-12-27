@@ -110,7 +110,9 @@ Files are sent as they are, so the device has to know the format. `python3 tests
 
 WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tests/integration/safari_formats.py` therefore asks Safari itself. Nothing can touch its page, so it shows that a file opens and moves to a chapter, and not that it is heard. No real phone, tablet or TV has been tried, and WAV isn't in this check.
 
-A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names its first file. If later files have another format, the reader is told only when a chapter fails.
+A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+
+If only some files can't play, the book opens as usual. Its page says how many chapters are affected, for example "2 chapters can't play on this iPhone", and so does the player when it opens. The chapter lists show "Can't play here" in place of those chapters' length. The page works this out from the recording's own files, so lists of books don't carry it.
 
 ## Music under an audiobook
 

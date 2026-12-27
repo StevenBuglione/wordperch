@@ -36,14 +36,18 @@ mixin RecordedFacts on HeardBook {
     AudiobookState.protected => HeardRefusal.protected,
     AudiobookState.unreadable => HeardRefusal.unreadable,
     _ when book.parts.isEmpty => HeardRefusal.unreadable,
-    _ when book.parts.every((part) => !_plays(part)) => HeardRefusal.format,
+    _ when !book.parts.any(partPlaysHere) => HeardRefusal.format,
     _ => null,
   };
-  static bool _plays(AudiobookPart part) => playsHere(formatOf(part.mediaType));
   @override
   String? get format => formatOf(book.parts.first.mediaType);
   @override
   int get leftOut => book.leftOut;
+  @override
+  int get unheard => chaptersUnheard(book);
+  @override
+  bool playsChapter(int index) =>
+      partPlaysHere(book.parts[recording.chapters[index].part]);
 
   static Duration? _time(int? length) =>
       length == null ? null : Duration(milliseconds: length);

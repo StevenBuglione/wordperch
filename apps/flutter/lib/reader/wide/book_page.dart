@@ -202,7 +202,8 @@ class WideBookPage extends StatelessWidget {
                           tracking: -.35,
                           color: Tones.of(context).coverCaption,
                         ),
-                      if (heard case final copy?) RecordedLine(known, copy),
+                      if (heard case final copy?)
+                        RecordedLine(known, copy, details: detail.recording),
                       if (known.loan case final loan?)
                         text(
                           borrowedUntil(context, loan),

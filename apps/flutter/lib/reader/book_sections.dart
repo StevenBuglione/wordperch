@@ -460,7 +460,12 @@ class _Chapter extends StatelessWidget {
         ? name
         : own;
     final minutes = StyleScope.pace(context).section(section);
-    final duration = minutes == null ? null : w.libraryMinutesShort(minutes);
+    final silent = section['unheard'] == true;
+    final duration = silent
+        ? w.libraryChapterUnheard
+        : minutes == null
+        ? null
+        : w.libraryMinutesShort(minutes);
     final tint = selected
         ? GlassSurface.selection(context)
         : Tones.of(context).ink;
@@ -529,6 +534,7 @@ class _Chapter extends StatelessWidget {
           final inline =
               phone &&
               !stacked &&
+              !silent &&
               !done &&
               notes == 0 &&
               subtitle &&

@@ -337,6 +337,43 @@ void main() {
     });
   });
 
+  for (final (screen, platform, here) in const [
+    (Size(402, 874), TargetPlatform.iOS, 'this iPhone'),
+    (Size(1194, 834), TargetPlatform.iOS, 'this iPad'),
+    (Size(402, 874), TargetPlatform.android, 'this device'),
+  ]) {
+    for (final alone in [true, false]) {
+      testWidgets('chapters $here cannot play are named before play '
+          '${alone ? 'when there is only the recording' : 'beside a text'}', (
+        tester,
+      ) async {
+        addTearDown(() => unheardFormats.value = const {});
+        unheardFormats.value = {'ogg'};
+        tester.view.display
+          ..devicePixelRatio = 1
+          ..size = screen;
+        addTearDown(tester.view.display.reset);
+        final first = _recorded(1, alone: alone);
+        final shelf = _Shelf(first);
+        shelf.audio.parts = [
+          file(1000, 60000),
+          {...file(2000, 40000), 'mediaType': 'audio/ogg'},
+        ];
+        await _open(tester, shelf, screen: screen, (tour) async {
+          final book = CatalogBook.fromJson(first);
+          (tester.state(find.byType(Workspace)) as dynamic).open(book);
+          await tour.settle();
+          final said = find.text('1 chapter can’t play on $here.');
+          expect(said, findsOne);
+          expect(find.text('Can’t play here'), alone ? findsOne : findsNothing);
+          unheardFormats.value = const {};
+          await tour.settle();
+          expect(said, findsNothing);
+        });
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+  }
+
   test('a book with text is read where its recording cannot play', () {
     addTearDown(() => unheardFormats.value = const {});
     CatalogBook book() => CatalogBook.fromJson(

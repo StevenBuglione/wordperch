@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/api/models.g.dart' show AudiobookDetails;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -109,17 +110,29 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         : 1.0;
     final found = await session.catalog.details(widget.book.id);
     var details = Details.fromJson(found);
-    if (details.book case CatalogBook(recorded: true, :final recording?)) {
-      details = RecordedDetails.of(
-        found,
-        await session.recordings.details(recording.id),
-        rate,
-      );
+    if (details.book case CatalogBook(:final recorded, :final recording?)) {
+      if (recorded) {
+        final copy = await session.recordings.details(recording.id);
+        details = RecordedDetails.of(found, copy, rate);
+      } else if (unheardFormats.value.isNotEmpty) {
+        final copy = await _beside(session.recordings.details(recording.id));
+        details = Details.fromJson(found, recording: copy);
+      }
     }
     shared = details.shared;
     if (mounted) setState(() => now = details.book);
     awaitChapters(details);
     return details;
+  }
+
+  static Future<AudiobookDetails?> _beside(
+    Future<AudiobookDetails> asked,
+  ) async {
+    try {
+      return await asked;
+    } on ApiFailure catch (_) {
+      return null;
+    }
   }
 
   bool preparing(Details details) =>
@@ -183,7 +196,8 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     }
   }
 
-  void _heardFormats() => setState(() {});
+  void _heardFormats() =>
+      now.recording == null || now.recorded ? setState(() {}) : refresh();
   void refresh() => setState(() {
     view = orKept(load(), view);
   });

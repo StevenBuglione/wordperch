@@ -649,4 +649,13 @@
     <string name="library_chapters_changed">⟦Ţĥé çĥåþţéŕš ŵéŕé çĥåñĝéđ šöɱéŵĥéŕé éļšé. Ţĥîš îš ĥöŵ ţĥéý åŕé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="library_recording_format">⟦Ţĥéšé ƒîļéš åŕé îñ ţĥé %1$s ƒöŕɱåţ, ŵĥîçĥ ţĥîš đéʋîçé çåñ’ţ þļåý. Ýöû çåñ ļîšţéñ öñ åñ Åñđŕöîđ đéʋîçé, öŕ îñ Çĥŕöɱé öñ å çöɱþûţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
     <string name="library_recording_unplayable">⟦Ţĥîš åûđîöƀööķ çåñ’ţ ƀé þļåýéđ ƀéçåûšé îţš ƒîļéš åŕé çöþý-þŕöţéçţéđ öŕ çåñ’ţ ƀé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <plurals name="library_chapters_unheard">
+        <item quantity="one">⟦%1$d çĥåþţéŕ çåñ’ţ þļåý öñ %2$s. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$d çĥåþţéŕš çåñ’ţ þļåý öñ %2$s. ŏñé ţŵŏ⟧</item>
+    </plurals>
+    <string name="library_chapter_unheard">⟦Çåñ’ţ þļåý ĥéŕé ŏñé⟧</string>
+    <string name="library_here_iphone">⟦ţĥîš îÞĥöñé ŏñé⟧</string>
+    <string name="library_here_ipad">⟦ţĥîš îÞåđ ŏñé⟧</string>
+    <string name="library_here_browser">⟦ţĥîš ƀŕöŵšéŕ ŏñé⟧</string>
+    <string name="library_here_device">⟦ţĥîš đéʋîçé ŏñé⟧</string>
 </resources>

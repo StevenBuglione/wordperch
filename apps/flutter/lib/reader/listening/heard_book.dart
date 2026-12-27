@@ -57,6 +57,8 @@ mixin HeardBook implements Listenable {
   HeardRefusal? get refusal => null;
   String? get format => null;
   int get leftOut => 0;
+  int get unheard => 0;
+  bool playsChapter(int index) => true;
 
   void toggle();
   void pause();
