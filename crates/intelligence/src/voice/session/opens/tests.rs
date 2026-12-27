@@ -37,6 +37,18 @@ fn a_recap_that_forgot_to_ask_offers_once() {
 }
 
 #[test]
+fn an_offer_after_a_silence_keeps_the_language_the_reader_changed_to() {
+    let (mut opens, start) = (Opens::with(Purpose::CatchUp, true, "en", 10), Instant::now());
+    assert!(opens.lines[0].ends_with("Speak English."));
+    says(&mut opens, 1, "Jory rings the bell.", 25, start);
+    opens.heard("¿Quién es Jory?", true, start);
+    says(&mut opens, 2, "El guardián del puente.", 3, start);
+    let offer = opens.offers().unwrap();
+    assert!(offer.ends_with("the language the two of you spoke last, not in the language of this note."));
+    assert!(!offer.contains("English"), "{offer}");
+}
+
+#[test]
 fn a_reader_who_is_remembering_gets_longer_and_then_one_offer() {
     let (mut opens, start) = (opens(Purpose::Remember), Instant::now());
     says(&mut opens, 1, "What do you remember?", 2, start);
