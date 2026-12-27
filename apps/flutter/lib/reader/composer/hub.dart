@@ -18,10 +18,13 @@ import '../library_session.dart';
 import '../live/talk.dart';
 import '../notebook/doors.dart';
 import '../phone_chrome.dart';
+import '../still_heard.dart';
 import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
+import 'listening_capsule.dart';
 import 'model_picker.dart';
+import 'music_capsule.dart';
 import 'open_book.dart';
 import 'page.dart';
 
@@ -302,6 +305,32 @@ class ChatRoute extends StatefulWidget {
 
 class _ChatRouteState extends State<ChatRoute> {
   late final hub = widget.hub ?? ChatHub(context, widget.session);
+  late final sounding = hub.session.sounding;
+  late final heard = StillHeard(sounding.changes, () => sounding.plays);
+  late final music = widget.leave == null ? hub.page?.reader.music : null;
+  late final played = switch (music) {
+    null => null,
+    final music => StillHeard(music, () => music.playing),
+  };
+  late final changes = Listenable.merge([
+    hub.session.filmRun,
+    heard,
+    sounding.item,
+    ?played,
+  ]);
+
+  bool get _headed =>
+      hub.session.filmRun.value != null ||
+      heard.value ||
+      (played?.value ?? false);
+
+  Widget? _playing() {
+    if (sounding.item.value case final item? when heard.value) {
+      return ListeningCapsule(hub.session, item);
+    }
+    final music = this.music;
+    return music != null && played!.value ? MusicCapsule(music) : null;
+  }
 
   @override
   void initState() {
@@ -319,6 +348,8 @@ class _ChatRouteState extends State<ChatRoute> {
 
   @override
   void dispose() {
+    heard.dispose();
+    played?.dispose();
     if (widget.hub == null) hub.dispose();
     super.dispose();
   }
@@ -344,9 +375,9 @@ class _ChatRouteState extends State<ChatRoute> {
             fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: [
-              ValueListenableBuilder(
-                valueListenable: hub.session.filmRun,
-                builder: (context, film, _) => ChatPage(
+              ListenableBuilder(
+                listenable: changes,
+                builder: (context, _) => ChatPage(
                   hub.desk,
                   active: true,
                   history: false,
@@ -354,16 +385,22 @@ class _ChatRouteState extends State<ChatRoute> {
                   back: widget.leave ?? () => Navigator.maybePop(context),
                   closes: widget.leave != null,
                   models: (button) => unawaited(hub.models(button)),
-                  film: film,
+                  film: hub.session.filmRun.value,
+                  playing: _playing(),
+                  headed: _headed,
                   safeBottom: 0,
                 ),
               ),
-              ChatDock(
-                hub.desk,
-                active: true,
-                safeBottom: 0,
-                talk: hub.talk,
-                live: hub.live,
+              ListenableBuilder(
+                listenable: changes,
+                builder: (context, _) => ChatDock(
+                  hub.desk,
+                  active: true,
+                  safeBottom: 0,
+                  headed: _headed,
+                  talk: hub.talk,
+                  live: hub.live,
+                ),
               ),
             ],
           ),

@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use wordperch_contract::types::{NotePage, NotePageChangeOrigin};
+use wordperch_contract::types::{NoteAuthor, NotePage, NotePageChangeOrigin};
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Notebook as _, Place, Step};
 
@@ -231,4 +231,28 @@ fn links_and_titles_ahead_of_the_reader_stay_hidden() {
     assert_eq!(readable(&bench, "my-page-a").links.len(), 1);
     assert_eq!(readable(&bench, "my-page-a").linked_from.len(), 1);
     assert_eq!(readable(&bench, "my-page-b").page.title, "Page b");
+}
+
+#[test]
+fn a_picture_the_reader_kept_from_a_private_book_is_not_shown_to_a_model_on_another_books_page() {
+    let bench = Bench::new();
+    bench.reach("tide", 3, 0);
+    bench.make("a", &[words("x", "The keeper keeps the lamp.")]);
+    let picture = json!({"id": "p", "kind": "picture", "text": "Mara, tied to the lamp.",
+        "fields": {"plain": "Mara, tied to the lamp.", "messages": [{"version": "v0.10"}]},
+        "sources": [{"kind": "passage", "book": "diary"}]});
+    bench.edit(
+        "my-page-a",
+        &[json!({"type": "insert", "block": picture, "after": "x"})],
+    );
+    let kept = bench.page("my-page-a").blocks.pop().unwrap();
+    assert_eq!((kept.kind.as_str(), kept.author), ("picture", NoteAuthor::Reader));
+    assert_eq!(kept.fields.unwrap()["messages"], json!([{"version": "v0.10"}]));
+    assert_eq!(
+        shown(&bench, "my-page-a"),
+        ["The keeper keeps the lamp.", "Mara, tied to the lamp."]
+    );
+    bench.tell("private", "diary", &json!(true));
+    assert_eq!(shown(&bench, "my-page-a"), ["The keeper keeps the lamp."]);
+    assert_eq!(bench.texts("my-page-a").len(), 2, "the reader still sees it");
 }

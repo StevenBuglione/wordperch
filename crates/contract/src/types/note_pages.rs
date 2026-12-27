@@ -17,8 +17,8 @@ pub use journal::{
     BookJournal, NoteQuestion, NoteScrap, NoteUnnumbered, NotebookBook, NotebookHome, NotebookInsight, OnePageRequest,
 };
 pub use operations::{
-    NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetLayout,
-    NoteSetTitle,
+    NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetKind,
+    NoteSetLayout, NoteSetTitle,
 };
 pub use way::{
     NewerNoteRule, NoteRule, NoteRuleInput, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookLayoutInput,

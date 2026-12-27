@@ -59,11 +59,11 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 
 `notebook_page_search` and `notebook_block_search` are indexes that triggers keep up to date. They match any three letters or more in a row, as chat search does.
 
-Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. An app that doesn't know a kind shows its text.
+Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. The reader can keep one too: open the picture in the chat, tap **Keep in notebook** and choose a page or name a new one. The block names the book it came from, so it is kept from AI with that book. An app that doesn't know a kind shows its text.
 
-**Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
+**Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `kind`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
 
-A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout is the exception: the last one chosen wins.
+A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout and the page's kind are the exceptions: the last one chosen wins.
 
 **Undo.** Each part of a page remembers which change it is the result of. Undoing a change puts back only the parts that still are its result, on every page it touched, so later edits stay. The answer lists what it left alone. A page the change had made goes away if nothing was added since, and stays without the untouched blocks otherwise. Undoing twice is the same as undoing once. An undo raises the revision, so an app that missed it gets a conflict instead of overwriting it.
 
@@ -443,6 +443,8 @@ The Notes tab, a book's journal and the page are built for the phone. Tablet, we
 Undo takes back an agent's newest change first, then the reader's own steps, then earlier changes from the server.
 
 Every line can also be moved from its menu, and from VoiceOver's actions, without dragging.
+
+**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since.
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 

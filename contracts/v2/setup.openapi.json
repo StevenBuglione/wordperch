@@ -22585,7 +22585,8 @@
           {"$ref": "#/components/schemas/NoteMoveBlock"},
           {"$ref": "#/components/schemas/NoteRemoveBlock"},
           {"$ref": "#/components/schemas/NoteSetTitle"},
-          {"$ref": "#/components/schemas/NoteSetLayout"}
+          {"$ref": "#/components/schemas/NoteSetLayout"},
+          {"$ref": "#/components/schemas/NoteSetKind"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -22595,7 +22596,8 @@
             "move": "#/components/schemas/NoteMoveBlock",
             "remove": "#/components/schemas/NoteRemoveBlock",
             "title": "#/components/schemas/NoteSetTitle",
-            "layout": "#/components/schemas/NoteSetLayout"
+            "layout": "#/components/schemas/NoteSetLayout",
+            "kind": "#/components/schemas/NoteSetKind"
           }
         }
       },
@@ -22820,7 +22822,7 @@
         "properties": {
           "page": {"type": "string"},
           "title": {"type": "string"},
-          "what": {"type": "string", "description": "block, title, layout or page."},
+          "what": {"type": "string", "description": "block, title, layout, kind or page."},
           "block": {"type": "string"},
           "text": {"type": "string", "description": "Its words now, up to 200 characters; empty when it is gone."}
         }
@@ -23030,6 +23032,19 @@
           "quote": {"type": "string"},
           "reflection": {"type": "string"},
           "revision": {"type": "integer"}
+        }
+      },
+      "NoteSetKind": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "kind"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^kind$"},
+          "kind": {
+            "type": "string",
+            "description": "What the page is about.",
+            "pattern": "^(page|idea|person|question|story)$"
+          }
         }
       },
       "NoteSetLayout": {

@@ -27,17 +27,20 @@ String keptSource(BuildContext context, Json moment) {
   };
 }
 
+typedef KeepPicture = Future<void> Function(BuildContext context, Json picture);
+
 void openKept(
   BuildContext context,
   List<Json> moments,
   CoverTint? colors,
-  int at,
-) => unawaited(
+  int at, {
+  KeepPicture? keep,
+}) => unawaited(
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       transitionDuration: motion(context, 320),
       reverseTransitionDuration: motion(context, 220),
-      pageBuilder: (_, _, _) => _KeptPages(moments, colors, at),
+      pageBuilder: (_, _, _) => _KeptPages(moments, colors, at, keep),
       transitionsBuilder: (_, shown, _, child) =>
           FadeTransition(opacity: shown, child: child),
     ),
@@ -45,12 +48,13 @@ void openKept(
 );
 
 class KeptMoments extends StatelessWidget {
-  const KeptMoments(this.moments, this.colors, {super.key});
+  const KeptMoments(this.moments, this.colors, {this.keep, super.key});
   final List<Json> moments;
   final CoverTint? colors;
+  final KeepPicture? keep;
 
   void _open(BuildContext context, int at) =>
-      openKept(context, moments, colors, at);
+      openKept(context, moments, colors, at, keep: keep);
 
   @override
   Widget build(BuildContext context) {
@@ -192,10 +196,11 @@ class _KeptPictureState extends State<_KeptPicture> {
 }
 
 class _KeptPages extends StatefulWidget {
-  const _KeptPages(this.moments, this.colors, this.first);
+  const _KeptPages(this.moments, this.colors, this.first, this.keep);
   final List<Json> moments;
   final CoverTint? colors;
   final int first;
+  final KeepPicture? keep;
 
   @override
   State<_KeptPages> createState() => _KeptPagesState();
@@ -250,6 +255,23 @@ class _KeptPagesState extends State<_KeptPages> {
               );
             },
           ),
+          if (widget.keep case final keep?)
+            Positioned(
+              top: edge.top + 8,
+              left: 16,
+              child: GlassSurface(
+                radius: UiCorner.group,
+                overArtwork: true,
+                child: circle(
+                  context.words.answerKeep,
+                  Icons.edit_note,
+                  () => unawaited(
+                    keep(context, widget.moments[pages.page!.round()]),
+                  ),
+                  flat: true,
+                ),
+              ),
+            ),
           Positioned(
             top: edge.top + 8,
             right: 16,

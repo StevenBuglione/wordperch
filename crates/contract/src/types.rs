@@ -209,7 +209,7 @@ pub use note_pages::{
     NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin,
     NotePageChanged, NotePageConflict, NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink,
     NotePageTouched, NotePageUndone, NotePages, NotePair, NotePairSide, NoteQuestion, NoteRemoveBlock, NoteRule,
-    NoteRuleInput, NoteScrap, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept,
+    NoteRuleInput, NoteScrap, NoteSetKind, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept,
     NoteTrialRequest, NoteUnnumbered, NotebookBook, NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay,
     OnePageRequest,
 };

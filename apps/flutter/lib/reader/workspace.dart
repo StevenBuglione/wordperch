@@ -98,6 +98,7 @@ import 'settings/heading.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
 import 'step_aside.dart';
+import 'still_heard.dart';
 import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
 import 'tv/heard_dock.dart';
@@ -630,6 +631,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.sounding
       ..follow(listening, calling)
       ..addListener(heardBook);
+    heardInChats.addListener(changedSpot);
     session.elsewhere.watch();
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
@@ -703,6 +705,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(openHanded(context, session, tv, notesDoors()));
     session
       ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..openListening = openListening
       ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
@@ -780,6 +783,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
+    heardInChats.dispose();
     session.sounding
       ..removeListener(heardBook)
       ..leave();
@@ -1013,6 +1017,19 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       selected == Destination.notebook && inspectingNote && !highlights;
 
   bool get _filmBar => session.filmRun.value != null && !calling.value;
+
+  late final heardInChats = StillHeard(
+    session.sounding.changes,
+    () => session.sounding.plays,
+    watching: false,
+  );
+
+  bool get _heardBar =>
+      heardInChats.value && session.filmRun.value == null && !calling.value;
+
+  void openListening(ListeningItem item) => unawaited(
+    item.heard ? playRecording(item.player) : read(item.book, null, null, true),
+  );
 
   bool get _asksHere =>
       selected == Destination.ask &&
@@ -1364,6 +1381,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (next == Destination.library) search.visitLibrary();
       selected = next;
       used.add(next);
+      heardInChats.watching = next == Destination.ask;
     });
     session.elsewhere.turned();
   }
@@ -1571,16 +1589,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           barred: true,
           playing: switch (listening.item) {
             null => null,
-            final item => ListeningCapsule(
-              session,
-              item,
-              () => unawaited(
-                item.heard
-                    ? playRecording(item.player)
-                    : read(item.book, null, null, true),
-              ),
-            ),
+            final item => ListeningCapsule(session, item),
           },
+          headed: _heardBar,
           safeBottom: widget.safeBottom,
         ),
       ),
@@ -1825,13 +1836,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                       active: true,
                       safeBottom: 0,
                       bar: _filmBar,
+                      headed: _heardBar,
                       talk: hub.talk,
                       live: hub.live,
                     ),
                   )
                 : null,
             heldWidth: _asksHere ? WideColumn.talk : null,
-            over: _asksHere && _filmBar ? bar : null,
+            over: _asksHere && (_filmBar || _heardBar && !writing) ? bar : null,
+            headed: _heardBar,
             field: hub.desk.height,
             held: _asksHere ? AskField(hub.desk) : bar,
             child: CollectionChrome(
@@ -1881,6 +1894,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                 safeBottom: widget.safeBottom,
                 dock: dock,
                 bar: _filmBar,
+                headed: _heardBar,
                 talk: hub.talk,
                 live: hub.live,
               ),

@@ -4348,6 +4348,8 @@ class ReaderStrings {
   String get ownerRemember => _language == 'es' ? "Mantener la sesión en este dispositivo" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ɱé šîĝñéđ îñ öñ ţĥîš đéʋîçé ŏñé ţŵŏ ţĥ⟧" : "Keep me signed in on this device";
   String get ownerRememberNote => _language == 'es' ? "Dura 30 días, u 8 horas si está desactivado. Al iniciar sesión aquí se cierran las demás sesiones del propietario." : kDebugMode && _language == 'en-XA' ? "⟦Ļåšţš 30 đåýš, öŕ 8 ĥöûŕš ŵĥéñ öƒƒ. Šîĝñîñĝ îñ ĥéŕé éñđš ţĥé öŵñéŕ’š öţĥéŕ šéššîöñš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "Lasts 30 days, or 8 hours when off. Signing in here ends the owner’s other sessions.";
   String get ownerRememberPhone => _language == 'es' ? "Mantener la sesión en este iPhone" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ɱé šîĝñéđ îñ öñ ţĥîš îÞĥöñé ŏñé ţŵŏ ţĥ⟧" : "Keep me signed in on this iPhone";
+  String get pagesAbout => _language == 'es' ? "De qué trata" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ îţ’š åƀöûţ ŏñé⟧" : "What it’s about";
+  String get pagesAboutAnything => _language == 'es' ? "Cualquier cosa" : kDebugMode && _language == 'en-XA' ? "⟦Åñýţĥîñĝ ŏñ⟧" : "Anything";
   String get pagesAddedAbove => _language == 'es' ? "Añadido arriba" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ åƀöʋé ŏñé⟧" : "Added above";
   String get pagesAddedBelow => _language == 'es' ? "Añadido abajo" : kDebugMode && _language == 'en-XA' ? "⟦Åđđéđ ƀéļöŵ ŏñé⟧" : "Added below";
   String get pagesAhead => _language == 'es' ? "De más adelante" : kDebugMode && _language == 'en-XA' ? "⟦Ƒŕöɱ ƒûŕţĥéŕ öñ ŏñé⟧" : "From further on";
@@ -4448,6 +4450,7 @@ class ReaderStrings {
   String get pagesSavedHere => _language == 'es' ? "Guardado en este teléfono. Llegará a tu servidor cuando vuelvas a tener conexión." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ öñ ţĥîš þĥöñé. Îţ ŵîļļ ŕéåçĥ ýöûŕ šéŕʋéŕ ŵĥéñ ýöû’ŕé ƀåçķ öñļîñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Saved on this phone. It will reach your server when you’re back online.";
   String get pagesSearch => _language == 'es' ? "Buscar en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ýöûŕ ñöţéƀööķ ŏñé ţŵ⟧" : "Search your notebook";
   String get pagesSearchShort => _language == 'es' ? "Buscar notas" : kDebugMode && _language == 'en-XA' ? "⟦Šéåŕçĥ ñöţéš ŏñé⟧" : "Search notes";
+  String get pagesStory => _language == 'es' ? "La historia hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Šţöŕý šö ƒåŕ ŏñé⟧" : "Story so far";
   String get pagesTalk => _language == 'es' ? "Hablar de esto" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ îţ ŏñé⟧" : "Talk about it";
   String pagesTalkAbout(Object? v1) => _language == 'es' ? "Hablemos de mis notas sobre «$v1»." : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ’š ţåļķ åƀöûţ ɱý ñöţéš öñ “$v1”. ŏñé ţŵŏ ţĥ⟧" : "Let’s talk about my notes on “$v1”.";
   String get pagesTalkHere => _language == 'es' ? "Hablar de esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ţåļķ åƀöûţ ţĥîš þåĝé ŏñé ţŵ⟧" : "Talk about this page";

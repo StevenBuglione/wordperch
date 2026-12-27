@@ -44,6 +44,9 @@ sealed class PageStep {
       {'op': 'move', 'id': final String id} => MoveBlock(id, spot),
       {'op': 'remove', 'id': final String id} => RemoveBlock(id),
       {'op': 'title', 'text': final String text} => TitlePage(text),
+      {'op': 'kind', 'kind': final String kind} => KindPage(
+        PageKind.named(kind),
+      ),
       _ => null,
     };
   }
@@ -226,6 +229,25 @@ class TitlePage extends PageStep {
   Json toWire(NotePage page) => {'type': 'title', 'title': text};
 }
 
+class KindPage extends PageStep {
+  const KindPage(this.kind);
+  final PageKind kind;
+
+  @override
+  NotePage on(NotePage page) =>
+      page.copy(card: page.card.having({'kind': kind.name}));
+
+  @override
+  PageStep? undoneFrom(NotePage page) =>
+      page.card.kind == kind ? null : KindPage(page.card.kind);
+
+  @override
+  Json toJson() => {'op': 'kind', 'kind': kind.name};
+
+  @override
+  Json toWire(NotePage page) => {'type': 'kind', 'kind': kind.name};
+}
+
 NotePage replay(NotePage page, Iterable<PageStep> steps) =>
     steps.fold(page, (now, step) => step.on(now));
 
@@ -240,10 +262,10 @@ List<PageStep> undoing(NotePage page, List<PageStep> steps) {
 }
 
 List<PageStep> tightened(List<PageStep> steps, PageStep next) {
-  if (next is TitlePage) {
+  if (next is TitlePage || next is KindPage) {
     return [
       for (final step in steps)
-        if (step is! TitlePage) step,
+        if (step.runtimeType != next.runtimeType) step,
       next,
     ];
   }

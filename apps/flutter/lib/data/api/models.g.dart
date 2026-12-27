@@ -16176,6 +16176,7 @@ sealed class NoteOperation {
     'remove' => NoteRemoveBlock.fromJson(json),
     'title' => NoteSetTitle.fromJson(json),
     'layout' => NoteSetLayout.fromJson(json),
+    'kind' => NoteSetKind.fromJson(json),
     final v => throw FormatException('Unknown NoteOperation: $v'),
   };
 
@@ -17056,6 +17057,26 @@ final class NoteSearchHit {
     'quote': quote,
     'reflection': reflection,
     'revision': revision,
+  };
+}
+
+final class NoteSetKind extends NoteOperation {
+  const NoteSetKind({
+    required this.kind,
+  });
+
+  factory NoteSetKind.fromJson(Json json) => json['type'] != 'kind'
+      ? throw const FormatException('type')
+      : NoteSetKind(
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+  );
+
+  final String kind;
+
+  @override
+  Json toJson() => {
+    'type': 'kind',
+    'kind': kind,
   };
 }
 

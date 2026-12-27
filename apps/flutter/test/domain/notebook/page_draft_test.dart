@@ -44,6 +44,28 @@ void main() {
     expect(texts(draft.page).first, 'One more');
   });
 
+  test('what a page is about is one step, goes back and is sent last', () {
+    draft
+      ..act(const [KindPage(PageKind.idea)])
+      ..rename('The ferryman', start)
+      ..act(const [KindPage(PageKind.person)]);
+    expect(draft.page.card.kind, PageKind.person);
+    expect(operations(draft.base, draft.pending), [
+      {'type': 'title', 'title': 'The ferryman'},
+      {'type': 'kind', 'kind': 'person'},
+    ]);
+    final kept = draft.pending.last.toJson();
+    expect((PageStep.fromJson(kept)! as KindPage).kind, PageKind.person);
+    draft.undo();
+    expect(draft.page.card.kind, PageKind.idea);
+    draft
+      ..undo()
+      ..undo();
+    expect(draft.page.card.kind, PageKind.page);
+    expect(draft.redo(), Undone.all);
+    expect(draft.page.card.kind, PageKind.idea);
+  });
+
   test('a pause starts another thing to undo', () {
     type('a', 'One.');
     type('a', 'One. And', 5000);
