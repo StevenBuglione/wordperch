@@ -8,11 +8,13 @@ use wordperch_content::helper::{Helper, Limits};
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
-const FORMATS: [(&str, AudioFormat); 4] = [
+const FORMATS: [(&str, AudioFormat); 6] = [
     ("m4b", AudioFormat::M4a),
+    ("m4a", AudioFormat::M4a),
     ("mp3", AudioFormat::Mp3),
     ("flac", AudioFormat::Flac),
     ("opus", AudioFormat::Opus),
+    ("ogg", AudioFormat::Ogg),
 ];
 const CHAPTERS: [(&str, u64); 3] = [("One", 0), ("Two — Überfahrt", 4000), ("Three", 9500)];
 
@@ -74,7 +76,7 @@ fn every_format_tells_its_chapters_and_people() -> Outcome<()> {
         assert_eq!(book.author.as_deref(), Some("A. Writer"), "{suffix}");
         assert_eq!(book.narrator.as_deref(), Some("N. Reader"), "{suffix}");
         assert_eq!(book.year, Some(2024), "{suffix}");
-        assert_eq!(book.cover, matches!(*suffix, "m4b" | "mp3"), "{suffix}");
+        assert_eq!(book.cover, matches!(*suffix, "m4b" | "m4a" | "mp3"), "{suffix}");
         assert_eq!(told(&book.marks), CHAPTERS, "{suffix}");
         let length = book.length_ms.ok_or("a length")?;
         assert!((11_900..=12_300).contains(&length), "{suffix} lasts {length}");

@@ -7828,6 +7828,7 @@ final class BookRecording {
     required this.id,
     required this.alone,
     required this.playable,
+    this.format,
     this.narrator,
     this.lengthMs,
     this.leftMs,
@@ -7839,6 +7840,7 @@ final class BookRecording {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     alone: switch (json['alone']) { final v? => v as bool, _ => throw const FormatException('alone') },
     playable: switch (json['playable']) { final v? => v as bool, _ => throw const FormatException('playable') },
+    format: switch (json['format']) { null => null, final v => v as String },
     narrator: switch (json['narrator']) { null => null, final v => v as String },
     lengthMs: switch (json['lengthMs']) { null => null, final v => (v as num).toInt() },
     leftMs: switch (json['leftMs']) { null => null, final v => (v as num).toInt() },
@@ -7849,6 +7851,7 @@ final class BookRecording {
   final String id;
   final bool alone;
   final bool playable;
+  final String? format;
   final String? narrator;
   final int? lengthMs;
   final int? leftMs;
@@ -7859,6 +7862,7 @@ final class BookRecording {
     'id': id,
     'alone': alone,
     'playable': playable,
+    if (format != null) 'format': format!,
     if (narrator != null) 'narrator': narrator!,
     if (lengthMs != null) 'lengthMs': lengthMs!,
     if (leftMs != null) 'leftMs': leftMs!,

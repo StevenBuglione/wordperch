@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
-import 'package:wordperch_playground/reader/download_controls.dart';
+import 'package:wordperch_playground/reader/saved_settings.dart';
 
 import 'queue_fixture.dart';
 import 'support/phone_tour.dart';

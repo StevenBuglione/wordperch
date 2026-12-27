@@ -53,7 +53,7 @@ A folder's audiobooks are looked at on every fifth pass of the folder worker, ab
 | `GET /api/v2/me/audiobooks/{id}/parts/{part}` | One file as it is. `Range` and `If-Range` work, so playing can start anywhere. |
 | `GET` and `PUT /api/v2/me/audiobooks/{id}/place` | Where the reader is |
 
-A paired TV has the same routes under `/api/v2/display/me/audiobooks`, for the reader it is paired with. Files are never converted. The server checks the reader's access again every 30 seconds while it sends one. It sends at most 64 at a time and answers `audiobooks_busy` beyond that.
+A paired TV has the same routes under `/api/v2/display/me/audiobooks`, for the reader it is paired with. Files are never converted. The server checks the reader's access again every 30 seconds while it sends one. It sends at most 64 at a time and answers `audiobooks_busy` beyond that. The last 16 places are for readers who have fewer than four files open, so one phone that downloads many files can't shut others out. [Music](background-music.md) has 64 places of its own and the same rule.
 
 ## The place
 
@@ -95,6 +95,25 @@ An admin has "Correct chapters…" in the More menu of a recording, in the book'
 - `GET` and `POST /api/v2/admin/audiobooks/{audiobook}/chapters` read and correct them. A correction names the `version` and `revision` it was made for. If another one came first, the answer is `audiobook_changed` and nothing is corrected.
 - The music a reader chose stays with its chapter when another one is removed.
 
+## Which device plays which format
+
+Files are sent as they are, so the device has to know the format. `python3 tests/integration/flutter_two_sounds.py formats` plays a generated 12-second book in each format through the reader's own player. It waits three seconds, jumps to two chapters and listens for the end. On 26 December 2026:
+
+| | M4B, M4A | MP3 | FLAC | Ogg Vorbis | Opus |
+| --- | --- | --- | --- | --- | --- |
+| Chromium 156 | plays | plays | plays | plays | plays |
+| WebKit 27.2 on Linux, with GStreamer | plays | plays | plays | plays | plays |
+| Android 16 phone emulator | plays | plays | plays | plays | plays |
+| Android 16 TV emulator | plays | plays | plays | plays | plays |
+| iPhone simulator, iOS 27.2 | plays | plays | plays | **no** | plays |
+| Safari in that simulator | opens | opens | opens | **no** | opens |
+
+WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tests/integration/safari_formats.py` therefore asks Safari itself. Nothing can touch its page, so it shows that a file opens and moves to a chapter, and not that it is heard. No real phone, tablet or TV has been tried, and WAV isn't in this check.
+
+A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+
+If only some files can't play, the book opens as usual. Its page says how many chapters are affected, for example "2 chapters can't play on this iPhone", and so does the player when it opens. The chapter lists show "Can't play here" in place of those chapters' length. The page works this out from the recording's own files, so lists of books don't carry it.
+
 ## Music under an audiobook
 
 The music button and its choices are the ones in Listen. `ReadingMusic` plays under a `ScoredBook`, which is either a text being read or a recording. Music gets quieter while the voice speaks. One notification answers for both: pausing there quiets the music, and playing brings back what was on.
@@ -107,6 +126,7 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
 
+- Settings → Saved books lists recordings still being saved and paused ones too, for example "Paused, 40%", and counts what they already take up. A tap pauses or goes on. A swipe or a long press removes one, and on a wide screen there is also a Remove button.
 - Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. No recording is kept without being asked for.
 - `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
 - A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.
@@ -135,13 +155,13 @@ If the reader closes the app by swiping it away, iOS ends its downloads. They go
 
 Android freezes an app about a minute after it leaves the screen. While a recording is being fetched, `DownloadWatch` therefore asks for a foreground service of the `dataSync` type (`DownloadService.kt`). `SoundKeeper` still does all the work.
 
-- **The notice** is silent and shows the book's title, how far it is and Stop. Stop ends the download and removes what was saved, without asking. The notice goes when the last recording is done.
+- **The notice** is silent and shows the book's title, how far it is and Pause. Pause keeps what is saved, also after WordPerch is closed. The book's page and menu then offer to go on or to remove it. The notice goes when the last recording is done or paused.
 - **While it waits:** nothing is shown while a download waits for Wi-Fi. If the server stays away for five minutes, the service ends. It comes back when the server answers, if WordPerch is open, or else the next time it is opened.
 - **Permission:** WordPerch asks to send notifications when the first download starts, once on each device. If the answer is no, the download runs without a notice and Android lists it only among the active apps.
 - **Time limit:** Android lets these services run for [six hours in any 24 while the app is in the background](https://developer.android.com/develop/background-work/services/fgs/timeout), all downloads together. Then the service ends and the download counts as paused. Opening WordPerch starts the time anew, and the download goes on from where it was.
 - **Google Play** asks for a declaration of each service type in the Play Console. WordPerch isn't published there.
 
-On 26 December 2026 the Android 16 phone emulator saved on over a slow connection for two minutes behind the home screen and for almost three with the screen off. It also did so with notifications refused, and while another recording played. With the limit shortened to a minute, the service ended without an error, Android froze the app, and the download went on when it was opened. Deep sleep (Doze) and a real phone are not checked.
+On 26 December 2026 the Android 16 phone emulator saved on over a slow connection for two minutes behind the home screen and for almost three with the screen off. It also did so with notifications refused, and while another recording played. With the limit shortened to a minute, the service ended without an error, Android froze the app, and the download went on when it was opened. Pause took the notice away within a third of a second on that connection, and after a restart the book's menu offered to go on from the same percentage. Deep sleep (Doze) and a real phone are not checked.
 
 ## In the reader's own data
 
@@ -153,7 +173,7 @@ On 26 December 2026 the Android 16 phone emulator saved on over a slow connectio
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart test/format_check_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.

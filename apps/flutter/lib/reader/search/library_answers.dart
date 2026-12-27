@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/films.dart';
 import '../../kit.dart';
@@ -36,7 +37,14 @@ class LibraryAnswers extends StatelessWidget {
         ...switch (find) {
           LibraryFind(:final found?) => _answers(context, found),
           LibraryFind(:final problem?) => [
-            _box(Notice(humanError(problem), retry: find.refresh)),
+            _box(
+              Notice(
+                problem is ApiFailure && problem.unavailable
+                    ? context.words.serverUnreachable
+                    : humanError(problem),
+                retry: find.refresh,
+              ),
+            ),
           ],
           _ => [
             _box(
