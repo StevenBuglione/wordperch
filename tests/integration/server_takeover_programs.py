@@ -150,14 +150,21 @@ class Companion:
 
     def mine(self, listed):
         """This program among [listed]."""
-        return next(one for one in listed if NAME in (one.get("label"), one.get("name")))
+        return next(self.named(listed))
+
+    def named(self, listed):
+        return (one for one in listed if NAME in (one.get("label"), one.get("name")))
+
+    def harnesses(self):
+        return self.ask("GET", "admin/agent-runtime", cookie=self.trial.home.cookies["owner"])["harnesses"]
 
     def runtime(self):
-        return self.mine(self.ask("GET", "admin/agent-runtime", cookie=self.trial.home.cookies["owner"])["harnesses"])
+        return self.mine(self.harnesses())
 
     def ready(self, seconds=180):
         deadline = time.monotonic() + seconds
-        while (state := self.runtime())["state"] != "ready" or state.get("installing"):
+        # A server that has just started answers before it has loaded its plugins, so the program can be missing at first.
+        while not (state := next(self.named(self.harnesses()), None)) or state["state"] != "ready" or state.get("installing"):
             assert time.monotonic() < deadline, state
             time.sleep(1)
         return state
