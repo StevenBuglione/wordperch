@@ -332,7 +332,8 @@ async def phone_tab_motion(page, args):
                 for x in centers:
                     for y, end, minimum in ((789, 816, 90), (816, 832, 12)):
                         patch = rgb.crop((x - 25, y, x + 25, end))
-                        ink = sum(n for n, (r, g, b) in patch.getcolors(1500) if r < 84 and g > 115 and b > 208)
+                        # Halfway between two tabs, each has only a part of the blue: pale, but not white.
+                        ink = sum(n for n, (r, g, b) in patch.getcolors(1500) if b > 208 and g > 115 and b - r > 30)
                         assert ink >= minimum, f"Tab ink disappeared at {step}, {x}, {y}"
             return rgb.crop((12, 768, 390, 850))
 
