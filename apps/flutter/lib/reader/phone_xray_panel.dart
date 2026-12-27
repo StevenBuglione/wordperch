@@ -101,7 +101,7 @@ class PhoneXrayPanel extends StatelessWidget {
                       previous == null
                           ? title
                           : '${w.clientConnections} · $previous',
-                      14,
+                      PhoneText.second.size,
                       color: Tones.of(context).secondary,
                       lines: 1,
                     ),
