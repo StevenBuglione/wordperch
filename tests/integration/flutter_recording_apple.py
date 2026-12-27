@@ -2,17 +2,20 @@
 
     python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES     # on the Mac
 
-It has not passed yet. macOS 27.3 doesn't let Xcode 26.6 start its test service (DTServiceHub, see "log show" for AMFI),
-so the test runner hangs before it connects, on iOS 26.5 and 27.2 alike. It needs an Xcode made for that macOS. A second
+It has not passed yet. Over SSH the test runner is started stopped, for a debugger that never comes, so it hung. This
+lets it go on. On 27 December 2026 it then ran on iOS 26.5, but couldn't load the test: that was linked to the app's
+plugins, which the runner doesn't carry. It is no longer linked to them, and that has not been tried yet. A second
 sound plays under the book, as music does. Both are generated tones, and the server is inside the app. No account
 or real book is used. The copy of the app has its own bundle ID and is removed at the end. PICTURES gets what was seen.
 """
 from pathlib import Path
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+from threading import Event, Thread
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE, CHECK = "com.wordperch.app", "com.wordperch.recordingcheck"
@@ -31,9 +34,10 @@ flutter build ios --config-only --debug --simulator --no-pub --target=lib/record
 
 
 def driven(project):
-    """The project with its test target changed from one that runs inside the app to one that uses the phone."""
+    """The project with its test target changed from one that runs inside the app to one that uses the phone. The test
+    needs none of the app's plugins, and its runner couldn't find them."""
     lines = [line for line in project.replace(f"= {BUNDLE}", f"= {CHECK}").splitlines() if "BUNDLE_LOADER" not in line]
-    return "\n".join('				TEST_TARGET_NAME = Runner;' if "TEST_HOST =" in line
+    return "\n".join('				OTHER_LDFLAGS = "";\n				TEST_TARGET_NAME = Runner;' if "TEST_HOST =" in line
                      else line.replace("bundle.unit-test", "bundle.ui-testing") for line in lines) + "\n"
 
 
@@ -44,6 +48,17 @@ def undebugged(scheme):
     after = re.sub(r'selectedLauncherIdentifier = "[^"]*"',
                    'selectedLauncherIdentifier = "Xcode.IDEFoundation.Launcher.PosixSpawn"', after, count=1)
     return before + action + after
+
+
+def carry_on(simulator, over):
+    """Lets the stopped test runner go on. Only the one in this simulator."""
+    runner = re.compile(rf"/{simulator}/.*/RunnerTests-Runner\.app/RunnerTests-Runner(\s|$)")
+    while not over.wait(1):
+        for line in subprocess.run(["ps", "-axo", "pid=,stat=,command="], capture_output=True, text=True).stdout.splitlines():
+            pid, state, command = line.split(None, 2)
+            if state.startswith("T") and runner.search(command):
+                print("flutter_recording_apple: let the stopped test runner go on", flush=True)
+                os.kill(int(pid), signal.SIGCONT)
 
 
 def run(simulator, desk):
@@ -67,6 +82,8 @@ def run(simulator, desk):
             raise SystemExit(f"flutter_recording_apple: no simulator is called {simulator}")
         simulator, asleep = found[1], found[2] != "Booted"
         subprocess.run(["xcrun", "simctl", "bootstatus", simulator, "-b"], check=True, timeout=600)
+        over = Event()
+        Thread(target=carry_on, args=(simulator, over), daemon=True).start()
         try:
             done = subprocess.run(
                 ["xcodebuild", "-quiet", "test", "-workspace", stage / "ios/Runner.xcworkspace", "-scheme", "Runner",
@@ -75,6 +92,7 @@ def run(simulator, desk):
                  "COMPILER_INDEX_STORE_ENABLE=NO"],
                 timeout=1500, env=env)
         finally:
+            over.set()
             for bundle in (CHECK, f"{CHECK}.RunnerTests.xctrunner"):
                 subprocess.run(["xcrun", "simctl", "uninstall", simulator, bundle], timeout=60)
             if asleep:
