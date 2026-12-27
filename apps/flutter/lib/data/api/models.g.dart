@@ -1438,6 +1438,7 @@ final class AdminHome {
     required this.aiAvailable,
     this.frozen,
     this.pinned,
+    required this.holidays,
     required this.themes,
     required this.dates,
     required this.today,
@@ -1449,6 +1450,7 @@ final class AdminHome {
     aiAvailable: switch (json['aiAvailable']) { final v? => v as bool, _ => throw const FormatException('aiAvailable') },
     frozen: switch (json['frozen']) { null => null, final v => v as String },
     pinned: switch (json['pinned']) { null => null, final v => v as String },
+    holidays: switch (json['holidays']) { final v? => v as bool, _ => throw const FormatException('holidays') },
     themes: switch (json['themes']) { final v? => [for (final e in v as List) AdminHomeTheme.fromJson(e as Json)], _ => throw const FormatException('themes') },
     dates: switch (json['dates']) { final v? => [for (final e in v as List) AdminHomeDate.fromJson(e as Json)], _ => throw const FormatException('dates') },
     today: switch (json['today']) { final v? => AdminHomeEdition.fromJson(v as Json), _ => throw const FormatException('today') },
@@ -1459,6 +1461,7 @@ final class AdminHome {
   final bool aiAvailable;
   final String? frozen;
   final String? pinned;
+  final bool holidays;
   final List<AdminHomeTheme> themes;
   final List<AdminHomeDate> dates;
   final AdminHomeEdition today;
@@ -1469,6 +1472,7 @@ final class AdminHome {
     'aiAvailable': aiAvailable,
     if (frozen != null) 'frozen': frozen!,
     if (pinned != null) 'pinned': pinned!,
+    'holidays': holidays,
     'themes': [for (final e in themes) e.toJson()],
     'dates': [for (final e in dates) e.toJson()],
     'today': today.toJson(),
@@ -1483,6 +1487,7 @@ final class AdminHomeChange {
     this.pin,
     this.turnOff,
     this.turnOn,
+    this.holidays,
   });
 
   factory AdminHomeChange.fromJson(Json json) => AdminHomeChange(
@@ -1491,6 +1496,7 @@ final class AdminHomeChange {
     pin: switch (json['pin']) { null => null, final v => v as String },
     turnOff: switch (json['turnOff']) { null => null, final v => v as String },
     turnOn: switch (json['turnOn']) { null => null, final v => v as String },
+    holidays: switch (json['holidays']) { null => null, final v => v as bool },
   );
 
   final bool? ai;
@@ -1498,6 +1504,7 @@ final class AdminHomeChange {
   final String? pin;
   final String? turnOff;
   final String? turnOn;
+  final bool? holidays;
 
   Json toJson() => {
     if (ai != null) 'ai': ai!,
@@ -1505,6 +1512,7 @@ final class AdminHomeChange {
     if (pin != null) 'pin': pin!,
     if (turnOff != null) 'turnOff': turnOff!,
     if (turnOn != null) 'turnOn': turnOn!,
+    if (holidays != null) 'holidays': holidays!,
   };
 }
 
@@ -1515,6 +1523,7 @@ final class AdminHomeDate {
     required this.starts,
     required this.ends,
     required this.words,
+    required this.yearly,
     required this.off,
   });
 
@@ -1524,6 +1533,7 @@ final class AdminHomeDate {
     starts: switch (json['starts']) { final v? => v as String, _ => throw const FormatException('starts') },
     ends: switch (json['ends']) { final v? => v as String, _ => throw const FormatException('ends') },
     words: switch (json['words']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('words') },
+    yearly: switch (json['yearly']) { final v? => v as bool, _ => throw const FormatException('yearly') },
     off: switch (json['off']) { final v? => v as bool, _ => throw const FormatException('off') },
   );
 
@@ -1532,6 +1542,7 @@ final class AdminHomeDate {
   final String starts;
   final String ends;
   final List<String> words;
+  final bool yearly;
   final bool off;
 
   Json toJson() => {
@@ -1540,6 +1551,7 @@ final class AdminHomeDate {
     'starts': starts,
     'ends': ends,
     'words': words,
+    'yearly': yearly,
     'off': off,
   };
 }
@@ -1549,26 +1561,30 @@ final class AdminHomeDateInput {
     required this.title,
     required this.starts,
     required this.ends,
-    required this.words,
+    this.words,
+    this.yearly,
   });
 
   factory AdminHomeDateInput.fromJson(Json json) => AdminHomeDateInput(
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     starts: switch (json['starts']) { final v? => v as String, _ => throw const FormatException('starts') },
     ends: switch (json['ends']) { final v? => v as String, _ => throw const FormatException('ends') },
-    words: switch (json['words']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('words') },
+    words: switch (json['words']) { null => null, final v => [for (final e in v as List) e as String] },
+    yearly: switch (json['yearly']) { null => null, final v => v as bool },
   );
 
   final String title;
   final String starts;
   final String ends;
-  final List<String> words;
+  final List<String>? words;
+  final bool? yearly;
 
   Json toJson() => {
     'title': title,
     'starts': starts,
     'ends': ends,
-    'words': words,
+    if (words != null) 'words': words!,
+    if (yearly != null) 'yearly': yearly!,
   };
 }
 
@@ -3453,6 +3469,7 @@ final class AiModelAccount {
     required this.costLine,
     required this.privacyLine,
     this.free = false,
+    this.byUse = false,
     this.models,
   });
 
@@ -3465,6 +3482,7 @@ final class AiModelAccount {
     costLine: switch (json['costLine']) { final v? => v as String, _ => throw const FormatException('costLine') },
     privacyLine: switch (json['privacyLine']) { final v? => v as String, _ => throw const FormatException('privacyLine') },
     free: switch (json['free']) { null => false, final v => v as bool },
+    byUse: switch (json['byUse']) { null => false, final v => v as bool },
     models: switch (json['models']) { null => null, final v => [for (final e in v as List) AiModel.fromJson(e as Json)] },
   );
 
@@ -3476,6 +3494,7 @@ final class AiModelAccount {
   final String costLine;
   final String privacyLine;
   final bool free;
+  final bool byUse;
   final List<AiModel>? models;
 
   Json toJson() => {
@@ -3487,6 +3506,7 @@ final class AiModelAccount {
     'costLine': costLine,
     'privacyLine': privacyLine,
     'free': free,
+    'byUse': byUse,
     if (models != null) 'models': [for (final e in models!) e.toJson()],
   };
 }
@@ -9671,16 +9691,20 @@ final class DeviceReportsTaken {
 final class DisplayAi {
   const DisplayAi({
     required this.on,
+    this.byUse,
   });
 
   factory DisplayAi.fromJson(Json json) => DisplayAi(
     on: switch (json['on']) { final v? => v as bool, _ => throw const FormatException('on') },
+    byUse: switch (json['byUse']) { null => null, final v => v as bool },
   );
 
   final bool on;
+  final bool? byUse;
 
   Json toJson() => {
     'on': on,
+    if (byUse != null) 'byUse': byUse!,
   };
 }
 
@@ -9689,22 +9713,26 @@ final class DisplayApproval {
     required this.code,
     this.askFirst,
     this.ai,
+    this.aiByUse,
   });
 
   factory DisplayApproval.fromJson(Json json) => DisplayApproval(
     code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
     askFirst: switch (json['askFirst']) { null => null, final v => v as bool },
     ai: switch (json['ai']) { null => null, final v => v as bool },
+    aiByUse: switch (json['aiByUse']) { null => null, final v => v as bool },
   );
 
   final String code;
   final bool? askFirst;
   final bool? ai;
+  final bool? aiByUse;
 
   Json toJson() => {
     'code': code,
     if (askFirst != null) 'askFirst': askFirst!,
     if (ai != null) 'ai': ai!,
+    if (aiByUse != null) 'aiByUse': aiByUse!,
   };
 }
 
@@ -10018,6 +10046,7 @@ final class DisplayDevice {
     required this.expiresAt,
     this.permissions,
     this.ai,
+    this.aiByUse,
   });
 
   factory DisplayDevice.fromJson(Json json) => DisplayDevice(
@@ -10026,6 +10055,7 @@ final class DisplayDevice {
     expiresAt: switch (json['expiresAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('expiresAt') },
     permissions: switch (json['permissions']) { null => null, final v => ReaderPermissions.fromJson(v as Json) },
     ai: switch (json['ai']) { null => null, final v => v as bool },
+    aiByUse: switch (json['aiByUse']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -10033,6 +10063,7 @@ final class DisplayDevice {
   final int expiresAt;
   final ReaderPermissions? permissions;
   final bool? ai;
+  final bool? aiByUse;
 
   Json toJson() => {
     'id': id,
@@ -10040,6 +10071,7 @@ final class DisplayDevice {
     'expiresAt': expiresAt,
     if (permissions != null) 'permissions': permissions!.toJson(),
     if (ai != null) 'ai': ai!,
+    if (aiByUse != null) 'aiByUse': aiByUse!,
   };
 }
 
@@ -10499,6 +10531,7 @@ final class DisplayWaiting {
     this.takes,
     this.changed,
     this.ai,
+    this.aiByUse,
   });
 
   factory DisplayWaiting.fromJson(Json json) => DisplayWaiting(
@@ -10507,6 +10540,7 @@ final class DisplayWaiting {
     takes: switch (json['takes']) { null => null, final v => [for (final e in v as List) e as String] },
     changed: switch (json['changed']) { null => null, final v => v as String },
     ai: switch (json['ai']) { null => null, final v => v as bool },
+    aiByUse: switch (json['aiByUse']) { null => null, final v => v as bool },
   );
 
   final List<RemoteCommand> commands;
@@ -10514,6 +10548,7 @@ final class DisplayWaiting {
   final List<String>? takes;
   final String? changed;
   final bool? ai;
+  final bool? aiByUse;
 
   Json toJson() => {
     'commands': [for (final e in commands) e.toJson()],
@@ -10521,6 +10556,7 @@ final class DisplayWaiting {
     if (takes != null) 'takes': takes!,
     if (changed != null) 'changed': changed!,
     if (ai != null) 'ai': ai!,
+    if (aiByUse != null) 'aiByUse': aiByUse!,
   };
 }
 
@@ -20221,6 +20257,7 @@ final class RemoteScreen {
     required this.asks,
     required this.askFirst,
     this.ai,
+    this.aiByUse,
   });
 
   factory RemoteScreen.fromJson(Json json) => RemoteScreen(
@@ -20253,6 +20290,7 @@ final class RemoteScreen {
     asks: switch (json['asks']) { final v? => v as bool, _ => throw const FormatException('asks') },
     askFirst: switch (json['askFirst']) { final v? => v as bool, _ => throw const FormatException('askFirst') },
     ai: switch (json['ai']) { null => null, final v => v as bool },
+    aiByUse: switch (json['aiByUse']) { null => null, final v => v as bool },
   );
 
   final String deviceId;
@@ -20284,6 +20322,7 @@ final class RemoteScreen {
   final bool asks;
   final bool askFirst;
   final bool? ai;
+  final bool? aiByUse;
 
   Json toJson() => {
     'deviceId': deviceId,
@@ -20315,6 +20354,7 @@ final class RemoteScreen {
     'asks': asks,
     'askFirst': askFirst,
     if (ai != null) 'ai': ai!,
+    if (aiByUse != null) 'aiByUse': aiByUse!,
   };
 }
 

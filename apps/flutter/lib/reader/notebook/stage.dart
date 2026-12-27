@@ -8,6 +8,8 @@ import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../ui/pane_stack.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
+import '../wide/notebook.dart';
 import 'doors.dart';
 import 'home.dart';
 import 'journal.dart';
@@ -39,7 +41,22 @@ class NotebookStage extends StatefulWidget {
 class NotebookStageState extends State<NotebookStage> {
   late final shelf = NotesShelf(widget.doors.session);
   late final search = NotesSearch(shelf);
+  final _beside = GlobalKey<NavigatorState>();
+  late final _moved = PagesMoved(_turned);
   BookNotes? book;
+
+  bool get _deep => _beside.currentState?.canPop() ?? false;
+
+  String? _shown;
+
+  void _turned() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    setState(() {
+      if (!_deep) _shown = null;
+    });
+  });
+
+  BuildContext get _door => _beside.currentContext ?? context;
 
   @override
   void initState() {
@@ -65,6 +82,10 @@ class NotebookStageState extends State<NotebookStage> {
   }
 
   bool back() {
+    if (_deep) {
+      unawaited(_beside.currentState!.maybePop());
+      return true;
+    }
     if (widget.older) {
       widget.showOlder(false);
       return true;
@@ -81,27 +102,23 @@ class NotebookStageState extends State<NotebookStage> {
   }
 
   bool front() {
-    final deep = book != null || search.open;
+    final deep = _deep || book != null || search.open;
+    _beside.currentState?.popUntil((page) => page.isFirst);
     if (search.open) search.stop();
     if (book != null) setState(() => book = null);
     return deep;
   }
 
   void write([String? about]) =>
-      unawaited(openNotePage(context, widget.doors, book: about ?? book?.book));
+      unawaited(openNotePage(_door, widget.doors, book: about ?? book?.book));
 
   void _page(String id) {
     search.focus.unfocus();
-    unawaited(openNotePage(context, widget.doors, id: id));
+    unawaited(openNotePage(_door, widget.doors, id: id));
   }
 
   void _made(List<PageBlock> blocks) => unawaited(
-    openNotePage(
-      context,
-      widget.doors,
-      book: book?.book,
-      steps: writing(blocks),
-    ),
+    openNotePage(_door, widget.doors, book: book?.book, steps: writing(blocks)),
   );
 
   void _note(String id) {
@@ -111,8 +128,107 @@ class NotebookStageState extends State<NotebookStage> {
 
   void _found(NoteFacts fact) => _note(fact.id);
 
+  Future<void> _leave() async {
+    search.stop();
+    final pages = _beside.currentState;
+    while (pages != null && pages.canPop()) {
+      final before = _moved.deep;
+      await pages.maybePop();
+      if (!mounted || before == _moved.deep) break;
+    }
+    if (mounted && widget.older) widget.showOlder(false);
+  }
+
+  Future<void> _choose(BookNotes next) async {
+    await _leave();
+    if (mounted) setState(() => book = next);
+  }
+
+  Future<void> _recent(PageCard card) async {
+    if (_shown == card.id && _deep) return;
+    await _leave();
+    if (!mounted) return;
+    setState(() {
+      _shown = card.id;
+      book =
+          shelf.books.where((one) => one.book == card.book).firstOrNull ?? book;
+    });
+    _page(card.id);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      shelf,
+      search,
+      widget.doors.session.readingSpot,
+    ]),
+    builder: (context, _) {
+      final fits = ListBeside.fits(context);
+      final books = shelf.books;
+      if (!fits && !_deep ||
+          books.isEmpty ||
+          !shelf.settled ||
+          shelf.home == null) {
+        return _single(context);
+      }
+      final about =
+          books.where((one) => one.book == book?.book).firstOrNull ??
+          books.first;
+      final pane = NotesPane(_beside, page: _besideList(about), moved: _moved);
+      if (!fits) return pane;
+      return WideNotebook(
+        widget.doors,
+        shelf,
+        search,
+        books: books,
+        chosen: about,
+        older: widget.older,
+        choose: (next) => unawaited(_choose(next)),
+        showOlder: () {
+          search.stop();
+          _beside.currentState?.popUntil((page) => page.isFirst);
+          widget.showOlder(true);
+        },
+        shown: _shown,
+        page: (card) => unawaited(_recent(card)),
+        write: () => write(about.book),
+        pane: pane,
+      );
+    },
+  );
+
+  Widget _besideList(BookNotes about) {
+    if (search.words.isNotEmpty) {
+      return FoundBeside(search, page: (card) => _page(card.id), note: _found);
+    }
+    if (widget.older) return widget.notes;
+    return JournalPage(
+      widget.doors,
+      shelf,
+      about,
+      key: ValueKey('beside:${about.book}'),
+      told: _told(about),
+      back: back,
+      page: _page,
+      write: () => write(about.book),
+      note: _note,
+      made: _made,
+    );
+  }
+
+  Widget? _told(BookNotes about) {
+    final worth = shelf.home?.worth;
+    if (worth == null) return null;
+    final of = shelf.home!.recent
+        .where((page) => page.id == worth.page)
+        .firstOrNull
+        ?.book;
+    if (of != null && of != about.book) return null;
+    return WorthTelling(worth.text, () => _page(worth.page));
+  }
+
+  Widget _single(BuildContext context) {
     final about = book;
     return PaneStack(
       [

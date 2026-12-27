@@ -8,6 +8,7 @@ import '../../data/api.dart' show Json;
 import '../../data/discovery.dart';
 import '../../data/reader_lookup.dart';
 import '../../domain/ai_problems.dart';
+import '../../domain/lent_ai.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
@@ -33,7 +34,7 @@ class CouchXray extends StatefulWidget {
   final ReadingSession reader;
   final String? name;
   final ListenController? listening;
-  final ValueListenable<bool>? lent;
+  final ValueListenable<LentAi>? lent;
 
   @override
   State<CouchXray> createState() => _CouchXrayState();
@@ -247,7 +248,7 @@ class _Person extends StatefulWidget {
   final ReaderLookup lookup;
   final String name;
   final Json person;
-  final ValueListenable<bool>? lent;
+  final ValueListenable<LentAi>? lent;
   final ReadingSession reader;
   final ValueChanged<String> see;
   final FocusNode Function(String name) node;
@@ -258,6 +259,11 @@ class _Person extends StatefulWidget {
 }
 
 class _PersonState extends State<_Person> {
+  bool _costs = false;
+
+  LentAi get _lent => widget.lent?.value ?? LentAi.everything;
+  bool get _mayDescribe => _lent.any && (_lent.byUse || !_costs);
+
   Completer<void>? _request;
   late Json? _about = widget.person['about'] as Json?;
   String? _notice;
@@ -294,7 +300,9 @@ class _PersonState extends State<_Person> {
     } on Object catch (e) {
       if (mounted && _request == pending) {
         final problem = humanError(e);
-        _notice = problem == aiNotOnThisTv ? null : problem;
+        final off = problem == aiNotOnThisTv;
+        _costs = off && _lent.any;
+        _notice = off ? null : problem;
       }
     } finally {
       if (mounted && _request == pending) setState(() => _request = null);
@@ -382,7 +390,7 @@ class _PersonState extends State<_Person> {
         if (_about == null && _notice == null && offer != null)
           ListenableBuilder(
             listenable: Listenable.merge([widget.lent]),
-            builder: (context, _) => widget.lent?.value ?? true
+            builder: (context, _) => _mayDescribe
                 ? CouchRow(
                     _request == null
                         ? words.readerXrayDescribe
@@ -390,7 +398,7 @@ class _PersonState extends State<_Person> {
                     () => unawaited(_describe(offer)),
                     icon: Icons.auto_awesome_outlined,
                   )
-                : const CouchAiOff(),
+                : CouchAiOff(byUse: _lent.any),
           ),
         CouchRow(
           words.readerXrayAskAbout,

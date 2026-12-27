@@ -106,7 +106,13 @@ class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
                             detail: w.wideKavitaNote,
                             leading: const LiveTile(ServerPlace.signIn),
                           )
-                        : VaultRow(session, kavita, reload, list: found.data),
+                        : VaultRow(
+                            session,
+                            kavita,
+                            reload,
+                            list: found.data,
+                            leading: const LiveTile(ServerPlace.signIn),
+                          ),
                   ),
                 if (session.downloads case final downloads?)
                   SavedLine(

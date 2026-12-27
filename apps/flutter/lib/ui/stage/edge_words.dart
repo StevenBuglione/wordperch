@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
@@ -10,11 +12,40 @@ class EdgeHeading extends StatelessWidget {
     required this.people,
     this.title,
     this.chapter,
+    this.low = false,
     super.key,
   });
   final EdgeLayout layout;
   final List<EdgePerson> people;
   final String? title, chapter;
+  final bool low;
+
+  static const _sizes = [(38.0, 1), (34.0, 1), (30.0, 1), (26.0, 1)];
+  static const _smaller = [(22.0, 2), (18.0, 3)];
+
+  (double, int) _fit(
+    List<String> texts,
+    StageLook look,
+    double wide,
+    TextScaler scaler,
+  ) {
+    bool fits((double, int) one) => texts.every((words) {
+      final painter = TextPainter(
+        text: TextSpan(text: words, style: look.title(null, one.$1)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: one.$2,
+      )..layout(maxWidth: wide);
+      final whole = !painter.didExceedMaxLines;
+      painter.dispose();
+      return whole;
+    });
+    return [
+      if (!low) (38.0, 2),
+      ..._sizes,
+      ..._smaller,
+    ].firstWhere(fits, orElse: () => _smaller.last);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,29 +67,31 @@ class EdgeHeading extends StatelessWidget {
         (Meeting.pages, final shared) => scope.copy.together(shared),
       },
     };
-    Widget name(EdgePerson person, Color color, {bool end = false}) =>
-        Semantics(
-          button: scope.asks,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: !scope.asks
-                ? null
-                : () => scope.touch(
-                    person.id,
-                    null,
-                    scope.copy.tellMe(person.name),
-                  ),
-            child: Opacity(
-              opacity: scope.carried == person.id ? 0 : 1,
-              child: AnchorText(
-                person.id,
-                person.name,
-                look.title(color),
-                end: end,
-              ),
-            ),
+    Widget name(
+      EdgePerson person,
+      Color color,
+      (double, int) fit, {
+      bool end = false,
+    }) => Semantics(
+      button: scope.asks,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: !scope.asks
+            ? null
+            : () =>
+                  scope.touch(person.id, null, scope.copy.tellMe(person.name)),
+        child: Opacity(
+          opacity: scope.carried == person.id ? 0 : 1,
+          child: AnchorText(
+            person.id,
+            person.name,
+            look.title(color, fit.$1),
+            end: end,
+            lines: fit.$2,
           ),
-        );
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
       child: AnimatedSwitcher(
@@ -75,14 +108,41 @@ class EdgeHeading extends StatelessWidget {
           spacing: 5,
           children: [
             if (people.isEmpty)
-              Text(title ?? '', maxLines: 1, style: look.title())
+              LayoutBuilder(
+                builder: (context, box) {
+                  final (size, lines) = _fit(
+                    [title ?? ''],
+                    look,
+                    box.maxWidth,
+                    MediaQuery.textScalerOf(context),
+                  );
+                  return Text(
+                    title ?? '',
+                    maxLines: lines,
+                    overflow: TextOverflow.ellipsis,
+                    style: look.title(null, size),
+                  );
+                },
+              )
             else
-              Row(
-                children: [
-                  Expanded(child: name(people.first, look.first)),
-                  if (people.length > 1)
-                    Expanded(child: name(people[1], look.second, end: true)),
-                ],
+              LayoutBuilder(
+                builder: (context, box) {
+                  final fit = _fit(
+                    [for (final person in people) person.name],
+                    look,
+                    box.maxWidth / people.length,
+                    MediaQuery.textScalerOf(context),
+                  );
+                  return Row(
+                    children: [
+                      Expanded(child: name(people.first, look.first, fit)),
+                      if (people.length > 1)
+                        Expanded(
+                          child: name(people[1], look.second, fit, end: true),
+                        ),
+                    ],
+                  );
+                },
               ),
             AnimatedSwitcher(
               duration: still ? Duration.zero : StageLook.arriving,
@@ -172,11 +232,13 @@ class AnchorText extends StatelessWidget {
     this.words,
     this.style, {
     this.end = false,
+    this.lines,
     super.key,
   });
   final String thing, words;
   final TextStyle style;
   final bool end;
+  final int? lines;
 
   @override
   Widget build(BuildContext context) {
@@ -195,6 +257,7 @@ class AnchorText extends StatelessWidget {
             text: TextSpan(text: words, style: style),
             textDirection: TextDirection.ltr,
             textScaler: MediaQuery.textScalerOf(context),
+            maxLines: lines,
           )..layout(maxWidth: box.maxWidth);
           final at = own.localToGlobal(Offset.zero, ancestor: stage);
           anchors.put(thing, (
@@ -210,6 +273,8 @@ class AnchorText extends StatelessWidget {
         return Text(
           words,
           textAlign: end ? TextAlign.end : TextAlign.start,
+          maxLines: lines,
+          overflow: lines == null ? null : TextOverflow.ellipsis,
           style: style,
         );
       },
@@ -231,8 +296,11 @@ class StageAreaState extends State<StageArea> {
 }
 
 class KeptLine extends StatelessWidget {
-  const KeptLine(this.words, {super.key});
+  const KeptLine(this.words, {required this.stage, super.key});
   final String words;
+  final double stage;
+
+  double get _room => stage * (stage < 430 ? .24 : .4);
 
   @override
   Widget build(BuildContext context) {
@@ -243,12 +311,21 @@ class KeptLine extends StatelessWidget {
         opacity: scope.carried == 'quote' ? 0 : 1,
         child: LayoutBuilder(
           builder: (context, box) {
-            final style = scope.look.kept();
-            final painter = TextPainter(
-              text: TextSpan(text: words, style: style),
+            final scaler = MediaQuery.textScalerOf(context);
+            TextPainter lay(double size) => TextPainter(
+              text: TextSpan(text: words, style: scope.look.kept(size)),
               textDirection: TextDirection.ltr,
-              textScaler: MediaQuery.textScalerOf(context),
+              textScaler: scaler,
             );
+            final size = fitted(23, _room, (size) {
+              final painter = lay(size)..layout(maxWidth: box.maxWidth);
+              final height = painter.height;
+              painter.dispose();
+              return height;
+            });
+            final style = scope.look.kept(size);
+            final painter = lay(size)..layout(maxWidth: box.maxWidth);
+            final lines = math.max(1, _room ~/ painter.preferredLineHeight);
             final wide = balanced(box.maxWidth, (wide) {
               painter.layout(maxWidth: wide);
               return painter.height;
@@ -258,7 +335,7 @@ class KeptLine extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: SizedBox(
                 width: wide + 1,
-                child: AnchorText('quote', words, style),
+                child: AnchorText('quote', words, style, lines: lines),
               ),
             );
           },

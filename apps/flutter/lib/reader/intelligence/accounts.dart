@@ -14,22 +14,10 @@ import '../settings/heading.dart';
 import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'account_detail.dart';
-import 'device_accounts.dart';
+import 'account_words.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
-
-class AccountPreview extends InheritedWidget {
-  const AccountPreview({
-    required this.buildPanel,
-    required super.child,
-    super.key,
-  });
-  final Widget Function(LibrarySession) buildPanel;
-  @override
-  bool updateShouldNotify(AccountPreview oldWidget) =>
-      buildPanel != oldWidget.buildPanel;
-}
 
 class IntelligenceAccounts extends StatefulWidget {
   const IntelligenceAccounts(
@@ -70,7 +58,10 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           !account.canStart ||
           account.linked ||
           !list.personal) {
-        toast(context, account?.status ?? 'This account isn’t available.');
+        toast(
+          context,
+          account?.status(context.words) ?? context.words.aiAccountGone,
+        );
         return;
       }
       await open(list, account, link: link);
@@ -115,11 +106,6 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
   @override
   Widget build(BuildContext context) {
     final chat = widget.fromChat, tv = displayOf(context).couch;
-    if (!chat && !tv && !widget.session.api.isDisplay && widget.link == null) {
-      final preview = context
-          .dependOnInheritedWidgetOfExactType<AccountPreview>();
-      if (preview != null) return preview.buildPanel(widget.session);
-    }
     final title = chat
         ? 'Connect an account'
         : displayOf(context).mobile
@@ -147,11 +133,6 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         );
       }
       final phone = !chat && displayOf(context).mobile;
-      final local = remote.api.personal;
-      final served = {
-        for (final a in list.all) a.id,
-        for (final a in list.retired) a.provider,
-      };
       final entries = [
         for (final account in accounts)
           AccountRow(
@@ -222,15 +203,6 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),
           if (phone) models,
-          if (!chat && !tv && local != null)
-            for (final provider in local.supported)
-              if (!served.contains(provider.name))
-                DeviceAccountRow(
-                  local,
-                  remote.reader,
-                  provider,
-                  key: ValueKey((local, remote.reader, provider)),
-                ),
         ],
       );
     }, retry: reload);
@@ -296,7 +268,9 @@ class AccountRow extends StatelessWidget {
       disclosure: false,
       onTap: open,
       trailing: text(
-        connects ? context.words.optionsAiConnectButton : a.status,
+        connects
+            ? context.words.optionsAiConnectButton
+            : a.status(context.words),
         16,
         weight: connects ? FontWeight.w600 : null,
         color: connects ? gold : muted,
@@ -315,7 +289,7 @@ class AccountRow extends StatelessWidget {
       return PhoneRow(
         a.label,
         leading: ProviderTile(a),
-        value: a.status,
+        value: a.status(context.words),
         onTap: open,
       );
     }
@@ -331,12 +305,18 @@ class AccountRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
           children: [
-            text(a.status, tv ? 21 : 14, color: muted, phone: PhoneText.second),
+            text(
+              a.status(context.words),
+              tv ? 21 : 14,
+              color: muted,
+              phone: PhoneText.second,
+            ),
             if (chat && cost != null)
               text(cost, 14, color: muted, phone: PhoneText.second),
             if (chat && handling != null)
               text(handling, 14, color: muted, phone: PhoneText.second),
-            if (chat && open != null) text(a.action, 15, bold: true),
+            if (chat && open != null)
+              text(a.action(context.words), 15, bold: true),
           ],
         ),
         trailing: open == null ? null : const WpGlyph(Icons.chevron_right),

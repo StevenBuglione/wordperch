@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/lent_ai.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -7,11 +8,12 @@ import 'panes.dart';
 import 'rows.dart';
 
 extension AiOnThisTv on LibrarySession {
-  bool get lendsAi => tv?.ai.value ?? true;
+  LentAi get lentAi => tv?.ai.value ?? LentAi.everything;
 }
 
 class CouchAiOff extends StatelessWidget {
-  const CouchAiOff({this.focusNode, super.key});
+  const CouchAiOff({this.byUse = false, this.focusNode, super.key});
+  final bool byUse;
   final FocusNode? focusNode;
 
   @override
@@ -23,7 +25,12 @@ class CouchAiOff extends StatelessWidget {
         spacing: 8,
         children: [
           text(words.tvAiOff, CouchText.body, bold: true, height: 1.4),
-          text(words.tvAiOffHow, CouchText.small, color: muted, height: 1.4),
+          text(
+            byUse ? words.tvByUseOffHow : words.tvAiOffHow,
+            CouchText.small,
+            color: muted,
+            height: 1.4,
+          ),
         ],
       ),
       focusNode: focusNode,

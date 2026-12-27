@@ -51,6 +51,8 @@ class SoundKeeper extends ChangeNotifier {
   bool _running = false, _closed = false;
   Completer<void>? _nudge;
 
+  KeptRecording? _fetching;
+  KeptRecording? get fetching => _fetching;
   double? progress(String id) => _done[id];
   SoundWait? waitsFor(String id) => _waiting[id];
   SoundTrouble? troubleOf(String id) => _trouble[id];
@@ -118,8 +120,9 @@ class SoundKeeper extends ChangeNotifier {
         _done[one.id] ??= 0;
         if (held) _waiting[one.id] = SoundWait.wifi;
       }
-      _tell();
       final next = wanted.where((one) => free || one.metered).firstOrNull;
+      _fetching = next;
+      _tell();
       if (next == null) {
         if (_nudge!.isCompleted) continue;
         return;

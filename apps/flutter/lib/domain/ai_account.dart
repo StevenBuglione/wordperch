@@ -54,22 +54,6 @@ class AiAccount {
         'codex' || 'chatgpt' => 'CG',
         _ => label.trim().characters.take(2).toUpperCase().string,
       };
-  String get status => switch (state) {
-    'connected' => 'Connected',
-    'other_account' => 'A different account is connected',
-    'needs_sign_in' => key ? 'Replace the key' : 'Sign in again',
-    'signed_out' => 'Not connected',
-    'not_for_you' => reason ?? 'Not available to this reader',
-    _ => 'Unavailable',
-  };
-  String get action => key
-      ? (state == 'needs_sign_in' ? 'Replace key' : 'Add key')
-      : (state == 'needs_sign_in' ? 'Sign in again' : 'Sign in');
-  String get disconnect => key
-      ? 'Remove key'
-      : method == 'paste_code'
-      ? 'Sign out'
-      : 'Disconnect';
   String? chatCost(bool? freeOnly) {
     if (id != 'openrouter' || freeOnly == null) return cost;
     return freeOnly

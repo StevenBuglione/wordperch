@@ -274,7 +274,7 @@ void main() {
       await visit.tour.settle();
       expect(find.text('Who is J. Park?'), findsOneWidget);
       expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
         'J. Park',
       );
       await visit.tour.tap('Leave it as it is');
@@ -315,7 +315,7 @@ void main() {
       await visit.tour.tap('Someone else');
       await visit.tour.settle();
       expect(
-        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        tester.widget<TextField>(find.byType(TextField).last).controller!.text,
         'J. Park',
       );
       Finder row(String name) => find.descendant(

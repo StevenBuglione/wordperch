@@ -1,2 +1,1 @@
 #include "Generated.xcconfig"
-WORDPERCH_ACCOUNTS = $(SRCROOT)/Accounts

@@ -8,6 +8,23 @@ impl Room {
         self.house.call("PUT", &path, who, json!({ "on": on })).await.status
     }
 
+    fn pays(&self, name: &str) {
+        self.house
+            .db
+            .execute(
+                "INSERT INTO reader_credential(handle,principal_id,kind,provider,method,ciphertext,created_at,updated_at)
+                 SELECT lower(hex(randomblob(16))),id,'intelligence','openrouter','api_key',x'00',1,1
+                 FROM library_reader WHERE name=?",
+                [name],
+            )
+            .unwrap();
+    }
+
+    async fn both(&self, who: &str) -> (Value, Option<Value>) {
+        let tv = &self.screens(who, "").await.body["devices"][0];
+        (tv["ai"].clone(), tv.get("aiByUse").cloned())
+    }
+
     async fn lent(&self, who: &str) -> Value {
         self.screens(who, "").await.body["devices"][0]["ai"].clone()
     }
@@ -97,4 +114,42 @@ async fn a_waiting_tv_and_an_open_phone_hear_of_the_switch_at_once() {
     let den = devices.iter().find(|tv| tv["deviceId"] == DEN).unwrap();
     assert_eq!(den["ai"], json!(false));
     assert!(at - turned < QUICK, "{:?}", at - turned);
+}
+
+#[tokio::test]
+async fn a_tv_added_beside_a_key_gets_the_plan_only_until_a_second_yes() {
+    let (room, _) = Room::new().await;
+    for (name, wishes, kept) in [
+        ("bob", json!({ "ai": true }), (true, false)),
+        ("cleo", json!({ "ai": true, "aiByUse": false }), (true, false)),
+        ("dan", json!({ "ai": true, "aiByUse": true }), (true, true)),
+        ("eve", json!({ "aiByUse": true }), (false, false)),
+    ] {
+        let phone = room.house.enroll(name, PHONE).await;
+        room.pays(name);
+        let (_, review) = room.agrees(&phone, wishes).await;
+        assert_eq!(
+            review["aiByUse"],
+            json!(false),
+            "the switch that costs money starts off"
+        );
+        let (ai, by_use) = room.both(&phone).await;
+        assert_eq!((ai, by_use), (json!(kept.0), Some(json!(kept.1))), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_tv_that_was_on_beside_a_key_stays_as_it_is_and_an_older_app_keeps_it_so() {
+    let (room, tv) = Room::new().await;
+    assert_eq!(room.both(&room.phone).await, (json!(true), None), "no key, no question");
+    room.pays("ada");
+    let all = (json!(true), Some(json!(true)));
+    assert_eq!(room.both(&room.phone).await, all);
+    assert_eq!(room.lends(&room.phone, DEN, true).await, 204);
+    assert_eq!(room.both(&room.phone).await, all);
+    assert_eq!(room.taken(&tv, "").await.body["aiByUse"], json!(true));
+    assert_eq!(room.lends(&room.phone, DEN, false).await, 204);
+    assert_eq!(room.lends(&room.phone, DEN, true).await, 204);
+    assert_eq!(room.both(&room.phone).await, (json!(true), Some(json!(false))));
+    assert_eq!(room.taken(&tv, "").await.body["aiByUse"], json!(false));
 }

@@ -21,19 +21,20 @@ pub(crate) const OF_BLOCK: &str =
                 ORDER BY c.utf16_offset DESC LIMIT 1))
               FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=b.page_id AND k.id=b.id)";
 
-const TITLED: &str = "SELECT c.title FROM notebook_block k, json_each(k.sources) s JOIN reading_chapter c
+pub(crate) const TITLE_OF_PAGE: &str =
+    "(SELECT c.title FROM notebook_block k, json_each(k.sources) s JOIN reading_chapter c
         ON c.edition_id=s.value->>'$.edition' AND c.href=s.value->>'$.href' AND c.utf16_offset=
             (SELECT max(o.utf16_offset) FROM reading_chapter o WHERE o.edition_id=c.edition_id AND o.href=c.href
-                AND o.utf16_offset<=s.value->>'$.start')";
-const FIRST: &str = "ORDER BY c.number IS NULL, c.number, c.title IS NULL, k.sort, k.id, s.key LIMIT 1";
-
-pub(crate) fn title_of_page() -> String {
-    format!("({TITLED} WHERE k.page_id=p.id {FIRST})")
-}
-
-pub(crate) fn title_of_block() -> String {
-    format!("({TITLED} WHERE k.page_id=b.page_id AND k.id=b.id {FIRST})")
-}
+                AND o.utf16_offset<=s.value->>'$.start')
+        WHERE k.page_id=p.id
+        ORDER BY c.number IS NULL, c.number, c.title IS NULL, k.sort, k.id, s.key LIMIT 1)";
+pub(crate) const TITLE_OF_BLOCK: &str =
+    "(SELECT c.title FROM notebook_block k, json_each(k.sources) s JOIN reading_chapter c
+        ON c.edition_id=s.value->>'$.edition' AND c.href=s.value->>'$.href' AND c.utf16_offset=
+            (SELECT max(o.utf16_offset) FROM reading_chapter o WHERE o.edition_id=c.edition_id AND o.href=c.href
+                AND o.utf16_offset<=s.value->>'$.start')
+        WHERE k.page_id=b.page_id AND k.id=b.id
+        ORDER BY c.number IS NULL, c.number, c.title IS NULL, k.sort, k.id, s.key LIMIT 1)";
 
 type Called = (Option<i64>, Option<String>);
 

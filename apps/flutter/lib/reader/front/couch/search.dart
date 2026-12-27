@@ -22,7 +22,6 @@ import '../../search/results_model.dart';
 import '../../search/search_route.dart';
 import '../../shelves.dart';
 import '../../tv_typing.dart';
-import 'find_entry.dart';
 import 'search_field.dart';
 import 'search_found.dart';
 import 'search_start.dart';
@@ -197,7 +196,6 @@ class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
         widget.open,
         result,
         _model.shown,
-        scope: widget.route.scope,
         scroll: _scroll,
         group: _group,
         person: (item) => _visit(item, person: true),
@@ -221,7 +219,7 @@ class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
   Widget build(BuildContext context) {
     final words = context.words;
     final top = MediaQuery.paddingOf(context).top;
-    final hint = findLabel(words, widget.route.scope) ?? words.tvSearchHint;
+    final hint = words.tvSearchHint;
     return TypesInto(
       _editor,
       label: hint,

@@ -16,6 +16,7 @@ import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
+import '../wide/beside.dart';
 import '../wide/parts.dart';
 import 'about_sheet.dart';
 import 'author_desk.dart';
@@ -118,7 +119,7 @@ class AuthorFace extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(UiEdge.page, 18, UiEdge.page, 0),
           child: about,
         ),
-      if (facts.length > 1) ...[gap(22), FactStrip(facts)],
+      if (facts.length > 1) ...[gap(22), FactStrip(facts, contained: true)],
     ];
   }
 
@@ -127,7 +128,9 @@ class AuthorFace extends StatelessWidget {
     AuthorShelf shelf,
     AuthorNext? next,
   ) => [
-    if (next != null)
+    if (next != null && shelf.only != null)
+      _WholeBook(session, next, open)
+    else if (next != null)
       SideBySide([
         _NextBook(session, next, open, low: displayOf(context).short),
         Padding(
@@ -191,7 +194,9 @@ class AuthorFace extends StatelessWidget {
     final facts = _facts(context, shelf);
     return [
       if (next != null)
-        if (shelf.only != null && portrait != PortraitPlace.across)
+        if (shelf.only != null && BesideList.of(context) != null)
+          _WholeBook(session, next, open)
+        else if (shelf.only != null && portrait != PortraitPlace.across)
           _OnlyBook(
             session,
             next.book,
@@ -352,6 +357,80 @@ class CoverButton extends StatelessWidget {
       ),
     ),
     radius: UiCorner.small,
+  );
+}
+
+class _WholeBook extends StatelessWidget {
+  const _WholeBook(this.session, this.next, this.open);
+  final LibrarySession session;
+  final AuthorNext next;
+  final BookAction open;
+
+  static const _shape = 2 / 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final book = next.book;
+    final width = MediaQuery.sizeOf(context).width;
+    final large = giantText(context);
+    final height = displayOf(context).short
+        ? 190.0
+        : (width * .42 / _shape).clamp(230.0, 400.0);
+    final room = width - (large ? 0 : height * _shape + 30) - 48;
+    return WideRow(
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+        child: Flex(
+          direction: large ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          spacing: large ? 18 : 30,
+          children: [
+            CoverButton(session, book, height, open),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: _words(context, book, room),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _words(BuildContext context, CatalogBook book, double room) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      WholeWords(
+        book.title,
+        PhoneText.title.size,
+        room: room,
+        weight: FontWeight.w700,
+        tracking: -.85,
+        height: 1.09,
+        lines: 4,
+      ),
+      if (placeStanding(context, book) case final line?) ...[
+        gap(8),
+        text(
+          line,
+          PhoneText.body.size,
+          color: quietOnTint(context),
+          tracking: -.3,
+        ),
+      ],
+      if (book.status == 'reading')
+        if (book.share case final share?) ...[
+          gap(10),
+          SizedBox(width: 200, child: PlaceLine(share)),
+        ],
+      gap(18),
+      ReadingButton(session, book, open, height: 44, room: room),
+      gap(24),
+      BookWords(session, book, size: PhoneText.body, lines: 9),
+    ],
   );
 }
 

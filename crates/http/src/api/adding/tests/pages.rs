@@ -45,7 +45,7 @@ impl Home {
         pages
     }
 
-    async fn finishes(&self, who: &str, book: &str) {
+    pub(super) async fn finishes(&self, who: &str, book: &str) {
         let path = format!("me/books/{book}/marks");
         let done = self.ask(who, "PUT", &path, json!({ "finished": true })).await;
         assert!(

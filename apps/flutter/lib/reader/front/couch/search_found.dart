@@ -15,6 +15,7 @@ import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
+import '../library_shelf.dart' show NamedShelf;
 import 'hold_menu.dart';
 import 'look.dart';
 import 'search_card.dart';
@@ -36,25 +37,30 @@ class CouchFound extends StatefulWidget {
     this.open,
     this.hits,
     this.term, {
-    required this.scope,
     required this.scroll,
     required this.group,
-    required this.person,
-    required this.note,
     required this.complete,
+    this.person,
+    this.note,
     this.ask,
+    this.heading,
+    this.shelves = const [],
+    this.shelf,
+    this.near,
     super.key,
   });
   final LibrarySession session;
   final BookAction open;
   final SearchResults hits;
   final String term;
-  final Scope scope;
   final ScrollController scroll;
   final ValueChanged<CollectionRef> group;
-  final ValueChanged<Json> person, note;
+  final ValueChanged<Json>? person, note;
   final ValueChanged<String> complete;
-  final VoidCallback? ask;
+  final VoidCallback? ask, near;
+  final String? heading;
+  final List<NamedShelf> shelves;
+  final ValueChanged<NamedShelf>? shelf;
 
   @override
   State<CouchFound> createState() => CouchFoundState();
@@ -63,10 +69,12 @@ class CouchFound extends StatefulWidget {
 class CouchFoundState extends State<CouchFound> {
   static const _edge = 72.0;
   final _cards = CouchGridHandle();
-  late Scope _wish = widget.scope;
+  Scope _wish = Scope.top;
   Scope get _scope => _scopes.contains(_wish) ? _wish : Scope.top;
 
   SearchResults get hits => widget.hits;
+
+  bool get _empty => hits.empty && widget.shelves.isEmpty;
 
   bool enter() => _cards.enter();
 
@@ -88,6 +96,10 @@ class CouchFoundState extends State<CouchFound> {
     _cards.bring(0);
     if (widget.scroll.hasClients) widget.scroll.jumpTo(0);
   });
+
+  void _near(int index) {
+    if (index > hits.books.length - 12) widget.near?.call();
+  }
 
   void _show(Scope scope) {
     if (scope == _scope) return;
@@ -120,16 +132,23 @@ class CouchFoundState extends State<CouchFound> {
           final CollectionRef group => _group(group),
           _ => throw StateError('$one'),
         },
+      for (final one in widget.shelves)
+        FoundCard.ofShelf(
+          context,
+          widget.session,
+          one,
+          () => widget.shelf?.call(one),
+        ),
       for (final one in hits.people)
-        FoundCard.ofPerson(context, one, () => widget.person(one)),
+        FoundCard.ofPerson(context, one, () => widget.person?.call(one)),
       for (final note in hits.notes)
-        FoundCard.ofNote(note, () => widget.note(note)),
+        FoundCard.ofNote(note, () => widget.note?.call(note)),
       ?_question,
     ],
   };
 
   List<SearchCompletion> get _completions => [
-    if (hits.empty)
+    if (_empty)
       if (hits.suggestion case final near?) SearchCompletion('', '', near),
     ...SearchCompletion.of(widget.term, [
       for (final one in hits.authors) one.name,
@@ -147,12 +166,39 @@ class CouchFoundState extends State<CouchFound> {
 
   @override
   Widget build(BuildContext context) {
-    final cards = _shown, completions = _completions, scopes = _scopes;
-    final words = context.words;
+    final cards = _shown;
     return CouchScroll(controller: widget.scroll, [
       SliverToBoxAdapter(
         child: SizedBox(height: MediaQuery.paddingOf(context).top + 130),
       ),
+      if (widget.term.isNotEmpty) ..._above(context),
+      if (cards.isNotEmpty)
+        CouchGrid(
+          memory: 'search-cards',
+          handle: _cards,
+          count: cards.length,
+          columns: 2,
+          space: 38,
+          between: 34,
+          edge: _edge,
+          height: FoundFace.extent(context),
+          name: (i) => [cards[i].title, ?cards[i].facts].join(', '),
+          reached: _near,
+          open: (i) => cards[i].open(),
+          hold: (cell, i) => switch (cards[i].book) {
+            final book? => unawaited(
+              showHoldMenu(cell, widget.session, book, widget.open),
+            ),
+            null => cards[i].open(),
+          },
+          cell: (context, i) => FoundFace(cards[i]),
+        ),
+    ]);
+  }
+
+  List<Widget> _above(BuildContext context) {
+    final completions = _completions, words = context.words;
+    return [
       SliverToBoxAdapter(
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
@@ -165,7 +211,7 @@ class CouchFoundState extends State<CouchFound> {
       SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(_edge, 50, 60, 54),
-          child: hits.empty
+          child: _empty
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -183,31 +229,16 @@ class CouchFoundState extends State<CouchFound> {
                     ),
                   ],
                 )
-              : _tabs(context, scopes),
+              : widget.heading != null
+              ? _heading(widget.heading!)
+              : _tabs(context, _scopes),
         ),
       ),
-      if (cards.isNotEmpty)
-        CouchGrid(
-          memory: 'search-cards',
-          handle: _cards,
-          count: cards.length,
-          columns: 2,
-          space: 38,
-          between: 34,
-          edge: _edge,
-          height: FoundFace.extent(context),
-          name: (i) => [cards[i].title, ?cards[i].facts].join(', '),
-          open: (i) => cards[i].open(),
-          hold: (cell, i) => switch (cards[i].book) {
-            final book? => unawaited(
-              showHoldMenu(cell, widget.session, book, widget.open),
-            ),
-            null => cards[i].open(),
-          },
-          cell: (context, i) => FoundFace(cards[i]),
-        ),
-    ]);
+    ];
   }
+
+  Widget _heading(String heading) =>
+      text(heading, CouchSize.heading, weight: FontWeight.w700, lines: 1);
 
   Widget _tabs(BuildContext context, List<Scope> scopes) => Row(
     children: [

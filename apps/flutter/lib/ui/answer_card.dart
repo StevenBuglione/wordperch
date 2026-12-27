@@ -14,6 +14,7 @@ class AnswerCard extends StatelessWidget {
     this.open,
     this.hold,
     this.foot,
+    this.clip = Clip.none,
     super.key,
   });
   final String label, plain;
@@ -21,6 +22,7 @@ class AnswerCard extends StatelessWidget {
   final Widget? foot;
   final Color? fill;
   final VoidCallback? open, hold;
+  final Clip clip;
 
   static Color fillOf(BuildContext context) {
     final tone = Tones.of(context);
@@ -33,6 +35,7 @@ class AnswerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = Container(
       width: double.infinity,
+      clipBehavior: clip,
       decoration: ShapeDecoration(
         color: fill ?? fillOf(context),
         shape: const RoundedSuperellipseBorder(

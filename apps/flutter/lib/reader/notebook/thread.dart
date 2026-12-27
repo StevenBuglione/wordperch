@@ -102,12 +102,13 @@ class ThreadLine extends StatelessWidget {
     required this.scrap,
     required this.rest,
     this.hold,
+    this.straight = false,
     super.key,
   });
   final ThreadItem item;
   final CoverTint tint;
   final double from, to;
-  final bool last;
+  final bool last, straight;
   final ValueChanged<String> page;
   final ValueChanged<Scrap> scrap;
   final void Function(BuildContext anchor, Scrap scrap)? hold;
@@ -258,20 +259,19 @@ class ThreadLine extends StatelessWidget {
       ScrapKind.question => w.pagesAsked,
     };
     final hold = this.hold;
+    final side = straight || item.turn.isEven
+        ? AlignmentDirectional.centerStart
+        : AlignmentDirectional.centerEnd;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (item.over case final over?) _over(context, over),
         Align(
-          alignment: item.turn.isEven
-              ? AlignmentDirectional.centerStart
-              : AlignmentDirectional.centerEnd,
+          alignment: side,
           child: FractionallySizedBox(
-            widthFactor: .92,
+            widthFactor: straight ? 1 : .92,
             child: Align(
-              alignment: item.turn.isEven
-                  ? AlignmentDirectional.centerStart
-                  : AlignmentDirectional.centerEnd,
+              alignment: side,
               child: Builder(
                 builder: (anchor) => Semantics(
                   customSemanticsActions: hold == null
@@ -299,6 +299,8 @@ class ThreadLine extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 6,
                           children: [
+                            if (straight)
+                              const SizedBox(width: double.infinity),
                             Text(
                               said.trim().replaceAll(RegExp(r'\n\s*\n'), '\n'),
                               maxLines: 5,

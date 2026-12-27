@@ -1,4 +1,8 @@
+use std::collections::BTreeSet;
+
 use super::super::book::tests::{book, with};
+use super::super::cards::{self, EVERY};
+use super::super::check::Shape;
 use super::*;
 
 fn drawn(asked: Value) -> Result<Picture, &'static str> {
@@ -115,6 +119,89 @@ fn ties_say_what_is_quoted_read_or_imagined() {
     assert_eq!(ties(json!([{"from": "Jory", "to": "Corin"}])), Err("invalid_picture"));
     let label = json!([{"from": "Jory", "to": "Mara", "label": "is really Corin's son"}]);
     assert_eq!(ties(label), Err("past_the_readers_place"));
+}
+
+#[test]
+fn a_name_in_ties_carries_the_quote_that_tells_of_it_unless_that_gives_a_hidden_name_away() {
+    let lines = |hidden: bool| {
+        let quote = "She told Jory nothing at all";
+        let found = drawn(
+            json!({"kind": "ties", "nodes": [{"name": "Jory"}, {"name": "Mara"}, {"name": "nothing", "hidden": hidden}],
+            "links": [{"from": "Jory", "to": "Mara", "quote": quote}, {"from": "Jory", "to": "nothing"}]}),
+        );
+        let found = found.unwrap_or_else(|reason| unreachable!("{reason}"));
+        [0, 1].map(|at| found.data["nodes"][at]["line"].clone())
+    };
+    let told = "She told Jory nothing at all about it.";
+    assert_eq!(lines(false), [json!(told), json!("")], "Mara isn't named in it");
+    assert_eq!(lines(true), [json!(""), json!("")]);
+}
+
+#[test]
+fn the_books_edge_says_how_much_is_unread() {
+    let left = |book: &Book| {
+        let found = edge(book, &["Jory".to_owned()], &[], "", None);
+        found.data["left"].as_f64().unwrap_or(-1.0)
+    };
+    let (three, one) = (
+        left(&book()),
+        left(&with(&["Jory keeps the key. Jory slept. Jory woke."])),
+    );
+    assert!(0.0 < three && three < one && one < 1.0, "{three} {one}");
+}
+
+fn listed_fields(shapes: &[(&str, Shape)], under: &str, into: &mut BTreeSet<String>) {
+    for (name, shape) in shapes {
+        let path = format!("{under}.{name}");
+        if let Shape::Row(fields) | Shape::Rows(_, fields) = shape {
+            listed_fields(fields, &path, into);
+        }
+        into.insert(path);
+    }
+}
+
+fn filled_fields(value: &Value, under: &str, into: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                let path = format!("{under}.{name}");
+                filled_fields(value, &path, into);
+                into.insert(path);
+            }
+        }
+        Value::Array(rows) => rows.iter().for_each(|row| filled_fields(row, under, into)),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
+#[test]
+fn the_server_fills_every_field_on_the_card_list_and_no_other() {
+    let question = json!({"text": "how many by then?", "choices": ["ten", "a thousand"]});
+    let whole = [
+        json!({"kind": "passage", "quote": "the tide was loud at Saltmere", "lit": "loud", "echo": "Mara asked him twice"}),
+        json!({"kind": "edge", "title": "the key", "names": ["Jory", "Mara"], "quotes": ["Mara found the key beside"]}),
+        json!({"kind": "ties", "title": "the key", "lit": "Mara", "nodes": [{"name": "Jory", "detail": "keeps the key"},
+            {"name": "Mara"}], "links": [{"from": "Jory", "to": "Mara", "label": "hides it from her"}]}),
+        json!({"kind": "place", "summary": "the stair goes down to the water", "quote": "the tide was loud at Saltmere",
+            "places": [{"name": "Saltmere", "x": 1, "y": 20}], "people": [{"name": "Jory", "at": "Saltmere"}],
+            "ways": [{"path": [[0, 0], [50, 60]]}], "waters": [{"path": [[0, 0], [9, 9]], "width": 9}], "rise": 0.5}),
+        fields(count())
+            .into_iter()
+            .chain([("kept".to_owned(), json!(0.5))])
+            .collect(),
+    ];
+    let mut drawn_kinds = Vec::new();
+    for mut asked in whole {
+        asked["question"] = question.clone();
+        let found = drawn(asked).unwrap_or_else(|reason| unreachable!("{reason}"));
+        let (mut listed, mut filled) = (BTreeSet::new(), BTreeSet::new());
+        listed_fields(cards::fields(found.kind), "", &mut listed);
+        listed_fields(EVERY, "", &mut listed);
+        filled_fields(&Value::Object(found.data), "", &mut filled);
+        assert_eq!(filled, listed, "{:?}", found.kind);
+        drawn_kinds.push(found.kind);
+    }
+    assert_eq!(drawn_kinds, Kind::ALL);
 }
 
 #[test]

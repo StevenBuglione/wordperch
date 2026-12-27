@@ -10,6 +10,8 @@ void main() {
 
   for (final window in const [Size(402, 874), Size(1194, 834)]) {
     group('at $window', () {
+      var place = 0.0;
+
       List<String> said(WidgetTester tester) => [
         for (final one in tester.takeAnnouncements()) one.message,
       ];
@@ -35,8 +37,11 @@ void main() {
       ) => PhoneTour.run(tester, screen: window, (tour) async {
         await tab(tour, 'Library');
         said(tester);
-        library(tester).jumpTo(240);
+        final at = library(tester);
+        at.jumpTo(at.maxScrollExtent.clamp(0, 240));
         await tour.settle(20);
+        place = at.pixels;
+        expect(place, greaterThan(60));
         await body(tour);
       });
 
@@ -58,7 +63,7 @@ void main() {
           expect(find.byType(BookDetails), findsOneWidget);
           await tab(tour, 'Library');
           expect(find.byType(BookDetails), findsNothing);
-          expect(library(tester).pixels, 240);
+          expect(library(tester).pixels, place);
           expect(said(tester), ['Library']);
         });
       });
@@ -67,7 +72,7 @@ void main() {
         await run(tester, (tour) async {
           await tab(tour, 'Home');
           await tab(tour, 'Library');
-          expect(library(tester).pixels, 240);
+          expect(library(tester).pixels, place);
           expect(said(tester), isEmpty);
         });
       });

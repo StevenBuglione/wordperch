@@ -1,20 +1,15 @@
 use serde_json::{Map, Value};
 use wordperch_core::utf16;
 
-use super::picture::{Kind, Picture};
+use super::cards::{EVERY, fields};
+use super::picture::Picture;
 
 pub(super) const MOST_BYTES: usize = 24 * 1_024;
 const LONGEST_PLAIN: usize = 1_200;
-const LINE: Shape = Shape::Text(600);
 const NAME: Shape = Shape::Text(80);
-const SHARE: Shape = Shape::Number(0.0, 1.0);
-const ANY: Shape = Shape::Number(-1.0e12, 1.0e12);
-const CHAPTER: Shape = Shape::Number(1.0, 10_000.0);
-const ACROSS: Shape = Shape::Number(0.0, 100.0);
-const DOWN: Shape = Shape::Number(0.0, 130.0);
 
 #[derive(Debug, Clone, Copy)]
-enum Shape {
+pub(super) enum Shape {
     Text(usize),
     Flag,
     Number(f64, f64),
@@ -23,136 +18,6 @@ enum Shape {
     Path(usize),
     Row(&'static [(&'static str, Self)]),
     Rows(usize, &'static [(&'static str, Self)]),
-}
-
-const ON: [(&str, Shape); 3] = [("chapter", CHAPTER), ("at", SHARE), ("much", SHARE)];
-const CHOICE: [(&str, Shape); 2] = [("id", NAME), ("text", Shape::Text(120))];
-const ASK: (&str, Shape) = (
-    "ask",
-    Shape::Row(&[("text", Shape::Text(240)), ("choices", Shape::Rows(4, &CHOICE))]),
-);
-const PASSAGE: [(&str, Shape); 8] = [
-    ("heading", NAME),
-    ("text", Shape::Text(1_400)),
-    ("quote", LINE),
-    ("lifted", Shape::Flag),
-    ("lit", LINE),
-    ("echo", LINE),
-    ("echoFrom", NAME),
-    ASK,
-];
-const EDGE: [(&str, Shape); 7] = [
-    ("title", NAME),
-    (
-        "chapters",
-        Shape::Rows(400, &[("number", CHAPTER), ("title", NAME), ("size", SHARE)]),
-    ),
-    (
-        "people",
-        Shape::Rows(2, &[("id", NAME), ("name", NAME), ("on", Shape::Rows(200, &ON))]),
-    ),
-    (
-        "moments",
-        Shape::Rows(
-            8,
-            &[
-                ("id", NAME),
-                ("who", Shape::Names(2)),
-                ("chapter", CHAPTER),
-                ("at", SHARE),
-                ("quote", LINE),
-            ],
-        ),
-    ),
-    ("open", NAME),
-    ("left", SHARE),
-    ASK,
-];
-const TIES: [(&str, Shape); 8] = [
-    ("title", NAME),
-    (
-        "nodes",
-        Shape::Rows(12, &[("id", NAME), ("name", NAME), ("detail", Shape::Text(160))]),
-    ),
-    (
-        "links",
-        Shape::Rows(
-            16,
-            &[
-                ("from", NAME),
-                ("to", NAME),
-                ("label", NAME),
-                ("kind", Shape::One(&["tie", "cause"])),
-                ("source", Shape::One(&["quoted", "reading", "whatif"])),
-            ],
-        ),
-    ),
-    ("focus", NAME),
-    ("shape", Shape::One(&["web", "ring"])),
-    ("blanks", Shape::Names(12)),
-    ("lit", Shape::Names(12)),
-    ASK,
-];
-const PLACE: [(&str, Shape); 8] = [
-    ("line", LINE),
-    (
-        "waters",
-        Shape::Rows(4, &[("path", Shape::Path(24)), ("width", Shape::Number(1.0, 100.0))]),
-    ),
-    (
-        "ways",
-        Shape::Rows(
-            10,
-            &[
-                ("id", NAME),
-                ("path", Shape::Path(24)),
-                ("state", Shape::One(&["there", "gone", "imagined"])),
-            ],
-        ),
-    ),
-    (
-        "places",
-        Shape::Rows(12, &[("id", NAME), ("name", NAME), ("x", ACROSS), ("y", DOWN)]),
-    ),
-    ("people", Shape::Rows(12, &[("id", NAME), ("name", NAME), ("at", NAME)])),
-    ("rise", SHARE),
-    ("focus", NAME),
-    ASK,
-];
-const COUNT: [(&str, Shape); 12] = [
-    ("line", LINE),
-    ("one", NAME),
-    ("many", NAME),
-    ("start", ANY),
-    ("every", ANY),
-    ("unit", NAME),
-    ("time", ANY),
-    ("end", ANY),
-    ("kept", SHARE),
-    ("hidden", Shape::Flag),
-    (
-        "control",
-        Shape::Row(&[
-            ("id", NAME),
-            ("label", NAME),
-            ("value", ANY),
-            ("min", ANY),
-            ("max", ANY),
-            ("step", ANY),
-            ("per", ANY),
-        ]),
-    ),
-    ASK,
-];
-
-const fn shapes(kind: Kind) -> &'static [(&'static str, Shape)] {
-    match kind {
-        Kind::Passage => &PASSAGE,
-        Kind::Edge => &EDGE,
-        Kind::Ties => &TIES,
-        Kind::Place => &PLACE,
-        Kind::Count => &COUNT,
-    }
 }
 
 pub(super) fn plain(text: &str, longest: usize) -> bool {
@@ -178,9 +43,9 @@ fn list(value: &Value, most: usize, each: impl FnMut(&Value) -> bool) -> bool {
         .is_some_and(|list| list.len() <= most && list.iter().all(each))
 }
 
-fn row(fields: &Map<String, Value>, shapes: &[(&str, Shape)]) -> bool {
+fn row(fields: &Map<String, Value>, shapes: &[(&str, Shape)], every: &[(&str, Shape)]) -> bool {
     fields.iter().all(|(key, value)| {
-        let shape = shapes.iter().find(|(name, _)| name == key);
+        let shape = shapes.iter().chain(every).find(|(name, _)| name == key);
         shape.is_some_and(|(_, shape)| fits(value, *shape))
     })
 }
@@ -193,9 +58,9 @@ fn fits(value: &Value, shape: Shape) -> bool {
         Shape::One(names) => value.as_str().is_some_and(|name| names.contains(&name)),
         Shape::Names(most) => list(value, most, |one| fits(one, NAME)),
         Shape::Path(most) => list(value, most, point),
-        Shape::Row(shapes) => value.is_null() || value.as_object().is_some_and(|fields| row(fields, shapes)),
+        Shape::Row(shapes) => value.is_null() || value.as_object().is_some_and(|fields| row(fields, shapes, &[])),
         Shape::Rows(most, shapes) => list(value, most, |one| {
-            one.as_object().is_some_and(|fields| row(fields, shapes))
+            one.as_object().is_some_and(|fields| row(fields, shapes, &[]))
         }),
     }
 }
@@ -203,14 +68,14 @@ fn fits(value: &Value, shape: Shape) -> bool {
 pub(super) fn allowed(picture: &Picture) -> bool {
     let sized = serde_json::to_string(&picture.data).is_ok_and(|text| text.len() <= MOST_BYTES);
     let said = !utf16::is_blank(&picture.plain) && plain(&picture.plain, LONGEST_PLAIN);
-    sized && said && row(&picture.data, shapes(picture.kind))
+    sized && said && row(&picture.data, fields(picture.kind), EVERY)
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::super::picture::Source;
+    use super::super::picture::{Kind, Source};
     use super::*;
 
     fn picture(kind: Kind, data: Value) -> Picture {
@@ -228,18 +93,6 @@ mod tests {
 
     fn drawn(kind: Kind, data: Value) -> bool {
         allowed(&picture(kind, data))
-    }
-
-    #[test]
-    fn every_property_the_app_draws_has_a_shape_and_nothing_else_does() {
-        for kind in Kind::ALL {
-            let mut shaped: Vec<&str> = shapes(kind).iter().map(|(name, _)| *name).collect();
-            let mut drawn = kind.props().to_vec();
-            drawn.push("ask");
-            shaped.sort_unstable();
-            drawn.sort_unstable();
-            assert_eq!(shaped, drawn, "{kind:?}");
-        }
     }
 
     #[test]
@@ -270,6 +123,24 @@ mod tests {
         assert!(!drawn(Kind::Place, json!({"waters": [{"path": [[0, 0], [101, 130]]}]})));
         assert!(!drawn(Kind::Place, json!({"waters": [{"path": [[0, 0, 0]]}]})));
         assert!(drawn(Kind::Count, json!({"control": null, "ask": null, "start": 2})));
+    }
+
+    #[test]
+    fn the_sample_cards_the_app_is_tested_with_are_ones_the_server_would_send() {
+        let samples = include_str!("../../../../../tests/fixtures/cards/stage.json");
+        let samples: Value = serde_json::from_str(samples).unwrap_or_default();
+        let cards = samples["cards"].as_array().cloned().unwrap_or_default();
+        let mut shown = Vec::new();
+        for card in cards {
+            let kind = card["card"].as_str().and_then(Kind::read).expect("a known card");
+            let mut sample = picture(kind, card["data"].clone());
+            card["plain"].as_str().unwrap_or_default().clone_into(&mut sample.plain);
+            let missing = fields(kind).iter().find(|(name, _)| !sample.data.contains_key(*name));
+            assert!(allowed(&sample) && missing.is_none(), "{card} {missing:?}");
+            shown.push((card["book"].clone(), kind));
+        }
+        let every = ["novel", "handbook"].map(|book| Kind::ALL.map(|kind| (json!(book), kind)));
+        assert_eq!(shown, every.concat(), "each card with two very different books");
     }
 
     #[test]

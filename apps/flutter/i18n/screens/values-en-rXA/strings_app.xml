@@ -290,7 +290,6 @@
     <string name="setup_step_done">⟦Đöñé ŏ⟧</string>
     <string name="setup_do_it_now">⟦Đö îţ ñöŵ ŏñé⟧</string>
     <string name="setup_done_setting_up">⟦Î'ɱ đöñé šéţţîñĝ ûþ ŏñé ţŵ⟧</string>
-    <string name="setup_finish_card_title">⟦Ƒîñîšĥ šéţţîñĝ ûþ ŏñé ţ⟧</string>
     <plurals name="setup_finish_card_body">
         <item quantity="one">⟦%1$d öƒ %2$d šţéþ đöñé. Šţîļļ ţö đö: %3$s. ŏñé ţŵŏ ţ⟧</item>
         <item quantity="other">⟦%1$d öƒ %2$d šţéþš đöñé. Šţîļļ ţö đö: %3$s. ŏñé ţŵŏ ţ⟧</item>

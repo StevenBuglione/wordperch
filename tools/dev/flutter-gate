@@ -3,16 +3,21 @@
 # a reused builder directory may still contain files from an older revision.
 #
 # Independent checks run side by side, each in its own lane with its own log:
-#   rust     the binaries the comparison runs first, then tools/dev/rust-gate's checks
+#   build    the binaries that the comparison, the perf counts and the server checks run (rust-gate conformance-build)
+#   lints    the half of the Rust checks that reads the code (rust-gate check-lints)
+#   rust     the Rust tests (rust-gate check-tests), after the binaries, which more lanes wait for
 #   ship     the Rust server that ships (stable LLVM, fat LTO), the slowest single build
-#   flutter  Flutter review checks, then the Android app, then the checks of a built server and web reader
-#            (tools/dev/rust-gate server-run). All work in apps/flutter
+#   flutter  Flutter review checks. The app's tests run in groups, each in its own copy (tools/dev/flutter-tests)
+#   android  the Android app (built from its own staged copy)
 #   reader   the web reader (built from its own staged copy of the app)
-#   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
-#            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
+#   server   the checks of a built server and web reader (rust-gate server-run). They mostly wait for slow answers
+#   compare  the conformance suite on two Rust servers, compared (rust-gate conformance-run)
 #   files    the Python, Node and Go tests, and the check that no test file is left out (tools/dev/test-files)
 #   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare), then
-#            on a generated library of 20,000 books against each path's ceiling (tools/dev/rust-gate large-run)
+#            on a generated library of 20,000 books against each path's ceiling (rust-gate large-run)
+# server, compare and perf start as soon as the binaries and the reader exist. Everything else waits for those, so ship
+# and android, which nobody waits for, leave the processors to them at first. They run even if the binaries fail.
+# flutter, ship, android and files also give way to the others whenever both want a processor.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -26,35 +31,38 @@ trap 'rm -rf -- "$work"' EXIT
 started=$SECONDS
 touch "$work/started"   # outputs must be newer than this (the folder itself changes as lanes finish)
 
-# A lane runs its commands in order and stops at the first failure. It records how long each took and its result.
+# A lane runs its commands in order, and the ones after a failure too, so that one run shows all there is to fix. Two
+# exceptions: it ends when what it waits for will never come, and it marks nothing as made after a failure. It records
+# how long each command took and its result.
 lane() {
-  local name=$1; shift
+  local name=$1 way=() result=0; shift
+  [[ $name != @(flutter|ship|android|files) ]] || way=(nice -n 5)
   (
     set +e
     lane_start=$SECONDS
     for command in "$@"; do
+      [[ $result == 0 || $command != touch\ * ]] || continue
       start=$SECONDS
-      bash -c "$command"
+      "${way[@]}" bash -c "$command"
       status=$?
       printf '== flutter-gate: %s took %ss\n' "$command" $((SECONDS - start))
-      if (( status != 0 )); then
-        echo "$status" >"$work/$name.status"
-        exit 0
-      fi
+      (( result != 0 )) || result=$status
+      [[ $status == 0 || $command != await\ * ]] || break
     done
     printf '== flutter-gate: lane %s took %ss\n' "$name" $((SECONDS - lane_start))
-    echo 0 >"$work/$name.status"
+    echo "$result" >"$work/$name.status"
   ) >"$work/$name.log" 2>&1 &
 }
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(rust ship flutter reader compare files perf)
-lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
-lane ship "tools/dev/rust-gate ship"
+lanes=(build lints rust ship flutter android reader server compare files perf)
+lane build "tools/dev/rust-gate conformance-build" "$(mark binaries)"
+lane lints "tools/dev/rust-gate check-lints"
 lane reader tools/dev/flutter-reader "$(mark reader)"
 lane files "tools/dev/test-files run"
-# Waits for what the comparison and the server checks need; gives up when the lane that would make it has failed.
+lane flutter "tools/dev/flutter-review check"
+# Waits for what another lane makes; gives up when the lane that would make it has failed.
 await() {
   local needed=$1 owner=$2
   until [[ -e $work/$needed.ready ]]; do
@@ -64,10 +72,13 @@ await() {
 }
 export work
 export -f await
-lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android" \
-  "await binaries rust && await reader reader" "tools/dev/rust-gate server-run"
-lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
-lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
+built="await binaries build && await reader reader"
+lane rust "await binaries build" "tools/dev/rust-gate check-tests"
+lane ship "await binaries build || true" "tools/dev/rust-gate ship"
+lane android "await binaries build || true" "tools/dev/flutter-native android"
+lane server "$built" "tools/dev/rust-gate server-run"
+lane compare "$built" "tools/dev/rust-gate conformance-run"
+lane perf "$built" "tools/dev/rust-gate perf-run" "tools/dev/rust-gate large-run"
 wait
 
 failed=()

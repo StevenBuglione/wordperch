@@ -47,6 +47,27 @@ Object ownerData(String name) => switch (name) {
     'themes': <Json>[
       {'id': 'a', 'off': false, 'title': 'Autumn', 'window': 'Oct 1–31'},
     ],
+    'holidays': true,
+    'dates': <Json>[
+      {
+        'id': 'date-club',
+        'title': 'Book club',
+        'starts': '2027-03-12',
+        'ends': '2027-03-12',
+        'words': <String>[],
+        'yearly': false,
+        'off': false,
+      },
+      {
+        'id': 'date-birthday',
+        'title': 'Ada’s birthday',
+        'starts': '1990-05-04',
+        'ends': '1990-05-04',
+        'words': <String>[],
+        'yearly': true,
+        'off': false,
+      },
+    ],
     'today': {'day': '2026-11-01'},
     'tomorrow': {'day': '2026-11-02'},
   },
@@ -423,7 +444,18 @@ class SampleOwner {
     final dates = (data.putIfAbsent('dates', () => <Json>[]) as List)
         .cast<Json>();
     if (path == 'admin/home/dates' && method == 'POST') {
-      dates.add({...input, 'id': 'date-${++_number}'});
+      dates.add({
+        'words': <String>[],
+        'yearly': false,
+        'off': false,
+        ...input,
+        'id': 'date-${++_number}',
+      });
+    } else if (path.startsWith('admin/home/dates/') && method == 'PUT') {
+      final id = path.split('/').last;
+      final date = dates.where((e) => e['id'] == id).firstOrNull;
+      if (date == null) return null;
+      date.addAll({...input, 'off': false});
     } else if (path.startsWith('admin/home/dates/') && method == 'DELETE') {
       dates.removeWhere((e) => e['id'] == path.split('/').last);
     } else if (path == 'admin/home' && method == 'PUT') {
@@ -431,6 +463,7 @@ class SampleOwner {
         data['frozen'] = freeze ? (data['today'] as Json)['day'] : null;
       }
       if (input.containsKey('pin')) data['pinned'] = input['pin'];
+      if (input['holidays'] case final bool on) data['holidays'] = on;
       for (final row in [...(data['themes'] as List).cast<Json>(), ...dates]) {
         if (row['id'] == input['turnOn']) row['off'] = false;
         if (row['id'] == input['turnOff']) row['off'] = true;

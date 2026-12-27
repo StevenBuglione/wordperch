@@ -115,7 +115,7 @@ A phone or tablet with the app can keep a recording. The book's menu has "Keep o
 - If the files changed on the server, the kept copy is fetched again on Wi-Fi. The old one plays until then.
 - Files are in the app's own folder, one folder for each recording, and are left out of the phone's backup. Signing out and removing the app's data delete them. Each recording belongs to one reader. Another reader on the same phone doesn't see it.
 - On an iPhone, iOS fetches the files, so a download goes on in another app and with the phone locked. See [below](#downloads-on-an-iphone).
-- Android freezes the app about a minute after it leaves the screen, and the download stands still until it is opened again. With the app in front and the screen off it went on for as long as we watched, 90 seconds on an emulator.
+- On Android, a download goes on in another app and with the screen off. See [below](#downloads-on-android).
 
 ### Downloads on an iPhone
 
@@ -131,6 +131,18 @@ A phone or tablet with the app can keep a recording. The book's menu has "Keep o
 
 If the reader closes the app by swiping it away, iOS ends its downloads. They go on when the app is opened again.
 
+### Downloads on Android
+
+Android freezes an app about a minute after it leaves the screen. While a recording is being fetched, `DownloadWatch` therefore asks for a foreground service of the `dataSync` type (`DownloadService.kt`). `SoundKeeper` still does all the work.
+
+- **The notice** is silent and shows the book's title, how far it is and Stop. Stop ends the download and removes what was saved, without asking. The notice goes when the last recording is done.
+- **While it waits:** nothing is shown while a download waits for Wi-Fi. If the server stays away for five minutes, the service ends. It comes back when the server answers, if WordPerch is open, or else the next time it is opened.
+- **Permission:** WordPerch asks to send notifications when the first download starts, once on each device. If the answer is no, the download runs without a notice and Android lists it only among the active apps.
+- **Time limit:** Android lets these services run for [six hours in any 24 while the app is in the background](https://developer.android.com/develop/background-work/services/fgs/timeout), all downloads together. Then the service ends and the download counts as paused. Opening WordPerch starts the time anew, and the download goes on from where it was.
+- **Google Play** asks for a declaration of each service type in the Play Console. WordPerch isn't published there.
+
+On 26 December 2026 the Android 16 phone emulator saved on over a slow connection for two minutes behind the home screen and for almost three with the screen off. It also did so with notifications refused, and while another recording played. With the limit shortened to a minute, the service ended without an error, Android froze the app, and the download went on when it was opened. Deep sleep (Doze) and a real phone are not checked.
+
 ## In the reader's own data
 
 - `wordperch.json` has a `recordings` list: for each recording, its place, the music chosen for all of it and for single chapters, the book it belongs to and the `version` of its files. Like for a text, whether music was on isn't in it. The export also has `recordings.csv` with the places in plain words.
@@ -141,7 +153,7 @@ If the reader closes the app by swiping it away, iOS ends its downloads. They go
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.

@@ -79,17 +79,9 @@
     "en": "Added to the library",
     "es": "Añadido a la biblioteca"
   },
-  "clientAdminPages": {
-    "en": "Admin pages",
-    "es": "Páginas de administración"
-  },
   "clientAdminReplies": {
     "en": "Admin replies",
     "es": "Respuestas del administrador"
-  },
-  "clientAdministration": {
-    "en": "Administration",
-    "es": "Administración"
   },
   "clientAllow": {
     "en": "Allow",
@@ -163,10 +155,6 @@
     "en": "Check the destination without sending your reading.",
     "es": "Comprueba el destino sin enviar tus datos de lectura."
   },
-  "clientCheckTheNameDatesAndTags": {
-    "en": "Check the name, dates and tags.",
-    "es": "Revisa el nombre, las fechas y las etiquetas."
-  },
   "clientChooseAWebAssemblyPluginPackage": {
     "en": "Choose a WebAssembly plugin package (.wasm).",
     "es": "Elige un paquete de complemento WebAssembly (.wasm)."
@@ -230,10 +218,6 @@
   "clientConnectTV": {
     "en": "Connect TV",
     "es": "Conectar televisor"
-  },
-  "clientConnectYourFirstLibrary": {
-    "en": "Connect your first library",
-    "es": "Conecta tu primera biblioteca"
   },
   "clientConnections": {
     "en": "Connections",
@@ -347,10 +331,6 @@
     "en": "Edit provider",
     "es": "Editar proveedor"
   },
-  "clientEligibleModelsCanReadImagesAndReply": {
-    "en": "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.",
-    "es": "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes."
-  },
   "clientEnableTheOperatorPlanFirst": {
     "en": "Enable the operator plan first.",
     "es": "Activa primero el plan del operador."
@@ -358,10 +338,6 @@
   "clientEnterAChapterNumberAboveZero": {
     "en": "Enter a chapter number above zero.",
     "es": "Introduce un número de capítulo mayor que cero."
-  },
-  "clientEverythingIsRunningNormally": {
-    "en": "Everything is running normally.",
-    "es": "Todo funciona con normalidad."
   },
   "clientFaster": {
     "en": "Faster",
@@ -423,14 +399,6 @@
     "en": "Free through OpenRouter. Nothing is charged to you. It answers one request at a time, so an answer may wait its turn.",
     "es": "Gratis a través de OpenRouter. No se te cobrará nada. Solo se responde a una solicitud a la vez, por lo que quizás tengas que esperar tu turno."
   },
-  "clientFreezeHome": {
-    "en": "Freeze Home",
-    "es": "Fijar Inicio"
-  },
-  "clientFrom": {
-    "en": "From",
-    "es": "Desde"
-  },
   "clientFromYourTV": {
     "en": "From your TV",
     "es": "Desde tu televisor"
@@ -438,10 +406,6 @@
   "clientFurtherOnAnotherDevice": {
     "en": "Further on another device",
     "es": "Más adelante en otro dispositivo"
-  },
-  "clientGenresOrTags": {
-    "en": "Genres or tags",
-    "es": "Géneros o etiquetas"
   },
   "clientGetAKeyAtOpenRouter": {
     "en": "Get a key at OpenRouter",
@@ -487,10 +451,6 @@
     "en": "Interruptions",
     "es": "Interrupciones"
   },
-  "clientInviteYourFirstReader": {
-    "en": "Invite your first reader.",
-    "es": "Invita a tu primer lector."
-  },
   "clientItsBooksStayInYourLibrary": {
     "en": "Its books stay in your library.",
     "es": "Los libros se quedarán en tu biblioteca."
@@ -510,10 +470,6 @@
   "clientKavitaCouldNotListTheseLibrariesThe": {
     "en": "Couldn’t check these libraries. The saved choice still applies.",
     "es": "No se pudieron comprobar estas bibliotecas. La opción guardada sigue vigente."
-  },
-  "clientKeepThisEditionUntilYouUnfreezeIt": {
-    "en": "Keep this edition until you unfreeze it.",
-    "es": "Mantener esta edición hasta que dejes de fijarla."
   },
   "clientKeepThisPassageInNotebookUnderFrom": {
     "en": "Keep this passage in Notebook under “From your TV” for your phone, tablet or computer.",
@@ -575,10 +531,6 @@
     "en": "Load more",
     "es": "Cargar más"
   },
-  "clientLoansLast21DaysAndCanBe": {
-    "en": "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
-    "es": "Los préstamos duran 21 días y se pueden renovar una vez. Los lectores leen en este servidor sin descargar el libro. Si desactivas esta opción, todos los préstamos terminarán de inmediato. Los lectores conservarán sus notas y posiciones."
-  },
   "clientLookUp": {
     "en": "Look up",
     "es": "Consultar"
@@ -635,10 +587,6 @@
     "en": "No bookmarks yet.",
     "es": "Aún no hay marcadores."
   },
-  "clientNoDatesYet": {
-    "en": "No dates yet.",
-    "es": "Aún no hay fechas."
-  },
   "clientNoFeedbackYet": {
     "en": "No feedback yet.",
     "es": "Aún no hay comentarios."
@@ -662,10 +610,6 @@
   "clientNoMentionsYet": {
     "en": "No mentions yet.",
     "es": "Aún no hay menciones."
-  },
-  "clientNoPairedDevices": {
-    "en": "No paired devices.",
-    "es": "No hay dispositivos vinculados."
   },
   "clientNoPassagesAvailable": {
     "en": "No passages available.",
@@ -783,10 +727,6 @@
     "en": "Passage sent to Notebook.",
     "es": "Pasaje enviado al cuaderno."
   },
-  "clientPersonalCredits": {
-    "en": "Personal credits",
-    "es": "Créditos personales"
-  },
   "clientPluginPackagesCanBeUpTo64MB": {
     "en": "Plugin packages can be up to 64 MB.",
     "es": "Los paquetes de complementos pueden ocupar hasta 64 MB."
@@ -894,10 +834,6 @@
   "clientReportABookIssue": {
     "en": "Report a book issue",
     "es": "Informar de un problema con el libro"
-  },
-  "clientRequiresAServerModel": {
-    "en": "Requires a server model.",
-    "es": "Requiere un modelo en el servidor."
   },
   "clientResetZoom": {
     "en": "Reset zoom",
@@ -1047,10 +983,6 @@
     "en": "Still loading your cards. Try again in a moment.",
     "es": "Tus tarjetas aún se están cargando. Vuelve a intentarlo en un momento."
   },
-  "clientStorageIsNearlyFullCheckTheDisk": {
-    "en": "Storage is nearly full. Check the disk on your server.",
-    "es": "El almacenamiento está casi lleno. Revisa el disco del servidor."
-  },
   "clientSystemHealth": {
     "en": "System health",
     "es": "Estado del sistema"
@@ -1058,10 +990,6 @@
   "clientTTFOTFWOFFOrWOFF2UpTo": {
     "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
     "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
-  },
-  "clientTextImagesAndRecordedAudioDependOn": {
-    "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
-    "es": "El texto, las imágenes y el audio grabado dependen del modelo y la ruta. La conversación en directo requiere compatibilidad adicional."
   },
   "clientTextView": {
     "en": "Text view",
@@ -1094,10 +1022,6 @@
   "clientTheServerCouldnTConfirmTheResult": {
     "en": "The server couldn’t confirm the result.",
     "es": "El servidor no pudo confirmar el resultado."
-  },
-  "clientThemes": {
-    "en": "Themes",
-    "es": "Temas"
   },
   "clientThereAreNoAdditionalLibrariesToConnect": {
     "en": "There are no additional libraries to connect.",
@@ -1166,10 +1090,6 @@
   "clientThisTVWillNeedANewCode": {
     "en": "This TV will need a new code to connect again.",
     "es": "Este televisor necesitará otro código para volver a conectarse."
-  },
-  "clientTo": {
-    "en": "To",
-    "es": "Hasta"
   },
   "clientTryLoadingBookmarksAgain": {
     "en": "Try loading bookmarks again",
@@ -1266,10 +1186,6 @@
   "clientWordsArenTAvailableOnThisPage": {
     "en": "Words aren’t available on this page.",
     "es": "Las palabras no están disponibles en esta página."
-  },
-  "clientWriteRowTitlesWithYourServerS": {
-    "en": "Write row titles with your server’s model",
-    "es": "Crear los títulos de las filas con el modelo de tu servidor"
   },
   "clientYear": {
     "en": "Year",
@@ -4255,10 +4171,6 @@
     "en": "Requests you sent to a model. Requests and costs has the details of each one.",
     "es": "Solicitudes que enviaste a un modelo. En Solicitudes y costes están los detalles de cada una."
   },
-  "serverConnectionDetails": {
-    "en": "Connection details",
-    "es": "Detalles de la conexión"
-  },
   "phoneKeepNotes": {
     "en": "Keep my notes for me",
     "es": "Llevar mis notas por mí"
@@ -4396,8 +4308,8 @@
     "es": "Volver al Inicio habitual"
   },
   "serverUsualHomeNote": {
-    "en": "Home was frozen or pinned before, so everyone sees the same themed rows each day.",
-    "es": "Inicio se congeló o se fijó antes, así que todos ven las mismas filas temáticas cada día."
+    "en": "Something about Home was changed before: it was frozen, or a row was pinned or turned off.",
+    "es": "Antes se cambió algo en Inicio: se congeló, o se fijó o desactivó una fila."
   },
   "serverNameMissing": {
     "en": "Not set",
@@ -7699,10 +7611,6 @@
     "en": "Find an author",
     "es": "Buscar un autor"
   },
-  "tvFindBook": {
-    "en": "Find a book",
-    "es": "Buscar un libro"
-  },
   "tvFindSeries": {
     "en": "Find a series",
     "es": "Buscar una serie"
@@ -9116,16 +9024,16 @@
     "es": "Usar mi IA en esta tele"
   },
   "tvUseAiOn": {
-    "en": "This TV can use your AI account. If you pay by use, what’s asked there costs you money.",
-    "es": "Esta tele puede usar tu cuenta de IA. Si pagas por uso, lo que se pregunte allí te costará dinero."
+    "en": "This TV can use your AI account.",
+    "es": "Esta tele puede usar tu cuenta de IA."
   },
   "tvUseAiOff": {
     "en": "This TV can’t use your AI account. You can turn this on later under Devices.",
     "es": "Esta tele no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
   },
   "tvUseAiNote": {
-    "en": "When this is on, questions asked at this TV use your AI account. If you pay by use, they cost you money.",
-    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA. Si pagas por uso, te costará dinero."
+    "en": "When this is on, questions asked at this TV use your AI account.",
+    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA."
   },
   "tvAiOff": {
     "en": "Turn this on from your phone.",
@@ -9134,6 +9042,18 @@
   "tvAiOffHow": {
     "en": "Open Settings, Devices, then this TV, and turn on “Use my AI on this TV”. If it isn’t there, update WordPerch on your phone.",
     "es": "Abre Ajustes, Dispositivos, esta tele y activa «Usar mi IA en esta tele». Si no aparece, actualiza WordPerch en tu teléfono."
+  },
+  "tvByUse": {
+    "en": "Also what I pay for by use",
+    "es": "También lo que pago por uso"
+  },
+  "tvByUseNote": {
+    "en": "Questions asked at this TV use your AI account. What you pay for by use costs you money.",
+    "es": "Lo que se pregunte en esta tele usará tu cuenta de IA. Lo que pagas por uso te cuesta dinero."
+  },
+  "tvByUseOffHow": {
+    "en": "This model costs you money each time. Open Settings, Devices, then this TV, and turn on “Also what I pay for by use”. If it isn’t there, update WordPerch on your phone.",
+    "es": "Este modelo te cuesta dinero cada vez. Abre Ajustes, Dispositivos, esta tele y activa «También lo que pago por uso». Si no aparece, actualiza WordPerch en tu teléfono."
   },
   "tvAskFirstNote": {
     "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",
@@ -9174,6 +9094,34 @@
   "readerXrayAnswers": {
     "en": "%1$s answers. It gets passages you’ve already read.",
     "es": "Responde %1$s. Recibe pasajes que ya has leído."
+  },
+  "wideFindAuthors": {
+    "en": "Filter authors",
+    "es": "Filtrar autores"
+  },
+  "wideFindSeries": {
+    "en": "Filter series",
+    "es": "Filtrar series"
+  },
+  "wideBrowse": {
+    "en": "Browse",
+    "es": "Explorar"
+  },
+  "wideFindClear": {
+    "en": "Clear",
+    "es": "Borrar"
+  },
+  "wideNothingMatches": {
+    "en": "Nothing matches “%1$s”.",
+    "es": "Nada coincide con “%1$s”."
+  },
+  "wideNoNotesYet": {
+    "en": "No notes yet",
+    "es": "Aún no hay notas"
+  },
+  "wideShortcutFilter": {
+    "en": "Search on this page",
+    "es": "Buscar en esta página"
   },
   "wideSettingsLeave": {
     "en": "Back to your books",
@@ -9363,32 +9311,168 @@
     "en": "See updates",
     "es": "Ver actualizaciones"
   },
-  "wideAiConnected": {
+  "findTheseBooks": {
+    "en": "Search these books",
+    "es": "Busca en estos libros"
+  },
+  "findTheseCollections": {
+    "en": "Search these collections",
+    "es": "Busca en estas colecciones"
+  },
+  "findEverywhere": {
+    "en": "Look for “%1$s” in books, notes and chats",
+    "es": "Buscar “%1$s” en libros, notas y chats"
+  },
+  "findKindCollection": {
+    "en": "Collection",
+    "es": "Colección"
+  },
+  "findOnThisPhone": {
+    "en": "No connection. Showing the books on this phone.",
+    "es": "Sin conexión. Se muestran los libros de este teléfono."
+  },
+  "findOnThisDevice": {
+    "en": "No connection. Showing the books on this device.",
+    "es": "Sin conexión. Se muestran los libros de este dispositivo."
+  },
+  "aiAccountConnected": {
     "en": "Connected",
     "es": "Conectada"
   },
-  "wideAiOther": {
+  "aiAccountOther": {
     "en": "A different account is connected",
     "es": "Hay otra cuenta conectada"
   },
-  "wideAiAgain": {
+  "aiAccountAgain": {
     "en": "Sign in again",
-    "es": "Vuelve a iniciar sesión"
+    "es": "Inicia sesión de nuevo"
   },
-  "wideAiKey": {
+  "aiAccountKeyAgain": {
     "en": "Replace the key",
     "es": "Cambia la clave"
   },
-  "wideAiOut": {
+  "aiAccountOut": {
     "en": "Not connected",
     "es": "Sin conectar"
   },
-  "wideAiNotYours": {
+  "aiAccountNotYours": {
     "en": "Not available to this reader",
     "es": "No disponible para este lector"
   },
-  "wideAiUnavailable": {
+  "aiAccountUnavailable": {
     "en": "Unavailable",
     "es": "No disponible"
+  },
+  "aiAccountGone": {
+    "en": "This account isn’t available.",
+    "es": "Esta cuenta no está disponible."
+  },
+  "aiAccountReplaceKey": {
+    "en": "Replace key",
+    "es": "Cambiar la clave"
+  },
+  "aiAccountAddKey": {
+    "en": "Add key",
+    "es": "Añadir clave"
+  },
+  "aiAccountSignIn": {
+    "en": "Sign in",
+    "es": "Iniciar sesión"
+  },
+  "aiAccountRemoveKey": {
+    "en": "Remove key",
+    "es": "Quitar la clave"
+  },
+  "aiAccountSignOut": {
+    "en": "Sign out",
+    "es": "Cerrar sesión"
+  },
+  "aiAccountDisconnect": {
+    "en": "Disconnect",
+    "es": "Desconectar"
+  },
+  "aiAccountRemoveKeyNote": {
+    "en": "Remove the key from WordPerch on all your devices? To disable it at the provider, visit %1$s.",
+    "es": "¿Quitar la clave de WordPerch en todos tus dispositivos? Para desactivarla en el proveedor, visita %1$s."
+  },
+  "aiAccountDisconnectNote": {
+    "en": "Disconnect this account from WordPerch on all your devices? You can check access at %1$s.",
+    "es": "¿Desconectar esta cuenta de WordPerch en todos tus dispositivos? Puedes comprobar el acceso en %1$s."
+  },
+  "aiAccountUnsure": {
+    "en": "Couldn’t confirm removal. Check access at %1$s.",
+    "es": "No se pudo confirmar que se quitó. Comprueba el acceso en %1$s."
+  },
+  "wideTvAskFirst": {
+    "en": "Ask me first",
+    "es": "Preguntarme antes"
+  },
+  "wideTvAskFirstOn": {
+    "en": "When someone switches to you, your own devices ask if it’s you.",
+    "es": "Cuando alguien cambie a ti, tus dispositivos preguntarán si eres tú."
+  },
+  "wideTvAskFirstNote": {
+    "en": "When someone at this TV switches to you, your own devices ask if it’s you. Without it, anyone there can switch to you.",
+    "es": "Cuando alguien ante esta tele cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
+  },
+  "specialDays": {
+    "en": "Special days",
+    "es": "Días especiales"
+  },
+  "specialDaysNote": {
+    "en": "Birthdays, book clubs and other days of your own. On each one, Home starts with books for the day.",
+    "es": "Cumpleaños, clubes de lectura y otros días tuyos. Cada uno de esos días, Inicio empieza con libros para la ocasión."
+  },
+  "specialDaysAdd": {
+    "en": "Add a day",
+    "es": "Añadir un día"
+  },
+  "specialDaysAddShort": {
+    "en": "Add",
+    "es": "Añadir"
+  },
+  "specialDaysNew": {
+    "en": "New day",
+    "es": "Nuevo día"
+  },
+  "specialDaysChange": {
+    "en": "Change this day",
+    "es": "Cambiar este día"
+  },
+  "specialDaysName": {
+    "en": "Name",
+    "es": "Nombre"
+  },
+  "specialDaysDate": {
+    "en": "Date",
+    "es": "Fecha"
+  },
+  "specialDaysYearly": {
+    "en": "Every year",
+    "es": "Cada año"
+  },
+  "specialDaysRemoveNote": {
+    "en": "Home stops showing books for it.",
+    "es": "Inicio deja de mostrar libros para ese día."
+  },
+  "specialDaysHolidays": {
+    "en": "Show holidays",
+    "es": "Mostrar fiestas"
+  },
+  "specialDaysHolidaysNote": {
+    "en": "Halloween, Thanksgiving, Christmas, New Year and Valentine’s Day. The seasons always show.",
+    "es": "Halloween, Acción de Gracias, Navidad, Año Nuevo y San Valentín. Las estaciones se muestran siempre."
+  },
+  "specialDaysUpdate": {
+    "en": "Update your server to add days of your own.",
+    "es": "Actualiza tu servidor para añadir tus propios días."
+  },
+  "wideFindDays": {
+    "en": "birthday, holiday, date, book club, Christmas",
+    "es": "cumpleaños, fiesta, fecha, club de lectura, Navidad"
+  },
+  "specialDaysRemove": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
   }
 }

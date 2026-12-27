@@ -1,13 +1,16 @@
+use std::ops::RangeInclusive;
+
 use serde_json::Value;
 use wordperch_library_api::own_details::EDITABLE;
 
-use super::catalogue::{Row, Writer};
+use super::catalogue::{Numbered, Row, Writer};
 use crate::catalog::sync::release_year;
 use crate::catalog::text::plain_text;
 
 const LONGEST_LINE: usize = 512;
 const LONGEST_TEXT: usize = 32_768;
 const MOST_WRITERS: usize = 16;
+const NUMBERS: RangeInclusive<f64> = 0.0..=100_000.0;
 
 fn line(value: &Value) -> Option<String> {
     value
@@ -22,7 +25,11 @@ pub(super) fn accepted(field: &str, value: &Value) -> Option<Value> {
         return (EDITABLE.contains(&field) && field != "title").then_some(Value::Null);
     }
     match field {
-        "title" | "language" => line(value).map(Value::from),
+        "title" | "language" | "series" => line(value).map(Value::from),
+        "number" => value
+            .as_f64()
+            .filter(|number| NUMBERS.contains(number))
+            .map(Value::from),
         "authors" => {
             let names = value.as_array().filter(|names| names.len() <= MOST_WRITERS)?;
             let mut kept: Vec<String> = Vec::new();
@@ -51,6 +58,10 @@ pub(super) fn told(row: &Row, field: &str) -> Value {
         "description" => text(&row.summary),
         "date" => row.year.map_or(Value::Null, |year| Value::from(year.to_string())),
         "language" => text(&row.language),
+        "number" if row.only.is_none() => row
+            .place
+            .and_then(|place| place.number)
+            .map_or(Value::Null, Value::from),
         _ => Value::Null,
     }
 }
@@ -62,6 +73,9 @@ pub(super) fn apply(row: &mut Row, field: &str, value: &Value) {
         "description" => row.summary = text,
         "date" => row.year = release_year(text.as_deref()),
         "language" => row.language = text,
+        "number" => {
+            row.place = Some(Numbered { number: value.as_f64() });
+        }
         "authors" => {
             let names = value.as_array().into_iter().flatten().filter_map(Value::as_str);
             row.writers = names
@@ -98,6 +112,11 @@ mod tests {
             ),
             ("date", json!("1999-04-02"), json!("1999")),
             ("language", json!("en"), json!("en")),
+            ("series", json!(" The River Gate "), json!("The River Gate")),
+            ("series", Value::Null, Value::Null),
+            ("number", json!(3), json!(3.0)),
+            ("number", json!(2.5), json!(2.5)),
+            ("number", Value::Null, Value::Null),
         ] {
             assert_eq!(accepted(field, &sent), Some(kept), "{field}: {sent}");
         }
@@ -111,9 +130,12 @@ mod tests {
             ("authors", json!("Mara Quill")),
             ("description", json!("<br>")),
             ("date", json!("last spring")),
-            ("series", json!("The River Gate")),
-            ("series", Value::Null),
-            ("number", json!(3)),
+            ("series", json!(" ")),
+            ("series", json!(3)),
+            ("number", json!("3")),
+            ("number", json!(-1)),
+            ("number", json!(100_001)),
+            ("publisher", json!("Lamp Press")),
         ] {
             assert_eq!(accepted(field, &sent), None, "{field}: {sent}");
         }

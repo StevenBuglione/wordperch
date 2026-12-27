@@ -1,8 +1,13 @@
+mod held;
+
 use std::fs::File;
 use std::io;
+use std::ops::Range;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
+use std::sync::OnceLock;
 
+pub(crate) use held::directory;
 use wordperch_core::numeric::Wrap;
 
 const LOCHDR: usize = 30;
@@ -49,6 +54,8 @@ pub struct ZipFile {
     locpos: u64,
     cen: Vec<u8>,
     entries: Vec<Entry>,
+    held: Option<Vec<Range<u64>>>,
+    missing: OnceLock<Range<u64>>,
 }
 
 fn u16_at(b: &[u8], at: usize) -> Option<u16> {
@@ -183,7 +190,10 @@ fn check_zip64(cen: &[u8], pos: usize, at: usize, size: usize) -> Result<(), Zip
 
 impl ZipFile {
     pub fn open(path: &Path) -> Result<Self, ZipError> {
-        let file = File::open(path)?;
+        Self::of(File::open(path)?, None)
+    }
+
+    fn of(file: File, held: Option<Vec<Range<u64>>>) -> Result<Self, ZipError> {
         let length = file.metadata()?.len();
         if length == 0 {
             return Err(format("zip file is empty"));
@@ -194,6 +204,8 @@ impl ZipFile {
             locpos: 0,
             cen: Vec::new(),
             entries: Vec::new(),
+            held,
+            missing: OnceLock::new(),
         };
         if end.record_at != 0 {
             zip.read_central_directory(&end)?;
@@ -342,7 +354,9 @@ impl ZipFile {
     }
 
     pub fn read(&self, entry: &Entry, limit: usize) -> Result<Vec<u8>, ZipError> {
+        self.needs_entry(entry.position)?;
         let (data_at, remaining) = self.data_span(entry.position)?;
+        self.needs(data_at, remaining)?;
         if entry.method == STORED {
             let take = usize::try_from(remaining).unwrap_or(usize::MAX).min(limit);
             return Ok(read_at(&self.file, data_at, take)?);
@@ -355,7 +369,7 @@ impl ZipFile {
         inflate(&mut source, limit)
     }
 
-    fn data_span(&self, pos: usize) -> Result<(i64, u64), ZipError> {
+    fn placed(&self, pos: usize) -> Result<(i64, u64), ZipError> {
         let cen = &self.cen;
         let mut remaining = cen_u32(cen, pos + 20)?;
         let mut size = cen_u32(cen, pos + 24)?;
@@ -369,7 +383,11 @@ impl ZipFile {
                 zip64_span(field, field_size, [&mut size, &mut remaining, &mut offset]);
             }
         }
-        let local = Wrap::<i64>::wrap(offset).wrapping_add(self.locpos.wrap());
+        Ok((Wrap::<i64>::wrap(offset).wrapping_add(self.locpos.wrap()), remaining))
+    }
+
+    fn data_span(&self, pos: usize) -> Result<(i64, u64), ZipError> {
+        let (local, remaining) = self.placed(pos)?;
         let header = read_at(&self.file, local, LOCHDR)?;
         if header.len() != LOCHDR {
             return Err(format("ZipFile error reading zip file"));

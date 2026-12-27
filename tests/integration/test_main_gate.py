@@ -60,6 +60,7 @@ fi
         # The tests outside Cargo and Flutter: on the builder, and in the gate's own clone.
         self.write("tools/dev/test-files", """#!/usr/bin/env bash
 set -eu
+# --app-browser --reader: this one can run its browser tests in two parts.
 name=files${2:-}
 echo "$name" >>../steps
 if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
@@ -115,9 +116,9 @@ fi
         self.assertEqual((self.home / "commands").read_text().splitlines(), ["tools/dev/flutter-gate"] * 2)
         # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
         steps = (self.home / "steps").read_text().splitlines()
-        run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
+        run = sorted(["rust-conformance-build", "rust-check-lints", "rust-check-tests", "rust-ship", "review", "native", "reader",
                       "rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files",
-                      "files--browser", "files--clone"])
+                      "files--app-browser", "files--reader", "files--clone"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_a_commit_is_checked_before_it_becomes_main_and_not_again_afterwards(self):
@@ -159,18 +160,39 @@ fi
         self.assertFalse((self.home / "commands").exists())
 
     def test_failed_or_missing_client_checks_fail_the_commit(self):
-        for failure in ("truncated", "rust-check", "rust-conformance-run", "rust-server-run", "files",
-                        "files--clone", "review", "reader", "native",
-                        "missing-reader", "missing-native"):
+        for failure in ("truncated", "missing-reader", "missing-native"):
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
-        # The log names the lane that failed.
-        self.verify("review", "FAIL")
-        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| flutter"))
-        self.verify("files--clone", "FAIL")
-        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| clone"))
-        self.verify("files--browser", "FAIL")
-        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| browser"))
+
+    def test_the_log_names_the_lane_that_failed(self):
+        for failure, lane in {"rust-check-lints": "lints", "rust-check-tests": "rust", "rust-ship": "ship",
+                              "rust-server-run": "server", "rust-conformance-run": "compare", "rust-perf-run": "perf",
+                              "rust-large-run": "perf", "review": "flutter", "native": "android", "files": "files",
+                              "files--clone": "clone", "files--app-browser": "browser",
+                              "files--reader": "browser",
+                              # The lanes that need what was never made fail with the one that should have made it.
+                              "reader": "reader server compare perf",
+                              "rust-conformance-build": "build rust server compare perf"}.items():
+            with self.subTest(failure=failure):
+                self.verify(failure, "FAIL")
+                self.assertTrue(self.last_line().endswith(f"| {lane}"), self.last_line())
+
+    def test_a_failure_hides_nothing_that_can_still_run(self):
+        needs_reader = {"rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files--reader"}
+        needs_binaries = needs_reader - {"files--reader"} | {"rust-check-tests"}
+        lanes = {"rust-conformance-build", "rust-check-lints", "rust-check-tests", "rust-ship", "review", "native", "reader",
+                 "files", "files--app-browser"} | needs_reader
+        self.assertEqual(lanes, self.steps_of("", "PASS") - {"files--clone"})
+        for failure in sorted(lanes - {"files--app-browser", "files--reader"}):
+            never = {"reader": needs_reader, "rust-conformance-build": needs_binaries}.get(failure, set())
+            with self.subTest(failure=failure):
+                ran = self.steps_of(failure, "FAIL")
+                self.assertEqual(lanes - never - {"files--reader"}, ran - {"files--clone", "files--reader"})
+
+    def steps_of(self, failure, expected):
+        (self.home / "steps").unlink(missing_ok=True)
+        self.verify(failure, expected)
+        return set((self.home / "steps").read_text().splitlines())
 
     def coverage_runs(self):
         return (self.home / "steps").read_text().splitlines().count("rust-coverage")
@@ -228,6 +250,15 @@ fi
         gate = self.source / "tools/dev/flutter-gate"
         gate.write_text(gate.read_text().replace('lane files "tools/dev/test-files run"', "lane files true"))
         self.verify()
+
+    def test_a_commit_whose_browser_tests_are_one_part_still_runs_them_all(self):
+        old = self.source / "tools/dev/test-files"
+        old.write_text(old.read_text().replace("# --app-browser --reader: this one can run its browser tests in two parts.\n", ""))
+        self.verify()
+        steps = (self.home / "steps").read_text().splitlines()
+        self.assertEqual(["files--browser"], [step for step in steps if "browser" in step or "reader" in step and "files" in step])
+        self.verify("files--browser", "FAIL")
+        self.assertTrue(self.last_line().endswith("| browser"))
 
     def test_a_previous_build_cannot_supply_the_artifacts(self):
         self.verify()
