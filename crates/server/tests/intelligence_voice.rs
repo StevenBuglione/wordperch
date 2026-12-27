@@ -309,6 +309,30 @@ async fn only_the_operator_with_the_voice_on_may_talk() {
 }
 
 #[tokio::test]
+async fn turning_the_voice_or_the_account_off_ends_the_call_that_is_running() {
+    for switch in [
+        "UPDATE server_setting SET value='false' WHERE name='ai.codex_voice'",
+        "UPDATE server_setting SET value='bob' WHERE name='ai.codex_operator'",
+        "DELETE FROM server_setting WHERE name='ai.codex_operator'",
+    ] {
+        let world = world().await;
+        world.link().await;
+        let stops_when_asked = opened("chatgpt").input().stdout(&reply(5, &json!({}))).input();
+        world.engine.queue(&world.image, stops_when_asked);
+        let mut device = world.talk("ann", Limits::default()).await;
+        assert_eq!(device.json().await, json!({"type": "connected"}));
+        run(&world.store, switch);
+        assert_eq!(device.json().await["code"], "codex_voice_dropped", "{switch}");
+        device.ended("dropped").await;
+        let sent = world.sent().len();
+        let mut again = world.talk("ann", Limits::default()).await;
+        assert_eq!(again.json().await["type"], "denied", "{switch}");
+        assert_eq!(world.sent().len(), sent, "nothing more went to ChatGPT: {switch}");
+        early::until("its container is gone", || world.engine.containers() == 0).await;
+    }
+}
+
+#[tokio::test]
 async fn the_passage_is_taken_from_what_the_reader_has_read() {
     let world = world().await;
     run(

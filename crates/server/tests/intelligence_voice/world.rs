@@ -350,7 +350,11 @@ impl World {
     }
 
     pub(crate) fn live_reading(&self, agent: Arc<dyn VoiceAgent>, reading: Reading) -> Device {
-        self.conversation(agent, "ann", Limits::default(), (true, true), reading)
+        self.live_within(agent, Limits::default(), reading)
+    }
+
+    pub(crate) fn live_within(&self, agent: Arc<dyn VoiceAgent>, limits: Limits, reading: Reading) -> Device {
+        self.conversation(agent, "ann", limits, (true, true), reading)
     }
 
     fn conversation(

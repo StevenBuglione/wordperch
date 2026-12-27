@@ -309,6 +309,41 @@ async fn a_stopped_explain_kills_its_container() {
 }
 
 #[tokio::test]
+async fn turning_claude_off_kills_the_container_of_the_explain_that_is_running() {
+    let world = world().await;
+    world.volume("ann").await;
+    world.status(true, "claude.ai");
+    world.engine.queue(&world.image, Transcript::new(0).held());
+    let on = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let switch = Arc::clone(&on);
+    let readers = ReaderProviders::new(Arc::new(world.provider()))
+        .while_offered(Arc::new(move || switch.load(std::sync::atomic::Ordering::SeqCst)));
+    let (_dir, store) = support::store::store();
+    let tasks = wordperch_intelligence::tasks::store::Tasks::new(Arc::clone(&store));
+    let gated = wordperch_intelligence::gate::Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &support::store::Open,
+        runs: true,
+    };
+    let route = wordperch_providers::routes::claude(support::store::entry("claude", readers), &world.provider());
+    let call = support::store::call(&route, "explain", 0);
+    let request = support::store::study_explain(&[PASSAGE]);
+    let run = wordperch_intelligence::gate::run_task::<Domains>(&gated, &route, call, request, false);
+    let switching = async {
+        while world.engine.containers() == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        on.store(false, std::sync::atomic::Ordering::SeqCst);
+    };
+    let (ended, ()) = tokio::join!(run, switching);
+    assert_eq!(ended.unwrap_err().to_string(), "ai_provider_not_found");
+    assert_ne!(support::store::receipt(&store).as_deref(), Some("started"));
+    world.emptied().await;
+}
+
+#[tokio::test]
 async fn an_explain_stopped_while_its_container_is_created_leaves_none_behind() {
     let world = world().await;
     let provider = world.provider();

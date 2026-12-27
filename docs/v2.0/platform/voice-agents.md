@@ -708,7 +708,6 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
   events. It needs a translator of its own.
 - **A Codex answer that hadn't started** when the reader pressed Stop can't be told from the next one if Codex leaves
   out item ids.
-- **Disconnecting the owner's service** doesn't end a talk that is already running. Turning a plugin off does.
 - **TVs have no Talk.**
 
 ## A combined mode, for later

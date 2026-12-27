@@ -241,7 +241,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         .await
         .unzip();
     let backing = backing(api, &held, &open, &picked, &past).await;
-    let reading = reading::<S>(tasks.store(), held, &reader, &open);
+    let reading = reading::<S>(tasks.store(), held, &reader, &open, &picked.found.agent.about().id);
     let cards = shows_cards::<S>(tasks.store(), &reader, &open);
     let talk = Talk::<S> {
         id,
@@ -362,11 +362,12 @@ fn reading<S: Services>(
     token: Token,
     reader: &str,
     open: &voice::Open,
+    agent: &str,
 ) -> voice::session::Reading {
-    let (store, who) = (Arc::clone(store), reader.to_owned());
+    let (store, who, agent) = (Arc::clone(store), reader.to_owned(), agent.to_owned());
     let lost = move || {
         store
-            .read(|db| access::lost::<S>(db, &token, &who))
+            .read(|db| agents::lost::<S>(db, &token, &who, &agent))
             .unwrap_or(Some(voice::session::Lost::SignIn))
     };
     voice::session::Reading {

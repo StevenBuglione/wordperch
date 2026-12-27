@@ -7,6 +7,8 @@
 mod leaving;
 #[path = "readers/noting.rs"]
 mod noting;
+#[path = "readers/offered.rs"]
+mod offered;
 
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};

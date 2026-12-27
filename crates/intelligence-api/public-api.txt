@@ -758,7 +758,7 @@ tasks::problems::const NOTES_FULL: & str
 tasks::problems::const NOTES_MOVED_BACK: & str
 tasks::problems::const NOTES_UNUSABLE: & str
 tasks::problems::const NOTES_WAITED: & str
-tasks::problems::const RETRYABLE: [& str ; 15]
+tasks::problems::const RETRYABLE: [& str ; 16]
 tasks::problems::const STOPPED: & str
 tasks::problems::const TV_BY_USE_OFF: & str
 tasks::problems::const TV_OFF: & str
@@ -943,7 +943,7 @@ voice::purpose::const NOTHING_READ: & str
 voice::purpose::impl Purpose::const fn code (self) -> & 'static str
 voice::purpose::impl Purpose::fn known (code : & str) -> Option < Self >
 voice::session::# [derive (Clone)] pub struct Reading { pub href : String , pub offset : i32 , pub until : Option < i32 > , pub tracked : bool , pub lost : std :: sync :: Arc < dyn Fn () -> Option < Lost > + Send + Sync > , }
-voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Lost { SignIn , Ai , }
+voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Lost { SignIn , Ai , Voice , }
 voice::session::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Limits { pub max : i64 , pub idle : i64 , pub listen : i64 , pub recheck : i64 , pub quiet : i64 , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Incoming { Text (String) , Binary (Vec < u8 >) , }
 voice::session::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outgoing { Text (String) , Binary (Vec < u8 >) , Close (u16 , String) , }

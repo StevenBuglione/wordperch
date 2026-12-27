@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+use tokio::time::{Interval, MissedTickBehavior};
 use wordperch_core::language::Language;
 use wordperch_core::told::Told;
 use wordperch_harness_api::{
@@ -17,14 +18,17 @@ use super::run::{arguments, told};
 use super::webrtc::{PendingWebRtc, WebRtcSession};
 use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
 use crate::accounts::codex_not_for_you;
+use crate::accounts::offered::connected;
 use crate::desk::{Connected, sharing};
 use crate::harness::Talk;
+use crate::readers::GLANCE;
 use crate::settings::Settings;
 use crate::{AccountProvider as _, AccountStatus, Failure, Problem};
 
 const REPLY: Duration = Duration::from_secs(30);
 
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
+const TURNED_OFF: &str = "was turned off during the conversation";
 pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
 
 static ABOUT: LazyLock<About> = LazyLock::new(|| About {
@@ -71,6 +75,8 @@ struct Live {
     provider: CodexProvider,
     reader: String,
     signed_out: bool,
+    glance: Interval,
+    over: bool,
 }
 
 impl std::fmt::Debug for Live {
@@ -262,6 +268,8 @@ impl CodexVoice {
             None => None,
         };
         took(asked, started, greeted, began.elapsed());
+        let mut glance = tokio::time::interval(GLANCE);
+        glance.set_missed_tick_behavior(MissedTickBehavior::Delay);
         Ok(Live {
             talk: opened,
             webrtc,
@@ -270,6 +278,8 @@ impl CodexVoice {
             provider: self.provider.clone(),
             reader: reader.to_owned(),
             signed_out: false,
+            glance,
+            over: false,
         })
     }
 
@@ -348,7 +358,7 @@ impl Talking for Live {
     }
 
     fn heard(&mut self) -> Pending<'_, Option<Output>> {
-        Box::pin(self.next_output())
+        Box::pin(self.next())
     }
 
     fn waited(&self) -> Option<Duration> {
@@ -391,34 +401,54 @@ impl Live {
         }
     }
 
-    async fn next_output(&mut self) -> Option<Output> {
-        let Some(webrtc) = &mut self.webrtc else {
-            let output = self.talk.heard().await;
-            self.note(output.as_ref());
-            return output;
-        };
+    async fn still_allowed(&self) -> bool {
+        let inner = &self.provider.0;
+        connected(&inner.hosting, PROVIDER) && matches!(inner.vault.voice(&self.reader).await, Ok(None))
+    }
+
+    async fn next(&mut self) -> Option<Output> {
+        if self.over {
+            return None;
+        }
         loop {
-            let next = tokio::select! {
-                output = webrtc.heard() => Either::Media(output),
-                output = self.talk.heard() => Either::Control(output),
-            };
-            match next {
-                Either::Media(output)
-                | Either::Control(
-                    output @ (Some(
-                        Output::Ended(_)
-                        | Output::Work { .. }
-                        | Output::Reasoning { .. }
-                        | Output::UsedTool(_)
-                        | Output::Usage(_),
-                    )
-                    | None),
-                ) => {
+            tokio::select! {
+                output = said(&mut self.talk, self.webrtc.as_mut()) => {
                     self.note(output.as_ref());
                     return output;
                 }
-                Either::Control(Some(_)) => {}
+                _ = self.glance.tick() => {}
             }
+            if !self.still_allowed().await {
+                self.over = true;
+                let ended = harness::Failure::new(harness::Problem::NotAllowed, TURNED_OFF);
+                return Some(Output::Ended(Outcome::Failed(ended)));
+            }
+        }
+    }
+}
+
+async fn said(talk: &mut Talk, webrtc: Option<&mut WebRtcSession>) -> Option<Output> {
+    let Some(webrtc) = webrtc else {
+        return talk.heard().await;
+    };
+    loop {
+        let next = tokio::select! {
+            output = webrtc.heard() => Either::Media(output),
+            output = talk.heard() => Either::Control(output),
+        };
+        match next {
+            Either::Media(output)
+            | Either::Control(
+                output @ (Some(
+                    Output::Ended(_)
+                    | Output::Work { .. }
+                    | Output::Reasoning { .. }
+                    | Output::UsedTool(_)
+                    | Output::Usage(_),
+                )
+                | None),
+            ) => return output,
+            Either::Control(Some(_)) => {}
         }
     }
 }

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_intelligence_api::assistant::models::TIDY;
@@ -6,7 +8,7 @@ use wordperch_intelligence_api::tasks::store::Start;
 use wordperch_intelligence_api::usage::NOTES_A_DAY;
 
 use super::super::step_aside;
-use super::{ANN, BOOK, HOUR, QUIET, Session, Step, answer, desk, newest, say};
+use super::{ANN, BOOK, HOUR, QUIET, Session, Step, again, answer, desk, ended, newest, say};
 
 const DAY: i64 = 24 * HOUR;
 
@@ -175,6 +177,38 @@ async fn a_chat_that_starts_while_notes_are_written_goes_first_and_the_notes_com
     assert_eq!(session.sent(), 1, "not straight after");
     session.passes(2 * QUIET).await;
     assert_eq!((session.sent(), session.titles().len()), (2, 3));
+}
+
+#[tokio::test]
+async fn turning_the_account_off_ends_the_notes_and_none_are_lost() {
+    let session = Session::new();
+    session.will(vec![Step::Hang]);
+    let every = ["small", "large", "strict", "paid"];
+    let switching = async {
+        session.world.script.reached.notified().await;
+        session.world.script.turned_off.lock().unwrap().extend(every);
+    };
+    let ending = async { tokio::join!(session.passes(0), switching) };
+    tokio::time::timeout(Duration::from_secs(60), ending)
+        .await
+        .expect("they end at once, not when the account gives up");
+    let open = "SELECT count(*) FROM ai_operation WHERE state='started'";
+    assert_eq!(session.world.count(open), 0, "its receipt is closed");
+    assert_eq!((session.sent(), session.titles().len()), (1, 0));
+    session.passes(2 * DAY).await;
+    assert_eq!(
+        (session.sent(), session.waiting().await),
+        (1, 2),
+        "nothing more is sent"
+    );
+    let stopped = newest(&session).await;
+    assert_eq!(stopped["retryable"], true, "{stopped}");
+    session.world.script.turned_off.lock().unwrap().clear();
+    session.will(vec![Step::Fill(answer())]);
+    let (_, trying) = again(&session, ANN, stopped["id"].as_str().unwrap()).await;
+    ended(&session, trying["id"].as_str().unwrap()).await;
+    assert_eq!((session.sent(), session.titles().len()), (2, 3));
+    assert_eq!(session.waiting().await, 0);
 }
 
 #[tokio::test]

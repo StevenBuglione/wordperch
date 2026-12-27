@@ -135,6 +135,30 @@ fn turning_opencode_on_hides_and_changes_no_other_sign_in() {
 }
 
 #[test]
+fn an_account_already_in_use_notices_that_the_owner_turned_it_off() {
+    let home = Household::new();
+    home.opens_its_programs();
+    home.set("ai.reader_opencode", "true");
+    let accounts = home.accounts(ONLY_PROGRAMS);
+    let held = |id: &str| accounts.get(id).unwrap().connections;
+    for (id, switch, off, on) in [
+        ("claude", "ai.claude_readers", "false", "true"),
+        ("codex", "ai.codex_operator", "bob", "ann"),
+        ("openrouter", "ai.reader_opencode", "false", "true"),
+    ] {
+        let in_use = held(id);
+        assert!(in_use.offered("ann"), "{id}");
+        home.set(switch, off);
+        assert!(!in_use.offered("ann"), "{id}");
+        home.set(switch, on);
+        assert!(in_use.offered("ann"), "{id}");
+    }
+    let named = home.accounts(ROUTER_NAMED_FIRST).get("openrouter").unwrap().connections;
+    home.set("ai.reader_opencode", "false");
+    assert!(named.offered("ann"), "the server's own settings file names this one");
+}
+
+#[test]
 fn opencode_opens_no_sign_in_the_owner_keeps_closed() {
     let home = Household::new();
     home.set("ai.reader_opencode", "true");
