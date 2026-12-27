@@ -208,6 +208,11 @@ def main():
     if options.action == "check" or problems:
         print(f"test-files: {len(tests.all)} test files, {len(problems)} problems")
         return 1 if problems else 0
+    if "reader" in BROWSERS.get(options.group, ()):
+        page = subprocess.run([sys.executable, ROOT / "apps/flutter/tool/built_from.py", "check",
+                               ROOT / "apps/flutter/build/reader"], stderr=subprocess.PIPE, text=True)
+        if page.returncode:
+            sys.exit(f"test-files: {page.stderr.strip()}")
     failed = []
     with tempfile.TemporaryDirectory(prefix="wordperch-test-files-") as home:
         work, absent = jobs(tests, options.group, home)
