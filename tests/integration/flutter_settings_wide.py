@@ -110,7 +110,7 @@ def server(settings):
 
 
 def special_days(settings, wp, owner):
-    """A day added with only the keyboard and a name leads Home, and holidays are one switch."""
+    """A day added with only the keyboard leads Home. Escape and Back wait while a slow server removes it."""
     page = settings.page
     settings.row(WORDS.specialDays).last.click()
     settings.row(WORDS.specialDaysAdd).last.click()
@@ -130,8 +130,19 @@ def special_days(settings, wp, owner):
     day.click()
     button(page, WORDS.commonRemove).last.click()
     page.wait_for_timeout(700)
+    held = []
+    slow = re.compile("admin/home/dates/")
+    page.route(slow, held.append)
+    button(page, WORDS.commonRemove).last.click()
+    page.wait_for_timeout(700)
+    page.keyboard.press("Escape")
+    page.go_back()
+    page.wait_for_timeout(700)
+    assert len(held) == 1
     with page.expect_response(lambda reply: reply.request.method == "DELETE" and "admin/home" in reply.url):
-        button(page, WORDS.commonRemove).last.click()
+        held[0].continue_()
+    page.unroute(slow)
+    settings.at("admin/special-days", WORDS.specialDays)
     expect(settings.row(WORDS.specialDaysAdd).last).to_be_visible()
     expect(settings.row("Lantern night")).to_have_count(0)
     settings.escape()
