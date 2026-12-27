@@ -289,10 +289,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
     return [
       if (!item.reviewed)
         PhoneGroup([
-          PhoneRow(switch (item.registry) {
-            final source? => w.marketNotReviewed(source),
-            null => w.marketNotReviewedFile,
-          }),
+          PhoneRow(
+            item.registry == null
+                ? w.marketNotReviewedFile
+                : w.marketNotReviewed(item.release?.source ?? item.maker),
+          ),
         ]),
       MarketPoints(w.marketYouGet, item.gets, icon: Icons.check),
       MarketPoints(w.marketKnow, item.know, icon: Icons.info_outline),

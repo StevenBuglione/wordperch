@@ -752,4 +752,5 @@
     <string name="problem_registry_added">Ese registro ya está añadido.</string>
     <string name="problem_registry_silent">Ese registro no ha respondido. Revisa su dirección o inténtalo más tarde.</string>
     <string name="problem_registry_unsigned">Este registro no está firmado con la clave que añadiste, así que no se puede instalar nada de él.</string>
+    <string name="problem_developer_plugins">WordPerch no ha revisado este complemento. Para usarlo, activa Complementos de desarrollador en esta página.</string>
 </resources>

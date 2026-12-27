@@ -845,4 +845,5 @@
     <string name="problem_registry_added">That registry is already added.</string>
     <string name="problem_registry_silent">That registry didn’t answer. Check its address, or try again later.</string>
     <string name="problem_registry_unsigned">This registry isn’t signed with the key you added, so nothing in it can be installed.</string>
+    <string name="problem_developer_plugins">WordPerch hasn’t reviewed this plugin. To use it, turn on Developer plugins on this page.</string>
 </resources>

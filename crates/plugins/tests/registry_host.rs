@@ -43,6 +43,14 @@ async fn a_registry_installs_through_the_host() {
     };
     let id = registries.add(&input).unwrap().id;
 
+    wordperch_plugins::reviewed::set_developer(&lab.store, false).unwrap();
+    match registries.install(&id, &request(LAB, LAB_PERMISSIONS), &lab.host).await {
+        Err(Error::Refused(failure)) => assert_eq!(failure.code, "developer_plugins_off", "{}", failure.detail),
+        other => panic!("{other:?}"),
+    }
+    assert!(lab.host.plugin(LAB).is_none());
+    wordperch_plugins::reviewed::set_developer(&lab.store, true).unwrap();
+
     let info = registries
         .install(&id, &request(LAB, LAB_PERMISSIONS), &lab.host)
         .await

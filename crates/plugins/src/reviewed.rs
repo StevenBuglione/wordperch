@@ -13,9 +13,9 @@ const KEPT: &str = "kept";
 
 pub(crate) fn developer_off(language: Language) -> &'static str {
     language.pick(
-        "WordPerch hasn't reviewed this plugin. Turn on developer plugins in Admin, Plugins to use it.",
-        "WordPerch no ha revisado este complemento. Para usarlo, activa los complementos de desarrollo en \
-         Administración, Complementos.",
+        "WordPerch hasn't reviewed this plugin. To use it, turn on Developer plugins under Plugins, Custom plugins.",
+        "WordPerch no ha revisado este complemento. Para usarlo, activa Complementos de desarrollador en \
+         Complementos, Complementos propios.",
     )
 }
 
