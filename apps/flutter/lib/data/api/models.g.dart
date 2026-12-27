@@ -13029,6 +13029,7 @@ final class HomeBook {
     this.chapterWordsLeft,
     this.rating,
     this.finishedAt,
+    this.lastReadAt,
     this.authors,
     this.firstPublished,
     this.recording,
@@ -13059,6 +13060,7 @@ final class HomeBook {
     chapterWordsLeft: switch (json['chapterWordsLeft']) { null => null, final v => (v as num).toInt() },
     rating: switch (json['rating']) { null => null, final v => HomeBookRating.fromJson(v) },
     finishedAt: switch (json['finishedAt']) { null => null, final v => (v as num).toInt() },
+    lastReadAt: switch (json['lastReadAt']) { null => null, final v => (v as num).toInt() },
     authors: switch (json['authors']) { null => null, final v => [for (final e in v as List) BookAuthor.fromJson(e as Json)] },
     firstPublished: switch (json['firstPublished']) { null => null, final v => (v as num).toInt() },
     recording: switch (json['recording']) { null => null, final v => BookRecording.fromJson(v as Json) },
@@ -13088,6 +13090,7 @@ final class HomeBook {
   final int? chapterWordsLeft;
   final HomeBookRating? rating;
   final int? finishedAt;
+  final int? lastReadAt;
   final List<BookAuthor>? authors;
   final int? firstPublished;
   final BookRecording? recording;
@@ -13117,6 +13120,7 @@ final class HomeBook {
     if (chapterWordsLeft != null) 'chapterWordsLeft': chapterWordsLeft!,
     if (rating != null) 'rating': rating!.toJson(),
     if (finishedAt != null) 'finishedAt': finishedAt!,
+    if (lastReadAt != null) 'lastReadAt': lastReadAt!,
     if (authors != null) 'authors': [for (final e in authors!) e.toJson()],
     if (firstPublished != null) 'firstPublished': firstPublished!,
     if (recording != null) 'recording': recording!.toJson(),
@@ -26433,16 +26437,20 @@ final class VideoCard {
 final class VideoCards {
   const VideoCards({
     required this.works,
+    this.lastWatchedAt,
   });
 
   factory VideoCards.fromJson(Json json) => VideoCards(
     works: switch (json['works']) { final v? => [for (final e in v as List) VideoCard.fromJson(e as Json)], _ => throw const FormatException('works') },
+    lastWatchedAt: switch (json['lastWatchedAt']) { null => null, final v => (v as num).toInt() },
   );
 
   final List<VideoCard> works;
+  final int? lastWatchedAt;
 
   Json toJson() => {
     'works': [for (final e in works) e.toJson()],
+    if (lastWatchedAt != null) 'lastWatchedAt': lastWatchedAt!,
   };
 }
 
