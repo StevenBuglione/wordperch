@@ -5,6 +5,7 @@ import '../../domain/recording.dart';
 import '../api.dart';
 import '../api/models.g.dart';
 import '../catalog.dart';
+import '../plays_here.dart';
 import 'kept_item.dart';
 import 'sound_files.dart';
 import 'storage.dart';
@@ -36,6 +37,7 @@ class KeptRecording implements KeptItem {
     'version': details.version,
     'bytes': sizeOf(details),
     'lengthMs': details.audiobook.lengthMs,
+    'format': onlyFormatOf(details),
   };
 
   static int sizeOf(AudiobookDetails details) =>
@@ -90,6 +92,7 @@ class KeptRecording implements KeptItem {
       'latest': true,
       'narrator': ?data['narrator'],
       'lengthMs': ?data['lengthMs'],
+      'format': ?data['format'],
     },
   });
 
