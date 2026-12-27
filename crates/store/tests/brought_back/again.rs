@@ -23,6 +23,9 @@ impl<'a> Again<'a> {
         trip.back().writes.unwrap();
         fs::create_dir(trip.at("kept")).unwrap();
         fs::copy(trip.at("writes.json"), trip.at("kept/writes.json")).unwrap();
+        if trip.at("aside.json").exists() {
+            fs::copy(trip.at("aside.json"), trip.at("kept/aside.json")).unwrap();
+        }
         fs::copy(trip.at("ready").join(WITHOUT_WRITES), Self::kept(trip)).unwrap();
         fs::create_dir(trip.at("again")).unwrap();
         fs::copy(
