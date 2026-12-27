@@ -96,6 +96,7 @@ pub(crate) fn page(db: &Connection, reader: &str, id: &str) -> Result<NotePage> 
     Ok(NotePage {
         page: card,
         chapter_titles: printed::titles(db, &blocks)?,
+        pairs: Vec::new(),
         blocks: blocks.iter().map(Block::wire).collect(),
         links: links(db, reader, id)?,
         linked_from: linked_from(db, reader, id)?,

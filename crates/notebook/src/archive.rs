@@ -11,7 +11,7 @@ use crate::model::{self, Block, Page, all_pages, blocks, json, written};
 use crate::plan::{Before, chapter};
 use crate::read::same_books;
 use crate::record::{self, Did, touches};
-use crate::{check, order, quiet, way};
+use crate::{check, order, pairs, quiet, way};
 
 const INVALID: Error = Error::Failure("invalid_archive");
 
@@ -24,6 +24,8 @@ struct Archive {
     way: way::Kept,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     chapter_questions: Vec<quiet::Kept>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pairs: Vec<pairs::Kept>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -73,6 +75,7 @@ pub(crate) fn export<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Opti
         }
     }
     let exported: HashSet<&str> = archive.pages.iter().map(|kept| kept.page.id.as_str()).collect();
+    let pairs = pairs::export(db, reader, &exported)?;
     let mut changes = changes(db, reader)?;
     for change in &mut changes {
         change.pages = touches(db, &change.id)?
@@ -87,6 +90,7 @@ pub(crate) fn export<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Opti
     }
     changes.retain(|change| !change.pages.is_empty());
     archive.changes = changes;
+    archive.pairs = pairs;
     archive.way = way::export(db, reader, only.as_deref())?;
     archive.chapter_questions = quiet::export::<P>(db, reader, book)?;
     serde_json::to_value(archive).map_err(|_| Error::Internal("the notebook could not be exported"))
@@ -246,6 +250,7 @@ pub(crate) fn restore(db: &Connection, reader: &str, exported: &Value) -> Result
     }
     way::restore(db, reader, &archive.way, now_millis())?;
     quiet::restore(db, reader, &archive.chapter_questions)?;
+    pairs::restore(db, reader, &archive.pairs)?;
     Ok(restored)
 }
 

@@ -396,6 +396,7 @@ impl<'a> Judge<'a> {
             clashes: Vec::new(),
             dropped: Vec::new(),
             wonders: Wonders::default(),
+            pairs: Vec::new(),
         })
     }
 }

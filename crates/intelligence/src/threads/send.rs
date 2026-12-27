@@ -10,9 +10,10 @@ use super::{
     ANSWERED, AccountsOf, Answer, Answerer, Outgoing, Question, RETRYABLE, SharedAccounts, Threads, UNTITLED, Writing,
     choice_text, clean_title, insert, lock, messages, usable, uuid_shaped,
 };
+use crate::rules::spaces::without_note_words;
 use crate::spaces;
 use crate::tasks::model::Event;
-use crate::tasks::model::{Message, Part, Role, SendResult, Status, Thread};
+use crate::tasks::model::{Context, Message, Part, Role, SendResult, Status, Thread};
 use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::Link;
 
@@ -211,7 +212,7 @@ impl Threads {
             thread: id.to_owned(),
             role: Role::Assistant,
             parts,
-            context: Vec::new(),
+            context: reply.drew_on.into_iter().map(Context::notes_on).collect(),
             task: task.as_ref().map(|t| t.id.clone()),
             provider: task.as_ref().and_then(|t| t.provider.clone()),
             sent: task.as_ref().and_then(|t| t.sent.clone()),
@@ -227,7 +228,9 @@ impl Threads {
                 .optional()?
                 .is_some();
             if exists {
-                insert(tx, reader, &answer)?;
+                let mut kept = answer.clone();
+                without_note_words(&mut kept.parts);
+                insert(tx, reader, &kept)?;
                 spaces::copy_places(tx, operation, &answer.id)?;
                 spaces::raise(tx, &answer.id, reply.depends.as_ref())?;
                 spaces::name_sources(tx, reader, None, std::slice::from_mut(&mut answer))?;
@@ -267,6 +270,7 @@ fn problem_answer(failure: &Error) -> Answer {
         scope: None,
         line: None,
         depends: None,
+        drew_on: Vec::new(),
     }
 }
 

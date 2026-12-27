@@ -363,6 +363,10 @@ impl World {
         self.script.asked.lock().unwrap().last().unwrap().known.clone()
     }
 
+    pub(in crate::api) fn notes(&self) -> Option<String> {
+        self.script.asked.lock().unwrap().last().unwrap().notes.clone()
+    }
+
     pub(in crate::api) fn requests(&self) -> usize {
         self.script.asked.lock().unwrap().len()
     }
@@ -493,5 +497,8 @@ pub(in crate::api) fn text_of(message: &Value) -> String {
 
 pub(in crate::api) fn citations(message: &Value) -> Vec<Value> {
     let parts = message["parts"].as_array().unwrap().iter();
-    parts.filter(|part| part["origin"] == "chat").cloned().collect()
+    parts
+        .filter(|part| part["origin"] == "chat" || part["origin"] == "note")
+        .cloned()
+        .collect()
 }

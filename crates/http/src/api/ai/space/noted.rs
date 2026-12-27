@@ -1,0 +1,146 @@
+use std::collections::HashMap;
+
+use rusqlite::Connection;
+use wordperch_core::utf16;
+use wordperch_intelligence_api::rules::ask::ask_terms;
+use wordperch_intelligence_api::rules::spaces::{DELETED_NOTE_LABEL, NOTE_LABEL, quoted};
+use wordperch_intelligence_api::spaces::{NoteLine, SharedLedger, open};
+use wordperch_intelligence_api::tasks::model::{Message, Part};
+use wordperch_library_api::catalog::Catalog as _;
+use wordperch_library_api::works::Works as _;
+use wordperch_notebook_api::{Notebook as _, Recall, Recalled};
+use wordperch_store::{Error, Result, Store};
+
+use crate::{Ports, Services};
+
+const CHARS: usize = 1_500;
+const LINE: usize = 240;
+const TITLE: usize = 80;
+
+#[derive(Debug, Clone, Copy)]
+pub(in crate::api) enum Noted<'a> {
+    Written(&'a SharedLedger),
+    Spoken,
+}
+
+fn told(line: &Recalled, key: Option<&str>, other: Option<&str>) -> String {
+    let mut about = Vec::new();
+    if !line.title.is_empty() {
+        about.push(quoted(&line.title, TITLE));
+    }
+    if line.by_reader {
+        about.push("in the reader's own words".to_owned());
+    }
+    if let Some(chapter) = line.chapter {
+        about.push(format!("chapter {chapter}"));
+    }
+    if let Some(book) = other {
+        about.push(format!("from another book, {}", quoted(book, TITLE)));
+    }
+    let key = key.map_or_else(String::new, |key| format!("[{key}] "));
+    let about = if about.is_empty() {
+        String::new()
+    } else {
+        format!("{}: ", about.join(", "))
+    };
+    format!("- {key}{about}{}", quoted(&line.text, LINE))
+}
+
+pub(in crate::api) fn notes<S: Services>(
+    db: &Connection,
+    reader: &str,
+    book: Option<&str>,
+    question: &str,
+    way: Noted<'_>,
+) -> Result<Option<String>> {
+    let recall = Recall {
+        book: book.map(str::to_owned),
+        words: ask_terms(question),
+    };
+    let work = |book: &str| S::LibraryWorks::canonical(db, book);
+    let own = book.map(work).transpose()?;
+    let mut lines = Vec::new();
+    let mut room = CHARS;
+    for line in S::Notebook::recalled::<Ports<S>>(db, reader, &recall)? {
+        let mut others = Vec::new();
+        for rested in &line.rests_on {
+            if Some(work(rested)?) != own {
+                others.push(rested.clone());
+            }
+        }
+        let other = line.book.as_ref().filter(|book| others.contains(book));
+        let other = other.map(|book| S::LibraryCatalog::title(db, book)).transpose()?;
+        let Noted::Written(ledger) = way else {
+            let said = told(&line, None, other.as_deref());
+            let size = utf16::utf16_len(&said) + 1;
+            if others.is_empty() && size <= room {
+                room -= size;
+                lines.push(said);
+            }
+            continue;
+        };
+        let mut ledger = open(ledger);
+        let key = format!("n{}", ledger.notes.len() + 1);
+        let said = told(&line, Some(&key), other.as_deref());
+        let size = utf16::utf16_len(&said) + 1;
+        if size > room {
+            continue;
+        }
+        room -= size;
+        ledger.note(NoteLine {
+            page: line.page,
+            block: line.block,
+            title: line.title,
+            text: line.text,
+        });
+        ledger.drew_on.extend(others);
+        lines.push(said);
+    }
+    Ok((!lines.is_empty()).then(|| lines.join("\n")))
+}
+
+pub(super) fn name_notes<S: Services>(store: &Store, reader: &str, messages: &mut [Message]) -> Result<()> {
+    store.read(|db| {
+        let mut pages = HashMap::new();
+        for part in messages.iter_mut().flat_map(|message| &mut message.parts) {
+            let Part::Citation {
+                label,
+                quote,
+                origin: Some(origin),
+                page,
+                block,
+                ..
+            } = part
+            else {
+                continue;
+            };
+            let Some(id) = page.clone().filter(|_| origin == "note") else {
+                continue;
+            };
+            let held = match pages.get(&id) {
+                Some(held) => held,
+                None => {
+                    let held = match S::Notebook::page(db, reader, &id) {
+                        Ok(page) => Some(page),
+                        Err(Error::Failure(_)) => None,
+                        Err(error) => return Err(error),
+                    };
+                    pages.entry(id).or_insert(held)
+                }
+            };
+            let line = held.as_ref().and_then(|page| {
+                let line = page.blocks.iter().find(|line| Some(&line.id) == block.as_ref())?;
+                Some((page.page.title.as_str(), line))
+            });
+            if let Some((title, line)) = line {
+                let named = if utf16::is_blank(title) { NOTE_LABEL } else { title };
+                named.clone_into(label);
+                *quote = Some(utf16::take(&line.text, LINE).into_owned());
+            } else {
+                DELETED_NOTE_LABEL.clone_into(label);
+                (*quote, *page, *block) = (None, None, None);
+            }
+        }
+        Ok(())
+    })
+}

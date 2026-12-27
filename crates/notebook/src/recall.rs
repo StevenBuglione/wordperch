@@ -20,6 +20,8 @@ const TITLES: usize = 24;
 const OF_ONE_PAGE: usize = 3;
 const MOST: usize = 6;
 const LINE: usize = 240;
+const SHARED: usize = 2;
+const RELATED: usize = 12;
 
 fn stem(word: &str) -> &str {
     let long = |rest: &&str| rest.chars().count() >= 4;
@@ -88,7 +90,8 @@ fn page_row(r: &Row<'_>, from: usize) -> rusqlite::Result<Page> {
 struct Asked<'a, P> {
     stems: Vec<String>,
     work: Option<String>,
-    private: String,
+    shut: String,
+    least: usize,
     fence: Fence<'a>,
     sources: HashMap<String, Option<Rc<Source>>>,
     db: &'a Connection,
@@ -136,7 +139,7 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
              WHERE notebook_page_search MATCH ? AND p.principal_id=? AND p.deleted_at IS NULL AND {OPEN}
              ORDER BY s.rank"
         ))?;
-        let mut rows = statement.query([wanted, reader, &self.private])?;
+        let mut rows = statement.query([wanted, reader, &self.shut])?;
         let mut seen = 0;
         while seen < TITLES
             && let Some(r) = rows.next()?
@@ -164,7 +167,7 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
              WHERE notebook_block_search MATCH ? AND p.principal_id=? AND p.deleted_at IS NULL AND {OPEN}
              ORDER BY s.rank"
         ))?;
-        let mut rows = statement.query([wanted, reader, &self.private])?;
+        let mut rows = statement.query([wanted, reader, &self.shut])?;
         let mut seen = 0;
         while seen < LINES
             && let Some(r) = rows.next()?
@@ -195,7 +198,7 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
             self.stems.iter().filter(said).count(),
             self.stems.iter().filter(named).count(),
         );
-        if in_all * 2 < self.stems.len() {
+        if in_all < self.least {
             return None;
         }
         let mut rests_on: BTreeSet<String> = source.page.book.iter().cloned().collect();
@@ -225,24 +228,34 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
     }
 }
 
-pub(crate) fn recalled<P: Ports<Sqlite>>(db: &Connection, reader: &str, recall: &Recall) -> Result<Vec<Recalled>> {
-    let stems = stems(&recall.words);
+struct Within<'a> {
+    work: Option<String>,
+    shut: &'a [String],
+    least: usize,
+}
+
+fn search<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    stems: Vec<String>,
+    within: Within<'_>,
+) -> Result<Vec<Found>> {
     if stems.is_empty() {
         return Ok(Vec::new());
     }
     let wanted = any_of(&stems);
-    let work = recall.book.as_ref().map(|book| P::work(db, book)).transpose()?;
     let mut fence = Fence::new(db, reader);
-    let mut private = Vec::new();
+    let mut shut = within.shut.to_vec();
     for book in books_with_pages(db, reader)? {
         if fence.private::<P>(&book)? {
-            private.push(book);
+            shut.push(book);
         }
     }
     let mut asked = Asked::<P> {
+        least: within.least,
         stems,
-        work,
-        private: written(&private)?,
+        work: within.work,
+        shut: written(&shut)?,
         fence,
         sources: HashMap::new(),
         db,
@@ -259,6 +272,33 @@ pub(crate) fn recalled<P: Ports<Sqlite>>(db: &Connection, reader: &str, recall: 
         *held += 1;
         *held <= OF_ONE_PAGE
     });
-    found.truncate(MOST);
-    Ok(found.into_iter().map(|found| found.line).collect())
+    Ok(found)
+}
+
+fn lines(found: Vec<Found>, most: usize) -> Vec<Recalled> {
+    found.into_iter().take(most).map(|found| found.line).collect()
+}
+
+pub(crate) fn recalled<P: Ports<Sqlite>>(db: &Connection, reader: &str, recall: &Recall) -> Result<Vec<Recalled>> {
+    let stems = stems(&recall.words);
+    let within = Within {
+        work: recall.book.as_ref().map(|book| P::work(db, book)).transpose()?,
+        shut: &[],
+        least: stems.len().div_ceil(2),
+    };
+    Ok(lines(search::<P>(db, reader, stems, within)?, MOST))
+}
+
+pub(crate) fn related<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    ours: &[String],
+    words: &[String],
+) -> Result<Vec<Recalled>> {
+    let within = Within {
+        work: None,
+        shut: ours,
+        least: SHARED,
+    };
+    Ok(lines(search::<P>(db, reader, stems(words), within)?, RELATED))
 }

@@ -9,6 +9,7 @@ mod journal;
 mod markdown;
 mod model;
 mod order;
+mod pairs;
 mod plan;
 mod printed;
 mod quiet;
@@ -23,8 +24,8 @@ mod writing;
 
 use serde_json::Value;
 use wordperch_contract::types::{
-    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
-    NotebookWay,
+    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NotePair, NoteScrap,
+    NotebookHome, NotebookWay,
 };
 use wordperch_notebook_api::{
     Applied, Asking, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Recall, Recalled, Restored,
@@ -94,6 +95,16 @@ impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     #[inline]
     fn recalled<P: Ports<Sqlite>>(db: &Connection, reader: &str, recall: &Recall) -> Result<Vec<Recalled>> {
         recall::recalled::<P>(db, reader, recall)
+    }
+
+    #[inline]
+    fn pairs<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<Vec<NotePair>> {
+        pairs::pairs::<P>(db, reader, page)
+    }
+
+    #[inline]
+    fn remove_pair(db: &Connection, reader: &str, pair: &str, now: i64) -> Result<Vec<String>> {
+        pairs::remove(db, reader, pair, now)
     }
 
     #[inline]

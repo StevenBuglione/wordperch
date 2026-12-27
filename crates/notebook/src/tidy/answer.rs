@@ -98,6 +98,8 @@ pub(super) struct Answer {
     pub(super) chapter_question: Option<Value>,
     #[serde(default)]
     pub(super) settled: Option<Value>,
+    #[serde(default)]
+    pub(super) across: Option<Value>,
 }
 
 pub(super) fn read(answer: &Value) -> Option<Answer> {

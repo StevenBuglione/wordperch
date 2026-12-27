@@ -133,6 +133,8 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
         origin: None,
         thread: None,
         message_id: None,
+        page: None,
+        block: None,
     }
 }
 
@@ -144,6 +146,7 @@ pub fn chat_parts(text: String) -> Answer {
     Answer {
         line: opening(&text),
         depends: None,
+        drew_on: Vec::new(),
         parts: vec![Part::Text { text }],
         scope: None,
     }
@@ -177,6 +180,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             scope,
             line,
             depends: None,
+            drew_on: Vec::new(),
         };
     }
     let bare = |s: &str| utf16::trim(utf16::trim(s).strip_suffix('?').unwrap_or(utf16::trim(s))).to_owned();
@@ -228,6 +232,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
         scope,
         line,
         depends: None,
+        drew_on: Vec::new(),
     }
 }
 
@@ -326,6 +331,7 @@ pub fn word_parts(word: &WordLookup) -> Answer {
         }),
         line: Some(word.definition.clone().unwrap_or_else(|| word.word.clone())),
         depends: None,
+        drew_on: Vec::new(),
     }
 }
 

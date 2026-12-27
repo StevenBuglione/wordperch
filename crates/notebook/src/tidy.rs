@@ -3,8 +3,9 @@ use wordperch_notebook_api::{KnownBlock, KnownPage, Outcome, Packet, Ports, Tidi
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::record::Weighed;
-use crate::{apply, quiet, record, way};
+use crate::{apply, pairs, quiet, record, way};
 
+mod across;
 pub(crate) mod ahead;
 mod answer;
 mod ask;
@@ -20,7 +21,7 @@ pub(crate) use answer::{About, number};
 pub(crate) use ask::{THEIR_RULES, asking, excerpt, list, numbered, object, scrap as scrap_line, theirs};
 pub(crate) use facts::Facts;
 pub(crate) use gather::{Held, known, new_scraps, operation, packet, pages as held_pages, spread_passages};
-pub(crate) use judge::scrap_source;
+pub(crate) use judge::{known as told_so_far, scrap_source};
 pub(crate) use said::{LONGEST_NOTE, line, one_idea, question, quoted, title};
 
 pub(crate) const WORDPERCH: &str = "wordperch";
@@ -92,6 +93,7 @@ fn applied<P: Ports<Sqlite>>(
                 way::set_aside(db, reader, older, newer)?;
             }
             quiet::keep(db, reader, packet, &tidying.wonders, now)?;
+            pairs::keep::<P>(db, reader, packet, &tidying.pairs, now)?;
             Tidied::Applied(applied)
         }
         Outcome::Conflict(_) => Tidied::Refused(CHANGED),

@@ -546,6 +546,8 @@ health
                 (method:POST) *
             agreement
               (method:POST) *
+            unresolved
+              (method:DELETE) *
             answer
               (method:POST) *
             (method:DELETE) *
@@ -708,6 +710,9 @@ health
             {change}
               undo
                 (method:POST) *
+          pairs
+            {pair}
+              (method:DELETE) *
           books
             {book}
               (method:GET) *

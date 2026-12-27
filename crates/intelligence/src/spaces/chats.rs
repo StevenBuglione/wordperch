@@ -373,7 +373,7 @@ pub fn name_sources(db: &Connection, reader: &str, at: Option<&Fence>, messages:
         let Part::Citation {
             label,
             quote,
-            origin: Some(_),
+            origin: Some(origin),
             thread,
             message_id,
             ..
@@ -381,6 +381,9 @@ pub fn name_sources(db: &Connection, reader: &str, at: Option<&Fence>, messages:
         else {
             continue;
         };
+        if origin != "chat" {
+            continue;
+        }
         let found: Option<(Option<String>, Option<String>)> = statement
             .query_row(
                 named_params! {
