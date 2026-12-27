@@ -8,7 +8,6 @@ import '../../kit.dart';
 import '../corners/icons.dart';
 import '../couch/music.dart';
 import '../front/couch/lit.dart';
-import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_options.dart' show sleepLabel;
@@ -18,7 +17,6 @@ import 'foot.dart';
 import 'heard_panels.dart';
 import 'heard_picture.dart';
 import 'held.dart';
-import 'pause/cards.dart' show PauseStrip;
 import 'pause/desk.dart';
 import 'pause/line.dart';
 import 'pause/speed.dart';
@@ -34,6 +32,7 @@ class TvHeard extends StatefulWidget {
     required this.leave,
     required this.goBack,
     this.instead,
+    this.about,
     super.key,
   });
   final LibrarySession session;
@@ -41,7 +40,7 @@ class TvHeard extends StatefulWidget {
   final CatalogBook jacket;
   final VoidCallback close, leave;
   final bool Function() goBack;
-  final ValueChanged<CatalogBook>? instead;
+  final ValueChanged<CatalogBook>? instead, about;
 
   @override
   State<TvHeard> createState() => _TvHeardState();
@@ -232,13 +231,11 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
       ..panels = heardPanels(
         words,
         book,
-        cover: SeatedCover(
-          widget.session,
-          CoverRef.of(widget.jacket),
-          PauseStrip.tall,
-          marked: false,
-        ),
         close: widget.close,
+        about: switch ((book.shelved, widget.about)) {
+          (final shelved?, final about?) => () => about(shelved),
+          _ => null,
+        },
         music: switch (book.music) {
           final music? when music.offered => () => unawaited(
             openCouchMusic(context, music),
