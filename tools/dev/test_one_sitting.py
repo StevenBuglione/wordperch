@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """What the prepared books and the filling step have to keep to, without a server."""
-import sealed_tests  # noqa: F401  (first: it seals the home folder)
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 import json
 from pathlib import Path
 import re
