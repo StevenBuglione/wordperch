@@ -241,11 +241,12 @@ def note_errors(context, origin, errors):
     """Add every error a page raises to errors."""
     # The app still talks to its server as its page goes away. WebKit drops those requests and writes this line itself,
     # which Playwright passes on as a page error, split at the first colon. The app keeps what it had to say.
-    start, end = origin.removeprefix("http:/") + "/api/v2/", " due to access control checks."
+    scheme, address = origin.split(":/", 1)
+    start, end = address + "/api/v2/", " due to access control checks."
 
     def heard(event):
         error = event.error
-        dropped = error.name == "Fetch API cannot load http"
+        dropped = error.name == f"Fetch API cannot load {scheme}"
         if not (dropped and error.message.startswith(start) and error.message.endswith(end)):
             errors.append(str(error)[:120])
 
