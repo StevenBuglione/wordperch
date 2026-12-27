@@ -1,6 +1,6 @@
 use super::*;
 
-const AI: [&str; 3] = ["wordperch-codex", CLAUDE, "wordperch-opencode"];
+const AI: [&str; 3] = [CHATGPT, CLAUDE, "wordperch-opencode"];
 
 #[tokio::test]
 async fn a_new_server_offers_every_ai_and_has_none_installed() {
@@ -87,6 +87,35 @@ async fn an_install_can_be_cancelled_and_tried_again() {
 }
 
 #[tokio::test]
+async fn chatgpt_connects_with_one_request_and_can_be_cancelled_and_tried_again() {
+    let world = World::with_chatgpt().await;
+    let second = "/vendor/codex-companion";
+    world.vendor.registry.hold_file(second, 6);
+    assert_eq!(state(&world.get(CHATGPT).await), "INSTALLING");
+    let downloading = world.until(CHATGPT, |item| step(item, "DOWNLOAD") == "NOW").await;
+    assert_eq!(step(&downloading, "PLUGIN"), "DONE");
+    let cancel = "admin/marketplace/wordperch-codex/cancel";
+    assert_eq!(state(&world.ok("POST", cancel, Value::Null).await), "STOPPED");
+
+    world.vendor.registry.set_file(second, b"not what the vendor published");
+    world.vendor.registry.release_file(second);
+    world.get(CHATGPT).await;
+    let failed = world.until(CHATGPT, |item| state(item) == "STOPPED").await;
+    assert_eq!(
+        failed["progress"]["problem"],
+        "The download from OpenAI didn't finish. Check this server's internet connection, then try again."
+    );
+
+    world.vendor.publish_chatgpt("9.0.0");
+    world.get(CHATGPT).await;
+    let done = world.until(CHATGPT, |item| state(item) == "INSTALLED").await;
+    assert!(done["progress"].is_null(), "{done}");
+    assert_eq!(done["program"]["installed"], "9.0.0");
+    let settings = world.ok("GET", "admin/settings", Value::Null).await;
+    assert_eq!(settings["codexOffered"], true, "installing it is the only switch");
+}
+
+#[tokio::test]
 async fn a_failed_download_says_what_happened_in_plain_words() {
     let world = World::new(passing()).await;
     world
@@ -99,6 +128,15 @@ async fn a_failed_download_says_what_happened_in_plain_words() {
     assert_eq!(
         problem,
         "The download from Anthropic didn't finish. Check this server's internet connection, then try again."
+    );
+    let spanish = world.item_in_spanish(CLAUDE).await;
+    assert_eq!(
+        spanish["progress"]["problem"],
+        "La descarga de Anthropic no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
+    );
+    assert_eq!(
+        spanish["stops"],
+        "Nadie podrá preguntarle nada. Los chats ya guardados se conservan."
     );
 }
 

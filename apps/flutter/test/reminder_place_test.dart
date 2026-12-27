@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/alerts/alerts.dart';
 import 'package:wordperch_playground/data/alerts/device.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/reader/alert_words.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/settings/phone_notifications.dart';
 import 'package:wordperch_playground/reader/settings/phone_rows.dart';
@@ -22,7 +23,7 @@ class _Device implements AlertDevice {
   @override
   String get name => 'Synthetic';
   @override
-  String get service => 'test';
+  AlertRoute get route => AlertRoute.push;
   @override
   bool get background => false;
   @override
@@ -51,6 +52,7 @@ class _Session extends LibrarySession {
   late final _alerts = DeviceAlerts(
     account,
     reader.id,
+    wording: reminderWords,
     locate: () async => host,
     read: (_) async => {},
     write: (_) async {},

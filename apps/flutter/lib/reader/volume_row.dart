@@ -42,7 +42,9 @@ class VolumeRow extends StatelessWidget {
     final number = book.volumeNumber;
     final label = [
       if (number != null)
-        portrait ? context.words.libraryVolumeNumber(number) : 'Vol. $number',
+        portrait
+            ? context.words.libraryVolumeNumber(number)
+            : context.words.readerVolumeShort(number),
       if (book.status == 'finished')
         context.words.libraryStatusFinished
       else if (book.status == 'reading')

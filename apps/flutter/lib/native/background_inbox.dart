@@ -46,6 +46,7 @@ Future<void> pollInbox() async {
       timeout: const Duration(seconds: 6),
     );
     if (await cookies.load(api.address(Operation.readerInbox)) == null) return;
+    api.language = values['alerts.language'];
     final account = ReaderAccount(api);
     if (values['action'] == 'renew') {
       final id = values['push.device'];

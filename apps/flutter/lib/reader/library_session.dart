@@ -37,6 +37,7 @@ import '../data/offline/font_cache.dart';
 import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
+import '../data/offline/replay.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/sound_carrier.dart';
 import '../data/offline/sound_files.dart';
@@ -52,6 +53,7 @@ import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/tv_covers.dart';
 import '../data/waiting_places.dart';
+import 'alert_words.dart';
 import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
@@ -125,7 +127,7 @@ class LibrarySession extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  void resumePending(void Function(String) notice) {
+  void resumePending(void Function(QueueNotice) notice) {
     final store = platformStore();
     if (store == null) return;
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
@@ -227,7 +229,7 @@ class LibrarySession extends ChangeNotifier {
   Future<void> closeFilm() async => filmRun.value?.close();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
-  late final alerts = DeviceAlerts(account, reader.id);
+  late final alerts = DeviceAlerts(account, reader.id, wording: reminderWords);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
@@ -276,6 +278,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book)? readBook, showBook;
   void Function(BuildContext context, String id)? openNote;
   void Function(CatalogBook book, {ReadingWay? way})? readAgain;
+  void Function(CatalogBook book, ReadingWay way)? readNext;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
@@ -288,7 +291,7 @@ class LibrarySession extends ChangeNotifier {
   ValueChanged<CatalogBook>? catchUpOn;
   void Function(String name, List<CatalogBook> books)? startProject;
   bool _projects = false;
-  Future<void> Function(String book)? keepDocked;
+  Future<bool> Function(String book)? keepDocked;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)
     ..changed = elsewhere.heard;
@@ -401,6 +404,10 @@ class LibrarySession extends ChangeNotifier {
   void speak(String language, int wpm) {
     helpers.speak(language, wpm);
     homeRest.pace(wpm);
+    if (api.language != language) {
+      api.language = language;
+      unawaited(alerts.languageChanged());
+    }
     final before = _language;
     _language = language;
     if (before != null && before != language && _home != null) {

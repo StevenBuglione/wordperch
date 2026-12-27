@@ -206,7 +206,7 @@ class _AccountDetailState extends State<AccountDetail> {
                 ),
               if (!tv && a.available)
                 ListTile(
-                  title: Text('Open ${a.label}'),
+                  title: Text(context.words.settingsOpenNamed(a.label)),
                   subtitle: Text(a.accessPage.host),
                   trailing: const WpGlyph(Icons.open_in_new),
                   onTap: () => openProvider(context, a.accessPage),

@@ -13,15 +13,15 @@ fn problems_read_as_sentences_and_group() {
     }
     hub::send(reported("ann"));
     lab.collect();
-    let problems = lab.kept.problems(None, 10).unwrap();
+    let problems = lab.kept.problems(None, 10, Language::English).unwrap();
     let mut texts: Vec<_> = problems.iter().map(|p| (p.text.as_str(), p.count)).collect();
     texts.sort_unstable();
     assert_eq!(
         texts,
         [("A search didn’t work", 3), ("The app closed unexpectedly", 1),]
     );
-    assert_eq!(lab.kept.problems(Some("ann"), 10).unwrap().len(), 1);
-    assert_eq!(lab.kept.problems(Some("bo"), 10).unwrap(), []);
+    assert_eq!(lab.kept.problems(Some("ann"), 10, Language::English).unwrap().len(), 1);
+    assert_eq!(lab.kept.problems(Some("bo"), 10, Language::English).unwrap(), []);
 }
 
 #[test]
@@ -57,9 +57,14 @@ fn a_failed_answers_page_says_why_and_which_versions() {
     failed(None, Some("skills"));
     failed(None, Some("tools"));
     lab.collect();
-    let problems = lab.kept.problems(None, 10).unwrap();
+    let problems = lab.kept.problems(None, 10, Language::English).unwrap();
     assert_eq!(problems.len(), 1, "one sentence, one row: {problems:?}");
-    let mut codes = lab.kept.problem(problems[0].id).unwrap().unwrap().codes;
+    let mut codes = lab
+        .kept
+        .problem(problems[0].id, Language::English)
+        .unwrap()
+        .unwrap()
+        .codes;
     codes.sort_unstable();
     let start = "turn · ask · claude_failed · not_a_reply";
     let end = "plugin 1.1.0 · program 2.1.337";
@@ -104,9 +109,9 @@ fn a_problems_page_has_the_codes_the_versions_and_what_came_before() {
     hub::send(reported("bo"));
     hub::send(request(&Trace::fresh(), 503));
     lab.collect();
-    let problems = lab.kept.problems(Some("ann"), 10).unwrap();
+    let problems = lab.kept.problems(Some("ann"), 10, Language::English).unwrap();
     assert_eq!(problems.len(), 1, "one sentence, one row: {problems:?}");
-    let detail = lab.kept.problem(problems[0].id).unwrap().unwrap();
+    let detail = lab.kept.problem(problems[0].id, Language::English).unwrap().unwrap();
     assert_eq!(detail.problem, problems[0]);
     assert_eq!(
         (
@@ -141,7 +146,7 @@ fn a_problems_page_has_the_codes_the_versions_and_what_came_before() {
             ("A book was opened", "device_book · reader · 900 ms"),
         ]
     );
-    assert_eq!(lab.kept.problem(problems[0].id + 100).unwrap(), None);
+    assert_eq!(lab.kept.problem(problems[0].id + 100, Language::English).unwrap(), None);
 }
 
 #[test]
@@ -168,7 +173,7 @@ fn a_warning_of_a_failed_job_is_not_a_second_problem() {
         lab.collect();
         let mut texts: Vec<_> = lab
             .kept
-            .problems(None, 10)
+            .problems(None, 10, Language::English)
             .unwrap()
             .into_iter()
             .map(|p| p.text)
@@ -257,6 +262,9 @@ fn every_job_and_reason_has_words_without_a_code() {
         ("device_book", "", "slow", "Opening a book took too long"),
         ("device_new", "SOMETHING", "", "Something went wrong in the app"),
     ] {
-        assert_eq!(words::told((kind, "error"), Some(what), Some(reason)), told);
+        assert_eq!(
+            words::told((kind, "error"), Some(what), Some(reason), Language::English),
+            told
+        );
     }
 }

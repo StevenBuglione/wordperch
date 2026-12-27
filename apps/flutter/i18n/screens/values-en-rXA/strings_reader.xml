@@ -457,4 +457,31 @@
     <string name="reader_hold_read">⟦Ŕéåđ ƒŕöɱ ĥéŕé ŏñé⟧</string>
     <string name="reader_hold_listen">⟦Ļîšţéñ ƒŕöɱ ĥéŕé ŏñé ţ⟧</string>
     <string name="reader_listen_recording_updated">⟦Ĵûšţ ûþđåţéđ. Ĝéţţîñĝ îţ ŕéåđý… ŏñé ţŵŏ ţ⟧</string>
+    <string name="reader_words_per_minute">⟦%1$s ŵöŕđš þéŕ ɱîñûţé ŏñé ţ⟧</string>
+    <string name="reader_text_size_now">⟦Ţéхţ šîžé · %1$s% ŏñé⟧</string>
+    <string name="reader_font_too_large">⟦Ţĥåţ ƒîļé îš öʋéŕ 10 ṀƁ. Ţŕý ŴÖƑƑ2 öŕ å šûƀšéţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="reader_font_collection">⟦Çĥööšé öñé ƒöñţ ƒŕöɱ ţĥîš çöļļéçţîöñ åš ŢŢƑ öŕ ÖŢƑ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="reader_font_limit">⟦Ŕéɱöʋé å ƒöñţ ƀéƒöŕé åđđîñĝ åñöţĥéŕ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="reader_font_unreadable">⟦ŴöŕđÞéŕçĥ çöûļđñ’ţ ŕéåđ ţĥîš ƒöñţ ƒîļé. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="reader_font_gone">⟦Ţĥîš ƒöñţ ŵåš ŕéɱöʋéđ öñ åñöţĥéŕ đéʋîçé. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <plurals name="reader_font_styles">
+        <item quantity="one">⟦%1$d šţýļé ŏñ⟧</item>
+        <item quantity="other">⟦%1$d šţýļéš ŏñ⟧</item>
+    </plurals>
+    <string name="reader_font_files">⟦%1$s öƒ %2$s ƒîļéš ŏñé⟧</string>
+    <string name="reader_font_files_room">⟦%1$s öƒ %2$s ƒîļéš, %3$s öƒ %4$s ṀƁ ŏñé ţŵ⟧</string>
+    <string name="reader_font_weight">⟦Ŵéîĝĥţ %1$s ŏñ⟧</string>
+    <string name="reader_chapter_position">⟦Çĥåþţéŕ þöšîţîöñ ŏñé ţ⟧</string>
+    <string name="reader_footnote_marker">⟦Ƒööţñöţé %1$s ŏñé⟧</string>
+    <string name="reader_read_next_remove">⟦Ŕéɱöʋé ƒŕöɱ Ŕéåđ ñéхţ ŏñé ţŵ⟧</string>
+    <string name="reader_mark_unfinished">⟦Ṁåŕķ åš ûñƒîñîšĥéđ ŏñé ţ⟧</string>
+    <string name="reader_comic_saved">⟦Šåʋéđ ƒöŕ %1$s öñ ţĥîš đéʋîçé. ŏñé ţŵŏ⟧</string>
+    <string name="reader_comic_saved_book">⟦Šåʋéđ ƒöŕ ţĥîš ƀööķ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_missing_issues">⟦Ṁîššîñĝ îššûéš · %1$s ŏñé ţ⟧</string>
+    <string name="reader_decrease">⟦Đéçŕéåšé %1$s ŏñé⟧</string>
+    <string name="reader_increase">⟦Îñçŕéåšé %1$s ŏñé⟧</string>
+    <string name="reader_saved_to_notebook">⟦Šåʋéđ %1$s ţö Ñöţéƀööķ ŏñé ţ⟧</string>
+    <string name="reader_stopped">⟦Šţöþþéđ. ŏñ⟧</string>
+    <string name="reader_volume_short">⟦Ṽöļ. %1$s ŏñ⟧</string>
+    <string name="reader_no_voice">⟦Ţĥîš đéʋîçé çöûļđñ’ţ ŕéåđ åļöûđ. Çĥéçķ îţš îñšţåļļéđ ʋöîçéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
 </resources>

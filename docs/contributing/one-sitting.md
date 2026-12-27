@@ -71,6 +71,17 @@ Claude, ChatGPT and Google Antigravity are on the **Plugins** page, neither inst
 
 Each switch appears once its program is installed.
 
+## A big library to scroll through
+
+`many` adds **Robin**, a third reader with 6,001 made-up books by 2,301 authors, for the fourth criterion of [#376](https://github.com/StevenBuglione/wordperch/issues/376). Run it after `fill`, and well before the owner starts: the server took five minutes to list them all on a fast computer. Alex and Blair don't see these books, and Robin sees nothing else.
+
+```bash
+tools/dev/one-sitting many --machine "…" --sign-in …
+tools/dev/one-sitting frames --machine "…" --sign-in …
+```
+
+`frames` says how smoothly each of Robin's devices drew each page. It reads what the app [always reports](../v2.0/platform/diagnostics.md#what-the-app-does) to its own server, so nothing extra is installed on the phone. A frame counts as late when building or drawing it took longer than the screen shows one: 8.3 ms at 120 a second. The phone sends its numbers every three minutes and when it goes to the Home Screen. The Library page and **All books** count as `library`, series as `series`, and authors with their letters as `author`. Use the ordinary release build, because a debug build is slow by nature. For the box, leave out `--machine` and `--sign-in`.
+
 ## What it can't show
 
 - **The voice isn't matched to the text word by word.** The text and the recording of The Salt Almanac are one book because the script says so as the administrator. Following each word isn't in WordPerch yet ([#128](https://github.com/StevenBuglione/wordperch/issues/128)).

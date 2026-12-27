@@ -13,6 +13,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/book_privacy.dart';
 import '../intelligence/model_controls.dart';
+import '../intelligence/model_words.dart';
 import 'layout.dart';
 
 class StudyModels extends StatefulWidget {
@@ -134,9 +135,11 @@ class _StudyModelsState extends State<StudyModels> {
                       (available.isNotEmpty || state.tasks.containsKey(task)))
                     Options(
                       {
-                        'once': 'Just once',
-                        'feature': 'For ${readingTasks[task]}',
-                        'default': 'Default',
+                        'once': context.words.optionsScopeOnce,
+                        'feature': context.words.optionsScopeTask(
+                          taskName(context.words, task),
+                        ),
+                        'default': context.words.optionsScopeDefault,
                       },
                       scope,
                       (v) => refresh(() => scope = v),
@@ -271,7 +274,8 @@ class _StudyModelsState extends State<StudyModels> {
       }
       if (widget.inComposer) {
         return ComposerChoice(
-          widget.original?.answerLabel ?? state.label(resolved),
+          widget.original?.answerLabel ??
+              modelName(context.words, state, resolved),
           shortcut ? settings : () => choose(false),
         );
       }
@@ -280,7 +284,8 @@ class _StudyModelsState extends State<StudyModels> {
         runSpacing: 6,
         children: [
           action(
-            widget.original?.answerLabel ?? state.label(resolved),
+            widget.original?.answerLabel ??
+                modelName(context.words, state, resolved),
             shortcut
                 ? Icons.settings_outlined
                 : compact

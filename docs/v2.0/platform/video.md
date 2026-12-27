@@ -692,7 +692,8 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **The bar above the tabs** shows what this reader last had open, a book or a film. *Continue Watching* says when a film
   was last watched (`lastWatchedAt`, absent once it is finished with no next episode), Home says when a book was last
   read (`lastReadAt`), and the later one is shown. Nothing is asked for more often because of it. Leaving a film shows it
-  there at once. Opening a book, or *Show My Book Instead* in the bar's card, brings the book back until a film is
+  there at once. A tap on the film's title opens it paused at its place, and only *Play* beside it, or *Resume* in the
+  bar's card, starts it. Opening a book, or *Show My Book Instead* in the bar's card, brings the book back until a film is
   watched again.
 - **A film goes on in the bar.** Swiping the player down, or *Minimize*, shrinks the picture into the bar, where it keeps
   running through all tabs and pages. The bar then has pause and close. *Close* stops the film and saves the place, in the

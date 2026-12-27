@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/page_title.dart';
 import 'package:wordperch_playground/reader/watch/history_page.dart';
 import 'package:wordperch_playground/reader/watch/phone_film.dart';
 import 'package:wordperch_playground/reader/watch/phone_shelf.dart';
@@ -32,7 +33,7 @@ void main() {
             await tour.settle(40);
             expect(find.byType(page), findsOneWidget);
             expect(browser.place.parts, path);
-            expect(browser.place.title, titled);
+            expect(tabTitle(browser.place), '$titled · WordPerch');
             browser.go(-1);
             await tour.settle(40);
             expect(find.byType(page), findsNothing);

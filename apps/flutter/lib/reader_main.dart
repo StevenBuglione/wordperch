@@ -25,6 +25,7 @@ import 'reader/awake.dart';
 import 'reader/device_style.dart';
 import 'reader/diagnostics/start.dart';
 import 'reader/letters_shown.dart';
+import 'reader/page_title.dart';
 import 'ui/left_text.dart';
 import 'ui/screen_kind.dart'
     if (dart.library.js_interop) 'ui/screen_kind_web.dart';
@@ -35,7 +36,7 @@ Future<void> main() => startReader();
 Future<void> startReader({Widget Function(Widget)? wrap}) async {
   web.document.documentElement?.setAttribute('data-code', builtFrom);
   final here = Uri.base;
-  final history = WebHistory();
+  final history = WebHistory(tabTitle);
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');
   final server = Uri.parse('${here.origin}/$path');
   final invitation = invitationFrom(here);

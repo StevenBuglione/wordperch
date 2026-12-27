@@ -9,6 +9,8 @@ import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
 import '../i18n/language.dart';
 
+enum NoteOption { history, delete }
+
 class WritingBar extends StatelessWidget implements PreferredSizeWidget {
   const WritingBar({
     required this.title,
@@ -33,21 +35,25 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
   final Listenable changes;
   final FocusNode promptFocus;
   final Manuscript? manuscript;
-  final ValueChanged<String>? option;
+  final ValueChanged<NoteOption>? option;
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
 
   Future<void> menu(BuildContext anchor) async {
     final w = anchor.words;
-    final key = await showGlassMenu<String>(
+    final key = await showGlassMenu<NoteOption>(
       anchor,
       dismiss: w.commonClose,
       items: [
-        GlassMenuItem('History', w.clientVersionHistory, Icons.history),
+        GlassMenuItem(
+          NoteOption.history,
+          w.clientVersionHistory,
+          Icons.history,
+        ),
         null,
         GlassMenuItem(
-          'Delete',
+          NoteOption.delete,
           w.clientDeleteNote,
           Icons.delete_outline,
           destructive: true,

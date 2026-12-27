@@ -50,14 +50,12 @@ class _CardRound extends State<CardRound> {
     final queue = widget.notebook.reviews;
     if (round.over) {
       final summary = queue?.pending == true
-          ? 'Saved on this device. Waiting to sync.'
+          ? context.words.studyCardsWaiting
           : queue != null && queue.conflicts != round.conflicts
-          ? 'A card changed elsewhere. The latest version is in Notes.'
+          ? context.words.studyCardsConflict
           : at == 0
-          ? 'No flashcards are due right now.'
-          : at == 1
-          ? 'One card reviewed. Your next review is scheduled.'
-          : '$at cards reviewed. Your next reviews are scheduled.';
+          ? context.words.studyCardsNoneDue
+          : context.words.studyCardsReviewed(at, at);
       return Subpage.flowing(
         context.words.notesReview,
         (context) => Center(
@@ -111,7 +109,11 @@ class _CardRound extends State<CardRound> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 text(
-                  '${card["bookTitle"]}   ·   ${at + 1} of ${widget.cards.length}',
+                  context.words.notesReviewPlace(
+                    card['bookTitle'],
+                    at + 1,
+                    widget.cards.length,
+                  ),
                   16,
                   color: gold,
                   lines: 2,
@@ -171,7 +173,7 @@ class _CardRound extends State<CardRound> {
                         () => grade(false),
                       ),
                       action(
-                        'Got it  ·  $days ${days == 1 ? 'day' : 'days'}',
+                        context.words.studyGotItDays(days, days),
                         Icons.check,
                         () => grade(true),
                         primary: true,

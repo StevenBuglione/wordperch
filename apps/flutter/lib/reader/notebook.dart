@@ -433,7 +433,10 @@ class NotebookPageState extends State<NotebookPage>
     if (!displayOf(context).mobile || display || facts == null) return null;
     final (:edit, :history, :read) = _deeds(item, facts);
     return (
-      pin: () => unawaited(pinNote(context, index, facts.id)),
+      pin: index.pins.known
+          ? (pinned) =>
+                unawaited(pinNote(context, index, facts.id, pinned: pinned))
+          : null,
       history: history,
       edit: edit,
       read: read,

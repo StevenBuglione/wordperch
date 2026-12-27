@@ -145,7 +145,7 @@ class _XrayPerson extends State<XrayPerson> {
         id: const Uuid().v4(),
       );
       saved = true;
-      confirmation = 'Saved ${widget.name} to Notebook';
+      confirmation = shownWords.readerSavedToNotebook(widget.name);
     } on Object catch (e) {
       confirmation = humanError(e);
     } finally {
@@ -176,11 +176,9 @@ class _XrayPerson extends State<XrayPerson> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         text(
-          widget.panel
-              ? first == null
-                    ? words.readerXrayMentions(total, total)
-                    : words.readerXrayMentionsFirst(total, total, first)
-              : '${p['total'] ?? 0} mentions${first == null ? '' : ' · First in chapter $first'}',
+          first == null
+              ? words.readerXrayMentions(total, total)
+              : words.readerXrayMentionsFirst(total, total, first),
           16,
           color: tone.secondary,
           align: widget.panel ? TextAlign.center : TextAlign.start,
@@ -266,7 +264,7 @@ class _XrayPerson extends State<XrayPerson> {
             if (request != null)
               action(context.words.settingsStop, Icons.stop, () {
                 cancel();
-                setState(() => notice = 'Stopped.');
+                setState(() => notice = context.words.readerStopped);
               })
             else if (canDescribe)
               action(
@@ -281,7 +279,9 @@ class _XrayPerson extends State<XrayPerson> {
                 () => Navigator.pop(
                   context,
                   Question(
-                    '${p['kind'] == 'place' ? 'What' : 'Who'} is ${widget.name}?',
+                    p['kind'] == 'place'
+                        ? context.words.tvReaderWhatIs(widget.name)
+                        : context.words.addingFindAuthor(widget.name),
                   ),
                 ),
               ),

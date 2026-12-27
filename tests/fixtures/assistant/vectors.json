@@ -1499,15 +1499,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -1546,15 +1538,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -1567,15 +1551,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -1929,29 +1905,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -1964,29 +1918,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -1999,22 +1931,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 5,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -2027,29 +1944,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 6,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -2062,29 +1957,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 7,
-        "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -2445,13 +2318,6 @@
         "mentions": 4,
         "total": 4,
         "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -2472,13 +2338,6 @@
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -2509,13 +2368,6 @@
       "chapter": 1,
       "entries": [
        {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Élodie",
         "kind": "place",
         "mentions": 2,
@@ -2541,13 +2393,6 @@
         "kind": "place",
         "mentions": 4,
         "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -3311,15 +3156,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3332,15 +3169,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3353,15 +3182,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 5,
-        "total": 6,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3374,15 +3195,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 1,
-        "total": 6,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3395,15 +3208,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 6,
-        "total": 6,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3679,15 +3484,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3700,15 +3497,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -3747,15 +3536,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Van",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -4553,13 +4334,6 @@
         "mentions": 7,
         "total": 7,
         "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -4580,13 +4354,6 @@
         "kind": "place",
         "mentions": 7,
         "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -4634,13 +4401,6 @@
         "kind": "place",
         "mentions": 7,
         "total": 7,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -4958,15 +4718,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -5018,15 +4770,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -6203,41 +5947,6 @@
         "mentions": 9,
         "total": 9,
         "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 2
-       },
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -6258,34 +5967,6 @@
         "kind": "place",
         "mentions": 6,
         "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 2
-       },
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -6333,41 +6014,6 @@
         "kind": "place",
         "mentions": 9,
         "total": 9,
-        "firstChapter": 1
-       },
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 2
-       },
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "𝐀lex",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
         "firstChapter": 1
        }
       ],
@@ -6791,13 +6437,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
         "name": "Tobias Finch",
         "kind": "place",
         "mentions": 3,
@@ -6818,13 +6457,6 @@
       "scope": "chapter",
       "chapter": 1,
       "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Tobias Finch",
         "kind": "place",
@@ -6865,13 +6497,6 @@
         "mentions": 3,
         "total": 3,
         "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -6887,13 +6512,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
        {
         "name": "Tobias Finch",
         "kind": "place",
@@ -7160,15 +6778,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7181,15 +6791,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7202,15 +6804,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7236,15 +6830,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Old Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7806,29 +7392,7 @@
       "upTo": 2,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Isle of Skye",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ölaf",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7841,15 +7405,7 @@
       "upTo": 2,
       "scope": "chapter",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Isle of Skye",
-        "kind": "place",
-        "mentions": 2,
-        "total": 5,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7862,15 +7418,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Isle of Skye",
-        "kind": "place",
-        "mentions": 1,
-        "total": 5,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -7896,29 +7444,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Isle of Skye",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ann Lee",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ölaf",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -8030,15 +7556,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Mara",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -8064,15 +7582,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Mara",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -8098,15 +7608,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Mara",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -9193,15 +8695,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -9214,15 +8708,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -9248,15 +8734,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -9269,15 +8747,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Port Vale",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -10188,29 +9658,7 @@
       "upTo": 2,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Anne",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -10223,29 +9671,7 @@
       "upTo": 2,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Anne",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 3,
-        "total": 5,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -10271,15 +9697,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 2,
-        "total": 5,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -10292,29 +9710,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Anne",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Ada Lovelace",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11483,15 +10879,7 @@
       "upTo": 2,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11504,15 +10892,7 @@
       "upTo": 2,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11525,15 +10905,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11546,15 +10918,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11567,15 +10931,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "İstanbul",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11797,22 +11153,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "place",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11825,22 +11166,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "place",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -11879,22 +11205,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Lovelace",
-        "kind": "place",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Tobias Finch",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13061,15 +12372,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13082,15 +12385,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13116,15 +12411,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13137,15 +12424,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13430,15 +12709,7 @@
       "upTo": 1,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13451,15 +12722,7 @@
       "upTo": 1,
       "scope": "chapter",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13498,15 +12761,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Σοφία",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13722,22 +12977,7 @@
       "upTo": 2,
       "scope": "book",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13750,22 +12990,7 @@
       "upTo": 2,
       "scope": "chapter",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 4,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13778,22 +13003,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 3,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13806,22 +13016,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": 2,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 4,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "place",
-        "mentions": 2,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -13834,22 +13029,7 @@
       "upTo": 2,
       "scope": "page",
       "chapter": null,
-      "entries": [
-       {
-        "name": "Élodie",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
-        "name": "Duncan Idaho",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -14084,21 +13264,7 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ada Lovelace",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
         "kind": "place",
         "mentions": 3,
         "total": 3,
@@ -14130,22 +13296,7 @@
       "upTo": 1,
       "scope": "page",
       "chapter": 1,
-      "entries": [
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
-       }
-      ],
+      "entries": [],
       "behind": false
      }
     },
@@ -14165,20 +13316,6 @@
         "mentions": 2,
         "total": 3,
         "firstChapter": 1
-       },
-       {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 2,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
-        "kind": "place",
-        "mentions": 1,
-        "total": 3,
-        "firstChapter": 1
        }
       ],
       "behind": false
@@ -14195,21 +13332,7 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Zoë",
-        "kind": "place",
-        "mentions": 4,
-        "total": 4,
-        "firstChapter": 1
-       },
-       {
         "name": "Ada Lovelace",
-        "kind": "place",
-        "mentions": 3,
-        "total": 3,
-        "firstChapter": 1
-       },
-       {
-        "name": "Jean",
         "kind": "place",
         "mentions": 3,
         "total": 3,
@@ -14641,13 +13764,6 @@
       "chapter": null,
       "entries": [
        {
-        "name": "Ann Lee",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
-       {
         "name": "O’Neil",
         "kind": "person",
         "mentions": 3,
@@ -14707,13 +13823,6 @@
       "scope": "page",
       "chapter": null,
       "entries": [
-       {
-        "name": "Ann Lee",
-        "kind": "place",
-        "mentions": 5,
-        "total": 5,
-        "firstChapter": 1
-       },
        {
         "name": "O’Neil",
         "kind": "person",

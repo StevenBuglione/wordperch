@@ -11,7 +11,7 @@ use wordperch_jobs_api::Backup as _;
 
 use super::super::account::{Call, Stop, sent_from_here};
 use super::super::backups::{listed, refuse};
-use super::super::support::private_json;
+use super::super::support::{language, private_json};
 use super::super::{Api, diagnostics};
 use super::{Fetching, MOST, Moved, State, held, looked_in, typed};
 use crate::Services;
@@ -65,7 +65,10 @@ pub(super) async fn restore<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> 
         worker.copies.end_fetching(ended.err());
         super::super::jobs::wake();
     });
-    Ok(private_json(StatusCode::ACCEPTED, &listed(api).await?))
+    Ok(private_json(
+        StatusCode::ACCEPTED,
+        &listed(api, language(&call.parts)).await?,
+    ))
 }
 
 async fn brought_in<S: Services>(

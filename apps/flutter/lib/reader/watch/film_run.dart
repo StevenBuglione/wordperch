@@ -33,6 +33,7 @@ class FilmRun with WidgetsBindingObserver {
     VideoCard card, {
     bool trailer = false,
     bool beginning = false,
+    bool rests = false,
     Duration? from,
   }) {
     WidgetsBinding.instance.addObserver(this);
@@ -41,7 +42,13 @@ class FilmRun with WidgetsBindingObserver {
       ..addListener(_yield);
     watching.addListener(_goesOn);
     unawaited(
-      watching.start(card, trailer: trailer, beginning: beginning, at: from),
+      watching.start(
+        card,
+        trailer: trailer,
+        beginning: beginning,
+        rests: rests,
+        at: from,
+      ),
     );
   }
 

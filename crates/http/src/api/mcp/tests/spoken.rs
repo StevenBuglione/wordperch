@@ -18,7 +18,7 @@ use wordperch_voice_api::{Abilities, About, Behind, Codes, Opened, Payer, Pendin
 use super::*;
 use crate::Tested;
 use crate::api::access::person_may;
-use crate::api::voice::chat;
+use crate::api::voice::{chat, shows_cards};
 use crate::hosts::Talk;
 
 type Tokens = mpsc::UnboundedSender<(String, Conversation)>;
@@ -246,6 +246,7 @@ impl<W: Stage> Spoken<W> {
         assert_eq!(past.is_some(), asked.is_some());
         let (saves, earlier, model) = past.map_or_default(|past| (past.saves, past.earlier, past.model));
         let thinks = asked.as_ref().is_none_or(|asked| asked.thinks);
+        let cards = helpers::seen(world.api(), asked.as_ref());
         let remembers = book.is_some() && asked.as_ref().is_some_and(|asked| asked.saves);
         let pages = asked.as_ref().map_or_default(|asked| asked.pages.clone());
         let recap = catching_up::recap(world.db(), asked.as_ref()).await;
@@ -270,6 +271,7 @@ impl<W: Stage> Spoken<W> {
             model,
             shows: true,
             thinks,
+            cards,
             spoken: true,
             language: "en".into(),
             voice: None,
@@ -379,12 +381,6 @@ impl<W: Stage> Spoken<W> {
 fn ties(label: &str) -> Value {
     json!({"picture": "web", "kind": "ties", "nodes": [{"name": "Mara"}, {"name": "Jory Vale"}],
         "links": [{"from": "Jory Vale", "to": "Mara", "label": label}]})
-}
-
-fn lamps() -> Value {
-    json!({"picture": "bells", "kind": "count", "summary": "the bell rings more each day", "one": "ring", "many": "rings",
-        "start": 1, "every": 1, "unit": "days", "end": 9,
-        "control": {"label": "rings each day", "value": 2, "min": 1, "max": 9, "step": 1}})
 }
 
 #[tokio::test]
@@ -500,7 +496,7 @@ async fn a_control_the_reader_moved_keeps_its_value_and_a_tap_is_their_next_ques
     let mut spoken = Spoken::begin(Some(LANTERN)).await;
     spoken.reader_says("Show me the bell.").await;
     spoken.agent(WorkState::Started).await;
-    assert_eq!(spoken.calls("show", &lamps()).await.unwrap()["isError"], false);
+    assert_eq!(spoken.calls("show", &replay::lamps()).await.unwrap()["isError"], false);
     spoken.answers("Here it is.", true);
     spoken.until("show").await;
     spoken
@@ -561,6 +557,7 @@ mod alone;
 mod answering;
 mod catching_up;
 mod ended;
+mod helpers;
 mod keeping;
 mod pages;
 mod private_books;

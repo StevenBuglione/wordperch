@@ -89,4 +89,12 @@
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+    <string name="helpers_keep_change">Guardar este cambio</string>
+    <string name="helpers_not_now">Ahora no</string>
+    <string name="helpers_kept">Guardado</string>
+    <string name="helpers_now">Ahora</string>
+    <string name="helpers_then">Con este cambio</string>
+    <string name="helpers_moved">Este ayudante ha cambiado desde entonces. Pídelo otra vez si aún lo quieres.</string>
+    <string name="helpers_gone">Ya no tienes este ayudante.</string>
+    <string name="helpers_keep_on_phone">Los cambios se guardan en el teléfono.</string>
 </resources>

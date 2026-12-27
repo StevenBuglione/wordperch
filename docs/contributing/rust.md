@@ -141,7 +141,7 @@ To count, put the Project Gutenberg EPUBs in a folder under their own names, suc
 WORDPERCH_NOVELS=/path/to/novels tools/dev/cargo nextest run -p wordperch-intelligence-api --test main_people --run-ignored all
 ```
 
-It fails if a novel is missing or fewer than 9 of 10 of its main people are found. It writes `main-people.txt` into the folder: who was missed, every other name on the list and how often each is counted. Read the other names against the book. The program can't tell whether they are people in the story or two entries for one person.
+It fails if a novel is missing or fewer than 9 of 10 of its main people are found. It writes `main-people.txt` into the folder: who was missed, every other name on the list and how often each is counted, and the places. Read the other names against the book. The program can't tell whether they are people in the story or two entries for one person.
 
 ## The contract and the Dart client
 

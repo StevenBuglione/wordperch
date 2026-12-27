@@ -96,6 +96,15 @@ class SeriesRow extends StatelessWidget {
 
   static const _pile = 92.0;
 
+  static int _nameLines(TextScaler scaler) => _byText(scaler, 2, 4, 6);
+  static int _authorLines(TextScaler scaler) => _byText(scaler, 1, 2, 3);
+  static int _byText(TextScaler scaler, int usual, int large, int giant) =>
+      scaler.scale(17) > 36
+      ? giant
+      : scaler.scale(10) > 14
+      ? large
+      : usual;
+
   static bool begun(CollectionRef series) =>
       series.status == 'reading' || series.read > 0;
 
@@ -116,7 +125,7 @@ class SeriesRow extends StatelessWidget {
           weight: FontWeight.w600,
           tracking: -.35,
           height: 1.2,
-          lines: 2,
+          lines: _nameLines(ruler.scaler),
           whole: true,
         ) +
         (series.author == null
@@ -127,7 +136,7 @@ class SeriesRow extends StatelessWidget {
                     PhoneText.second.size,
                     room: room,
                     tracking: -.2,
-                    lines: giant ? 2 : 1,
+                    lines: _authorLines(ruler.scaler),
                   )) +
         8 +
         (begun(series)
@@ -140,6 +149,7 @@ class SeriesRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final giant = giantText(context);
+    final scaler = MediaQuery.textScalerOf(context);
     final count = bookCount(context, series.count ?? 0);
     return Press(
       [
@@ -178,7 +188,7 @@ class SeriesRow extends StatelessWidget {
                   room: pageRoom(context, giant ? 8 : 100),
                   weight: FontWeight.w600,
                   tracking: -.35,
-                  lines: 2,
+                  lines: _nameLines(scaler),
                 ),
                 if (series.author case final author?) ...[
                   gap(2),
@@ -187,7 +197,7 @@ class SeriesRow extends StatelessWidget {
                     PhoneText.second.size,
                     color: quiet(context),
                     tracking: -.2,
-                    lines: giant ? 2 : 1,
+                    lines: _authorLines(scaler),
                   ),
                 ],
                 gap(8),

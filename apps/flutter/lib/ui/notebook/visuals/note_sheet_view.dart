@@ -50,8 +50,8 @@ class _NoteSheetViewState extends State<NoteSheetView>
     super.didUpdateWidget(old);
     if (old.note != widget.note) {
       plan.dispose();
-      clock.value = 1;
       plan = _SheetPlan(clock, widget.note, widget.layout);
+      clock.value = 1;
     } else if (old.layout != widget.layout) {
       final still = MediaQuery.disableAnimationsOf(context);
       plan.turnTo(widget.layout, still: still);

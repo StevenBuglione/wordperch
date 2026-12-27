@@ -94,12 +94,13 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     Uri address, {
     required Duration start,
     List<FilmSubtitles> beside = const [],
+    bool plays = true,
   }) async {
     await close();
     if (_closed) return;
     final film = _make(address);
     _film = film..addListener(_moved);
-    _wanted = true;
+    _wanted = plays;
     notifyListeners();
     unawaited(_readWords(address, film));
     try {
@@ -108,7 +109,7 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
       if (film.value.size.isEmpty) return _cannot();
       if (start > Duration.zero) await film.seekTo(start);
       if (_film != film) return;
-      await film.play();
+      if (_wanted) await film.play();
       await _hearSounds(film);
     } on PlatformException {
       if (_film == film) _cannot();

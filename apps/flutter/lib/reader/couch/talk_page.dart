@@ -31,8 +31,8 @@ Future<void> openCouchTalk(
     context,
     CouchTalkPage(session, chat, question: question),
     location: thread == null
-        ? ReaderLocation(['ask', ?book?.id], 'New chat')
-        : ReaderLocation(['chats', thread], 'Chats'),
+        ? ReaderLocation(['ask', ?book?.id])
+        : ReaderLocation(['chats', thread]),
   );
 }
 

@@ -8,6 +8,7 @@ const hues = [
   Color(0xffc6a3ff),
   Color(0xfffa96ba),
 ];
+
 const colorNames = ['Original', 'Amber', 'Sea glass', 'Lilac', 'Rose'];
 
 class ReaderPreferences extends ChangeNotifier {

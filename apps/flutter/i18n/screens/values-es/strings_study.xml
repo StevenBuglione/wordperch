@@ -430,4 +430,16 @@
         <item quantity="one">No se muestra: %1$d línea que los pasajes no respaldan</item>
         <item quantity="other">No se muestran: %1$d líneas que los pasajes no respaldan</item>
     </plurals>
+    <string name="study_compare_still">%1$s Tu original sigue aquí.</string>
+    <string name="study_compare_spend">Comparar superaría tu límite de gasto. Tu original sigue aquí.</string>
+    <string name="study_compare_pays_owner">Lo ofrece el propietario de tu servidor, así que no te cuesta nada.</string>
+    <string name="study_compare_detail_shared">Envía los mismos pasajes a %1$s. %2$s Tu primera respuesta no se vuelve a pedir.</string>
+    <string name="study_since_last_read_chapters">Desde la última vez que leíste · Capítulos %1$s–%2$s</string>
+    <string name="study_lens_context_label">Explicar lo que pasó antes</string>
+    <plurals name="study_left_out">
+        <item quantity="one">Se omitió %1$d línea que los pasajes no respaldan.</item>
+        <item quantity="other">Se omitieron %1$d líneas que los pasajes no respaldan.</item>
+    </plurals>
+    <string name="study_error_unproven">Esta respuesta no superó las comprobaciones de WordPerch, así que no se muestra.</string>
+    <string name="study_error_settings">Tus ajustes de IA cambiaron. Puedes revisar los pasajes originales o empezar de nuevo.</string>
 </resources>

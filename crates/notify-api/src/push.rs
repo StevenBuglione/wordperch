@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
+use wordperch_library_api::inbox::told::Told;
 use wordperch_reading_api::inbox::Item;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -17,6 +19,8 @@ pub struct DeviceInput {
     pub form: String,
     #[serde(default)]
     pub utc_offset_minutes: i32,
+    #[serde(skip)]
+    pub language: Option<Language>,
 }
 
 pub fn phone() -> String {
@@ -46,6 +50,29 @@ pub struct Message {
     pub at: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub id: String,
+    pub kind: String,
+    pub told: Told,
+    pub at: i64,
+}
+
+impl Notice {
+    #[must_use]
+    pub fn message(&self, language: Language) -> Message {
+        let words = self.told.words(language);
+        Message {
+            id: self.id.clone(),
+            kind: self.kind.clone(),
+            title: words.title,
+            body: words.body,
+            book: None,
+            at: self.at,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Device {
     pub principal: String,
@@ -59,6 +86,7 @@ pub struct Device {
     pub utc_offset_minutes: i64,
     pub pushed_through: i64,
     pub failures: i64,
+    pub language: Language,
 }
 
 #[derive(Debug, Clone)]

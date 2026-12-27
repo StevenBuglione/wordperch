@@ -435,6 +435,7 @@ upstream::trait Upstream< D : Db >::fn scheduled (db : & D :: Conn , reader : & 
 upstream::trait Upstream< D : Db >::fn scoped_sections (allowed : Option < & [String] > , connection : & str , sections : & [String]) -> Vec < String >
 upstream::trait Upstream< D : Db >::fn sources_of (db : & D :: Conn , reader : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 upstream::trait Upstream< D : Db >::fn still_current (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >
+upstream::trait Upstream< D : Db >::fn was_refused (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >
 vault::# [derive (Clone , Copy)] pub struct Entry < 'a > { pub slot : CredentialSlot < 'a > , pub secret : & 'a str , pub label : Option < & 'a str > , }
 vault::# [derive (Clone , Copy)] pub struct Swap < 'a > { pub expected : & 'a str , pub secret : & 'a str , }
 vault::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Noted { SignedIn , SignedOut , Refused , }

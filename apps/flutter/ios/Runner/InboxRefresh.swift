@@ -3,30 +3,14 @@ import Flutter
 import UIKit
 
 final class InboxRefresh {
-  private static let task = "com.wordperch.app.inbox"
   private var running: FlutterEngine?
   private var bridge: AlertBridge?
   private var completed: ((Bool) -> Void)?
 
-  private static var active: Bool {
-    let prefs = UserDefaults.standard
-    let legacy = prefs.string(forKey: "wordperch.session.cookies")
-    let imported = prefs.bool(forKey: "wordperch.transferred")
-    return (legacy == "[]" || (legacy == nil && !imported))
-      && prefs.string(forKey: "wordperch.alerts.device") == "on"
-      && ["on", "background"].contains(prefs.string(forKey: "wordperch.push.state") ?? "")
-  }
-
-  static func schedule() {
-    BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: task)
-    guard active else { return }
-    let request = BGAppRefreshTaskRequest(identifier: task)
-    request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
-    try? BGTaskScheduler.shared.submit(request)
-  }
+  static func schedule() { InboxPlan.shared.renew() }
 
   func register() {
-    BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.task, using: .main) { [weak self] task in
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: InboxPlan.task, using: .main) { [weak self] task in
       Self.schedule()
       guard let self, self.running == nil else { task.setTaskCompleted(success: false); return }
       self.check { task.setTaskCompleted(success: $0) }
@@ -40,7 +24,7 @@ final class InboxRefresh {
 
   func check(_ done: @escaping (Bool) -> Void) {
     let prefs = UserDefaults.standard
-    guard Self.active, running == nil, let namespace = prefs.string(forKey: "wordperch.keychain.namespace")
+    guard InboxPlan.active, running == nil, let namespace = prefs.string(forKey: "wordperch.keychain.namespace")
     else { done(false); return }
     let engine = FlutterEngine(name: "wordperch-inbox", project: nil, allowHeadlessExecution: true)
     running = engine
@@ -64,10 +48,10 @@ final class InboxRefresh {
             values[String(key.dropFirst("wordperch.".count))] = value as? String
           }
           reply(values)
-        case "active": reply(Self.active)
+        case "active": reply(InboxPlan.active)
         case "seen":
           let key = "wordperch.alerts.seen"
-          if Self.active, let seen = call.arguments as? Int, seen > (Int(prefs.string(forKey: key) ?? "") ?? 0) {
+          if InboxPlan.active, let seen = call.arguments as? Int, seen > (Int(prefs.string(forKey: key) ?? "") ?? 0) {
             prefs.set(String(seen), forKey: key)
           }
           reply(nil)

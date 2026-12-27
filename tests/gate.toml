@@ -98,6 +98,8 @@ files = [
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
+  "tests/integration/server_diary.py",
+  "tests/integration/server_firsts.py",
   "tests/integration/server_mixed.py",
   "tests/integration/server_nights.py",
   "tests/integration/server_programs.py",
@@ -110,6 +112,7 @@ files = [
   "tests/integration/server_takeover_parts.py",
   "tests/integration/server_takeover_programs.py",
   "tests/integration/server_takeover_releases.py",
+  "tests/integration/server_television.py",
   "tests/integration/servers.py",
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
@@ -221,11 +224,14 @@ files = ["tests/integration/music_files_upgrade.py"]
 [[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
+  "apps/flutter/ios/AlertTests/AlertCheckApp.swift",
+  "apps/flutter/ios/AlertTests/AllowAlerts.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
   "apps/flutter/ios/SoundsTests/SoundChecks.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
   "tests/integration/flutter_android_focus.py",
+  "tests/integration/flutter_android_going_back.py",
   "tests/integration/flutter_android_startup.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",

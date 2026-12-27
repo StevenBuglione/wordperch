@@ -158,6 +158,13 @@ class Limits(unittest.TestCase):
             repo, tool = Path(tmp, "repo"), "tools/release/ios-folders"
             (repo / tool).parent.mkdir(parents=True)
             (repo / tool).write_text("import sys; print('looked', *sys.argv[1:])")
+            clean = runpy.run_path(str(ROOT / "tools/dev/remote"))["FLUTTER_CLEAN"]
+            (repo / "apps/flutter").mkdir(parents=True)
+            (repo / "apps/flutter/pubspec.yaml").write_text("name: reader")
+            flutter = Path(tmp, "big/.cache/wordperch/sdk-3.50.3/flutter/bin/flutter")
+            flutter.parent.mkdir(parents=True)
+            flutter.write_text('#!/bin/sh\necho "cleaned $PWD $*"\n')
+            flutter.chmod(0o755)
             git = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
             for step in (["init", "-q"], ["add", "."], ["commit", "-qm", "one"]):
                 subprocess.run([*git, *step], cwd=repo, check=True)
@@ -166,18 +173,28 @@ class Limits(unittest.TestCase):
             start = ("import runpy, sys; tool = runpy.run_path(sys.argv[1]); main = tool['main']; "
                      "main.__globals__['SLICE'] = 'wordperchtest.slice'; sys.argv = sys.argv[1:]; main()")
 
-            def run(*command):
-                return subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", "--", *command],
-                                      cwd=repo, env={**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": tmp},
+            def run(*command, options=()):
+                return subprocess.run([sys.executable, "-c", start, str(ROOT / "tools/dev/remote"), "run", "here", *options, "--", *command],
+                                      cwd=repo, env={**SESSION, "WORDPERCH_MACHINES": str(inventory), "HOME": f"{tmp}/big"},
                                       text=True, capture_output=True, timeout=60)
 
             done = run("python3", tool, "--installed", "7")
             self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, "looked --installed 7"), done.stderr)
-            for command in (["echo", "built"], ["python3", "build.py", tool], ["sh", "-c", f"python3 {tool}; echo built"]):
+            done = run(*clean)
+            self.assertEqual((done.returncode, done.stdout.split("\n")[0]), (0, f"cleaned {tmp}/big/repo/apps/flutter clean"), done.stderr)
+            shell, option, line = clean
+            for command in (["echo", "built"], ["python3", "build.py", tool], ["sh", "-c", f"python3 {tool}; echo built"],
+                            [*clean, "built"], ["echo", *clean], [shell, "-lc", line], [shell, option, f"{line} --verbose"],
+                            [shell, option, f"{line}; echo built"], [shell, option, f"echo built && {line}"],
+                            [shell, option, line.replace(" clean", " build ios")], [shell, option, line.replace("apps/flutter", ".")],
+                            ["flutter", "clean"]):
                 refused = run(*command)
                 self.assertEqual(refused.returncode, 1, command)
-                self.assertNotIn("built", refused.stdout, command)
+                self.assertEqual(refused.stdout, "", command)
                 self.assertIn("it needs 99999999 GB", refused.stderr)
+            refused = run(*clean, options=["--with", "apps"])
+            self.assertEqual((refused.returncode, refused.stdout), (1, ""))
+            self.assertIn("it needs 99999999 GB", refused.stderr)
 
 
 SSHD = shutil.which("sshd", path=os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/run/current-system/sw/bin"]))

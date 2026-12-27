@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/domain/chat_answer.dart';
+import 'package:wordperch_playground/reader/chat/chat_words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 Map<String, dynamic> _thought(String text, {int? seconds}) => {
   'type': 'reasoning',
@@ -56,8 +58,11 @@ void main() {
       'That is enough.',
     ]);
     expect(bodyText(message), 'Mara keeps the lamp.');
-    expect(lookedUp(message), 'Opened 1 chapter, checked the contents');
-    expect(problemText(message, null), isNull);
+    expect(
+      lookedUp(const ReaderStrings('en'), message),
+      'Opened 1 chapter, checked the contents',
+    );
+    expect(problemText(const ReaderStrings('en'), message, null), isNull);
   });
 
   test('a copied answer says what its picture shows, where it stood', () {

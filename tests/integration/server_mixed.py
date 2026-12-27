@@ -18,6 +18,8 @@ import tarfile
 import time
 from urllib.parse import urlsplit
 
+import server_diary
+import server_firsts
 from browser import sync_playwright
 from flutter_reader import accessible, click, sign_in
 from intelligence_demo import sample_publication
@@ -29,8 +31,9 @@ SETTLED = ("home", "library", "notebook", "chats", "authors", "series", "highlig
            "settings/home", "settings/devices", "settings/intelligence", "settings/fonts", "admin")
 # What a signed-out page and a reader who isn't the admin are always told.
 USUAL = {("GET", "me", 401), ("GET", "admin/overview", 403), ("GET", "plugin-views", 401)}
-# What an older server doesn't have yet: the app then shows no question (before 285) and no helpers (before 287).
-NOT_YET = r"^(GET books/[^/]+/question|GET me/helpers|PUT me/helpers/clock) 404$"
+# What an older server doesn't have yet: the app then shows no question (before 285), no helpers (before 287) and no
+# projects (before 291).
+NOT_YET = r"^(GET books/[^/]+/question|GET me/helpers|PUT me/helpers/clock|GET me/ai/projects) 404$"
 NO_COVER = r"^GET books/[^/]+/cover 404$"
 LANTERN = ["The lantern by the quay glowed steadily. " * 120] * 12
 # The steps of an update after which the disk is filled. The earlier ones need the room themselves.
@@ -162,6 +165,7 @@ class App:
         lantern.click()
         self.page.wait_for_timeout(1500)
         start = self.page.get_by_role("button", name=re.compile("^(Start|Resume)$")).first
+        until(start.count, lambda: f"{self.name}: The Lantern can't be opened: {self.shows()}")
         start.click()
         self.page.wait_for_timeout(2500)
 
@@ -386,7 +390,7 @@ def open_account_went_back(server, before, left_out):
 
 def finishes_a_book(server):
     """A book marked as finished."""
-    book = done(server.machine, "jar", "GET", "books")["books"][0]["id"]
+    book = server_diary.printed(server)
     now = int(server.machine.run("date +%s")) - 60
     done(server.machine, "jar", "POST", "me/stats/finishes", {"bookId": book, "to": now})
     found = finished(server)
@@ -412,7 +416,7 @@ def links_two_books(server):
     database by hand. The person then removes one of the two."""
     ask = lambda method, path, body=None: done(server.machine, "jar", method, path, body)
     read = server.wp.sql("SELECT DISTINCT e.id, e.series_id FROM reading_checkpoint p JOIN reading_edition e ON e.id=p.edition_id "
-                         "ORDER BY 1")
+                         "ORDER BY 1 LIMIT 2")
     assert len(read) == 2, read
     for page, title, (_, book) in zip(("first-page", "second-page"), LINKED_PAGES, read):
         ask("POST", "me/notebook/pages", {"operationId": "make-" + page, "id": page, "title": title, "book": book, "blocks": [
@@ -451,16 +455,21 @@ def links_went_back(server, left_out):
         assert len(named) == 1 and "(2)" in named[0], left_out
 
 
-def updates_again(machine, wp, server, three, file, say):
+def updates_again(machine, wp, server, three, file, lost, left_out, say):
     """The same newer version once more. What the older one had no place for returns by itself, and the kept file adds nothing."""
     notes = [note["message"] for note in wp.ask("update --file three.tar --unsigned")["notes"]]
     server.whole(three, 40)
-    assert notes == ["1 thing the version before had no place for is back: notes on two books that belong together."], notes
-    links_are_whole(server)
+    if lost:
+        assert notes == ["1 thing the version before had no place for is back: notes on two books that belong together."], notes
+    else:
+        assert all(one.partition(":")[0] in " ".join(notes) for one in left_out), (left_out, notes)
+    if knows_links(server):
+        links_are_whole(server)
     said = json.loads(machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(file)}").splitlines()[-1])
     assert not said["applied"] and not said["removed"], said
-    say(f"updated again: {' '.join(notes)} Adding the kept file after that changed nothing")
-    links_are_whole(server)
+    say(f"updated again: {' '.join(notes) or 'nothing had been left out.'} Adding the kept file after that changed nothing")
+    if knows_links(server):
+        links_are_whole(server)
 
 
 def leaves(app, words):
@@ -528,10 +537,14 @@ def check(machine, wp, files, book, work):
     begins(machine, wp, book)
     reader = Reader(machine, wp)
     reader.reads_to(40)
+    server_diary.records(machine, work)
     (work / "lantern.epub").write_bytes(sample_publication(LANTERN))
     machine.send(work / "lantern.epub", "Novels/lantern.epub")
-    until(lambda: len(done(machine, "jar", "GET", "books")["books"]) == 2, "the server never found the second book", 150)
+    until(lambda: len(done(machine, "jar", "GET", "books")["books"]) >= 2, "the server never found the second book", 150)
     server = Server(machine, wp, reader)
+    until(lambda: server_diary.shelved(machine), "the server never found the series", 150)
+    server_diary.in_order(server)
+    server_diary.listens(server, server_diary.HEARD)
     with reached(machine), sync_playwright() as play:
         browser = play.chromium.launch()
         old = App(browser, f"app {one}", web(files["one"][0], work / "old"))
@@ -551,6 +564,8 @@ def check(machine, wp, files, book, work):
         assert wp.settle()["release"]["build"] == three
         server.whole(three, 40)
         say("the update finished while the computer had no network")
+        server_diary.heard(server, server_diary.HEARD)
+        server_diary.in_order(server)
         old.away(False)
         server.holds("Old app, old server", "First line.", "Written while the server was updated.")
         reads_and_writes(old, server, "Open old app, new server")
@@ -573,7 +588,23 @@ def check(machine, wp, files, book, work):
             watches_and_adds_dates(server)
         helper = keeps_a_helper(server) if has_helpers(server) else None
         account = leaves_an_account_open(server) if knows_open_accounts(server) else None
+        diary = server_diary.keeps_a_diary(server) if helper and server_diary.knows_diaries(server) else None
         done_books = finishes_a_book(server)
+        paper = server_diary.written(server, diary) if diary else None
+        done_books = finished(server) if diary else done_books
+        if helper:
+            server_diary.pauses(server, "sunday-pick")
+            helper = asked_of_helper(server)
+        server_diary.listens(server, server_diary.HEARD * 2)
+        looked_up = server_diary.looks_up(server)
+        firsts = server_firsts.Firsts(server)
+        firsts.arrives(work)
+        first_seen = firsts.seen()
+        projects = firsts.knows_projects()
+        if projects:
+            made, chats = firsts.makes_project(), firsts.chats()
+            begun = firsts.begins_again()
+        say(f"{len(first_seen)} looks at an EPUB, a PDF and a recording that this version was the first to open")
         links = knows_links(server)
         if links:
             links_two_books(server)
@@ -593,12 +624,26 @@ def check(machine, wp, files, book, work):
         if films:
             films_and_dates_went_back(server, left_out)
         if helper:
-            helper_went_back(server, helper, left_out)
+            if diary and not server_diary.knows_diaries(server):
+                assert any("know what they do" in one for one in left_out), left_out
+            else:
+                helper_went_back(server, helper, left_out)
         if account:
             open_account_went_back(server, account, left_out)
         if links:
             links_went_back(server, left_out)
         assert finished(server) == done_books, "a finished book didn't come back"
+        server_diary.heard(server, server_diary.HEARD * 2)
+        server_diary.in_order(server)
+        chosen_is_back = server_diary.looked_up(server)["what was chosen"] == looked_up["what was chosen"]
+        assert chosen_is_back or any(one.startswith("chosen book details: ") for one in left_out), left_out
+        if helper and has_helpers(server):
+            assert server_diary.helpers(server)["sunday-pick"]["state"] == "paused"
+        if diary:
+            assert server_diary.on_paper(server, paper["page"]) == paper
+        assert firsts.seen() == first_seen, (firsts.seen(), first_seen)
+        if projects:
+            assert firsts.place() == begun[0], firsts.place()
         if links:
             for title in LINKED_PAGES:
                 assert len(server.notes()[title]) == 2, server.notes()
@@ -622,8 +667,21 @@ def check(machine, wp, files, book, work):
         new.went_well(NOT_YET)
         say("the new app, opened again, worked with the old server")
         browser.close()
-        if links and not knows_links(server):
-            updates_again(machine, wp, server, three, kept["file"], say)
+        if kept:
+            lost = links and not knows_links(server)
+            updates_again(machine, wp, server, three, kept["file"], lost, kept["leftOut"], say)
+            server_diary.heard(server, server_diary.HEARD * 2)
+            server_diary.in_order(server)
+            if helper:
+                assert server_diary.helpers(server)["sunday-pick"]["state"] == "paused"
+            if diary:
+                assert server_diary.on_paper(server, paper["page"]) == paper
+                assert server_diary.helpers(server)[server_diary.DIARY]["state"] == "on"
+            assert firsts.seen() == first_seen, (firsts.seen(), first_seen)
+            if projects:
+                assert (firsts.projects(), firsts.chats()) == (made, chats), firsts.projects()
+                assert (firsts.place(), firsts.starts()) == begun, firsts.starts()
+            say("the recordings, the paused helper, the diary and what only this version keeps were there after updating again")
             wp.ask("rollback")
             server.whole(one, 40)
     with_a_full_disk(machine, wp, server, one, three)

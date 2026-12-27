@@ -20,8 +20,7 @@ class CardQueue extends Replay {
   final _seen = <String, int>{};
   int conflicts = 0;
   @override
-  String get storageMessage =>
-      'Reviews are waiting for access to device storage.';
+  QueueTrouble get unstored => QueueTrouble.cardsWaiting;
   @override
   bool get pending => storage.items.isNotEmpty;
   static bool _valid(Json g) =>
@@ -103,9 +102,7 @@ class CardQueue extends Replay {
       _handled(next);
       if (removed && rejected) {
         conflicts++;
-        notice?.call(
-          'A card changed on another device. We kept the latest version.',
-        );
+        notice?.call((trouble: QueueTrouble.cardChanged, count: 1));
       }
       changes();
     }

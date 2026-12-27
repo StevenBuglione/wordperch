@@ -184,7 +184,7 @@ class _ContentsState extends State<_Contents> {
               ListTile(
                 title: Text(row.title),
                 subtitle: switch (row.minutes) {
-                  final int n => Text('$n min'),
+                  final int n => Text(context.words.musicMinutes(n)),
                   null => null,
                 },
                 selected: row.current,

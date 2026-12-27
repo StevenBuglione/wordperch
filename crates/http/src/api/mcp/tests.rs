@@ -176,6 +176,7 @@ impl World {
             spoken: false,
             acts: false,
             chats: false,
+            helpers: false,
             result_bytes: None,
         };
         self.minted(asked, budget)
@@ -393,6 +394,24 @@ async fn a_turn_stops_at_its_budget_and_when_ai_loses_the_book() {
     }
 }
 
+fn talking() -> TurnFor {
+    TurnFor {
+        reader: "r1".into(),
+        book: Some(LANTERN.into()),
+        project: None,
+        thread: None,
+        turn: "talk".into(),
+        live: None,
+        drawing: None,
+        passage: None,
+        spoken: true,
+        acts: false,
+        chats: false,
+        helpers: false,
+        result_bytes: None,
+    }
+}
+
 #[tokio::test]
 async fn a_conversation_reads_the_passage_it_began_on() {
     let world = World::new();
@@ -402,18 +421,8 @@ async fn a_conversation_reads_the_passage_it_began_on() {
         "no_passage_in_turn"
     );
     let asked = TurnFor {
-        reader: "r1".into(),
-        book: Some(LANTERN.into()),
-        project: None,
-        thread: None,
-        turn: "talk".into(),
-        live: None,
-        drawing: None,
         passage: Some("The key hung by the river.".into()),
-        spoken: true,
-        acts: false,
-        chats: false,
-        result_bytes: None,
+        ..talking()
     };
     let talk = world.minted(asked, PLENTY);
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"});
@@ -456,18 +465,8 @@ async fn a_program_that_cuts_long_results_gets_a_chapter_in_pieces_that_fit() {
     let world = World::new();
     world.read_into_the_second_chapter();
     let asked = TurnFor {
-        reader: "r1".into(),
-        book: Some(LANTERN.into()),
-        project: None,
-        thread: None,
-        turn: "talk".into(),
-        live: None,
-        drawing: None,
-        passage: None,
-        spoken: true,
-        acts: false,
-        chats: false,
         result_bytes: Some(4_200),
+        ..talking()
     };
     let talk = world.minted(asked, PLENTY);
     let whole = world.mint(Some(LANTERN), Some("t1"), "a", PLENTY);
@@ -510,18 +509,8 @@ async fn a_tool_of_the_talk_itself_never_says_that_a_book_is_private() {
         pages: Arc::new(NoPages),
     };
     let asked = TurnFor {
-        reader: "r1".into(),
-        book: Some(LANTERN.into()),
-        project: None,
-        thread: None,
-        turn: "talk".into(),
         live: Some(live),
-        drawing: None,
-        passage: None,
-        spoken: true,
-        acts: false,
-        chats: false,
-        result_bytes: None,
+        ..talking()
     };
     let talk = world.minted(asked, PLENTY);
     let private = "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES('r1',?,1,?)";

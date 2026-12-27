@@ -525,4 +525,13 @@
     <string name="notes_added_by">Añadida por %1$s</string>
     <string name="notes_anchored_elsewhere">Anclada a otra edición</string>
     <string name="notes_recent_title">Notas recientes</string>
+    <string name="notes_filter_due">Para repasar</string>
+    <string name="notes_filter_unplaced">Sin pasaje</string>
+    <string name="notes_from_television">Televisión</string>
+    <string name="notes_kept_closed">Las notas de un libro que ahora no puedes abrir se quedan en este dispositivo. Irán a tu servidor cuando puedas volver a abrirlo.</string>
+    <string name="notes_review_place">%1$s   ·   %2$s de %3$s</string>
+    <string name="notes_ask_plainly">Explica el primer pasaje con palabras sencillas. ¿Por qué es importante?</string>
+    <string name="notes_moment_who">¿Qué pasa con %1$s en %2$s?</string>
+    <string name="notes_moment_quote">¿Qué significa este pasaje de %1$s?: «%2$s»</string>
+    <string name="notes_moment_recap">Resume %1$s</string>
 </resources>

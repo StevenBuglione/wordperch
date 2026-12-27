@@ -1,7 +1,7 @@
 use wordperch_core::utf16;
 
 use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS};
-use wordperch_providers_api::turns::short;
+use wordperch_providers_api::turns::{Card, short};
 
 use crate::tasks::model::{Part, ReasoningSource, ReasoningState, ToolCall, ToolState};
 
@@ -12,6 +12,7 @@ pub(crate) struct Trail {
     reasoning_units: usize,
     started_at: Option<i64>,
     ended_at: Option<i64>,
+    cards: Vec<Card>,
 }
 
 #[derive(Debug)]
@@ -74,6 +75,20 @@ impl Trail {
             });
         }
         call
+    }
+
+    pub(crate) fn card(&mut self, card: Card) {
+        self.cards
+            .retain(|known| (known.kind, &known.id) != (card.kind, &card.id));
+        self.cards.push(card);
+    }
+
+    pub(crate) fn cards(&self) -> Vec<Part> {
+        let part = |card: &Card| Part::Card {
+            kind: card.kind.to_owned(),
+            data: card.data.clone(),
+        };
+        self.cards.iter().map(part).collect()
     }
 
     pub(crate) fn parts(&self, now: i64) -> Vec<Part> {

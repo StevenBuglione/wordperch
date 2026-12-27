@@ -415,6 +415,7 @@ class _TiesPictureState extends State<TiesPicture>
         onTap: taken,
         child: StageKeys(
           press: taken,
+          room: StageKeys.aroundName,
           child: ExcludeSemantics(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,

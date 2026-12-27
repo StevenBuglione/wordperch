@@ -78,9 +78,10 @@ class LibraryAccounts extends StatelessWidget {
               AccountGroup(row.name, [
                 ListTile(
                   title: Text(switch (row.state) {
-                    'linked' => row.account ?? 'Connected',
-                    'needs_relink' => 'Reconnect this library',
-                    _ => 'Connect library',
+                    'linked' =>
+                      row.account ?? context.words.settingsKeyConnected,
+                    'needs_relink' => context.words.connectRelinkLibrary,
+                    _ => context.words.connectLinkLibrary,
                   }),
                   leading: WpGlyph(
                     row.state == 'linked'
@@ -109,7 +110,7 @@ class LibraryAccounts extends StatelessWidget {
                     onTap: () async {
                       if (await confirmChange(
                         context,
-                        'Disconnect ${row.name}?',
+                        context.words.settingsDisconnectTitle(row.name),
                         context.words.clientItsBooksWillLeaveYourShelvesUntil,
                         context.words.settingsDisconnect,
                       )) {

@@ -10,6 +10,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 
 ## iPhone
 
+- #113 (background music): Play music, start Listen, then start and end a call, and let the music go on. Do it twice. Each one is heard at once, the app never stands still, and the music comes back by itself.
 - #312 (Define the shared A2UI card catalog and qualify the Flutter renderer): Listen to the five story pictures with VoiceOver, about five minutes. Use a synthetic or public-domain book. Everything should be said once, in this order, and nothing should be said as just "button" or "image".
   - **In the chat, any one picture (30 seconds).** One button that says the picture's words. Double-tap it: "Close", then the same words, then the chapter as a button, such as "Chapter 2".
   - **In a live conversation, the passage (30 seconds).** The words, then the quote as a button with the hint "What is happening here?".
@@ -29,18 +30,21 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #93 (Cache books offline on the server and on devices): While reading from the server, check the current book and its next chapter are kept on the device automatically.
 - #99 (Curate a dynamic, seasonal Home from the library): Check a themed row, its "Why this row" line, and which row leads after Continue reading.
 - #100 (Let readers borrow books from another household reader's library): Check the Borrowed row, a borrowed book's page and the Lend sheet.
-- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): Check the edge swipe follows the finger, cancels on a partial release, commits on a flick, and doesn't fight iOS's own gestures. Repeat on an iPad.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In a book, a series and Settings, check the edge swipe follows the finger over the page below, returns when let go early, goes back after a third of the width or a flick, and doesn't fight iOS's own gestures. In the reader, check it does nothing. Repeat on an iPad.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With VoiceOver, check the back button.
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): After the first household update after build 221, open Settings → Intelligence → OpenCode → OpenRouter. Add a key with a small credit limit. Check OpenRouter verifies it first, a refused key isn't kept, and Free models only starts on.
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Before accepting, run Explain with the key, and check "Accept how OpenRouter's free models use your text…" shows and nothing is sent. Open the disclosure, read its words and accept. Check the page shows the server's time.
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Run one free Explain on a synthetic book with `meta/muse-ember-1.1:free`. Check the answer quotes the passage, the receipt shows OpenRouter at USD 0, and OpenRouter's activity page lists one generation at USD 0 from the `meta` endpoint.
-- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step, and that our page doesn't play its own movement after Safari's.
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that a book opened in Library is still there, where you left it, after a look at Home, that tapping the current tab says "Library, top", that tapping it from a book's page goes back and says "Library", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Run Explain with Claude on an approved highlight, cancel one mid-run, check a private book isn't offered, then sign out of Claude.
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
 - #409 (Watch films from folders on every device): Play a film, move 10 seconds each way, turn on subtitles and lock the phone. Check the lock screen pauses and resumes it, and that Continue Watching returns to the same place.
 - #409 (Watch films from folders on every device): In Library, open Films & Series and tap the clock. Check Watch History lists that film and a tap opens its page.
+- #432 (Search the library from the Library page on every display): With VoiceOver, open Library, double-tap "Search your library" and type part of a title. The number of books is said by itself. Swiping right from the field goes through authors and series, then the books, then "Look for … in books, notes and chats". Words that aren't there give "No matches for …", said once.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): With VoiceOver, open Library, then Authors. Back, the sort button and the title come first. Touch the letters at the right edge and swipe up: each letter is said and the list follows. In a series each book is said once, with its number, and a missing one at its own place.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): On a server with [Robin's big library](../contributing/one-sitting.md#a-big-library-to-scroll-through), flick through All books and Authors and drag down the letters. It never stutters, and `one-sitting frames` gives the numbers.
 
 ## iPad
 
@@ -55,7 +59,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #63 (Turn a selection in Notes into a reviewable OpenUI suggestion): With TalkBack, run the same flow on synthetic notes.
 - #74 (Apply one dismissal and safe-area standard to every reader sheet): Check that system Back closes one layer at a time.
 - #93 (Cache books offline on the server and on devices): Check Keep on this device and the Available offline mark on covers.
-- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): On Android 14 or later, check the predictive Back animation, and that Back steps through the app before leaving it.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): On Android 16 or later, check a book, a series and Settings follow the Back swipe from both edges, and that Back steps through the app before leaving it.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With TalkBack and Switch Access, check the back button.
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check that a book opened in Library is still there after a look at Home, that the selected tab is announced, that tapping it again says "Library, top", or "Library" from a book's page, and that Back at Home behaves.
 

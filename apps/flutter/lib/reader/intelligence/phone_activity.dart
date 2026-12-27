@@ -18,6 +18,7 @@ import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'accounts.dart';
 import 'activity_review.dart';
+import 'activity_words.dart';
 import 'recent_activity.dart';
 
 class PhoneActivityPage extends StatefulWidget {
@@ -90,7 +91,7 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
   Future<void> read(String thread) => showPage<void>(
     context,
     savedChatPage(context, widget.session, thread),
-    location: ReaderLocation(['chats', thread], 'Chats'),
+    location: ReaderLocation(['chats', thread]),
     overAll: true,
   );
 
@@ -104,22 +105,22 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
         ? MarketCapsule(
             words.aiReview,
             () => unawaited(fix(job)),
-            about: job.title,
+            about: job.title(words),
           )
         : live && action != null
         ? MarketCapsule(
-            stopping == job.id ? words.aiStopping : action.label,
+            stopping == job.id ? words.aiStopping : action.label(words),
             stopping == null ? () => unawaited(stop(job)) : null,
-            about: job.title,
+            about: job.title(words),
           )
         : null;
     return PhoneRow(
-      job.title,
+      job.title(words),
       key: ValueKey(job.id),
       leading: large ? null : _Mark(job),
       subtitle: job.status == 'done'
-          ? job.ended(ago(job.finished! ~/ 1000))
-          : job.detail(now),
+          ? job.ended(words, ago(words, job.finished! ~/ 1000))
+          : job.detail(words, now),
       trailing: large ? null : act,
       below: large ? act : null,
       disclosure: !asks && !live,

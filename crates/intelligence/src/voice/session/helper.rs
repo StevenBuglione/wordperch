@@ -20,6 +20,8 @@ const LONGEST_ANSWER: usize = 4_000;
 const HOW: &str = "Asks the agent to look something up in the reader's books or to draw a picture about it, or to \
 write in their notebook. The reader \
 sees the picture by themselves, so don't mention it.";
+const HELPS: &str = "It also proposes changes to the reader's helpers, small things that work by themselves, such as \
+picking a book every Sunday.";
 const QUESTION: &str = "The reader's whole request in the language they just used, clear on its own: names in place of \
 he, that or there, and everything they asked to see.";
 const EMPTY: &str = "That request was empty. Ask the reader what they want to know.";
@@ -84,6 +86,16 @@ impl LiveTools for Turn {
         }
     }
 
+    fn cards(&self) -> bool {
+        self.board.cards()
+    }
+
+    fn card(&self, card: &str) {
+        if !self.over.load(Ordering::Acquire) {
+            self.board.card(card);
+        }
+    }
+
     fn used(&self, step: &str) {
         if !self.over.load(Ordering::Acquire) {
             self.board.used(step);
@@ -111,13 +123,17 @@ pub(super) struct Told {
     pub(super) state: WorkState,
 }
 
-pub(super) fn function() -> VoiceFunction {
+pub(super) fn function(helpers: bool) -> VoiceFunction {
     let question = json!({"type": "string", "description": QUESTION});
     let schema = json!({"type": "object", "properties": {"question": question}, "required": ["question"],
         "additionalProperties": false});
     VoiceFunction {
         name: ASK.to_owned(),
-        description: HOW.to_owned(),
+        description: if helpers {
+            format!("{HOW} {HELPS}")
+        } else {
+            HOW.to_owned()
+        },
         parameters: schema.to_string(),
         waits: true,
     }

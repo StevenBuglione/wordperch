@@ -95,6 +95,9 @@ fn plain_label<S: Services>(event: &ToolEvent) -> String {
         "change_note_rules" => about("Changing", "Changed", "how your notes are kept"),
         "try_note_rules" => about("Trying it", "Tried it", "on one of your pages"),
         "keep_note_trial" => either("Doing what you answered", "Did what you answered"),
+        "list_helpers" => about("Looking at", "Looked at", "your helpers"),
+        "describe_helper" => about("Looking at", "Looked at", "one of your helpers"),
+        "change_helper" => about("Working out", "Worked out", "a change to your helper"),
         PASSAGE_TOOL => about("Reading", "Read", "the passage"),
         other => S::McpTools::turn_title(other).to_owned(),
     }
@@ -121,6 +124,7 @@ mod tests {
             count: None,
             chars: 0,
             spent: None,
+            card: None,
         })
     }
 

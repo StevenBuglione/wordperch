@@ -1,6 +1,7 @@
-"""Check on a new Android emulator that a key press moves the focus without laying a lighter layer over the whole app."""
+"""Check on a new Android emulator that the first key press reaches the app, and that a key press moves the focus without laying a lighter layer over the whole app."""
 import argparse
 from pathlib import Path
+import re
 import struct
 from tempfile import TemporaryDirectory
 import time
@@ -42,10 +43,21 @@ def least_change(before, adb):
     return min(shares)
 
 
+def listening(adb, app=APP):
+    """Whether the app's view has the keyboard. Without it, an Escape pressed before any other key is lost."""
+    views = adb("shell", "dumpsys", "activity", app)
+    views = views.decode() if isinstance(views, bytes) else views
+    view = re.search(r"embedding\.android\.FlutterView\{\w+ \S+ (\S+)", views)
+    assert view, "The app's view was not found"
+    return view[1][1] == "F"
+
+
 def check(adb):
     adb("shell", "am", "start", "-W", "-n", f"{APP}/com.wordperch.app.MainActivity")
     time.sleep(8)
     before = drawn(adb)
+    if not listening(adb):
+        raise SystemExit("The app opened without the keyboard, so the first key pressed is lost")
     adb("shell", "input", "keyevent", "TAB")
     share = least_change(before, adb)
     if share > .5:

@@ -211,7 +211,7 @@ class WorkspaceFrame extends StatelessWidget {
                           around.size.height,
                         ),
                       ),
-                      child: body,
+                      child: FocusTraversalGroup(child: body),
                     ),
                   ),
                 ),
@@ -251,17 +251,19 @@ class WorkspaceFrame extends StatelessWidget {
                             ? 950
                             : 690,
                       ),
-                      child: d.mobile
-                          ? ScrollingPhoneBar(
-                              nav: nav,
-                              dest: selected,
-                              searching: searching,
-                              search: search,
-                              back: leaveSearch,
-                              player: playing,
-                              aside: aside,
-                            )
-                          : playing!(0),
+                      child: FocusTraversalGroup(
+                        child: d.mobile
+                            ? ScrollingPhoneBar(
+                                nav: nav,
+                                dest: selected,
+                                searching: searching,
+                                search: search,
+                                back: leaveSearch,
+                                player: playing,
+                                aside: aside,
+                              )
+                            : playing!(0),
+                      ),
                     ),
                   ),
                 ),

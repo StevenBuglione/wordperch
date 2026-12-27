@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/browse.dart';
@@ -22,6 +21,7 @@ import 'phone_collection.dart';
 import 'phone_collection_light.dart';
 import 'rereads.dart';
 import 'shelves.dart';
+import 'swiped_page.dart';
 import 'tab_places.dart';
 import 'volume_row.dart';
 
@@ -44,34 +44,22 @@ Future<void> showGroup(
     },
   );
   final page = CollectionDock.browse(context, content, bar: bar);
-  final location =
-      restored ??
-      ReaderLocation([
-        'shelf',
-        type.name,
-        id,
-      ], type == GroupType.author ? 'Author' : 'Series');
+  final location = restored ?? ReaderLocation(['shelf', type.name, id]);
   if (d.sidePanels) {
     return showCollectionSheet(context, page, location);
   }
   if (!d.mobile || restored != null) {
     return showPage<void>(context, page, location: location);
   }
-  final settings = RouteSettings(arguments: location);
   final staying = StayingPage(page);
-  final route = MediaQuery.disableAnimationsOf(context)
-      ? PageRouteBuilder<void>(
-          settings: settings,
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => staying,
-        )
-      : CupertinoPageRoute<void>(
-          settings: settings,
-          allowSnapshotting: false,
-          builder: (_) => staying,
-        );
-  return Navigator.of(context).push<void>(route);
+  return Navigator.of(context).push<void>(
+    SwipedRoute(
+      still: MediaQuery.disableAnimationsOf(context),
+      settings: RouteSettings(arguments: location),
+      allowSnapshotting: false,
+      builder: (_) => staying,
+    ),
+  );
 }
 
 class CollectionPage extends StatefulWidget {
@@ -235,7 +223,7 @@ class _CollectionPage extends State<CollectionPage>
                       children: [
                         if (focus != null) ...[
                           Press(
-                            'Details for ${focus.title}',
+                            context.words.libraryDetailsFor(focus.title),
                             () => widget.open(focus),
                             BookCover(
                               widget.session,
@@ -275,7 +263,10 @@ class _CollectionPage extends State<CollectionPage>
                           ),
                         gap(8),
                         text(
-                          '${group.read} of ${all.length + group.missing.length} read',
+                          context.words.librarySeriesReadOf(
+                            group.read,
+                            all.length + group.missing.length,
+                          ),
                           d.couch ? 24 : 17,
                           color: Tones.of(context).coverCaption,
                         ),
@@ -303,7 +294,9 @@ class _CollectionPage extends State<CollectionPage>
                         if (group.missing.isNotEmpty) ...[
                           gap(12),
                           text(
-                            'Missing from your library · ${group.missing.join(', ')}',
+                            context.words.libraryMissingList(
+                              group.missing.join(', '),
+                            ),
                             16,
                             align: TextAlign.center,
                             color: muted,

@@ -193,7 +193,9 @@ impl Threads {
     fn finish(&self, sending: Sending<'_>, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {
         let Sending { reader, id, operation } = sending;
         let task = self.tasks.get(reader, operation).ok().flatten();
+        let cards = self.tasks.cards(operation);
         let mut parts = self.tasks.trail(operation);
+        let said = reply.parts.iter().any(|part| matches!(part, Part::Text { .. }));
         let line = reply.line.clone().or_else(|| {
             reply.parts.iter().find_map(|p| match p {
                 Part::Text { text } => Some(text.clone()),
@@ -208,6 +210,7 @@ impl Threads {
             })
         });
         parts.extend(reply.parts);
+        parts.extend(cards.into_iter().filter(|_| said));
         let mut answer = Message {
             id: wordperch_store::uuid().unwrap_or_else(|_| operation.to_owned()),
             thread: id.to_owned(),

@@ -49,22 +49,22 @@ class OwnerIdentity extends StatelessWidget {
         secret: true,
         optional: true,
         hint: data['hasSecret'] == true
-            ? 'Leave blank to keep the existing secret.'
-            : 'Leave blank for a public client.',
+            ? c.words.adminProviderKeepSecret
+            : c.words.adminProviderPublic,
       ),
       OwnerField(
         'adminGroups',
         c.words.adminAdminGroups,
         optional: true,
         value: listText(data['adminGroups']),
-        hint: 'Separate with commas. Members may administer this server.',
+        hint: c.words.adminProviderAdmins,
       ),
       OwnerField(
         'readerGroups',
         c.words.adminReaderGroups,
         optional: true,
         value: listText(data['readerGroups']),
-        hint: 'Separate with commas.',
+        hint: c.words.adminProviderCommas,
       ),
     ]);
     if (input == null || !c.mounted) return;
@@ -92,7 +92,7 @@ class OwnerIdentity extends StatelessWidget {
       children: [
         section(
           context.words.adminIdentityProvider,
-          fixed ? 'Configured in the server environment.' : null,
+          fixed ? context.words.adminProviderFixed : null,
         ),
         panel([
           if (configured) ...[
@@ -101,7 +101,7 @@ class OwnerIdentity extends StatelessWidget {
                 when issuer.trim().isNotEmpty)
               ReadableText(issuer),
             if (data['clientId'] case final String id when id.trim().isNotEmpty)
-              ReadableText('Client ID  $id'),
+              ReadableText(context.words.adminProviderClient(id)),
           ],
           if (!fixed) ...[
             Text(context.words.adminRedirectUri),
@@ -187,7 +187,7 @@ class _GroupsState extends State<_Groups> {
     setState(() {
       rows.add({
         'group': name,
-        for (final permission in accessRights.keys) permission: true,
+        for (final permission in accessRights) permission: true,
       });
       dirty = true;
     });
@@ -204,7 +204,7 @@ class _GroupsState extends State<_Groups> {
       children: [
         section(
           context.words.adminPermissionsByGroup,
-          'Readers receive the combined permissions of their groups on sign-in. Individual overrides take precedence.',
+          context.words.adminGroupsCombined,
         ),
         if (dirty)
           Semantics(
@@ -251,12 +251,12 @@ class _GroupsState extends State<_Groups> {
                     ? context.words.adminAllLibraries
                     : listText(g['libraries']),
               ),
-              for (final right in accessRights.entries)
+              for (final right in accessRights)
                 OwnerToggle(
-                  title: right.value,
-                  value: g[right.key] != false,
+                  title: accessRightName(context.words, right),
+                  value: g[right] != false,
                   onChanged: (v) => setState(() {
-                    g[right.key] = v;
+                    g[right] = v;
                     dirty = true;
                   }),
                 ),

@@ -353,11 +353,25 @@ home::shelves::const DEFAULT_WPM: i64
 home::shelves::impl Row::fn plain (id : & 'static str , title : impl Into < String > , books : Vec < String > , why : impl Into < String >) -> Self
 home::shelves::trait Shelves< D : Db >
 home::shelves::trait Shelves< D : Db >::fn curate (ask : & Ask < '_ >) -> Vec < Row >
-inbox::# [derive (Debug , Clone , Copy)] pub struct Post < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub title : & 'a str , pub body : & 'a str , pub source : & 'a str , pub book : Option < & 'a str > , pub spoiler_chapter : Option < i32 > , }
+inbox::# [derive (Debug , Clone , Copy)] pub struct Post < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub title : & 'a str , pub body : & 'a str , pub told : Option < & 'a Told > , pub source : & 'a str , pub book : Option < & 'a str > , pub spoiler_chapter : Option < i32 > , }
 inbox::const ACCOUNT: & str
 inbox::const ACCOUNT_NEW_SECONDS: i64
+inbox::const BODY_UNITS: usize
 inbox::const SEEN: & str
+inbox::const TITLE_UNITS: usize
 inbox::fn seen_on (device : & str) -> String
+inbox::told::# [derive (Debug , Clone , Copy , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Machine { Phone , Tablet , Browser , Tv , Unknown , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum AccountChange { NewCode { replaces : bool } , SignedOut { device : Option < String > } , ProviderUnlinked , NowAdmin , NowReader , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum By { You , Admin (Option < String >) , ServerCode , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum LoanEnd { WentBack (Option < String >) , LenderLostIt (Option < String >) , LendingOff , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Matter { Idea , Problem , Book (Option < String >) , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Reaches { PlaceIsPast , NotYet { title : String } , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub enum Told { Lent { by : Option < String > , title : String , month : u8 , day : u8 , } , GaveBack { by : Option < String > , title : String , } , AskedBack { by : Option < String > , title : String , } , LoanEnded { title : String , why : LoanEnd , } , LoanIsBack { by : Option < String > , title : String , } , Replied { about : Matter , reply : String , } , SignedIn { machine : Machine , name : Option < String > , } , AsksToOpen { person : Option < String > , machine : Machine , name : Option < String > , } , AccountChanged { by : By , change : AccountChange , } , ServerAlert { kind : String , name : String , title : String , cause : String , } , BooksAdded { count : usize , first : String , } , BookAdded { title : String , } , XrayReady { title : String , } , Looked { about : Matter , done : bool , said : String , } , ReplyWaits { chapter : Option < i32 > , reaches : Reaches , } , Draft { from : Option < String > , chapter : Option < String > , title : String , written : Option < String > , } , News { count : usize , last : String , } , AlertsWork { device : String , } , IsItYou { tv : String , } , PluginReady { name : String , } , }
+inbox::told::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Words { pub title : String , pub body : String , }
+inbox::told::fn chapter (number : i32 , language : Language) -> String
+inbox::told::impl Told::fn kept (& self) -> Option < String >
+inbox::told::impl Told::fn read (kept : & str) -> Option < Self >
+inbox::told::impl Told::fn words (& self , language : Language) -> Words
 inbox::trait Inbox< D : Db >
 inbox::trait Inbox< D : Db >::fn post (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
 inbox::trait Inbox< D : Db >::fn seen (db : & D :: Conn , principal : & str , device : Option < & str > , now : i64) -> Result < () , D :: Error >
@@ -431,6 +445,7 @@ notes::# [derive (Debug , Clone , Serialize)] pub struct Review { pub note : Not
 notes::# [derive (Debug , Clone , Serialize)] pub struct Revisions { pub revisions : Vec < Revision > , }
 notes::const fn first_revision () -> i32
 notes::fn called (number : Option < i32 > , title : Option < & str >) -> Option < String >
+notes::fn called_in (language : Language , number : Option < i32 > , title : Option < & str >) -> Option < String >
 notes::fn only_a_number (title : & str) -> bool
 notes::impl Note::fn stored (& self) -> serde_json :: Value
 notes::trait Notes< D : Db >

@@ -6,10 +6,17 @@ import 'package:web/web.dart' as web;
 
 import 'location.dart';
 
+extension type _Step(web.PopStateEvent event) implements web.PopStateEvent {
+  @JS('hasUAVisualTransition')
+  external JSBoolean? get _shown;
+  bool get shown => _shown?.toDart ?? false;
+}
+
 class WebHistory implements BrowserHistory {
-  WebHistory() {
+  WebHistory(this.named) {
     ui_web.urlStrategy = null;
   }
+  final String Function(ReaderLocation) named;
   StreamSubscription<web.PopStateEvent>? _changes;
   @override
   void listen(HistoryEvent? change) {
@@ -26,15 +33,12 @@ class WebHistory implements BrowserHistory {
                   ? target.toInt()
                   : null,
               ReaderLocation.parse(web.window.location.hash),
+              shown: _Step(event).shown,
             );
           });
   }
 
-  void _title(ReaderLocation location) {
-    web.document.title = location.title.isEmpty
-        ? 'WordPerch'
-        : '${location.title} · WordPerch';
-  }
+  void _title(ReaderLocation location) => web.document.title = named(location);
 
   @override
   void replace(int depth, ReaderLocation location) {

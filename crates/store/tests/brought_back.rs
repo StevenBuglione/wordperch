@@ -54,6 +54,7 @@ const ACCESS_AND_ACCOUNTS: &[&str] = &[
     "vault audit",
     "vault entries",
     "vault keys",
+    "vault keys set aside",
     "who may listen to which music",
     "who may watch",
 ];

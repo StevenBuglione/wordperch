@@ -10,7 +10,7 @@ The numbers live next to the checks, in `MotionLimit` at the top of `apps/flutte
 
 | # | Rule | Number | Check |
 | --- | --- | --- | --- |
-| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`. | With Reduce Motion the page is complete within two frames. | `motion_standard_test.dart` |
+| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`, or from a route that is `still`. | With Reduce Motion the page is complete within two frames. | `motion_standard_test.dart`, `swipe_back_test.dart` |
 | M2 | Reduce Motion keeps no movement. Screens and controls change without sliding, scaling or travelling. | No cover in flight, and the same places in the first frame and after it settles. | `motion_standard_test.dart`, `wide_linked_cover_test.dart`, `couch_linked_cover_test.dart` |
 | M3 | Nothing bounces. | A cover never moves back by more than half a pixel or grows past its end. | `motion_standard_test.dart` |
 | M4 | Opening a book moves its cover as one element, from the tile to the cover on the book page. The return reverses it. | One cover in flight, and no frame covers more than a fifth of the way. | `motion_standard_test.dart` on phone, tablet and web, `couch_linked_cover_test.dart` on TV, `phone_linked_cover_test.dart` for search |
@@ -18,8 +18,8 @@ The numbers live next to the checks, in `MotionLimit` at the top of `apps/flutte
 | M6 | No layout jump. Once motion settles, nothing on screen moves or pops in as loading finishes. | After 560 ms no line moves by half a pixel when covers come 3 seconds late. | `motion_standard_test.dart` |
 | M7 | Back restores the screen exactly: the same scroll, cover place, selection and focus, even when it comes halfway. | The same place to the pixel. | `motion_standard_test.dart`, `couch_linked_cover_test.dart`, `tab_places_test.dart`, `flutter_home.py --library` |
 | M8 | Every input gets a visible response at once. | A change in the first or second frame, and at most 100 ms on a device. | `motion_standard_test.dart` counts the frames. Device timing (below) measures the time. |
-| M9 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in. | The limits of M3 to M8. | `motion_standard_test.dart` with covers that are 3 seconds late and with none |
-| M10 | A repeated tap opens a book once. One Back then returns to where the reader started. | One page after two taps 40 ms apart. | `motion_standard_test.dart` |
+| M9 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in. | The limits of M3 to M8. | `motion_standard_test.dart` with covers that are 3 seconds late and with none, `couch_linked_cover_test.dart` with none and with covers 12 seconds late. A TV shows no tile picture until the cover is there, so a late cover has no flight. |
+| M10 | A repeated tap opens a book once. One Back then returns to where the reader started. | One page after two taps in the same frame or 40 ms apart, and on TV after Select twice within 0, 40 or 120 ms. | `motion_standard_test.dart`, `couch_linked_cover_test.dart` |
 
 The page behind a book that opens is dimmed by a tenth at most, whatever the theme. It was 43% until December 27, 2026, which showed as a dark blink in the light theme.
 

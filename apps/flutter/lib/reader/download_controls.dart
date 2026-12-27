@@ -18,9 +18,6 @@ String sizeLabel(int bytes) {
 
 String entryLabel(KeptItem e) =>
     [?e.book.author, sizeLabel(e.bytes)].join(', ');
-const unsentPlace =
-    "Your place here hasn't reached your server yet. It stays until it's sent.";
-
 String keepNotice(BuildContext context, KeepNotice notice) {
   final w = context.words;
   return switch (notice) {

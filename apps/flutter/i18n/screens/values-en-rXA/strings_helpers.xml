@@ -89,4 +89,12 @@
         <item quantity="one">⟦%1$d ɱîñûţé ŏñ⟧</item>
         <item quantity="other">⟦%1$d ɱîñûţéš ŏñ⟧</item>
     </plurals>
+    <string name="helpers_keep_change">⟦Ķééþ ţĥîš çĥåñĝé ŏñé ţ⟧</string>
+    <string name="helpers_not_now">⟦Ñöţ ñöŵ ŏñ⟧</string>
+    <string name="helpers_kept">⟦Ķéþţ ŏ⟧</string>
+    <string name="helpers_now">⟦Ñöŵ ŏ⟧</string>
+    <string name="helpers_then">⟦Ŵîţĥ ţĥîš çĥåñĝé ŏñé ţ⟧</string>
+    <string name="helpers_moved">⟦Ţĥîš ĥéļþéŕ ĥåš çĥåñĝéđ šîñçé. Åšķ åĝåîñ îƒ ýöû šţîļļ ŵåñţ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="helpers_gone">⟦Ýöû ñö ļöñĝéŕ ĥåʋé ţĥîš ĥéļþéŕ. ŏñé ţŵŏ ţ⟧</string>
+    <string name="helpers_keep_on_phone">⟦Çĥåñĝéš åŕé ķéþţ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţ⟧</string>
 </resources>

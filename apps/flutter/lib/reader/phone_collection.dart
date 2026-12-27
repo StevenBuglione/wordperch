@@ -256,7 +256,7 @@ class PhoneCollectionHeading extends StatelessWidget {
           if (group.missing.isNotEmpty) ...[
             gap(14),
             text(
-              'Missing from your library · ${group.missing.join(', ')}',
+              context.words.libraryMissingList(group.missing.join(', ')),
               16,
               align: alignment,
               color: muted,
@@ -331,7 +331,7 @@ class _Jackets extends StatelessWidget {
           CoverPress(
             session,
             focus,
-            'Details for ${focus.title}',
+            context.words.libraryDetailsFor(focus.title),
             () => open(focus),
             CoverLift(
               linkedJacket(
