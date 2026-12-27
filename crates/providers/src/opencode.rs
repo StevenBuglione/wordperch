@@ -246,7 +246,7 @@ impl OpenCodeProvider {
                 &prepared.key,
                 &prepared.model,
                 &prepared.pinned(),
-                (&prepared.prompt(), &desk),
+                (&prepared.prompt(), &desk, &request),
                 request.patience(Duration::from_secs(self.seconds)).as_secs(),
             )
             .await;
