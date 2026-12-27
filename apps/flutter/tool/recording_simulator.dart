@@ -17,7 +17,7 @@ import 'package:wordperch_playground/speech/music_output.dart';
 import 'package:wordperch_playground/speech/native_music.dart';
 
 const _desk = String.fromEnvironment('DESK');
-const _rate = 8000, _seconds = 120;
+const _rate = 8000, _seconds = 240;
 
 Uint8List _tone(double pitch, double loud) {
   const samples = _seconds * _rate;
@@ -208,6 +208,7 @@ Future<void> _run() async {
           'chapter': book.chapterHere,
           'seconds': (time?.gone.inMilliseconds ?? 0) / 1000,
           'under': under,
+          'shown': NowPlaying.shown.value,
           'error': book.error,
         }),
       )
