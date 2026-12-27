@@ -62,6 +62,7 @@ final class CallChecks {
     checks.speechLeavesInShortPieces()
     let delay = checks.usualDelay()
     checks.callSoundsAreWhole()
+    checks.aStoppedEngineOutlivesItsAnnouncements()
     let changes = checks.endingCallsAsAudioChanges(after: delay, seconds: 25)
     let steady = checks.changesInAnUndisturbedCall()
     guard changes > 20, steady < 4 else {
@@ -144,6 +145,17 @@ final class CallChecks {
       guard abs(milliseconds - 400) < 12 else { fail("a call sound was cut") }
       wait(0.05)
     }
+  }
+
+  private func aStoppedEngineOutlivesItsAnnouncements() {
+    _ = startCall()
+    weak var stopped = autoreleasepool { bridge.engine }
+    autoreleasepool { app.call("release") }
+    wait(0.5)
+    guard stopped != nil else { fail("a stopped engine was gone while its last change could still be announced") }
+    wait(1)
+    guard stopped == nil else { fail("a stopped engine was never let go") }
+    print("Stopped engine: kept for its last announcement, then let go")
   }
 
   private func wait(_ seconds: Double) { RunLoop.main.run(until: Date() + seconds) }
