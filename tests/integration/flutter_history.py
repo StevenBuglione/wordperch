@@ -175,6 +175,7 @@ def verify_swipe(browser):
             page.goto(reader)
             accessible(page)
             sign_in(page)
+            click(page, "Start reading")
             click(page, "Library")
             expect(page).to_have_url(reader + "#/library")
             click(page, "The Lantern")
