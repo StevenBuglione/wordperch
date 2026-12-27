@@ -8,10 +8,13 @@ import 'package:wordperch_playground/reader/corners/corners.dart';
 import 'package:wordperch_playground/reader/corners/host.dart';
 import 'package:wordperch_playground/reader/corners/place_pill.dart';
 import 'package:wordperch_playground/reader/corners/view_button.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/wide/keys.dart';
 import 'package:wordperch_playground/ui/press.dart';
 
 import 'support/phone_tour.dart';
+
+final _book = find.byType(PageBody).hitTestable();
 
 void main() {
   testWidgets('shortcuts still work after the page lets go of the focus', (
@@ -189,6 +192,23 @@ void main() {
           await reach(tester, tour, 'Close book');
           await space();
           expect(find.byType(ReadingCorners), findsNothing);
+        });
+      });
+    }
+
+    for (final screen in const [Size(874, 402), Size(402, 874)]) {
+      testWidgets('Escape leaves the page over a book at '
+          '${screen.width} by ${screen.height}', (tester) async {
+        await PhoneTour.run(tester, screen: screen, (tour) async {
+          await tour.visit(['reader', tour.book.id]);
+          await tour.settle(40);
+          expect(_book, findsOneWidget);
+          await tour.steps(['More', 'Ask']);
+          await tour.settle(40);
+          expect(_book, findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tour.settle(40);
+          expect(_book, findsOneWidget);
         });
       });
     }
