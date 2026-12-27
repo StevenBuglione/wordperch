@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from reader_javascript import ROOT, WITHIN, Host, Page
 
 LIMIT = 200
+CANT_RUN = 77  # tools/dev/test-files names the check as not run, and the gate fails
 FIX = "/^NVIDIA/"
 TITLES = ("The Harbour Lamp", "Marchwood", "Seven Doors", "Orchard", "Night Ferry", "A Quiet Shelf")
 ANSWERS = {
@@ -161,7 +162,8 @@ def main():
         sys.exit(f"reader_firefox: no web reader in {reader}. Build it with tools/dev/flutter-reader.")
     firefox = os.environ.get("FIREFOX_BIN") or shutil.which("firefox")
     if not firefox:
-        sys.exit("reader_firefox: needs Firefox. Set FIREFOX_BIN to it.")
+        print("no Firefox here, so nothing was measured. Install it or set FIREFOX_BIN to it.")
+        sys.exit(CANT_RUN)
     if asked.without_fix and FIX not in (reader / "flutter_bootstrap.js").read_text():
         sys.exit("reader_firefox: flutter_bootstrap.js no longer has the fix that --without-fix takes out.")
     found = measure(firefox, reader, asked.without_fix)
