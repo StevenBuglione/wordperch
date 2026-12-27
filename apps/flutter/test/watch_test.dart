@@ -309,6 +309,19 @@ void main() {
       expect(scene.player.opened.last.path, endsWith('brass-2.mp4'));
     });
 
+    _visit('never offers the episode that just ended', tv: true, (scene) async {
+      await scene.play('brass-3');
+      Iterable<String> going() => scene.session.films.going.map((o) => o.work);
+      expect(going(), contains('brass-3'));
+      scene.player.becomes(FilmState.ended);
+      scene.server.places.remove('brass-3');
+      await scene.tour.settle(2);
+      await scene.tester.pump(const Duration(seconds: 11));
+      await scene.tour.settle();
+      expect(scene.player.opened.last.path, endsWith('brass-4.mp4'));
+      expect(going(), isNot(contains('brass-3')));
+    });
+
     _visit('Back stops the next episode', tv: true, (scene) async {
       await scene.play('brass-1');
       scene.player.becomes(FilmState.ended);
