@@ -215,12 +215,12 @@ pub(crate) fn keep_off_tv(tx: &Transaction<'_>, reader: &str, work: &str, off: b
     Ok(())
 }
 
-pub(crate) fn history(db: &Connection, viewer: Viewer<'_>, before: Option<i64>, most: u32) -> Result<Vec<Watched>> {
+pub(crate) fn history(db: &Connection, viewer: Viewer<'_>, before: Option<i64>, most: usize) -> Result<Vec<Watched>> {
     let mut query = db.prepare_cached(
         "SELECT work, started_at, ended_at FROM watch_history WHERE principal_id=?1 AND (?2 IS NULL OR started_at<?2)
-         ORDER BY started_at DESC, id LIMIT ?3",
+         ORDER BY started_at DESC, id",
     )?;
-    let rows = query.query_map(params![viewer.reader, before, most], |row| {
+    let rows = query.query_map(params![viewer.reader, before], |row| {
         Ok((row.get::<_, String>(0)?, row.get(1)?, row.get(2)?))
     })?;
     let mut out = Vec::new();
@@ -232,6 +232,9 @@ pub(crate) fn history(db: &Connection, viewer: Viewer<'_>, before: Option<i64>, 
                 started_at,
                 ended_at,
             });
+        }
+        if out.len() >= most {
+            break;
         }
     }
     Ok(out)

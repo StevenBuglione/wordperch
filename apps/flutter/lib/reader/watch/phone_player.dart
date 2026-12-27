@@ -257,6 +257,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
         FilmStops(
           watching.trouble,
           17,
+          file: watching.file,
           again: FrontButton(
             context.words.commonTryAgain,
             () => _does(watching.again),
@@ -410,6 +411,15 @@ class _PhonePlayerState extends State<PhonePlayer> {
                       tracking: -.6,
                       lines: 2,
                     ),
+                    if (watching.silent)
+                      Semantics(
+                        liveRegion: true,
+                        child: text(
+                          filmSilent(words, watching.file),
+                          PhoneText.second.size,
+                          color: _soft,
+                        ),
+                      ),
                   ],
                 ),
               ),

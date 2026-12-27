@@ -40,6 +40,10 @@ import 'settings/reading.dart';
 import 'shelves.dart';
 import 'slots.dart';
 import 'typefaces.dart';
+import 'watch/history_page.dart';
+import 'watch/phone_film.dart';
+import 'watch/phone_shelf.dart';
+import 'watch/words.dart';
 import 'wide/settings.dart';
 import 'wide/settings_start.dart';
 import 'wide/steps.dart';
@@ -170,6 +174,30 @@ class WorkspaceLinks {
               (href, at) => read(current, '$href#$at'),
             ),
             name,
+          );
+        case 'films':
+          page(
+            CollectionDock.browse(
+              context,
+              id == 'history'
+                  ? FilmHistoryPage(session, open)
+                  : PhoneFilmShelf(session, open),
+              bar: collectionBar,
+            ),
+            id == 'history' ? 'Watch History' : 'Films',
+          );
+        case 'watch':
+          if (id == null) return;
+          final film = (await session.films.about(id)).card;
+          if (!context.mounted || !active()) return;
+          final title = filmName(context.words, film);
+          page(
+            CollectionDock.browse(
+              context,
+              PhoneFilm(session, id, title, open),
+              bar: collectionBar,
+            ),
+            title,
           );
         case 'finished':
           if (id != null) page(FinishedBook(session, id), 'Finished');
