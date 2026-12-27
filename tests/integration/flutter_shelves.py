@@ -33,7 +33,7 @@ def exercise(page, name):
     page.get_by_role("textbox", name="Longest").first.click()
     expect(page.get_by_role("textbox", name="Longest").first).to_have_value("4")
     click(page, WORDS.commonBack)
-    expect(button(page, WORDS.settingsDelete)).to_be_visible()
+    click(page, WORDS.libraryMore)
     click(page, WORDS.settingsDelete)
     click(page, WORDS.settingsDelete)
     expect(button(page, WORDS.libraryShelfNewSmart)).to_be_visible()
