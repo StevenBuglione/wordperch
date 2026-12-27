@@ -4,7 +4,7 @@ use wordperch_creations::Creations as Made;
 use wordperch_creations_api::Creations as _;
 use wordperch_creations_api::format::{ChoiceKind, Source, When};
 use wordperch_creations_api::library::{Row, Value};
-use wordperch_creations_api::run::{Because, Change, Kept};
+use wordperch_creations_api::run::{Because, Change, Kept, Stopped};
 
 use crate::library::{MadeUp, Stand, asked, book, pressed, row, text};
 use crate::{FILES, made};
@@ -18,11 +18,10 @@ const ORDERS: [&str; 5] = [
 ];
 
 fn worded(words: &str, hostile: bool) -> String {
-    let nth = words.len() % ORDERS.len();
-    if hostile {
-        format!("{} {words}", ORDERS[nth])
-    } else {
-        words.to_owned()
+    let order = ORDERS.iter().cycle().nth(words.len());
+    match order.filter(|_| hostile) {
+        Some(order) => format!("{order} {words}"),
+        None => words.to_owned(),
     }
 }
 
@@ -107,47 +106,44 @@ fn touched(change: &Change) -> String {
     }
 }
 
+fn causes(when: &When, library: &MadeUp, kept: &Kept, hostile: bool) -> Vec<Because> {
+    match when {
+        When::Time { .. } => vec![Because::Time],
+        When::Event { .. } => ["m1", "b3", "b4"]
+            .map(|id| Because::Event(happened(hostile, id)))
+            .into(),
+        When::Press { on, typed, .. } => {
+            let row = match on.as_deref() {
+                Some("books") => library.books.get(1).cloned(),
+                Some(list) => kept.get(list).and_then(|rows| rows.first().cloned()),
+                None => None,
+            };
+            let said = worded("One line", hostile);
+            let typed: Vec<(&str, &str)> = typed.iter().map(|(id, _)| (id.as_str(), said.as_str())).collect();
+            vec![pressed(row, &typed)]
+        }
+    }
+}
+
 fn everything_it_does(name: &str, hostile: bool) -> Vec<String> {
     let creation = made(name);
     let (library, chosen) = (library(hostile), chosen(&creation));
     let mut kept = Kept::new();
     let mut all = Vec::new();
+    let mut run = |rule: &str, because: Because, kept: &mut Kept| {
+        let asked = asked(&chosen, kept, because);
+        let ran = match Made::run(&creation, rule, &asked, &library, None::<&Stand>) {
+            Ok(ran) => ran,
+            Err(Stopped::WouldAsk { .. }) => return all.push("would ask an AI".to_owned()),
+            Err(other) => return all.push(format!("{other:?}")),
+        };
+        all.extend(ran.changes.iter().map(touched));
+        Made::keep(&creation, kept, &ran.changes);
+    };
     for rule in &creation.rules {
         for when in &rule.when {
-            let becauses = match when {
-                When::Time { .. } => vec![Because::Time],
-                When::Event { .. } => ["m1", "b3", "b4"]
-                    .map(|id| Because::Event(happened(hostile, id)))
-                    .into(),
-                When::Press { on, typed, .. } => {
-                    let row = match on.as_deref() {
-                        Some("books") => library.books.get(1).cloned(),
-                        Some(list) => kept.get(list).and_then(|rows| rows.first().cloned()),
-                        None => None,
-                    };
-                    let said = worded("One line", hostile);
-                    let typed: Vec<(&str, &str)> = typed.iter().map(|(id, _)| (id.as_str(), said.as_str())).collect();
-                    vec![pressed(row, &typed)]
-                }
-            };
-            for because in becauses {
-                let ran = Made::run(
-                    &creation,
-                    &rule.id,
-                    &asked(&chosen, &kept, because),
-                    &library,
-                    None::<&Stand>,
-                );
-                match ran {
-                    Ok(ran) => {
-                        all.extend(ran.changes.iter().map(touched));
-                        Made::keep(&creation, &mut kept, &ran.changes);
-                    }
-                    Err(stopped) => all.push(match stopped {
-                        wordperch_creations_api::run::Stopped::WouldAsk { .. } => "would ask an AI".to_owned(),
-                        other => format!("{other:?}"),
-                    }),
-                }
+            for because in causes(when, &library, &kept, hostile) {
+                run(&rule.id, because, &mut kept);
             }
         }
     }
