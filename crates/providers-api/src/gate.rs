@@ -70,6 +70,7 @@ pub struct Route {
     pub charge: String,
     pub paid: bool,
     pub free_terms: bool,
+    pub by_use: bool,
     pub provider: TaskProvider,
     pub recipient: String,
 }

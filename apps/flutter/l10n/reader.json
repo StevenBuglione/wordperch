@@ -9100,16 +9100,16 @@
     "es": "Usar mi IA en esta tele"
   },
   "tvUseAiOn": {
-    "en": "This TV can use your AI account. If you pay by use, what’s asked there costs you money.",
-    "es": "Esta tele puede usar tu cuenta de IA. Si pagas por uso, lo que se pregunte allí te costará dinero."
+    "en": "This TV can use your AI account.",
+    "es": "Esta tele puede usar tu cuenta de IA."
   },
   "tvUseAiOff": {
     "en": "This TV can’t use your AI account. You can turn this on later under Devices.",
     "es": "Esta tele no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
   },
   "tvUseAiNote": {
-    "en": "When this is on, questions asked at this TV use your AI account. If you pay by use, they cost you money.",
-    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA. Si pagas por uso, te costará dinero."
+    "en": "When this is on, questions asked at this TV use your AI account.",
+    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA."
   },
   "tvAiOff": {
     "en": "Turn this on from your phone.",
@@ -9118,6 +9118,18 @@
   "tvAiOffHow": {
     "en": "Open Settings, Devices, then this TV, and turn on “Use my AI on this TV”. If it isn’t there, update WordPerch on your phone.",
     "es": "Abre Ajustes, Dispositivos, esta tele y activa «Usar mi IA en esta tele». Si no aparece, actualiza WordPerch en tu teléfono."
+  },
+  "tvByUse": {
+    "en": "Also what I pay for by use",
+    "es": "También lo que pago por uso"
+  },
+  "tvByUseNote": {
+    "en": "Questions asked at this TV use your AI account. What you pay for by use costs you money.",
+    "es": "Lo que se pregunte en esta tele usará tu cuenta de IA. Lo que pagas por uso te cuesta dinero."
+  },
+  "tvByUseOffHow": {
+    "en": "This model costs you money each time. Open Settings, Devices, then this TV, and turn on “Also what I pay for by use”. If it isn’t there, update WordPerch on your phone.",
+    "es": "Este modelo te cuesta dinero cada vez. Abre Ajustes, Dispositivos, esta tele y activa «También lo que pago por uso». Si no aparece, actualiza WordPerch en tu teléfono."
   },
   "tvAskFirstNote": {
     "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",

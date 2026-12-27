@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::Connection;
 use tokio::time::Instant;
-use wordperch_accounts_api::display::Display as _;
+use wordperch_accounts_api::display::{Display as _, Lent};
 use wordperch_contract::types::{
     DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
 };
@@ -121,7 +121,8 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
         server: api.live.boot().to_owned(),
         takes: TAKES.map(str::to_owned).to_vec(),
         changed: Some(api.live.mark(&line)),
-        ai,
+        ai: ai.map(Lent::any),
+        ai_by_use: ai.map(Lent::by_use),
     };
     Ok(waited(ok(&reply), started.elapsed()))
 }
@@ -236,12 +237,15 @@ pub(super) async fn near<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
     }))
 }
 
+type Wished = (bool, bool, Lent, Option<bool>);
+
 struct Screens {
     reader: String,
     seen: u64,
     all: Vec<Now>,
     first: Vec<String>,
-    lending: Vec<String>,
+    lending: Vec<(String, Lent)>,
+    by_use: bool,
     lapses: Option<i64>,
 }
 
@@ -262,10 +266,11 @@ fn screens<S: Services>(db: &Connection, reader: &str, seen: u64, now: i64) -> w
         all,
         first: S::AccountsDisplay::asking_first(db, reader)?,
         lending: S::AccountsDisplay::lending_ai(db, reader)?,
+        by_use: S::AccountsDisplay::pays_by_use(db, reader)?,
     })
 }
 
-fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai): (bool, bool, bool)) -> RemoteScreen {
+fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai, ai_by_use): Wished) -> RemoteScreen {
     let state = state.filter(|state| now.live && state.book_id == now.book_id);
     let state = state.as_deref();
     let shown = now.live;
@@ -298,7 +303,8 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai)
         updated_at: now.updated_at,
         asks,
         ask_first,
-        ai: Some(ai),
+        ai: Some(ai.any()),
+        ai_by_use,
     }
 }
 
@@ -344,8 +350,10 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
             let all = found.all.into_iter().zip(asked).map(|(now, asks)| {
                 let state = api.live.state(&now.device_id, &found.reader);
                 let first = found.first.contains(&now.device_id);
-                let ai = found.lending.contains(&now.device_id);
-                screen(now, state, (asks, first, ai))
+                let lent = found.lending.iter().find(|(id, _)| *id == now.device_id);
+                let ai = lent.map_or(Lent::Nothing, |(_, lent)| *lent);
+                let by_use = found.by_use.then_some(ai.by_use());
+                screen(now, state, (asks, first, ai, by_use))
             });
             let reply = RemoteScreens {
                 version,

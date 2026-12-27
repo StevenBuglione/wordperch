@@ -16157,6 +16157,11 @@
           "costLine": {"type": "string"},
           "privacyLine": {"type": "string"},
           "free": {"type": "boolean", "default": false},
+          "byUse": {
+            "type": "boolean",
+            "description": "The reader pays for each use of this account's models, except the free ones.",
+            "default": false
+          },
           "models": {"type": "array", "items": {"$ref": "#/components/schemas/AiModel"}}
         }
       },
@@ -18721,7 +18726,17 @@
           }
         }
       },
-      "DisplayAi": {"type": "object", "required": ["on"], "properties": {"on": {"type": "boolean"}}},
+      "DisplayAi": {
+        "type": "object",
+        "required": ["on"],
+        "properties": {
+          "on": {"type": "boolean"},
+          "byUse": {
+            "type": "boolean",
+            "description": "Whether that includes an AI account the reader pays for by use. Left out, a TV that may use it keeps it, and any other TV gets the plans only when the reader has such an account."
+          }
+        }
+      },
       "DisplayApproval": {
         "type": "object",
         "required": ["code"],
@@ -18734,6 +18749,10 @@
           "ai": {
             "type": "boolean",
             "description": "The reader lets this TV use their own AI account. Left out, the TV can't."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "The reader also lets this TV use an AI account they pay for by use. Left out, the TV can't when the reader has one."
           }
         }
       },
@@ -18853,6 +18872,10 @@
           "ai": {
             "type": "boolean",
             "description": "Only in the answer to a phone that reviews a TV's code: how its Use my AI switch starts. On when the reader has an AI account and none that is paid by use."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Only beside ai, for a reader with an AI account that is paid by use: how the switch for that account starts. Always off."
           }
         }
       },
@@ -19045,6 +19068,10 @@
           "ai": {
             "type": "boolean",
             "description": "Whether this reader lets this TV use their own AI account. While it is false, everything that would ask it answers 403 tv_ai_off."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Whether that includes what the reader pays for by use. While it is false, a model that costs them money answers 403 tv_ai_by_use_off."
           }
         }
       },
@@ -23128,6 +23155,10 @@
           "ai": {
             "type": "boolean",
             "description": "Whether the reader lets this TV use their own AI account. Change it with setDisplayAi."
+          },
+          "aiByUse": {
+            "type": "boolean",
+            "description": "Only for a reader with an AI account that is paid by use: whether this TV may use that one too. Change it with setDisplayAi."
           }
         }
       },

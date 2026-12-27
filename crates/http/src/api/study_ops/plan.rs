@@ -11,6 +11,7 @@ use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::gate::Route;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::study::operations::{Operations as _, Owner, STALE, Ticket as _};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
@@ -66,6 +67,10 @@ struct Work {
 }
 
 impl<S: Services> Planned<S> {
+    pub(super) fn by_use(&self) -> bool {
+        self.choice.as_ref().is_some_and(|choice| choice.gate().route.by_use)
+    }
+
     pub(super) const fn fresh(&self) -> bool {
         self.work.is_some()
     }
@@ -108,8 +113,8 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
         })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
-        crate::api::tv::lent::lent::<S>(db, self.check.reader.device.as_deref())?;
+    fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
+        crate::api::tv::lent::lent::<S>(db, self.check.reader.device.as_deref(), route.by_use)?;
         self.check.validate(db, true)
     }
 }

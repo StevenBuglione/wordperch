@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use wordperch_content::contents::Contents;
 use wordperch_core::reading::shared::is_uuid;
+use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
 use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{Cited, Plain, Told};
@@ -217,7 +218,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
         return Ok(stream(&page.state(Written::None), None));
     };
     let operation = asked.operation_id;
-    lent::begin(api, &reader, &operation).await?;
+    lent::begin(api, &reader, &operation, choice.gate().route.by_use).await?;
     let turn = making::turn(api, &owned);
     if matches!(turn, making::Turn::Ours(_)) && filling::known(api, &owned.reader, &operation).await? {
         return Ok(stream(&page.state(Written::Failed), None));

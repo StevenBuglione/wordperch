@@ -12,6 +12,9 @@ mod crossing;
 #[path = "sessions/setup.rs"]
 mod setup;
 
+#[path = "sessions/lent.rs"]
+mod lent;
+
 use rusqlite::{Connection, params};
 use wordperch_accounts::owner::{self, Claim};
 use wordperch_accounts::{display, reader};
@@ -42,7 +45,10 @@ fn store() -> (tempfile::TempDir, Store) {
 
 const NOTHING: display::Wishes = display::Wishes {
     ask_first: false,
-    ai: false,
+    ai: display::Lending {
+        on: false,
+        by_use: None,
+    },
 };
 
 const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

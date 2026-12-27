@@ -409,6 +409,9 @@ async fn complete<S: Services>(
     id_in(flow, 16..=128, code(&entry.id, "sign_in_invalid"))?;
     let input: Code = call.json(4096, code(&entry.id, "sign_in_code_format")).await?;
     let status: AccountStatus = entry.connections.complete(&reader, surface, flow, &input.code).await?;
+    if entry.method == "api_key" {
+        super::tv::lent::connected(api, &reader).await;
+    }
     Ok(ok(&Account {
         provider: entry.id.to_string(),
         state: status.wire(),

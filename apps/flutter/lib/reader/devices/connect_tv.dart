@@ -29,6 +29,7 @@ Future<bool> approveTv(
       context,
       target['name'] as String,
       ai: target['ai'] as bool?,
+      byUse: target['aiByUse'] as bool?,
     );
     if (wishes == null) return false;
     await service.approve(
@@ -36,6 +37,7 @@ Future<bool> approveTv(
       code,
       askFirst: wishes.asks,
       ai: wishes.ai,
+      aiByUse: wishes.byUse,
     );
     return true;
   } on Object catch (e) {
