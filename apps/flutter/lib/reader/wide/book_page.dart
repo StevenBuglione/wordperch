@@ -8,6 +8,7 @@ import '../../ui/clear_top.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
+import '../again.dart';
 import '../artwork.dart';
 import '../book_material.dart';
 import '../book_overview.dart';
@@ -183,7 +184,9 @@ class WideBookPage extends StatelessWidget {
     final heard = known.recording;
     final told = _told(context);
     final length = readingLength(context, known);
-    final said = known.recorded && known.percent <= 0
+    final said = known.over
+        ? finishedOn(context, known.finishedAt)
+        : known.recorded && known.percent <= 0
         ? ''
         : [
             for (final part in HomeOpening.standing(

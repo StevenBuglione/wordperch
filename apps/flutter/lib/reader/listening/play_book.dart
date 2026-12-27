@@ -97,6 +97,7 @@ class _Desk {
           heading: words.musicTitle,
         ),
       )
+      ..finished = ((over) => unawaited(_mark(opened, over)))
       ..afterwards = (rest) => unawaited(_goOn(opened, rest));
     if (!accompanied) return;
     ReadingMusic(
@@ -112,6 +113,15 @@ class _Desk {
       screenReader: screenReader,
       unlocked: unlocked,
     );
+  }
+
+  Future<void> _mark(RecordedBook opened, bool over) async {
+    final book = opened.shelved;
+    if (book == null || session.offline) return;
+    try {
+      await session.browse.change(book.id, 'finished', over);
+      session.refresh();
+    } on Object catch (_) {}
   }
 
   Future<void> _goOn(RecordedBook ended, HeardRest? rest) async {

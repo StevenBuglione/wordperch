@@ -698,6 +698,8 @@ Author and series IDs may be text or JSON numbers. Treat them as opaque on navig
 
 Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
 
+A finished book says when it was finished, and its main button is **Read Again**, or **Listen Again** for a recording. It counts as finished from 99 percent, or once it is marked as finished. The button clears the mark and saves the beginning as an ordinary new place, so the finish day in the statistics, the highlights and the notes stay, and finishing again counts as a second time. Unlike Start over, the place keeps its history: a device that still stands at the end sees that the newer place is a new reading. It doesn't save over it and offers that place instead. A device left in the middle of the book can't tell a new reading from an ordinary earlier place. If the reader turns a page there, its place wins, as for any other book. Read Again needs the server.
+
 ### Account, activity and notifications
 
 On a phone, the reader's picture opens Settings, where Inbox, Reading activity and AI activity have their own rows. The account menu on wider screens opens both directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
