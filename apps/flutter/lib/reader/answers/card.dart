@@ -17,10 +17,17 @@ import '../live/stage/kept.dart';
 import 'look.dart';
 
 class PictureCard extends StatefulWidget {
-  const PictureCard(this.moment, this.colors, {required this.ask, super.key});
+  const PictureCard(
+    this.moment,
+    this.colors, {
+    required this.ask,
+    this.keep,
+    super.key,
+  });
   final Json moment;
   final CoverTint? colors;
   final ValueChanged<String> ask;
+  final KeepPicture? keep;
 
   @override
   State<PictureCard> createState() => _PictureCardState();
@@ -71,7 +78,13 @@ class _PictureCardState extends State<PictureCard> {
             keptSource(context, widget.moment),
         plain: plain,
         clip: Clip.antiAlias,
-        open: () => openKept(context, [widget.moment], widget.colors, 0),
+        open: () => openKept(
+          context,
+          [widget.moment],
+          widget.colors,
+          0,
+          keep: widget.keep,
+        ),
         child: _told(
           context,
           plain,

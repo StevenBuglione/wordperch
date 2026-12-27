@@ -5903,6 +5903,18 @@
     "en": "Idea",
     "es": "Idea"
   },
+  "pagesAbout": {
+    "en": "What it’s about",
+    "es": "De qué trata"
+  },
+  "pagesAboutAnything": {
+    "en": "Anything",
+    "es": "Cualquier cosa"
+  },
+  "pagesStory": {
+    "en": "Story so far",
+    "es": "La historia hasta ahora"
+  },
   "pagesPerson": {
     "en": "Person",
     "es": "Persona"

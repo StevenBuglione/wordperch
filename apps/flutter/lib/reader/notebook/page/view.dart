@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/catalog.dart' show CatalogBook;
 import '../../../data/notebook/page_writer.dart';
 import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/clear_view.dart';
@@ -31,6 +32,7 @@ import '../../live/talk.dart';
 import '../../wide/beside.dart';
 import '../doors.dart';
 import '../light.dart';
+import '../search.dart' show pageIcon;
 import '../titles.dart';
 import 'line.dart';
 import 'look.dart';
@@ -56,8 +58,6 @@ enum _Move {
   words,
   delete,
 }
-
-enum _More { redo, ask, delete }
 
 typedef _Missed = ({Sight sight, bool added});
 
@@ -1076,35 +1076,53 @@ class NotePageViewState extends State<NotePageView>
   Future<void> _more(BuildContext anchor) async {
     final w = context.words;
     final ask = widget.doors.ask;
-    final choice = await showGlassMenu<_More>(
+    final kind = page?.card.kind;
+    final choice = await showGlassMenu<VoidCallback>(
       anchor,
       dismiss: w.commonClose,
       items: [
         if (writer.canRedo)
-          GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo_rounded),
+          GlassMenuItem(writer.redo, w.pagesRedo, Icons.redo_rounded),
         if (ask != null && page?.card.book != null)
-          GlassMenuItem(_More.ask, w.pagesTalk, Icons.chat_bubble_outline),
+          GlassMenuItem(
+            () => unawaited(_talkAbout(ask)),
+            w.pagesTalk,
+            Icons.chat_bubble_outline,
+          ),
+        if (kind != null && kind != PageKind.book)
+          GlassMenuItem.submenu(w.pagesAbout, pageIcon(kind), [
+            for (final one in PageKind.values)
+              if (one != PageKind.book)
+                GlassMenuItem(
+                  () => _recast(one),
+                  one == PageKind.page
+                      ? w.pagesAboutAnything
+                      : kindLabel(w, one),
+                  pageIcon(one),
+                  checked: one == kind,
+                ),
+          ]),
         GlassMenuItem(
-          _More.delete,
+          () => unawaited(_deletePage()),
           w.pagesDeletePage,
           Icons.delete_outline,
           destructive: true,
         ),
       ],
     );
-    if (choice == null || !mounted) return;
-    switch (choice) {
-      case _More.redo:
-        writer.redo();
-      case _More.ask:
-        final id = page!.card.book!;
-        final book = await widget.doors.book(id);
-        if (mounted && book != null) {
-          ask!(book, w.pagesTalkAbout(page!.title));
-        }
-      case _More.delete:
-        await _deletePage();
-    }
+    if (choice != null && mounted) choice();
+  }
+
+  Future<void> _talkAbout(void Function(CatalogBook?, String?) ask) async {
+    final about = context.words.pagesTalkAbout(page!.title);
+    final book = await widget.doors.book(page!.card.book!);
+    if (mounted && book != null) ask(book, about);
+  }
+
+  void _recast(PageKind kind) {
+    if (page?.card.kind == kind) return;
+    Haptics.selection();
+    writer.act([KindPage(kind)]);
   }
 
   Future<void> _deletePage() async {

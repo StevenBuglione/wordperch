@@ -852,7 +852,7 @@ class SamplePages {
     }
     final blocks = [..._blocks[id]!];
     final revision = (page['revision'] as int) + 1;
-    var title = page['title'];
+    var title = page['title'], kind = page['kind'];
     final touched = <Object?>{};
     int place(Json op) {
       final beside = op['after'] ?? op['before'];
@@ -895,12 +895,15 @@ class SamplePages {
           blocks.removeAt(at);
         case 'title':
           title = op['title'];
+        case 'kind':
+          kind = op['kind'];
       }
     }
     _blocks[id] = blocks;
     _pages[id] = {
       ...page,
       'title': title,
+      'kind': kind,
       'revision': revision,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     };
