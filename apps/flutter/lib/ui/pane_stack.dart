@@ -304,13 +304,14 @@ class _PaneStackState extends State<PaneStack>
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       width = math.max(1, box.maxWidth);
+      final systems = SwipeRule.systemHasEdges(context);
       return Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
           for (final (i, layer) in layers.indexed)
             KeyedSubtree(key: layer.pane.key, child: _paint(i, layer)),
-          if (_top != layers.first)
+          if (_top != layers.first && !systems)
             PositionedDirectional(
               start: 0,
               top: 0,
@@ -318,7 +319,7 @@ class _PaneStackState extends State<PaneStack>
               width: 30,
               child: _handle(_top),
             ),
-          if (_parked case final layer? when widget.enter != null)
+          if (_parked case final layer? when widget.enter != null && !systems)
             PositionedDirectional(
               end: 0,
               top: 0,

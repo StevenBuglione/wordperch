@@ -143,6 +143,8 @@ class _Desk {
   }
 }
 
+const _gestures = FakeViewPadding(left: 24, right: 24);
+
 void main() {
   test('a third of the way or a flick goes back, and a flick back stays', () {
     expect(SwipeRule.goes(pulled: .32, speed: 0), isFalse);
@@ -414,6 +416,82 @@ void main() {
     expect(_Desk.top, findsOneWidget);
     expect(desk.left, 0);
   }, variant: _apple);
+
+  Future<void> held(
+    WidgetTester tester,
+    AndroidBack back, {
+    required bool commits,
+    required bool late,
+  }) async {
+    final finger = await tester.startGesture(const Offset(3, 437));
+    for (var i = 0; i < 4; i++) {
+      await finger.moveBy(const Offset(12, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    if (!late) await finger.cancel();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(await back.start(), isTrue);
+    if (late) await finger.cancel();
+    await tester.pump(const Duration(milliseconds: 16));
+    await back.pull(.4);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.getTopLeft(_Desk.top).dx, closeTo(402 * .4, 1));
+    commits ? await back.commit() : await back.cancel();
+    await tester.pumpAndSettle();
+    expect(_Desk.top, commits ? findsNothing : findsOneWidget);
+    if (!commits) expect(tester.getTopLeft(_Desk.top).dx, 0);
+  }
+
+  for (final late in const [true, false]) {
+    for (final commits in const [true, false]) {
+      final name =
+          '${commits ? 'goes' : 'stays'}, its touch taken '
+          '${late ? 'after' : 'before'} the swipe begins';
+      testWidgets('a page follows a real finger on Android and $name', (
+        tester,
+      ) async {
+        final desk = _Desk(tester, _windows.first);
+        tester.view.systemGestureInsets = _gestures;
+        await desk.lay();
+        await desk.open(_Kind.slide);
+        await held(tester, desk.back, commits: commits, late: late);
+      }, variant: _android);
+
+      testWidgets('a tab’s step follows a real finger on Android and $name', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = _windows.first
+          ..devicePixelRatio = 1
+          ..systemGestureInsets = _gestures;
+        addTearDown(tester.view.reset);
+        var deep = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StatefulBuilder(
+              builder: (_, set) => PaneStack(
+                [
+                  const Pane(ValueKey('list'), Text('list')),
+                  if (deep)
+                    const Pane(
+                      ValueKey('chat'),
+                      ColoredBox(
+                        key: ValueKey('top'),
+                        color: Color(0xff000000),
+                      ),
+                    ),
+                ],
+                backs: () => true,
+                leave: () => set(() => deep = false),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await held(tester, AndroidBack(tester), commits: commits, late: late);
+      }, variant: _android);
+    }
+  }
 
   for (final (name, commits) in const [('goes', true), ('stays', false)]) {
     testWidgets('a step inside a tab follows Back and $name', (tester) async {

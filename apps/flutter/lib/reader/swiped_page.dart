@@ -231,7 +231,7 @@ class _SwipeBackState extends State<SwipeBack> with WidgetsBindingObserver {
     fit: StackFit.passthrough,
     children: [
       widget.child,
-      if (widget.edge && !kIsWeb)
+      if (widget.edge && !kIsWeb && !SwipeRule.systemHasEdges(context))
         PositionedDirectional(
           start: 0,
           top: 0,
