@@ -96,6 +96,8 @@ files = [
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
+  "tests/integration/server_diary.py",
+  "tests/integration/server_firsts.py",
   "tests/integration/server_mixed.py",
   "tests/integration/server_nights.py",
   "tests/integration/server_programs.py",
