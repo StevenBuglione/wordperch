@@ -69,7 +69,11 @@ if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
             self.write("tools/dev/flutter-" + stage, f"""#!/usr/bin/env bash
 set -eu
 echo '{stage}' >>../steps
-if [[ ${{SIMULATE:-}} == {stage} ]]; then exit 1; fi
+if [[ ${{SIMULATE:-}} == {stage}* ]]; then
+  echo 'flutter-review: failed: python3 "$root/tools/dev/flutter-tests"'
+  [[ $SIMULATE != *-format ]] || echo "flutter-review: failed: dart format --output=none --set-exit-if-changed lib"
+  exit 1
+fi
 if [[ -n '{output}' && ${{SIMULATE:-}} != missing-{stage} ]]; then
   file='apps/flutter/build/{output}'
   mkdir -p "$(dirname "$file")"
@@ -99,6 +103,26 @@ fi
     def gate_commit(self, revision, mode=""):
         return subprocess.run([ROOT / "tools/dev/main-gate", "--commit", revision, "fixture"], cwd=self.source,
                               env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
+
+    def gate_again(self, revision, mode=""):
+        """Repeats what failed, and says which steps ran for it."""
+        (self.home / "steps").unlink(missing_ok=True)
+        result = subprocess.run([ROOT / "tools/dev/main-gate", "--again", "--commit", revision, "fixture"], cwd=self.source,
+                                env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
+        steps = self.home / "steps"
+        return result, sorted(steps.read_text().splitlines()) if steps.exists() else []
+
+    def failed_once(self, mode):
+        self.verify(mode, "FAIL")
+        return self.git(self.source, "rev-parse", "HEAD")
+
+    def refuses(self, revision, words):
+        before = (self.home / "main-gate.log").read_text() if (self.home / "main-gate.log").exists() else ""
+        result, steps = self.gate_again(revision)
+        self.assertEqual((2, []), (result.returncode, steps), result.stderr)
+        self.assertIn(words, result.stderr)
+        after = (self.home / "main-gate.log").read_text() if before else ""
+        self.assertEqual(before, after)
 
     def verify(self, mode="", expected="PASS"):
         revision = self.commit()
@@ -163,6 +187,8 @@ fi
         for failure in ("truncated", "missing-reader", "missing-native"):
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
+                named = {"missing-reader": "| reader", "missing-native": "| android"}.get(failure, "| ")
+                self.assertTrue(self.last_line().endswith(named), self.last_line())
 
     def test_the_log_names_the_lane_that_failed(self):
         for failure, lane in {"rust-check-lints": "lints", "rust-check-tests": "rust", "rust-ship": "ship",
@@ -193,6 +219,92 @@ fi
         (self.home / "steps").unlink(missing_ok=True)
         self.verify(failure, expected)
         return set((self.home / "steps").read_text().splitlines())
+
+    def test_a_repeat_runs_what_failed_and_what_had_no_turn(self):
+        makes = ["rust-conformance-build"]
+        opened = ["reader", "files--reader"]
+        for mode, ran, repeated in (
+            ("rust-conformance-run", [*makes, *opened, "rust-conformance-run"], "compare browser"),
+            ("rust-check-tests", [*makes, *opened, "rust-check-tests"], "rust browser"),
+            ("rust-large-run", [*makes, *opened, "rust-perf-run", "rust-large-run"], "perf browser"),
+            ("review", ["review", *opened], "flutter browser"),
+            ("files", ["files", *opened], "files browser"),
+            ("files--clone", ["files--clone"], "clone"),
+            ("files--app-browser", ["files--app-browser"], "browser"),
+            ("files--reader", opened, "browser"),
+        ):
+            with self.subTest(mode=mode):
+                revision = self.failed_once(mode)
+                first = self.last_line()
+                failed = first.rsplit(" | ", 1)[1]
+                result, steps = self.gate_again(revision)
+                self.assertEqual((0, sorted(ran)), (result.returncode, steps), result.stderr)
+                last = self.last_line()
+                self.assertEqual(["PASS", revision], last.split()[:2])
+                self.assertTrue(last.endswith(f" | repeated: {repeated} | first run {first.split()[2]} failed: {failed}"), last)
+                self.assertIn(first, (self.home / "main-gate.log").read_text().splitlines())
+                for kept in ("out", "again.out"):
+                    self.assertTrue((self.home / f"main-gate-{revision[:8]}.{kept}").exists(), kept)
+                self.gate_once().check_returncode()
+                self.assertEqual(last, self.last_line(), "main isn't checked again after it")
+
+    def test_a_repeat_measures_coverage_when_it_is_due(self):
+        self.write("tools/dev/coverage", "")
+        for mode, ran in (("rust-conformance-run", "compare browser coverage"), ("rust-coverage", "coverage")):
+            with self.subTest(mode=mode):
+                (self.home / "main-gate-coverage").unlink(missing_ok=True)
+                _, steps = self.gate_again(self.failed_once(mode))
+                self.assertIn("rust-coverage", steps)
+                self.assertIn(f"| repeated: {ran} | first run ", self.last_line())
+
+    def test_a_repeat_that_fails_says_so_and_is_the_last(self):
+        revision = self.failed_once("rust-conformance-run")
+        first = (self.home / f"main-gate-{revision[:8]}.out").read_text()
+        self.gate_again(revision, "rust-conformance-run")
+        self.assertEqual(["FAIL", revision], self.last_line().split()[:2])
+        self.assertRegex(self.last_line(), r"\| compare, repeated: compare browser \| first run \S+ failed: compare$")
+        self.assertEqual(first, (self.home / f"main-gate-{revision[:8]}.out").read_text())
+        self.refuses(revision, "repeated once already")
+
+    def test_a_repeat_that_ends_early_is_not_a_pass(self):
+        self.gate_again(self.failed_once("rust-conformance-run"), "truncated")
+        self.assertEqual("FAIL", self.last_line().split()[0])
+
+    def test_what_no_busy_machine_causes_is_never_repeated(self):
+        for mode, words in (("rust-check-lints", "its lints failed"), ("review-format", "more than the app's tests failed"),
+                            ("rust-ship", "its ship lane failed"), ("native", "its android lane failed"),
+                            ("missing-native", "its android lane failed"), ("reader", "its reader lane failed"),
+                            ("rust-conformance-build", "its build lane failed")):
+            with self.subTest(mode=mode):
+                self.refuses(self.failed_once(mode), words)
+
+    def test_only_a_named_failure_of_exactly_that_commit_is_repeated(self):
+        revision = self.commit()
+        self.refuses(revision, "no record")
+        self.verify()
+        self.refuses(self.git(self.source, "rev-parse", "HEAD"), "isn't a failure")
+        self.refuses(self.failed_once("truncated"), "names no lane")
+        self.refuses(self.failed_once("full"), "names no lane but")
+        broken = self.failed_once("rust-conformance-run")
+        self.refuses(self.commit(), "no record")
+        self.verify()
+        self.gate_again(broken)[0].check_returncode()
+        self.assertEqual(["PASS", broken], self.last_line().split()[:2])
+        lost = self.failed_once("rust-conformance-run")
+        (self.home / f"main-gate-{lost[:8]}.out").unlink()
+        self.refuses(lost, "output of its first run is gone")
+
+    def test_a_commit_whose_gate_cannot_run_single_lanes_is_not_repeated(self):
+        gate = self.source / "tools/dev/flutter-gate"
+        gate.write_text(gate.read_text().replace("--only LANE", "--one LANE"))
+        self.refuses(self.failed_once("rust-conformance-run"), "can't run single lanes yet")
+
+    def test_a_repeat_needs_its_commit(self):
+        for words in (["--again"], ["--again", "--once"], ["--again", "fixture"]):
+            result = subprocess.run([ROOT / "tools/dev/main-gate", *words], cwd=self.source, env=self.env, timeout=20,
+                                    capture_output=True, text=True)
+            self.assertEqual(2, result.returncode)
+            self.assertIn("--again needs --commit", result.stderr)
 
     def coverage_runs(self):
         return (self.home / "steps").read_text().splitlines().count("rust-coverage")
@@ -265,8 +377,8 @@ fi
         self.verify("missing-reader", "FAIL")
         self.verify("missing-native", "FAIL")
 
-    def test_flutter_gate_takes_no_arguments(self):
-        result = subprocess.run([ROOT / "tools/dev/flutter-gate", "--fast"],
-                                capture_output=True, text=True, timeout=20)
-        self.assertEqual(2, result.returncode)
-        self.assertIn("usage: tools/dev/flutter-gate", result.stderr)
+    def test_flutter_gate_takes_only_lanes_it_has(self):
+        for words in (["--fast"], ["--only"], ["--only", "compare", "speed"], ["compare"]):
+            result = subprocess.run([ROOT / "tools/dev/flutter-gate", *words], capture_output=True, text=True, timeout=20)
+            self.assertEqual(2, result.returncode)
+            self.assertIn("usage: tools/dev/flutter-gate", result.stderr)
