@@ -107,7 +107,7 @@ async fn answer(
     };
     let body = async {
         step.schema.clone_from(&asked.schema);
-        let program = step.launch(arguments).await?;
+        let program = step.launch(&asked.name, arguments).await?;
         let task = Task {
             name: asked.name,
             instructions: asked.instructions,

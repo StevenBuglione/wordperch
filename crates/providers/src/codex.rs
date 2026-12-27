@@ -234,7 +234,7 @@ impl CodexProvider {
         };
         let claim = self.0.claim(reader).await?;
         let mut step = Step::new(Arc::clone(&self.0), containers, reader, stored, claim);
-        match step.launch(arguments).await {
+        match step.launch("talk", arguments).await {
             Ok(_) => Ok(step),
             Err(problem) => {
                 tracing::warn!(%problem, "Codex's container did not start");
@@ -270,6 +270,17 @@ impl Inner {
 
     fn credentials(&self, outcome: CredentialsOutcome, reason: Option<&str>) {
         self.hosting.runs.credentials(PROVIDER, outcome, reason);
+    }
+
+    fn noted(&self, kind: &str, started: &Result<Arc<ContainerProcess>, CodexFailure>) {
+        let runs = Arc::clone(&self.hosting.runs);
+        match started {
+            Err(failure) => runs.refused(PROVIDER, kind, &failure.detail),
+            Ok(process) => {
+                let (handle, process) = (runs.started(PROVIDER, kind), Arc::clone(process));
+                tokio::spawn(async move { runs.exited(&handle, Some(process.wait().await)) });
+            }
+        }
     }
 
     async fn remember(&self, containers: &CodexContainers, reader: &str) {
@@ -364,13 +375,19 @@ impl Step {
         }
     }
 
-    async fn launch(&mut self, arguments: &[String]) -> Result<Program, CodexFailure> {
+    async fn launch(&mut self, kind: &str, arguments: &[String]) -> Result<Program, CodexFailure> {
         let home = Home {
             made: std::mem::take(&mut self.made),
             auth: self.stored.as_bytes(),
             schema: self.schema.as_deref(),
         };
-        let process = Arc::new(self.containers.launch(&self.reader, home, arguments).await?);
+        let started = self
+            .containers
+            .launch(&self.reader, home, arguments)
+            .await
+            .map(Arc::new);
+        self.inner.noted(kind, &started);
+        let process = started?;
         self.process = Some(Arc::clone(&process));
         Ok(self.program(process))
     }

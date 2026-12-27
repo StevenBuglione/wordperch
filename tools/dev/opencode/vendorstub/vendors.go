@@ -29,6 +29,13 @@ func ends(host string, domains ...string) bool {
 	return false
 }
 
+func asksTheModel(host string, r *http.Request) bool {
+	path := r.URL.Path
+	return r.Method == http.MethodPost && (ends(host, "anthropic.com") && path == "/v1/messages" ||
+		ends(host, "chatgpt.com", "openai.com") && strings.HasSuffix(path, "/responses") ||
+		ends(host, "openrouter.ai") && strings.HasSuffix(path, "/chat/completions"))
+}
+
 // answer writes the vendor's reply and says whether the model asked for a tool in it.
 func (v vendor) answer(w http.ResponseWriter, host string, r *http.Request, body []byte) bool {
 	path, post := r.URL.Path, r.Method == http.MethodPost

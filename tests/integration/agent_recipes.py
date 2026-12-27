@@ -164,6 +164,11 @@ def qualify(tool, folder, program, behaviour):
         library = download["libraries"][0]
         download["libraries"] = [library | {"sha256": pin(package), "files": [LOADERS[wanted], *LIBRARIES]}]
         files.append(package)
+    for companion in download.get("companions", []):
+        packed_beside = folder / f"{companion['name']}.tar.gz"
+        archive(packed_beside, companion["name"], (folder / "built").read_bytes())
+        companion["sha256"] = pin(packed_beside)
+        files.append(packed_beside)
     (folder / "recipe.json").write_text(json.dumps(recipe))
     result = tool.qualify(folder / "recipe.json", files, folder / "result.json", "podman")
     return {check["name"] for check in result["checks"] if not check["passed"]}
