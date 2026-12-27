@@ -25,16 +25,35 @@ The book, its place, notes and chats are the same everywhere. These things diffe
 
 | | iPhone and iPad app | Android phone and tablet app | Web reader | Android TV |
 | --- | --- | --- | --- | --- |
-| **Going back** | A swipe from the left edge, or the button | The system's Back. The page follows the finger on Android 16 and later | The browser's own back, forward and swipe | The remote's Back |
-| **In a book** | The button or a pull down. A sideways swipe turns the page and never leaves | The same, and the system's Back without a preview | The same, and Escape | Back |
+| **Finding your way** | A phone has a bar at the bottom. An iPad has tabs at the top and, on its side, a menu that starts folded | The same as on a phone or an iPad | By the width of the window. A menu at the side starts open from 1,400 pixels | A menu that Back opens on Home |
+| **Going back** | A swipe from the left edge, or the button | The system's Back. The page follows the finger on Android 16 and later. With three buttons at the bottom, the iPhone's swipe works too | The browser's own back, forward and swipe | The remote's Back |
+| **In a book** | The button, or on a phone a pull down. A sideways swipe turns the page and never leaves | The same, and the system's Back without a preview | The same, and Escape. The pull works in a window the size of a phone | Back |
 | **Focus for keys** | Only with a keyboard | Only with a keyboard | With Tab | Always one lit control. Closing a panel returns to the button that opened it |
-| **Reading position** | Sent about a second and a half after the last turn. Kept on the device while the server doesn't answer. [A turn right before the app is killed](WP-10-OPERATIONS.md#rehearsal-with-two-versions) can be lost | The same | The same | Sent to the server. A TV can't start without it and keeps no books |
-| **Focus, at the end of a chapter** | The next chapter's title, then it goes on by itself after 8 seconds | The same | The same | The same, on a page of its own with buttons for the remote. Listen and Page end a chapter that way there too |
+| **Reading position** | Sent about a second and a half after the last turn, and every 10 seconds while Focus or Listen runs. Kept on the device while the server doesn't answer. [A turn right before the app is killed](WP-10-OPERATIONS.md#rehearsal-with-two-versions) can be lost | The same | The same | Sent to the server. A TV can't start without it and keeps no books |
+| **How a book opens** | In the way it was last read on that device, silent until Play | The same | The same | As it was last read on the TV. A book last listened to there starts to speak |
+| **Focus, at the end of a chapter** | The next chapter's title, then it goes on by itself after 8 seconds. It waits after three chapters without a touch, and always with a screen reader on | The same | The same, but it goes on with a screen reader too | The same, on a page of its own with buttons for the remote. Listen and Page end a chapter that way there too |
 | **Live voice** | Yes, once an admin turned it on | The same | The same | No. Start it on a phone |
 | **Dictation** | The keyboard's own microphone | A microphone in the message box | A microphone, in browsers that recognize speech | For search and notes |
 | **Movement** | Stops with Reduce Motion | Stops when animations are off | Stops with the browser's reduced motion | Stops when animations are off |
+| **Text size** | Follows the system's | Follows the system's | In a book, by the reader's own text size, as everywhere. Larger text set in the browser or system isn't checked | Follows the TV's, checked up to 1.3 times |
+| **Books kept on the device** | Yes | Yes | Yes | None |
+| **Vibration** | On touches that set or choose something | The same | None | None |
 | **Screen reader** | VoiceOver. Labels are tested, no person has used it | TalkBack, the same | The browser's, the same | TalkBack, the same |
 | **Your server's pages** | All of them | All of them | All of them | None. Use a phone or the web |
+
+**Still open.** Nobody has tried these on a real device or with a person, or they aren't built yet:
+
+| Gap | Issue |
+| --- | --- |
+| Touch, the edge swipe, vibration and sheets on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#102](https://github.com/StevenBuglione/wordperch/issues/102), [#368](https://github.com/StevenBuglione/wordperch/issues/368) |
+| A remote in someone's hand: focus after sleep, pairing and changing readers | [#5](https://github.com/StevenBuglione/wordperch/issues/5) |
+| Safari on a real iPhone, and from the Home Screen | [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
+| Tablets, keyboards and turning the device on real hardware | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#294](https://github.com/StevenBuglione/wordperch/issues/294) |
+| A person with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7) |
+| Larger text set in the browser or the system, in the web reader | [#7](https://github.com/StevenBuglione/wordperch/issues/7) |
+| How quickly each device answers, and frames it misses | [#75](https://github.com/StevenBuglione/wordperch/issues/75) |
+| The letters and colours chosen on one device don't follow to the others | [#430](https://github.com/StevenBuglione/wordperch/issues/430) |
+| Languages that run from right to left | [#226](https://github.com/StevenBuglione/wordperch/issues/226) |
 
 How each one behaves in detail is in [Reader and UI behaviour](../tv-redesign/ux-lockdown-handoff.md#going-back).
 

@@ -32,7 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `3c4811a3e`, which holds build 295's code. The full local gate passed there at 11:09. The owner's own server and iPhone follow `main` |
+| Commit | `main` as it was on December 27, 2026, at `5d4d10c75`, which is build 296. The full local gate passed there at 13:49, with 9,849 app tests. Of the 66 daily browser checks 64 passed. `flutter_listen.py` looked for Start where the page rightly said Resume. The corrected script passed on the same build in Chromium 156 and WebKit 27.2. `flutter_firefox.py` didn't run, because it found no Firefox there. Many findings below come from earlier builds. The linked record has the date or the build. The owner's own server follows `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
@@ -61,6 +61,19 @@ The server is close: it installs, updates, goes back and restores without losing
 | 20,000 books | Tested with a generated library and a pretend Kavita | [Large libraries](platform/large-libraries.md) |
 | A secure address through Tailscale | Real account, tried once with a browser. No phone, music or voice through it | [Server address](platform/server-address.md#checking-and-updating-it) |
 
+## Which versions go together
+
+A web reader always comes from its server, so the two have the same version. The phone and TV apps update on their own, and either side can be the newer one.
+
+| Pair | State | Proof |
+| --- | --- | --- |
+| Build 296 with the app or the server of December 24, 2026 (`500fab108`, the last version before Updates) | Tested as contracts: every call the app makes is compared both ways. No old app was run for it, and the versions in between aren't compared one by one | [Apps from before and after](platform/server-manager.md#apps-from-before-and-after), `test_app_versions.py`, passed for build 296 |
+| Builds 287 to 295 | Tested by running some pairs, named under [the review](#the-review-81-asks-for) | [Rehearsals](WP-10-OPERATIONS.md#rehearsal-with-two-versions) |
+| An app from before `500fab108` | Not compared, so nothing is promised. Where a request had to go, the server answers `app_update_required` and the app says to update it | the same |
+| An older server on the data of a newer one | Going back does this. If the update changed the database, the older server refuses it, and the backup from before the update returns with what readers wrote since | [Server manager](platform/server-manager.md) |
+
+Once there are releases, each one joins that comparison ([#346](https://github.com/StevenBuglione/wordperch/issues/346)).
+
 ## Browsers
 
 The page needs Chrome or Edge 119, Firefox 120 or Safari 18.2. [Those numbers](DEVICE_SUPPORT.md#by-device) come from what the page needs. The oldest versions haven't been run.
@@ -81,9 +94,9 @@ The page needs Chrome or Edge 119, Firefox 120 or Safari 18.2. [Those numbers](D
 | --- | --- | --- |
 | iPhone, iOS 17 or newer | Real: the app was updated in place and kept its identity. Reading, listening, calls and turning the phone: simulator only | [#253](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807), [#4](https://github.com/StevenBuglione/wordperch/issues/4) |
 | iPad | Stand-in: simulator | [Study checks](intelligence/qualification.md), [#294](https://github.com/StevenBuglione/wordperch/issues/294) |
-| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
-| Android tablet | Stand-in: emulator | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
-| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
+| Android phone, Android 8 or newer | Stand-in: Android 16 emulator, also for setting up, updating and going back. In a debug build of 296's code, by touch, a sample book opened, turned a page, played and paused in Focus, and closed again on the same page. Never updated on a real phone | [#4](https://github.com/StevenBuglione/wordperch/issues/4#issuecomment-8102607123), [device support](DEVICE_SUPPORT.md#by-device) |
+| Android tablet | Stand-in: emulator, with earlier builds. The try with build 296 ended when the emulator stopped | [Interrupted edits](../contributing/flutter-client.md#interrupted-notebook-edits) |
+| Android TV | Real, in part: on a Sony BRAVIA a script sent the remote's keys. Library, a book, Back and sleep worked. Pairing, playing and changing readers: emulator only. In a debug build of 296's code, pairing by code and opening a book in Focus worked on the emulator. Then the emulator itself stopped, so playing wasn't seen on that build | [#5](https://github.com/StevenBuglione/wordperch/issues/5#issuecomment-8103315317) |
 | Samsung, LG and Apple TV | Not supported | [#115](https://github.com/StevenBuglione/wordperch/issues/115) |
 
 The oldest Android and iOS versions haven't been run. The iPhone app can't be downloaded: someone with a Mac has to build and sign it. Everyone else uses the web reader.
@@ -116,7 +129,7 @@ The oldest Android and iOS versions haven't been run. The iPhone app can't be do
 - **Signing out** removes the books kept on that device. A place that wasn't sent yet waits for its reader ([devices](platform/devices.md#signing-a-device-out)).
 - **Doesn't work:** scanned PDFs, the Notebook in a page that was reloaded without a connection, a TV that starts without the server, and anything after 30 days without the library ([limits](platform/offline.md#limits)).
 - **Can be lost:** a page turned less than two seconds before the app is killed ([rehearsal](WP-10-OPERATIONS.md#rehearsal-with-two-versions)).
-- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all.
+- **Not tested:** a real phone, tablet or TV, and an iPhone or iPad at all ([#4](https://github.com/StevenBuglione/wordperch/issues/4), [#294](https://github.com/StevenBuglione/wordperch/issues/294)). A TV keeps no books on purpose.
 
 ## Reading with assistive technology
 
