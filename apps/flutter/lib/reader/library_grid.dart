@@ -373,9 +373,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
   void group(GroupType t) => showPage<void>(
     context,
     CollectionDock.browse(context, GroupIndex(widget.session, widget.open, t)),
-    location: ReaderLocation([
-      t == GroupType.author ? 'authors' : 'series',
-    ], t == GroupType.author ? 'Authors' : 'Series'),
+    location: ReaderLocation([t == GroupType.author ? 'authors' : 'series']),
   );
 
   void browse(String shelf) => unawaited(

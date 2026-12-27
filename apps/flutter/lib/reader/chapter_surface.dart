@@ -117,7 +117,7 @@ class _Footnotes extends StatelessWidget {
               Semantics(
                 container: true,
                 button: true,
-                label: 'Footnote $marker',
+                label: context.words.readerFootnoteMarker(marker),
                 child: InkWell(
                   onTap: () => sheet(
                     context,

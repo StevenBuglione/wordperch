@@ -31,8 +31,5 @@ Future<void> showLibraryShelf(
     LibraryGrid.only(session, open, shelf, read: read),
     bar: bar,
   ),
-  location: ReaderLocation([
-    'library',
-    shelf,
-  ], shelf == 'all' ? 'Books' : shelf),
+  location: ReaderLocation(['library', shelf]),
 );

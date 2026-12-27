@@ -151,7 +151,7 @@ class PhoneThemePage extends StatelessWidget implements BroadSettings {
           onTap: () => openPreference<void>(
             context,
             Typefaces(session.fonts),
-            location: const ReaderLocation(['settings', 'fonts'], 'Fonts'),
+            location: const ReaderLocation(['settings', 'fonts']),
           ),
         ),
       ], footer: w.phoneTextNote),

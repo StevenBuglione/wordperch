@@ -611,21 +611,21 @@ class _BookActions extends State<BookActions> {
           toggle(
             'next',
             Icons.playlist_add,
-            'Read next',
-            'Remove from Read next',
+            context.words.clientReadNext,
+            context.words.readerReadNextRemove,
           ),
           toggle(
             'finished',
             Icons.check_circle_outline,
-            'Mark as finished',
-            'Mark as unfinished',
+            context.words.libraryMenuMarkFinished,
+            context.words.libraryMenuMarkUnfinished,
           ),
           if (!widget.session.api.isDisplay) loans,
           toggle(
             'hidden',
             Icons.visibility_off_outlined,
-            'Hide from Home',
-            'Show on Home',
+            context.words.libraryMenuHideHome,
+            context.words.libraryMenuShowHome,
           ),
           if (widget.session.reader.canAsk && !widget.session.api.isDisplay)
             privacy,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/reader_slider.dart';
+import 'i18n/language.dart';
 import 'listening/heard_book.dart';
 
 class ListeningTimeline extends StatefulWidget {
@@ -76,7 +77,7 @@ class _Timeline extends State<ListeningTimeline> {
             child: SizedBox(
               height: widget.height,
               child: ReaderSlider(
-                label: 'Chapter position',
+                label: context.words.readerChapterPosition,
                 value: time.share,
                 semanticFormatterCallback: p.timeLabel,
                 onChangeStart: widget.portrait

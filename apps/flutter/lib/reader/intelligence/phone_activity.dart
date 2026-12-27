@@ -90,7 +90,7 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
   Future<void> read(String thread) => showPage<void>(
     context,
     savedChatPage(context, widget.session, thread),
-    location: ReaderLocation(['chats', thread], 'Chats'),
+    location: ReaderLocation(['chats', thread]),
     overAll: true,
   );
 

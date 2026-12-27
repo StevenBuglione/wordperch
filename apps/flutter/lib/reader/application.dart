@@ -504,7 +504,7 @@ class _ReaderApplication extends State<ReaderApplication>
                   widget.browser &&
                   displayOf(context).roomy;
               if (ownerPath && !inSettings) {
-                routes.root(ReaderLocation(route, 'Administration'));
+                routes.root(ReaderLocation(route));
                 return OwnerPage(
                   access,
                   reader: s.reader != null,

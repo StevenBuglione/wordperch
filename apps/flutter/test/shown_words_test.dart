@@ -33,6 +33,11 @@ void main() {
     expect(said("Text('Nothing here yet')"), ['Nothing here yet']);
     expect(said(r"Text('$count books')"), ['{} books']);
     expect(said("Text('Books')"), ['Books']);
+    expect(said("{ final a = b ? 'No books' : 'All books'; }"), [
+      'No books',
+      'All books',
+    ]);
+    expect(said("{'No books': 1}"), isEmpty);
     expect(said("Text(\n  'Two parts '\n  'of one text',\n)"), [
       'Two parts of one text',
     ]);

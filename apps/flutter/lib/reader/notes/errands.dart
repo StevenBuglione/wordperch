@@ -145,7 +145,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
       await openPreference<void>(
         context,
         ExportPage(session.api, book: id, title: index.book),
-        location: const ReaderLocation(['export'], 'Export'),
+        location: const ReaderLocation(['export']),
       );
       return;
     }
@@ -176,7 +176,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
       context,
       page,
       location: choice == 'suggestions'
-          ? const ReaderLocation(['note-suggestions'], 'Suggestions')
+          ? const ReaderLocation(['note-suggestions'])
           : null,
       overAll: choice == 'review',
     );
@@ -196,7 +196,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
       await showPage<void>(
         context,
         PassageReview(session.notebook, book: book),
-        location: ReaderLocation(['place-notes', book], 'Place notes'),
+        location: ReaderLocation(['place-notes', book]),
       );
       if (mounted) session.refresh();
       return;

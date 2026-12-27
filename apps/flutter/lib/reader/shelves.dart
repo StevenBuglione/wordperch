@@ -512,10 +512,7 @@ class _BookShelf extends State<BookShelf> {
                   onPressed: () => showPage<void>(
                     context,
                     Arrange(widget.session, upNext: true),
-                    location: const ReaderLocation([
-                      'shelf',
-                      'upnext',
-                    ], 'Up next'),
+                    location: const ReaderLocation(['shelf', 'upnext']),
                   ),
                   child: Text(context.words.libraryHomeEdit),
                 ),
