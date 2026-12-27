@@ -9,7 +9,13 @@ For a recovery rehearsal on the same Linux host, with the pinned image already l
     python3 -I tests/integration/offhost_restore.py local
 
 The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server. A build from a Nix
-shell links against the Nix store, so `rehearse` needs a target with the same store paths (or a `nix build`).
+shell links against the Nix store, so `rehearse` needs a target with the same store paths. To rehearse with what
+people install, unpack a release and name its folder. Its programs run on any Linux:
+
+    mkdir RELEASE
+    tar xOf wordperch-VERSION-BUILD-linux-x86_64.tar files.tar.zst | tar x --zstd -C RELEASE
+    tar xf wordperch-VERSION-BUILD-linux-x86_64.tar -C RELEASE manifest.json
+    python3 -I tests/integration/offhost_restore.py rehearse --host NAME --release RELEASE
 
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
 separate fixture libraries, and the built WordPerch server with an owner, a reader with a WordPerch
@@ -285,10 +291,11 @@ def pair_display(wp, approver):
 
 
 def server_env(install, state, assets, key, web, port):
+    shelf = next(path for path in (install / "share/wordperch/shelf", install / "rust/share/wordperch/shelf") if path.is_dir())
     return {**os.environ,
             "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(assets), "WORDPERCH_KEY_FILE": str(key),
             "WORDPERCH_PLUGINS_DIR": str(Path(state).parent / "plugins"), "WORDPERCH_KAVITA_URL": "",
-            "WORDPERCH_SHELF_DIR": str(ROOT / "plugins/shelf"),
+            "WORDPERCH_SHELF_DIR": str(shelf),
             "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
             "WORDPERCH_UPDATE_CHECK": "off", "WORDPERCH_OUTSIDE_SOURCES": "off", "WORDPERCH_NIGHTLY_BACKUPS": "off",
             "WORDPERCH_BASE_PATH": "", "WORDPERCH_WEB_DIR": str(web), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
@@ -318,16 +325,21 @@ def docker(*args, **kwargs):
     return subprocess.check_output(["docker", *args], text=True, **kwargs).strip()
 
 
-def build_source(work, bundle, kavita_port, media_path):
+def build_source(work, bundle, kavita_port, media_path, packaged=None):
     """[media_path] is where the target will keep the media. Kavita records absolute folders, and a Docker
-    recovery mounts the media where it was before, so the source container mounts it at that path too."""
+    recovery mounts the media where it was before, so the source container mounts it at that path too. [packaged] is an
+    unpacked release to use instead of this checkout's builds."""
     sys.path.insert(0, str(HERE))
     import kavita_contract as fixture  # noqa: E402 (Docker helpers and the pinned image, source side only)
     import servers  # noqa: E402 (the server WORDPERCH_TEST_SERVER names, source side only)
 
-    web = fixture.reader_distribution()
     started = time.monotonic()
-    install = servers.packaged_server(work / "server")
+    if packaged:
+        web = packaged / "web"
+        install = shutil.copytree(packaged, work / "server", ignore=lambda folder, _: {"web"} if Path(folder) == packaged else ())
+    else:
+        web = fixture.reader_distribution()
+        install = servers.packaged_server(work / "server")
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/fixtures/generate.py"), str(work / "fixture")], check=True)
     media = work / "fixture/library"
     volume = "wordperch-offhost-" + token_urlsafe(6).lower().replace("_", "x").replace("-", "x")
@@ -470,11 +482,13 @@ def build_source(work, bundle, kavita_port, media_path):
             subprocess.run(["docker", "rm", "-f", container], capture_output=True)
         subprocess.run(["docker", "volume", "rm", "-f", volume], capture_output=True)
 
+    built = json.loads((packaged / "manifest.json").read_text()) if packaged else None
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
                                 capture_output=True, text=True).stdout.strip())
     expected["source"] = {**host_facts(), "wordperch": (ROOT / "VERSION").read_text().strip(),
-                          "commit": commit + ("-dirty" if dirty else ""), "server": servers.server_kind(),
+                          "commit": built["commit"] if built else commit + ("-dirty" if dirty else ""),
+                          "release": built and built["build"], "server": servers.server_kind(),
                           "docker": docker("version", "--format", "{{.Server.Version}}"),
                           "kavita": expected["kavita"]["version"], "schema": expected["snapshot"]["schema"],
                           "seconds": round(time.monotonic() - started, 1)}
@@ -795,7 +809,7 @@ def local_rehearsal():
                          indent=2))
 
 
-def rehearse(name, keep_local):
+def rehearse(name, keep_local, packaged):
     target = inventory(name)
     busy = remote_ports(target)
     for _ in range(50):
@@ -813,7 +827,7 @@ def rehearse(name, keep_local):
         os.chmod(scratch, 0o700)
         bundle = scratch / "bundle"
         bundle.mkdir(mode=0o700)
-        expected = build_source(scratch / "source", bundle, port, f"{remote}/work/kavita/media")
+        expected = build_source(scratch / "source", bundle, port, f"{remote}/work/kavita/media", packaged)
         report["source"] = expected["source"]
         report["image"] = {"reference": expected["image"], "platform": expected["imagePlatform"]}
         report["snapshot"] = expected["snapshot"]
@@ -855,6 +869,7 @@ def main():
     r = sub.add_parser("rehearse", help="Build the source here, restore on another host, then clean up")
     r.add_argument("--host", required=True, help="Machine name in the private inventory")
     r.add_argument("--keep", action="store_true", help="Leave the target directory in place for inspection")
+    r.add_argument("--release", type=lambda path: Path(path).resolve(), help="An unpacked release to rehearse with, instead of this checkout's builds")
     sub.add_parser("local", help="Restore into a new temporary folder without contacting a second host")
     t = sub.add_parser("target", help="Restore a copied recovery set (runs on the target host)")
     t.add_argument("bundle", type=Path)
@@ -866,7 +881,7 @@ def main():
             os.environ["WORDPERCH_OFFHOST_LOCKED"] = "1"
             os.execv(str(ROOT / "tools/dev/lock"), [str(ROOT / "tools/dev/lock"), f"machine-{arg.host}", "--",
                                                     sys.executable, "-I", *sys.argv])
-        rehearse(arg.host, arg.keep)
+        rehearse(arg.host, arg.keep, arg.release)
     elif arg.action == "local":
         local_rehearsal()
     else:
