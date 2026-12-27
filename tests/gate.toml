@@ -188,6 +188,7 @@ files = [
   "tests/integration/flutter_voice.py",
   "tests/integration/note_suggestions.py",
   "tests/integration/opening_memory.py",
+  "tests/integration/opening_page.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",
