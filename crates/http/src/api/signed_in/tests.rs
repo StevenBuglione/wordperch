@@ -404,22 +404,48 @@ async fn signing_in_again_in_the_same_browser_is_not_a_new_device() {
     assert_eq!(house.devices(&again).await.len(), 1);
 }
 
+fn mark(cookie: &str) -> String {
+    URL_SAFE_NO_PAD.encode(verifier(cookie.split_once('=').unwrap().1))
+}
+
+impl House {
+    async fn returns(&self, name: &str, (kind, reported): (&str, &str), left: String) -> String {
+        let login = json!({ "username": name, "password": PASSWORD });
+        let sent = Request::post("/api/v2/auth/wordperch")
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("X-WordPerch-Device-Kind", kind)
+            .header("X-WordPerch-Device-Name", reported)
+            .header("X-WordPerch-Left", left);
+        let reply = self.send(sent.body(Body::from(login.to_string())).unwrap()).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.cookie
+    }
+
+    async fn renames(&self, from: &str, device: &str, name: &str) {
+        let id = self.device_named(from, device).await;
+        let reply = self
+            .call("PUT", &format!("me/devices/{id}"), from, json!({ "name": name }))
+            .await;
+        assert!(reply.status < 300, "{}", reply.body);
+    }
+
+    async fn names(&self, cookie: &str) -> Vec<String> {
+        let shown = |device: &Value| device["name"].as_str().unwrap().to_owned();
+        let mut names: Vec<_> = self.devices(cookie).await.iter().map(shown).collect();
+        names.sort();
+        names
+    }
+}
+
 #[tokio::test]
 async fn a_phone_that_left_while_the_server_was_away_is_one_device_when_it_returns() {
     let house = House::new();
     let ada = house.enroll("ada", PHONE).await;
     let bob = house.enroll("bob", PHONE).await;
     let tablet = house.sign_in("ada", From::App("tablet", "Ada tablet"), "").await;
-    let mark = |cookie: &str| URL_SAFE_NO_PAD.encode(verifier(cookie.split_once('=').unwrap().1));
-    let login = json!({ "username": "ada", "password": PASSWORD });
     for left in [mark(&bob), mark(&ada), "not a mark".to_owned()] {
-        let sent = Request::post("/api/v2/auth/wordperch")
-            .header(header::ORIGIN, ORIGIN)
-            .header(header::CONTENT_TYPE, "application/json")
-            .header("X-WordPerch-Device-Kind", "phone")
-            .header("X-WordPerch-Left", left);
-        let reply = house.send(sent.body(Body::from(login.to_string())).unwrap()).await;
-        assert_eq!(reply.status, 200, "{}", reply.body);
+        house.returns("ada", ("phone", "Ada phone"), left).await;
     }
     let status = async |cookie: &str| house.call("GET", "me", cookie, Value::Null).await.status;
     assert_eq!((status(&ada).await, status(&bob).await), (401, 200));
@@ -428,6 +454,41 @@ async fn a_phone_that_left_while_the_server_was_away_is_one_device_when_it_retur
         4,
         "the tablet and three new sign-ins"
     );
+}
+
+#[tokio::test]
+async fn a_phone_that_returns_keeps_the_name_its_reader_gave_it() {
+    let house = House::new();
+    let phone = house.enroll("ada", PHONE).await;
+    let tablet = house.sign_in("ada", TABLET, "").await;
+    house.renames(&phone, "Ada\u{2019}s iPhone", "Hall phone").await;
+
+    let phone = house.returns("ada", ("phone", "iPhone"), mark(&phone)).await;
+    assert_eq!(house.names(&tablet).await, ["Hall phone", "iPad"]);
+    house.renames(&phone, "Hall phone", "Porch phone").await;
+    let phone = house.returns("ada", ("phone", "iPhone"), mark(&phone)).await;
+    assert_eq!(house.names(&tablet).await, ["Porch phone", "iPad"]);
+
+    house.renames(&tablet, "Porch phone", "Renamed while away").await;
+    house.returns("ada", ("phone", "iPhone"), mark(&phone)).await;
+    assert_eq!(house.names(&tablet).await, ["Renamed while away", "iPad"]);
+}
+
+#[tokio::test]
+async fn a_phone_nobody_named_returns_with_the_name_it_gives_itself() {
+    let house = House::new();
+    let phone = house.enroll("ada", PHONE).await;
+    let bob = house.enroll("bob", PHONE).await;
+    house.renames(&bob, "Ada\u{2019}s iPhone", "Bob only").await;
+
+    let phone = house.returns("ada", ("phone", "New name"), mark(&phone)).await;
+    assert_eq!(house.names(&phone).await, ["New name"]);
+    house.renames(&phone, "New name", "Hall phone").await;
+    assert_eq!(house.names(&phone).await, ["Hall phone"]);
+
+    house.returns("ada", ("phone", "Second phone"), mark(&bob)).await;
+    assert_eq!(house.names(&phone).await, ["Hall phone", "Second phone"]);
+    assert_eq!(house.names(&bob).await, ["Bob only"]);
 }
 
 #[tokio::test]
