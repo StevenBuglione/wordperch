@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -18,6 +19,7 @@ class PlaceServer {
   String by = 'Phone';
   int saves = 0, asked = 0;
   bool away = false;
+  Completer<void>? silence;
 
   void tv(int chapter, int at) {
     section = chapter;
@@ -93,6 +95,7 @@ class PlaceServer {
       final path = request.url.path;
       asked++;
       if (away) throw http.ClientException('no network');
+      await silence?.future;
       if (path.endsWith('/me')) {
         return _json({
           'id': 'ann',
