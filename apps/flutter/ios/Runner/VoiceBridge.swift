@@ -13,6 +13,7 @@ final class VoiceBridge {
   private static let slice = 0.01
   private static let steady = Int(rate * 2 * 2)
   private static let unsettled = (opened: 0.25, revived: 0.1)
+  private static let lastAnnouncement = 1.0
   private(set) static var inUse = false
   private let events: FlutterMethodChannel
   private var engine: AVAudioEngine?
@@ -278,6 +279,10 @@ final class VoiceBridge {
     events.invokeMethod("chunk", arguments: ["id": id, "pcm": FlutterStandardTypedData(bytes: bytes)])
   }
 
+  private static func outliveItsAnnouncements(_ stopped: AVAudioEngine) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + lastAnnouncement) { withExtendedLifetime(stopped) {} }
+  }
+
   private func dismantle() {
     turn += 1
     if tapped { engine?.inputNode.removeTap(onBus: 0) }
@@ -285,6 +290,7 @@ final class VoiceBridge {
     player?.stop()
     player = nil
     engine?.stop()
+    engine.map(Self.outliveItsAnnouncements)
     engine = nil
     ear = nil
   }
