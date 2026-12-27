@@ -29,6 +29,14 @@ class SampleBrowser implements BrowserHistory {
     at++;
   }
 
+  void ask(ReaderLocation location) {
+    entries
+      ..removeRange(at + 1, entries.length)
+      ..add((0, location));
+    at++;
+    _changed?.call(null, location);
+  }
+
   @override
   void go(int steps) {
     at += steps;
