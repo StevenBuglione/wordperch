@@ -5,12 +5,12 @@ import 'package:flutter/rendering.dart';
 
 abstract class StripLayer extends ContainerLayer {
   static bool used = kIsWasm && !ui.ImageFilter.isShaderFilterSupported;
-  static int taken = 0, pixels = 0;
+  static int taken = 0, pixels = 0, flat = 0;
   static bool _taking = false;
   static const _reach = 2.5;
 
   ui.Picture? _painted;
-  ui.Image? _behind, _softened, _softenedFrom;
+  ui.Image? _behind, _softened, _softenedFrom, _flat;
   double _softenedBy = 0;
   List<ui.Picture> _flattened = const [];
   Rect _area = Rect.zero;
@@ -71,7 +71,8 @@ abstract class StripLayer extends ContainerLayer {
     if (shown.isEmpty) return _forget();
     final image = beside?._behind ?? _current(above, read);
     final from = beside?._behind == null ? _area : beside!._area;
-    final placed = [image, from, shown, screen, softens, ...described];
+    final cut = _crossed(above, shown);
+    final placed = [image, from, shown, screen, softens, cut, ...described];
     if (_painted != null && listEquals(placed, _placed)) return;
     final softened = softens <= 0
         ? null
@@ -93,17 +94,76 @@ abstract class StripLayer extends ContainerLayer {
         softened ?? image,
         filterQuality: ui.FilterQuality.low,
       );
+    void draw(ui.Canvas canvas) => canvas.drawRect(
+      shown.shift(-from.topLeft),
+      ui.Paint()
+        ..shader = shader
+        ..isAntiAlias = false,
+    );
+    _flat?.dispose();
+    final flat = _flat = cut ? _flatten(shown, from.topLeft, draw) : null;
     final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder)
-      ..transform(Matrix4.inverted(screen).storage)
-      ..translate(from.left, from.top)
-      ..drawRect(
-        shown.shift(-from.topLeft),
-        ui.Paint()
-          ..shader = shader
-          ..isAntiAlias = false,
-      );
+    final canvas = ui.Canvas(recorder)
+      ..transform(Matrix4.inverted(screen).storage);
+    if (flat == null) {
+      draw(canvas..translate(from.left, from.top));
+    } else {
+      canvas.drawImage(flat, shown.topLeft, ui.Paint());
+    }
     _painted = recorder.endRecording();
+  }
+
+  static ui.Image _flatten(
+    Rect shown,
+    Offset corner,
+    void Function(ui.Canvas canvas) draw,
+  ) {
+    flat++;
+    final recorder = ui.PictureRecorder();
+    draw(
+      ui.Canvas(recorder)
+        ..translate(corner.dx - shown.left, corner.dy - shown.top),
+    );
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(shown.width.toInt(), shown.height.toInt());
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  bool _crossed(List<ContainerLayer> above, Rect shown) {
+    final area = shown.deflate(.01);
+    final corners = [
+      area.topLeft,
+      area.topRight,
+      area.bottomLeft,
+      area.bottomRight,
+    ];
+    final matrix = Matrix4.identity();
+    for (var i = 0; i < above.length; i++) {
+      final holds = switch (above[i]) {
+        ClipRRectLayer(:final clipRRect?) => clipRRect.contains,
+        ClipRSuperellipseLayer(:final clipRSuperellipse?) =>
+          clipRSuperellipse.contains,
+        ClipPathLayer(:final clipPath?) => clipPath.contains,
+        _ => null,
+      };
+      if (holds != null) {
+        final back = Matrix4.tryInvert(matrix);
+        if (back == null ||
+            corners.any(
+              (corner) => !holds(MatrixUtils.transformPoint(back, corner)),
+            )) {
+          return true;
+        }
+      }
+      above[i].applyTransform(
+        i + 1 < above.length ? above[i + 1] : this,
+        matrix,
+      );
+    }
+    return false;
   }
 
   static ui.Image _soften(ui.Image image, double blur) {
@@ -129,6 +189,8 @@ abstract class StripLayer extends ContainerLayer {
   void _forget() {
     _painted?.dispose();
     _painted = null;
+    _flat?.dispose();
+    _flat = null;
     _softened?.dispose();
     _softened = null;
     _softenedFrom = null;

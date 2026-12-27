@@ -66,6 +66,55 @@ void main() {
   };
   final out = Platform.environment['WEB_GLASS_SHOTS'];
 
+  Widget clipped(double radius, Rect Function(Size size) box) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Stack(
+        children: [
+          page,
+          Positioned.fill(
+            child: GlassPane(
+              look: GlassLook.night,
+              shapes: (size) => [GlassShape(box(size), 24)],
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  final whole = <String, Widget>{
+    'in the middle of a rounded page': clipped(
+      36,
+      (size) => Rect.fromCircle(center: size.center(Offset.zero), radius: 24),
+    ),
+    'at the edge of a square page': clipped(
+      0,
+      (size) => Rect.fromLTWH(size.width - 50, size.height - 50, 48, 48),
+    ),
+  };
+
+  for (final MapEntry(key: place, value: scene) in whole.entries) {
+    testWidgets('glass $place is drawn straight', (tester) async {
+      tester.view
+        ..physicalSize = const Size(600, 600)
+        ..devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      StripLayer.used = true;
+      addTearDown(() => StripLayer.used = false);
+      await tester.runAsync(() async {
+        GlassBend.ready.value ??= await ui.FragmentProgram.fromAsset(
+          'shaders/glass.frag',
+        );
+      });
+      final flat = StripLayer.flat, taken = StripLayer.taken;
+      await tester.pumpWidget(scene);
+      expect(StripLayer.taken, greaterThan(taken));
+      expect(StripLayer.flat, flat);
+    });
+  }
+
   for (final MapEntry(key: name, value: scene) in cases.entries) {
     testWidgets('$name shows the same glass through a strip', (tester) async {
       tester.view
@@ -106,7 +155,9 @@ void main() {
 
       final direct = await shot(strip: false);
       await tester.pumpWidget(const SizedBox());
+      final flat = StripLayer.flat;
       final strip = await shot(strip: true);
+      expect(StripLayer.flat > flat, name.contains(RegExp('clip|oval')));
       var most = 0, over = 0;
       for (var i = 0; i < direct.length; i++) {
         final apart = (direct[i] - strip[i]).abs();
