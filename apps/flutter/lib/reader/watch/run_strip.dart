@@ -10,6 +10,7 @@ import '../../ui/phone_transport.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../shelf_player.dart';
+import '../sound_room.dart';
 import 'film_dock.dart';
 import 'film_run.dart';
 import 'film_seat.dart';
@@ -40,9 +41,11 @@ class RunStrip extends ShelfPlayer {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: run.watching,
-    builder: (context, _) => _bar(context, run.watching),
+  Widget build(BuildContext context) => SoundControl(
+    child: ListenableBuilder(
+      listenable: run.watching,
+      builder: (context, _) => _bar(context, run.watching),
+    ),
   );
 
   Widget _bar(BuildContext context, Watching watching) {

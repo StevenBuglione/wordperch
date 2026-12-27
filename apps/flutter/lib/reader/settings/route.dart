@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/ground.dart';
 import '../../ui/reader_sheet.dart';
+import '../sound_room.dart';
 import 'pane.dart';
 
 bool inSettingsSheet(BuildContext context) {
@@ -86,8 +87,14 @@ class SettingsDetail<T> extends PageRoute<T>
 
   @override
   Widget buildContent(BuildContext context) => !sheet
-      ? ToneGround(Tones.of(context).canvas, child: PanePlace(builder(context)))
-      : SafeArea(bottom: false, child: settingsBounds(builder(context)));
+      ? ToneGround(
+          Tones.of(context).canvas,
+          child: PanePlace(SoundRoom(builder(context))),
+        )
+      : SafeArea(
+          bottom: false,
+          child: settingsBounds(SoundRoom(builder(context))),
+        );
 
   @override
   Widget buildTransitions(

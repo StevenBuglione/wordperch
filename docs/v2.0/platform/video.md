@@ -709,6 +709,12 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   the message field stays below it. The list of chats keeps the bar, also above the keyboard. `StillHeard` remembers that
   the book was heard on this page, so pausing it doesn't take the button away. A chat opened over the page being read has
   the music's cover and pause (`MusicCapsule`). A book that is open without sound leaves Chats as it was.
+- **Whatever plays can be paused on every other page too**: Settings, a note being written, Search and the Library with the
+  keyboard up. Each page opens inside a `SoundRoom`. Every bar and capsule with a pause announces itself there
+  (`SoundControl`). When a page has none and something plays, the room floats the usual bar at its foot, above the
+  keyboard, and tells the page how much space it takes. On a phone lying down with the keyboard up, the small capsule
+  stands at the side, so the writing keeps its height. `SoundHost` passes on what plays. Sheets and menus that are open
+  for a moment have no bar of their own. A TV has neither.
 - **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
   to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for

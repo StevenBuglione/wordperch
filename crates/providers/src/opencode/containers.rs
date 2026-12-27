@@ -9,16 +9,17 @@ use wordperch_agents::images::PROGRAM_LABEL;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::sandbox::{Network, Role, Run};
-use wordperch_harness_api::{Loaded, Problem, Task};
+use wordperch_harness_api::{Loaded, OperationKind, Problem, Task};
 
 use super::settings::{environment, ipv4, session_model};
 use super::{
     BINARY, LOG_END, OpenCodeFailure, OpenCodeOutcome, OpenCodeProblem, PROGRAM, PROVIDER, RelayLine, relay, sandbox,
 };
 use crate::desk::Connected;
-use crate::harness::{self, Listener, Program};
+use crate::harness::{self, Listener, Listening, Program};
 use crate::lines::Lines;
 use crate::router::Secret;
+use crate::task::TaskRequest;
 
 #[derive(Clone)]
 pub struct OpenCodeContainers {
@@ -115,11 +116,18 @@ impl Log {
     }
 }
 
-struct Busy(Arc<Log>);
+struct Overheard {
+    log: Arc<Log>,
+    thoughts: Listening,
+}
 
-impl Listener for Busy {
+impl Listener for Overheard {
+    fn reasoning(&self, text: &str, last: bool) {
+        self.thoughts.reasoning(text, last);
+    }
+
     fn stopped(&self) -> bool {
-        self.0.busy()
+        self.log.busy()
     }
 }
 
@@ -260,7 +268,7 @@ impl OpenCodeContainers {
         key: &Secret,
         model: &str,
         body: &Value,
-        (prompt, desk): (&str, &Connected),
+        (prompt, desk, request): (&str, &Connected, &TaskRequest),
         seconds: u64,
     ) -> Result<OpenCodeOutcome, OpenCodeFailure> {
         let labels = self.runtime.labels(&self.image).await.map_err(|e| sandbox(&e))?;
@@ -289,7 +297,11 @@ impl OpenCodeContainers {
             ..Task::default()
         };
         let limit = Duration::from_secs(seconds);
-        let asked = harness::answer(&self.harness, program, task, limit, &Busy(Arc::clone(&log))).await;
+        let overheard = Overheard {
+            log: Arc::clone(&log),
+            thoughts: Listening::thoughts(request, self.harness.thinking(OperationKind::Task)),
+        };
+        let asked = harness::answer(&self.harness, program, task, limit, &overheard).await;
         let drained = drain(&agent, &key_relay, &log).await;
         cleanup.now().await;
         let (problem, detail) = match asked {

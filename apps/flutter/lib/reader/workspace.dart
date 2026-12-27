@@ -99,6 +99,8 @@ import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'sound_host.dart';
+import 'sound_room.dart';
 import 'step_aside.dart';
 import 'still_heard.dart';
 import 'tablet_sidebar.dart';
@@ -634,6 +636,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ..follow(listening, calling)
       ..addListener(heardBook);
     heardInChats.addListener(changedSpot);
+    sounds?.desk.value = (session: session, calling: calling, bar: shelfPlayer);
     session.elsewhere.watch();
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
@@ -786,6 +789,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
+    sounds?.desk.value = null;
     heardInChats.dispose();
     session.sounding
       ..removeListener(heardBook)
@@ -1021,6 +1025,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool get _filmBar => session.filmRun.value != null && !calling.value;
 
+  late final sounds = SoundHost.of(context);
   late final heardInChats = StillHeard(
     session.sounding.changes,
     () => session.sounding.plays,
@@ -1089,7 +1094,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             settings: RouteSettings(arguments: location),
             reduced: MediaQuery.disableAnimationsOf(context),
             from: over?.from,
-            builder: (_) => page,
+            builder: (_) => SoundRoom(page),
           ),
         ),
       );
