@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -25,6 +23,7 @@ import '../study/entry_controls.dart';
 import '../study/layout.dart';
 import '../study/note_tabs.dart';
 import 'hold.dart';
+import 'pin_button.dart';
 import 'placed.dart';
 import 'writing.dart';
 
@@ -59,7 +58,6 @@ class NoteDetail extends StatelessWidget {
         t = Tones.of(context),
         w = context.words;
     final queue = tv ? null : session.notes.queue;
-    final pinned = index.pins.ids.contains(note.id);
     final split = back == null;
     final kind = note.entry.format != EntryFormat.note
         ? note.entry.format.title(w)
@@ -78,15 +76,7 @@ class NoteDetail extends StatelessWidget {
         : onPhone(context, UiEdge.page, 18.0);
     final size = tv ? 64.0 : 44.0;
     final tools = [
-      circle(
-        pinned ? w.notesUnpin : w.notesPin,
-        pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
-        () => unawaited(pinNote(context, index, note.id)),
-        primary: pinned && !d.mobile,
-        tint: pinned && d.mobile ? GlassSurface.selection(context) : null,
-        flat: d.mobile,
-        size: size,
-      ),
+      PinButton(index, note.id, size: size),
       if (history != null)
         circle(
           w.notesHistory,
