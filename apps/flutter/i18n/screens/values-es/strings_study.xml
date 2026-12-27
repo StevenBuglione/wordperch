@@ -70,6 +70,20 @@
     <!-- The front of a flashcard made from an explanation. %1$s is the start of the passage. -->
     <string name="study_card_passage_prompt">¿Qué significa este pasaje?\n“%1$s”</string>
     <string name="study_think_about">Para pensar</string>
+    <string name="study_asks_direction">¿Qué le pide el texto a alguien que haga?</string>
+    <string name="study_asks_first">Aquí no hay ningún pasaje anterior. ¿Qué deja claro este?</string>
+    <string name="study_asks_actions">¿Qué acciones se ven? ¿Qué tendrías que saber para explicarlas?</string>
+    <string name="study_asks_unexplained">¿Qué te cuenta el pasaje y qué deja sin explicar?</string>
+    <string name="study_asks_changes">¿Qué cambia entre estos pasajes?</string>
+    <string name="study_asks_establishes">¿Qué deja claro este pasaje?</string>
+    <string name="study_asks_word">¿Qué palabra pesa más en el significado de este pasaje?</string>
+    <string name="study_asks_perspective">¿Qué punto de vista sugieren estas palabras?</string>
+    <string name="study_asks_supports">¿Qué detalle apoya la idea principal?</string>
+    <string name="study_asks_own_words">¿Cómo lo dirías con tus propias palabras?</string>
+    <string name="study_asks_image">¿Qué imagen te traen a la mente estas palabras?</string>
+    <string name="study_asks_detail">¿Qué detalle de este pasaje importa más?</string>
+    <string name="study_asks_first_appears">¿Dónde aparece %1$s por primera vez?</string>
+    <string name="study_asks_from_book">Del libro</string>
     <string name="study_explore_question">Explorar esta pregunta</string>
     <string name="study_depth_quick">Rápido</string>
     <string name="study_depth_standard">Historia</string>

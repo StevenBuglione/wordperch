@@ -8,7 +8,6 @@ import '../market/plugins_page.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
-import 'metadata.dart';
 import 'provider_review.dart';
 import 'runtime.dart';
 import 'speech_service.dart';
@@ -149,7 +148,6 @@ class OwnerIntelligence extends StatelessWidget {
       }),
       VoiceServicePanel(api),
       SpeechServicePanel(api),
-      if (!displayOf(context).mobile) MetadataJobs(api),
     ],
   );
 }

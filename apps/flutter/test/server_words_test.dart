@@ -85,7 +85,7 @@ void main() {
     );
     expect(
       price(spanish, {'currency': 'USD', 'amount': 20000, 'estimated': true}),
-      'Alrededor de 0.02 USD',
+      'Alrededor de 0,02 USD',
     );
     expect(usageLabel(english, {'month': 1}), '1 request in 30 days');
     expect(

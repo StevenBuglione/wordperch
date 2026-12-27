@@ -174,7 +174,7 @@ class SavedBackups extends StatelessWidget {
         SettingsLine(
           dateAt(context, backup.at) ?? '',
           value:
-              '${backupOrigin(w, backup.origin)} · ${fileSize(backup.bytes)}',
+              '${backupOrigin(w, backup.origin)} · ${w.figures(fileSize(backup.bytes))}',
           open: open == null ? null : () => open!(backup),
         ),
     ]);

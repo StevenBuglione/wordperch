@@ -27,7 +27,8 @@ WordPerch ships its own reviewed plugins on a [shelf](plugin-marketplace.md#the-
   - the manifest disagrees with the listing (`package_mismatch`);
   - the API range doesn't fit (`plugin_api_mismatch`);
   - it's a downgrade (`plugin_downgrade`);
-  - the id belongs to an uploaded plugin or another registry's (`plugin_id_taken`).
+  - the id belongs to an uploaded plugin or another registry's (`plugin_id_taken`);
+  - WordPerch hasn't reviewed the package and **Developer plugins** is off (`developer_plugins_off`).
 - **Approval is exactly what the owner saw.** The install request carries the permission list shown to the owner. The server installs only if it equals the listing's current list (`permissions_changed` otherwise) and grants exactly that. So an update that asks for more needs a new approval of the whole new list, and one that asks for the same installs as an update. Each install records its registry, version, digests, signing key, publisher and permissions.
 - **Each reader turns a plugin on for themselves.** A plugin from a registry is available, not on. It reaches a reader only once they turn it on in **Settings → Library & downloads**, under Plugins. That covers its home and book views, its endpoints, its metadata suggestions and its AI provider. Turning it off stops it at their next request. This holds only for plugins from an added registry. Plugins from the [shelf](plugin-marketplace.md#the-shelf), such as Kavita, and plugins the owner uploads work for the whole household once the admin allows them.
 - **Uninstalling keeps data.** Removing a plugin keeps what it stored and readers' choices to use it, so reinstalling brings it back as they left it. The owner can choose **Remove and delete data**, which deletes both. Removing a registry forgets it and its keys. Plugins already installed from it keep running.

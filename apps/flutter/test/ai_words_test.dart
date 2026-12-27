@@ -115,7 +115,7 @@ void main() {
   test('what a model costs is told in Spanish', () {
     const price = r'$0.15 in · $0.6 out per M';
     expect(priced(_en, price), price);
-    expect(priced(_es, price), r'$0.15 de entrada · $0.6 de salida por millón');
+    expect(priced(_es, price), r'$0,15 de entrada · $0,6 de salida por millón');
     expect(priced(_es, 'Ask the company'), 'Ask the company');
   });
 

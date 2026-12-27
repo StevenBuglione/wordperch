@@ -106,10 +106,12 @@ enum Spacing {
     final percent = (value * 100).round();
     return switch (this) {
       paragraphs || indent => w.readerLayoutEms(
-        value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), ''),
+        w.figures(value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '')),
       ),
       margins => w.readerLayoutPoints(value.round()),
-      _ => '${this != Spacing.lines && percent > 0 ? '+' : ''}$percent%',
+      _ => w.readerPercent(
+        '${this != Spacing.lines && percent > 0 ? '+' : ''}$percent',
+      ),
     };
   }
 }

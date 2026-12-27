@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/figures.dart';
 import '../haptics.dart';
 import '../scene/scene_view.dart';
 import '../scene/spec.dart';
@@ -62,7 +63,7 @@ class _EquationCardState extends State<EquationCard> {
     _ => _tones[i % _tones.length],
   };
 
-  static String show(Fields t, double v) {
+  String show(Fields t, double v) {
     if (!v.isFinite) return 'too big';
     final n = v * t.number('shown', 1);
     final text = n.toStringAsFixed(t.whole('digits'));
@@ -71,7 +72,10 @@ class _EquationCardState extends State<EquationCard> {
       RegExp(r'(\d)(?=(\d{3})+$)'),
       (m) => '${m[1]},',
     );
-    return [grouped, ...whole.skip(1)].join('.');
+    return figuresIn(
+      Localizations.localeOf(context).languageCode,
+      [grouped, ...whole.skip(1)].join('.'),
+    );
   }
 
   String named(Fields t, double v) =>

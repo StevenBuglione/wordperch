@@ -200,7 +200,7 @@ String nextStanding(BuildContext context, CatalogBook book, Json? series) {
       ? null
       : number % 1 == 0
       ? '${number.toInt()}'
-      : '$number';
+      : words.figures('$number');
   return [
     if (spoken != null)
       number! <= count

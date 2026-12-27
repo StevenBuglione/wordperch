@@ -46,7 +46,7 @@ Future<bool> reviewRelease(
 }) => showDecision(
   context,
   (_) => '$title · $version',
-  (w) => [_origin(w, release), ?maker],
+  (w) => [_origin(w, release), if (maker != release.source) ?maker],
   confirm,
   points: (w) => [
     if (program != null) (title: w.marketProgramRequired, text: program),

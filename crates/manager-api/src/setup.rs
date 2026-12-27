@@ -124,9 +124,13 @@ pub struct Need {
     #[schemars(description = "Whether the phone app can read the link. If not, it opens in a browser.")]
     pub phone: bool,
     #[schemars(
-        description = "The link as a QR code in lines of text, for a fixed-width font. Missing when a phone can't open it."
+        description = "The link as a QR code in lines of text, only for a terminal. Elsewhere the lines can stand apart, and many readers then fail. Missing when a phone can't open the link."
     )]
     pub qr: Option<String>,
+    #[schemars(
+        description = "A PNG file on this computer with the same QR code, for a chat that shows pictures. It holds the link, so the rules for the link apply. It is removed when the person has finished or the link stops working. Missing when it couldn't be kept privately for that long."
+    )]
+    pub qr_picture: Option<String>,
     #[schemars(description = "What the person can type in the app instead of opening the link.")]
     pub code: Option<String>,
 }

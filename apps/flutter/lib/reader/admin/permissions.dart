@@ -42,7 +42,7 @@ String price(ReaderStrings w, Json cost) {
       : (amount / 1000000).toStringAsFixed(
           amount > 0 && amount < 10000 ? 4 : 2,
         );
-  final said = '$shown $currency';
+  final said = '${w.figures(shown)} $currency';
   return cost['estimated'] == true ? w.adminUsageAboutPrice(said) : said;
 }
 

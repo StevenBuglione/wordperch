@@ -7,7 +7,8 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use wordperch_jobs::backup::{
-    self, Clock, Ended, Origin, Plan, Saved, destination, due, list, missed_nights, next_due, remove, surplus,
+    self, Clock, Ended, Origin, Plan, Saved, destination, due, list, missed_nights, next_due, own_second, remove,
+    surplus,
 };
 use wordperch_jobs_api::backup::restore_advice;
 use wordperch_store::snapshot::{self, MANIFEST_FILE};
@@ -42,6 +43,17 @@ fn folder(directory: &Path, origin: Origin, at: i64) -> String {
 
 fn clock(hour: i64, up: i64) -> Clock {
     Clock { now: NOW, hour, up }
+}
+
+#[test]
+fn a_backup_made_in_the_same_second_as_another_is_still_the_newest() {
+    let dir = tempfile::tempdir().unwrap();
+    folder(dir.path(), Origin::Nightly, NOW);
+    for origin in [Origin::Manual, Origin::Nightly, Origin::Manual] {
+        let made = folder(dir.path(), origin, own_second(&list(dir.path()), NOW));
+        assert_eq!(list(dir.path())[0].name, made);
+    }
+    assert_eq!(own_second(&list(dir.path()), NOW - 1), NOW - 1);
 }
 
 #[test]

@@ -824,7 +824,6 @@ final phonePages = <PhonePage>[
   _server('API keys', 'keys'),
   _server('AI programs and services', 'ai'),
   _server('Plugins from AI programs', 'ai', ['Add or remove an AI']),
-  _server('Automatic tasks', 'automations'),
   _server('Custom plugins', 'custom-plugins'),
   _server('Server activity', 'jobs'),
   _server('Server details', 'settings'),

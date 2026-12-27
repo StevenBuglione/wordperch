@@ -52,8 +52,8 @@ class ModelReceipt {
       state == 'unknown' && charge != 'none' && resolution == null;
   bool get review =>
       destination == 'openai' && state == 'unknown' && resolution == null;
-  String get planTime =>
-      '${DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true).toString().substring(0, 16)} UTC';
+  DateTime get planTime =>
+      DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true);
   String? get providerName => switch (provider) {
     'claude' => 'Claude',
     'chatgpt' || 'openai' => 'ChatGPT',

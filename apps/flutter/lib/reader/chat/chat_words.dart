@@ -10,11 +10,12 @@ import '../thinking/words.dart';
 
 final _price = RegExp(r'^(\$[\d.,]+) in · (\$[\d.,]+) out per M$');
 
-String priced(ReaderStrings w, String price) =>
-    switch (_price.firstMatch(price)) {
-      final found? => w.aiModelPrice(found[1]!, found[2]!),
-      null => price,
-    };
+String priced(ReaderStrings w, String price) => switch (_price.firstMatch(
+  price,
+)) {
+  final found? => w.aiModelPrice(w.figures(found[1]!), w.figures(found[2]!)),
+  null => w.figures(price),
+};
 
 String modeName(ReaderStrings w, String mode) => switch (mode) {
   '' || 'ask' => w.aiFeatureAsk,

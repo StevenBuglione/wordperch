@@ -227,7 +227,7 @@ class MiniPlayer extends ShelfPlayer {
                 if (!d.mobile)
                   Builder(
                     builder: (trigger) => action(
-                      '${p.rate.toStringAsFixed(1)}×',
+                      context.words.figures('${p.rate.toStringAsFixed(1)}×'),
                       null,
                       () => listenSpeed(trigger, p),
                       flat: true,

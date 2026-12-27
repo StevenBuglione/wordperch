@@ -4,6 +4,7 @@ mod agent;
 mod args;
 mod guided;
 mod picture;
+mod picture_file;
 mod skill;
 mod tell;
 mod words;
@@ -23,6 +24,7 @@ use wordperch_manager_api::{
 };
 
 use crate::args::{Command, Line, Source, Work};
+use crate::picture_file::Purpose;
 use crate::tell::Teller;
 
 const VERSION: &str = include_str!("../../../VERSION");
@@ -115,7 +117,7 @@ fn run(line: Line) -> Result<Said, Problem> {
         }
         Command::Setup(given) => {
             let request = guided::request(*given, teller.is_watched())?;
-            set_up(manager()?.setup(&request, &teller)?)
+            set_up(manager()?.setup(&request, &teller)?, &teller)
         }
         Command::Agent { work } => Said::Answer(Box::new(agent::run(work, &teller)?)),
         Command::Skill => Said::Text(skill::text()),
@@ -196,8 +198,11 @@ fn not_started(error: &io::Error) -> Problem {
     Problem::new(Code::Failed, format!("The server's program didn't start: {error}."))
 }
 
-fn set_up(mut state: SetupState) -> Said {
-    state.person = state.person.as_ref().map(tell::with_code);
+fn set_up(mut state: SetupState, teller: &Teller) -> Said {
+    if state.finished && state.is_real() {
+        Purpose::Setup.forget();
+    }
+    state.person = state.person.as_ref().map(|need| teller.with_code(need));
     Said::Answer(Box::new(Answered::Setup(state)))
 }
 

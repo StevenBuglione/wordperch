@@ -6,6 +6,7 @@ use wordperch_address_api::program::is_link;
 use wordperch_manager_api::{Asked, Books, Guide, Need, Progress, Shelves, Tailscale, Watch};
 
 use crate::picture::Picture;
+use crate::picture_file::Purpose;
 use crate::words;
 
 const WIDTH: u8 = 20;
@@ -57,24 +58,6 @@ fn bar(progress: &Progress) -> String {
     )
 }
 
-pub(crate) fn with_code(need: &Need) -> Need {
-    Need {
-        qr: (need.phone || is_link(&need.link)).then(|| drawn(&need.link)).flatten(),
-        ..need.clone()
-    }
-}
-
-pub(crate) fn for_admin(need: &Need) -> Need {
-    Need {
-        qr: drawn(&need.link),
-        ..need.clone()
-    }
-}
-
-fn drawn(link: &str) -> Option<String> {
-    Picture::of(link).map(|picture| picture.text())
-}
-
 impl Watch for Teller {
     fn told(&self, progress: &Progress) {
         let mut out = io::stderr();
@@ -91,9 +74,31 @@ impl Watch for Teller {
 }
 
 impl Teller {
+    pub(crate) fn with_code(&self, need: &Need) -> Need {
+        if need.phone || is_link(&need.link) {
+            self.pictured(Purpose::Setup, need)
+        } else {
+            Purpose::Setup.forget();
+            need.clone()
+        }
+    }
+
+    pub(crate) fn for_admin(&self, need: &Need) -> Need {
+        self.pictured(Purpose::Agent, need)
+    }
+
+    fn pictured(&self, purpose: Purpose, need: &Need) -> Need {
+        let picture = self.json.then(|| Picture::of(&need.link)).flatten();
+        Need {
+            qr: picture.as_ref().map(Picture::text),
+            qr_picture: picture.and_then(|picture| purpose.keep(&picture, need.expires_at)),
+            ..need.clone()
+        }
+    }
+
     pub(crate) fn asks_admin(&self, need: &Need) {
         self.person(
-            &for_admin(need),
+            &self.for_admin(need),
             "Waiting for an admin. You can stop this with Ctrl+C and run it again.",
         );
     }
@@ -114,7 +119,7 @@ impl Teller {
 impl Guide for Teller {
     fn needs(&self, need: &Need) {
         self.person(
-            &with_code(need),
+            &self.with_code(need),
             "Waiting for you. You can stop this with Ctrl+C and continue later with wordperch setup.",
         );
     }

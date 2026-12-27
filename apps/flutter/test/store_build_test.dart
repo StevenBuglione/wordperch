@@ -312,6 +312,20 @@ void main() {
     },
   );
 
+  testWidgets('a plugin names the source it came from, not its id', (t) async {
+    final offered = (await PluginShop(
+      Server().api,
+    ).browse()).items.firstWhere((item) => item.id == 'wordperch-stump');
+    final item = MarketplaceItem.fromJson({
+      ...offered.toJson(),
+      'registry': '01KQqLnfAb5p',
+      'reviewed': false,
+    });
+    await show(t, (api) => PluginItemPage(PluginShop(api), item));
+    expect(find.textContaining('01KQqLnfAb5p'), findsNothing);
+    expect(find.text(words.marketNotReviewed('Reading room')), findsOneWidget);
+  });
+
   testWidgets('a store build has no install button and offers no AI to add', (
     t,
   ) async {

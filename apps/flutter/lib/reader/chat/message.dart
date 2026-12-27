@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notes/writing.dart';
+import '../study/book_lines.dart';
 import 'answer_text.dart';
 import 'chat_words.dart';
 import 'phone_passage.dart';
@@ -115,7 +116,7 @@ class AssistantTurn extends StatelessWidget {
         hasText &&
         MediaQuery.textScalerOf(context).scale(14) <= 18;
     Widget source(Json c) =>
-        PhoneAttribution(c['label'] as String, c['quote'] as String?);
+        PhoneAttribution(w.placed(c['label'] as String), c['quote'] as String?);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: tv
@@ -164,7 +165,7 @@ class AssistantTurn extends StatelessWidget {
                       ),
                       Flexible(
                         child: text(
-                          cite['label'] as String,
+                          w.placed(cite['label'] as String),
                           tv ? 22 : 13,
                           lines: 1,
                           color: muted,

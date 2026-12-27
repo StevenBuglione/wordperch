@@ -7211,6 +7211,7 @@ name = "wordperch-manager-cli"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "png",
  "qrcode",
  "rqrr",
  "rustix",

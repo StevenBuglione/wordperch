@@ -4,7 +4,8 @@ use wordperch_manager::Elsewhere;
 use wordperch_manager_api::{Agent as _, Answered, Call, Code, Connect, Problem};
 
 use crate::args::AgentWork;
-use crate::tell::{Teller, for_admin};
+use crate::picture_file::Purpose;
+use crate::tell::Teller;
 
 fn kept() -> Result<Elsewhere, Problem> {
     let set = |name: &str| {
@@ -45,7 +46,10 @@ pub(crate) fn run(work: AgentWork, teller: &Teller) -> Result<Answered, Problem>
                 waits: !no_wait,
             };
             let mut access = agent.connect(&request, &|need| teller.asks_admin(need))?;
-            access.person = access.person.as_ref().map(for_admin);
+            if access.person.is_none() {
+                Purpose::Agent.forget();
+            }
+            access.person = access.person.as_ref().map(|need| teller.for_admin(need));
             Answered::Agent(access)
         }
         AgentWork::Call {

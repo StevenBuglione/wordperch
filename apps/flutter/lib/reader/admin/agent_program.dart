@@ -137,8 +137,11 @@ class AgentProgram {
       return null;
     }
     final all = total;
-    if (all == null) return '${_megabytes(got)} MB';
-    return w.adminProgramOf(_megabytes(got), '${_megabytes(all)} MB');
+    if (all == null) return '${w.figures(_megabytes(got))} MB';
+    return w.adminProgramOf(
+      w.figures(_megabytes(got)),
+      '${w.figures(_megabytes(all))} MB',
+    );
   }
 }
 

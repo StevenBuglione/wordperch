@@ -373,7 +373,7 @@ class _ModelChoice extends StatelessWidget {
       else if (m.price != null)
         priced(w, m.price!),
       if (m.context != null && star != null)
-        w.aiModelContext(tokens(m.context!)),
+        w.aiModelContext(w.figures(tokens(m.context!))),
     ];
     final about = line.named ? null : m.description;
     final parts = [?about, if (facts.isNotEmpty) facts.join(', ')];

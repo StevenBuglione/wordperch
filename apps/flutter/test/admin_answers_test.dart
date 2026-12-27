@@ -138,6 +138,68 @@ void main() {
     expect(find.textContaining('your server'), findsNothing);
   });
 
+  testWidgets('a registry plugin that needs the developer switch says so', (
+    tester,
+  ) async {
+    final api = Api(
+      Uri.parse('https://reader.invalid'),
+      client: MockClient(
+        (request) async => switch (request.url.path.split('/').last) {
+          'plugin-registries' => http.Response(
+            jsonEncode({
+              'registries': [
+                {
+                  'id': 'r1',
+                  'label': 'Friends',
+                  'url': 'registry.invalid/plugins',
+                  'keys': <Object>[],
+                },
+              ],
+            }),
+            200,
+          ),
+          'listing' => http.Response(
+            jsonEncode({
+              'plugins': [
+                {
+                  'id': 'greeter',
+                  'name': 'Greeter',
+                  'version': '1.0.0',
+                  'publisher': 'Made-up Workshop',
+                  'permissions': <String>[],
+                  'action': 'install',
+                },
+              ],
+            }),
+            200,
+          ),
+          _ => http.Response(
+            jsonEncode({'code': 'developer_plugins_off'}),
+            422,
+          ),
+        },
+      ),
+    );
+    addTearDown(api.close);
+    await _phone(
+      tester,
+      OwnerSection(
+        api,
+        Operation.pluginRegistriesList,
+        (_, _, page) => PluginRegistries(page),
+      ),
+    );
+    await tester.tap(find.text('Browse'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Approve and install'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('turn on Developer plugins on this page'),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
   for (final (channel, technical) in [('bundled', false), ('stable', true)]) {
     testWidgets('what a $channel plugin asks for is said in words', (
       tester,
@@ -157,6 +219,7 @@ void main() {
               ),
               title: 'Stump',
               version: '1.0.0',
+              maker: 'WordPerch',
               confirm: (w) => w.marketInstall,
               permissions: const ['library:provide', 'folders:read', 'storage'],
               additions: const ['network:service'],
@@ -171,6 +234,7 @@ void main() {
         find.textContaining('Show the books of another library here'),
         findsOneWidget,
       );
+      expect(find.textContaining('WordPerch'), findsOneWidget);
       expect(find.textContaining('library:provide'), findsNothing);
       expect(find.textContaining('network:'), findsNothing);
       expect(find.text('sha256:73'), technical ? findsOneWidget : findsNothing);

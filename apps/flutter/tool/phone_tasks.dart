@@ -17,6 +17,9 @@ const withoutScreen = {
   'changeProviderGrant': _oldBuilds,
   'listAdminAiTasks': _automatic,
   'cancelAdminAiTask': _automatic,
+  'getAdminMetadataJobs': _preparation,
+  'postAdminMetadataJobsIdCancel': _preparation,
+  'postAdminMetadataJobsIdRetry': _preparation,
   'getAdminCuratorGrants': _curators,
   'putAdminCuratorGrantsId': _curators,
   'adminSourcesOrder': _outsideSources,
@@ -27,7 +30,9 @@ const _passkey =
 const _oldBuilds =
     'always answers with nothing, or a refusal, for builds from before local models went; no build now asks';
 const _automatic =
-    'the only AI work without a reader is chapter summaries, which Automatic tasks shows and stops';
+    'each reader sees and stops their own AI work under Activity';
+const _preparation =
+    'no app starts these jobs and the server no longer runs them';
 const _curators =
     'lets a reader share summaries with everyone, which no app offers yet';
 const notOnPhones = {

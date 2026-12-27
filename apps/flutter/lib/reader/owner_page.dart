@@ -11,7 +11,6 @@ import 'admin/identity.dart';
 import 'admin/intelligence.dart';
 import 'admin/jobs.dart';
 import 'admin/keys.dart';
-import 'admin/metadata.dart';
 import 'admin/music.dart';
 import 'admin/phone_style.dart';
 import 'admin/place.dart';
@@ -150,7 +149,6 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.backups => BackupsPage(api, framed: false),
       OwnerPlace.problems => OwnerProblems(api),
       OwnerPlace.advanced => OwnerAdvanced(api, openPhone),
-      OwnerPlace.automations => MetadataJobs(api),
       OwnerPlace.customPlugins => CustomPluginsBody(api),
       OwnerPlace.music => OwnerMusic(api, openPhone),
       OwnerPlace.video => OwnerVideo(api, openPhone),

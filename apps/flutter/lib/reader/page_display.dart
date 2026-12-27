@@ -8,7 +8,6 @@ import '../ui/reader_sheet.dart';
 import '../ui/reader_slider.dart';
 import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
-
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_room.dart';

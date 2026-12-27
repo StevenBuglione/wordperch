@@ -115,7 +115,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       requestTimeout: _patience,
     );
     final heard = VoiceTest.fromJson(reply.object);
-    final seconds = (heard.millis / 1000).toStringAsFixed(1);
+    final seconds = w.figures((heard.millis / 1000).toStringAsFixed(1));
     return heard.spoken
         ? w.adminVoiceTested(seconds, heard.answer)
         : w.adminVoiceTestedText(seconds, heard.answer);
