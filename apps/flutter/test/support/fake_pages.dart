@@ -11,6 +11,7 @@ class FakePages implements PagesRemote {
   final seen = <String>[];
   bool offline = false, dropReply = false, merges = false;
   Future<void>? slowSend, slowReply;
+  bool knowsKind = true;
   final closedBooks = <String>{};
   int tried = 0;
   int? refuse;
@@ -62,6 +63,12 @@ class FakePages implements PagesRemote {
       return (card: page.card, change: operation, blocks: page.blocks);
     }
     if (refuse case final status?) throw ApiFailure(status, refusal);
+    if (!knowsKind &&
+        (body['operations'] as List).any(
+          (op) => (op as Json)['type'] == 'kind',
+        )) {
+      throw const ApiFailure(400, 'invalid_request');
+    }
     if (!merges && body['revision'] != page.revision) {
       throw const ApiFailure(409, 'notebook_changed');
     }

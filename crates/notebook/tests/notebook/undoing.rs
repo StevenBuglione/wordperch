@@ -97,6 +97,7 @@ fn what_a_page_is_about_changes_by_hand_and_goes_back() {
     let kept = bench.undo(&person).kept;
     assert_eq!((kept[0].what.as_str(), kept[0].text.as_str()), ("kind", "idea"));
     assert_eq!(shown(), "idea");
+    assert!(bench.page("my-page-a").page.kind_can_change);
 }
 
 #[test]

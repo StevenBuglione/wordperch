@@ -16,19 +16,23 @@ enum PageKind {
 class PageCard {
   const PageCard(this.json);
 
-  factory PageCard.fresh(String id, {String? book, required int now}) =>
-      PageCard({
-        'id': id,
-        'title': '',
-        'kind': 'page',
-        'book': ?book,
-        'layout': 'plain',
-        'author': 'reader',
-        'revision': 0,
-        'preview': '',
-        'createdAt': now,
-        'updatedAt': now,
-      });
+  factory PageCard.fresh(
+    String id, {
+    String? book,
+    PageKind kind = PageKind.page,
+    required int now,
+  }) => PageCard({
+    'id': id,
+    'title': '',
+    'kind': kind.name,
+    'book': ?book,
+    'layout': 'plain',
+    'author': 'reader',
+    'revision': 0,
+    'preview': '',
+    'createdAt': now,
+    'updatedAt': now,
+  });
 
   static const longest = 200;
 
@@ -40,6 +44,7 @@ class PageCard {
   String? get found => json['found'] as String?;
   String? get book => json['book'] as String?;
   PageKind get kind => PageKind.named(json['kind']);
+  bool get kindCanChange => json['kindCanChange'] == true;
   int? get chapter => (json['chapter'] as num?)?.toInt();
   String? get chapterTitle => json['chapterTitle'] as String?;
   int get revision => (json['revision'] as num?)?.toInt() ?? 0;

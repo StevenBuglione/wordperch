@@ -1089,7 +1089,7 @@ class NotePageViewState extends State<NotePageView>
             w.pagesTalk,
             Icons.chat_bubble_outline,
           ),
-        if (kind != null && kind != PageKind.book)
+        if (kind != null && (page?.card.kindCanChange ?? false))
           GlassMenuItem.submenu(w.pagesAbout, pageIcon(kind), [
             for (final one in PageKind.values)
               if (one != PageKind.book)

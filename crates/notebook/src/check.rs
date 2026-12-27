@@ -94,8 +94,12 @@ pub(crate) fn kind(text: Option<&str>) -> Result<String> {
     }
 }
 
+pub(crate) fn recasts(kind: &str) -> bool {
+    kind != WHOLE
+}
+
 pub(crate) fn recast(was: &str, kind: &str) -> Result<String> {
-    if was == WHOLE || kind == WHOLE {
+    if !recasts(was) || !recasts(kind) {
         return Err(INVALID);
     }
     self::kind(Some(kind))
