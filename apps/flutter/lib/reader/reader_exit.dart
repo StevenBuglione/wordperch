@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../data/offline/platform_store.dart';
-import '../data/offline/storage.dart';
+import '../data/offline/signed_out.dart';
 import '../data/tv_people.dart';
 import 'account_controls.dart';
 import 'admin/decision.dart';
@@ -71,7 +70,7 @@ Future<void> signOutReader(
   try {
     await session.alerts.forget();
     await session.api.signOut(everywhere: everywhere);
-    if (platformStore() case final store?) await rememberOwner(store, null);
+    await leaveDevice(session.downloads);
     if (context.mounted) finish();
   } on Object catch (e) {
     if (!context.mounted) return;
@@ -100,7 +99,7 @@ Future<void> changeReaderServer(
     return;
   }
   final reached = await leaveServer(session, SessionHost.peopleOf(context));
-  if (platformStore() case final store?) await rememberOwner(store, null);
+  await leaveDevice(session.downloads);
   change(unreached: !reached);
 }
 

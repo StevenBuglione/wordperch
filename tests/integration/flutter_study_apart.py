@@ -28,6 +28,14 @@ WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('
 SENT = "() => !Object.entries(localStorage).some(([key, value]) => key.includes('cards.waiting') && value !== '[]')"
 KEPT = """() => { const book = JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0];
   return book && !book.automatic }"""
+LEFT_NOTHING = """() => localStorage.getItem('wordperch.saved.books') === null && new Promise((resolve, reject) => {
+  const open = indexedDB.open('wordperch.books', 1);
+  open.onerror = reject;
+  open.onsuccess = () => {
+    const kept = open.result.transaction('files').objectStore('files').count();
+    kept.onsuccess = () => { open.result.close(); resolve(kept.result === 0); };
+  };
+})"""
 TABLES = ("reader_note", "reading_checkpoint", "reader_study", "ai_operation", "ai_message")
 
 
@@ -217,7 +225,7 @@ def next_person(evening):
     page.wait_for_timeout(1200)
     page.get_by_role("button", name="Sign out", exact=True).last.click()
     page.get_by_role("textbox", name="Username").first.wait_for()
-    page.wait_for_timeout(2000)
+    page.wait_for_function(LEFT_NOTHING)
     context.set_offline(True)
     page.reload()
     accessible(page)
