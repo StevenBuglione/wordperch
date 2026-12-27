@@ -131,7 +131,7 @@ fn way_of<S: Services>(db: &Connection, reader: &str) -> wordperch_store::Result
 }
 
 async fn told<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Answer, Fail> {
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let reader = grant.reader.clone();
     let way = api
         .db(move |store| {
@@ -208,7 +208,7 @@ async fn changed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argum
     if !asks || !grant.live() {
         return Err(failure("notebook_rule_not_asked"));
     }
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let (reader, open) = (grant.reader.clone(), grant.book.clone());
     let (way, rule) = api
         .db(move |store| {
@@ -294,7 +294,7 @@ async fn tried<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argumen
         .collect::<Result<Vec<_>, Fail>>()?;
     let heard = heard(api, grant).await?;
     let mark = heard.map_or_else(|| grant.turn.clone(), |heard| heard.mark);
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let (reader, operation) = (grant.reader.clone(), uuid()?);
     let way = api
         .db(move |store| {
@@ -349,7 +349,7 @@ async fn ended<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argumen
     let Some(heard) = agreed.filter(|_| grant.live()) else {
         return Err(failure("notebook_not_seen_yet"));
     };
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let (reader, by) = (grant.reader.clone(), origin(grant));
     let (applied, layout, page): (Option<Applied>, String, Option<NotePage>) = api
         .db(move |store| {

@@ -33,6 +33,7 @@ const FILM_SUBTITLES: u64 = 151;
 const AI_ACCESS_LEFT_OPEN: u64 = 152;
 const HELPER_EVENTS: u64 = 153;
 const NOTE_PAIRS: u64 = 154;
+const PROJECTS: u64 = 156;
 
 pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
     history::HISTORY.iter().chain(films::FILM_HISTORY).chain(helped::HELPED)

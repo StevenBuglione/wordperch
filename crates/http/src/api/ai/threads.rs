@@ -12,7 +12,7 @@ use wordperch_intelligence_api::assistant::pictures::with_pictures;
 use wordperch_intelligence_api::rules::conversation::message_text;
 use wordperch_intelligence_api::rules::history::history;
 use wordperch_intelligence_api::rules::spaces::{settle_text, with_sources};
-use wordperch_intelligence_api::spaces::{SharedLedger, open};
+use wordperch_intelligence_api::spaces::{SharedLedger, Space, SpacesCalls as _, open};
 use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
 use wordperch_signals::hub::Forget;
 use wordperch_store::Error;
@@ -24,8 +24,9 @@ use super::super::chapter_names;
 use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
+use super::projects::answer::project_answer;
 use super::space;
-use super::space::noted::{Noted, notes};
+use super::space::noted::{Around, Noted, notes};
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
 use crate::api::access::{Token, private_to_ai};
@@ -41,6 +42,7 @@ pub(super) async fn threads_route<S: Services>(
     let (reader, _) = early_reader(api, parts, display).await?;
     let mut filter = Filter {
         book: param(parts, "book"),
+        project: param(parts, "project"),
         mode: param(parts, "mode"),
         q: param(parts, "q"),
         archived: param(parts, "archived").as_deref() == Some("true"),
@@ -49,7 +51,9 @@ pub(super) async fn threads_route<S: Services>(
     let ids = account_ids(api, &reader).await?;
     let list = on_threads(api, move |t| {
         let store = t.tasks().store();
-        filter.fences = Some(space::fences::<S>(store, &reader, filter.book.as_deref())?);
+        let within = filter.project.clone().map(Space::Project);
+        let within = within.or_else(|| filter.book.clone().map(Space::Book));
+        filter.fences = Some(space::fences::<S>(store, &reader, within.as_ref())?);
         store.read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
     })
     .await?;
@@ -108,7 +112,7 @@ pub(super) async fn thread_route<S: Services>(
     let mut page = on_threads(api, move |t| {
         let store = t.tasks().store();
         let mut page = store.read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))?;
-        space::name_sources::<S>(store, &reader, page.thread.book.as_deref(), &mut page.messages)?;
+        space::name_sources::<S>(store, &reader, &page.thread.id, &mut page.messages)?;
         Ok(page)
     })
     .await?;
@@ -130,9 +134,17 @@ pub(super) async fn change_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
+        let store = t.tasks().store();
+        let settle = |renamed: Option<&str>| {
+            let books = store.read(|db| S::AiSpaces::books_of_chat(db, &reader, &id))?;
+            space::settle_all::<S>(store, &reader, &books, renamed)
+        };
+        if input.project.is_some() {
+            settle(None)?;
+        }
         let thread = t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))?;
-        if let (Some(_), Some(book)) = (&input.title, &thread.book) {
-            space::settle::<S>(t.tasks().store(), &reader, book, Some(&id))?;
+        if input.title.is_some() {
+            settle(Some(&id))?;
         }
         Ok(thread)
     })
@@ -225,7 +237,7 @@ fn failed(stop: Stop) -> Error {
     }
 }
 
-fn text_of(message: &Message) -> String {
+pub(super) fn text_of(message: &Message) -> String {
     message
         .parts
         .iter()
@@ -272,7 +284,7 @@ async fn open_answer<S: Services>(
     let ledger = SharedLedger::default();
     let (who, words, shared) = (reader.grant.id.clone(), text_of(&question.message), Arc::clone(&ledger));
     let noted = api
-        .db(move |store| store.read(|db| notes::<S>(db, &who, None, &words, Noted::Written(&shared))))
+        .db(move |store| store.read(|db| notes::<S>(db, &who, Around::Anything, &words, Noted::Written(&shared))))
         .await?;
     let chat = Chat {
         title: utf16::take(&text_of(&question.message), 300).into_owned(),
@@ -302,13 +314,16 @@ async fn thread_answer<S: Services>(
     let reader = super::super::catalog::reader(api, token, display).await?;
     let id = reader.grant.id.clone();
     Box::pin(quotes_no_private_book(api, &id, &question.message)).await?;
+    if let Some(project) = question.thread.project.clone() {
+        return Box::pin(project_answer(api, &reader, &project, question)).await;
+    }
     let Some(book) = question.thread.book.clone() else {
         return Box::pin(open_answer(api, &reader, question)).await;
     };
-    space::begin(api, &id, &book).await?;
+    space::begin(api, &id, &Space::Book(book.clone())).await?;
     let opened = api.ledgers.open(&id, &question.thread.id, &question.operation);
     let answered = Box::pin(book_answer(api, &reader, &book, display, &question, &opened.ledger)).await;
-    let depends = space::finish(api, &id, &book).await?;
+    let depends = space::finish(api, &id, &question.thread.id).await?;
     let ledger = open(&opened.ledger);
     let answer = with_pictures(with_sources(answered?, &ledger), &ledger.pictures);
     drop(ledger);

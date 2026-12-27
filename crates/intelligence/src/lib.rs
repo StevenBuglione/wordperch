@@ -9,6 +9,7 @@ mod ports;
 pub use wordperch_intelligence_api::generation;
 pub use wordperch_intelligence_api::openrouter;
 pub mod preferences;
+pub mod projects;
 pub use wordperch_intelligence_api::rules;
 pub mod returning;
 pub mod settings;
