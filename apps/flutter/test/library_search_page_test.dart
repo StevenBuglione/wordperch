@@ -96,6 +96,45 @@ void main() {
     });
   });
 
+  testWidgets('a screen reader hears the field, the count and nothing found', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _open(tester, _server(), (tour) async {
+      await tour.tapStarting('Unread, ');
+      final field = find.descendant(
+        of: _field.hitTestable(),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.getSemantics(field), isSemantics(isTextField: true));
+      await _type(tour, 'harbour');
+      expect(
+        tester.getSemantics(field),
+        isSemantics(
+          isTextField: true,
+          isFocused: true,
+          label: 'Search these books',
+          value: 'harbour',
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Clear search')),
+        isSemantics(isButton: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('1 book')),
+        isSemantics(isLiveRegion: true),
+      );
+      await _type(tour, 'zebra');
+      expect(tester.getSemantics(field), isSemantics(isFocused: true));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('No matches for “zebra”')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+    heard.dispose();
+  });
+
   testWidgets('a shelf is searched for its own books', (tester) async {
     final server = _server();
     await _open(tester, server, (tour) async {
