@@ -18,8 +18,8 @@ class HelperSuggestion {
     this.plain,
   );
 
-  static HelperSuggestion? read(Json card) => switch (card) {
-    {
+  static HelperSuggestion? read(Json card) {
+    if (card case {
       'kind': 'helper-change',
       'data':
           {
@@ -33,27 +33,24 @@ class HelperSuggestion {
             'plain': final String plain,
           } &&
           final Map<dynamic, dynamic> data,
-    } =>
-      HelperSuggestion._(
+    }) {
+      final turned = _whole(changes, _change);
+      final before = _whole(now, _sentence), after = _whole(then, _sentence);
+      if (turned == null || before == null || after == null) return null;
+      return HelperSuggestion._(
         helper,
         data['example'] as String?,
         name,
-        [
-          for (final change in changes)
-            if (change case {
-              'place': final String place,
-              'value': final String value,
-            })
-              HelperChange(place: place, value: value),
-        ],
+        turned,
         from,
         to,
-        _sentences(now),
-        _sentences(then),
+        before,
+        after,
         plain,
-      ),
-    _ => null,
-  };
+      );
+    }
+    return null;
+  }
 
   final String helper, name, from, to, plain;
   final String? example;
@@ -69,14 +66,30 @@ class HelperSuggestion {
 
   HelperEdit get edit => HelperEdit(changes: changes, from: from, to: to);
 
-  static List<List<SaidWord>> _sentences(List<dynamic> all) => [
-    for (final sentence in all.whereType<List<dynamic>>())
-      [
-        for (final word in sentence)
-          if (word
-              case {'text': final String text} &&
-                  final Map<dynamic, dynamic> said)
-            (text: text, changed: said['changed'] == true),
-      ],
-  ];
+  static List<T>? _whole<T extends Object>(
+    List<dynamic> all,
+    T? Function(dynamic) read,
+  ) {
+    final found = [for (final each in all) ?read(each)];
+    return found.isEmpty || found.length != all.length ? null : found;
+  }
+
+  static HelperChange? _change(dynamic change) => switch (change) {
+    {'place': final String place, 'value': final String value} => HelperChange(
+      place: place,
+      value: value,
+    ),
+    _ => null,
+  };
+
+  static List<SaidWord>? _sentence(dynamic sentence) =>
+      sentence is List<dynamic> ? _whole(sentence, _word) : null;
+
+  static SaidWord? _word(dynamic word) => switch (word) {
+    {'text': final String text} && final Map<dynamic, dynamic> said => (
+      text: text,
+      changed: said['changed'] == true,
+    ),
+    _ => null,
+  };
 }

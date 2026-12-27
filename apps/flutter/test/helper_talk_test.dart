@@ -251,6 +251,25 @@ void main() {
         reason: part,
       );
     }
+    for (final MapEntry(key: part, value: broken) in {
+      'now': [<dynamic>[]],
+      'then': [
+        {'text': 'Every Saturday at 4 pm it picks one short book.'},
+      ],
+      'changes': [
+        {'place': 'day', 'value': 'saturday'},
+        {'place': 'time'},
+      ],
+    }.entries) {
+      for (final value in [const <dynamic>[], broken]) {
+        final data = {...suggestedSaturday['data'] as Json, part: value};
+        expect(
+          HelperSuggestion.read({...suggestedSaturday, 'data': data}),
+          isNull,
+          reason: '$part: $value',
+        );
+      }
+    }
     expect(
       copiedText({
         'parts': [suggestedSaturday],
