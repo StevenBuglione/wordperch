@@ -49,7 +49,7 @@ To add a scene, write its file and compare its last frame with the sign-in page.
 
 The app says at its start that it will end the opening ([web_opening.dart](../../../apps/flutter/lib/data/web_opening.dart)). [OpeningCurtain](../../../apps/flutter/lib/reader/opening_curtain.dart) ends it as soon as the first page has its content. The opening then fades for 120 ms, wherever the scene is, and the page can be used from the first moment of the fade.
 
-The app never waits more than two seconds after its first frame. If it says nothing, the page ends the opening itself three seconds after that frame. `wordperchOpening.done` is a promise that settles when the opening is gone.
+The opening is never kept on the screen to reach a length. On the sign-in page alone the scene may take up to 0.3 seconds more to come to its end. A page that is still waiting for its content keeps the opening instead of an empty page, but never for more than two seconds after the app's first frame. If it says nothing, the page ends the opening itself three seconds after that frame. `wordperchOpening.done` is a promise that settles when the opening is gone.
 
 On the sign-in page the scene first hurries to its end, because the bird stays where it is. The scene that just played counts as that page's opening, and only the name and the form come in.
 
