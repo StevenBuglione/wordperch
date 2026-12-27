@@ -6,11 +6,23 @@ import 'hold_slide.dart';
 class HeldPress extends LongPressGestureRecognizer {
   HeldPress({super.duration, super.debugOwner});
   Duration? _pressed;
+  bool _opened = false;
+
+  @override
+  void didExceedDeadline() {
+    _opened = true;
+    super.didExceedDeadline();
+  }
 
   @override
   void handlePrimaryPointer(PointerEvent event) {
-    if (event is PointerDownEvent) _pressed = event.timeStamp;
-    if (event is PointerUpEvent && state == GestureRecognizerState.possible) {
+    if (event is PointerDownEvent) {
+      _pressed = event.timeStamp;
+      _opened = false;
+    }
+    if (event is PointerUpEvent &&
+        !_opened &&
+        state == GestureRecognizerState.possible) {
       if ((_pressed, deadline) case (
         final pressed?,
         final least?,
