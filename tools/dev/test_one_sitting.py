@@ -47,6 +47,12 @@ class TheBookWithCards(unittest.TestCase):
         self.assertIn(remembered, " ".join(chapters))
         self.assertIn(remembered, told)
 
+    def test_every_card_is_about_words_that_were_read(self):
+        read = " ".join(text for _, texts in words.chapters_of_night(4) for text in texts)
+        self.assertEqual(len({quote for quote, _, _ in shelf.CARDS}), 8)
+        for quote, _, _ in shelf.CARDS:
+            self.assertIn(quote, read)
+
 
 class Filling(unittest.TestCase):
     def test_a_server_with_a_library_is_left_alone(self):

@@ -38,7 +38,7 @@ A new phone isn't an administrator's device by signing in alone. For **Your serv
 | --- | --- |
 | **The Salt Almanac**, the main book. Ten chapters of a made-up story, read to the middle of chapter 6. It is also a recording of 29 minutes at the same place, with 12 left | Everything with an AI, "Catch me up", "Shall I read on?" |
 | **A Year with Bees**, read halfway. Five highlights, two of them with notes, and two bookmarks | Tidying the notes in part C |
-| **The River Gate**, with music, three cards that are due, a Notes page with a table and a saved explanation. The explanation was written by hand and is about the same words as one of the cards | Music, cards, the saved explanation |
+| **The River Gate**, with music, eight cards that are due, a Notes page with a table and a saved explanation. The explanation was written by hand and is about the same words as one of the cards | Music, cards, the saved explanation |
 | **The Ninth Stair**, with a finished conversation: five pictures, a table and a cited sentence. It was written by hand | Chats, cards on the TV |
 | **The Orchard Clock**, private and read a little | Nothing of it may turn up in an answer about another book |
 | **The Lamplighters**, finished | The finished book |

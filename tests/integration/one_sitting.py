@@ -98,7 +98,7 @@ def catch_up(look):
 
 def notebook(look):
     look.tap("^Notebook$")
-    look.sees("3 cards are ready for you", "The ninth of March", "Bees in spring", label="Notebook")
+    look.sees("8 cards are ready for you", "The ninth of March", "Bees in spring", label="Notebook")
     look.tap("^Worth remembering")
     look.tap("^Show answer")
     look.sees("Got it", label="a card with its answer")
