@@ -97,12 +97,11 @@ def on_android(adb, folder):
 
         edit()
         # The passage above the answer has almost the same words, and a tap there gives no field the cursor.
-        answer = r"[\s\S]*Jory promised to keep it lit[\s\S]*"
-        phone.tap("Answer", answer)
-        until(lambda: phone.wait("Answer", answer)[1].get("focused") == "true", "the answer had the cursor")
+        phone.tap("Answer", r"[\s\S]*Jory promised to keep it lit[\s\S]*")
+        time.sleep(1.5)
         phone.shell("input", "keyevent", "KEYCODE_MOVE_HOME")
         phone.shell("input", "text", (TYPED + ". ").replace(" ", "%s"))
-        phone.wait("The typed words", rf"[\s\S]*{TYPED}[\s\S]*")
+        phone.wait("The typed words in the answer", rf"[\s\S]*{TYPED}[\s\S]*morning[\s\S]*")
         until(lambda: phone.queued("notes.drafts"), "the words were kept on the phone")
         phone.shell(f"kill -9 $(pidof {phone.app})")
         assert notes(wp, book, cookie) == before, "Something was sent before Save"
