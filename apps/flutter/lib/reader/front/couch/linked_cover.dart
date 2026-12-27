@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/catalog.dart';
+import '../../../data/location.dart';
 import '../../../domain/cover_title.dart';
 import '../../../ui/couch/glow.dart';
 import '../../../ui/couch/standing.dart';
@@ -36,6 +37,27 @@ class LinkedCover extends StatefulWidget {
   @override
   State<LinkedCover> createState() => _LinkedCoverState();
 }
+
+class LinkedPage extends MaterialPageRoute<void> {
+  LinkedPage({required super.builder, super.settings});
+
+  @override
+  bool get allowSnapshotting => switch (animation?.value) {
+    null || 0 || 1 => false,
+    _ => true,
+  };
+}
+
+Future<void> showLinkedPage(
+  BuildContext context,
+  Widget page, {
+  ReaderLocation? location,
+}) => Navigator.of(context).push(
+  LinkedPage(
+    settings: RouteSettings(arguments: location),
+    builder: (_) => page,
+  ),
+);
 
 class _LeftFrom {
   static final _pages = Expando<_LeftFrom>();

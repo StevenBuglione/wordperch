@@ -161,6 +161,33 @@ void main() {
     });
   });
 
+  testWidgets('a page is copied only after its own cover has left it', (
+    tester,
+  ) async {
+    await _library(tester, (couch) async {
+      await _toRow(couch);
+      await _open(tester);
+      await tester.pump();
+      final page = ModalRoute.of(
+        tester.element(find.byType(CouchBook, skipOffstage: false)),
+      )!;
+      expect(page.allowSnapshotting, isFalse);
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      expect(page.allowSnapshotting, isTrue);
+      await couch.settle();
+      await _close(tester);
+      await tester.pump();
+      expect(find.byKey(_cover), findsNothing);
+      expect(page.allowSnapshotting, isFalse);
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      expect(find.byKey(_cover), findsOneWidget);
+      expect(page.allowSnapshotting, isTrue);
+      await couch.settle();
+    });
+  });
+
   testWidgets('a page opened from a button has no cover flying to it', (
     tester,
   ) async {
