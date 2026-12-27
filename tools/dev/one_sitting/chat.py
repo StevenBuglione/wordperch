@@ -34,22 +34,30 @@ def picture(card, where):
 
 def prepare(desk, title):
     edition, parts = desk.text(title)
-    book, now = desk.books[title], int(time.time()) * 1000
     cards = {card["card"]: card for card in json.loads(CARDS.read_text())["cards"] if card["book"] == "novel"}
     turns = [(asked, [{"type": "text", "text": before}, picture(cards[kind], cited(parts, edition) if kind == "Passage" else None),
                       {"type": "text", "text": after}], before) for kind, (asked, before, after) in AROUND.items()]
     turns.append(("Put that in a table, please.", [{"type": "text", "text": TABLE}], "Here they are side by side."))
-    thread = str(uuid4())
+    keep(desk, title, "The stairs, in pictures", turns, minutes=10, pinned=True)
+
+
+def talk(desk, title, name, said, minutes):
+    keep(desk, title, name, [(asked, [{"type": "text", "text": answer}], answer.split("\n")[0]) for asked, answer in said], minutes)
+
+
+def keep(desk, title, name, turns, minutes, pinned=False):
+    """Puts a conversation into the database as if it had ended [minutes] ago."""
+    book, ended = desk.books[title], (int(time.time()) - minutes * 60) * 1000
+    begins, thread = ended - len(turns) * 60_000, str(uuid4())
     provider = {"id": "made-up", "label": "Written by hand", "monogram": "W", "account": "no AI", "model": "Made up"}
     rows = [("INSERT INTO ai_thread(id, principal_id, title, mode, book_id, book_title, pinned, archived, created_at, updated_at, last_line)"
-             " VALUES(?,?,?,'ask',?,?,1,0,?,?,?)", (thread, desk.id, "The stairs, in pictures", book, title, now - 600_000, now - 60_000, turns[-1][2]))]
+             " VALUES(?,?,?,'ask',?,?,?,0,?,?,?)", (thread, desk.id, name, book, title, int(pinned), begins, ended, turns[-1][2]))]
     for n, (asked, answer, line) in enumerate(turns):
         for k, (role, said, text) in enumerate((("reader", [{"type": "text", "text": asked}], asked), ("assistant", answer, line))):
             rows.append(("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, text, provider, created_at, seq) VALUES(?,?,?,?,?,?,?,?,?)",
                          (str(uuid4()), thread, desk.id, role, json.dumps(said, ensure_ascii=False), text,
-                          json.dumps(provider) if k else None, now - 500_000 + (n * 2 + k) * 1000, n * 2 + k + 1)))
-    for sql, values in rows:
-        desk.server.rows(sql, *values)
+                          json.dumps(provider) if k else None, begins + n * 60_000 + k * 20_000, n * 2 + k + 1)))
+    desk.site.steps(rows)
 
 
 def cited(parts, edition):

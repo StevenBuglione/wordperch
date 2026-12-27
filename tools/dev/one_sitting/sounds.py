@@ -85,16 +85,19 @@ def named_in_mp4(path, name, value):
     path.write_bytes(data)
 
 
-def recording(folder, sound, told, chapters, label, number):
-    suffix, codec = FORMATS[label]
+def in_series(folder, sound, told, chapters, label, number):
     series = SERIES if label == "M4B" else f"{SERIES} in {label}"
-    title = f"{series} {number}"
+    colours = ("0x0b1d33", "0x3a6ea5") if number == 1 else ("0x33160b", "0xa5663a")
+    recording(folder, sound, told.with_name(f"{label}{number}.txt"), chapters, label, f"{series} {number}", "Mara Quill", colours, series)
+
+
+def recording(folder, sound, named, chapters, label, title, author, colours, series=None):
+    suffix, codec = FORMATS[label]
     place = folder / title
     place.mkdir(parents=True, exist_ok=True)
-    target, named = place / f"{title}.{suffix}", told.with_name(f"{suffix}{number}.txt")
-    colours = ("0x0b1d33", "0x3a6ea5") if number == 1 else ("0x33160b", "0xa5663a")
-    picture = drawn(place / "cover.jpg", title, "Mara Quill", colours, (800, 800))
-    tags = {"title": title, "album": title, "artist": "Mara Quill", "composer": "A computer voice", "series": series}
+    target = place / f"{title}.{suffix}"
+    picture = drawn(place / "cover.jpg", title, author, colours, (800, 800))
+    tags = {"title": title, "album": title, "artist": author, "composer": "A computer voice", **({"series": series} if series else {})}
     chapter_file(named, tags, chapters)
     inside, comments = suffix in ("m4b", "m4a", "mp3", "flac"), []
     if suffix in ("flac", "opus", "ogg"):
@@ -105,7 +108,7 @@ def recording(folder, sound, told, chapters, label, number):
     ffmpeg("-i", sound, "-i", named, *(["-i", picture] if inside else []), "-map", "0:a",
            *(["-map", "2:v", "-c:v", "copy", "-disposition:v", "attached_pic"] if inside else []), "-map_metadata", "1",
            "-map_chapters", "-1" if comments else "1", *comments, *codec, target)
-    if suffix in ("m4b", "m4a"):
+    if series and suffix in ("m4b", "m4a"):
         named_in_mp4(target, "SERIES", series)
     if inside:
         picture.unlink()
@@ -124,9 +127,24 @@ def recordings(folder, program):
                 chapters.append((name, begins * 1000 // RATE, len(samples) * 1000 // RATE))
             sound = Path(temporary, f"book{number}.wav")
             stored(sound, samples)
-            waiting += [several.submit(recording, folder, sound, sound, chapters, label, number) for label in FORMATS]
+            waiting += [several.submit(in_series, folder, sound, sound, chapters, label, number) for label in FORMATS]
         for one in waiting:
             one.result()
+
+
+def read_aloud(folder, program, title, author, story, pace=112):
+    """A whole book, one chapter after the other, so that its text and its sound can be put together."""
+    with tempfile.TemporaryDirectory() as temporary:
+        samples, chapters = array("h"), []
+        for name, texts in story:
+            begins = len(samples)
+            for text in (f"{name}.".replace(":", "."), *texts):
+                samples.extend(spoken(program, text, temporary, pace))
+                samples.extend(array("h", bytes(RATE)))
+            chapters.append((name, begins * 1000 // RATE, len(samples) * 1000 // RATE))
+        sound = Path(temporary, "book.wav")
+        stored(sound, samples)
+        recording(folder, sound, Path(temporary, "book.txt"), chapters, "M4B", title, author, ("0x2d3a3f", "0xb9b2a0"))
 
 
 def long_recording(folder):

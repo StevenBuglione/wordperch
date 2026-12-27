@@ -1,42 +1,50 @@
 #!/usr/bin/env python3
 """A throwaway server with everything the owner's one-sitting list needs.
 
-    tools/dev/one-sitting up --bundle wordperch-0.1.0-287-linux-x86_64.tar
+    tools/dev/one-sitting up --bundle wordperch-0.1.0-287-linux-x86_64.tar      in a closed box on this computer
     tools/dev/one-sitting status
-    tools/dev/one-sitting address https://NAME:PORT      the address a phone reaches it at, once you have set one up
     tools/dev/one-sitting down
 
-It runs from a release bundle in a box of its own, on this computer only, and never touches another WordPerch server.
-The sign-ins are in private/sign-in.txt in its folder. See docs/contributing/one-sitting.md.
+    tools/dev/one-sitting fill --machine "tools/dev/sitting-machine --folder FOLDER" --sign-in FOLDER/private/sign-in.json
+    tools/dev/one-sitting asked --machine "…" --sign-in …      how often anything there has asked an AI
+
+`fill` puts the same content on the virtual machine that the owner uses with an iPhone and a TV. No WordPerch server that
+somebody reads with is ever touched. See docs/contributing/one-sitting.md.
 """
 import argparse
+import json
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from one_sitting import books, place, shelf, sounds  # noqa: E402
+from one_sitting import almanac, books, place, shelf, site, sounds  # noqa: E402
 
 
 def say(text):
     print(text, flush=True)
 
 
-def material(folder, own_books, long):
+def material(made, own_books, long):
+    missing = [name for name in ("ffmpeg",) if not shutil.which(name)]
     program = sounds.espeak()
-    if not program:
-        raise place.Refused("espeak-ng is missing. It speaks the recordings and the episodes.")
+    if missing or not program:
+        raise place.Refused("ffmpeg and espeak-ng are needed. They make the recordings and the episodes.")
+    if own_books and not list(own_books.glob("*.epub")):
+        raise place.Refused(f"{own_books} has no .epub files.")
     say("Writing the books…")
-    books.write(folder / "made/books")
+    books.write(made / "books")
     for file in sorted(own_books.glob("*.epub")) if own_books else ():
-        shutil.copy(file, folder / "made/books")
+        shutil.copy(file, made / "books")
     say("Speaking the recordings, in six formats…")
-    sounds.recordings(folder / "made/recordings", program)
+    sounds.recordings(made / "recordings", program)
+    sounds.read_aloud(made / "recordings", program, almanac.TITLE, almanac.AUTHOR, almanac.STORY)
     if long:
-        sounds.long_recording(folder / "made/recordings")
+        sounds.long_recording(made / "recordings")
     say("Making the music and the two episodes…")
-    sounds.music(folder / "shared/Music")
-    sounds.episodes(folder / "shared/Films", program)
+    sounds.music(made / "Music")
+    sounds.episodes(made / "Films", program)
 
 
 def up(args):
@@ -47,11 +55,9 @@ def up(args):
         raise place.Refused(f"{folder} holds an earlier one. Take it down first.")
     if folder.exists() and any(folder.iterdir()):
         raise place.Refused(f"{folder} isn't empty.")
-    missing = [name for name in ("bwrap", "ffmpeg", "zstd", "tar", "systemd-run") if not shutil.which(name)]
+    missing = [name for name in ("bwrap", "zstd", "tar", "systemd-run") if not shutil.which(name)]
     if missing:
         raise place.Refused(f"{', '.join(missing)} is missing.")
-    if args.books and not list(args.books.glob("*.epub")):
-        raise place.Refused(f"{args.books} has no .epub files.")
     place.free(args.port)
     folder.mkdir(parents=True, exist_ok=True)
     folder.chmod(0o700)
@@ -61,9 +67,29 @@ def up(args):
     facts |= {name: manifest[name] for name in ("build", "commit", "version")}
     place.tell(folder, facts)
     say(f"Build {facts['build']}, commit {facts['commit'][:9]}.")
-    material(folder, args.books, args.long)
-    shelf.fill(folder, facts, say)
-    say(f"Ready at http://127.0.0.1:{args.port}/reader/ (this computer only).\nThe sign-ins are in {folder}/private/sign-in.txt.")
+    material(folder / "made", args.books, args.long)
+    box = site.Box(folder)
+    site.private(box.kept, json.dumps(dict(address=f"http://127.0.0.1:{args.port}", phone=None, accounts={})))
+    for one in ("data/state", "data/assets", "data/plugins", "data/home", "shared"):
+        (folder / one).mkdir(parents=True)
+    place.admin(folder, facts, "init-key")
+    code = place.admin(folder, facts, "claim").split()[-1]
+    place.start(folder, facts, box.answers)
+    shelf.fill(box, shelf.claim(box, code), folder / "made", say)
+    shutil.rmtree(folder / "made")
+    say(f"Ready at http://127.0.0.1:{args.port}/reader/ (this computer only).\nThe sign-ins are in {box.kept}.")
+
+
+def fill(args):
+    machine = site.Machine(args.machine, args.sign_in)
+    with tempfile.TemporaryDirectory(prefix="one-sitting-", dir=args.room) as made:
+        material(Path(made), args.books, args.long)
+        shelf.fill(machine, machine.signed_in(), Path(made), say)
+    say(f"Ready at {machine.origin}/reader/. The sign-ins are in {args.sign_in}.")
+
+
+def asked(args):
+    say(f"AI requests so far: {shelf.ai_requests(site.Machine(args.machine, args.sign_in))}")
 
 
 def held(args):
@@ -77,20 +103,7 @@ def held(args):
 def status(args):
     folder, facts = held(args)
     say(f"Build {facts['build']} in {folder}, {'running' if place.running() else 'stopped'}, http://127.0.0.1:{facts['port']}/reader/"
-        + (f", {facts['address']}/reader/" if facts.get("address") else ""))
-
-
-def address(args):
-    folder, facts = held(args)
-    given = args.url.rstrip("/")
-    if not given.startswith("https://") or "/" in given[8:]:
-        raise place.Refused("give the whole address without a path, such as https://name.example:8450. The apps accept only https.")
-    facts["address"] = given
-    place.tell(folder, facts)
-    place.stop()
-    shelf.start(folder, facts)
-    shelf.write_sign_in(folder, facts)
-    status(args)
+        + f"\nThe sign-ins are in {site.Box(folder).kept}. AI requests so far: {shelf.ai_requests(site.Box(folder))}")
 
 
 def down(args):
@@ -107,13 +120,19 @@ def main():
     one = commands.add_parser("up", help="set it up and start it")
     one.add_argument("--bundle", type=Path, required=True, help="a release's .tar")
     one.add_argument("--port", type=int, default=18830)
-    one.add_argument("--books", type=Path, help="a folder with public-domain .epub files to add")
-    one.add_argument("--no-long", dest="long", action="store_false", help="leave out the two-hour recording for the download steps")
     one.set_defaults(run=up)
+    two = commands.add_parser("fill", help="put the content on a new server in a sitting-machine")
+    two.add_argument("--room", type=Path, help="where to make the files first (default: the temporary folder)")
+    two.set_defaults(run=fill)
+    for each in (one, two):
+        each.add_argument("--books", type=Path, help="a folder with public-domain .epub files to add")
+        each.add_argument("--no-long", dest="long", action="store_false", help="leave out the two-hour recording for the download steps")
+    three = commands.add_parser("asked", help="say how often anything in a sitting-machine has asked an AI")
+    three.set_defaults(run=asked)
+    for each in (two, three):
+        each.add_argument("--machine", required=True, help="the sitting-machine command with its --folder, in quotes")
+        each.add_argument("--sign-in", type=Path, required=True, help="its private/sign-in.json")
     commands.add_parser("status", help="say whether it runs, and where").set_defaults(run=status)
-    one = commands.add_parser("address", help="tell it the https address it is reached at, and restart it")
-    one.add_argument("url")
-    one.set_defaults(run=address)
     commands.add_parser("down", help="stop it and delete everything it made").set_defaults(run=down)
     args = parser.parse_args()
     args.run(args)

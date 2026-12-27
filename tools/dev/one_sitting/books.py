@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
-from . import words
+from . import almanac, words
 
 ROOT = Path(__file__).resolve().parents[3]
 FONT = ROOT / "apps/flutter/assets/newsreader.ttf"
@@ -97,6 +97,8 @@ def write(folder):
         if title == LANTERN:
             told = [(name, [*texts, *words.scene(n)]) for n, (name, texts) in enumerate(told)]
         epub(folder / f"{title}.epub", title, author, [(name, paragraphs(texts)) for name, texts in told], cover, series, number)
+    drawn(cover, almanac.TITLE, almanac.AUTHOR, ("0x2d3a3f", "0xb9b2a0"))
+    epub(folder / f"{almanac.TITLE}.epub", almanac.TITLE, almanac.AUTHOR, [(name, paragraphs(texts)) for name, texts in almanac.STORY], cover)
     head, *rows = words.BEES_TABLE
     table = ("<table><thead><tr>" + "".join(f"<th>{cell}</th>" for cell in head) + "</tr></thead><tbody>"
              + "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell in row) + "</tr>" for row in rows) + "</tbody></table>")

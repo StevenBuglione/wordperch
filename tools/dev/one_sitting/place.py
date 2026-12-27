@@ -79,9 +79,7 @@ def settings(facts):
     values = dict(STATE_DIR="/data/state", ASSETS_DIR="/data/assets", PLUGINS_DIR="/data/plugins", KEY_FILE="/data/key",
                   SHARED_DIR="/shared", WEB_DIR="/app/web", SHELF_DIR="/app/share/wordperch/shelf", PDFIUM_LIBRARY="/app/lib/pdfium/libpdfium.so",
                   BIND_ADDRESS="127.0.0.1", PORT=port, LOCAL_PORT=port, UPDATE_CHECK="off", NIGHTLY_BACKUPS="off",
-                  BUILD=str(facts["build"]), PODMAN="/nonexistent/podman")
-    if facts.get("address"):
-        values["PUBLIC_ORIGIN"] = facts["address"]
+                  BUILD=str(facts["build"]), PODMAN="/nonexistent/podman", SHELF_ENABLED="wordperch-antigravity")
     return {f"WORDPERCH_{name}": value for name, value in values.items()}
 
 

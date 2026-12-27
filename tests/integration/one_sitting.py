@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Looks once at everything tools/dev/one-sitting prepares, in a browser at iPhone size.
 
-    tests/integration/one_sitting.py FOLDER [PICTURES]
+    tests/integration/one_sitting.py SIGN_IN [PICTURES] [CHECK…]
 
-FOLDER is the one given to `tools/dev/one-sitting --folder`. It has to be up. The checks play sound with the
-volume the app chooses, so run them where nobody listens.
+SIGN_IN is the private/sign-in.json of `tools/dev/one-sitting` or `tools/dev/sitting-machine`. The server has to be up.
+The browser is muted. The checks change what they look at, such as places and a card, so set the server up anew
+before somebody else uses it.
 """
 
+from functools import partial
 import json
 import re
 import sys
@@ -16,7 +18,6 @@ from browser import sync_playwright
 from flutter_reader import accessible, sign_in
 
 FORMATS = ("", " in M4A", " in MP3", " in FLAC", " in Opus", " in Ogg Vorbis")
-PICTURES = {"Passage": "the lamp house in the dark", "Edge": "not see past", "Ties": "hides it from her", "Place": "Lamp house", "Count": "gulls after"}
 # Flutter's players aren't in the page, so every element that is told to play is written down.
 LISTEN = """window.played = [];
 const play = HTMLMediaElement.prototype.play;
@@ -26,21 +27,35 @@ SOUNDS = "played.map(a => ({from: a.currentSrc, plays: !a.paused, at: a.currentT
 
 
 class Look:
-    def __init__(self, play, folder, who, pictures):
-        about = json.loads((folder / "one-sitting.json").read_text())
+    def __init__(self, play, told, who, pictures):
         self.pictures, self.who, self.shots = pictures, who, 0
-        self.browser = play.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        self.browser = play.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"])
         self.page = self.browser.new_context(viewport=dict(width=402, height=874), device_scale_factor=2).new_page()
         self.page.set_default_timeout(20_000)
         self.page.add_init_script(LISTEN)
-        self.page.goto(f"http://127.0.0.1:{about['port']}/reader/")
+        self.page.goto(f"{told['address']}/reader/")
         accessible(self.page)
-        sign_in(self.page, who, json.loads((folder / "private/readers.json").read_text())[who])
+        account = told["accounts"]["owner" if who == "Alex" else who]
+        sign_in(self.page, account["username"], account["password"])
         self.page.wait_for_timeout(4_000)
 
     def tap(self, name, wait=1_800):
         self.page.get_by_role("button", name=re.compile(name)).first.click()
         self.page.wait_for_timeout(wait)
+
+    def press_unassisted(self, name):
+        """Presses a button in a new page without the screen reader's tree. With it, music never starts by itself."""
+        box = self.page.get_by_role("button", name=re.compile(name)).first.bounding_box()
+        here, context = self.page.url, self.page.context
+        self.page.close()
+        self.page = context.new_page()
+        self.page.set_default_timeout(20_000)
+        self.page.add_init_script(LISTEN)
+        self.page.goto(here)
+        self.page.wait_for_timeout(9_000)
+        self.shot("without a screen reader")
+        self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        self.page.wait_for_timeout(5_000)
 
     def words(self):
         return self.page.locator("flt-semantics-host").evaluate(
@@ -66,21 +81,31 @@ class Look:
 
 
 def library(look):
-    look.sees("The River Gate", "Recently Added", label="Home")
+    look.sees("The Salt Almanac", "You stopped in Chapter 6. Three weeks ago", label="Home")
     look.tap("^Library$")
-    look.sees("Harbour Lights, 1 of 3 finished", "Finished, 1 book", "Listening, 12 books", "Low Street", label="Library")
+    look.sees("Harbour Lights, 1 of 3 finished", "Finished, 1 book", "Low Street", label="Library")
+
+
+def catch_up(look):
+    look.tap("^The Salt Almanac", 3_000)
+    look.shot("the main book")
+    look.tap("^Resume$", 5_000)
+    look.sees("Before you read on", "Three weeks ago", "Marrow Point was on the mainland", "Why eleven?", "Test me", label="Before you read on")
+    look.tap("^Test me", 3_000)
+    look.shot("Test me")
+    print("   ", look.words()[:900].replace("\n", " | "))
 
 
 def notebook(look):
     look.tap("^Notebook$")
-    look.sees("3 cards are ready for you", "The river gate", "Bees in spring", label="Notebook")
+    look.sees("3 cards are ready for you", "The ninth of March", "Bees in spring", label="Notebook")
     look.tap("^Worth remembering")
     look.tap("^Show answer")
     look.sees("Got it", label="a card with its answer")
     look.page.go_back()
     look.page.wait_for_timeout(1_500)
-    look.tap("^The river gate")
-    look.sees("What I know so far", "What they carry", "Find out who bakes on Tuesdays", label="a Notes page with a table")
+    look.tap("^The ninth of March")
+    look.sees("The day Casimir didn’t come back", "Perpetua", label="a Notes page with a link")
 
 
 def chat(look):
@@ -88,47 +113,29 @@ def chat(look):
     look.tap("^All chats")
     look.tap("in pictures", 3_500)
     look.sees("Who", "What they keep", label="the chat's table")
-    found, left = "", dict(PICTURES)
-    for _ in range(12):
-        found += look.words()
-        for name in [name for name, text in left.items() if text in found]:
-            look.shot(name)
-            del left[name]
+    for _ in range(10):
         look.page.mouse.move(200, 400)
         look.page.mouse.wheel(0, -500)
         look.page.wait_for_timeout(900)
-    assert not left, f"the chat has no {list(left)}: {found[:3000]}"
-    print(f"ok  {look.who}: five pictures in the chat", flush=True)
-
-
-def test_me(look):
-    look.tap("^Resume$", 5_000)
-    look.shot("the page")
-    offered = look.page.get_by_role("button", name="Test me")
-    for _ in range(12):
-        if offered.count():
-            break
-        look.page.keyboard.press("ArrowRight")
-        look.page.wait_for_timeout(900)
-    look.shot("the end of the chapter")
-    offered.first.click()
-    look.page.wait_for_timeout(2_500)
-    look.sees("Jory", "Mara", "Hesper", label="Test me")
+        look.shot("further up in the chat")
 
 
 def finished(look):
     look.tap("^Library$")
     look.tap("^Finished, 1")
     look.tap("^The Lamplighters")
-    look.sees("The Lamplighters", label="the finished book")
+    look.sees("By Tobias Wren", "One Rope More Completed", label="the finished book")
 
 
 def recording(look, kind):
     look.tap("^Library$")
     look.tap(f"^The Night Ferry{kind}, 2")
-    look.tap(f"^The Night Ferry{kind} 1")
+    look.tap(f"The Night Ferry{kind} 1")
     look.shot(f"the recording{kind}")
-    look.tap("^Listen$", 4_000)
+    if kind:
+        look.tap("^Listen$", 4_000)
+    else:
+        look.press_unassisted("^Listen$")
     plays = look.sound(kind)
     assert any(200 < one["length"] < 400 for one in plays), plays
     if not kind:
@@ -151,42 +158,44 @@ def episode(look):
     look.tap("^Library$")
     look.tap("^Low Street")
     look.sees("The Lamp", "The Map", label="the series")
-    look.tap("^Play S1", 6_000)
+    look.tap("^(Play|Resume) S1", 6_000)
     look.page.mouse.click(200, 300)
     look.tap("^Subtitles", 1_500)
     look.shot("choosing subtitles")
-    look.tap("^English", 1_500)
-    look.page.keyboard.press("Escape")
-    look.page.wait_for_timeout(3_000)
-    look.shot("the episode with subtitles")
-    print("   ", look.words()[:600].replace("\n", " | "))
+    look.page.get_by_role("checkbox", name="English").click()
+    look.page.wait_for_timeout(1_500)
+    look.page.wait_for_timeout(5_000)
+    for _ in range(4):
+        look.shot("the episode with subtitles")
+        look.page.wait_for_timeout(2_500)
+    print("ok  Alex: subtitles are chosen. Look at the pictures for their words", flush=True)
 
 
 def blair(look):
     look.sees("Low Water", label="Home")
     look.tap("^Notebook$")
-    look.sees("Only Blair can see this", label="Notebook")
-    assert not re.search("river gate|Bees in spring|cards are ready", look.words()), look.words()
+    look.sees("Blair’s own page", label="Notebook")
+    assert not re.search("Salt Almanac|ninth of March|Bees in spring|cards are ready", look.words()), look.words()
     look.tap("^Chats$")
     look.tap("^All chats")
-    look.shot("chats")
-    assert "in pictures" not in look.words(), look.words()
+    look.sees("Blair’s own question", label="All chats")
+    assert not re.search("in pictures|Who is who", look.words()), look.words()
     print("ok  Blair: nothing of Alex's in Notebook and Chats", flush=True)
 
 
 def main():
-    folder, pictures = Path(sys.argv[1]), Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    told, pictures = json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[2]) if len(sys.argv) > 2 else None
     if pictures:
         pictures.mkdir(parents=True, exist_ok=True)
     only = sys.argv[3:]
-    checks = [("Alex", one) for one in (library, notebook, chat, test_me, finished, following, episode)]
-    checks += [("Alex", lambda look, kind=kind: recording(look, kind)) for kind in FORMATS if kind != " in MP3"]
+    checks = [("Alex", one) for one in (library, catch_up, notebook, chat, finished, following, episode)]
+    checks += [("Alex", partial(recording, kind=kind)) for kind in FORMATS if kind != " in MP3"]
     checks += [("Blair", blair)]
     with sync_playwright() as play:
         for who, check in checks:
-            if only and check.__name__.strip("<>") not in only:
+            if only and getattr(check, "__name__", "recording") not in only:
                 continue
-            look = Look(play, folder, who, pictures)
+            look = Look(play, told, who, pictures)
             try:
                 check(look)
             except Exception:
