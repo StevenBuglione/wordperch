@@ -83,7 +83,7 @@ A handler that shows more to an admin asks the same function through `access::of
 
 `crates/http/src/api/mcp/tests/every_operation.rs` makes every declared request as a reader, as the same person as an admin with administration open and closed, with administration that expired, was revoked or belongs to another sign-in, with the server code, from a TV and with each kind of key. Its other files ask for another person's notes, chats, shelves, progress and keys as an admin with administration open, and try the voice socket and a reading app.
 
-A live call asks again every ten seconds, so signing out or turning AI off ends it.
+A live call and a running answer ask again every second, so turning AI off for the reader ends both. Signing the device out ends the call and what the device still receives, and the answer goes on for the reader's other devices. See [Turn an account or a task off](../intelligence/support.md#turn-an-account-or-a-task-off).
 
 ## Changing a role
 

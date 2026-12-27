@@ -15,12 +15,13 @@ pub const NOTES_FULL: &str = "notebook_full";
 pub const NOTES_WAITED: &str = "notebook_notes_waited";
 pub const NOTES_DAILY: &str = "notebook_daily_notes";
 
-pub const RETRYABLE: [&str; 16] = [
+pub const RETRYABLE: [&str; 17] = [
     NOTES_UNUSABLE,
     NOTES_CHANGED,
     NOTES_MOVED_BACK,
     "provider_not_allowed",
     "ai_provider_not_found",
+    "permission_denied",
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",
@@ -249,6 +250,7 @@ pub fn words(code: &str) -> &'static str {
         TV_OFF | TV_BY_USE_OFF => "Turn this on from your phone.",
         "no_library" => "Your account has no library yet. Add books or connect a library first.",
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
+        "voice_agent_not_found" => crate::voice::NO_SUCH_AGENT,
         "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",
         "codex_voice_unavailable" => "Voice isn't available right now. Try again in a few minutes.",
         _ => "Something went wrong on your server before the answer was ready. Try again.",

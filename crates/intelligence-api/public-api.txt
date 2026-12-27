@@ -758,7 +758,7 @@ tasks::problems::const NOTES_FULL: & str
 tasks::problems::const NOTES_MOVED_BACK: & str
 tasks::problems::const NOTES_UNUSABLE: & str
 tasks::problems::const NOTES_WAITED: & str
-tasks::problems::const RETRYABLE: [& str ; 16]
+tasks::problems::const RETRYABLE: [& str ; 17]
 tasks::problems::const STOPPED: & str
 tasks::problems::const TV_BY_USE_OFF: & str
 tasks::problems::const TV_OFF: & str

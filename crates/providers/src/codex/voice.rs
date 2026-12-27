@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+use tokio::sync::watch;
 use tokio::time::{Interval, MissedTickBehavior};
 use wordperch_core::language::Language;
 use wordperch_core::told::Told;
@@ -10,7 +11,7 @@ use wordperch_harness_api::{
 };
 use wordperch_providers_api::turns::Turn;
 use wordperch_voice_api::{
-    Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
+    Abilities, About, Behind, Codes, LEFT, Obstacle, Opened, Payer, Pending, Refusal, TURNED_OFF, Talking, VoiceAgent,
 };
 
 use super::early::Purpose;
@@ -28,7 +29,6 @@ use crate::{AccountProvider as _, AccountStatus, Failure, Problem};
 const REPLY: Duration = Duration::from_secs(30);
 
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
-const TURNED_OFF: &str = "was turned off during the conversation";
 pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
 
 static ABOUT: LazyLock<About> = LazyLock::new(|| About {
@@ -75,6 +75,7 @@ struct Live {
     provider: CodexProvider,
     reader: String,
     signed_out: bool,
+    leave: watch::Receiver<u64>,
     glance: Interval,
     over: bool,
 }
@@ -237,6 +238,7 @@ impl CodexVoice {
         let began = Instant::now();
         let inner = &self.provider.0;
         let harness = inner.harness().await.map_err(|refused| failure(&refused))?;
+        let leave = inner.leaving.watch(reader);
         let desk = self.tools(reader, behind).await?;
         if let Some(desk) = &desk {
             talk.tools = desk.tools.clone();
@@ -278,6 +280,7 @@ impl CodexVoice {
             provider: self.provider.clone(),
             reader: reader.to_owned(),
             signed_out: false,
+            leave,
             glance,
             over: false,
         })
@@ -401,6 +404,11 @@ impl Live {
         }
     }
 
+    fn ends(&mut self, problem: harness::Problem, why: &str) -> Output {
+        self.over = true;
+        Output::Ended(Outcome::Failed(harness::Failure::new(problem, why)))
+    }
+
     async fn still_allowed(&self) -> bool {
         let inner = &self.provider.0;
         connected(&inner.hosting, PROVIDER) && matches!(inner.vault.voice(&self.reader).await, Ok(None))
@@ -416,12 +424,11 @@ impl Live {
                     self.note(output.as_ref());
                     return output;
                 }
+                _ = self.leave.changed() => return Some(self.ends(harness::Problem::SignedOut, LEFT)),
                 _ = self.glance.tick() => {}
             }
             if !self.still_allowed().await {
-                self.over = true;
-                let ended = harness::Failure::new(harness::Problem::NotAllowed, TURNED_OFF);
-                return Some(Output::Ended(Outcome::Failed(ended)));
+                return Some(self.ends(harness::Problem::NotAllowed, TURNED_OFF));
             }
         }
     }

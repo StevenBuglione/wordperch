@@ -18,6 +18,7 @@ use super::routes::{self, AccountRoute};
 use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode, Settings};
 use wordperch_intelligence_api::preferences::Preferences;
+use wordperch_providers_api::accounts::MayUseAi;
 
 mod listed;
 pub(crate) mod offered;
@@ -46,6 +47,7 @@ pub struct Wiring {
     pub relay: ImageFn,
     pub keys: super::keys::Keys,
     pub settings: Settings,
+    pub may_use_ai: MayUseAi,
     pub begun: Begun,
 }
 
@@ -68,6 +70,7 @@ fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
         .noting(wiring.keys)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
         .while_offered(offered::built_in(wiring, "claude"))
         .continuing(&wiring.begun)
         .ending_access_at(Some(CLAUDE_SESSIONS.into()));
@@ -102,6 +105,7 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let check = Arc::clone(&operator);
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .operator(operator)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
         .while_offered(offered::built_in(wiring, "codex"))
         .remembering(&wiring.store)
         .continuing(&wiring.begun)
@@ -149,6 +153,7 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
         .noting(wiring.keys)
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
         .while_offered(offered::plugged(&wiring.hosting, &supplied.id))
         .agreeing(agreements)
         .ending_access_at(supply.disclosure.as_ref().and_then(|shown| shown.manage.clone()));
@@ -226,6 +231,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
         .remembering(&wiring.store)
         .continuing(&wiring.begun)
         .ending_access_at(Some(router::KEYS_PAGE.into()))
+        .while_permitted(Arc::clone(&wiring.may_use_ai))
         .while_offered(offered::open_router(wiring, named.is_some()))
         .precheck(precheck)
         .explain(explain);

@@ -45,6 +45,7 @@ where
         codex_revoke: env("WORDPERCH_CODEX_REVOKE").unwrap_or_else(|| REVOKE.to_owned()),
         keys: Keys::of::<V>(),
         settings: Settings::of::<I>(),
+        may_use_ai: setup.may_use_ai,
         begun: setup.earlier.map_or_else(Begun::default, Accounts::begun),
     };
     Accounts::new(&env, wiring)
