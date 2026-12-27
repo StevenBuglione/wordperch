@@ -31,25 +31,26 @@ trap 'rm -rf -- "$work"' EXIT
 started=$SECONDS
 touch "$work/started"   # outputs must be newer than this (the folder itself changes as lanes finish)
 
-# A lane runs its commands in order and stops at the first failure. It records how long each took and its result.
+# A lane runs its commands in order, and the ones after a failure too, so that one run shows all there is to fix. Two
+# exceptions: it ends when what it waits for will never come, and it marks nothing as made after a failure. It records
+# how long each command took and its result.
 lane() {
-  local name=$1 way=(); shift
+  local name=$1 way=() result=0; shift
   [[ $name != @(flutter|ship|android|files) ]] || way=(nice -n 5)
   (
     set +e
     lane_start=$SECONDS
     for command in "$@"; do
+      [[ $result == 0 || $command != touch\ * ]] || continue
       start=$SECONDS
       "${way[@]}" bash -c "$command"
       status=$?
       printf '== flutter-gate: %s took %ss\n' "$command" $((SECONDS - start))
-      if (( status != 0 )); then
-        echo "$status" >"$work/$name.status"
-        exit 0
-      fi
+      (( result != 0 )) || result=$status
+      [[ $status == 0 || $command != await\ * ]] || break
     done
     printf '== flutter-gate: lane %s took %ss\n' "$name" $((SECONDS - lane_start))
-    echo 0 >"$work/$name.status"
+    echo "$result" >"$work/$name.status"
   ) >"$work/$name.log" 2>&1 &
 }
 

@@ -210,9 +210,19 @@ test_checks() {
     step storage-servers; python3 -m unittest discover -s tests/integration -p test_storage_servers.py
   fi
 }
+# Every step has its turn, even after one that failed, so that one run of the main gate shows all there is to fix.
+every() {
+  local failed=()
+  set +e -E
+  trap '[[ " ${failed[*]} " == *" $last_step "* ]] || failed+=("$last_step")' ERR
+  "$1"
+  trap - ERR
+  set -e
+  (( ${#failed[@]} == 0 )) || { printf '\nrust-gate: failed steps: %s\n' "${failed[*]}" >&2; exit 1; }
+}
 case ${1:-} in
-  check-lints) lint_checks; echo 'WordPerch Rust lints passed'; exit 0 ;;
-  check-tests) test_checks; echo 'WordPerch Rust tests passed'; exit 0 ;;
+  check-lints) every lint_checks; echo 'WordPerch Rust lints passed'; exit 0 ;;
+  check-tests) every test_checks; echo 'WordPerch Rust tests passed'; exit 0 ;;
 esac
 if [[ ${1:-} == release ]]; then
   source_checks

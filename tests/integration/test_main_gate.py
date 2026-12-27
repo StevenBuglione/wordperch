@@ -177,6 +177,23 @@ fi
                 self.verify(failure, "FAIL")
                 self.assertTrue(self.last_line().endswith(f"| {lane}"), self.last_line())
 
+    def test_a_failure_hides_nothing_that_can_still_run(self):
+        needs_reader = {"rust-conformance-run", "rust-perf-run", "rust-large-run", "rust-server-run", "files--reader"}
+        needs_binaries = needs_reader - {"files--reader"} | {"rust-check-tests"}
+        lanes = {"rust-conformance-build", "rust-check-lints", "rust-check-tests", "rust-ship", "review", "native", "reader",
+                 "files", "files--app-browser"} | needs_reader
+        self.assertEqual(lanes, self.steps_of("", "PASS") - {"files--clone"})
+        for failure in sorted(lanes - {"files--app-browser", "files--reader"}):
+            never = {"reader": needs_reader, "rust-conformance-build": needs_binaries}.get(failure, set())
+            with self.subTest(failure=failure):
+                ran = self.steps_of(failure, "FAIL")
+                self.assertEqual(lanes - never - {"files--reader"}, ran - {"files--clone", "files--reader"})
+
+    def steps_of(self, failure, expected):
+        (self.home / "steps").unlink(missing_ok=True)
+        self.verify(failure, expected)
+        return set((self.home / "steps").read_text().splitlines())
+
     def coverage_runs(self):
         return (self.home / "steps").read_text().splitlines().count("rust-coverage")
 
