@@ -13,10 +13,11 @@ const ICONS: [&str; 12] = [
     "moon", "people", "cards", "books", "list", "path", "clock", "star", "bookmark", "chat", "calendar", "leaf",
 ];
 
-const CHOICES: [(&str, ChoiceKind); 7] = [
+const CHOICES: [(&str, ChoiceKind); 8] = [
     ("book", ChoiceKind::Book),
     ("shelf", ChoiceKind::Shelf),
     ("collection", ChoiceKind::Collection),
+    ("own-collection", ChoiceKind::OwnCollection),
     ("connection", ChoiceKind::Connection),
     ("minutes", ChoiceKind::Minutes),
     ("number", ChoiceKind::Number),
@@ -41,7 +42,11 @@ fn start(object: &Object<'_>, kind: ChoiceKind) -> Option<Start> {
             .as_str()
             .filter(|day| DAYS.contains(day))
             .map(|day| Start::Word(day.to_owned())),
-        ChoiceKind::Book | ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::Connection => None,
+        ChoiceKind::Book
+        | ChoiceKind::Shelf
+        | ChoiceKind::Collection
+        | ChoiceKind::OwnCollection
+        | ChoiceKind::Connection => None,
     };
     if start.is_none() {
         object.notes.add(

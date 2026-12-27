@@ -632,6 +632,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   List<Widget> beside(Details v) {
     final session = widget.session;
     return [
+      ...copies(v),
       if (!session.offline) PhoneFilmsOfBook(session, v.book.id, widget.open),
       if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
         BookShelf(
@@ -733,7 +734,6 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                 ),
         ),
         if (told) ...[?kept, ?keeps],
-        if (!displayOf(source).mobile) ...copies(v, source),
         if (v.opens &&
             v.book.loan == null &&
             !session.offline &&
@@ -770,16 +770,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     );
   }
 
-  List<Widget> copies(Details v, BuildContext source) => [
+  List<Widget> copies(Details v) => [
     if (v.copies.isNotEmpty && !widget.session.offline)
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FrontHeading(source.words.libraryCopiesTitle),
+          FrontHeading(context.words.libraryCopiesTitle),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: displayOf(source).mobile ? UiEdge.page : 0,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
             child: BookCopies(
               widget.session.api,
               v.book,
@@ -848,7 +846,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           ),
         ),
         chapters(v),
-        for (final part in copies(v, context))
+        for (final part in copies(v))
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(top: 28),

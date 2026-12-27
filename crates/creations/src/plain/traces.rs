@@ -48,7 +48,9 @@ pub(super) fn told_later(rule: &Rule, look: &Look) -> bool {
     by_work
         || rule.then.iter().any(|then| match &then.does {
             Deed::Join { books, .. } => *books == look.name,
-            Deed::Put { .. } | Deed::Set { .. } | Deed::Message { .. } | Deed::Send { .. } => false,
+            Deed::Put { .. } | Deed::Set { .. } | Deed::Message { .. } | Deed::Shelve { .. } | Deed::Send { .. } => {
+                false
+            }
         })
 }
 
@@ -88,6 +90,15 @@ pub(super) fn only_remembers(rule: &Rule, then: &Then) -> bool {
     rule.work
         .iter()
         .any(|work| matches!(&work.does, Does::Matching { list, wanted: false, .. } if of_list(list)))
+}
+
+pub(super) fn told_and_shown(creation: &Creation, rule: &Rule, then: &Then) -> bool {
+    let Deed::Put { list, .. } = &then.does else {
+        return false;
+    };
+    let told = |other: &Then| matches!(other.does, Deed::Message { .. }) && other.each == then.each;
+    let mut looks = creation.shows.iter().flat_map(|show| &show.look);
+    rule.then.iter().any(told) && looks.any(|look| look.from == Source::List(list.clone()))
 }
 
 pub(super) fn only_from(rule: &Rule) -> Option<&str> {
@@ -155,7 +166,7 @@ pub(super) fn picked_by_time(creation: &Creation, list: &str, field: &str) -> bo
                     .iter()
                     .any(|(name, value)| name == field && *value == Point::YesNo(true))
         }
-        Deed::Put { .. } | Deed::Message { .. } | Deed::Join { .. } | Deed::Send { .. } => false,
+        Deed::Put { .. } | Deed::Message { .. } | Deed::Join { .. } | Deed::Shelve { .. } | Deed::Send { .. } => false,
     };
     creation
         .rules

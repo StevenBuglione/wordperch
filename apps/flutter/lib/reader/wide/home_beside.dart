@@ -7,6 +7,7 @@ import '../front/book_shelf.dart';
 import '../front/parts.dart';
 import '../front/reading_length.dart';
 import '../library_session.dart';
+import '../loan_actions.dart';
 import '../shelves.dart';
 
 typedef BesidePart = ({
@@ -69,7 +70,8 @@ class HomeBeside extends StatelessWidget {
             session,
             book,
             open,
-            standing: placeStanding(context, book),
+            standing:
+                loanStanding(context, book) ?? placeStanding(context, book),
             last: book == part.books.last,
             under: true,
           ),

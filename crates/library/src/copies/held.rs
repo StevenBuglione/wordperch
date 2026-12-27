@@ -1,6 +1,7 @@
 use rusqlite::{Connection, params};
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::copies::{Gone, Held};
+use wordperch_store::CachedReads as _;
 
 use crate::catalog::query::view_visible;
 use crate::catalog::states::first_creator;
@@ -64,6 +65,16 @@ pub fn held(
         .collect()
 }
 
+pub fn several(db: &Connection, work: &str, principal: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT COUNT(*)>1 FROM library_copy c
+         WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1)) AND c.missing_since IS NULL
+            AND NOT EXISTS (SELECT 1 FROM private_copy own WHERE own.id=c.id AND own.owner_id IS NOT ?2)",
+        params![crate::works::canonical(db, work)?, principal],
+        |row| row.get(0),
+    )
+}
+
 pub fn last_read(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare_cached(
         "SELECT copy_id FROM library_copy_edition WHERE edition_id=(
@@ -78,7 +89,26 @@ pub fn last_read(db: &Connection, principal: &str, work: &str) -> rusqlite::Resu
     .collect()
 }
 
+fn may_miss_one(db: &Connection, principal: &str) -> rusqlite::Result<bool> {
+    db.query_row_cached(
+        "SELECT EXISTS (SELECT 1 FROM (SELECT edition_id FROM reading_checkpoint WHERE principal_id=?1
+                UNION SELECT edition_id FROM reader_note WHERE principal_id=?1) r
+            JOIN reading_edition e ON e.id=r.edition_id LEFT JOIN work_alias a ON a.alias=e.series_id
+            WHERE NOT EXISTS (SELECT 1 FROM library_copy c
+                WHERE c.work_id=COALESCE(a.work_id,e.series_id)
+                    AND EXISTS (SELECT 1 FROM catalog_book b WHERE b.copy_id=c.id)
+                    AND (EXISTS (SELECT 1 FROM library_active_source s WHERE s.connection_id=c.connection_id)
+                        OR EXISTS (SELECT 1 FROM library_member m WHERE m.connection_id=c.connection_id AND m.enabled=1))
+                    AND NOT EXISTS (SELECT 1 FROM private_copy p WHERE p.id=c.id)))",
+        [principal],
+        |row| row.get(0),
+    )
+}
+
 pub fn gone(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Gone>> {
+    if !may_miss_one(db, principal)? {
+        return Ok(Vec::new());
+    }
     let sql = format!(
         "SELECT read.work,
             (SELECT b.title FROM library_copy c JOIN catalog_book b ON b.copy_id=c.id

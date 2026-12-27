@@ -2512,6 +2512,7 @@ class ReaderStrings {
   String get libraryBookGuide => _language == 'es' ? "Guía del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ ĝûîđé ŏñé⟧" : "Book guide";
   String libraryBookInSeries(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "Libro $v1 de $v2 de $v3" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 öƒ $v2 îñ $v3 ŏñé⟧" : "Book $v1 of $v2 in $v3";
   String libraryBookInSeriesShort(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 de $v2 de $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 îñ $v3 ŏñ⟧" : "$v1 of $v2 in $v3";
+  String libraryBookLoanShort(Object? v1, Object? v2) => _language == 'es' ? "$v1, hasta el $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ûñţîļ $v2 ŏñ⟧" : "$v1, until $v2";
   String libraryBookLongest(Object? v1) => _language == 'es' ? "el más largo dura $v1" : kDebugMode && _language == 'en-XA' ? "⟦ţĥé ļöñĝéšţ ţåķéš $v1 ŏñé ţ⟧" : "the longest takes $v1";
   String get libraryBookNoChapters => _language == 'es' ? "Los capítulos aparecen aquí después de abrir el libro por primera vez." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé çĥåþţéŕš åþþéåŕ ĥéŕé åƒţéŕ ţĥé ƀööķ îš ƒîŕšţ öþéñéđ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "The chapters appear here after the book is first opened.";
   String get libraryBookNoDescription => _language == 'es' ? "Tu biblioteca no tiene una descripción de este libro." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ļîƀŕåŕý ĥåš ñö đéšçŕîþţîöñ öƒ ţĥîš ƀööķ. ŏñé ţŵŏ ţĥŕéé⟧" : "Your library has no description of this book.";

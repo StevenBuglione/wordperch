@@ -25,6 +25,8 @@ tar -xf <bundle> wordperch
 ./wordperch setup --file <bundle> --json --no-wait
 ```
 
+If you have only the `wordperch` command and no bundle, leave `--file` out. Setup then takes the newest release from WordPerch's releases and checks its signature.
+
 Installing puts the command at `~/.local/bin/wordperch`. A shell that was already open may not find it as `wordperch`; use the full path there. The `wordperch` you unpacked isn't needed any more, so delete it.
 
 A bundle nobody signed answers `bundle_unsigned`. Ask the person whether they built it or trust where it came from before you add `--unsigned`.
@@ -87,14 +89,16 @@ Run `doctor` again after a repair. Neither `doctor` nor `logs` contains password
 ## Update
 
 ```
+wordperch update --json
 wordperch update --file <bundle> --json
 ```
 
-It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
+The first line takes the newest release from where this server's new versions come from. The second takes a bundle you have. It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
 
-An admin can also update in the app, and WordPerch then updates by itself at night, once it knows a folder with signed bundles. Ask the person before you choose one:
+An admin can also update in the app, and WordPerch then updates by itself at night, once it knows where new versions come from. A server installed from a release knows already. Ask the person before you choose WordPerch's releases or a folder with signed bundles:
 
 ```
+wordperch updates --releases --json
 wordperch updates --from <folder> --json
 wordperch updates --json
 ```
@@ -158,6 +162,7 @@ Add `--dry-run` to any command that has it to see what it would do.
 Set WordPerch up from start to finish, and continue where it stopped.
 
 - `--file <BUNDLE>`: The WordPerch bundle, if WordPerch isn't installed yet.
+- `--releases <URL>`: Take the release from this address, for a mirror or your own builds.
 - `--unsigned`: Accept a bundle nobody signed, such as one you built yourself.
 - `--key <FILE>`: Also trust bundles signed with this cosign public key.
 - `--port <PORT>`: The port it answers on, 8785 unless you choose another.
@@ -173,7 +178,9 @@ Set WordPerch up from start to finish, and continue where it stopped.
 
 Install WordPerch for you, without administrator rights.
 
-- `--file <BUNDLE>`: The WordPerch bundle, a .tar file on this computer.
+- `--file <BUNDLE>`: Use this WordPerch bundle, a .tar file on this computer, instead of a release.
+- `--version <VERSION>`: Use this release, such as 0.2.0. The newest unless you name one.
+- `--releases <URL>`: Take the release from this address, for a mirror or your own builds. It holds a signed releases.json.
 - `--unsigned`: Accept a bundle nobody signed, such as one you built yourself.
 - `--dry-run`: Check everything and say what would happen, without doing it.
 - `--port <PORT>`: The port it answers on, 8785 unless you choose another.
@@ -184,7 +191,9 @@ Install WordPerch for you, without administrator rights.
 
 Move to a newer version, and go back by itself if it doesn't work.
 
-- `--file <BUNDLE>`: The WordPerch bundle, a .tar file on this computer.
+- `--file <BUNDLE>`: Use this WordPerch bundle, a .tar file on this computer, instead of a release.
+- `--version <VERSION>`: Use this release, such as 0.2.0. The newest unless you name one.
+- `--releases <URL>`: Take the release from this address, for a mirror or your own builds. It holds a signed releases.json.
 - `--unsigned`: Accept a bundle nobody signed, such as one you built yourself.
 - `--dry-run`: Check everything and say what would happen, without doing it.
 
@@ -209,7 +218,8 @@ Take the place of a household server from before this manager, or go back to it.
 Show or choose where new versions come from.
 
 - `--from <FOLDER>`: Take new versions from the bundles in this folder.
-- `--by-hand`: Stop taking new versions from a folder.
+- `--releases <URL>`: Take new versions from WordPerch's releases, or from the address you name.
+- `--by-hand`: Take new versions only from a file you name.
 
 ### `wordperch status`
 

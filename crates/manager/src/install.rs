@@ -9,11 +9,12 @@ use crate::record::Installation;
 use crate::{COMMAND, Host, Installer, Lock, SERVICE, failed};
 
 const PORT: u16 = 8785;
-const KNOWN: [&str; 14] = [
+const KNOWN: [&str; 15] = [
     "address",
     "backups",
     "current",
     "data",
+    "downloads",
     "installation.json",
     "installation.json.next",
     "kept",
@@ -95,11 +96,15 @@ impl<H: Host> Installer<H> {
             .or_else(|| held.as_ref().map(|record| record.port))
             .unwrap_or(PORT);
         if !self.host.is_port_free(port) {
+            let downloaded = request.bundle.file.starts_with(self.place.downloads());
+            let from = if downloaded {
+                String::new()
+            } else {
+                format!(" --file {}", request.bundle.file.display())
+            };
             return Err(
-                Problem::new(Code::PortInUse, format!("Port {port} is in use by another program.")).fixed_by(format!(
-                    "wordperch install --file {} --port <another port>",
-                    request.bundle.file.display()
-                )),
+                Problem::new(Code::PortInUse, format!("Port {port} is in use by another program."))
+                    .fixed_by(format!("wordperch install{from} --port <another port>")),
             );
         }
         self.check_space(bundle.manifest.unpacked_bytes())?;
@@ -132,7 +137,7 @@ impl<H: Host> Installer<H> {
         Ok(change)
     }
 
-    fn already_installed(
+    pub(crate) fn already_installed(
         &self,
         record: &Installation,
         release: &Release,
@@ -144,7 +149,11 @@ impl<H: Host> Installer<H> {
                 Code::OtherVersionInstalled,
                 format!("{} is installed in {} already.", current.words(), self.place.shown()),
             )
-            .fixed_by(format!("wordperch update --file {}", request.bundle.file.display())));
+            .fixed_by(if request.bundle.file.as_os_str().is_empty() {
+                "wordperch update".to_owned()
+            } else {
+                format!("wordperch update --file {}", request.bundle.file.display())
+            }));
         }
         if request.port.is_some_and(|port| port != record.port) {
             return Err(Problem::new(

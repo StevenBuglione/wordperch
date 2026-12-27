@@ -36,10 +36,32 @@ where
     D::Failure: Debug,
 {
     assert!(!held("server", T::server_off(db))?);
+    assert!(!held("off", T::off(db, reader))?);
     assert_eq!(held("reader", T::reader(db, reader))?, crate::Reader::default());
     assert_eq!(held("door", T::door(db, reader))?, Door::MayOffer);
     assert_eq!(held("list", T::list(db, reader))?.len(), 0);
     assert_eq!(held("due", T::due(db, i64::MAX, 10))?.len(), 0);
+    assert_eq!(held("happened", T::happened(db, i64::MAX, 10))?.len(), 0);
+    Ok(())
+}
+
+pub fn helpers_are_off_for_one_reader_or_for_everyone<D: Db, T: Helpers<D>>(
+    db: &D::Conn,
+    reader: &str,
+    other: &str,
+) -> Result<(), String>
+where
+    D::Failure: Debug,
+{
+    held("turn one off", T::turn_reader(db, reader, true))?;
+    assert!(held("off", T::off(db, reader))?);
+    assert!(!held("off for the other", T::off(db, other))?);
+    held("turn one on", T::turn_reader(db, reader, false))?;
+    assert!(!held("off again", T::off(db, reader))?);
+    held("turn all off", T::turn_server(db, true))?;
+    assert!(held("off", T::off(db, reader))? && held("off for the other", T::off(db, other))?);
+    held("turn all on", T::turn_server(db, false))?;
+    assert!(!held("off at last", T::off(db, reader))?);
     Ok(())
 }
 
@@ -79,6 +101,12 @@ macro_rules! helpers_contract {
         #[test]
         fn a_reader_starts_with_nothing() {
             $crate::contract::a_reader_starts_with_nothing::<$db, $helpers>(&$fresh, $reader).unwrap();
+        }
+
+        #[test]
+        fn helpers_are_off_for_one_reader_or_for_everyone() {
+            $crate::contract::helpers_are_off_for_one_reader_or_for_everyone::<$db, $helpers>(&$fresh, $reader, $other)
+                .unwrap();
         }
 
         #[test]

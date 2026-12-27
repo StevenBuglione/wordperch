@@ -2,6 +2,19 @@
   "format": 1,
   "name": "More by writers I like",
   "icon": "star",
+  "lists": {
+    "found": {
+      "label": "New ones",
+      "fields": {
+        "book": "book",
+        "day": "date"
+      },
+      "once": [
+        "book"
+      ],
+      "most": 60
+    }
+  },
   "rules": [
     {
       "id": "arrives",
@@ -48,11 +61,55 @@
       "then": [
         {
           "for": "known",
+          "put": {
+            "list": "found",
+            "row": {
+              "book": {
+                "row": "book"
+              },
+              "day": {
+                "now": "today"
+              }
+            }
+          }
+        },
+        {
+          "for": "known",
           "message": {
             "text": "New from {row.author}: {row.title}."
           }
         }
       ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "latest",
+          "from": {
+            "list": "found"
+          },
+          "sort": {
+            "by": "day",
+            "down": true
+          },
+          "most": 6
+        }
+      ],
+      "parts": [
+        {
+          "each": "latest",
+          "book": {
+            "book": {
+              "row": "book"
+            },
+            "note": "{row.day}"
+          }
+        }
+      ],
+      "empty": "The next new book by a writer you’ve finished will be here."
     }
   ]
 }

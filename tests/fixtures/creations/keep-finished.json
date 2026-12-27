@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "name": "Keep what I finish",
+  "icon": "bookmark",
+  "choices": {
+    "shelf": {
+      "label": "Which collection",
+      "kind": "own-collection"
+    }
+  },
+  "rules": [
+    {
+      "id": "keep",
+      "when": [
+        {
+          "event": "book.finished"
+        }
+      ],
+      "then": [
+        {
+          "shelve": {
+            "in": {
+              "choice": "shelf"
+            },
+            "book": {
+              "event": "book"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "kept",
+          "from": "books",
+          "shelf": {
+            "choice": "shelf"
+          },
+          "sort": {
+            "by": "shelf-place",
+            "down": true
+          },
+          "most": 12
+        }
+      ],
+      "parts": [
+        {
+          "covers": {
+            "books": "kept"
+          }
+        }
+      ],
+      "empty": "The next book you finish goes in here."
+    }
+  ]
+}

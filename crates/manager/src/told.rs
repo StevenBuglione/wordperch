@@ -6,7 +6,7 @@ use wordperch_updates_api::{Back, Change, Fault, Kind as Told, Offer, Phase, STA
 
 use crate::files::{private_folder, write_record};
 use crate::operation::Operation;
-use crate::record::Installation;
+use crate::record::{Installation, Source};
 use crate::{Host, Installer, failed};
 
 pub(crate) fn fault(problem: &Problem) -> Fault {
@@ -113,12 +113,12 @@ impl<H: Host> Installer<H> {
         let record = self.installed()?;
         let current = self.current(&record)?;
         let offer = self.newest(&record)?.map(|offered| {
-            let release = offered.manifest.release(false);
+            let release = offered.release;
             Offer {
                 version: numbered(&release, &current),
                 failed: record.failed.contains(&release.name),
                 release: release.name,
-                whats_new: offered.manifest.whats_new,
+                whats_new: offered.whats_new,
             }
         });
         let whats_new = self.manifest(&current)?.whats_new;
@@ -127,7 +127,7 @@ impl<H: Host> Installer<H> {
         let mut state = State {
             format: STATE_FORMAT,
             source: record.source.is_some(),
-            looked_at: record.source.is_some().then(crate::now),
+            looked_at: self.looked_at(&record),
             offer,
             whats_new,
             back,
@@ -141,6 +141,15 @@ impl<H: Host> Installer<H> {
         }
         self.write_told(&state)
             .map_err(|error| failed("say how the update goes", &error))
+    }
+
+    fn looked_at(&self, record: &Installation) -> Option<i64> {
+        match record.source.as_ref()? {
+            Source::Folder(_) => Some(crate::now()),
+            Source::Releases(_) => self
+                .listing(&crate::keys::trusted(record.own_key.as_deref()))
+                .map(|found| found.looked_at),
+        }
     }
 
     fn earlier(&self, record: &Installation, current: &Release) -> Result<Option<Back>, Problem> {

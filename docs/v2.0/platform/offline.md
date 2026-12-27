@@ -60,7 +60,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 - Offline access lasts 30 days from the last time the library confirmed it. After that, a reader must reach the library again.
 - The automatic copy holds two chapters. Reading past them without the server needs Keep on this device.
-- Offline reading covers books from every library the server serves. Preparing the next book in a series covers only the main Kavita library, whose catalog lists the series order.
+- Offline reading covers books from every library the server serves. Preparing the next book in a series does too.
 - The server never evicts books in Continue reading, so a household with more of them than the cap can go over the cap. In that case it keeps them all.
 
 ## Verification

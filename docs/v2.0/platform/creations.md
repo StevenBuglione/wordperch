@@ -55,7 +55,7 @@ types and [`crates/creations`](../../../crates/creations/src) reads, checks, des
 | Part | What it holds |
 |---|---|
 | `format`, `name`, `icon` | Version 1, a name of at most 40 letters, one of WordPerch's own icons. |
-| `choices` | What a reader can turn: a book, shelf, collection, weekday, number, length of time or connection. |
+| `choices` | What a reader can turn: a book, shelf, collection, a collection of their own, weekday, number, length of time or connection. |
 | `lists` | What it remembers, with typed fields. `once` names the fields that make a row the same row. |
 | `rules` | **When** something happens, **look** at things, **work** something out, **then** do something. |
 | `shows` | Where it appears, what it looks at there, and the parts to draw. |
@@ -67,7 +67,7 @@ The building blocks. Those marked † are designed and not in the proof.
 | **When** | A time (every day or week). An event: a finished book, a completed chapter, a highlight, a note, a finished quiz, an added book, a looked-up word. A button, with or without something to type. † An action in a menu. |
 | **Look at** | Books, highlights, notes, looked-up words, chapters, people, places, the words of a chapter, its own lists. † Series, authors, reading sessions, facts a plugin found, a plugin's own block. |
 | **Work out** | Keep, keep those with or without a match elsewhere, first, pick by chance, group, count, compare, step along a row of numbers, ask an AI for rows. † Sort, add up, average, sort into piles or write a line with an AI. |
-| **Do** | Put in a list, change a row, send a message, join copies of a book, send to a place the reader chose. † Take out of a list, add a note, add to a collection, change a book's details, an "otherwise". |
+| **Do** | Put in a list, change a row, send a message, join copies of a book, put a book in a collection of the reader's own, send to a place the reader chose. † Take out of a list, add a note, change a book's details, an "otherwise". |
 | **Show at** | Home, its own page, a book's page, a chapter's end, the TV's pause view. |
 | **Draw** | Book, person, quote, row, card, covers, path, section, button, form. † The other new parts in [the pages section](plugin-next.md#pages). |
 
@@ -216,7 +216,7 @@ away gives one missed run, never a pile. Times are in the reader's own time zone
 
 ## What is stored
 
-This is the design. `V150` has the tables as built.
+This is the design. `V150` and `V153` have the tables as built.
 
 | Table | Holds | Kept |
 |---|---|---|
@@ -235,8 +235,9 @@ theirs alone, with its own switch and **Delete all**. Turning on Word cards says
 
 [Automations](automations.md) stay as they are, and helpers stand on them.
 
-- **One outbox.** A helper is one more kind of target in `automation_delivery`, next to a webhook, Readwise, Markdown and a
-  plugin's hook. Order, retries and "only when someone listens" come with it. Ids only are kept at rest there, as now.
+- **One event, two queues.** The same call that tells automations also tells helpers. `automation_delivery` can't hold a helper's
+  events, because each of its rows belongs to an automation. So helpers have `helper_event`, with ids only and "only when someone
+  listens" as there. `helper_waits` says who listens.
 - **Two new kinds**: `word.looked-up`, and `schedule.fired`, which a timer writes once for each time that comes due.
 - **Addresses become connections.** An automation's webhook or Readwise account is what a helper's `connection` choice offers.
   Nothing has to be entered twice.
@@ -262,12 +263,16 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 
 | | |
 |---|---|
-| **The three helpers** | Sunday pick, A line for the morning and Nearly done, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
+| **The six helpers** | Sunday pick, A line for the morning, Nearly done, Read in order, More by writers I like and Keep what I finish, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
 | **Where** | A phone, the iPad and the web, and rows on the TV's Home. On a wide window the pages open beside the list in Settings. |
 | **The name** | Until the reader gives it one, it follows the words: "Saturday pick" after Sunday became Saturday, and "A line for the evening" after the hour moved to six. A name of the reader's own never changes. |
 | **How long a book is** | A new book says how long it takes. A book being read says what is left, the same number as everywhere else on Home. |
-| **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. |
+| **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. Restoring a backup never turns them on again. |
 | **The timer** | One look every 30 seconds, with one question to the database for every reader's helpers together. Each due day has a name of its own in the history, so a restart in the middle can't do it twice. |
+| **Noticing** | A finished book and a new book reach the helpers that wait for one, at the timer's next look. The same thing is told once. When nothing comes of it, nothing is written in the history. A paused helper hears nothing, and nothing piles up for it. A hundred times a day is the most, so a big import can't flood anybody. |
+| **What it would have found** | The preview of such a helper goes through the last twelve finished or new books and shows the first that would have led to something. |
+| **A collection to choose** | Read in order needs one. The preview lists the reader's own collections under the sentence, and **Keep** comes once one is chosen. A smart shelf has no order of its own, so it isn't offered. |
+| **A book put in a collection** | Keep what I finish puts each finished book in a collection. Only the reader's own are offered: one that somebody shares can be read from, never written to. The book goes in with the same write that records the run, and `helper_run_shelf` names only books that weren't there before. **Take it back** takes out those and nothing else. A collection that already holds 5,000 books stays as it is. It sends no message, so the run stands under Changes. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
 | **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. The message can pause its helper, and then says so. An app from before helpers gets the same message as the kind it already knows. |
 | **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
@@ -275,7 +280,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 `crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)
 brings the reader's library to them. `crates/creations` still knows neither a database nor a clock.
 
-**Not yet:** saying or typing one, an AI, events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
+**Not yet:** saying or typing one, an AI, adding a note, other events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
 same page.
 
 ## What the proof shows
@@ -302,7 +307,7 @@ AI was asked.
 | There was no timer for a reader, only for a plugin. | Closed: helpers have one of their own, `helper_due`. `schedule.fired` can come from it when automations join. |
 | The length of some books isn't known until the server has read them. | They're left out and counted: "12 books have no known length yet." A plugin can fill it in. |
 | A date or a length in a message comes out bare: "about 120 minutes". | The value keeps its kind, and the app or the message writer says it in the reader's language. Before the first piece ships. |
-| A helper can neither add a note nor add a book to a collection, and no piece below had it. | Both go with piece 2: they need the same collection choice. Each is listed under Changes and can be undone. |
+| A helper can't add a note. | It comes with the first helper that needs one. It's listed under Changes and can be undone, like a book put in a collection. |
 | Nothing finds the places in a book today. People are found without an AI, places aren't. | Built with piece 4, and tried on real books before The journey is offered. |
 | Places have an order in the story and no position on a map. | The journey is drawn as a path. A real map would need outside facts, and a plugin can offer that. |
 

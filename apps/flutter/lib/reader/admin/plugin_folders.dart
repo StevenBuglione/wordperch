@@ -17,12 +17,14 @@ class PluginFolderGroup extends StatelessWidget {
     this.given,
     this.page, {
     this.title,
+    this.changed,
     super.key,
   });
   final String plugin;
   final PluginFolders given;
   final OwnerSectionState page;
   final String? title;
+  final VoidCallback? changed;
 
   static bool reading(PluginFolders? given) =>
       given != null && given.folders.any(_reading);
@@ -76,6 +78,7 @@ class PluginFolderGroup extends StatelessWidget {
       );
       await letOwnerListen(page.api, plugin);
     });
+    changed?.call();
   }
 
   Future<void> _manage(BuildContext anchor, PluginFolder folder) async {
@@ -97,6 +100,7 @@ class PluginFolderGroup extends StatelessWidget {
     if (remove == null || !page.mounted) return;
     if (!remove) {
       await page.send(Operation.lookAdminPluginFolders, path: {'id': plugin});
+      changed?.call();
       return;
     }
     if (await confirm(
@@ -110,6 +114,7 @@ class PluginFolderGroup extends StatelessWidget {
         Operation.removeAdminPluginFolder,
         path: {'id': plugin, 'folder': folder.id},
       );
+      changed?.call();
     }
   }
 

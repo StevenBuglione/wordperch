@@ -176,9 +176,12 @@ fn updates(out: &mut dyn Write, updates: &Updates) -> io::Result<()> {
     let Some(folder) = &updates.folder else {
         writeln!(
             out,
-            "New versions come from a file you name. To update from the app, choose a folder:"
+            "New versions come from a file you name. To update from the app, choose WordPerch's releases or a folder:"
         )?;
-        return writeln!(out, "  wordperch updates --from <folder>");
+        return writeln!(
+            out,
+            "  wordperch updates --releases\n  wordperch updates --from <folder>"
+        );
     };
     writeln!(out, "New versions come from {folder}.")?;
     let Some(newer) = &updates.newer else {

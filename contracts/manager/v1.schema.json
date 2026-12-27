@@ -347,6 +347,10 @@
         "bundle_too_new",
         "bundle_older",
         "bundle_cant_open_data",
+        "version_blocked",
+        "release_missing",
+        "release_list_refused",
+        "releases_unreachable",
         "key_unreadable",
         "not_installed",
         "other_version_installed",
@@ -1113,7 +1117,7 @@
             "string",
             "null"
           ],
-          "description": "The folder new versions come from. Null while someone updates by hand, from a file."
+          "description": "The folder or the address of releases that new versions come from. Null while someone updates by hand, from a file."
         },
         "newer": {
           "anyOf": [
@@ -1270,6 +1274,13 @@
             "null"
           ],
           "description": "The bundle to install. A path that isn't absolute starts at this file's folder."
+        },
+        "releases": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Where to take the release from, for a mirror or your own builds. Without it or a bundle, WordPerch's own releases are used."
         },
         "unsigned": {
           "type": "boolean",

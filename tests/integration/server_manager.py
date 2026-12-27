@@ -19,7 +19,8 @@ failed: name the system with --system and the part with one of the options below
 updates asked for in the app. It can do without --newer, and then never changes the database. --nights-only runs just
 the updates at night and the people who may not ask for one, on a clock it moves. Both sign their bundles with a key
 of their own, so they need openssl, as a whole run does. --journey-only runs one server's whole life from setup to
-uninstall, with one person's reading kept through all of it.
+uninstall, with one person's reading kept through all of it. --releases-only installs with the one-line command from a
+page of releases inside the machine, updates from it and reads everything that was sent (#347). It never uses --newer.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
@@ -45,6 +46,7 @@ import server_doctor
 import server_journey
 import server_mixed
 import server_nights
+import server_releases
 import server_requests
 import server_secure
 import server_setup
@@ -322,7 +324,7 @@ def bundles(args, work):
     if args.address_only:
         first = build["build"]
         return {"one": (args.bundle, first), "two": (repack(args.bundle, work, args.images, "two", first + 1), first + 1)}, {}
-    if (args.requests_only or args.nights_only) and not args.newer:
+    if (args.requests_only or args.nights_only or args.releases_only) and not args.newer:
         first = build["build"]
         steps = (("two", 1, None), ("three", 2, None), ("broken", 3, NEVER_STARTS))
         return {"one": (args.bundle, first), **{
@@ -507,6 +509,11 @@ def check(system, args, files, bad):
                     machine.run("loginctl enable-linger ada", user="root")
                     server_nights.check(machine, wp, files, ORCHARD)
                 return
+            if args.releases_only:
+                with told(system, "installed and updated from a page of releases, and refused what it should"):
+                    machine.run("loginctl enable-linger ada", user="root")
+                    server_releases.check(machine, wp, files, lambda: signs_in(machine, wp, args.podman))
+                return
             if args.requests_only:
                 with told(system, "updated, went back and refused forged requests from the app"):
                     machine.run("loginctl enable-linger ada", user="root")
@@ -551,6 +558,8 @@ def check(system, args, files, bad):
                 uninstalls(machine, wp, files)
             with told(system, "updated, went back and refused forged requests from the app"):
                 server_requests.check(machine, wp, files, lambda: signs_in(machine, wp, None))
+            with told(system, "installed and updated from a page of releases, and refused what it should"):
+                server_releases.check(machine, wp, files, lambda: signs_in(machine, wp, None))
             if "\n  setup " in machine.run("tar -xf one.tar wordperch && ./wordperch --help"):
                 with told(system, "set up from nothing, with a person's part done over the web"):
                     server_setup.check(machine, wp, ORCHARD)
@@ -584,6 +593,7 @@ def main():
     parser.add_argument("--newer", type=lambda text: Path(text).resolve())
     parser.add_argument("--address-only", action="store_true", help="check only the secure address")
     parser.add_argument("--requests-only", action="store_true", help="check only the updates asked for in the app")
+    parser.add_argument("--releases-only", action="store_true", help="check only installing and updating from releases")
     parser.add_argument("--nights-only", action="store_true", help="check only updates at night and who may ask for one")
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
@@ -593,7 +603,7 @@ def main():
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
-    if not args.newer and not (args.address_only or args.requests_only or args.nights_only):
+    if not args.newer and not (args.address_only or args.requests_only or args.nights_only or args.releases_only):
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 # [derive (Debug , Clone , PartialEq , Eq)] pub struct Problem { pub at : String , pub says : String , }
 contract::fn a_small_one_is_read < T : Creations > () -> Result < () , String >
 contract::fn anything_unknown_is_refused < T : Creations > ()
-format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ChoiceKind { Book , Shelf , Collection , Connection , Minutes , Number , Weekday , }
+format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ChoiceKind { Book , Shelf , Collection , OwnCollection , Connection , Minutes , Number , Weekday , }
 format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Every { Day , Week , }
 format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum How { Is , IsNot , AtLeast , AtMost , }
 format::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Kind { Text , Quote , Number , Date , YesNo , Book , Chapter , }
@@ -11,7 +11,7 @@ format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Point { Words (Vec 
 format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Source { Books , Highlights , Notes , Words , Chapters , People , Places , Passages , List (String) , }
 format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Start { Number (i64) , Word (String) , }
 format::# [derive (Debug , Clone , PartialEq , Eq)] pub enum When { Time { every : Every , day : Option < Point > , at : String , } , Event { kind : String , book : Option < String > , } , Press { label : String , on : Option < String > , typed : Vec < (String , String) > , } , }
-format::# [derive (Debug , Clone)] pub enum Deed { Put { list : String , row : Filled } , Set { list : String , row : Filled } , Message { text : Point } , Join { books : String , keep : Point } , Send { to : String , text : Point } , }
+format::# [derive (Debug , Clone)] pub enum Deed { Put { list : String , row : Filled } , Set { list : String , row : Filled } , Message { text : Point } , Join { books : String , keep : Point } , Shelve { shelf : String , book : Point } , Send { to : String , text : Point } , }
 format::# [derive (Debug , Clone)] pub enum Does { Keep { of : String , tests : Vec < Test > , } , Matching { of : String , field : String , list : String , matching : String , wanted : bool , } , First { of : String , count : Point , } , Pick { of : String , count : Point , } , Group { of : String , by : Vec < String > , least : i64 , } , Count (String) , Compare { left : Point , how : How , right : Point , } , Step { from : Point , along : Vec < i64 > , } , Ask (Ask) , }
 format::# [derive (Debug , Clone)] pub enum Draws { Book { book : Point , note : Option < Point > , buttons : Vec < String > , } , Person { name : Point , line : Point , aside : Option < Point > , words : Option < Point > , } , Quote (Point) , Row { label : Point , value : Point , } , Card { front : Point , back : Point , quote : Option < Point > , buttons : Vec < String > , } , Covers { books : String , numbered : bool , } , Path { stops : String , name : String , line : String , } , Section { title : Point , parts : Vec < Part > , } , Button (String) , Form (String) , }
 format::# [derive (Debug , Clone)] pub struct Ask { pub about : String , pub want : String , pub fields : Fields , pub most : usize , }
@@ -70,18 +70,18 @@ limits::const THENS: usize
 limits::const WORDS: usize
 limits::const WORKS: usize
 macro creations_contract
-needs::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord)] pub enum Need { Books , Reading , Notes , Passages , ChangeBooks , Message , Send , Ask , }
+needs::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord)] pub enum Need { Books , Reading , Notes , Passages , ChangeBooks , Shelve , Message , Send , Ask , }
 needs::impl Need::const fn id (self) -> & 'static str
 needs::impl Need::const fn words (self) -> & 'static str
 pub use format :: Creation ;
 pub use needs :: Need ;
 run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Language { English , Spanish , }
 run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Screen { Own , SharedTv { agreed : bool } , }
-run::# [derive (Debug , Clone , Copy)] pub enum Around < 'a > { Day { day : i64 , today : i64 } , Moment { day : i64 , today : i64 , minute : u16 } , Length (i64) , OneOf (usize) , First (& 'a Creation) , Before (& 'a Creation) , May (& 'a Creation) , Stopped , }
+run::# [derive (Debug , Clone , Copy)] pub enum Around < 'a > { Day { day : i64 , today : i64 } , Moment { day : i64 , today : i64 , minute : u16 } , Length (i64) , OneOf (usize) , First (& 'a Creation) , Before (& 'a Creation) , May (& 'a Creation) , Waits (& 'a Creation) , Found , Stopped , }
 run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Plain { pub rules : Vec < Sentence > , pub shows : Vec < Sentence > , pub keeps : Vec < Sentence > , pub assistant : Option < Sentence > , }
 run::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ran { pub changes : Vec < Change > , pub fits : usize , pub others : Vec < Row > , pub asked : usize , pub refused : usize , }
 run::# [derive (Debug , Clone , Default)] pub struct Pressed { pub row : Option < Row > , pub typed : BTreeMap < String , String > , }
-run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Change { Put { list : String , row : Row } , Set { list : String , before : Row , after : Row } , Message (String) , Join { keep : String , books : Vec < String > } , Send { to : String , text : String } , }
+run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Change { Put { list : String , row : Row } , Set { list : String , before : Row , after : Row } , Message { text : String , book : Option < String > } , Join { keep : String , books : Vec < String > } , Shelve { shelf : String , book : String } , Send { to : String , text : String } , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Shown { Book { book : String , note : Option < String > , buttons : Vec < String > , } , Person { name : String , line : String , aside : Option < String > , words : Option < String > , } , Quote { text : String , book : Option < String > , } , Row { label : String , value : String , } , Card { front : String , back : String , quote : Option < String > , buttons : Vec < String > , } , Covers { books : Vec < String > , numbered : bool , } , Path (Vec < (String , String) >) , Section { title : String , parts : Vec < Shown > , } , Button (String) , Form { press : String , fields : Vec < String > , } , Empty (String) , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Stopped { NoSuchPart (String) , ChooseAgain (String) , WouldAsk { letters : usize } , AssistantFailed (String) , TooMuch (String) , }
 run::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Turns { One (Vec < Pickable >) , Clock , Own (ChoiceKind) , }

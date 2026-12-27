@@ -160,6 +160,7 @@ copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , w
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_sources (db : & D :: Conn , connection : & str , chapter : & str) -> Result < bool , D :: Error >
 copies::trait Copies< D : Db >::fn private (db : & D :: Conn , work : & str) -> Result < bool , D :: Error >
+copies::trait Copies< D : Db >::fn several (db : & D :: Conn , work : & str , principal : & str) -> Result < bool , D :: Error >
 cover_checks::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum CoverState { None , Replaced , Original , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cut { pub book : String , pub series : String , pub chapter : String , pub file : Option < String > , pub shown : Shown , }
 cover_checks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Due { pub copy : String , pub series : String , pub chapter : String , pub changed : String , }
@@ -182,6 +183,7 @@ cover_checks::trait CoverChecks< D : Db >::fn perhaps_cut (db : & D :: Conn , vi
 cover_checks::trait CoverChecks< D : Db >::fn printed (db : & D :: Conn) -> Result < Vec < Printed > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn replaced_file (db : & D :: Conn , copy : & str , digest : & [u8]) -> Result < Option < Due > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
+events::const BOOK_ADDED: & str
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
 events::trait Events< D : Db >

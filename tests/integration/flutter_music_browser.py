@@ -43,6 +43,18 @@ def set_up(wp, owner, folder):
     return songs[0]["id"]
 
 
+def step(page, slider, by, times, seen):
+    """Moves a slider until it has moved so many times. On a busy computer the app can miss a step that comes too soon."""
+    for _ in range(times):
+        before = seen()
+
+        def moved():
+            slider.evaluate(STEP, by)
+            page.wait_for_timeout(400)
+            return seen() != before
+        until("moved", moved)
+
+
 def card(page, pictures, name):
     """The music card, opened from the page: the song's place and the volume are its two sliders."""
     button(page, "More").click()
@@ -67,9 +79,7 @@ def steps(browser, wp, pictures):
         playing = until("playing", lambda: (one := page.evaluate(SOUND)) and not one["paused"]
                         and one["at"] > 1 and one["loud"] and one)
         before = percent(volume)
-        for _ in range(5):
-            volume.evaluate(STEP, -1)
-            page.wait_for_timeout(120)
+        step(page, volume, -1, 5, lambda: percent(volume))
         softer = percent(volume)
         assert softer < before, (before, softer)
         quieter = until("quieter", lambda: (one := page.evaluate(SOUND)) and one["loud"] < playing["loud"] and one)
@@ -77,14 +87,10 @@ def steps(browser, wp, pictures):
         click(page, "Pause music")
         still = until("paused", lambda: (one := page.evaluate(SOUND)) and one["paused"] and one)
         place = page.get_by_role("slider").and_(page.locator("[aria-valuetext*='1:00']"))
-        for _ in range(10):
-            place.evaluate(STEP, 1)
-            page.wait_for_timeout(120)
+        step(page, place, 1, 10, lambda: page.evaluate(SOUND)["at"])
         ahead = page.evaluate(SOUND)
         assert 4 < ahead["at"] - still["at"] < 8, (still, ahead)
-        for _ in range(5):
-            place.evaluate(STEP, -1)
-            page.wait_for_timeout(120)
+        step(page, place, -1, 5, lambda: page.evaluate(SOUND)["at"])
         back = page.evaluate(SOUND)
         assert 2 < ahead["at"] - back["at"] < 4, (ahead, back)
         if pictures:

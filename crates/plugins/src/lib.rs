@@ -19,6 +19,7 @@ mod kinds;
 pub mod library_provider;
 pub mod manifest;
 pub mod market;
+mod moved;
 pub mod qualification;
 mod records;
 pub mod registry;

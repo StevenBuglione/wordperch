@@ -19,8 +19,8 @@ use wordperch_creations_api::run::{Language, Plain, Sentence};
 
 use phrase::{Phrase, Tongue, add, capital, fill, has_comma, said, turn};
 use traces::{
-    comes_back, in_order, is_answer, never_twice, only_from, only_remembers, placed, remembers, start_of, told_later,
-    typed_for,
+    comes_back, in_order, is_answer, never_twice, only_from, only_remembers, placed, remembers, start_of,
+    told_and_shown, told_later, typed_for,
 };
 
 struct Teller<'a> {
@@ -269,7 +269,7 @@ impl Teller<'_> {
 
     fn deed(&self, rule: &Rule, then: &Then, at: &str) -> Option<Sentence> {
         Some(match &then.does {
-            Deed::Put { .. } if only_remembers(rule, then) => return None,
+            Deed::Put { .. } if only_remembers(rule, then) || told_and_shown(self.creation, rule, then) => return None,
             Deed::Put { list, .. } => match typed_for(self.creation, list) {
                 Some(label) => self.fill(Phrase::AsksYou, &[&self.named(label)]),
                 None if is_answer(rule, then) => self.fill(Phrase::AddsAnswers, &[&self.list(list)]),
@@ -281,6 +281,14 @@ impl Teller<'_> {
             Deed::Join { books, .. } => {
                 let (look, tests) = start_of(rule, books, at)?;
                 self.fill(Phrase::Joins, &[&self.things(look, &tests, None, at)])
+            }
+            Deed::Shelve { shelf, .. } => {
+                let phrase = if then.each.is_some() {
+                    Phrase::AddsThem
+                } else {
+                    Phrase::AddsIt
+                };
+                self.fill(phrase, &[&self.choice(shelf, None)])
             }
             Deed::Send { to, .. } => self.fill(Phrase::Sends, &[&self.choice(to, None)]),
         })

@@ -201,6 +201,7 @@ const EXCEPTIONS: &[Exception] = &[
             "automation_event",
             "credential_audit",
             "flyway_schema_history",
+            "helper_event",
             "installation_audit",
             "offline_access",
             "offline_original",

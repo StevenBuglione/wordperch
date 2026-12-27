@@ -10,8 +10,8 @@ use sha2::{Digest as _, Sha256};
 use wordperch_artifacts::signing::{self, Keys};
 use wordperch_manager_api::{Code, Problem, Trust};
 
-pub(crate) use manifest::order;
 pub use manifest::{Database, Listed, Manifest, Packed};
+pub(crate) use manifest::{is_news, order};
 pub use pack::{Contents, pack, sign};
 
 pub const FORMAT: u32 = 1;

@@ -4,7 +4,9 @@ use wordperch_contract::types as t;
 use wordperch_core::java::Zone;
 use wordperch_creations_api::format::{ChoiceKind, Place, When};
 use wordperch_creations_api::library::{Library as _, Value};
-use wordperch_creations_api::run::{Around, Asked, Because, Kept, Language, Screen, Sentence, Shown, Stopped, Turns};
+use wordperch_creations_api::run::{
+    Around, Asked, Because, Change, Kept, Language, Screen, Sentence, Shown, Stopped, Turns,
+};
 use wordperch_creations_api::{Creation, Creations as _};
 use wordperch_helpers_api::{Chosen, Outcome};
 use wordperch_library_api::catalog::query::View;
@@ -15,6 +17,8 @@ use super::super::catalog::Reader;
 use super::library::{Own, minutes};
 use super::pages::Nobody;
 use crate::Services;
+
+const LATELY: usize = 12;
 
 pub(super) struct Here<'a, S> {
     pub(super) own: Own<'a, S>,
@@ -67,6 +71,15 @@ fn press(creation: &Creation, rule: &str) -> Option<t::HelperPress> {
     Some(t::HelperPress {
         rule: rule.to_owned(),
         words,
+    })
+}
+
+fn waited(creation: &Creation) -> impl Iterator<Item = (&str, &str)> {
+    creation.rules.iter().flat_map(|rule| {
+        rule.when.iter().filter_map(|when| match when {
+            When::Event { kind, .. } => Some((rule.id.as_str(), kind.as_str())),
+            When::Time { .. } | When::Press { .. } => None,
+        })
     })
 }
 
@@ -186,7 +199,7 @@ impl<'a, S: Services> Here<'a, S> {
         let mut words = S::Creations::chosen_words(said.creation, said.chosen, lost, self.language);
         for choice in &said.creation.choices {
             let known = match (choice.kind, said.chosen.get(&choice.id)) {
-                (ChoiceKind::Shelf, Some(Value::Text(id))) => {
+                (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection, Some(Value::Text(id))) => {
                     let mut all = self.own.shelves()?.iter();
                     all.find(|one| one.id == *id).map(|one| one.name.clone())
                 }
@@ -234,9 +247,9 @@ impl<'a, S: Services> Here<'a, S> {
                 (t::HelperTurnKind::One, options)
             }
             Turns::Clock => (t::HelperTurnKind::Clock, Vec::new()),
-            Turns::Own(ChoiceKind::Shelf) => {
+            Turns::Own(chosen @ (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection)) => {
                 let mut options = Vec::new();
-                for one in self.own.collections()? {
+                for one in self.own.collections(chosen)? {
                     options.push(t::HelperOption {
                         count: i64::try_from(one.count).ok(),
                         books: Some(self.pictured(one.books)?),
@@ -330,6 +343,35 @@ impl<'a, S: Services> Here<'a, S> {
 
     pub(super) fn first(&self, creation: &Creation) -> String {
         self.around(Around::First(creation))
+    }
+
+    pub(super) fn waits(&self, creation: &Creation) -> Option<String> {
+        Some(self.around(Around::Waits(creation))).filter(|words| !words.is_empty())
+    }
+
+    pub(super) fn found(&self) -> String {
+        self.around(Around::Found)
+    }
+
+    pub(super) fn lately(&self, said: Said<'_>, kept: &mut Kept) -> Result<bool> {
+        let mut events = Vec::new();
+        for (rule, kind) in waited(said.creation) {
+            let rows = self.own.lately(kind, LATELY)?;
+            events.extend(rows.into_iter().map(|row| (rule, row)));
+        }
+        for (rule, event) in events {
+            let asked = self.asked(said, kept, Because::Event(event), Screen::Own);
+            let ran = S::Creations::run(said.creation, rule, &asked, &self.own, None::<&Nobody>);
+            self.own.sound()?;
+            let Ok(ran) = ran else {
+                return Ok(false);
+            };
+            if ran.changes.iter().any(|change| matches!(change, Change::Put { .. })) {
+                drop(S::Creations::keep(said.creation, kept, &ran.changes));
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub(super) fn one_of(&self, fits: usize) -> Option<String> {
