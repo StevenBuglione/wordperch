@@ -24,7 +24,7 @@ An Android emulator reports a build name such as `sdk_google_atv64_x86_64`. List
 
 ## Signing a device out
 
-Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes every saved book, including books with an unsent reading place, and its administration secret. A sign-in that simply expired, or that the reader ended on the device itself, deletes nothing.
+Signing out one device ends that session, its push registration and its access to administration. The session's verifier stays in `signed_out_session`, so `GET auth/session` can answer `signed_out_remotely` when the device next connects. The app then deletes every saved book, including books with an unsent reading place, and its administration secret. A reader who signs out on the device itself also removes the saved books and recordings there, but a reading place not yet sent waits for their return. A sign-in that simply expired deletes nothing.
 
 If the books can't be deleted, the app keeps the old cookie and tries again at the next start.
 

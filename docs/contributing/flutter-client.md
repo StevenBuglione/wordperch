@@ -686,7 +686,7 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
 - the next person in the same browser sees nothing of the one before, online or offline
 
-After a normal sign-out, books kept on the device stay in the browser's storage, out of sight. They are removed when another reader with a library signs in, or when the reader signs this device out from elsewhere.
+Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
 ### Typing with a screen reader on
 

@@ -19,7 +19,7 @@ See [WordPerch Studio](studio.md) for the screen inventory, review workflow and 
 Two people can use one phone or browser, one after the other. Anything stored on the device that shows what a reader wrote, asked, searched or read is kept so the next reader never sees it.
 
 - **Under the reader's name.** `ownerKey` in `lib/data/offline/storage.dart` joins the server and the reader. Chat drafts with their queued questions, the last open chat, unread marks, notebook pages, pins and waiting notes and cards end with it. They stay for that reader's return.
-- **With its owner beside it.** Saved books use `saved.reader` and reminders use `alerts.reader`. When another reader signs in, saved books are erased and the reminder forgets the book. Books with a reading place not yet sent stay, unseen, until their reader returns. Until then nobody else can save books on that device.
+- **With its owner beside it.** Saved books use `saved.reader` and reminders use `alerts.reader`. Saved books and recordings are erased when their reader signs out, moves to another server or deletes the profile, and at the latest when another reader signs in. The reminder then forgets the book too. A reading place not yet sent goes to `places.left` under the reader's name first. Books with a reading place not yet sent stay, unseen, until their reader returns. Until then nobody else can save books on that device.
 - **Cleared on a change.** Recent searches and found books are erased when a reader signs out or another arrives.
 - **Shared by the device.** Page look, fonts, themes, voice, speed and layout.
 

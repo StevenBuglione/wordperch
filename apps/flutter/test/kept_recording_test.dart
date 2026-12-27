@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/kept_recordings.dart';
+import 'package:wordperch_playground/data/offline/signed_out.dart';
 import 'package:wordperch_playground/data/offline/sound_files_host.dart';
 import 'package:wordperch_playground/data/offline/sound_keeper.dart';
 import 'package:wordperch_playground/domain/app_lock.dart';
@@ -352,6 +353,18 @@ void main() {
     await other.connect();
     expect((p.sounds as MemorySounds).kept, isEmpty);
     expect(await p.keeper.kept.list(), isEmpty);
+  });
+
+  phone('Signing out removes a recording at once, but not one with a place '
+      'still to send', (t, server, p) async {
+    await whole(t, p);
+    await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+    await leaveDevice(p.downloads, store: p.store);
+    expect((p.sounds as MemorySounds).kept, isNotEmpty);
+    await p.keeper.kept.sent(_id, null);
+    await leaveDevice(p.downloads, store: p.store);
+    expect((p.sounds as MemorySounds).kept, isEmpty);
+    expect(await p.keeper.kept.all(), isEmpty);
   });
 
   phone('A recording waiting to send a place is not shown to another reader', (
