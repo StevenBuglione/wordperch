@@ -100,49 +100,47 @@ class WideNotebook extends StatelessWidget {
           ],
         ),
       ),
-      (context, status) => ArrowReach(
-        ListView(
-          key: const PageStorageKey('wide notebook'),
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.only(
-            top: status + 4,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: [
-            if (shelf.unread) _said(context, w.pagesUnread),
-            if (home.rest case final rest?)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-                child: NotesResting(rest),
-              ),
-            _all(context),
-            for (final book in books)
-              ListLine(
-                book.title,
-                detail: _kept(context, book),
-                leading: PageCover(shelf.session, book.book, book.title, 34),
-                chosen:
-                    !older &&
-                    shown == null &&
-                    search.words.isEmpty &&
-                    book.book == chosen.book,
-                run: () => choose(book),
-              ),
-            if (home.recent.isNotEmpty) ...[
-              ListTop(w.pagesRecent),
-              for (final card in home.recent.take(_recent))
-                ListLine(
-                  pageTitle(w, card),
-                  detail: sayDay(context, card.changed),
-                  leading: _sign(context, pageIcon(card.kind)),
-                  chosen: card.id == shown,
-                  run: () => page(card),
-                ),
-            ],
-            const SizedBox(height: 18),
-            ..._rest(context),
-          ],
+      (context, status) => ListView(
+        key: const PageStorageKey('wide notebook'),
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.only(
+          top: status + 4,
+          bottom: PhoneChrome.clearanceOf(context) + 24,
         ),
+        children: [
+          if (shelf.unread) _said(context, w.pagesUnread),
+          if (home.rest case final rest?)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+              child: NotesResting(rest),
+            ),
+          _all(context),
+          for (final book in books)
+            ListLine(
+              book.title,
+              detail: _kept(context, book),
+              leading: PageCover(shelf.session, book.book, book.title, 34),
+              chosen:
+                  !older &&
+                  shown == null &&
+                  search.words.isEmpty &&
+                  book.book == chosen.book,
+              run: () => choose(book),
+            ),
+          if (home.recent.isNotEmpty) ...[
+            ListTop(w.pagesRecent),
+            for (final card in home.recent.take(_recent))
+              ListLine(
+                pageTitle(w, card),
+                detail: sayDay(context, card.changed),
+                leading: _sign(context, pageIcon(card.kind)),
+                chosen: card.id == shown,
+                run: () => page(card),
+              ),
+          ],
+          const SizedBox(height: 18),
+          ..._rest(context),
+        ],
       ),
     );
   }

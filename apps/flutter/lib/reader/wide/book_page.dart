@@ -22,6 +22,7 @@ import '../listening/recorded_line.dart';
 import '../loan_actions.dart';
 import '../phone_book_actions.dart';
 import '../shelves.dart' show BookShelf;
+import 'arrows.dart';
 import 'book_facts.dart';
 import 'book_series.dart';
 import 'opening.dart';
@@ -77,79 +78,84 @@ class WideBookPage extends StatelessWidget {
         maxHeight: box.maxHeight + status,
         child: ClearTop(
           clock: status,
-          child: CustomScrollView(
-            controller: scroll,
-            slivers: [
-              SliverToBoxAdapter(child: SizedBox(height: status + above)),
-              SliverToBoxAdapter(child: _opening(context)),
-              SliverToBoxAdapter(child: SizedBox(height: short ? 22 : 40)),
-              if (short) ...[
-                SliverToBoxAdapter(child: _synopsis()),
-                const SliverToBoxAdapter(child: SizedBox(height: 22)),
-              ],
-              if (short || width < _columns) ...[
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
-                  sliver: chapters(detail),
-                ),
-                for (final part in more)
+          child: ArrowReach(
+            CustomScrollView(
+              controller: scroll,
+              slivers: [
+                SliverToBoxAdapter(child: SizedBox(height: status + above)),
+                SliverToBoxAdapter(child: _opening(context)),
+                SliverToBoxAdapter(child: SizedBox(height: short ? 22 : 40)),
+                if (short) ...[
+                  SliverToBoxAdapter(child: _synopsis()),
+                  const SliverToBoxAdapter(child: SizedBox(height: 22)),
+                ],
+                if (short || width < _columns) ...[
                   SliverPadding(
-                    padding: const EdgeInsets.only(top: 36),
-                    sliver: SliverToBoxAdapter(
-                      child: WideRow(part, bleeds: part is BookShelf),
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    sliver: chapters(detail),
                   ),
-              ] else
-                SliverPadding(
-                  padding: EdgeInsetsDirectional.only(start: side),
-                  sliver: SliverCrossAxisGroup(
-                    slivers: [
-                      SliverCrossAxisExpanded(
-                        flex: 11,
-                        sliver: FocusTraversalGroup(child: chapters(detail)),
+                  for (final part in more)
+                    SliverPadding(
+                      padding: const EdgeInsets.only(top: 36),
+                      sliver: SliverToBoxAdapter(
+                        child: WideRow(part, bleeds: part is BookShelf),
                       ),
-                      SliverConstrainedCrossAxis(
-                        maxExtent: width < WideRoom.columns ? 8 : 28,
-                        sliver: const SliverToBoxAdapter(
-                          child: SizedBox.shrink(),
+                    ),
+                ] else
+                  SliverPadding(
+                    padding: EdgeInsetsDirectional.only(start: side),
+                    sliver: SliverCrossAxisGroup(
+                      slivers: [
+                        SliverCrossAxisExpanded(
+                          flex: 11,
+                          sliver: FocusTraversalGroup(child: chapters(detail)),
                         ),
-                      ),
-                      SliverCrossAxisExpanded(
-                        flex: 8,
-                        sliver: SliverToBoxAdapter(
-                          child: FactsAbove(
-                            shown: _told(context),
-                            child: FocusTraversalGroup(
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 9),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  spacing: 34,
-                                  children: [
-                                    for (final part in more)
-                                      Padding(
-                                        padding: EdgeInsetsDirectional.only(
-                                          end: side,
+                        SliverConstrainedCrossAxis(
+                          maxExtent: width < WideRoom.columns ? 8 : 28,
+                          sliver: const SliverToBoxAdapter(
+                            child: SizedBox.shrink(),
+                          ),
+                        ),
+                        SliverCrossAxisExpanded(
+                          flex: 8,
+                          sliver: SliverToBoxAdapter(
+                            child: FactsAbove(
+                              shown: _told(context),
+                              child: FocusTraversalGroup(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 9),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    spacing: 34,
+                                    children: [
+                                      for (final part in more)
+                                        Padding(
+                                          padding: EdgeInsetsDirectional.only(
+                                            end: side,
+                                          ),
+                                          child: Measured(
+                                            part is BookShelf
+                                                ? BookSeries.of(
+                                                    part,
+                                                    detail.book,
+                                                  )
+                                                : part,
+                                          ),
                                         ),
-                                        child: Measured(
-                                          part is BookShelf
-                                              ? BookSeries.of(part, detail.book)
-                                              : part,
-                                        ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              SliverToBoxAdapter(child: SizedBox(height: below)),
-            ],
+                SliverToBoxAdapter(child: SizedBox(height: below)),
+              ],
+            ),
           ),
         ),
       ),

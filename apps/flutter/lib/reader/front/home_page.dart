@@ -23,6 +23,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../returning/home_card.dart';
 import '../shelves.dart';
+import '../wide/arrows.dart';
 import '../wide/home.dart';
 import '../wide/home_beside.dart';
 import '../wide/opening.dart';
@@ -250,8 +251,7 @@ class _FrontHomeState extends State<FrontHome> {
 
   List<BesidePart> _beside(BuildContext context) {
     final words = context.words;
-    final room = MediaQuery.sizeOf(context).width;
-    if (displayOf(context).short || room < HomeBeside.from) return const [];
+    if (!HomeBeside.fits(context)) return const [];
     return HomeBeside.choose(
       home,
       widget.rows.phoneLayout,
@@ -338,55 +338,57 @@ class _FrontHomeState extends State<FrontHome> {
     (context, status) => RefreshIndicator(
       edgeOffset: status,
       onRefresh: widget.refresh,
-      child: ListView(
-        key: const PageStorageKey('discovery'),
-        controller: widget.scroll,
-        clipBehavior: Clip.none,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(
-          top: status,
-          bottom: PhoneChrome.clearanceOf(context) + 24,
+      child: ArrowReach(
+        ListView(
+          key: const PageStorageKey('discovery'),
+          controller: widget.scroll,
+          clipBehavior: Clip.none,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(
+            top: status,
+            bottom: PhoneChrome.clearanceOf(context) + 24,
+          ),
+          children: home.hasBooks
+              ? [
+                  if (home.offline)
+                    _offline(context)
+                  else if (session.arriving case final late?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: LateLine(late),
+                    ),
+                  if (home.featured case final book?
+                      when displayOf(context).abreast)
+                    WideOpening(
+                      session,
+                      book,
+                      passage: home.passage,
+                      beside: beside.isEmpty
+                          ? null
+                          : HomeBeside(session, beside, widget.details),
+                      details: widget.details,
+                      read: home.canRead ? widget.read : null,
+                      listen: home.canRead ? widget.listen : null,
+                    )
+                  else if (home.featured case final book?)
+                    HomeOpening(
+                      session,
+                      book,
+                      details: widget.details,
+                      read: home.canRead ? widget.read : null,
+                      listen: home.canRead ? widget.listen : null,
+                    ),
+                  ?_return(),
+                  if (displayOf(context).abreast)
+                    WideSections(
+                      _wide(context, {for (final part in beside) part.id}),
+                    )
+                  else
+                    for (final section in _sections(context))
+                      _spacesItself(section) ? section : _spaced(section),
+                ]
+              : [EmptyShelf(session, arriving: session.arriving)],
         ),
-        children: home.hasBooks
-            ? [
-                if (home.offline)
-                  _offline(context)
-                else if (session.arriving case final late?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: LateLine(late),
-                  ),
-                if (home.featured case final book?
-                    when displayOf(context).abreast)
-                  WideOpening(
-                    session,
-                    book,
-                    passage: home.passage,
-                    beside: beside.isEmpty
-                        ? null
-                        : HomeBeside(session, beside, widget.details),
-                    details: widget.details,
-                    read: home.canRead ? widget.read : null,
-                    listen: home.canRead ? widget.listen : null,
-                  )
-                else if (home.featured case final book?)
-                  HomeOpening(
-                    session,
-                    book,
-                    details: widget.details,
-                    read: home.canRead ? widget.read : null,
-                    listen: home.canRead ? widget.listen : null,
-                  ),
-                ?_return(),
-                if (displayOf(context).abreast)
-                  WideSections(
-                    _wide(context, {for (final part in beside) part.id}),
-                  )
-                else
-                  for (final section in _sections(context))
-                    _spacesItself(section) ? section : _spaced(section),
-              ]
-            : [EmptyShelf(session, arriving: session.arriving)],
       ),
     ),
   );

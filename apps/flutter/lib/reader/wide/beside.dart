@@ -7,6 +7,7 @@ import '../../ui/riding_title.dart';
 import '../../ui/top_middle.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import 'arrows.dart';
 import 'room.dart';
 import 'tabs.dart';
 
@@ -111,7 +112,7 @@ class ListBeside extends StatelessWidget {
           width: list,
           top: 0,
           bottom: 0,
-          child: part(list, this.list),
+          child: ArrowReach(part(list, this.list), entered: true),
         ),
       ],
     );

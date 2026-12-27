@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
+import '../../ui/adaptive.dart';
 import '../front/book_shelf.dart';
 import '../front/parts.dart';
 import '../front/reading_length.dart';
@@ -23,6 +24,11 @@ class HomeBeside extends StatelessWidget {
 
   static const from = 1040.0, width = 284.0, most = 3;
   static const _able = ['also', 'series', 'upnext', 'borrowed'];
+
+  static bool fits(BuildContext context) =>
+      !displayOf(context).short &&
+      MediaQuery.sizeOf(context).width >=
+          from * MediaQuery.textScalerOf(context).scale(17) / 17;
 
   static List<BesidePart> choose(
     Discovery home,

@@ -16,7 +16,6 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
-import 'arrows.dart';
 import 'beside.dart';
 import 'find_field.dart';
 
@@ -130,22 +129,20 @@ class _WideChatsState extends State<WideChats> {
               ],
             ),
           ),
-          (context, status) => ArrowReach(
-            ListView(
-              key: const PageStorageKey('wide chats'),
-              clipBehavior: Clip.none,
-              padding: EdgeInsets.only(
-                top: status + 4,
-                bottom: PhoneChrome.clearanceOf(context) + 24,
-              ),
-              children: [
-                if (looking)
-                  for (final chat in search.found) _line(context, chat, now)
-                else
-                  for (final group in chatGroupsByBook(chats))
-                    ..._group(context, group, now),
-              ],
+          (context, status) => ListView(
+            key: const PageStorageKey('wide chats'),
+            clipBehavior: Clip.none,
+            padding: EdgeInsets.only(
+              top: status + 4,
+              bottom: PhoneChrome.clearanceOf(context) + 24,
             ),
+            children: [
+              if (looking)
+                for (final chat in search.found) _line(context, chat, now)
+              else
+                for (final group in chatGroupsByBook(chats))
+                  ..._group(context, group, now),
+            ],
           ),
         ),
         UndoBar(rooms),
