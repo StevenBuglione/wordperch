@@ -11,6 +11,8 @@ pub mod contract;
 mod live;
 mod service;
 
+pub const LEFT: &str = "was signed out during the conversation";
+pub const TURNED_OFF: &str = "was turned off during the conversation";
 pub const QUESTION_WAITING: &str = "voice_question_waiting";
 
 pub use actions::ActionGate;

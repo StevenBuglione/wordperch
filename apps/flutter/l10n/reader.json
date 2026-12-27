@@ -1899,6 +1899,10 @@
     "en": "%1$s needs you to sign in again before you can talk.",
     "es": "%1$s necesita que vuelvas a iniciar sesión antes de hablar."
   },
+  "voiceTurnedOff": {
+    "en": "This voice was turned off on your server. Choose another in Settings.",
+    "es": "Esta voz se desactivó en tu servidor. Elige otra en Ajustes."
+  },
   "voiceNotAllowed": {
     "en": "WordPerch stopped the call because it couldn’t keep %1$s to WordPerch’s own tools.",
     "es": "WordPerch detuvo la llamada porque no pudo limitar %1$s a las herramientas de WordPerch."

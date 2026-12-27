@@ -90,13 +90,21 @@ An admin turns an account off under **Settings › Your server › Plugins**, or
 | --- | --- |
 | A running answer, explanation, quiz or recap | It ends within about a second, and its container goes. The reader sees "Your server doesn't offer this AI account any more. Choose another in Settings." |
 | One that was waiting its turn | It ends too, and is never sent |
-| A running call | It ends within about a second, and the microphone closes. With a voice service the owner connected, it can take ten seconds |
+| A running call | It ends within about a second, and the microphone closes. The reader sees "This voice was turned off on your server. Choose another in Settings." |
 | Notes being written | They stop. Nothing the reader kept is lost. Once an account can do it, the reader can try again, and new notes on that book take the waiting ones along |
 | A tool the program still asks for | Refused. It gets nothing more from the book |
 | A new question | Refused before anything is sent |
 | Chats, saved answers, notes and cards | Stay readable. Another account can go on in the same chat |
 | Helpers | Go on. They ask no AI |
 | The reader's sign-in | Stays until the reader disconnects it, so turning the account on again needs no new sign-in |
+
+Three other ways to end it work as quickly:
+
+| | A running answer | A running call | What stays |
+| --- | --- | --- | --- |
+| An admin takes away a reader's right to use AI | It ends with "AI is turned off for you on this server. Its owner can turn it on for you." Nobody else's answer is touched | It ends with the same words | Chats, notes and cards stay readable |
+| The reader signs out of the AI account on another device | It ends with "ChatGPT is signed out", or the account's own name, and where to sign in again | It ends and says that the account needs a new sign-in. The sign-out waits for the call to close and then goes through | Everything but the sign-in |
+| The reader's device is signed out of WordPerch from another one | It goes on and is kept in the chat, because it belongs to the reader and not to the device. The signed-out device hears no more of it | It ends and asks for a new sign-in | Everything, on the other devices |
 
 What had already reached the provider can't be called back. WordPerch never sends a stopped question again by itself.
 
@@ -115,9 +123,21 @@ December 27, 2026, with stand-ins for every program and service. No real account
 | Notes | `turning_the_account_off_ends_the_notes_and_none_are_lost` in [`limits.rs`](../../../crates/http/src/api/tidying/tests/limits.rs) |
 | A call with ChatGPT's voice, for each of its three switches | `turning_the_voice_or_the_account_off_ends_the_call_that_is_running` in [`intelligence_voice.rs`](../../../crates/server/tests/intelligence_voice.rs) |
 | A call with the owner's own voice service | `a_running_call_is_lost_once_the_owners_voice_service_is_disconnected` in [`agents.rs`](../../../crates/http/src/api/voice/agents.rs) and `a_call_ends_when_its_voice_is_gone` in [`live.rs`](../../../crates/server/tests/intelligence_voice/live.rs) |
+| The plugin of Claude, ChatGPT or OpenRouter turned off, read by an account that is already in use. ChatGPT's, with a call running | `an_account_already_in_use_notices_that_its_plugin_was_turned_off` in [`beside.rs`](../../../crates/server/tests/opencode_harness/beside.rs), `turning_chatgpts_plugin_off_ends_the_call_that_is_running` in [`intelligence_voice.rs`](../../../crates/server/tests/intelligence_voice.rs) |
+| Antigravity's plugin turned off and removed, with a call running | `turning_the_plugin_off_or_removing_it_ends_the_conversation_and_every_answer` in [`antigravity_voice.rs`](../../../crates/server/tests/harness_plugin/antigravity_voice.rs) |
+| A reader who may no longer use AI: one of two running answers, a chat, a call | `taking_ai_away_from_one_reader_ends_their_answer_and_no_one_elses` in [`offered.rs`](../../../crates/providers/tests/readers/offered.rs), `taking_ai_away_from_a_reader_ends_their_answer_and_keeps_the_chat` in [`switched_off.rs`](../../../crates/http/src/api/ai/space/tests/switched_off.rs), `a_call_ends_when_ai_is_turned_off_for_its_reader` in [`ended.rs`](../../../crates/http/src/api/mcp/tests/spoken/ended.rs) |
+| An account signed out on another device: an answer, a call with ChatGPT's voice, one with Antigravity's | `signing_out_elsewhere_ends_the_answer_and_names_the_reason` in [`offered.rs`](../../../crates/providers/tests/readers/offered.rs), `signing_out_of_chatgpt_on_another_device_ends_the_call_and_the_sign_in` in [`intelligence_voice.rs`](../../../crates/server/tests/intelligence_voice.rs), `a_chat_waits_its_turn_and_signing_out_ends_the_conversation` in [`antigravity_voice.rs`](../../../crates/server/tests/harness_plugin/antigravity_voice.rs) |
+| A device signed out of WordPerch while an answer runs | `a_device_signed_out_elsewhere_hears_no_more_of_the_answer_that_goes_on` in [`switched_off.rs`](../../../crates/http/src/api/ai/space/tests/switched_off.rs) |
+| What the call's screen says for each of these | `a call ended by … says that and not a lost line`, once for each reason, in [`reader_voice_live_test.dart`](../../../apps/flutter/test/reader_voice_live_test.dart) |
 | A call with Antigravity's voice | `turning_voice_off_ends_the_conversation_that_is_running` in [`antigravity_voice.rs`](../../../crates/server/tests/harness_plugin/antigravity_voice.rs) |
 
-The rehearsal found one fault. A running answer, and a running call with ChatGPT's voice or the owner's own service, weren't told that the account had been turned off, so they went on to their end. Now they look: the first two once a second, the last every ten seconds.
+The rehearsal found these faults, all fixed:
+
+- A running answer, and a running call with ChatGPT's voice or the owner's own service, weren't told that the account had been turned off, so they went on to their end. Now they look once a second.
+- An answer went on after its reader had lost the right to use AI. Only its next look into the book was refused.
+- Signing out of ChatGPT during a call failed, because the sign-out waited for the call and gave up.
+- An answer ended by a sign-out only said "Stopped". A call ended by a switch said "Connection lost". Both now give the reason.
+- A device signed out from another one still received the running answer until its connection closed.
 
 **Not covered:** a real program stopped half-way, and what its provider then counts.
 

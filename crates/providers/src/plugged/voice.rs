@@ -7,7 +7,7 @@ use wordperch_harness_api::{Conversation, Failure, Input, Outcome, Output, Probl
 use wordperch_providers_api::turns::Turn;
 use wordperch_store::Store;
 use wordperch_voice_api::{
-    Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
+    Abilities, About, Behind, Codes, LEFT, Obstacle, Opened, Payer, Pending, Refusal, TURNED_OFF, Talking, VoiceAgent,
 };
 
 use super::rooms::{Alone, Patience};
@@ -419,7 +419,7 @@ impl Live {
         if self.over {
             return None;
         }
-        loop {
+        let (problem, why) = loop {
             tokio::select! {
                 output = self.talk.heard() => {
                     if output.as_ref().is_some_and(|output| self.questions.asks(output)) {
@@ -427,17 +427,16 @@ impl Live {
                     }
                     return output;
                 }
-                _ = self.alone.leave.changed() => break,
+                _ = self.alone.leave.changed() => break (Problem::SignedOut, LEFT),
                 _ = self.glance.tick() => {
                     if !self.voice.still_allowed(&self.reader) {
-                        break;
+                        break (Problem::NotAllowed, TURNED_OFF);
                     }
                 }
             }
-        }
+        };
         self.over = true;
-        let ended = Failure::new(Problem::NotAllowed, "was turned off during the conversation");
-        Some(Output::Ended(Outcome::Failed(ended)))
+        Some(Output::Ended(Outcome::Failed(Failure::new(problem, why))))
     }
 }
 
