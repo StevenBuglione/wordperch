@@ -256,16 +256,19 @@ If the older release can open the database, only the program changes and everyth
 
 **What doesn't come back:**
 
-- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider;
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider. Before build 290 it is a helper that keeps a reading diary, though the page it wrote stays in the Notebook;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn. Helpers an admin turned off since stay off, and helpers allowed again since have to be allowed again;
 - new loans and automations. They have to be set up again.
+
+**A helper the older version can't read** is taken out before that version starts, with everything it collected and did, and kept in `kept/<time>/aside.json`. An older version would otherwise try to run it, and up to build 290 one such helper kept the whole Helpers page from opening. `HELPER_WORDS` in `crates/store/src/writes/aside.rs` lists the words the helper format gained and the first database version whose server reads each. A test in `wordperch-creations` fails when the format gains a word that isn't in it. From build 291 on, a helper the server can't read shows as stopped and the others stay as they are.
 
 Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
 
 **What was left out returns with the next update.** The manager remembers which going back left something out. After the new version is ready it runs that version's `backup return-left-out` with the kept folder, says in one line what is back, and so does **Your server → Updates**. The rules are in `crates/store/src/writes/again.rs`:
 
 - Only what the older version had no place for: a kind of thing it had no table for, a column it lacked, or a value it refused. Everything else had come along when the server went back, so if it is missing now, somebody removed it.
+- A helper that was set aside returns whole, with what it collected and did, once the version running can read it.
 - A detail returns only to something nobody changed since. What was changed or removed on the older version stays that way, and nothing newer is overwritten.
 - Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
 - The line counts only what a reader can see again. A remembered removal isn't counted, and if nothing else returned, the update says nothing.
