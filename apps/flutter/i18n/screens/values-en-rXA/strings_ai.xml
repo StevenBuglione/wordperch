@@ -514,4 +514,20 @@
     <string name="ai_act_done">⟦Đöñé ŏ⟧</string>
     <string name="ai_act_done_chapter">⟦Đöñé, îñ çĥåþţéŕ %1$s ŏñé ţ⟧</string>
     <string name="ai_act_done_in">⟦Đöñé, îñ %1$s ŏñé⟧</string>
+    <string name="ai_look_outline">⟦Îţš öûţļîñé ŏñé⟧</string>
+    <string name="ai_look_outline_of">⟦Öûţļîñé öƒ %1$s ŏñé⟧</string>
+    <string name="ai_look_outline_chapter">⟦Öûţļîñé öƒ çĥåþţéŕ %1$s ŏñé ţŵ⟧</string>
+    <string name="ai_look_chapters_range">⟦Çĥåþţéŕš %1$s–%2$s ŏñé⟧</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">⟦%1$d þåŕţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d þåŕţš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">⟦%1$d þåŕţ ŕéåđ ŏñé⟧</item>
+        <item quantity="other">⟦%1$d þåŕţš ŕéåđ ŏñé⟧</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">⟦%1$d ŵöŕđ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d ŵöŕđš ŏñ⟧</item>
+    </plurals>
 </resources>

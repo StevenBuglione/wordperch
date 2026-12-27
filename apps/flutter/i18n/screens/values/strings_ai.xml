@@ -536,4 +536,20 @@
     <string name="ai_act_done">Done</string>
     <string name="ai_act_done_chapter">Done, in chapter %1$s</string>
     <string name="ai_act_done_in">Done, in %1$s</string>
+    <string name="ai_look_outline">Its outline</string>
+    <string name="ai_look_outline_of">Outline of %1$s</string>
+    <string name="ai_look_outline_chapter">Outline of chapter %1$s</string>
+    <string name="ai_look_chapters_range">Chapters %1$s–%2$s</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">%1$d part</item>
+        <item quantity="other">%1$d parts</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">%1$d part read</item>
+        <item quantity="other">%1$d parts read</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
 </resources>

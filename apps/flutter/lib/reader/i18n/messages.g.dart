@@ -1237,6 +1237,7 @@ class ReaderStrings {
   String get aiLookChangeDone => _language == 'es' ? "Escribió en tu página" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕöţé öñ ýöûŕ þåĝé ŏñé ţ⟧" : "Wrote on your page";
   String get aiLookChanged => _language == 'es' ? "Cambiado" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåñĝéđ ŏñ⟧" : "Changed";
   String aiLookChapters(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 capítulo" : "$v1 capítulos") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 çĥåþţéŕ ŏñ⟧" : "⟦$v1 çĥåþţéŕš ŏñé⟧") : (count == 1 ? "$v1 chapter" : "$v1 chapters");
+  String aiLookChaptersRange(Object? v1, Object? v2) => _language == 'es' ? "Capítulos $v1–$v2" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåþţéŕš $v1–$v2 ŏñé⟧" : "Chapters $v1–$v2";
   String aiLookChats(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 chat" : "$v1 chats") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 çĥåţ ŏñ⟧" : "⟦$v1 çĥåţš ŏñ⟧") : (count == 1 ? "$v1 chat" : "$v1 chats");
   String get aiLookForgottenBook => _language == 'es' ? "Olvidado en los chats de este libro" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕĝöţţéñ ƒöŕ ţĥîš ƀööķ’š çĥåţš ŏñé ţŵŏ ţ⟧" : "Forgotten for this book’s chats";
   String get aiLookForgottenProject => _language == 'es' ? "Olvidado en los chats de este proyecto" : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕĝöţţéñ ƒöŕ ţĥîš þŕöĵéçţ’š çĥåţš ŏñé ţŵŏ ţĥ⟧" : "Forgotten for this project’s chats";
@@ -1264,9 +1265,14 @@ class ReaderStrings {
   String get aiLookNotebookDoing => _language == 'es' ? "Buscando en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ ţĥŕöûĝĥ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ ţ⟧" : "Looking through your notebook";
   String get aiLookNotebookDone => _language == 'es' ? "Buscó en tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķéđ ţĥŕöûĝĥ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ⟧" : "Looked through your notebook";
   String get aiLookOnScreen => _language == 'es' ? "El pasaje de la pantalla" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåššåĝé öñ šçŕééñ ŏñé ţŵ⟧" : "The passage on screen";
+  String get aiLookOutline => _language == 'es' ? "Su esquema" : kDebugMode && _language == 'en-XA' ? "⟦Îţš öûţļîñé ŏñé⟧" : "Its outline";
+  String aiLookOutlineChapter(Object? v1) => _language == 'es' ? "Esquema del capítulo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öûţļîñé öƒ çĥåþţéŕ $v1 ŏñé ţŵ⟧" : "Outline of chapter $v1";
+  String aiLookOutlineOf(Object? v1) => _language == 'es' ? "Esquema de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Öûţļîñé öƒ $v1 ŏñé⟧" : "Outline of $v1";
   String get aiLookPageDoing => _language == 'es' ? "Leyendo una página de tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ å þåĝé öƒ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ ţ⟧" : "Reading a page of your notebook";
   String get aiLookPageDone => _language == 'es' ? "Leyó una página de tu cuaderno" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ å þåĝé öƒ ýöûŕ ñöţéƀööķ ŏñé ţŵŏ⟧" : "Read a page of your notebook";
   String aiLookPages(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 página" : "$v1 páginas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 þåĝé ŏñ⟧" : "⟦$v1 þåĝéš ŏñ⟧") : (count == 1 ? "$v1 page" : "$v1 pages");
+  String aiLookParts(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 parte" : "$v1 partes") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 þåŕţ ŏñ⟧" : "⟦$v1 þåŕţš ŏñ⟧") : (count == 1 ? "$v1 part" : "$v1 parts");
+  String aiLookPartsRead(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 parte leída" : "$v1 partes leídas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 þåŕţ ŕéåđ ŏñé⟧" : "⟦$v1 þåŕţš ŕéåđ ŏñé⟧") : (count == 1 ? "$v1 part read" : "$v1 parts read");
   String get aiLookRead => _language == 'es' ? "Leído" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String get aiLookRemoved => _language == 'es' ? "Quitado" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋéđ ŏñ⟧" : "Removed";
   String get aiLookRulesDoing => _language == 'es' ? "Mirando cómo se guardan tus notas" : kDebugMode && _language == 'en-XA' ? "⟦Ļööķîñĝ åţ ĥöŵ ýöûŕ ñöţéš åŕé ķéþţ ŏñé ţŵŏ ţĥ⟧" : "Looking at how your notes are kept";
@@ -1280,6 +1286,7 @@ class ReaderStrings {
   String get aiLookUndone => _language == 'es' ? "Deshecho" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđöñé ŏñ⟧" : "Undone";
   String get aiLookUndonePartly => _language == 'es' ? "Deshecho, salvo lo que cambiaste después" : kDebugMode && _language == 'en-XA' ? "⟦Ûñđöñé, éхçéþţ ŵĥåţ ýöû çĥåñĝéđ šîñçé ŏñé ţŵŏ ţĥŕ⟧" : "Undone, except what you changed since";
   String get aiLookWaits => _language == 'es' ? "Espera a que elijas «Quedármelo»" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţš ƒöŕ ýöûŕ Ķééþ ŏñé ţŵ⟧" : "Waits for your Keep";
+  String aiLookWords(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 palabra" : "$v1 palabras") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ŵöŕđ ŏñ⟧" : "⟦$v1 ŵöŕđš ŏñ⟧") : (count == 1 ? "$v1 word" : "$v1 words");
   String get aiLookWritten => _language == 'es' ? "Escrito" : kDebugMode && _language == 'en-XA' ? "⟦Ŵŕîţţéñ ŏñ⟧" : "Written";
   String get aiLookYoursStayed => _language == 'es' ? "Lo cambiaste antes, así que se quedaron tus palabras" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû çĥåñĝéđ îţ ƒîŕšţ, šö ýöûŕ ŵöŕđš šţåýéđ ŏñé ţŵŏ ţĥŕéé⟧" : "You changed it first, so your words stayed";
   String aiMessageLength(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 çĥåŕåçţéŕš ŏñé⟧" : "$v1 of $v2 characters";

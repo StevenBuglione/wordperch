@@ -536,4 +536,20 @@
     <string name="ai_act_done">Hecho</string>
     <string name="ai_act_done_chapter">Hecho, en el capítulo %1$s</string>
     <string name="ai_act_done_in">Hecho, en %1$s</string>
+    <string name="ai_look_outline">Su esquema</string>
+    <string name="ai_look_outline_of">Esquema de %1$s</string>
+    <string name="ai_look_outline_chapter">Esquema del capítulo %1$s</string>
+    <string name="ai_look_chapters_range">Capítulos %1$s–%2$s</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">%1$d parte</item>
+        <item quantity="other">%1$d partes</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">%1$d parte leída</item>
+        <item quantity="other">%1$d partes leídas</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">%1$d palabra</item>
+        <item quantity="other">%1$d palabras</item>
+    </plurals>
 </resources>

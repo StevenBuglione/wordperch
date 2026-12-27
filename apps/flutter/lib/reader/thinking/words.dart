@@ -244,6 +244,33 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^Done$'), (w, _) => w.aiActDone),
   (RegExp(r'^Done, in chapter (.+)$'), (w, m) => w.aiActDoneChapter(m[1])),
   (RegExp(r'^Done, in (.+)$'), (w, m) => w.aiActDoneIn(m[1])),
+  (RegExp(r'^Chapter (\S+)$'), (w, m) => w.liveChapter(m[1])),
+  (
+    RegExp(r'^Chapter (\S+) of (\S+)$'),
+    (w, m) => w.tvReaderChapterOf(m[1], m[2]),
+  ),
+  (
+    RegExp(r'^Chapters (\S+)–(\S+)$'),
+    (w, m) => w.aiLookChaptersRange(m[1], m[2]),
+  ),
+  (RegExp(r'^Its outline$'), (w, _) => w.aiLookOutline),
+  (
+    RegExp(r'^Outline of chapter (\S+)$'),
+    (w, m) => w.aiLookOutlineChapter(m[1]),
+  ),
+  (RegExp(r'^Outline of (.+)$'), (w, m) => w.aiLookOutlineOf(m[1])),
+  (
+    RegExp(r'^([\d,]+) parts?$'),
+    (w, m) => w.aiLookParts(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) parts? read$'),
+    (w, m) => w.aiLookPartsRead(_number(m[1]!), _number(m[1]!)),
+  ),
+  (
+    RegExp(r'^([\d,]+) words?$'),
+    (w, m) => w.aiLookWords(_number(m[1]!), _number(m[1]!)),
+  ),
   (RegExp(r'^1 note$'), (w, _) => w.thinkingOneNote),
   (RegExp(r'^([\d,]+) notes$'), (w, m) => w.thinkingNotes(m[1])),
 ];
