@@ -47,6 +47,12 @@ pub struct NotePageCard {
         description = "The earliest chapter its blocks were made from, numbered as in NoteScrap. Absent when no block has one."
     )]
     pub chapter: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "That chapter's name in the book's own table of contents. A page made only from chapters without a number has the name of the first one that has any."
+    )]
+    pub chapter_title: Option<String>,
     #[wire(description = "How the app lays the page out: plain unless the reader or the agent chose another.")]
     pub layout: String,
     #[wire(description = "Who made the page.")]
@@ -95,6 +101,19 @@ pub struct NotePage {
         description = "The layout the reader chose for every page, when this one has none of its own: questions or cards. Absent for plain."
     )]
     pub shown_as: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(
+        optional,
+        description = "The names of the chapters the blocks were made from, in the book's own table of contents. A block whose chapter has none is left out."
+    )]
+    pub chapter_titles: Vec<NoteBlockChapter>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteBlockChapter {
+    pub block: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

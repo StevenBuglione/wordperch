@@ -393,6 +393,11 @@ impl<P: Plugin + Default> TestHost<P> {
         self.on(None, |plugin, _| plugin.deliver(hook, event))
     }
 
+    pub fn deliver_in(&self, chapter: &str, hook: &str, event: ReaderEvent) -> Result<(), HookFailure> {
+        crate::event_chapters::told(event.id.clone(), chapter.to_owned());
+        self.deliver(hook, event)
+    }
+
     pub fn lookup(&self, source: &str, query: BookQuery) -> Result<Vec<MetadataCandidate>, String> {
         self.on(None, |plugin, _| plugin.lookup(source, query))
     }
