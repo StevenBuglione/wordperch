@@ -43,7 +43,7 @@ class FinishedBook extends StatefulWidget {
 class _FinishedBook extends State<FinishedBook> {
   late Future<Json> result = widget.session.catalog.details(widget.id);
   String? rating;
-  bool busy = true;
+  bool busy = true, later = false;
   String? message;
   @override
   void initState() {
@@ -56,6 +56,7 @@ class _FinishedBook extends State<FinishedBook> {
     message = null;
     try {
       if (finish && !await widget.session.finish(widget.id, over: true)) {
+        later = true;
         if (mounted) message = context.words.libraryFinishedLater;
         return;
       }
@@ -79,6 +80,14 @@ class _FinishedBook extends State<FinishedBook> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  void again() {
+    setState(() {
+      result = widget.session.catalog.details(widget.id)..ignore();
+      busy = true;
+    });
+    unawaited(marks());
   }
 
   void visit(ReaderLocation location, {bool root = false}) {
@@ -317,8 +326,10 @@ class _FinishedBook extends State<FinishedBook> {
           ),
         );
       },
-      retry: () =>
-          setState(() => result = widget.session.catalog.details(widget.id)),
+      failure: later
+          ? (_) => Notice(context.words.libraryFinishedLater, retry: again)
+          : null,
+      retry: again,
     ),
   );
 
