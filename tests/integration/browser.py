@@ -99,6 +99,9 @@ def _show_newest(browser, asked, prepared):
 def _options(name, options):
     program = os.environ.get(PROGRAMS[name])
     # On a full computer a browser took more than 90 s to start. Only one that never comes is a fault.
+    if name == "chromium":
+        # Checks run on computers where people listen.
+        options = {**options, "args": [*(options.get("args") or ()), "--mute-audio"]}
     return {"timeout": 600_000, **options, "executable_path": options.get("executable_path") or program or None}
 
 
