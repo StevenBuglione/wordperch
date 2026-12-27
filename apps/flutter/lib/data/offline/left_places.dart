@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../api.dart';
 import '../progress.dart';
 import 'notes.dart' show retryNote;
@@ -14,13 +16,23 @@ bool _validPlace(Json place) =>
 
 class LeftPlaces {
   LeftPlaces(QueueStore store, String owner, this.api, this.reader)
-    : _places = StoredQueue(store, 'places.left.$owner', _validPlace);
+    : _places = StoredQueue(store, keyFor(owner), _validPlace);
   final StoredQueue _places;
   final Api api;
   final String reader;
 
-  Future<void> keep(SavedCopy copy) => _places.update((places) {
-    final place = copy.place!;
+  static String keyFor(String owner) => 'places.left.$owner';
+
+  static String? adding(String? kept, Iterable<SavedCopy> copies) {
+    final places = (jsonDecode(kept ?? '[]') as List).cast<Json>().toList();
+    for (final copy in copies) {
+      _put(places, copy);
+    }
+    return places.isEmpty ? null : jsonEncode(places);
+  }
+
+  static void _put(List<Json> places, SavedCopy copy) {
+    final place = copy.place!, order = copy.order;
     places
       ..removeWhere((left) => left['bookId'] == copy.id)
       ..add({
@@ -30,8 +42,14 @@ class LeftPlaces {
         'href': place.href,
         'offset': place.offset,
         'revision': place.revision,
+        'order': order,
+        if (copy.layout != null && place.href == order.lastOrNull)
+          'finished': true,
       });
-  });
+  }
+
+  Future<void> keep(SavedCopy copy) =>
+      _places.update((places) => _put(places, copy));
 
   Future<int> send({
     required Future<bool> Function(String book) refused,
@@ -54,16 +72,35 @@ class LeftPlaces {
     return sent;
   }
 
+  static bool _beyond(Json left, Checkpoint remote) {
+    final order = (left['order'] as List?) ?? const [];
+    final mine = order.indexOf(left['href']);
+    final theirs = order.indexOf(remote.href);
+    if (mine < 0 || theirs < 0) return false;
+    return mine > theirs ||
+        mine == theirs && (left['offset'] as int) > remote.offset;
+  }
+
   Future<bool> _save(Json place) async {
     final progress = Progress(api, place['editionId'] as String, reader);
     final remote = await progress.current();
-    if (remote != null && remote.revision != place['revision']) return false;
+    if (remote != null &&
+        remote.revision != place['revision'] &&
+        !_beyond(place, remote)) {
+      return false;
+    }
+    final href = place['href'] as String;
     final result = await progress.save(
-      href: place['href'] as String,
+      href: href,
       offset: place['offset'] as int,
       revision: remote?.revision ?? 0,
       key: place['operation'] as String,
     );
+    if (!result.moved && place['finished'] == true) {
+      try {
+        await progress.complete(href, 'page');
+      } on ApiFailure catch (_) {}
+    }
     return !result.moved;
   }
 }
