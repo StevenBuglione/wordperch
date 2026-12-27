@@ -18,7 +18,7 @@ The server is close: it installs, updates, goes back and restores without losing
 **Waits for the owner:**
 
 - The release key: make it, keep it safe, and sign.
-- Which open issues can wait. On December 27 there were 158 open ones.
+- Which open issues can wait. On December 27 there were more than 150 open ones.
 - Whether readers may use their own Claude plan ([#69](https://github.com/StevenBuglione/wordperch/issues/69)), and whether anyone but the owner may use a ChatGPT plan ([#170](https://github.com/StevenBuglione/wordperch/issues/170)).
 - Whether the licence texts and the archive of sources may be published with the release ([#347](https://github.com/StevenBuglione/wordperch/issues/347)).
 - Whether asking to join and signing in with Google, Microsoft or GitHub can wait ([#336](https://github.com/StevenBuglione/wordperch/issues/336), [#335](https://github.com/StevenBuglione/wordperch/issues/335)).
@@ -32,9 +32,9 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `3044963d8` on `main`, build 290. The full local gate passed there on December 27 |
-| Not on `main` yet | Rounds 291 and 292. Anything below that needs them says so |
-| The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close 17 unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
+| Commit | `main` as it was on December 27, 2026, at `7c62f132d`. The full local gate passed there, and the owner's own server and iPhone have run it since that morning |
+| Not on `main` yet | Round 292. Anything below that needs it says so |
+| The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
 ## What the words mean
@@ -127,15 +127,15 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 
 | Topic | Result |
 | --- | --- |
-| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't met in both ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
+| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't met in both. In Chromium without a graphics card, a second visit was usable after 4.6 s, and after 1.7 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
 | Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back, and in a shorter run from 288 to 290. Web reader only |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
 | A signed TV update | Real once, on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807). Not rehearsed with mixed versions |
 | Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
-| Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader closed stays closed when a backup is restored, since build 290 ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
-| Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. In round 291 |
+| Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader or an admin closed stays closed when a backup is restored ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
+| Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. Last repeated on December 27, on Debian 12 without internet |
 
 Release Please is still the only GitHub Action.
 
@@ -146,7 +146,7 @@ Release Please is still the only GitHub Action.
 | Risk | When | Who | Issue |
 | --- | --- | --- | --- |
 | There is nothing to download: no release key and no published bundle | Before | The owner makes the key, signs and approves | [#347](https://github.com/StevenBuglione/wordperch/issues/347), [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
-| Merging the release PR as it stands closes 17 unfinished issues, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
+| Merging the release PR as it stands closes unfinished issues, 22 of them when last counted on December 27, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
 | Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
@@ -168,7 +168,7 @@ Release Please is still the only GitHub Action.
 
 ## From "not yet" to "go"
 
-1. Rounds 291 and 292 are on `main` and the full gate has passed.
+1. Round 292 is on `main` and the full gate has passed there.
 2. The restore on another computer is repeated with this server.
 3. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
 4. The owner answers the open questions, says which issues can wait, and makes the release key.
