@@ -211,6 +211,7 @@ pub fn words(code: &str) -> &'static str {
             "Your server's owner hasn't allowed this for you. Nothing was sent."
         }
         "invalid_question" => "Ask in a few words, up to 300 characters.",
+        "ai_message_too_long" => "Your message is too long. Send up to 12,000 characters at a time. Nothing was sent.",
         "invalid_word" => "Pick one word or a short phrase.",
         "book_not_found" => "That book isn't in your library any more.",
         "provider_task_unsupported" => {

@@ -5,6 +5,9 @@ const _names = {
   'provider': ('Your AI account', 'Your AI account'),
 };
 
+const longestMessage = 12000;
+const tooLong =
+    'Your message is too long. Send up to 12,000 characters at a time. Nothing was sent.';
 const aiTurnedOff =
     'AI is turned off for you on this server. Its owner can turn it on for you. Nothing was sent.';
 

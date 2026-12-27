@@ -208,6 +208,24 @@ async fn a_message_is_answered_once_at_a_time() {
         .unwrap();
     assert_eq!(page.messages.len(), 2);
     assert_eq!(page.thread.preview.as_deref(), Some("Ask · By the river."));
+    let long = |letters: usize| Outgoing {
+        text: "é".repeat(letters),
+        operation_id: "11111111-2222-4333-8444-777777777777".into(),
+        ..send.clone()
+    };
+    assert!(matches!(
+        threads.send("ann", "t1", &long(12_001), &accounts, Arc::clone(&answerer)),
+        Err(Error::Failure("ai_message_too_long"))
+    ));
+    let sent = threads
+        .send("ann", "t1", &long(12_000), &accounts, Arc::clone(&answerer))
+        .unwrap();
+    assert_eq!(
+        sent.message.parts,
+        [Part::Text {
+            text: "é".repeat(12_000)
+        }]
+    );
     let bad = Outgoing {
         text: "  ".into(),
         ..send
