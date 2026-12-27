@@ -447,17 +447,20 @@ class CountBadge extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(minWidth: tall, minHeight: tall),
       padding: const EdgeInsets.symmetric(horizontal: 7),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: unreadRed,
         borderRadius: BorderRadius.circular(tall / 2),
       ),
-      child: text(
-        count > 99 ? '99+' : '$count',
-        15,
-        weight: FontWeight.w600,
-        color: Colors.white,
-        lines: 1,
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: text(
+          count > 99 ? '99+' : '$count',
+          15,
+          weight: FontWeight.w600,
+          color: Colors.white,
+          lines: 1,
+        ),
       ),
     );
   }
