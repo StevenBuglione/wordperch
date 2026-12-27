@@ -9,7 +9,7 @@ from contextlib import closing
 import re
 import sqlite3
 
-from browser import expect, sync_playwright
+from browser import BrowserTimeout, expect, sync_playwright
 from flutter_reader import accessible, button, click, note_errors, older_notes
 from kavita_contract import PASSPHRASE
 from secure_origin import secure_study
@@ -23,6 +23,11 @@ STORAGE = {
     "no room": "Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') };",
     "no database": f"Object.defineProperty(window, 'indexedDB', {DENIED});",
 }
+# A database that is asked to open and never says a word.
+SILENT = """const real = IDBFactory.prototype.open;
+IDBFactory.prototype.open = function(name, version) {
+  return %s ? new EventTarget() : real.call(this, name, version);
+};"""
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('cards.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
 WAITING_IN_DATABASE = """() => new Promise((resolve, reject) => {
@@ -117,6 +122,37 @@ def keep_book(page):
     page.get_by_role("switch", name=re.compile("Keep on this device")).first.click()
     page.wait_for_function(KEPT)
     page.wait_for_function("() => navigator.serviceWorker?.controller != null")
+
+
+def opened(page):
+    """Opens the book from Home. One that was begun may open at its place without its own page in between."""
+    click(page, "The Lantern")
+    begin = page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first
+    reading = page.get_by_role("button", name=re.compile("^Reading mode")).first
+    try:
+        begin.or_(reading).first.wait_for()
+        if not reading.count():
+            begin.click()
+        reading.wait_for()
+    except BrowserTimeout:
+        raise AssertionError("the book didn't open:\n" + tree(page)[:2500]) from None
+
+
+def silent_database(evening):
+    """A kept book still opens, from the server, when a database of the browser never answers."""
+    context = evening.profile()
+    page = evening.open(context)
+    keep_book(page)
+    page.close()
+    for name, which in {"the kept texts": "name === 'wordperch.books'", "every database": "true"}.items():
+        page = context.new_page()
+        page.add_init_script(SILENT % which)
+        page.goto(f"{evening.wp.origin}/reader/#/")
+        accessible(page)
+        assert page.evaluate(KEPT), name
+        opened(page)
+        page.close()
+    context.close()
 
 
 def storage_refused(evening):
@@ -272,7 +308,7 @@ def run(engines):
             flags = {"args": ["--mute-audio", "--ignore-certificate-errors"]} if name == "chromium" else {}
             with secure_study() as (wp, book, reader, door), getattr(pw, name).launch(**flags) as browser:
                 evening = Evening(browser, wp, book, reader, door)
-                for part in (storage_refused, explanation, review, next_person):
+                for part in (silent_database, storage_refused, explanation, review, next_person):
                     part(evening)
                     print(name, browser.version, part.__name__.replace("_", " "), "passed", flush=True)
                 assert not wp.asked and wp.request("me/intelligence/usage", session=reader)[0] == []

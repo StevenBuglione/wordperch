@@ -18,7 +18,7 @@ from uuid import uuid4
 
 from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
 from flutter_reader import NOTE, accessible, button, click, older_notes
-from flutter_study_apart import KEPT, PHONE, WELCOMED, keep_book, sign_in, tree
+from flutter_study_apart import KEPT, PHONE, WELCOMED, keep_book, opened, sign_in, tree
 from secure_origin import secure_study
 from silent import silenced
 
@@ -137,20 +137,6 @@ def still_signed_in(page):
     except BrowserTimeout:
         raise AssertionError("the reader didn't open:\n" + tree(page)[:1500]) from None
     assert not page.get_by_role("textbox", name="Username").count()
-
-
-def opened(page):
-    """Opens the book from Home. One that was begun may open at its place without its own page in between."""
-    click(page, "The Lantern")
-    begin = page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first
-    reading = page.get_by_role("button", name=re.compile("^Reading mode")).first
-    try:
-        begin.or_(reading).first.wait_for()
-        if not reading.count():
-            begin.click()
-        reading.wait_for()
-    except BrowserTimeout:
-        raise AssertionError("the book didn't open:\n" + tree(page)[:2500]) from None
 
 
 def turned(page):

@@ -14,18 +14,24 @@ window.wordperchQueues = (() => {
   class NoDatabase extends Error {}
 
   // Some browsers now and then never answer when a database is opened. After six moments awake that
-  // counts as no database, and until it answers again each further try waits for only one.
-  let moments = 6;
-  function unanswered(open, giveUp) {
-    let left = moments;
-    const look = () => {
-      if (open.readyState === "done") return;
-      if (--left > 0) { setTimeout(look, moment); return; }
-      moments = 1;
-      giveUp();
+  // counts as no database. Until it answers again, further tries wait only briefly: many queue up.
+  // Each database has a limit of its own.
+  function answerLimit() {
+    let silent = false;
+    return (open, giveUp) => {
+      let left = silent ? 1 : 6;
+      const pause = silent ? 100 : moment;
+      open.addEventListener("success", () => { silent = false; });
+      const look = () => {
+        if (open.readyState === "done") return;
+        if (--left > 0) { setTimeout(look, pause); return; }
+        silent = true;
+        giveUp();
+      };
+      setTimeout(look, pause);
     };
-    setTimeout(look, moment);
   }
+  const mustAnswer = answerLimit();
 
   // [work] gets the entries of the database and whether an older build has written since they were
   // kept here. It answers with entries to put and copies for page storage. [counted] work changes
@@ -39,10 +45,9 @@ window.wordperchQueues = (() => {
         open.onupgradeneeded = () => open.result.createObjectStore("lock");
         let cancelled = false;
         open.onerror = open.onblocked = () => { cancelled = true; reject(new NoDatabase()); };
-        unanswered(open, open.onerror);
+        mustAnswer(open, open.onerror);
         open.onsuccess = () => {
             const db = open.result;
-            moments = 6;
             if (cancelled) { db.close(); return; }
             // Only time this page was awake counts: a sleeping page hears about other pages late, so one
             // pause never counts for more than a moment, however long it took. Hidden tabs pause for a second.
@@ -165,6 +170,7 @@ window.wordperchQueues = (() => {
   return Object.freeze({
     lock,
     turn,
+    answerLimit,
     send(kind, work) {
       return navigator.locks?.request
         ? navigator.locks.request("wordperch.send." + kind, () => work())

@@ -690,7 +690,7 @@ The database has the last word, so a copy that a crash took back is written agai
 - If a crash had taken copies back before the older build ran, each note, card, place, book and chat is looked at by itself. One the older build never saw stays. One it saw and removed is dropped. One that was sent or deleted here, and stood only in the old copy, doesn't come back. The last 200 removals of each entry are remembered for this.
 - A single value, such as the text of one unsent notebook page, can't be joined. The one in the database stays.
 
-Where the browser refuses the database, as some private windows do, changes are kept in page storage alone, as before, and move over when it opens again. A database that doesn't answer within three seconds counts as refused, so a note is still saved.
+Where the browser refuses the database, as some private windows do, changes are kept in page storage alone, as before, and move over when it opens again. A database that doesn't answer within three seconds counts as refused, so a note is still saved. The database of the kept texts has the same limit: the book then opens from the server.
 
 Run `python3 tests/integration/queue_visibility.py` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. It freezes a tab, saves in another and wakes the first one late. It also kills the browser three times after unsaved storage and checks that two tabs of the next start can save. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`; the crash part leaves Firefox out.
 
@@ -701,6 +701,7 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - a saved explanation and its passage open without a connection, and the reading place stays
 - a tab the browser dropped offline comes back to a page that says so, with the kept books and **Try again**. The Notebook itself needs the server after a reload
 - a card answered in a lost tab is sent once, although two tabs come back, and a second profile's later answer doesn't count again
+- a kept book opens from the server when a database of the browser never answers
 - with site data blocked, the reader opens and says that a review wasn't kept. Without a database it is kept in page storage, and with no room there it is kept in the database
 - the next person in the same browser sees nothing of the one before, online or offline
 
