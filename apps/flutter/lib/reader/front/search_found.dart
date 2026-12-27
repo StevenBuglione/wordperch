@@ -71,7 +71,9 @@ class _SearchFoundState extends State<SearchFound> {
   );
 
   Widget? get _ask => switch (widget.ask) {
-    final run? => _edged(AskMatch(widget.term, run)),
+    final run? => _edged(
+      AskMatch(widget.term, run, snug: displayOf(context).abreast),
+    ),
     null => null,
   };
 

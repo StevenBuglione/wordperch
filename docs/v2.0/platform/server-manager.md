@@ -51,7 +51,7 @@ The agent programs are static Go for both processors. The server has Mozilla's r
 - a library has another version than the one whose licence was read;
 - a file of the bundle fits no rule, or its notice is missing or empty.
 
-`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
+`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. A new file is noticed earlier: `tools/dev/flutter-reader` checks every file of the web reader it built, and `tools/licences/test_licences.py` every asset the app's pubspec names. That test also breaks each rule once.
 
 After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When the text still comes from another version of the library, `read` there says which. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
 

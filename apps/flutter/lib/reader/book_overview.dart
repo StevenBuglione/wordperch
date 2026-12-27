@@ -77,8 +77,9 @@ extension BookSummary on Details {
 }
 
 class BeforeReading extends StatelessWidget {
-  const BeforeReading(this.detail, {super.key});
+  const BeforeReading(this.detail, {this.told = false, super.key});
   final Details detail;
+  final bool told;
 
   @override
   Widget build(BuildContext context) {
@@ -133,12 +134,14 @@ class BeforeReading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 18,
-            children: [for (final metric in metrics) Expanded(child: metric)],
-          ),
-          gap(12),
+          if (!told) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 18,
+              children: [for (final metric in metrics) Expanded(child: metric)],
+            ),
+            gap(12),
+          ],
           text(w.libraryBookXraySafe, 15, bold: true),
           gap(2),
           text(w.libraryBookXrayNote, 13, color: muted),

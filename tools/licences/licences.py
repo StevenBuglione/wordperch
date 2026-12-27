@@ -5,6 +5,7 @@
     licences.py libraries --packages FILE --folder FOLDER OUT         # pdfium and the libraries beside it
     licences.py sources --packages FILE --version VERSION OUT         # where the copyleft parts' source is
     licences.py reader STAGE                                          # every package in the web reader has a licence
+    licences.py web READER                                            # every file of a built web reader has a rule
     licences.py check TREE                                            # every file of a bundle has its notices
     licences.py ready                                                 # whether the notices may be published
     licences.py archive --version VERSION [--draft] FOLDER OUT        # the source archive that SOURCES.txt promises
@@ -36,6 +37,8 @@ STANDARD = {
 }
 # Texts that several libraries share, printed once.
 SHARED = {"LGPL-2.1", "GPL-3", "GCC-exception-3.1"}
+# What tools/release/bundle takes out of the web reader before it packs.
+LEFT_OUT = ("*.symbols", "wimp.*", "*.js.map")
 MIRRORS = {"mirror://gnome/": "https://download.gnome.org/"}
 
 
@@ -174,12 +177,29 @@ def held(tree, notice):
     return "\n".join(one.read_text(errors="replace").strip() for one in sorted(tree.glob(notice)) if one.is_file())
 
 
+def rule_of(path, rules):
+    return next((rule for rule in rules if any(fnmatchcase(path, pattern) for pattern in rule["files"])), None)
+
+
+def refuse(problems):
+    if problems:
+        raise Missing("\n".join(problems[:20] + ([f"and {len(problems) - 20} more"] if len(problems) > 20 else [])))
+
+
+def web(folder):
+    """The same question as check's, asked as soon as the web reader is built instead of when a bundle is."""
+    rules = parts()["notices"]
+    paths = [f"web/{file.relative_to(folder).as_posix()}" for file in sorted(folder.rglob("*")) if file.is_file()]
+    refuse([f"{path} is in no part of tools/licences/parts.toml" for path in paths
+            if not any(fnmatchcase(path, f"*/{name}") for name in LEFT_OUT) and rule_of(path, rules) is None])
+
+
 def check(tree):
     rules = parts()["notices"]
     problems = []
     for file in sorted(file for file in tree.rglob("*") if file.is_file()):
         path = file.relative_to(tree).as_posix()
-        rule = next((rule for rule in rules if any(fnmatchcase(path, pattern) for pattern in rule["files"])), None)
+        rule = rule_of(path, rules)
         if rule is None:
             problems.append(f"{path} is in no part of tools/licences/parts.toml")
             continue
@@ -189,8 +209,7 @@ def check(tree):
                 problems.append(f"{path} needs {notice}")
             elif rule.get("named") and f"\nfile: {file.name}\n" not in words:
                 problems.append(f"{notice} doesn't name {path}")
-    if problems:
-        raise Missing("\n".join(problems[:20] + ([f"and {len(problems) - 20} more"] if len(problems) > 20 else [])))
+    refuse(problems)
 
 
 def unsettled():
@@ -238,6 +257,7 @@ def main(arguments):
             command.add_argument(f"--{option}", required=True)
         command.add_argument("out", type=Path)
     commands.add_parser("reader").add_argument("stage", type=Path)
+    commands.add_parser("web").add_argument("reader", type=Path)
     commands.add_parser("check").add_argument("tree", type=Path)
     commands.add_parser("ready")
     packing = commands.add_parser("archive")
@@ -248,6 +268,8 @@ def main(arguments):
     asked = parser.parse_args(arguments)
     if asked.command == "reader":
         reader(asked.stage)
+    elif asked.command == "web":
+        web(asked.reader)
     elif asked.command == "check":
         check(asked.tree)
     elif asked.command == "ready":

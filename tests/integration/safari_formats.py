@@ -15,7 +15,8 @@ import sys
 import threading
 
 TALES = Path(__file__).resolve().parents[1] / "fixtures/audiobooks"
-TYPES = {"m4b": "audio/mp4", "m4a": "audio/mp4", "mp3": "audio/mpeg", "flac": "audio/flac", "ogg": "audio/ogg",
+TYPES = {"m4b": "audio/mp4", "m4a": "audio/mp4", "mp3": "audio/mpeg", "flac": "audio/flac",
+         "ogg": "audio/ogg; codecs=vorbis",
          "opus": "audio/ogg; codecs=opus"}
 PAGE = """<!DOCTYPE html><meta name="viewport" content="width=device-width"><h1>WordPerch sounds</h1><script>
 const types = %s, wait = (a, name) => new Promise(done => {

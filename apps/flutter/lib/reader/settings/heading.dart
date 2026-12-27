@@ -14,6 +14,7 @@ import '../../ui/top_row.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
 import '../wide/column.dart';
 import '../wide/nested.dart';
 import 'fresh.dart';
@@ -67,19 +68,23 @@ class PreferencePage extends StatelessWidget {
       return Subpage(title, content, actions: actions);
     }
     final header = SettingsHeading(title, actions: actions);
-    return Scaffold(
-      backgroundColor: preferenceBackground(context),
-      body: underHeader
-          ? UnderHeading(header, content)
-          : SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  header,
-                  Expanded(child: content),
-                ],
+    return BesideGround(
+      Scaffold(
+        backgroundColor: BesideList.of(context) == null
+            ? preferenceBackground(context)
+            : Colors.transparent,
+        body: underHeader
+            ? UnderHeading(header, content)
+            : SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    header,
+                    Expanded(child: content),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

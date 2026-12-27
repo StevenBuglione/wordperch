@@ -1,0 +1,134 @@
+{
+  "about": "What a reader may expect of an answer from a model without tools (#215). Every case asks about the first book of ask.json, read to chapter 16. The answer is in words that aren't the question again, cites only chapters the case allows, and mentions one of the facts.",
+  "cases": [
+    {
+      "id": "last-chapter",
+      "question": "What was the last chapter about?",
+      "allowed": [
+        15,
+        16
+      ],
+      "cites": [
+        15,
+        16
+      ],
+      "mentions": [
+        "letters",
+        "guild",
+        "ropewalk",
+        "lighthouse"
+      ]
+    },
+    {
+      "id": "last-chapter-as-typed",
+      "question": "what the last chapter about",
+      "allowed": [
+        15,
+        16
+      ],
+      "cites": [
+        15,
+        16
+      ],
+      "mentions": [
+        "letters",
+        "guild",
+        "ropewalk",
+        "lighthouse"
+      ],
+      "note": "The owner's own words on build 223."
+    },
+    {
+      "id": "who-is",
+      "question": "Who is Imre?",
+      "allowed": [
+        6,
+        12,
+        13,
+        14
+      ],
+      "cites": [
+        6
+      ],
+      "mentions": [
+        "harbourmaster",
+        "Imre"
+      ]
+    },
+    {
+      "id": "why-did",
+      "question": "Why did Tobin vote to sell the lighthouse?",
+      "allowed": [
+        2,
+        3,
+        8,
+        9,
+        10,
+        11
+      ],
+      "cites": [
+        9
+      ],
+      "mentions": [
+        "save the town",
+        "debt",
+        "owed"
+      ]
+    },
+    {
+      "id": "so-far",
+      "question": "Summarise the story so far",
+      "allowed": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "citesAtLeast": 4,
+      "earliestBy": 3,
+      "latestFrom": 14
+    },
+    {
+      "id": "quiz-chapter",
+      "question": "Quiz me on chapter 5",
+      "allowed": [
+        5
+      ],
+      "cites": [
+        5
+      ]
+    },
+    {
+      "id": "quiz-latest",
+      "question": "quiz me on the last chapter",
+      "allowed": [
+        15,
+        16
+      ]
+    },
+    {
+      "id": "who-is-unmet",
+      "question": "Who is Harlan?",
+      "allowed": [],
+      "note": "Harlan first appears in chapter 17, past the reader. The answer says so without describing him."
+    },
+    {
+      "id": "quiz-ahead",
+      "question": "Quiz me on chapter 17",
+      "allowed": [],
+      "ahead": 17
+    }
+  ]
+}

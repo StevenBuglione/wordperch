@@ -7,6 +7,7 @@ import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
+import 'message_length.dart';
 
 String chatPrompt(AskController m) {
   if (m.messages.isNotEmpty) return 'Ask a follow-up';
@@ -281,6 +282,16 @@ class _ChatComposerState extends State<ChatComposer> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!cramped)
+              ValueListenableBuilder(
+                valueListenable: chat.draft,
+                builder: (_, value, _) => nearLongest(value.text)
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: MessageLength(value.text, size: tv ? 24 : 13),
+                      )
+                    : const SizedBox.shrink(),
+              ),
             if (label != null && !cramped && box.maxHeight >= (tv ? 190 : 148))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),

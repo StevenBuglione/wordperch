@@ -207,7 +207,9 @@ class AssistantTurn extends StatelessWidget {
                   tooltip: context.words.aiCopyAnswer,
                   onPressed: () async {
                     try {
-                      await Clipboard.setData(ClipboardData(text: content));
+                      await Clipboard.setData(
+                        ClipboardData(text: copiedText(message)),
+                      );
                       if (context.mounted) {
                         toast(context, context.words.aiCopied);
                       }

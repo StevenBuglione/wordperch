@@ -90,7 +90,9 @@ class SavedChat {
     if (preview == label) return null;
     final lead = '$label · ';
     return plainLine(
-      preview.startsWith(lead) ? preview.substring(lead.length) : preview,
+      _ended(
+        preview.startsWith(lead) ? preview.substring(lead.length) : preview,
+      ),
     );
   }
 }
@@ -98,6 +100,17 @@ class SavedChat {
 final _sentence = RegExp(
   r'(?<!\b(?:Mr|Mrs|Ms|Dr|St|Sr|Sra|Jr|vs|etc|No))[.!?…]+["”’»)]*(?=\s)',
 );
+
+const _longestPreview = 160;
+final _stopped = RegExp(r'[.!?…]+["”’»)]*\s*$');
+final _lastWord = RegExp(r'\s+[\p{L}\p{N}’-]*$', unicode: true);
+final _loose = RegExp(r'[\s,;:–—-]+$');
+
+String _ended(String line) {
+  if (line.length < _longestPreview || line.contains(_stopped)) return line;
+  final whole = line.replaceFirst(_lastWord, '').replaceFirst(_loose, '');
+  return '$whole…';
+}
 
 String gist(String line, {int limit = 96}) {
   if (line.length <= limit) return line;

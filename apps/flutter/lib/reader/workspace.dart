@@ -641,7 +641,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (mounted) toast(context, message);
     });
     unheardFormats.addListener(_heardFormats);
-    unawaited(learnFormats());
+    FormatCheck.whenNeeded();
     _watch = DownloadWatch.of(session.downloads?.keeper, () => context.words);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1818,7 +1818,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                     ),
                   )
                 : null,
-            heldWidth: _asksHere ? WideColumn.words : null,
+            heldWidth: _asksHere ? WideColumn.talk : null,
             held: _asksHere
                 ? AskField(hub.desk)
                 : player == null

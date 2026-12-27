@@ -8,6 +8,7 @@ import '../../ui/readable_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
+import '../wide/beside.dart';
 
 bool phoneWriting(BuildContext context) {
   final display = displayOf(context);
@@ -119,9 +120,13 @@ class WritingHistory extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = context.words.clientVersionHistory;
     if (!phoneWriting(context)) return Subpage(title, child);
-    return Scaffold(
-      backgroundColor: Tones.of(context).canvas,
-      body: UnderHeading(SettingsHeading(title), child),
+    return BesideGround(
+      Scaffold(
+        backgroundColor: BesideList.of(context) == null
+            ? Tones.of(context).canvas
+            : Colors.transparent,
+        body: UnderHeading(SettingsHeading(title), child),
+      ),
     );
   }
 }

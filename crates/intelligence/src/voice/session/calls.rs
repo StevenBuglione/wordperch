@@ -3,14 +3,15 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
+use wordperch_intelligence_api::voice::Place;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Hands, Source};
 use wordperch_providers_api::BoxFuture;
-use wordperch_reading_api::printed::Printed as _;
 
 use super::acting::{Acting, Request, Wish};
 use super::frames;
 use super::order::{Mark, Order};
 use crate::voice::commands::{self, Judged};
+use crate::voice::places::{self, Called};
 
 const CONFIRMS: Duration = Duration::from_secs(12);
 const WAITING: usize = 16;
@@ -188,7 +189,7 @@ impl Acting<'_> {
                 act.frame = frame.clone();
             }
         }
-        let (store, edition) = (self.store, self.edition.as_deref());
+        let (store, reader, edition) = (self.store, self.reader, self.edition.as_deref());
         for act in &mut self.acts {
             if act.waiting.is_empty() {
                 continue;
@@ -202,9 +203,17 @@ impl Acting<'_> {
             let offset = offset.unwrap_or(0);
             if let (Ok(told), Some(href), Some(edition), "outcome") =
                 (&mut answer, href, edition, frames::text(&act.frame, "type"))
-                && let Ok(Some(chapter)) = store.read(|db| C::Printed::chapter_at(db, edition, href, offset))
+                && let Ok(Some(called)) = store.read(|db| {
+                    let href = href.to_owned();
+                    places::called::<C>(db, reader, edition, &Place { href, offset })
+                })
             {
-                *told = frames::with(std::mem::take(told), "listedChapter", chapter);
+                let frame = std::mem::take(told);
+                *told = match called {
+                    Called::Number(number) => frames::with(frame, "listedChapter", number),
+                    Called::Name(name) => frames::with(frame, "chapterName", name),
+                    Called::Later => frames::with(frame, "chapterName", "a later chapter"),
+                };
             }
             for reply in act.waiting.drain(..) {
                 drop(reply.send(answer.clone()));

@@ -13,6 +13,7 @@ import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../chapter_name.dart';
 import '../components.dart';
+import '../first_met.dart';
 import '../i18n/language.dart';
 import '../listen_controller.dart';
 import '../reading_session.dart';
@@ -165,7 +166,7 @@ class _CouchXrayState extends State<CouchXray> {
         () => _see(name),
         detail: now
             ? words.readerXrayLineSoFar(times, times)
-            : words.readerXrayLineBook(times, times, e['firstChapter']),
+            : metOnTv(words, times, e['firstChapter']),
         focusNode: _node(name),
         first: first,
         trailing: Icons.chevron_right,

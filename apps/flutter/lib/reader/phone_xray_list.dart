@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
 import '../kit.dart';
+import 'first_met.dart';
 import 'i18n/language.dart';
 
 class PhoneXrayList extends StatelessWidget {
@@ -37,7 +38,7 @@ class PhoneXrayList extends StatelessWidget {
     final kind = e['kind'] == 'person' ? w.tvReaderPerson : w.tvReaderPlace;
     final count = (scope == 'book' ? e['total'] : e['mentions']) as int;
     final info = switch (scope) {
-      'book' => w.readerXrayMentionsFirst(count, count, e['firstChapter']),
+      'book' => metInBook(w, count, e['firstChapter']),
       'page' => w.readerXrayLinePage(count, count),
       _ => w.readerXrayMentions(count, count),
     };

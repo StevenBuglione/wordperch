@@ -96,6 +96,31 @@ pub struct AiConnection {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub manage: Option<String>,
+    #[wire(
+        description = "This reader's latest sign-ins and sign-outs of this account, newest first, at most six. They stay after the account is disconnected. Empty on a TV."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub history: Option<Vec<AiSignInEvent>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiSignInEvent {
+    pub what: AiSignInEventKind,
+    #[wire(format = "int64")]
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiSignInEventKind {
+    #[serde(rename = "signed_in")]
+    SignedIn,
+    #[serde(rename = "signed_out")]
+    SignedOut,
+    #[serde(rename = "refused")]
+    Refused,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -12,13 +12,57 @@ import 'room.dart';
 import 'tabs.dart';
 
 class BesideList extends InheritedWidget {
-  const BesideList({required super.child, super.key});
+  const BesideList({required super.child, this.behind, super.key})
+    : ended = false;
+  const BesideList._ended({required super.child}) : behind = null, ended = true;
+  final Widget? behind;
+  final bool ended;
 
-  static BesideList? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<BesideList>();
+  static BesideList? of(BuildContext context) {
+    final found = context.dependOnInheritedWidgetOfExactType<BesideList>();
+    return found == null || found.ended ? null : found;
+  }
 
   @override
-  bool updateShouldNotify(BesideList old) => false;
+  bool updateShouldNotify(BesideList old) =>
+      behind != old.behind || ended != old.ended;
+}
+
+class BesideGround extends StatelessWidget {
+  const BesideGround(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final beside = BesideList.of(context);
+    if (beside == null) return child;
+    final edge = PhoneChrome.backgroundOf(context);
+    final arriving =
+        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+    return AnimatedBuilder(
+      animation: arriving,
+      builder: (context, page) => ClipRect(
+        clipBehavior: arriving.isCompleted ? Clip.none : Clip.hardEdge,
+        child: page,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: -edge.top,
+            bottom: -edge.bottom,
+            left: -edge.left,
+            right: -edge.right,
+            child: ColoredBox(color: Tones.of(context).navigationCanvas),
+          ),
+          if (beside.behind case final behind?)
+            BesideList._ended(child: behind),
+          child,
+        ],
+      ),
+    );
+  }
 }
 
 class ListBeside extends StatelessWidget {
@@ -97,6 +141,7 @@ class ListBeside extends StatelessWidget {
           top: drop,
           bottom: 0,
           child: BesideList(
+            behind: this.behind,
             child: part(width - from - spare, page, page: true),
           ),
         ),
