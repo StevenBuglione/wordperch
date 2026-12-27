@@ -109,7 +109,9 @@ for made in reader:reader/main.dart.js android:native/android/reader.apk; do
   fi
 done
 if (( ${#failed[@]} )); then
-  echo "flutter-gate: failed lanes: ${failed[*]}" >&2
+  # On the same stream as the lanes' output: from another machine, the other stream can land in the middle of a line,
+  # and then tools/dev/main-gate can't read which lanes failed.
+  echo "flutter-gate: failed lanes: ${failed[*]}"
   exit 1
 fi
 echo "WordPerch Flutter checks passed${picked:+: ${lanes[*]}}"

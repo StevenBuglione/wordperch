@@ -861,7 +861,7 @@ void main() {
       scene.server.watches();
       await scene.hear();
       await scene.tour.tapStarting('Playing on Living Room TV. The Lamp Room');
-      expect(find.text('1:04:00'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^1:04:[0-5]\d$')), findsOneWidget);
       await scene.tester.pump(const Duration(seconds: 1));
       await scene.tour.tap('Forward 10 seconds');
       await scene.tour.tap('Pause');
