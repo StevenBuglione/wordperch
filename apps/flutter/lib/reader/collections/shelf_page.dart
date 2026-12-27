@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
+import '../../domain/chat_projects.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
@@ -47,7 +48,7 @@ class _ShelfPageView extends State<ShelfPageView> {
   final books = <CatalogBook>[];
   Json? shelf;
   Object? failure;
-  bool busy = false;
+  bool busy = false, projects = false;
   int? total;
   int wpm = 0;
   String? cursor;
@@ -65,6 +66,7 @@ class _ShelfPageView extends State<ShelfPageView> {
   void initState() {
     super.initState();
     find.addListener(_found);
+    unawaited(_ask());
   }
 
   @override
@@ -147,6 +149,29 @@ class _ShelfPageView extends State<ShelfPageView> {
     }
   }
 
+  Future<void> _start() async {
+    if (busy) return;
+    if (cursor != null && books.length < ChatProject.mostBooks) {
+      await load(more: true);
+    }
+    if (!mounted) return;
+    widget.session.startProject?.call(
+      shelf?['name'] as String? ?? widget.title,
+      books.take(ChatProject.mostBooks).toList(),
+    );
+  }
+
+  Widget _project(BuildContext context) => action(
+    context.words.aiProjectStart,
+    Icons.chat_bubble_outline,
+    () => unawaited(_start()),
+  );
+
+  Future<void> _ask() async {
+    final keeps = await widget.session.keepsProjects();
+    if (mounted && keeps) setState(() => projects = true);
+  }
+
   Future<void> edit() async {
     final saved = await showPage<Json>(
       context,
@@ -208,6 +233,10 @@ class _ShelfPageView extends State<ShelfPageView> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(description),
               ),
+            if (projects && !canEdit && books.isNotEmpty) ...[
+              gap(14),
+              _project(context),
+            ],
             if (canEdit && !busy) ...[
               gap(14),
               Wrap(
@@ -217,6 +246,7 @@ class _ShelfPageView extends State<ShelfPageView> {
                   action(words.libraryHomeEdit, Icons.edit_outlined, edit),
                   if ((info['books'] as int? ?? 0) > 1)
                     action(words.libraryShelfArrange, Icons.swap_vert, arrange),
+                  if (projects && books.isNotEmpty) _project(context),
                   action(words.settingsDelete, Icons.delete_outline, delete),
                 ],
               ),

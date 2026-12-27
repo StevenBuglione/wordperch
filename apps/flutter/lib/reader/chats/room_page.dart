@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_attachment.dart';
 import '../../domain/chat_memory.dart';
+import '../../domain/chat_projects.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
@@ -28,6 +29,7 @@ import 'known.dart';
 import 'light.dart';
 import 'line.dart';
 import 'memory.dart';
+import 'projects.dart';
 import 'rooms.dart';
 import 'search.dart';
 import 'undo.dart';
@@ -64,8 +66,10 @@ class RoomPageState extends State<RoomPage> {
     BookRoom(:final id) => id,
     _ => null,
   };
-  BookSpace? get space => memory.of(book ?? '');
-  String? get problem => memory.problem(book ?? '');
+  String? get place => widget.room.place;
+  bool get shared => widget.room is ProjectRoom;
+  BookSpace? get space => memory.of(place ?? '');
+  String? get problem => memory.problem(place ?? '');
 
   Future<void> _review(String book) async {
     await reviewBook(context, rooms.desk.session, book);
@@ -73,7 +77,7 @@ class RoomPageState extends State<RoomPage> {
   }
 
   void _again() {
-    if (book case final book?) unawaited(memory.load(book));
+    if (place case final place?) unawaited(memory.load(place));
     unawaited(rooms.load());
   }
 
@@ -129,6 +133,8 @@ class RoomPageState extends State<RoomPage> {
                     if (widget.room is BookRoom && !_abreast(context))
                       SliverToBoxAdapter(child: _tools(context)),
                     SliverToBoxAdapter(child: _state(context)),
+                    if (_notes(context) case final lines when lines.isNotEmpty)
+                      SliverToBoxAdapter(child: _told(context, lines)),
                     SliverToBoxAdapter(
                       child: AnimatedSize(
                         duration: motion(context, 260),
@@ -138,6 +144,7 @@ class RoomPageState extends State<RoomPage> {
                           known,
                           showWhatIsKnown,
                           later: ai && (space?.knownLater ?? false),
+                          shared: shared,
                         ),
                       ),
                     ),
@@ -152,6 +159,8 @@ class RoomPageState extends State<RoomPage> {
                       SliverToBoxAdapter(child: _none(context))
                     else
                       ..._list(context, chats, now),
+                    for (final moved in space?.moved ?? const <MovedChats>[])
+                      SliverToBoxAdapter(child: _moved(context, moved)),
                     if (space case final found? when found.kept.isNotEmpty)
                       SliverToBoxAdapter(child: _marks(context, found)),
                     SliverToBoxAdapter(
@@ -168,6 +177,12 @@ class RoomPageState extends State<RoomPage> {
               start: WideColumn.side(context),
               child: _back(context),
             ),
+            if (widget.room case ProjectRoom(:final project))
+              PositionedDirectional(
+                top: 6,
+                end: WideColumn.side(context),
+                child: ProjectMenu(rooms, project),
+              ),
             Positioned(
               top: 6,
               left: WideColumn.side(context) + 56,
@@ -187,11 +202,86 @@ class RoomPageState extends State<RoomPage> {
     },
   );
 
+  List<String> _notes(BuildContext context) {
+    final w = context.words;
+    final found = space;
+    if (found == null || !found.ai) return const [];
+    return [
+      for (final book in found.project?.books ?? const <ProjectBook>[])
+        if (book.standing == BookAccess.closed)
+          w.aiProjectClosed(book.title)
+        else if (book.standing == BookAccess.private)
+          w.aiProjectPrivate(book.title),
+      if (found.project != null &&
+          !found.knownLater &&
+          found.laterChats + found.laterKnown > 0)
+        w.aiProjectWaits,
+    ];
+  }
+
+  Widget _told(BuildContext context, List<String> lines) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        for (final line in lines)
+          text(
+            line,
+            15,
+            height: 1.36,
+            color: Tones.of(context).coverCaption,
+            phone: PhoneText.second,
+          ),
+      ],
+    ),
+  );
+
+  Widget _moved(BuildContext context, MovedChats moved) {
+    final line = context.words.aiProjectMoved(moved.name);
+    final project = rooms.projectNamed(moved.project);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Press(
+          line,
+          () => project == null ? null : rooms.enter(ProjectRoom(project)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                Flexible(
+                  child: text(
+                    line,
+                    17,
+                    lines: 2,
+                    color: Tones.of(context).accent,
+                    phone: PhoneText.body,
+                  ),
+                ),
+                WpGlyph(
+                  Icons.chevron_right,
+                  size: 17,
+                  color: Tones.of(context).accent,
+                ),
+              ],
+            ),
+          ),
+          grow: false,
+          radius: 10,
+        ),
+      ),
+    );
+  }
+
   void showWhatIsKnown() => unawaited(
     showKnown(
       context,
       memory,
-      book: book,
+      place: place,
       fixed: widget.room.known,
       name: _named,
       open: _source,
@@ -219,17 +309,21 @@ class RoomPageState extends State<RoomPage> {
 
   Widget _state(BuildContext context) {
     final w = context.words;
-    final id = book;
+    final id = place;
     final trouble = problem ?? (rooms.chats == null ? rooms.problem : null);
     final (String line, String? act, VoidCallback? run) = switch (null) {
       _ when id != null && !ai => (
-        w.aiBookAiOff,
-        w.aiBookForgetAll,
+        shared ? w.aiProjectAiOff : w.aiBookAiOff,
+        shared ? w.aiProjectForgetAll : w.aiBookForgetAll,
         () => unawaited(forgetBook(context, memory, id)),
       ),
       _ when trouble == null => ('', null, null),
       _ when rooms.offline => (
-        space == null ? w.aiBookWaitsOnline : w.aiBookStale,
+        space != null
+            ? w.aiBookStale
+            : shared
+            ? w.aiProjectWaitsOnline
+            : w.aiBookWaitsOnline,
         null,
         null,
       ),
@@ -541,7 +635,11 @@ class RoomPageState extends State<RoomPage> {
   ) sync* {
     final own = widget.room is BookRoom;
     final shown = all ? chats : chats.take(few).toList();
-    final rest = rooms.more(book, held: chats.length, shown: shown.length);
+    final rest = rooms.more(
+      widget.room,
+      held: chats.length,
+      shown: shown.length,
+    );
     yield SliverPadding(
       padding: const EdgeInsets.fromLTRB(20, 30, 20, 4),
       sliver: SliverToBoxAdapter(child: ChatHeading(context.words.aiBookChats)),
@@ -581,7 +679,7 @@ class RoomPageState extends State<RoomPage> {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: ChatLine(chat, now),
                   )
-                : ChatTile(rooms, chat, now),
+                : ChatTile(rooms, chat, now, flat: true),
           );
         },
       ),

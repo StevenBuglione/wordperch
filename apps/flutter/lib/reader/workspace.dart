@@ -27,6 +27,7 @@ import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
 import 'climb.dart';
@@ -249,6 +250,21 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (composer) rooms.resume();
     showingHistory = false;
     tab(Destination.ask, reopen: true);
+  }
+
+  Future<void> startProject(String name, List<CatalogBook> books) async {
+    final top = Navigator.of(context);
+    final made = await newProject(
+      top.context,
+      rooms,
+      name: name,
+      books: [for (final book in books) (id: book.id, title: book.title)],
+    );
+    if (made == null || !mounted) return;
+    top.popUntil((route) => route.isFirst);
+    showingHistory = true;
+    tab(Destination.ask);
+    rooms.enter(ProjectRoom(made));
   }
 
   void selectTab(Destination next, {bool climbs = true}) {
@@ -714,6 +730,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ..openListening = openListening
       ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
+    if (widget.reader.canAsk && !session.api.isDisplay) {
+      session.startProject = (name, books) =>
+          unawaited(startProject(name, books));
+    }
     session.keepDocked = (book) async {
       final player = listening.item?.voice;
       if (player == null || player.r.bookId != book) return;

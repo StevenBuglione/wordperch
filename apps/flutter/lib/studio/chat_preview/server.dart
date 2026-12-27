@@ -16,6 +16,7 @@ import 'chats.dart';
 import 'covers.dart';
 import 'heavy.dart';
 import 'memory.dart';
+import 'projects.dart';
 import 'stage/books.dart';
 import 'tables.dart';
 import 'thinking/scripts.dart';
@@ -43,7 +44,7 @@ class ChatPreviewState extends ChangeNotifier {
   ThinkingReplay? replay;
   bool answered = false, coming = false;
   bool _offline = false, _connected = true, failNext = false, _slow = false;
-  bool lateCovers = false;
+  bool lateCovers = false, projects = false;
   bool get offline => _offline;
   bool get connected => _connected;
   bool get slow => _slow;
@@ -67,6 +68,7 @@ class ChatPreviewClient extends http.BaseClient {
   final ChatPreviewState state;
   final List<Json> books;
   final memory = SampleMemory();
+  final projects = SampleProjects();
   final _threads = <String, Json>{};
   final _messages = <String, List<Json>>{};
   final _tasks = <String, Json>{};
@@ -358,6 +360,7 @@ class ChatPreviewClient extends http.BaseClient {
     if (state.history == SampleHistory.one) return;
     if (state.history == SampleHistory.tables) return tableChats.forEach(add);
     sampleChats.forEach(add);
+    if (state.projects) gather();
   }
 
   void _answered(AnsweredChat chat) {
@@ -516,8 +519,16 @@ class ChatPreviewClient extends http.BaseClient {
       }
       return _space(request, path);
     }
+    if (path.startsWith('me/ai/projects')) {
+      return state.projects
+          ? _projects(request, path, body)
+          : _reply({'code': 'not_found'}, 404);
+    }
     if (path.startsWith('me/ai/known/')) {
       final id = path.split('/')[3];
+      if (request.method == 'DELETE' && projects.forget(id)) {
+        return http.StreamedResponse(const Stream.empty(), 204);
+      }
       if (state.failNext) return _reply({'code': 'unavailable'}, 503);
       Json? line;
       if (request.method == 'DELETE') {
@@ -548,10 +559,13 @@ class ChatPreviewClient extends http.BaseClient {
         }
         final wanted = request.url.queryParameters['q'];
         final about = request.url.queryParameters['book'];
+        final within = request.url.queryParameters['project'];
         final rows =
             [
               for (final row in _threads.values.where(
-                (row) => about == null || row['book'] == about,
+                (row) =>
+                    (about == null || row['book'] == about) &&
+                    (within == null || row['project'] == within),
               ))
                 if (wanted == null)
                   row
@@ -573,6 +587,10 @@ class ChatPreviewClient extends http.BaseClient {
           'title': 'New chat',
           'book': ?book?['id'],
           'bookTitle': ?book?['title'],
+          if (projects.of(body['project'] as String?) case final held?) ...{
+            'project': held['id'],
+            'projectName': held['name'],
+          },
           'choice': body['choice'],
           'createdAt': _now,
           'updatedAt': _now,
@@ -598,14 +616,80 @@ class ChatPreviewClient extends http.BaseClient {
         _threads[id] = {
           ...thread,
           for (final entry in body.entries)
-            if (entry.value != null) entry.key: entry.value,
+            if (entry.value != null && entry.key != 'project')
+              entry.key: entry.value,
         };
+        if (body['project'] case final String to) _move(id, to);
         if (body['choice'] case final Json picked) _use(picked);
         return _reply(_threads[id]);
       }
       return _reply({'thread': _threads[id], 'messages': _messages[id]});
     }
     return inner.send(request);
+  }
+
+  void _move(String id, String to) {
+    final row = {..._threads[id]!}
+      ..remove('project')
+      ..remove('projectName');
+    final held = projects.of(to);
+    if (held != null) projects.hold(held, row['book'] as String?);
+    _threads[id] = {
+      ...row,
+      if (held != null) ...{'project': held['id'], 'projectName': held['name']},
+    };
+  }
+
+  List<Json> _within(Object? project) => [
+    for (final row in _threads.values)
+      if (row['project'] == project) row,
+  ];
+
+  Json? thread(String id) => _threads[id];
+
+  Json project(String id) => _project(projects.of(id)!);
+
+  Json _project(Json row) =>
+      projects.wire(row, _title, _within(row['id']).length);
+
+  http.StreamedResponse _projects(
+    http.BaseRequest request,
+    String path,
+    Json body,
+  ) {
+    if (state.failNext) return _reply({'code': 'unavailable'}, 503);
+    final parts = path.split('/');
+    if (parts.length == 3) {
+      return request.method == 'POST'
+          ? _reply(_project(projects.make(body)), 201)
+          : _reply({'projects': projects.rows.map(_project).toList()});
+    }
+    final row = projects.of(parts[3]);
+    if (row == null) return _reply({'code': 'ai_project_not_found'}, 404);
+    if (parts.last == 'space') {
+      return _reply(projects.space(_project(row), _within(row['id'])));
+    }
+    if (parts.last == 'known') {
+      projects.forgetAll();
+      return http.StreamedResponse(const Stream.empty(), 204);
+    }
+    if (request.method == 'DELETE') {
+      final gone = request.url.queryParameters['chats'] == 'delete';
+      for (final chat in _within(row['id'])) {
+        gone ? _threads.remove(chat['id']) : _move(chat['id'] as String, '');
+      }
+      projects.rows.remove(row);
+      return http.StreamedResponse(const Stream.empty(), 204);
+    }
+    projects.change(row, body);
+    return _reply(_project(row));
+  }
+
+  void gather() {
+    projects.seed();
+    for (final id in SampleProjects.waterChats) {
+      if (_threads.containsKey(id)) _move(id, SampleProjects.water);
+    }
   }
 
   http.StreamedResponse _space(http.BaseRequest request, String path) {
@@ -616,12 +700,22 @@ class ChatPreviewClient extends http.BaseClient {
       _tell({'type': 'space', 'book': book});
       return http.StreamedResponse(const Stream.empty(), 204);
     }
-    return _reply(
-      memory.space(book, _title(book), [
-        for (final row in _threads.values)
-          if (row['book'] == book) row,
+    final about = [
+      for (final row in _threads.values)
+        if (row['book'] == book) row,
+    ];
+    return _reply({
+      ...memory.space(book, _title(book), [
+        for (final row in about)
+          if (row['project'] == null) row,
       ]),
-    );
+      'moved': [
+        for (final held in projects.rows)
+          if (about.where((row) => row['project'] == held['id']).length
+              case final chats when chats > 0)
+            {'project': held['id'], 'name': held['name'], 'chats': chats},
+      ],
+    });
   }
 
   void learn() {
