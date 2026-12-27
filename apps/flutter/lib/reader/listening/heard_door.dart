@@ -32,6 +32,7 @@ class HeardDoor {
   bool get open => _open != null;
 
   HeardBook? _resting;
+  HeardElsewhere? _asking;
 
   void _tell() {
     session.heard.value =
@@ -50,8 +51,12 @@ class HeardDoor {
   }
 
   void _keepOurs() {
-    final book = _resting;
-    if (book != null && book.playing && book.elsewhere != null) book.stayHere();
+    final book = _resting, there = book?.elsewhere;
+    if (book == null || there == null || !book.playing) return;
+    if (!there.begun) return book.stayHere();
+    if (_asking == there) return;
+    _asking = there;
+    session.playRecording?.call(book);
   }
 
   bool holds(String id) => switch (dock.item) {

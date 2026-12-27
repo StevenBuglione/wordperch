@@ -44,14 +44,26 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 summary: None,
                 description: None,
                 needs: Needs::Permission(Permission::ChangeOwn),
-                parameters: &[Parameter {
-                    name: "id",
-                    location: Location::Path,
-                    required: Some(true),
-                    description: None,
-                    deprecated: false,
-                    schema: Schema::Json(r#"{"type": "string"}"#),
-                }],
+                parameters: &[
+                    Parameter {
+                        name: "id",
+                        location: Location::Path,
+                        required: Some(true),
+                        description: None,
+                        deprecated: false,
+                        schema: Schema::Json(r#"{"type": "string"}"#),
+                    },
+                    Parameter {
+                        name: "WordPerch-Finished-At",
+                        location: Location::Header,
+                        required: Some(false),
+                        description: Some(
+                            "With finished: when the book really ended, in seconds, for an end that couldn't be told at the time. If a new reading has begun since, only the day is kept.",
+                        ),
+                        deprecated: false,
+                        schema: Schema::Json(r#"{"type": "integer"}"#),
+                    },
+                ],
                 body: Some(Body {
                     required: true,
                     content: &[Media {

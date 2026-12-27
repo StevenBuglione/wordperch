@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +124,53 @@ void main() {
       expect(journal.revision, 2);
     },
   );
+
+  for (final refused in [false, true]) {
+    test('a new reading begun while an old place is under way is still sent'
+        '${refused ? ' when the old place is refused' : ''}', () async {
+      final under = Completer<void>();
+      final sent = <(int, String?)>[];
+      final api = Api(
+        Uri.parse('https://example.test'),
+        client: MockClient((r) async {
+          final body = jsonDecode(r.body) as Json;
+          sent.add((body['offset'] as int, r.headers['WordPerch-New-Reading']));
+          if (sent.length == 1) await under.future;
+          final stale = refused && sent.length == 1;
+          final now = {...body, 'revision': 4 + sent.length};
+          return http.Response(
+            jsonEncode(
+              stale ? {'code': 'checkpoint_changed', 'current': now} : now,
+            ),
+            stale ? 412 : 200,
+            headers: {'wordperch-reading-began': sent.length > 1 ? '6' : '3'},
+          );
+        }),
+      );
+      addTearDown(api.close);
+      final journal = ReadingJournal(
+        Progress(api, 'e', 'user'),
+        (href: 'a', offset: 900, revision: 4, device: null, at: null),
+        reading: (known: 3, begins: false),
+      );
+      final old = journal.save((href: 'a', offset: 950));
+      await pumpEventQueue();
+      journal.begin();
+      final again = journal.save((href: 'a', offset: 0));
+      under.complete();
+      expect(await old, !refused);
+      if (refused) {
+        expect(await again, isFalse);
+        journal.acceptRevision();
+        expect(await journal.save((href: 'a', offset: 0)), isTrue);
+      } else {
+        expect(await again, isTrue);
+      }
+      expect(sent, [(950, null), (0, 'true')]);
+      expect((journal.reading.known, journal.reading.begins), (6, false));
+      expect(journal.asked, isNull);
+    });
+  }
 }
 
 Discovery homeOf(Json value) => Discovery(

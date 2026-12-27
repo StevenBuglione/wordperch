@@ -144,6 +144,8 @@ pub fn environment(model: &str, relay: &str) -> Result<BTreeMap<String, String>,
         ("OPENCODE_DISABLE_CLAUDE_CODE_SKILLS", "1"),
         ("OPENCODE_DISABLE_CLAUDE_CODE_PROMPT", "1"),
         ("OPENCODE_DISABLE_FILEWATCHER", "1"),
+        ("OPENCODE_DISABLE_MODELS_FETCH", "1"),
+        ("DO_NOT_TRACK", "1"),
     ];
     let mut out: BTreeMap<String, String> = pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
     out.insert("OPENCODE_CONFIG_CONTENT".into(), config);

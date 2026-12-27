@@ -24,6 +24,7 @@ abstract interface class FilmPlayer implements Listenable {
   String? get sound;
   String? get subtitle;
   String? get line;
+  bool get silent;
   Future<void> open(
     Uri address, {
     required Duration start,
@@ -78,6 +79,8 @@ class Watching extends ChangeNotifier {
   bool get kept => _kept != null && _kept == at;
   VideoWork? get about => _about;
   bool get trailer => _trailer;
+  bool get silent => player.silent;
+  VideoFile? get file => _trailer ? null : _about?.file;
   FilmTrouble? get trouble => _trouble;
   bool get over => _over;
   bool get ran => _ran;

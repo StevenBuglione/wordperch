@@ -11,8 +11,12 @@ import os
 import pathlib
 import statistics
 import subprocess
+import sys
 import tempfile
 import threading
+
+sys.path.append(str(pathlib.Path(__file__).resolve().parents[3] / "tools/dev"))
+import silent  # noqa: E402,F401  Nothing started here can make a sound.
 
 FRAME = """<body style="margin:0"><iframe src="/index.html"
 style="border:0;width:402px;height:874px"></iframe>""".encode()

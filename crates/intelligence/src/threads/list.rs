@@ -83,7 +83,7 @@ impl Threads {
         fences: Option<&[Fence]>,
     ) -> Result<Vec<Thread>> {
         let columns = format!(", NOT EXISTS (SELECT 1 FROM ai_message m WHERE m.thread_id=t.id) OR ({TITLED})");
-        let before = FENCE.replace(":fences", "?");
+        let before = format!("WITH {} ", FENCE.replace(":fences", "?"));
         let found = self.rows(db, (&before, &columns), clause, args, |r| r.get(super::COLUMNS))?;
         Self::dressed(db, found, fences)
     }
@@ -103,7 +103,7 @@ fn found(
         "m.text LIKE :said ESCAPE '\\'"
     };
     let mut statement = db.prepare(&format!(
-        "{FENCE}SELECT m.thread_id, m.text, max(m.seq) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+        "WITH {FENCE} SELECT m.thread_id, m.text, max(m.seq) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
             WHERE t.principal_id=:reader AND {said} AND (:fences IS NULL OR ({VISIBLE})) GROUP BY m.thread_id"
     ))?;
     let mut rows = statement.query(named_params! {":fences": fences, ":reader": reader, ":said": phrase.or(like)})?;

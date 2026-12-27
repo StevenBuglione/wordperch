@@ -8,7 +8,7 @@
 `qualify` runs the candidate program in WordPerch's real sandbox, in a Podman store made for the run and deleted after
 it, against stand-ins for its vendor. Nothing is downloaded: give the vendor's program file and each library package the
 recipe names with --file, and they are matched by SHA-256. No account is used and no request leaves the machine. The
-result says whether each check passed: contract, canary, tool-refusal and sign-in.
+result says whether each check passed: contract, canary, tool-refusal, cancel, quiet and sign-in.
 
 `prepare` accepts only passing results for exactly these recipe bytes, one from each platform the recipe offers. It
 writes a folder to publish from and prints the commands. It never publishes, signs or reads a key.
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STAND_INS = ROOT / "tools/dev/opencode"
 HELPERS = ("prepare", "relay", "claudelaunch", "vendorstub")
 MEDIA_TYPE = "application/vnd.wordperch.agent.recipe.v1+json"
-CHECKS = ("contract", "canary", "tool-refusal", "sign-in")
+CHECKS = ("contract", "canary", "tool-refusal", "cancel", "quiet", "sign-in")
 PROGRAMS = ("claude", "codex", "opencode")
 ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
 

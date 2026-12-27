@@ -6,6 +6,7 @@ import '../api.dart';
 import '../api/models.g.dart';
 import '../catalog.dart';
 import '../plays_here.dart';
+import '../which_reading.dart';
 import 'kept_item.dart';
 import 'sound_files.dart';
 import 'storage.dart';
@@ -72,6 +73,7 @@ class KeptRecording implements KeptItem {
   Json get tags => {...?data['tags'] as Json?};
 
   int get revision => data['revision'] as int? ?? 0;
+  WhichReading get reading => readingIn(data);
   RecordedPlace? get place => _place(data['place']);
   RecordedPlace? get doubt => _place(data['doubt']);
   static RecordedPlace? _place(Object? kept) => switch (kept) {
@@ -231,7 +233,7 @@ class KeptRecordings {
     });
   }
 
-  Future<void> learn(AudiobookDetails now) async {
+  Future<void> learn(AudiobookDetails now, {int? began}) async {
     final id = now.audiobook.id, kept = await whole(id);
     if (kept == null) return;
     if (now.version != kept.version) {
@@ -244,7 +246,7 @@ class KeptRecordings {
       (kept) => {
         ...KeptRecording._facts(now),
         'outdated': null,
-        if (!kept.waiting) ..._at(now.audiobook.place),
+        if (!kept.waiting) ..._at(now.audiobook.place, began),
       },
     );
   }
@@ -264,7 +266,7 @@ class KeptRecordings {
     );
   }
 
-  Future<void> finish(AudiobookDetails now) async {
+  Future<void> finish(AudiobookDetails now, {int? began}) async {
     await _write(now);
     await _change(
       now.audiobook.id,
@@ -274,7 +276,7 @@ class KeptRecordings {
         'paused': null,
         'tags': null,
         'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-        if (!kept.waiting) ..._at(now.audiobook.place),
+        if (!kept.waiting) ..._at(now.audiobook.place, began),
       },
     );
   }
@@ -330,17 +332,30 @@ class KeptRecordings {
     return same;
   }
 
-  static Json _at(AudiobookPlace? place) => {
+  static Json _which(WhichReading reading) => {
+    'placeReading': null,
+    'placeBegins': null,
+    ...reading.kept,
+  };
+
+  static Json _at(AudiobookPlace? place, int? began) => {
     'place': place == null ? null : [place.part, place.atMs],
     'revision': place?.revision,
     'placedAt': place?.savedAt,
     'unsent': null,
     'doubt': null,
+    ..._which((known: began, begins: false)),
   };
 
-  Future<void> stay(String id, RecordedPlace here, int revision) => _change(
+  Future<void> stay(
+    String id,
+    RecordedPlace here,
+    int revision, [
+    WhichReading reading = anyReading,
+  ]) => _change(
     id,
     (_) => {
+      ..._which(reading),
       'place': [here.part, here.at],
       'revision': revision,
       'placedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
@@ -357,8 +372,8 @@ class KeptRecordings {
         : null,
   );
 
-  Future<void> sent(String id, AudiobookPlace? there) =>
-      _change(id, (_) => _at(there));
+  Future<void> sent(String id, AudiobookPlace? there, {int? began}) =>
+      _change(id, (_) => _at(there, began));
 
   Future<Uint8List?> cover(String id) async {
     try {

@@ -92,6 +92,10 @@ impl RelayLine {
         router::text(&self.0, "path")
     }
 
+    pub fn host(&self) -> Option<String> {
+        router::text(&self.0, "host")
+    }
+
     pub fn decision(&self) -> Option<String> {
         router::text(&self.0, "decision")
     }
@@ -488,7 +492,14 @@ mod tests {
             Err("the relay is reached only at its internal address")
         );
         let env = environment("meta/muse", "http://10.89.0.2:8080/api/v1").unwrap();
-        assert_eq!(env.len(), 17);
+        assert_eq!(env.len(), 19);
+        for quiet in [
+            "OPENCODE_DISABLE_AUTOUPDATE",
+            "OPENCODE_DISABLE_MODELS_FETCH",
+            "DO_NOT_TRACK",
+        ] {
+            assert_eq!(env[quiet], "1", "{quiet}");
+        }
         assert!(!env.values().any(|v| v.contains("sk-or-")));
     }
 

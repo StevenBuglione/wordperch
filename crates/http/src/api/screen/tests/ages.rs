@@ -130,6 +130,46 @@ async fn a_film_of_unknown_age_is_hidden_from_a_reader_with_an_age_limit() {
 }
 
 #[tokio::test]
+async fn a_film_kept_off_the_tv_is_nowhere_on_it_and_stays_with_its_reader() {
+    let (world, work) = shared_with_kit().await;
+    rated(&world, Some(12));
+    let before = sees(&world, ANN, &work).await;
+    let nothing: [&str; 0] = [];
+    let off = format!("me/video/works/{work}/off-tv");
+    assert_eq!(world.send(ANN, "PUT", &off, &json!({"offTv": true})).await.0, 204);
+    assert_eq!(sees(&world, TV, &work).await, nothing);
+    assert_eq!(sees(&world, ANN, &work).await, before);
+    assert_eq!(world.send(ANN, "PUT", &off, &json!({"offTv": false})).await.0, 204);
+    assert!(sees(&world, TV, &work).await.contains(&"trailers"));
+}
+
+#[tokio::test]
+async fn history_reaches_past_films_a_reader_may_no_longer_watch() {
+    let (world, work) = shared_with_kit().await;
+    rated(&world, Some(12));
+    world
+        .db
+        .execute(
+            "INSERT INTO screen_works(id, kind, title, name, added_at) VALUES ('gone', 'FILM', 'Gone', 'gone', 1)",
+            [],
+        )
+        .unwrap();
+    for at in 100..160 {
+        remembered(&world, "gone", at);
+    }
+    remembered(&world, &work, 10);
+    let seen = world.get(KIT, "me/video/history").await;
+    assert_eq!(seen["watched"].as_array().unwrap().len(), 1);
+    assert_eq!(seen["watched"][0]["startedAt"], 10);
+}
+
+fn remembered(world: &World, work: &str, at: i64) {
+    let values = rusqlite::params![format!("play-{at}"), KIT, work, at];
+    let kept = "INSERT INTO watch_history(id, principal_id, work, started_at, ended_at) VALUES (?1, ?2, ?3, ?4, ?4)";
+    world.db.execute(kept, values).unwrap();
+}
+
+#[tokio::test]
 async fn a_film_that_loses_its_age_stops_and_leaves_no_trace_for_a_reader_with_a_limit() {
     let (world, work) = shared_with_kit().await;
     rated(&world, Some(12));

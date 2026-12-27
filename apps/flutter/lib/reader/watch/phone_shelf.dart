@@ -13,6 +13,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'film_feed.dart';
+import 'history_page.dart';
 import 'open.dart';
 import 'phone_cards.dart';
 import 'words.dart';
@@ -49,6 +50,16 @@ class _PhoneFilmShelfState extends State<PhoneFilmShelf> {
               context.words.commonBack,
               Icons.arrow_back_ios_new,
               () => Navigator.pop(context),
+              flat: true,
+            ),
+          ),
+          trailing: GlassSurface(
+            child: circle(
+              context.words.watchHistory,
+              Icons.history,
+              () => unawaited(
+                showFilmHistory(context, widget.session, widget.book),
+              ),
               flat: true,
             ),
           ),

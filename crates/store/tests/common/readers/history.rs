@@ -586,4 +586,11 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO ai_chat_book VALUES('thread-1','alice','diary',1700008710)",
         ],
     ),
+    (
+        super::READING_STARTS,
+        &[
+            "INSERT INTO reading_start VALUES('alice','harbor-e',2,1700008700)",
+            "INSERT INTO audiobook_start VALUES('alice','tide-recording',3,1700008800)",
+        ],
+    ),
 ];

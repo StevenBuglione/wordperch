@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 
 use wordperch_core::db::Db;
-use wordperch_core::reading::checkpoint::Checkpoint;
+use wordperch_core::reading::checkpoint::{Checkpoint, Reading};
 
 use super::{
     BOOK, DAY, EDITION, FIRST, FIRST_LENGTH, MISSING, NOW, OTHER, PREVIOUS, PRIOR_EDITION, READER, SECOND, held, place,
@@ -88,6 +88,7 @@ where
                 offset: 500,
                 expected_revision: None,
                 saved_by: Some("TV"),
+                reading: Reading::default(),
             },
         ),
     )?;
@@ -105,6 +106,7 @@ where
                 offset: 3,
                 expected_revision: Some(7),
                 saved_by: Some("TV"),
+                reading: Reading::default(),
             },
         ),
     )?;
@@ -121,6 +123,7 @@ where
                 offset: -5,
                 expected_revision: Some(1),
                 saved_by: None,
+                reading: Reading::default(),
             },
         ),
     )?;
@@ -137,6 +140,7 @@ where
                 offset: 3,
                 expected_revision: None,
                 saved_by: None,
+                reading: Reading::default(),
             },
         ),
         "book_not_found",

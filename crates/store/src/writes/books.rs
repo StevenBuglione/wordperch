@@ -20,7 +20,7 @@ const OF_AN_ADDED_COPY: &str = "id IN (SELECT c.work_id FROM today.library_copy 
      SELECT 1 FROM main.library_copy k WHERE k.id=c.id OR (k.connection_id=c.connection_id AND \
      k.upstream_series=c.upstream_series)))";
 
-const ADDED: [Added; 13] = [
+const ADDED: [Added; 14] = [
     Added {
         of: OF_AN_ADDED_COPY,
         ..added("library_series", &["id"])
@@ -29,6 +29,7 @@ const ADDED: [Added; 13] = [
     added("folder_entry", &["id"]),
     added("reading_edition", &["id"]),
     added("reading_resource", &["edition_id", "href"]),
+    added("reading_block", &["edition_id", "id"]),
     added("library_copy_edition", &["copy_id", "edition_id"]),
     added("edition_metadata", &["edition_id"]),
     added("work_alias", &["alias"]),

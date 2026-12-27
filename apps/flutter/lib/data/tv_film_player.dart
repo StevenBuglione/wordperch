@@ -20,7 +20,7 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
   }
 
   int _turn = 0;
-  bool _closed = false;
+  bool _closed = false, _silent = false;
   FilmState _state = FilmState.opening;
   Duration _at = Duration.zero, _told = Duration.zero;
   Duration? _length;
@@ -42,6 +42,9 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
   String? get subtitle => _subtitle;
   @override
   String? get line => _line;
+
+  @override
+  bool get silent => _silent;
 
   @override
   Duration get at {
@@ -80,6 +83,7 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
         _subtitles = _tracks(given['subtitles']);
         _sound = given['sound'] as String?;
         _subtitle = given['subtitle'] as String?;
+        _silent = given['silent'] == true;
       default:
         return;
     }
@@ -121,6 +125,7 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
     _length = null;
     _line = _sound = _subtitle = null;
     _sounds = _subtitles = const [];
+    _silent = false;
     _beat();
     notifyListeners();
     return _tell('open', {

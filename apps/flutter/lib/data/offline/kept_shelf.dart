@@ -6,6 +6,7 @@ import '../../speech/music_output.dart';
 import '../api.dart';
 import '../api/models.g.dart';
 import '../audiobooks.dart';
+import '../which_reading.dart';
 import 'kept_recordings.dart';
 import 'left_hearings.dart';
 
@@ -44,15 +45,63 @@ class KeptShelf extends AudiobookShelf {
     if (mine == null) return super.details(id);
     try {
       final now = await _asked(id, mine).timeout(patience);
-      await _quietly(() => kept.learn(now));
+      await _quietly(() => kept.learn(now, began: began(id)));
       return now;
     } on ApiFailure catch (failure) {
       if (!failure.unavailable) rethrow;
-      return await kept.details(id) ?? (throw failure);
+      return await _asKept(id) ?? (throw failure);
     } on TimeoutException catch (_) {
-      return await kept.details(id) ?? super.details(id);
+      return await _asKept(id) ?? super.details(id);
     }
   }
+
+  Future<AudiobookDetails?> _asKept(String id) async {
+    final details = await kept.details(id);
+    if (details != null) learnBegan(id, (await kept.of(id))?.reading.known);
+    return details;
+  }
+
+  @override
+  Future<EarlierPlace?> earlier(AudiobookDetails now) async {
+    final id = now.audiobook.id;
+    EarlierPlace? over(
+      String version,
+      RecordedPlace? place,
+      int revision,
+      WhichReading reading,
+    ) =>
+        place != null &&
+            version == now.version &&
+            reading.isOver(began(id), revision: revision)
+        ? (place: place, revision: revision, reading: reading)
+        : null;
+    try {
+      final mine = await kept.whole(id);
+      if (mine != null && mine.waiting) {
+        return over(mine.version, mine.place, mine.revision, mine.reading);
+      }
+      final left = await _left.of(id);
+      return left == null
+          ? null
+          : over(left.version, left.place, left.revision, left.reading);
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  bool isEarlier(KeptRecording mine) =>
+      mine.waiting &&
+      mine.reading.isOver(began(mine.id), revision: mine.revision);
+
+  @override
+  Future<void> leaveEarlier(String id, AudiobookPlace? there) =>
+      _quietly(() async {
+        if (await _left.of(id) case final left?) await _left.remove(left);
+        final mine = await kept.whole(id);
+        if (mine != null && mine.waiting) {
+          await kept.sent(id, there, began: began(id));
+        }
+      });
 
   Future<AudiobookDetails> _asked(String id, KeptRecording mine) async {
     if (mine.waiting) await send(id);
@@ -74,31 +123,45 @@ class KeptShelf extends AudiobookShelf {
     required RecordedPlace place,
     required int revision,
     required String key,
+    WhichReading reading = anyReading,
   }) async {
-    Future<PlaceKept> ask(int revision, String key) => super.keep(
-      id,
-      version: version,
-      place: place,
-      revision: revision,
-      key: key,
-    );
+    Future<PlaceKept> ask(int revision, String key, WhichReading reading) =>
+        super.keep(
+          id,
+          version: version,
+          place: place,
+          revision: revision,
+          key: key,
+          reading: reading,
+        );
     final mine = await _whole(id);
-    if (mine == null) return ask(revision, key);
+    if (mine == null) {
+      final reply = await ask(revision, key, reading);
+      if (reply.saved) await leaveEarlier(id, reply.place);
+      return reply;
+    }
+    final which = mine.waiting && mine.reading.begins ? reading.begun : reading;
     var here = mine.version == version;
     if (here) {
       try {
-        await kept.stay(id, place, revision);
+        await kept.stay(id, place, revision, which);
       } on Object catch (_) {
         here = false;
       }
     }
     try {
-      var reply = await ask(revision, key);
+      var reply = await ask(revision, key, which);
       final there = reply.place;
       if (!reply.saved && there != null && _ours(mine, there)) {
-        reply = await ask(there.revision, operationId());
+        reply = await ask(
+          there.revision,
+          operationId(),
+          which.saved(reply.began),
+        );
       }
-      if (reply.saved) await _quietly(() => kept.sent(id, reply.place));
+      if (reply.saved) {
+        await _quietly(() => kept.sent(id, reply.place, began: reply.began));
+      }
       return reply;
     } on ApiFailure catch (failure) {
       if (!here || !failure.unavailable) rethrow;
@@ -111,6 +174,7 @@ class KeptShelf extends AudiobookShelf {
           revision: revision,
           savedAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         ),
+        began: which.known,
       );
     }
   }
@@ -118,15 +182,16 @@ class KeptShelf extends AudiobookShelf {
   bool _ours(KeptRecording mine, AudiobookPlace there) =>
       mine.doubt != null && AudiobookJournal.at(there) == mine.doubt;
 
-  Future<void> send(String id) async {
+  Future<bool> send(String id) async {
     final mine = await kept.whole(id);
     final here = mine?.place;
-    if (mine == null || here == null || !mine.waiting) return;
+    if (mine == null || here == null || !mine.waiting) return true;
     final (:arrived, :there) = await _deliver(
       id,
       version: mine.version,
       here: here,
       revision: mine.revision,
+      reading: mine.reading,
       ours: (there) => _ours(mine, there),
       parts: () async => (await kept.details(id))?.parts,
     );
@@ -134,9 +199,10 @@ class KeptShelf extends AudiobookShelf {
       case true:
         await _settled(id, here, there);
       case false:
-        await kept.sent(id, there);
+        await kept.sent(id, there, began: began(id));
       case null:
     }
+    return arrived != null;
   }
 
   Future<({bool? arrived, AudiobookPlace? there})> _deliver(
@@ -144,13 +210,20 @@ class KeptShelf extends AudiobookShelf {
     required String version,
     required RecordedPlace here,
     required int revision,
+    required WhichReading reading,
     required bool Function(AudiobookPlace there) ours,
     required Future<List<AudiobookPart>?> Function() parts,
   }) async {
     final there = await place(id);
+    final arrived = there != null && ours(there);
+    if (!arrived && reading.isOver(began(id), revision: revision)) {
+      return (arrived: null, there: there);
+    }
+    final which = arrived ? reading.saved(began(id)) : reading;
     if (there != null &&
         there.revision != revision &&
-        !ours(there) &&
+        !arrived &&
+        !reading.begins &&
         Recording.beyond(AudiobookJournal.at(there), here)) {
       return (arrived: false, there: there);
     }
@@ -164,6 +237,7 @@ class KeptShelf extends AudiobookShelf {
         place: at,
         revision: there?.revision ?? 0,
         key: operationId(),
+        reading: which,
       );
       return (arrived: reply.saved ? true : null, there: reply.place);
     }
@@ -189,6 +263,7 @@ class KeptShelf extends AudiobookShelf {
         version: mine.version,
         place: here,
         revision: mine.revision,
+        reading: mine.reading,
         parts: details?.parts ?? const [],
       ),
     );
@@ -204,6 +279,7 @@ class KeptShelf extends AudiobookShelf {
           version: left.version,
           here: left.place,
           revision: left.revision,
+          reading: left.reading,
           ours: (_) => false,
           parts: () async => left.parts,
         );
@@ -223,7 +299,9 @@ class KeptShelf extends AudiobookShelf {
     RecordedPlace sent,
     AudiobookPlace? there,
   ) async {
-    if ((await kept.of(id))?.place == sent) await kept.sent(id, there);
+    if ((await kept.of(id))?.place == sent) {
+      await kept.sent(id, there, began: began(id));
+    }
   }
 
   Future<int> sendAll() async {
@@ -235,8 +313,7 @@ class KeptShelf extends AudiobookShelf {
     for (final one in await kept.list()) {
       if (!one.waiting) continue;
       try {
-        await send(one.id);
-        sent++;
+        if (await send(one.id)) sent++;
       } on ApiFailure catch (failure) {
         if (failure.unavailable) return sent;
         if (failure.status == 404) _refused.add(one.id);

@@ -363,6 +363,7 @@ class TvControls extends ChangeNotifier {
       final journal = r.journal;
       if (journal.saved == null && journal.initial == null) r.changed = true;
       if (!await r.save()) {
+        if (journal.begun) throw const ApiFailure(409, 'place_changed');
         journal.acceptRevision();
         r.changed = true;
         if (!await r.save()) throw const ApiFailure(409, 'place_changed');

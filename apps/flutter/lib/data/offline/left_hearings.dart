@@ -1,6 +1,7 @@
 import '../../domain/recording.dart';
 import '../api.dart';
 import '../api/models.g.dart';
+import '../which_reading.dart';
 import 'storage.dart';
 
 bool _validHearing(Json left) =>
@@ -21,18 +22,21 @@ class LeftHearing {
     required RecordedPlace place,
     required int revision,
     required List<AudiobookPart> parts,
+    WhichReading reading = anyReading,
   }) => LeftHearing({
     'recording': recording,
     'version': version,
     'part': place.part,
     'at': place.at,
     'revision': revision,
+    ...reading.kept,
     'parts': [for (final part in parts) part.toJson()],
   });
 
   String get recording => data['recording'] as String;
   String get version => data['version'] as String;
   int get revision => data['revision'] as int;
+  WhichReading get reading => readingIn(data);
   RecordedPlace get place => (part: data['part'] as int, at: data['at'] as int);
   List<AudiobookPart> get parts => [
     for (final part in (data['parts'] as List).cast<Json>())
@@ -55,6 +59,9 @@ class LeftHearings {
       ..removeWhere((other) => other['recording'] == left.recording)
       ..add(left.data),
   );
+
+  Future<LeftHearing?> of(String recording) async =>
+      (await all()).where((left) => left.recording == recording).firstOrNull;
 
   Future<void> remove(LeftHearing left) => _queue.update(
     (all) => all.removeWhere((other) => same.equals(other, left.data)),

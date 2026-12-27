@@ -25,6 +25,7 @@ const SHORT: usize = 60;
 const LARGEST: usize = 16_384;
 const MOST_CHANGES: usize = 40;
 pub(super) const INVALID: &str = "invalid_helper";
+const FAILED: &str = "helper_failed";
 
 #[derive(Debug)]
 pub(super) enum Nobody {}
@@ -108,7 +109,7 @@ impl Made {
     }
 
     pub(super) fn of<S: Services>(helper: &Helper) -> Result<Self> {
-        let creation = S::Creations::read(&helper.file).map_err(|_| Error::Failure("helper_failed"))?;
+        let creation = S::Creations::read(&helper.file).map_err(|_| Error::Failure(FAILED))?;
         Ok(Self {
             example: helper.example.clone(),
             file: helper.file.clone(),
@@ -124,7 +125,7 @@ pub(super) fn made<S: Services>(example: &str, language: Language) -> Result<Mad
         .iter()
         .find(|(id, _)| *id == example)
         .ok_or(Error::Failure("helper_not_found"))?;
-    let creation = S::Creations::read(file).map_err(|_| Error::Failure("helper_failed"))?;
+    let creation = S::Creations::read(file).map_err(|_| Error::Failure(FAILED))?;
     Ok(Made {
         example: Some(example.to_owned()),
         file: (*file).to_owned(),
@@ -179,7 +180,7 @@ pub(super) fn ahead<S: Services>(here: &Here<'_, S>, said: Said<'_>, rule: &str,
     let asked = here.asked(said, kept, Because::Time, Screen::Own);
     let done = S::Creations::run(said.creation, rule, &asked, &here.own, None::<&Nobody>);
     here.own.sound()?;
-    let ran = done.map_err(|_| Error::Failure("helper_failed"))?;
+    let ran = done.map_err(|_| Error::Failure(FAILED))?;
     drop(S::Creations::keep(said.creation, kept, &ran.changes));
     Ok(ran)
 }
@@ -229,6 +230,20 @@ impl Opened {
         then.card(said, &kept, screen)
     }
 
+    fn promised<S: Services>(
+        &self,
+        db: &Connection,
+        zone: &Zone,
+        shown: (Said<'_>, Screen),
+        due: &Due,
+        kept: Kept,
+    ) -> Result<Option<t::HelperCard>> {
+        match self.announced::<S>(db, zone, shown, due, kept) {
+            Err(Error::Failure(FAILED)) => Ok(None),
+            card => card.map(Some),
+        }
+    }
+
     pub(super) fn page<S: Services>(&self, db: &Connection, id: &str) -> Result<t::Helper> {
         self.check::<S>(db)?;
         let helper = self.one::<S>(db, id)?;
@@ -252,8 +267,11 @@ impl Opened {
         if bare(&card)
             && let (Some(due), Some(next)) = (due, &next)
         {
-            card = self.announced::<S>(db, &zone, (said, self.screen(helper.on_tv)), &due, kept)?;
-            card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
+            let shown = (said, self.screen(helper.on_tv));
+            if let Some(promised) = self.promised::<S>(db, &zone, shown, &due, kept)? {
+                card = promised;
+                card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
+            }
         }
         card.diary = written.map(|written| written.card);
         Ok(t::Helper {
@@ -313,8 +331,9 @@ impl Opened {
         };
         if bare(&card)
             && let Some(due) = &due
+            && let Some(promised) = self.promised::<S>(db, zone, (said, Screen::Own), due, kept)?
         {
-            card = self.announced::<S>(db, zone, (said, Screen::Own), due, kept)?;
+            card = promised;
         }
         Ok(t::HelperRow {
             state,

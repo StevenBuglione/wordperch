@@ -114,11 +114,64 @@ const PLACES: [&str; 2] = ["audiobook_place_receipt", "audiobook_place"];
 const MUSIC: [&str; 2] = ["audiobook_music", "audiobook_music_on"];
 
 pub(crate) fn start_over(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
+    for audiobook in audiobooks {
+        db.execute(
+            "INSERT INTO audiobook_start(principal_id,recording_id,revision,at)
+             SELECT ?1,r.id,MIN(MAX(COALESCE(p.revision,0),COALESCE(s.revision,0)),2147483646)+1,
+                CAST(strftime('%s','now') AS INTEGER)
+             FROM audiobook_recording r
+             LEFT JOIN audiobook_place p ON p.recording_id=r.id AND p.principal_id=?1
+             LEFT JOIN audiobook_start s ON s.recording_id=r.id AND s.principal_id=?1
+             WHERE r.audiobook_id=?2
+             ON CONFLICT(principal_id,recording_id) DO UPDATE SET revision=excluded.revision,at=excluded.at",
+            [reader, audiobook],
+        )?;
+    }
     erase(db, &PLACES, reader, audiobooks)
+}
+
+pub(crate) fn began(db: &Connection, reader: &str, recording: &str) -> Result<i32> {
+    let mut query =
+        db.prepare_cached("SELECT revision FROM audiobook_start WHERE principal_id=? AND recording_id=?")?;
+    Ok(query
+        .query_row([reader, recording], |r| r.get(0))
+        .optional()?
+        .unwrap_or(0))
+}
+
+pub(crate) fn began_in(db: &Connection, asked: Asked<'_>, id: &str) -> Result<i32> {
+    match shelf::playing(db, asked, id)? {
+        Some(playing) => began(db, asked.reader, &playing.recording),
+        None => Ok(0),
+    }
+}
+
+pub(crate) fn begun_at(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<Option<i64>> {
+    let mut query = db.prepare_cached(
+        "SELECT MAX(s.at) FROM audiobook_start s JOIN audiobook_recording r ON r.id=s.recording_id
+         WHERE s.principal_id=? AND r.audiobook_id=?",
+    )?;
+    let mut latest = None;
+    for audiobook in audiobooks {
+        latest = latest.max(query.query_row([reader, audiobook], |r| r.get(0))?);
+    }
+    Ok(latest)
+}
+
+fn starts_again(db: &Connection, recording: &str, current: Option<&Place>, beginning: bool) -> rusqlite::Result<bool> {
+    let Some(place) = current.filter(|_| beginning) else {
+        return Ok(false);
+    };
+    let mut query = db.prepare_cached(
+        "SELECT NOT EXISTS(SELECT 1 FROM audiobook_part WHERE recording_id=?1
+            AND (part>?2 OR part=?2 AND (length_ms IS NULL OR length_ms>?3)))",
+    )?;
+    query.query_row(params![recording, place.part, place.at_ms], |r| r.get(0))
 }
 
 pub(crate) fn forget(db: &Connection, reader: &str, audiobooks: &[String]) -> rusqlite::Result<()> {
     erase(db, &PLACES, reader, audiobooks)?;
+    erase(db, &["audiobook_start"], reader, audiobooks)?;
     erase(db, &MUSIC, reader, audiobooks)
 }
 
@@ -155,13 +208,23 @@ pub(crate) fn save(db: &Connection, asked: Asked<'_>, id: &str, new: NewPlace<'_
         Repeat::Same => return Ok(current.map_or(Saved::Stale(None), Saved::Saved)),
         Repeat::Other => return Ok(Saved::Reused),
     }
-    if outdated(new.guard, current.as_ref()) {
+    let began = began(db, asked.reader, recording)?;
+    let removed = began > 0 && current.is_none() && new.guard.stood();
+    if removed || new.reading.is_over(began) || outdated(new.guard, current.as_ref()) {
         return Ok(Saved::Stale(current));
     }
-    let revision = current.map_or(0, |place| place.revision);
-    let Some(revision) = revision.checked_add(1) else {
+    let beginning = new.part == 0 && at == 0;
+    let begins = new.reading.begins || starts_again(db, recording, current.as_ref(), beginning)?;
+    let Some(revision) = current.map_or(Some(began.max(1)), |place| place.revision.checked_add(1)) else {
         return Ok(Saved::Reused);
     };
+    if begins {
+        db.execute(
+            "INSERT INTO audiobook_start(principal_id,recording_id,revision,at) VALUES(?,?,?,?)
+             ON CONFLICT(principal_id,recording_id) DO UPDATE SET revision=excluded.revision,at=excluded.at",
+            params![asked.reader, recording, revision, now],
+        )?;
+    }
     db.execute(
         "INSERT INTO audiobook_place(principal_id,recording_id,part,at_ms,revision,saved_at,saved_by)
          VALUES(?,?,?,?,?,?,?) ON CONFLICT(principal_id,recording_id) DO UPDATE SET part=excluded.part,

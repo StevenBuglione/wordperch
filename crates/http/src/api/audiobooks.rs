@@ -27,6 +27,7 @@ use super::account::{Call, Private, Stop, finish, ok};
 use super::catalog::{Reader, native};
 use super::listeners::Listeners;
 use super::reading::{param, signed_in};
+use super::starts;
 use super::support::error;
 use crate::Services;
 
@@ -234,9 +235,13 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> R
 
 async fn one<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
-    let found = asking(api, &reader, move |db, asked| S::Audiobooks::audiobook(db, asked, &id)).await?;
+    let (found, began) = asking(api, &reader, move |db, asked| {
+        let found = S::Audiobooks::audiobook(db, asked, &id)?;
+        Ok((found, S::Audiobooks::began(db, asked, &id)?))
+    })
+    .await?;
     let book = found.ok_or_else(no_audiobook)?;
-    Ok(ok(&AudiobookDetails {
+    let reply = ok(&AudiobookDetails {
         audiobook: shown(book.listed),
         about: book.about,
         language: book.language,
@@ -253,5 +258,6 @@ async fn one<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: S
             })
             .collect(),
         chapters: book.chapters.into_iter().map(shown_chapter).collect(),
-    }))
+    });
+    Ok(starts::told(reply, began))
 }

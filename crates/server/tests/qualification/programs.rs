@@ -101,7 +101,7 @@ async fn chatgpt(hosting: Hosting, state: &Path, canary: &str) -> Result<Connect
     })
 }
 
-async fn openrouter(hosting: Hosting, state: &Path) -> Result<Connected, String> {
+pub(crate) async fn route() -> Result<(OpenRouter, Router), String> {
     let router = Router::start().await;
     router.fix(
         &format!("/generation?id={GENERATION}"),
@@ -116,6 +116,11 @@ async fn openrouter(hosting: Hosting, state: &Path) -> Result<Connected, String>
     let route = RouterRoute::new(MODEL, "synthetic", ceiling, Retention::FreeSample).map_err(|e| format!("{e:?}"))?;
     let keys = Keys::with(READER, &router::good());
     let openrouter = OpenRouter::new(keys, route, &router.base, true).reconciliation(quick);
+    Ok((openrouter, router))
+}
+
+async fn openrouter(hosting: Hosting, state: &Path) -> Result<Connected, String> {
+    let (openrouter, router) = route().await?;
     let relay = opencode::bundled_relay(hosting.runtime.clone(), state.join("ca.pem"));
     Ok(Connected {
         provider: Box::new(OpenCodeProvider::new(openrouter, hosting, relay, None)),

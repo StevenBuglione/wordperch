@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show HandshakeException;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,9 @@ class FirstStart {
     if (wait > Duration.zero) await Future<void>.delayed(wait);
     if (request.url.host == 'nobody.example.com') {
       throw http.ClientException('No route to host');
+    }
+    if (request.url.host == 'stranger.example.com') {
+      throw const HandshakeException('CERTIFICATE_VERIFY_FAILED');
     }
     if (request.url.host == 'other.example.com') {
       return http.Response('<html>Welcome</html>', 200);

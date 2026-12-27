@@ -325,6 +325,8 @@ class _NativeReader extends State<NativeReader> {
   String Function(ReaderStrings) trouble(Object problem, Uri? address) =>
       switch (problem) {
         FormatException() => (w) => w.appConnectEnterAddress,
+        ApiFailure(status: 0, code: 'untrusted') =>
+          (w) => w.appConnectUntrusted(address),
         ApiFailure(status: 0) => (w) => w.appConnectUnreachable(address),
         ApiFailure() => (w) => w.appConnectNotWordperch,
         _ => (w) => w.optionsStatusStorage,

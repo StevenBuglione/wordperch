@@ -93,6 +93,7 @@ impl shared::SharedBook for SharedFake<'_> {
             href: href.into(),
             offset,
             device: None,
+            reading: checkpoint::Reading::default(),
         };
         let text = self.text(href)?;
         let current = self.checkpoint.as_ref().map(|c| c.revision);
