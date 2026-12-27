@@ -9,6 +9,8 @@ import '../domain/store_build.dart';
 import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
 import 'request_watch.dart';
+import 'secure_connection.dart'
+    if (dart.library.js_interop) 'secure_connection_web.dart';
 import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
@@ -351,6 +353,10 @@ class Api {
     } on http.ClientException {
       if (!_closed && !abort.isCompleted) answered(null);
       throw ApiFailure(0, _closed ? 'cancelled' : 'network');
+    } on Exception catch (problem) {
+      if (!refusedSecurely(problem)) rethrow;
+      answered(null);
+      throw const ApiFailure(0, 'untrusted');
     } finally {
       _inFlight.remove(abort);
     }
