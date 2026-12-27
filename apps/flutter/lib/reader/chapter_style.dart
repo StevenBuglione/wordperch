@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/notes.dart';
 import '../domain/text_anchor.dart';
+import 'i18n/language.dart';
 
 typedef Figure = ({int at, String path, String alt});
 typedef InlineNote = ({int start, int end, String body});
@@ -110,7 +111,7 @@ class ChapterStyle {
       (s) => s.kind == 'highlight' && s.start < end && s.end > start,
     );
     if (ranges.isEmpty) return null;
-    if (!full) return 'Highlighted';
+    if (!full) return shownWords.readerHighlighted;
     final words = ranges
         .map(
           (s) => source.substring(
@@ -119,7 +120,7 @@ class ChapterStyle {
           ),
         )
         .join(' … ');
-    return 'Highlighted: $words';
+    return shownWords.readerHighlightedWords(words);
   }
 
   TextSpan span(

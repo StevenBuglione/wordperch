@@ -53,40 +53,54 @@ void main() {
     }
   });
 
-  testWidgets('a pill as wide as its words keeps its own shadow at rest', (
-    tester,
-  ) async {
-    await PhoneTour.run(tester, (tour) async {
-      final width = ValueNotifier(68.9);
-      addTearDown(width.dispose);
-      await tour.show(
-        Center(
-          child: ValueListenableBuilder(
-            valueListenable: width,
-            builder: (context, wide, _) => GlassSurface(
-              radius: 13,
-              child: SizedBox(width: wide, height: 26),
+  testWidgets(
+    'a pill as wide as its words keeps its own shadow at rest',
+    (tester) async {
+      await PhoneTour.run(tester, (tour) async {
+        final width = ValueNotifier(68.9);
+        addTearDown(width.dispose);
+        await tour.show(
+          Center(
+            child: ValueListenableBuilder(
+              valueListenable: width,
+              builder: (context, wide, _) => GlassSurface(
+                radius: 13,
+                child: SizedBox(width: wide, height: 26),
+              ),
             ),
           ),
-        ),
-      );
-      await tour.settle(60);
-      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
-      expect(GlassShadow.last.width, closeTo(68.9, .001));
-      final from = GlassShadow.drawn;
-      for (var wide = 69.4; wide < 90; wide += .3) {
-        width.value = wide;
+        );
+        await tour.settle(60);
+        expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+        width.value = 69.2;
         await tester.pump(const Duration(milliseconds: 16));
-      }
-      expect(GlassShadow.drawn - from, lessThan(12), reason: '69 widths');
-      width.value = 82.8;
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(GlassShadow.last.width, closeTo(82.8, .001));
-      await tour.settle(4);
-      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'painted once');
-    }, screen: const Size(402, 874));
-  });
+        width.value = 68.9;
+        await tour.settle(4);
+        expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+        expect(GlassShadow.last.width, closeTo(68.9, .001));
+        final from = GlassShadow.drawn;
+        for (var wide = 69.4; wide < 90; wide += .3) {
+          width.value = wide;
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(GlassShadow.drawn - from, lessThan(12), reason: '69 widths');
+        width.value = 82.8;
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(GlassShadow.last.width, closeTo(82.8, .001));
+        await tour.settle(4);
+        expect(
+          tester.binding.hasScheduledFrame,
+          isFalse,
+          reason: 'painted once',
+        );
+      }, screen: const Size(402, 874));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
 
   for (final name in ['All chats', 'Library']) {
     testWidgets('$name folds its bar without drawing the same shadows again', (

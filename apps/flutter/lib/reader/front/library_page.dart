@@ -181,8 +181,8 @@ class _FrontLibraryState extends State<FrontLibrary>
         GroupIndex(widget.session, widget.open, type),
       ),
       location: type == GroupType.author
-          ? const ReaderLocation(['authors'], 'Authors')
-          : const ReaderLocation(['series'], 'Series'),
+          ? const ReaderLocation(['authors'])
+          : const ReaderLocation(['series']),
     ),
   );
 

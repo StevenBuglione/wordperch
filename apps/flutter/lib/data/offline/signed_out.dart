@@ -5,7 +5,6 @@ import '../api/calls.g.dart';
 import '../api/models.g.dart' show SessionStatus;
 import '../diagnostics/reports.dart';
 import 'book_files.dart';
-import 'downloads.dart';
 import 'kept_recordings.dart';
 import 'platform_store.dart';
 import 'saved_books.dart';
@@ -32,22 +31,14 @@ Future<bool> leaveIfSignedOutRemotely(
     if (store() case final saved?) {
       await saved.access(searchKeys, forgetSearches);
       if (await lastReader(saved, api.server) case final reader?) {
-        await DeviceReports.of(
-          api,
-        )?.erase(ownerKey(api.server, reader, display: false));
-        await SavedBooks(
-          saved,
-          files(),
-          ownerKey(api.server, reader, display: false),
-        ).erase();
+        final owner = ownerKey(api.server, reader, display: false);
+        await DeviceReports.of(api)?.erase(owner);
+        await SavedBooks(saved, files(), owner).leave();
         if (sounds() case final heard?) {
-          await KeptRecordings(
-            saved,
-            heard,
-            ownerKey(api.server, reader, display: false),
-          ).erase();
+          await KeptRecordings(saved, heard, owner).leave();
         }
         await adding();
+        await rememberOwner(saved, null);
       }
     }
   } on Object catch (_) {
@@ -57,21 +48,4 @@ Future<bool> leaveIfSignedOutRemotely(
   await admin.biometrics.forget(admin.secretName);
   await api.forgetRevokedSession();
   return true;
-}
-
-Future<void> leaveDevice(Downloads? downloads, {QueueStore? store}) async {
-  if (store ?? platformStore() case final saved?) {
-    await rememberOwner(saved, null);
-  }
-  if (downloads == null) return;
-  try {
-    await downloads.books.leave();
-  } on Object catch (_) {}
-  final keeper = downloads.keeper;
-  if (keeper == null) return;
-  try {
-    for (final one in await keeper.kept.all()) {
-      if (!one.waiting) await keeper.stop(one.id);
-    }
-  } on Object catch (_) {}
 }

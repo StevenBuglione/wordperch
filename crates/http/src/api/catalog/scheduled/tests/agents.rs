@@ -30,6 +30,7 @@ impl Shelves {
             spoken: false,
             acts: false,
             chats: false,
+            helpers: false,
             result_bytes: None,
         };
         self.house.server.turns.mint(asked, PLENTY, Box::new(|_| ())).unwrap()

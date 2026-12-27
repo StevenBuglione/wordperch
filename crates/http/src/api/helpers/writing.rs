@@ -100,7 +100,34 @@ fn single(edit: &t::HelperEdit) -> bool {
         edit.messages.is_some(),
     ];
     let asked = given.into_iter().filter(|given| *given).count();
-    asked == 1 && edit.messages.is_none_or(|messages| (1..=3).contains(&messages))
+    let shown = edit.from.is_some() || edit.to.is_some();
+    asked == 1 && (edit.changes.is_some() || !shown) && edit.messages.is_none_or(|messages| (1..=3).contains(&messages))
+}
+
+fn turned<S: Services>(
+    db: &Connection,
+    opened: &Opened,
+    helper: &Helper,
+    (changes, edit): (&[t::HelperChange], &t::HelperEdit),
+) -> Result<Option<Made>> {
+    let made = Made::of::<S>(helper)?;
+    let current = fingerprint(&made);
+    if edit.to.as_ref() == Some(&current) {
+        return Ok(None);
+    }
+    if edit.from.as_ref().is_some_and(|from| *from != current) {
+        return Err(Error::Failure("helper_changed"));
+    }
+    let zone = zone::<S>(db, &helper.principal)?;
+    let here = opened.here::<S>(db, &zone, zone.day_of(now()));
+    let suggested = edit.to.is_some();
+    let told = S::Helpers::reader(db, &helper.principal)?.language;
+    let language = told.filter(|_| suggested).unwrap_or(opened.language);
+    let made = made.turned(changes, &here.own, language)?;
+    if edit.to.as_ref().is_some_and(|to| *to != fingerprint(&made)) {
+        return Err(Error::Failure("helper_changed"));
+    }
+    Ok(Some(made))
 }
 
 fn edited<S: Services>(db: &Connection, opened: &Opened, id: &str, edit: &t::HelperEdit) -> Result<()> {
@@ -113,11 +140,10 @@ fn edited<S: Services>(db: &Connection, opened: &Opened, id: &str, edit: &t::Hel
     }
     let turned = match &edit.changes {
         None => None,
-        Some(changes) => {
-            let zone = zone::<S>(db, principal)?;
-            let here = opened.here::<S>(db, &zone, zone.day_of(now));
-            Some(Made::of::<S>(&helper)?.turned(changes, &here.own, opened.language)?)
-        }
+        Some(changes) => match turned::<S>(db, opened, &helper, (changes, edit))? {
+            Some(made) => Some(made),
+            None => return Ok(()),
+        },
     };
     let state = |on: bool| if on { State::On } else { State::Paused };
     let edit = turned
@@ -303,6 +329,8 @@ mod tests {
     fn an_edit_is_one_thing_at_a_time() {
         let nothing = t::HelperEdit {
             changes: None,
+            from: None,
+            to: None,
             back_to: None,
             on: None,
             on_tv: None,
@@ -320,6 +348,18 @@ mod tests {
             messages: Some(4),
             ..nothing.clone()
         };
-        assert_eq!([&nothing, &off, &two, &many].map(single), [false, true, false, false]);
+        let shown = t::HelperEdit {
+            to: Some("0".repeat(64)),
+            ..off.clone()
+        };
+        let kept = t::HelperEdit {
+            changes: Some(Vec::new()),
+            ..shown.clone()
+        };
+        let kept = t::HelperEdit { on: None, ..kept };
+        assert_eq!(
+            [&nothing, &off, &two, &many, &shown, &kept].map(single),
+            [false, true, false, false, false, true]
+        );
     }
 }

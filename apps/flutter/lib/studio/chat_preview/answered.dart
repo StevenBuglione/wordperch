@@ -1,5 +1,6 @@
 import '../../data/api.dart' show Json;
 import '../../ui/a2ui/stage_catalog.dart';
+import '../sample_helpers.dart';
 import '../sample_novel.dart';
 
 typedef AnsweredChat = ({String id, String question, List<Json> parts});
@@ -293,6 +294,11 @@ final answeredChats = <AnsweredChat>[
     ],
   ),
   (
+    id: 'helper',
+    question: 'Can my Sunday book come on Saturday?',
+    parts: [_text('It can. It would look like this:'), suggestedSaturday],
+  ),
+  (
     id: 'marks',
     question: 'Show me every kind of formatting.',
     parts: [
@@ -307,6 +313,40 @@ final answeredChats = <AnsweredChat>[
       ),
     ],
   ),
+];
+
+const _sunday = {
+  'day': 'sunday',
+  'time': '16:00',
+  'choices.evening': '180',
+  'choices.shelf': '',
+  'choices.lines': '1',
+};
+
+final suggestedSaturday = <String, dynamic>{
+  'type': 'card',
+  'kind': 'helper-change',
+  'data': {
+    'helper': 'sample-helper-1',
+    'example': 'sunday-pick',
+    'name': 'Sunday pick',
+    'icon': 'moon',
+    'changes': [
+      {'place': 'day', 'value': 'saturday'},
+    ],
+    'from': SampleHelpers.madeOf(_sunday),
+    'to': SampleHelpers.madeOf({..._sunday, 'day': 'saturday'}),
+    'now': [_everyWeek('Sunday')],
+    'then': [_everyWeek('Saturday')],
+    'plain':
+        '“Sunday pick”. Now: Every Sunday at 4 pm it picks one short book. With the change: Every Saturday at 4 pm it picks one short book.',
+  },
+};
+
+List<Json> _everyWeek(String day) => [
+  {'text': 'Every '},
+  {'text': day, 'changed': true},
+  {'text': ' at 4 pm it picks one short book.'},
 ];
 
 final _ties = <String, dynamic>{

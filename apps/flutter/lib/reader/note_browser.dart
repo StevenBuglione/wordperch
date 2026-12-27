@@ -8,6 +8,7 @@ import '../ui/glass_menu.dart';
 import '../ui/hint_ink.dart';
 import '../ui/menu_look.dart';
 import '../ui/whole_label.dart';
+import '../ui/worded_end.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -39,7 +40,7 @@ class NoteSearch extends StatelessWidget {
       index.query('');
     }
 
-    return Row(
+    final field = Row(
       spacing: 6,
       children: [
         Expanded(
@@ -94,6 +95,7 @@ class NoteSearch extends StatelessWidget {
           circle(w.notesClearSearch, Icons.close, clear, size: tv ? 64 : 44),
       ],
     );
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child: field);
   }
 }
 
@@ -283,38 +285,41 @@ class NoteBrowser extends StatelessWidget {
     final reviews = session.notebook.reviews?.storage.items.length ?? 0;
     final count = index.visible.length,
         multiple = index.catalog.sources.length > 1;
-    Widget filter(String label, bool books, bool on, {bool named = false}) =>
-        Expanded(
-          child: Builder(
-            builder: (anchor) => Press(
-              label,
-              () => filters(anchor, books),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
-                alignment: Alignment.centerLeft,
-                constraints: BoxConstraints(minHeight: tv ? 68 : 46),
-                decoration: on
-                    ? pane(fill: Tones.of(context).ink.withValues(alpha: .14))
-                    : null,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: named
-                          ? text(label, tv ? 24 : 15, lines: 1)
-                          : FitLine(text(label, tv ? 24 : 15, lines: 1)),
-                    ),
-                    WpGlyph(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: tv ? 28 : 18,
-                    ),
-                  ],
+    final stacked = stacksRows(context);
+    Widget filter(String label, bool books, bool on, {bool named = false}) {
+      final shown = Builder(
+        builder: (anchor) => Press(
+          label,
+          () => filters(anchor, books),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
+            alignment: Alignment.centerLeft,
+            constraints: BoxConstraints(minHeight: tv ? 68 : 46),
+            decoration: on
+                ? pane(fill: Tones.of(context).ink.withValues(alpha: .14))
+                : null,
+            child: Row(
+              children: [
+                Expanded(
+                  child: named
+                      ? text(label, tv ? 24 : 15, lines: 1)
+                      : FitLine(text(label, tv ? 24 : 15, lines: 1)),
                 ),
-              ),
-              menu: true,
+                WpGlyph(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
+              ],
             ),
           ),
-        );
-    final choices = Row(
+          menu: true,
+        ),
+      );
+      return stacked ? shown : Expanded(child: shown);
+    }
+
+    final choices = Flex(
+      direction: stacked ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: stacked
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       spacing: tv ? 14 : 8,
       children: [
         if (multiple)

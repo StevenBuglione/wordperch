@@ -290,12 +290,23 @@ Future<void> readOnTv(
   RemoteNow tv,
   CatalogBook book,
 ) async {
-  try {
-    await session.keepDocked?.call(book.id);
-  } on ApiFailure catch (_) {}
-  final way = tv.can('open') ? await chosenWay(session, book) : null;
-  await RemoteControl(session.api).command(
-    tv.id,
-    way == null ? 'open:${book.id}' : 'open:${book.id}:${wayWord(way)}',
-  );
+  final played = await session.keepDocked?.call(book.id) ?? false;
+  final way = tv.can('open')
+      ? await _wayFor(session, tv, book, played: played)
+      : null;
+  await RemoteControl(
+    session.api,
+  ).command(tv.id, ['open', book.id, ?way].join(':'));
+}
+
+Future<String?> _wayFor(
+  LibrarySession session,
+  RemoteNow tv,
+  CatalogBook book, {
+  required bool played,
+}) async {
+  final waits = tv.can('goes-on'), listen = wayWord(ReadingWay.listen);
+  if (played) return waits ? '$listen:on' : listen;
+  final way = wayWord(await chosenWay(session, book));
+  return way == listen && !waits ? null : way;
 }

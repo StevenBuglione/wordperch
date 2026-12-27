@@ -28,7 +28,7 @@ Future<void> showFilmHistory(
 ) => showPage<void>(
   context,
   CollectionDock.browse(context, FilmHistoryPage(session, book)),
-  location: const ReaderLocation(['films', 'history'], 'Watch History'),
+  location: const ReaderLocation(['films', 'history']),
 );
 
 class FilmHistoryPage extends StatefulWidget {

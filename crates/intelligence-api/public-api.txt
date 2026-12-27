@@ -293,6 +293,7 @@ rules::chapter_people::fn chapter_people (limit : & Scope , numbers : & Numbers 
 rules::chapter_people::impl ChapterPeople : From < Known >
 rules::chapter_people::impl ChapterPeople::fn from (state : Known) -> Self
 rules::conversation::const CARD_TEXT_CHARS: usize
+rules::conversation::const HELPER_CHANGE: & str
 rules::conversation::const PICTURE: & str
 rules::conversation::fn conversation_list (messages : & [Message] , before : Option < i32 >) -> Told
 rules::conversation::fn conversation_message (messages : & [Message] , number : i32 , offset : i32 , page : i32) -> Result < Told , Failure >
@@ -324,9 +325,11 @@ rules::numbers::impl < 'a >Numbers < 'a >::fn scope (& self , limit : & Scope , 
 rules::numbers::pub use names :: { Name , Names } ;
 rules::numbers::pub use stretches :: Size ;
 rules::page_talk::fn answers_about_writing (asked : & str , question : & str , said : & str) -> bool
+rules::page_talk::fn asks_to_change_a_helper (said : & str , names : & [String]) -> bool
 rules::page_talk::fn asks_to_write (said : & str) -> bool
 rules::page_talk::fn says_how_notes_are_kept (said : & str) -> bool
 rules::page_talk::fn says_yes (question : & str , said : & str) -> bool
+rules::page_talk::fn settles_a_helper (asked : & str , question : & str , said : & str , names : & [String]) -> bool
 rules::page_talk::fn settles_how_notes_are_kept (asked : & str , question : & str , said : & str) -> bool
 rules::page_talk::fn writes_on_a_page (said : & str) -> bool
 rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ChapterSize { pub number : i32 , pub from : usize , pub size : usize , }

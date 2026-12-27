@@ -56,7 +56,7 @@ List<ModelTrait> traitsOf(Model model) {
     if (says(_heavy)) ModelTrait.heavy,
     if (model.free)
       ModelTrait.free
-    else if (model.price != null)
+    else if (model.price != null || model.costs)
       ModelTrait.paid,
   ];
 }

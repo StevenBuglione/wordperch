@@ -167,6 +167,7 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                       tracking: -.6,
                       align: TextAlign.center,
                       phone: PhoneText.page,
+                      heading: true,
                     ),
                     gap(12),
                     FutureBuilder(

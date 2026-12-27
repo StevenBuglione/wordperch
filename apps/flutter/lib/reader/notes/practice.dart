@@ -119,6 +119,7 @@ class _Round extends State<PracticeNotes> {
                   label: true,
                   height: 1.32,
                   phone: PhoneText.title,
+                  heading: true,
                 ),
                 if (!revealed)
                   Align(

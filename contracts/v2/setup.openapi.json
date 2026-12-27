@@ -21178,7 +21178,11 @@
           "before": {"type": "string", "description": "What to call the books after the first: \"Sundays before\"."},
           "next": {"type": "string", "description": "When it runs next, in words: \"Sunday at 4 pm\"."},
           "may": {"type": "string"},
-          "stopped": {"type": "string", "description": "Why it stopped, in words."}
+          "stopped": {"type": "string", "description": "Why it stopped, in words."},
+          "fingerprint": {
+            "type": "string",
+            "description": "Exactly what it is made of now. Compare it with the ones on a suggestion from a chat."
+          }
         }
       },
       "HelperBook": {
@@ -21274,6 +21278,16 @@
         "description": "One thing at a time: words, a version to go back to, on or off, the TV, or messages.",
         "properties": {
           "changes": {"type": "array", "items": {"$ref": "#/components/schemas/HelperChange"}},
+          "from": {
+            "type": "string",
+            "description": "Only with `changes`: what the helper was made of when they were shown. Anything else by now is `helper_changed`.",
+            "maxLength": 64
+          },
+          "to": {
+            "type": "string",
+            "description": "Only with `changes`: what they were shown to make of it. Sending it again changes nothing.",
+            "maxLength": 64
+          },
           "backTo": {"type": "integer", "minimum": 1},
           "on": {"type": "boolean"},
           "onTv": {"type": "boolean"},

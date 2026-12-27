@@ -2,6 +2,7 @@ use crate::desk::PageDesk;
 use crate::json::Json;
 use crate::tokens::turn_shaped;
 use crate::tools::Tool;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -44,6 +45,13 @@ pub enum Limit {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Card {
+    pub kind: &'static str,
+    pub id: String,
+    pub data: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolEvent {
     pub call_id: String,
     pub tool: String,
@@ -54,6 +62,7 @@ pub struct ToolEvent {
     pub count: Option<i32>,
     pub chars: i32,
     pub spent: Option<Limit>,
+    pub card: Option<Card>,
 }
 
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;
@@ -157,6 +166,7 @@ impl TurnProject {
 }
 
 #[derive(Debug, Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "each is one thing an answer may do")]
 pub struct TurnFor {
     pub reader: String,
     pub book: Option<String>,
@@ -169,9 +179,11 @@ pub struct TurnFor {
     pub spoken: bool,
     pub acts: bool,
     pub chats: bool,
+    pub helpers: bool,
     pub result_bytes: Option<u32>,
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is one thing an answer may do")]
 pub struct TurnGrant {
     pub reader: String,
     pub book: Option<String>,
@@ -184,6 +196,7 @@ pub struct TurnGrant {
     pub spoken: bool,
     pub acts: bool,
     pub chats: bool,
+    pub helpers: bool,
     pub result_bytes: Option<u32>,
     pub budget: TurnBudget,
     pub listener: Listener,
@@ -297,6 +310,7 @@ impl TurnTokens {
             spoken,
             acts,
             chats,
+            helpers,
             result_bytes,
         } = turn;
         assert!(!turn.trim().is_empty() && turn.chars().count() <= 100, "turn");
@@ -313,6 +327,7 @@ impl TurnTokens {
             spoken,
             acts,
             chats,
+            helpers,
             result_bytes,
             budget,
             listener,

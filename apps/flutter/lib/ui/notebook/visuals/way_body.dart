@@ -9,6 +9,7 @@ import '../../fit_words.dart';
 import '../../haptics.dart';
 import '../../press.dart';
 import '../../tokens.dart';
+import '../../worded_end.dart';
 import 'copy.dart';
 import 'line_glyph.dart';
 import 'look.dart';
@@ -91,11 +92,25 @@ class _WayBodyState extends State<WayBody> {
     SheetLayout.cards => copy.layoutCardsAbout,
   };
 
+  Widget _other(SheetLayout layout, NotebookLook style) => _Small(
+    key: ValueKey(layout),
+    note: widget.way.page.picture,
+    layout: layout,
+    look: style,
+    tint: widget.tint,
+    copy: copy,
+    name: _name(layout),
+    about: layout == widget.way.kept ? copy.wayNow : _about(layout),
+    choose: () => widget.look(layout),
+  );
+
   @override
   Widget build(BuildContext context) {
     final WayBody(:way, :tint, :keep, :leave) = widget;
     final style = NotebookLook.of(context, tint);
     final trial = way.trial, fresh = way.fresh;
+    final stacked = stacksRows(context);
+    final now = trial == null && !way.asking;
     final caption = trial != null
         ? copy.ruleTrial(trial.rule.words)
         : way.own
@@ -117,10 +132,10 @@ class _WayBodyState extends State<WayBody> {
                 style.strong,
               ),
             ),
-            if (trial == null && !way.asking)
-              Text(copy.wayNow, style: style.small),
+            if (now && !stacked) Text(copy.wayNow, style: style.small),
           ],
         ),
+        if (now && stacked) Text(copy.wayNow, style: style.small),
         if (trial == null)
           Text(caption, style: style.small)
         else if (way.leftOut > 0)
@@ -166,28 +181,25 @@ class _WayBodyState extends State<WayBody> {
         ),
         if (trial == null) ...[
           const SizedBox(height: 22),
-          IntrinsicHeight(
-            child: Row(
+          if (stacked)
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
+              spacing: 22,
               children: [
-                for (final layout in way.others)
-                  Expanded(
-                    child: _Small(
-                      key: ValueKey(layout),
-                      note: way.page.picture,
-                      layout: layout,
-                      look: style,
-                      tint: tint,
-                      copy: copy,
-                      name: _name(layout),
-                      about: layout == way.kept ? copy.wayNow : _about(layout),
-                      choose: () => widget.look(layout),
-                    ),
-                  ),
+                for (final layout in way.others) _other(layout, style),
               ],
+            )
+          else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  for (final layout in way.others)
+                    Expanded(child: _other(layout, style)),
+                ],
+              ),
             ),
-          ),
         ],
         const SizedBox(height: 34),
         RuleList(

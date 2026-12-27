@@ -32,6 +32,7 @@ use vendor::{PROGRAM, Vendor};
 
 const ORIGIN: &str = "https://reader.example.test";
 const CLAUDE: &str = "wordperch-claude";
+const CHATGPT: &str = "wordperch-codex";
 const DOWNLOAD: &str = "/vendor/claude";
 
 fn shelf() -> PathBuf {
@@ -142,6 +143,18 @@ impl World {
     ) -> Self {
         vendor.publish("9.0.0", &sha256(PROGRAM));
         let (engine, host) = vendor::hosted_with(home.state.path(), &vendor, smoke, recipes).await;
+        Self::hosting(home, vendor, engine, host)
+    }
+
+    async fn with_chatgpt() -> Self {
+        let (home, vendor) = (Home::new(), Vendor::start());
+        vendor.publish_chatgpt("9.0.0");
+        let state = home.state.path();
+        let (engine, host) = vendor::hosted_for("codex", state, &vendor, passing(), vendor::open(state)).await;
+        Self::hosting(home, vendor, engine, host)
+    }
+
+    fn hosting(home: Home, vendor: Vendor, engine: FakeEngine, host: AgentHost) -> Self {
         let host = Arc::new(host);
         let server = home.server(Some(shelf()), Some(Arc::clone(&host)));
         Self {

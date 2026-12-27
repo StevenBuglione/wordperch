@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
@@ -46,12 +48,7 @@ class _ShelfNavigationState extends State<ShelfNavigation> {
     final target =
         (scroll.offset + direction * scroll.position.viewportDimension * .78)
             .clamp(0.0, scroll.position.maxScrollExtent);
-    final duration = motion(context, 335);
-    if (duration == Duration.zero) {
-      scroll.jumpTo(target);
-    } else {
-      scroll.animateTo(target, duration: duration, curve: curve);
-    }
+    unawaited(scroll.glide(target, motion(context, 335)));
   }
 
   @override

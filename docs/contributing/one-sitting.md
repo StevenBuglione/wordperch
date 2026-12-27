@@ -38,7 +38,7 @@ A new phone isn't an administrator's device by signing in alone. For **Your serv
 | --- | --- |
 | **The Salt Almanac**, the main book. Ten chapters of a made-up story, read to the middle of chapter 6. It is also a recording of 29 minutes at the same place, with 12 left | Everything with an AI, "Catch me up", "Shall I read on?" |
 | **A Year with Bees**, read halfway. Five highlights, two of them with notes, and two bookmarks | Tidying the notes in part C |
-| **The River Gate**, with music, three cards that are due and a Notes page with a table | Music, cards |
+| **The River Gate**, with music, eight cards that are due, a Notes page with a table and a saved explanation. The explanation was written by hand and is about the same words as one of the cards | Music, cards, the saved explanation |
 | **The Ninth Stair**, with a finished conversation: five pictures, a table and a cited sentence. It was written by hand | Chats, cards on the TV |
 | **The Orchard Clock**, private and read a little | Nothing of it may turn up in an answer about another book |
 | **The Lamplighters**, finished | The finished book |
@@ -70,6 +70,17 @@ Claude, ChatGPT and Google Antigravity are on the **Plugins** page, neither inst
 | Antigravity's voice | **Turn on** in **Settings › AI & voice › Voice**, after Antigravity is connected |
 
 Each switch appears once its program is installed.
+
+## A big library to scroll through
+
+`many` adds **Robin**, a third reader with 6,001 made-up books by 2,301 authors, for the fourth criterion of [#376](https://github.com/StevenBuglione/wordperch/issues/376). Run it after `fill`, and well before the owner starts: the server took five minutes to list them all on a fast computer. Alex and Blair don't see these books, and Robin sees nothing else.
+
+```bash
+tools/dev/one-sitting many --machine "…" --sign-in …
+tools/dev/one-sitting frames --machine "…" --sign-in …
+```
+
+`frames` says how smoothly each of Robin's devices drew each page. It reads what the app [always reports](../v2.0/platform/diagnostics.md#what-the-app-does) to its own server, so nothing extra is installed on the phone. A frame counts as late when building or drawing it took longer than the screen shows one: 8.3 ms at 120 a second. The phone sends its numbers every three minutes and when it goes to the Home Screen. The Library page and **All books** count as `library`, series as `series`, and authors with their letters as `author`. Use the ordinary release build, because a debug build is slow by nature. For the box, leave out `--machine` and `--sign-in`.
 
 ## What it can't show
 

@@ -1,9 +1,9 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'navigation.dart';
 import 'sound_room.dart';
+import 'swiped_page.dart';
 
 class StayingPage extends StatelessWidget {
   StayingPage(this.child) : super(key: GlobalKey());
@@ -72,7 +72,7 @@ class TabPlaces extends ChangeNotifier {
       pages.add((
         page: page,
         settings: route.settings,
-        slides: route is CupertinoPageRoute<dynamic>,
+        slides: route is SwipedPage<dynamic>,
         leaves: route.reverseTransitionDuration,
       ));
     }
@@ -94,7 +94,12 @@ class TabPlaces extends ChangeNotifier {
     for (final kept in pages) {
       nav
           .push<Object?>(
-            kept.slides ? _ReturnedSlide(kept) : _ReturnedPage(kept),
+            kept.slides
+                ? _ReturnedSlide(
+                    kept,
+                    still: MediaQuery.disableAnimationsOf(nav.context),
+                  )
+                : _ReturnedPage(kept),
           )
           .ignore();
     }
@@ -157,8 +162,8 @@ class _ReturnedPage extends MaterialPageRoute<Object?> with _Returned {
   final Duration leaves;
 }
 
-class _ReturnedSlide extends CupertinoPageRoute<Object?> with _Returned {
-  _ReturnedSlide(KeptPage kept)
+class _ReturnedSlide extends SwipedRoute<Object?> with _Returned {
+  _ReturnedSlide(KeptPage kept, {required super.still})
     : leaves = kept.leaves,
       super(
         builder: (_) => kept.page,

@@ -30,6 +30,7 @@ fn asked(turn: &str) -> TurnFor {
         spoken: false,
         acts: false,
         chats: false,
+        helpers: false,
         result_bytes: None,
     }
 }
@@ -49,6 +50,7 @@ fn event(call_id: &str, chars: i32) -> ToolEvent {
         count: None,
         chars,
         spent: None,
+        card: None,
     }
 }
 
@@ -95,6 +97,7 @@ where
         spoken: false,
         acts: false,
         chats: false,
+        helpers: false,
         result_bytes: None,
         budget: TurnBudget::default(),
         listener: quiet(),

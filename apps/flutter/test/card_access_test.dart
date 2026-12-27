@@ -15,6 +15,7 @@ import 'package:wordperch_playground/ui/clear_top.dart';
 import 'package:wordperch_playground/ui/cover_tint.dart';
 import 'package:wordperch_playground/ui/stage/anchors.dart';
 import 'package:wordperch_playground/ui/stage/edge_words.dart' show StageArea;
+import 'package:wordperch_playground/ui/stage/keys.dart';
 import 'package:wordperch_playground/ui/stage/look.dart';
 import 'package:wordperch_playground/ui/stage/place.dart';
 import 'package:wordperch_playground/ui/stage/place_painter.dart';
@@ -30,10 +31,16 @@ const sizes = [1.0, 1.4, 2.0, 3.12];
 const sofaSizes = [1.0, 1.3, 2.0];
 
 class Spoken extends StatefulWidget {
-  const Spoken(this.card, this.touched, {this.settled = true, super.key});
+  const Spoken(
+    this.card,
+    this.touched, {
+    this.settled = true,
+    this.live = false,
+    super.key,
+  });
   final Json card;
   final List<String> touched;
-  final bool settled;
+  final bool settled, live;
 
   @override
   State<Spoken> createState() => _SpokenState();
@@ -64,6 +71,7 @@ class _SpokenState extends State<Spoken> {
         copy: ReaderStageCopy(context.words),
         still: MediaQuery.disableAnimationsOf(context),
         settled: widget.settled,
+        live: widget.live,
         touch: (thing, _, words) => widget.touched.add('$thing: $words'),
         child: StageArea(show.live!.view),
       ),
@@ -330,6 +338,148 @@ void main() {
     await act(SemanticsAction.tap);
     expect(touched, hasLength(1));
     spoken.dispose();
+  });
+
+  testWidgets('a keyboard turns the book’s edge and asks about a chapter', (
+    tester,
+  ) async {
+    Shown.screen(tester, const Size(1440, 900));
+    final spoken = tester.ensureSemantics();
+    final card = cards.firstWhere((card) => card['card'] == 'Edge');
+    final shown = Shown(tester);
+    final touched = <String>[];
+    await shown.show([Spoken(card, touched, live: true)], still: true);
+    SemanticsNode book() =>
+        heard(tester).singleWhere((node) => node.label == 'Chapters');
+    Future<void> key(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await shown.settle();
+    }
+
+    bool on() =>
+        book().getSemanticsData().flagsCollection.isFocused.toBoolOrNull() ??
+        false;
+    for (var i = 0; i < 6 && !on(); i++) {
+      await key(LogicalKeyboardKey.tab);
+    }
+    expect(on(), isTrue);
+    final ring = find.byWidgetPredicate(
+      (each) =>
+          each is DecoratedBox &&
+          each.position == DecorationPosition.foreground &&
+          (each.decoration as BoxDecoration).border != null,
+    );
+    expect(ring, findsOneWidget);
+    expect(book().value, 'Chapter 2. The Lamp');
+    await key(LogicalKeyboardKey.enter);
+    expect(touched, isEmpty);
+    await key(LogicalKeyboardKey.arrowRight);
+    expect(book().value, startsWith('Chapter 3'));
+    await key(LogicalKeyboardKey.arrowLeft);
+    await key(LogicalKeyboardKey.arrowDown);
+    await key(LogicalKeyboardKey.arrowLeft);
+    expect(book().value, startsWith('Chapter 1'));
+    expect(on(), isTrue);
+    await key(LogicalKeyboardKey.space);
+    expect(touched, hasLength(1));
+    spoken.dispose();
+  });
+
+  testWidgets('a keyboard reaches every part a finger can press, and only in '
+      'a live conversation', (tester) async {
+    Shown.screen(tester, const Size(1440, 900));
+    var opened = 0;
+    await everyCard(tester, (shown, card, name) async {
+      final touched = <String>[];
+      List<Focus> stops() => [
+        for (final each in tester.widgetList<Focus>(
+          find.descendant(
+            of: find.byType(StageKeys),
+            matching: find.byType(Focus),
+          ),
+        ))
+          if (each.canRequestFocus) each,
+      ];
+      await shown.show([Spoken(card, touched)], still: true);
+      expect(stops(), isEmpty, reason: '$name is only looked at');
+      await shown.show([Spoken(card, touched, live: true)], still: true);
+      final pressed = find.descendant(
+        of: find.byType(Spoken),
+        matching: find.byWidgetPredicate(
+          (each) =>
+              each is GestureDetector &&
+              (each.onTap != null ||
+                  each.onTapUp != null ||
+                  each.onHorizontalDragUpdate != null),
+        ),
+      );
+      for (final part in pressed.evaluate()) {
+        expect(
+          part.findAncestorWidgetOfExactType<StageKeys>(),
+          isNotNull,
+          reason: '$name can be pressed only with a finger',
+        );
+      }
+      if (pressed.evaluate().isEmpty) {
+        expect(stops(), isEmpty, reason: name);
+        return;
+      }
+      expect(stops(), isNotEmpty, reason: name);
+      opened++;
+      for (var i = 0; i < stops().length; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await shown.settle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await shown.settle();
+        if (touched.isNotEmpty) continue;
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await shown.settle();
+      }
+      expect(touched, isNotEmpty, reason: name);
+      expect(tester.takeException(), isNull, reason: name);
+    });
+    expect(opened, greaterThan(cards.length ~/ 2));
+  });
+
+  testWidgets('Tab only stops where its frame can be seen, and the frame '
+      'leaves a name some room', (tester) async {
+    final hives = cards.lastWhere((card) => card['card'] == 'Place');
+    final ties = cards.firstWhere((card) => card['card'] == 'Ties');
+    var left = 0;
+    for (final size in [phones.first, const Size(1440, 900)]) {
+      Shown.screen(tester, size);
+      for (final card in [hives, ties]) {
+        final shown = Shown(tester);
+        await shown.show([Spoken(card, [], live: true)], still: true);
+        final view = tester.getRect(find.byType(StageArea));
+        final stops = tester.widgetList<StageKeys>(find.byType(StageKeys));
+        final reached = stops.where((stop) => stop.press != null);
+        left += stops.length - reached.length;
+        expect(reached, isNotEmpty);
+        for (var i = 0; i < reached.length; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await shown.settle();
+          final ring = find.byWidgetPredicate(
+            (each) =>
+                each is DecoratedBox &&
+                each.position == DecorationPosition.foreground &&
+                (each.decoration as BoxDecoration).border != null,
+          );
+          expect(ring, findsOneWidget);
+          final seen = tester.getRect(ring).intersect(view);
+          expect(seen.width, greaterThanOrEqualTo(24), reason: '$size $i');
+          expect(seen.height, greaterThanOrEqualTo(24), reason: '$size $i');
+          if (card == ties) {
+            final box = tester.widget<DecoratedBox>(ring).decoration;
+            final line = (box as BoxDecoration).border! as Border;
+            expect(line.top.strokeInset, lessThanOrEqualTo(-4));
+          }
+        }
+      }
+    }
+    expect(left, isPositive);
   });
 
   for (final scale in sofaSizes) {

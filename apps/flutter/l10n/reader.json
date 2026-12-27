@@ -4100,8 +4100,12 @@
     "es": "¿Cerrar sesión en WordPerch?"
   },
   "phoneSignOutNote": {
-    "en": "You’ll need to sign in again to read on this phone. The books and recordings kept here are removed.",
-    "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono. Se quitarán los libros y las grabaciones guardados en él."
+    "en": "You’ll need to sign in again to read on this phone.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono."
+  },
+  "signOutKeptHere": {
+    "en": "The books and recordings you kept on this device are removed.",
+    "es": "Se quitarán los libros y las grabaciones que guardaste en este dispositivo."
   },
   "phoneSignOutEverywhere": {
     "en": "Sign out everywhere",
@@ -4112,8 +4116,8 @@
     "es": "¿Cerrar sesión en todas partes?"
   },
   "phoneSignOutEverywhereNote": {
-    "en": "Every device signs out, including this one, and the books and recordings kept here are removed. TVs will need to be connected again.",
-    "es": "Se cerrará la sesión en todos los dispositivos, incluido este, y se quitarán los libros y las grabaciones guardados en él. Tendrás que volver a conectar los televisores."
+    "en": "Every device signs out, including this one. TVs will need to be connected again.",
+    "es": "Se cerrará la sesión en todos los dispositivos, incluido este. Tendrás que volver a conectar los televisores."
   },
   "phonePluginAccess": {
     "en": "Plugin access",
@@ -8916,8 +8920,8 @@
     "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este dispositivo."
   },
   "widePhoneSignOutNote": {
-    "en": "You’ll need to sign in again to read on this device. The books and recordings kept here are removed.",
-    "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo. Se quitarán los libros y las grabaciones guardados en él."
+    "en": "You’ll need to sign in again to read on this device.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo."
   },
   "wideDevice": {
     "en": "device",

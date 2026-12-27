@@ -1,0 +1,122 @@
+{
+  "books": [
+    {
+      "gutenberg": 1342,
+      "title": "Pride and Prejudice",
+      "kind": "manners and marriage",
+      "people": [
+        ["Elizabeth", "Elizabeth Bennet", "Miss Elizabeth"],
+        ["Mr. Darcy", "Darcy", "Fitzwilliam Darcy"],
+        ["Jane", "Jane Bennet", "Miss Bennet"],
+        ["Mr. Bingley", "Bingley", "Charles Bingley"],
+        ["Mr. Bennet"],
+        ["Mrs. Bennet"],
+        ["Lydia", "Lydia Bennet"],
+        ["Kitty", "Catherine Bennet"],
+        ["Mary", "Mary Bennet"],
+        ["Mr. Wickham", "Wickham", "George Wickham"],
+        ["Mr. Collins", "William Collins"],
+        ["Charlotte", "Charlotte Lucas", "Miss Lucas"],
+        ["Lady Catherine", "Lady Catherine de Bourgh"],
+        ["Miss Bingley", "Caroline Bingley", "Caroline"],
+        ["Miss Darcy", "Georgiana", "Georgiana Darcy"],
+        ["Mr. Gardiner"],
+        ["Mrs. Gardiner"],
+        ["Mr. Hurst"],
+        ["Mrs. Hurst", "Louisa"],
+        ["Colonel Fitzwilliam"],
+        ["Sir William", "Sir William Lucas"],
+        ["Miss de Bourgh", "Miss De Bourgh", "Anne de Bourgh"]
+      ]
+    },
+    {
+      "gutenberg": 84,
+      "title": "Frankenstein",
+      "kind": "letters and horror, told by three people",
+      "people": [
+        ["Victor", "Victor Frankenstein", "Frankenstein"],
+        ["Elizabeth", "Elizabeth Lavenza"],
+        ["Clerval", "Henry", "Henry Clerval"],
+        ["Walton", "Robert Walton", "Robert", "R. Walton"],
+        ["Justine", "Justine Moritz"],
+        ["William"],
+        ["Ernest"],
+        ["Felix"],
+        ["Agatha"],
+        ["Safie"],
+        ["De Lacey"],
+        ["M. Waldman", "Waldman"],
+        ["M. Krempe", "Krempe"],
+        ["Mr. Kirwin", "Kirwin"]
+      ]
+    },
+    {
+      "gutenberg": 120,
+      "title": "Treasure Island",
+      "kind": "adventure, told in the first person",
+      "people": [
+        ["Jim", "Jim Hawkins", "Hawkins"],
+        ["Silver", "John Silver", "Long John", "Long John Silver"],
+        ["Dr. Livesey", "Doctor Livesey", "Livesey"],
+        ["Mr. Trelawney", "Trelawney", "Squire Trelawney", "John Trelawney"],
+        ["Captain Smollett", "Smollett", "Mr. Smollett"],
+        ["Billy Bones", "Bones", "Billy", "Bill"],
+        ["Ben Gunn", "Gunn"],
+        ["Israel Hands", "Israel", "Hands"],
+        ["Black Dog"],
+        ["Pew", "Blind Pew"],
+        ["Redruth", "Tom Redruth"],
+        ["Captain Flint", "Flint", "Cap'n Flint", "Cap’n Flint"],
+        ["Gray", "Abraham Gray", "Abe Gray"],
+        ["George Merry", "Merry", "George"],
+        ["Mr. Arrow", "Arrow"]
+      ]
+    },
+    {
+      "gutenberg": 2852,
+      "title": "The Hound of the Baskervilles",
+      "kind": "detective story",
+      "people": [
+        ["Holmes", "Sherlock Holmes", "Mr. Holmes", "Mr. Sherlock Holmes"],
+        ["Watson", "Dr. Watson"],
+        ["Sir Henry", "Sir Henry Baskerville", "Henry Baskerville"],
+        ["Sir Charles", "Sir Charles Baskerville", "Charles Baskerville"],
+        ["Dr. Mortimer", "Mortimer", "James Mortimer"],
+        ["Stapleton", "Mr. Stapleton", "Jack Stapleton"],
+        ["Miss Stapleton", "Beryl", "Beryl Stapleton", "Mrs. Stapleton"],
+        ["Barrymore", "Mr. Barrymore", "John Barrymore"],
+        ["Mrs. Barrymore", "Eliza", "Eliza Barrymore"],
+        ["Frankland", "Mr. Frankland"],
+        ["Mrs. Lyons", "Laura Lyons", "Mrs. Laura Lyons", "Laura"],
+        ["Selden"],
+        ["Lestrade"],
+        ["Hugo", "Hugo Baskerville", "Sir Hugo"]
+      ]
+    },
+    {
+      "gutenberg": 1400,
+      "title": "Great Expectations",
+      "kind": "a life from childhood on, many side figures",
+      "people": [
+        ["Pip"],
+        ["Joe", "Joe Gargery", "Mr. Gargery"],
+        ["Mrs. Joe", "Mrs. Joe Gargery"],
+        ["Estella"],
+        ["Miss Havisham"],
+        ["Magwitch", "Abel Magwitch", "Provis"],
+        ["Mr. Jaggers", "Jaggers"],
+        ["Wemmick", "Mr. Wemmick", "John Wemmick"],
+        ["Herbert", "Herbert Pocket"],
+        ["Biddy"],
+        ["Orlick", "Old Orlick", "Dolge Orlick"],
+        ["Mr. Pumblechook", "Pumblechook", "Uncle Pumblechook"],
+        ["Compeyson"],
+        ["Mr. Wopsle", "Wopsle"],
+        ["Drummle", "Bentley Drummle"],
+        ["Matthew Pocket", "Mr. Pocket", "Mr. Matthew Pocket", "Matthew"],
+        ["Startop"],
+        ["Miss Skiffins"]
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/data/offline/book_files.dart';
+import 'package:wordperch_playground/data/offline/left_places.dart';
 import 'package:wordperch_playground/data/offline/signed_out.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/this_device.dart';
@@ -260,6 +261,20 @@ void main() {
         files.data['book-$id'] = '{}';
         files.data['page-$id-1'] = 'page';
       }
+      files.data['book-waiting'] = jsonEncode({
+        'bookId': 'waiting',
+        'title': 'waiting',
+        'editionId': 'e',
+        'manifest': {
+          'editionId': 'e',
+          'title': 'waiting',
+          'chapters': <Json>[],
+        },
+        'savedAt': 1,
+        'texts': <String, String>{},
+        'placeUnsent': true,
+        'place': {'href': 'b', 'offset': 7, 'revision': 2},
+      });
     });
 
     var chosen = 0;
@@ -275,14 +290,17 @@ void main() {
       );
     }
 
-    test('from another device, saved books and trust are deleted', () async {
+    test('from another device, saved books and trust go and an unsent place '
+        'waits', () async {
       final phone = _Phone();
       final name = AdminDoor(serve((_, _, _) => null)).secretName;
       phone.secrets[name] = 'secret';
       expect(await leave({'state': 'signed_out_remotely'}, phone), isTrue);
       expect(files.data, isEmpty);
       expect(chosen, 0);
-      expect(jsonDecode(store.data['saved.books']!), isEmpty);
+      expect(store.data['saved.books'], isNull);
+      expect(store.data[LeftPlaces.keyFor(owner)], contains('waiting'));
+      expect(store.data['notes.lastReader'], isNull);
       expect(phone.secrets, isEmpty);
       expect(jar.cleared, isTrue);
     });

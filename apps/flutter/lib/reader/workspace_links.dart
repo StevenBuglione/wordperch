@@ -32,6 +32,7 @@ import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
 import 'notes/writing.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'page_title.dart';
 import 'past_chapter.dart';
 import 'remote_screen.dart';
 import 'settings/frame.dart';
@@ -111,8 +112,8 @@ class WorkspaceLinks {
     bool active() => context.mounted && version == _generation;
     final id = route.id;
     void page(
-      Widget content,
-      String title, {
+      Widget content, {
+      String title = '',
       bool still = false,
       ReaderLocation? at,
     }) {
@@ -131,12 +132,7 @@ class WorkspaceLinks {
     if (displayOf(context).roomy && !session.api.isDisplay) {
       if (settingsStart(session, open, route, scan: scan, handoff: handoff)
           case final start?) {
-        return page(
-          framed(start),
-          PageSteps.base.title,
-          still: true,
-          at: PageSteps.base,
-        );
+        return page(framed(start), still: true, at: PageSteps.base);
       }
     }
     try {
@@ -173,7 +169,7 @@ class WorkspaceLinks {
               chapter,
               (href, at) => read(current, '$href#$at'),
             ),
-            name,
+            title: name,
           );
         case 'films':
           page(
@@ -184,7 +180,6 @@ class WorkspaceLinks {
                   : PhoneFilmShelf(session, open),
               bar: collectionBar,
             ),
-            id == 'history' ? 'Watch History' : 'Films',
           );
         case 'watch':
           if (id == null) return;
@@ -197,10 +192,10 @@ class WorkspaceLinks {
               PhoneFilm(session, id, title, open),
               bar: collectionBar,
             ),
-            title,
+            title: title,
           );
         case 'finished':
-          if (id != null) page(FinishedBook(session, id), 'Finished');
+          if (id != null) page(FinishedBook(session, id));
         case 'book':
         case 'reader':
         case 'listen':
@@ -221,12 +216,10 @@ class WorkspaceLinks {
           select(route);
         case 'shelf':
           if (id == 'upnext') {
-            page(Arrange(session, upNext: true), 'Up next');
+            page(Arrange(session, upNext: true));
           } else if ((id == 'shelf' || id == 'list') &&
               route.parts.length >= 3) {
-            final title =
-                route.parts.elementAtOrNull(3) ??
-                (id == 'list' ? 'Reading list' : 'Shelf');
+            final title = pageTitle(route, context.words);
             page(
               CollectionDock.browse(
                 context,
@@ -239,7 +232,7 @@ class WorkspaceLinks {
                 ),
                 bar: collectionBar,
               ),
-              title,
+              title: title,
             );
           } else if ((id == 'author' || id == 'series') &&
               route.parts.length >= 3) {
@@ -252,11 +245,7 @@ class WorkspaceLinks {
                 type,
                 route.parts[2],
                 bar: collectionBar,
-                restored: ReaderLocation(
-                  route.parts,
-                  route.parts.elementAtOrNull(3) ??
-                      (type == GroupType.author ? 'Author' : 'Series'),
-                ),
+                restored: route,
               ),
             );
           }
@@ -275,7 +264,7 @@ class WorkspaceLinks {
           if (active()) ask(route, book);
         case 'remote':
           if (id != null && !session.api.isDisplay) {
-            page(RemoteScreen(session, id, 'TV'), 'Remote');
+            page(RemoteScreen(session, id, 'TV'));
           }
         case 'inbox':
           if (active()) {
@@ -292,13 +281,12 @@ class WorkspaceLinks {
           if (id == 'intelligence' &&
               session.reader.canAsk &&
               (!phone || handoff != null)) {
-            page(IntelligenceAccounts(session, link: handoff), 'Intelligence');
+            page(IntelligenceAccounts(session, link: handoff));
           } else if (id == 'openrouter' &&
               session.reader.canAsk &&
               !session.api.isDisplay) {
             page(
               displayOf(context).roomy ? framed() : settings(),
-              'Settings',
               still: displayOf(context).roomy,
             );
             await WidgetsBinding.instance.endOfFrame;
@@ -310,52 +298,48 @@ class WorkspaceLinks {
               );
             }
           } else if (id == 'fonts') {
-            page(Typefaces(session.fonts), 'Fonts');
+            page(Typefaces(session.fonts));
           } else if (phone && id == 'devices') {
-            page(devicesPage(session, code: scan), 'Devices');
+            page(devicesPage(session, code: scan));
           } else if (phone && (settingsLinks[id]?.administers ?? false)) {
-            page(OwnerPage(session.access, reader: true), 'Your server');
+            page(OwnerPage(session.access, reader: true));
           } else if (phone && settingsLinks.containsKey(id)) {
-            page(settings(initial: id), 'Settings');
+            page(settings(initial: id));
           } else if (id == 'home' && StyleScope.of(context) != null) {
-            page(const HomeSettings(), 'Home');
+            page(const HomeSettings());
           } else if (id == 'reading' && StyleScope.of(context) != null) {
             page(
               ReadingSettingsPage(
                 fonts: session.fonts,
                 downloads: session.downloads,
               ),
-              'Reading',
             );
           } else if (id == 'accessibility' && StyleScope.of(context) != null) {
-            page(const AccessibilityPage(), 'Accessibility');
+            page(const AccessibilityPage());
           } else if (id == 'devices' && !session.api.isDisplay) {
-            page(devicesPage(session, code: scan), 'Devices');
+            page(devicesPage(session, code: scan));
           } else if (active()) {
             unawaited(
               openSettingsMenu(
                 context,
                 settings(),
-                ReaderLocation(route.parts, 'Settings'),
+                ReaderLocation(route.parts),
               ),
             );
           }
         case 'admin':
           if (session.access.holdsOwner) {
-            page(
-              OwnerPage(session.access, reader: true, initial: id),
-              'Administration',
-            );
+            page(OwnerPage(session.access, reader: true, initial: id));
           }
         case 'export':
-          if (!session.api.isDisplay) page(ExportPage(session.api), 'Export');
+          if (!session.api.isDisplay) page(ExportPage(session.api));
         case 'note-suggestions':
           if (!session.api.isDisplay && active() && !displayOf(context).couch) {
-            page(NoteSuggestions(session.notebook), 'Suggestions');
+            page(NoteSuggestions(session.notebook));
           }
         case 'place-notes':
           if (id != null && !session.api.isDisplay) {
-            page(PassageReview(session.notebook, book: id), 'Place notes');
+            page(PassageReview(session.notebook, book: id));
           }
         case 'finish-note':
           if (id == null || session.api.isDisplay) return;
@@ -365,7 +349,7 @@ class WorkspaceLinks {
           if (!context.mounted || !active()) return;
           _edit(
             AnnotationEditor(session.notes, draft: Annotation.fromJson(draft)),
-            ReaderLocation(route.parts, 'Finish note'),
+            ReaderLocation(route.parts),
           );
         case 'note-history':
           if (id == null || session.api.isDisplay) return;
@@ -374,7 +358,7 @@ class WorkspaceLinks {
           if (active()) {
             _edit(
               NoteHistory(session.notes, item),
-              ReaderLocation(route.parts, 'Note history'),
+              ReaderLocation(route.parts),
             );
           }
       }
@@ -384,7 +368,7 @@ class WorkspaceLinks {
   }
 
   void _edit(Widget page, ReaderLocation location) {
-    select(const ReaderLocation(['notebook'], 'Notebook'));
+    select(const ReaderLocation(['notebook']));
     unawaited(
       showWriting(
         context,

@@ -82,12 +82,16 @@ class DiscoveryView extends StatelessWidget {
       failure: (e) => Arrived(
         child: session.api.isDisplay && CouchFailure.silent(e)
             ? Unreached(session.api, session.refresh)
-            : e is ApiFailure && (e.libraryRejected || e.unavailable)
-            ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
+            : e is ApiFailure && (_refused(e) || e.unavailable)
+            ? HomeStatus(session, failed: true, reconnect: _refused(e))
             : Notice(humanError(e), retry: session.refresh),
       ),
     ),
   );
+
+  bool _refused(ApiFailure failure) =>
+      failure.libraryRejected ||
+      failure.code == 'no_library' && session.reader.libraryAvailable;
 
   Widget _shelves(BuildContext context, Discovery home) {
     final d = displayOf(context), book = home.featured;
@@ -189,31 +193,22 @@ class DiscoveryView extends StatelessWidget {
                   key: ValueKey(('catchup', book.id)),
                 )
               else if (group == 'personal' && !session.offline)
-                FutureBuilder(
-                  key: const ValueKey('personal'),
-                  future: session.personal(StyleScope.pace(context).wpm),
-                  builder: (context, snapshot) => Column(
-                    children: [
-                      if (snapshot.hasData)
-                        for (final item in snapshot.data!.entries)
-                          BookShelf(
+                for (final item in (session.homeRest.own ?? const {}).entries)
+                  BookShelf(
+                    session,
+                    item.value,
+                    details,
+                    key: ValueKey(item.key),
+                    seeAll: d.couch
+                        ? null
+                        : () => openShelf(
+                            context,
                             session,
-                            item.value,
                             details,
-                            key: ValueKey(item.key),
-                            seeAll: d.couch
-                                ? null
-                                : () => openShelf(
-                                    context,
-                                    session,
-                                    details,
-                                    item.key,
-                                    item.value.title,
-                                  ),
+                            item.key,
+                            item.value.title,
                           ),
-                    ],
-                  ),
-                )
+                  )
               else
                 for (final (index, row)
                     in (home.groups[group] ?? const <BookRow>[]).indexed)
@@ -517,10 +512,7 @@ class _BookShelf extends State<BookShelf> {
                   onPressed: () => showPage<void>(
                     context,
                     Arrange(widget.session, upNext: true),
-                    location: const ReaderLocation([
-                      'shelf',
-                      'upnext',
-                    ], 'Up next'),
+                    location: const ReaderLocation(['shelf', 'upnext']),
                   ),
                   child: Text(context.words.libraryHomeEdit),
                 ),

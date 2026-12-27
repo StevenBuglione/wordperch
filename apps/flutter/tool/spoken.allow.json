@@ -1,0 +1,326 @@
+{
+  "words": {
+    "Newsreader": "the name of a typeface",
+    "Inter": "the name of a typeface",
+    "JetBrains Mono": "the name of a typeface",
+    "Menlo": "the name of a typeface",
+    "Kavita": "a product name, the same in every language",
+    "Readwise": "a product name, the same in every language",
+    "Antigravity": "a product name, the same in every language",
+    "Claude": "a product name, the same in every language",
+    "WordPerch TV": "a product name, the same in every language",
+    "WordPerch {}": "the app’s name and a version",
+    "Opus": "the name of a sound format",
+    "Ogg": "the name of a sound format",
+    "Vorbis": "the name of a sound format",
+    "Dolby Digital": "the name of a sound format",
+    "Dolby Digital Plus": "the name of a sound format",
+    "Dolby AC-4": "the name of a sound format",
+    "Dolby TrueHD": "the name of a sound format",
+    "{} KB": "a unit",
+    "{} MB": "a unit",
+    "{} · {} KB": "a unit",
+    "Aa": "a sample of letters",
+    "Ag": "letters that are measured, never shown",
+    "{} Beta": "the name of a version",
+    "application/json; charset=utf-8": "read by the program, never shown",
+    "Face ID": "a product name, the same in every language",
+    "Touch ID": "a product name, the same in every language"
+  },
+  "places": {
+    "lib/domain/code_commands.dart": {
+      "admin {}": "a command to type",
+      "wordperch {}": "a command to type",
+      "docker compose exec wordperch wordperch {}": "a command to type",
+      "./start {}": "a command to type"
+    },
+    "lib/domain/server_updates.dart": {
+      "docker compose pull docker compose up -d": "a command to type"
+    },
+    "lib/domain/sentences.dart": {
+      "Mr": "abbreviations looked for in book text",
+      "Mrs": "abbreviations looked for in book text",
+      "Ms": "abbreviations looked for in book text",
+      "Dr": "abbreviations looked for in book text",
+      "St": "abbreviations looked for in book text",
+      "Sr": "abbreviations looked for in book text",
+      "Sra": "abbreviations looked for in book text",
+      "Srta": "abbreviations looked for in book text",
+      "Jr": "abbreviations looked for in book text",
+      "Prof": "abbreviations looked for in book text",
+      "Rev": "abbreviations looked for in book text",
+      "Hon": "abbreviations looked for in book text",
+      "Messrs": "abbreviations looked for in book text",
+      "Mme": "abbreviations looked for in book text",
+      "Mlle": "abbreviations looked for in book text",
+      "Col": "abbreviations looked for in book text",
+      "Capt": "abbreviations looked for in book text",
+      "Gen": "abbreviations looked for in book text",
+      "Lt": "abbreviations looked for in book text",
+      "Sgt": "abbreviations looked for in book text",
+      "Maj": "abbreviations looked for in book text",
+      "Esq": "abbreviations looked for in book text",
+      "Ud": "abbreviations looked for in book text",
+      "Uds": "abbreviations looked for in book text"
+    },
+    "lib/domain/model_words.dart": {
+      "(?:picks|chooses|selects) (?:the|a|your) model": "looked for in a provider’s own text",
+      "more (?:of your )?(?:usage|limits?)|(?:usage|limits?) (?:\\S+ ){0,3}faster|higher usage": "looked for in a provider’s own text"
+    },
+    "lib/domain/wire_values.dart": {
+      "WordPerch request failed ({})": "an error for a log"
+    },
+    "lib/domain/study_page.dart": {
+      "Meaning": "kinds of block the server names",
+      "Context": "kinds of block the server names",
+      "Definition": "kinds of block the server names",
+      "Motivation": "kinds of block the server names",
+      "Reasoning": "kinds of block the server names",
+      "Analogy": "kinds of block the server names",
+      "Recap": "kinds of block the server names",
+      "Detail": "kinds of block the server names",
+      "Contrast": "kinds of block the server names",
+      "Timeline": "kinds of block the server names",
+      "Connections": "kinds of block the server names",
+      "Evidence": "kinds of block the server names",
+      "Highlights": "kinds of block the server names",
+      "Question": "kinds of block the server names",
+      "Characters": "kinds of block the server names"
+    },
+    "lib/domain/book_answer.dart": {
+      "over time": "looked for in a reader’s question"
+    },
+    "lib/ui/a2ui/stage_catalog.dart": {
+      "Passage": "names of parts in a card’s format",
+      "Edge": "names of parts in a card’s format",
+      "Ties": "names of parts in a card’s format",
+      "Place": "names of parts in a card’s format",
+      "Count": "names of parts in a card’s format"
+    },
+    "lib/ui/a2ui/story_card.dart": {
+      "Action": "names of parts in a card’s format"
+    },
+    "lib/ui/keyboard_drag.dart": {
+      "Move": "names of messages to the phone",
+      "Up": "names of messages to the phone"
+    },
+    "lib/ui/adaptive.dart": {
+      "Window": "names of screen sizes, never shown"
+    },
+    "lib/presets.dart": {
+      "Android phone": "names of screen sizes, never shown",
+      "Phone landscape": "names of screen sizes, never shown",
+      "iPad portrait": "names of screen sizes, never shown",
+      "iPad landscape": "names of screen sizes, never shown",
+      "Android tablet": "names of screen sizes, never shown",
+      "Android landscape": "names of screen sizes, never shown",
+      "Small landscape": "names of screen sizes, never shown",
+      "Large landscape": "names of screen sizes, never shown",
+      "Web": "names of screen sizes, never shown",
+      "Narrow web": "names of screen sizes, never shown",
+      "Window": "names of screen sizes, never shown"
+    },
+    "lib/data/kept_answers.dart": {
+      "answer {}": "read by the program, never shown"
+    },
+    "lib/reader/server/ledge.dart": {
+      "spine {}": "read by the program, never shown"
+    },
+    "lib/reader/front/couch/chapters.dart": {
+      "chapters {}": "read by the program, never shown"
+    },
+    "lib/reader/watch/couch_film.dart": {
+      "episodes {}": "read by the program, never shown"
+    },
+    "lib/reader/watch/couch_rows.dart": {
+      "films of": "read by the program, never shown"
+    },
+    "lib/reader/couch/rows.dart": {
+      "Only words": "a name for tests and logs"
+    },
+    "lib/speech/format_check.dart": {
+      "audio/ogg; codecs=vorbis": "read by the program, never shown",
+      "audio/ogg; codecs=opus": "read by the program, never shown"
+    },
+    "lib/speech/web_music.dart": {
+      "Apple": "read by the program, never shown"
+    },
+    "lib/data/setup_books.dart": {
+      "Books": "names of folders on the server",
+      "My books": "names of folders on the server",
+      "WordPerch books": "names of folders on the server"
+    },
+    "lib/reader/i18n/language_picker.dart": {
+      "English": "the language’s own name"
+    },
+    "lib/reader/couch/settings.dart": {
+      "English": "the language’s own name"
+    },
+    "lib/reader/typefaces.dart": {
+      "Han": "the name of a script, never shown"
+    },
+    "lib/domain/study_forms.dart": {
+      "Thought": "names of fields, compared and never shown",
+      "Tags": "names of fields, compared and never shown",
+      "Idea": "names of fields, compared and never shown",
+      "Reason": "names of fields, compared and never shown",
+      "Question": "names of fields, compared and never shown",
+      "Answer": "names of fields, compared and never shown"
+    },
+    "lib/domain/proposal/local.dart": {
+      "about after again their there these those where which while would could should being other every still through before never something that this with from have were when what they them then than into went said does came will your just like only also back some more very been here over": "words left out of a search",
+      "Link": "names of parts in a card’s format",
+      "Tag": "names of parts in a card’s format",
+      "Summary": "names of parts in a card’s format",
+      "Flashcard": "names of parts in a card’s format",
+      "root = Stack([{}])": "names of parts in a card’s format"
+    },
+    "lib/ui/couch/follow.dart": {
+      "Follow": "a name for tests and logs"
+    },
+    "lib/reader/wide/groups.dart": {
+      "Chosen beside": "a name for tests and logs"
+    },
+    "lib/reader/study/evidence.dart": {
+      "Timeline": "kinds of block the server names",
+      "Contrast": "kinds of block the server names",
+      "Characters": "kinds of block the server names",
+      "Connections": "kinds of block the server names",
+      "Highlights": "kinds of block the server names"
+    },
+    "lib/data/api/models.g.dart": {
+      "Home Library": "the name a server has until its owner chooses one"
+    },
+    "lib/domain/print_layout.dart": {
+      "Page {}": "kept with a bookmark and compared, never shown"
+    },
+    "lib/data/bookmarks.dart": {
+      "End of chapter": "kept with a bookmark on the server"
+    },
+    "lib/reader/offline_home.dart": {
+      "Offline": "an error for a log"
+    },
+    "lib/ui/reader_preferences.dart": {
+      "Original": "names used only by the archived Playground",
+      "Amber": "names used only by the archived Playground",
+      "Sea glass": "names used only by the archived Playground",
+      "Lilac": "names used only by the archived Playground",
+      "Rose": "names used only by the archived Playground"
+    }
+  },
+  "left": {
+    "lib/data/access.dart": 1,
+    "lib/data/book_questions.dart": 1,
+    "lib/data/discovery.dart": 3,
+    "lib/data/offline/cards.dart": 2,
+    "lib/data/offline/note_overlay.dart": 2,
+    "lib/data/offline/notes.dart": 6,
+    "lib/data/reading_settings.dart": 1,
+    "lib/data/remote.dart": 6,
+    "lib/data/setup.dart": 11,
+    "lib/data/sign_in_result.dart": 11,
+    "lib/data/vault.dart": 4,
+    "lib/domain/activity.dart": 64,
+    "lib/domain/ai_account.dart": 5,
+    "lib/domain/ai_problems.dart": 43,
+    "lib/domain/answer_source.dart": 6,
+    "lib/domain/chat_answer.dart": 22,
+    "lib/domain/chat_attachment.dart": 1,
+    "lib/domain/chat_history.dart": 8,
+    "lib/domain/chat_models.dart": 6,
+    "lib/domain/chat_shelf.dart": 3,
+    "lib/domain/chosen_files.dart": 2,
+    "lib/domain/growth.dart": 2,
+    "lib/domain/home_rows.dart": 11,
+    "lib/domain/import_report.dart": 11,
+    "lib/domain/model_usage.dart": 36,
+    "lib/domain/problem_text.dart": 10,
+    "lib/domain/proposal/validation.dart": 6,
+    "lib/domain/reading_models.dart": 9,
+    "lib/domain/reading_question.dart": 2,
+    "lib/domain/shelf_draft.dart": 24,
+    "lib/domain/spending.dart": 3,
+    "lib/domain/study_shortcuts.dart": 4,
+    "lib/reader/access_page.dart": 1,
+    "lib/reader/admin/disclosures.dart": 16,
+    "lib/reader/admin/feedback.dart": 6,
+    "lib/reader/admin/folders.dart": 1,
+    "lib/reader/admin/identity.dart": 7,
+    "lib/reader/admin/intelligence.dart": 7,
+    "lib/reader/admin/jobs.dart": 4,
+    "lib/reader/admin/keys.dart": 11,
+    "lib/reader/admin/metadata.dart": 3,
+    "lib/reader/admin/permissions.dart": 12,
+    "lib/reader/admin/plugin_registry.dart": 7,
+    "lib/reader/admin/plugins.dart": 2,
+    "lib/reader/admin/runtime.dart": 6,
+    "lib/reader/annotation_editor.dart": 2,
+    "lib/reader/archive_actions.dart": 2,
+    "lib/reader/ask_controller.dart": 7,
+    "lib/reader/catch_up.dart": 2,
+    "lib/reader/chat/answer_text.dart": 1,
+    "lib/reader/chat/chat_row.dart": 1,
+    "lib/reader/chat/composer.dart": 9,
+    "lib/reader/chat/empty.dart": 3,
+    "lib/reader/chat/model_line.dart": 7,
+    "lib/reader/chat/model_menu.dart": 2,
+    "lib/reader/chat/phone_models.dart": 6,
+    "lib/reader/chat/terms.dart": 1,
+    "lib/reader/chat/transcript.dart": 1,
+    "lib/reader/chat/welcome.dart": 3,
+    "lib/reader/collection_page.dart": 3,
+    "lib/reader/collections/arrange.dart": 3,
+    "lib/reader/collections/membership.dart": 2,
+    "lib/reader/collections/shelf_editor.dart": 8,
+    "lib/reader/collections/shelf_index.dart": 4,
+    "lib/reader/collections/shelf_page.dart": 8,
+    "lib/reader/collections/smart_rules.dart": 9,
+    "lib/reader/connections/activity.dart": 19,
+    "lib/reader/connections/automations.dart": 7,
+    "lib/reader/connections/copy.dart": 4,
+    "lib/reader/connections/credentials.dart": 11,
+    "lib/reader/connections/destinations.dart": 12,
+    "lib/reader/connections/form.dart": 22,
+    "lib/reader/connections/grants.dart": 25,
+    "lib/reader/connections/library.dart": 6,
+    "lib/reader/debrief.dart": 4,
+    "lib/reader/download_controls.dart": 1,
+    "lib/reader/empty_library.dart": 6,
+    "lib/reader/front/home_words.dart": 13,
+    "lib/reader/inbox.dart": 2,
+    "lib/reader/intelligence/account_detail.dart": 1,
+    "lib/reader/intelligence/accounts.dart": 2,
+    "lib/reader/intelligence/activity_panel.dart": 2,
+    "lib/reader/intelligence/book_privacy.dart": 4,
+    "lib/reader/intelligence/consent.dart": 12,
+    "lib/reader/intelligence/free_options.dart": 2,
+    "lib/reader/intelligence/model_controls.dart": 4,
+    "lib/reader/intelligence/model_guide.dart": 1,
+    "lib/reader/intelligence/model_overview.dart": 8,
+    "lib/reader/intelligence/recent_activity.dart": 3,
+    "lib/reader/intelligence/sign_in.dart": 15,
+    "lib/reader/intelligence/usage_section.dart": 9,
+    "lib/reader/linked_libraries.dart": 4,
+    "lib/reader/note_handoff.dart": 1,
+    "lib/reader/note_review.dart": 7,
+    "lib/reader/notebook_index.dart": 9,
+    "lib/reader/notes/writing_bar.dart": 2,
+    "lib/reader/pairing.dart": 2,
+    "lib/reader/pending_notes.dart": 2,
+    "lib/reader/phone_collection.dart": 2,
+    "lib/reader/plugins/node.dart": 1,
+    "lib/reader/provider_sign_in.dart": 4,
+    "lib/reader/search_groups.dart": 3,
+    "lib/reader/setup_page.dart": 14,
+    "lib/reader/study/answer_receipt.dart": 5,
+    "lib/reader/study/comparison.dart": 20,
+    "lib/reader/study/models.dart": 3,
+    "lib/reader/study/note_tabs.dart": 4,
+    "lib/reader/study/story.dart": 26,
+    "lib/reader/study/surface.dart": 8,
+    "lib/reader/wide/keys.dart": 3,
+    "lib/ui/editor/accessible_page.dart": 1,
+    "lib/ui/editor/manuscript_view.dart": 2,
+    "lib/ui/editor/paper.dart": 13
+  }
+}

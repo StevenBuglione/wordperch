@@ -559,4 +559,5 @@
         <item quantity="one">⟦Åñđ %1$s ɱöŕé ŏñé⟧</item>
         <item quantity="other">⟦Åñđ %1$s ɱöŕé ŏñé⟧</item>
     </plurals>
+    <string name="web_title_shelf">⟦Šĥéļƒ ŏñ⟧</string>
 </resources>

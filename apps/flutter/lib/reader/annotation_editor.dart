@@ -269,10 +269,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                 context,
                 NoteHistory(widget.notes, widget.original!),
                 history: true,
-                location: ReaderLocation([
-                  'note-history',
-                  widget.original!.id,
-                ], 'Note history'),
+                location: ReaderLocation(['note-history', widget.original!.id]),
               ) ==
               true &&
           mounted) {

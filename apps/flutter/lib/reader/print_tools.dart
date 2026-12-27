@@ -55,7 +55,11 @@ Future<Bookmark?> printBookmarks(
           for (final item in items)
             ListTile(
               leading: const WpGlyph(Icons.bookmark),
-              title: Text('Page ${layout.pageOf(item.href, item.offset) + 1}'),
+              title: Text(
+                context.words.readerOriginalPage(
+                  layout.pageOf(item.href, item.offset) + 1,
+                ),
+              ),
               subtitle:
                   item.excerpt ==
                       'Page ${layout.pageOf(item.href, item.offset) + 1}'
@@ -172,7 +176,9 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
               8,
             ),
             child: text(
-              'Saved for ${series == null || series.isEmpty ? 'this book' : series} on this device.',
+              series == null || series.isEmpty
+                  ? context.words.readerComicSavedBook
+                  : context.words.readerComicSaved(series),
               15,
               color: muted,
             ),
@@ -262,7 +268,9 @@ class _IssueEnd extends State<IssueEnd> {
                     ),
                     if (s.data!.skipped.isNotEmpty)
                       text(
-                        'Missing issues · ${s.data!.skipped.join(", ")}',
+                        context.words.readerMissingIssues(
+                          s.data!.skipped.join(', '),
+                        ),
                         16,
                         color: muted,
                         phone: PhoneText.second,

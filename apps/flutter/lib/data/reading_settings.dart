@@ -15,12 +15,12 @@ typedef SettingMap = Map<String, String>;
 typedef Changes = Map<String, String?>;
 
 enum ReadingWay {
-  focus('focus', 'Focus'),
-  listen('listen', 'Listen'),
-  page('read', 'Page');
+  focus('focus'),
+  listen('listen'),
+  page('read');
 
-  const ReadingWay(this.key, this.label);
-  final String key, label;
+  const ReadingWay(this.key);
+  final String key;
   static ReadingWay? parse(String? key) =>
       values.where((v) => v.key == key).firstOrNull;
 }
@@ -37,12 +37,12 @@ enum PageTurn {
 }
 
 enum Appearance {
-  dark('DARK', 'Dark'),
-  paper('PAPER', 'Paper'),
-  contrast('CONTRAST', 'High contrast');
+  dark('DARK'),
+  paper('PAPER'),
+  contrast('CONTRAST');
 
-  const Appearance(this.key, this.label);
-  final String key, label;
+  const Appearance(this.key);
+  final String key;
 }
 
 class ReadingSettings {

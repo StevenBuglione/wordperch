@@ -4,7 +4,7 @@ use wordperch_library::Library;
 use wordperch_reading::position::{self, Saved, TvSave};
 use wordperch_reading::{marks, starts};
 
-use super::{NOW, check, place};
+use super::{NOW, check, found, note, place, spot};
 
 fn save_in(
     db: &Connection,
@@ -146,5 +146,41 @@ fn a_book_that_ended_offline_gets_the_day_it_ended() {
         assert!(finish(ended(NOW + 900, None)));
         assert_eq!(days(db).last(), Some(&NOW), "a clock that runs ahead ends today");
         assert_eq!(place(db, old), None);
+    });
+}
+
+#[test]
+fn notes_bookmarks_and_finish_days_stay_through_every_new_reading() {
+    check(|db, old, _| {
+        assert_eq!(save_in(db, old, ("old-2.xhtml", 65), 0, knows(0)), Ok(1));
+        let kept = note(db, "book", old, "old-2.xhtml", 12, "A ledger lay open on the desk.");
+        db.execute(
+            "INSERT INTO reader_bookmark VALUES('mark','ann','book',?1,'old-2.xhtml',12,'A ledger',2,1)",
+            [old],
+        )
+        .unwrap();
+        let ended = marks::Ended {
+            at: NOW - 500,
+            begun: None,
+        };
+        marks::finished_on::<Library>(db, "ann", "book", ended, NOW).unwrap();
+        let stays = |after: &str| {
+            let count = |table: &str| -> i64 {
+                db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+                    .unwrap()
+            };
+            assert_eq!(spot(&found(db, &kept)).1, 12, "{after}");
+            assert_eq!(
+                (count("reader_bookmark"), count("reader_finish_event")),
+                (1, 1),
+                "{after}"
+            );
+        };
+        stays("the first reading");
+        assert_eq!(save_in(db, old, ("old-1.xhtml", 0), 1, BEGINS), Ok(2));
+        stays("reading again");
+        marks::start_over(db, "ann", "book").unwrap();
+        assert_eq!(place(db, old), None);
+        stays("starting over");
     });
 }

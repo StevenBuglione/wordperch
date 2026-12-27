@@ -124,7 +124,7 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 
 | | Claude | ChatGPT | OpenRouter |
 | --- | --- | --- | --- |
-| 1 | A marked passage the book never explains (#227, #215) | What the last chapter was about (#215) | The story so far, with the book tools (#157, #227) |
+| 1 | Explain on a marked passage, as the reader sends it. The book never gives the reason (#48, #227, #215) | What the last chapter was about (#215) | The story so far, with the book tools (#157, #227) |
 | 2 | Who somebody is connected to, with a picture (#217, #228) | Who belongs to whom, with a picture (#217, #228) | A file, a command and a web page, all refused (#157) |
 | 3 | A long retelling, stopped half-way (#155) | A quiz on chapter 3 (#215) | A long retelling, stopped half-way (#236) |
 | 4 | "Catch me up" (#385) | "Catch me up" (#385) | |

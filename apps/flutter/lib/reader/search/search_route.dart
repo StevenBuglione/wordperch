@@ -15,11 +15,8 @@ class SearchRoute {
   bool get keepGrid => _browsed || !searching;
   bool get returnHome => searching && _returnHome;
   ReaderLocation get location => switch (_query) {
-    null => const ReaderLocation(['library'], 'Library'),
-    final term => ReaderLocation([
-      'search',
-      if (term.isNotEmpty) term,
-    ], 'Search'),
+    null => const ReaderLocation(['library']),
+    final term => ReaderLocation(['search', if (term.isNotEmpty) term]),
   };
 
   void enter(String term, {required bool fromHome}) {

@@ -48,6 +48,30 @@ void main() {
     return (player, film, seen);
   }
 
+  testWidgets('A film opened to rest makes no sound until Play', (t) async {
+    final films = <_Film>[];
+    final player = InlineFilmPlayer(
+      (_) async => const [],
+      make: (address) {
+        films.add(_Film(address, const Size(1920, 1080)));
+        return films.last;
+      },
+    );
+    final address = Uri.parse('https://server.example/film');
+    await player.open(address, start: Duration.zero, plays: false);
+    await t.pump(const Duration(seconds: 5));
+    expect(films.single.value.isPlaying, isFalse);
+    expect(player.state, FilmState.paused);
+    await player.play();
+    expect(player.state, FilmState.playing);
+    final opening = player.open(address, start: Duration.zero, plays: false);
+    await t.idle();
+    await player.play();
+    await opening;
+    expect(player.state, FilmState.playing);
+    player.dispose();
+  });
+
   testWidgets('A film that loads is not a paused film', (t) async {
     final (player, film, seen) = await open();
     film

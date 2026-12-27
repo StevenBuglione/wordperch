@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/ties.dart';
 import '../adaptive.dart';
 import '../haptics.dart';
+import 'keys.dart';
 import 'look.dart';
 import 'ties_layout.dart';
 import 'ties_painter.dart';
@@ -411,49 +412,56 @@ class _TiesPictureState extends State<TiesPicture>
             if (phrase.of == node.id) phrase.words,
         ].join('. '),
         hint: scope.asks ? _question(node, scope) : null,
-        excludeSemantics: true,
         onTap: taken,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: taken,
-          child: AnimatedOpacity(
-            opacity: scope.hearing && waits ? 0 : 1,
-            duration: Duration(milliseconds: scope.still ? 0 : 240),
-            child: Padding(
-              padding: EdgeInsets.all(reach),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  if (named < 1)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: seat.box.height * .2,
-                      child: Opacity(
-                        opacity: (1 - named) * shown,
-                        child: SizedBox(
-                          height: 2,
-                          child: ColoredBox(color: scope.look.quiet),
+        child: StageKeys(
+          press: taken,
+          room: StageKeys.aroundName,
+          child: ExcludeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: taken,
+              child: AnimatedOpacity(
+                opacity: scope.hearing && waits ? 0 : 1,
+                duration: Duration(milliseconds: scope.still ? 0 : 240),
+                child: Padding(
+                  padding: EdgeInsets.all(reach),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (named < 1)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: seat.box.height * .2,
+                          child: Opacity(
+                            opacity: (1 - named) * shown,
+                            child: SizedBox(
+                              height: 2,
+                              child: ColoredBox(color: scope.look.quiet),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Transform.scale(
+                          alignment: Alignment.topLeft,
+                          scale: seat.size / base,
+                          child: Opacity(
+                            opacity: scope.carried == node.id
+                                ? 0
+                                : shown * named,
+                            child: Text(
+                              node.name,
+                              softWrap: false,
+                              style: scope.look.title(seat.color, base),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: Transform.scale(
-                      alignment: Alignment.topLeft,
-                      scale: seat.size / base,
-                      child: Opacity(
-                        opacity: scope.carried == node.id ? 0 : shown * named,
-                        child: Text(
-                          node.name,
-                          softWrap: false,
-                          style: scope.look.title(seat.color, base),
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
