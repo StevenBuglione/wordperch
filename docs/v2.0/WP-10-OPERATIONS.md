@@ -113,7 +113,7 @@ tools/dev/flutter-reader
 python3 -I tests/integration/offhost_restore.py rehearse --host NAME
 ```
 
-`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
+`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. To rehearse with what people install instead, unpack a release and name its folder with `--release`. The script's own help says how. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
 
 On the target it checks:
 - every file of the recovery set against its digest;
@@ -127,7 +127,26 @@ On the target it checks:
 
 It then damages copies of the set to show how an incomplete backup fails.
 
+### Rehearsal of December 27, 2026
+
+The whole recovery again, with the Rust server as people install it: the release bundle of build 292 (`d37564455`), unpacked and unchanged.
+
+| | Source | Target |
+| --- | --- | --- |
+| Host | NixOS 26.11, kernel 6.18, x86_64, 24 cores | Ubuntu 24.04.4, kernel 6.8, x86_64, 16 cores, 31 GB |
+| WordPerch | 0.1.0, build 292, schema 158 | The same bundle, schema 158 after restore |
+| Kavita | 0.9.1.4, pinned image `sha256:31181a32…` in Docker 29.9 | 0.9.1.4, the same image's program files run without Docker |
+
+The recovery set was 11 files and 768 MB, and took 7.4 seconds to copy on the local network. From the copied set to the last check, recovery took 9.8 seconds: Kavita was ready after 6.0 s and WordPerch after 8.8 s. Every check above passed, and the target directory was removed afterwards. The damaged and incomplete sets were refused as in December's first rehearsal below, with the same messages.
+
+What happened without the right key:
+
+- **The key is missing.** The server starts and readers can sign in, but asking for their place in a book answers `reader_unavailable`, and connecting Kavita again is refused the same way. Their places are still in the database.
+- **A different key.** Readers can sign in, and their places are still in the database. Connecting Kavita again failed with `storage_unavailable`, so they couldn't reach their books. This was a fault in the server, fixed after build 292: a reader can connect again, and putting the right key back opens everything that wasn't connected again in between. The rehearsal hasn't been repeated with that fix yet.
+
 ### Rehearsal of December 13, 2026
+
+This one ran the retired Kotlin server.
 
 | | Source | Target |
 | --- | --- | --- |

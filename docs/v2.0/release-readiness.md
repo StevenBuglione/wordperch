@@ -133,7 +133,7 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back, and in a shorter run from 288 to 290. Web reader only |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
 | A signed TV update | Real once, on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807). Not rehearsed with mixed versions |
-| Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
+| Restore on another computer | [Tested](WP-10-OPERATIONS.md#rehearsal-of-december-27-2026) on December 27 with the release bundle of build 292, Kavita included: every check passed. With a different key file readers couldn't connect Kavita again. That is fixed since, and not yet repeated on another computer |
 | Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader or an admin closed stays closed when a backup is restored ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
 | Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. Last repeated on December 27, on Debian 12 without internet |
 

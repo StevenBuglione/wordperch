@@ -733,10 +733,25 @@ def failure_cases(bundle, root, install, expected):
             reply, cookie = wp.sign_in("alice", status=(200, 401, 403, 409, 500, 503))
             result["readerSignIn"] = "accepted" if cookie else (reply or {}).get("code", "refused")
             if cookie:
-                state, _ = wp.request(f"editions/{expected['readers']['alice']['edition']}/progress", session=cookie,
-                                      status=(200, 204, 401, 403, 404, 409, 503))
-                result["positionAfterSignIn"] = "kept" if state and state.get("offset") == \
-                    expected["readers"]["alice"]["state"]["progress"]["offset"] else "missing"
+                alice = expected["readers"]["alice"]
+                place = f"editions/{alice['edition']}/progress"
+                refusals = (200, 204, 400, 401, 403, 404, 409, 410, 422, 500, 503)
+
+                def position():
+                    state, _ = wp.request(place, session=cookie, status=refusals)
+                    if state and state.get("offset") == alice["state"]["progress"]["offset"]:
+                        return "kept"
+                    return (state or {}).get("code") or "missing"
+
+                result["positionAfterSignIn"] = position()
+                linked, _ = wp.request("me/credentials/library/kavita", method="PUT", body={"secret": alice["key"]},
+                                       session=cookie, status=refusals)
+                result["connectingKavitaAgain"] = (linked or {}).get("code") or "accepted"
+                result["positionAfterConnecting"] = position()
+            with sqlite3.connect(f"file:{env['WORDPERCH_STATE_DIR']}/wordperch.sqlite3?mode=ro", uri=True) as db:
+                kept = dict(db.execute("SELECT principal_id, max(utf16_offset) FROM reading_checkpoint GROUP BY 1"))
+                result["positionsInTheDatabase"] = all(
+                    kept.get(one["id"]) == one["state"]["progress"]["offset"] for one in expected["readers"].values())
             capabilities, _ = wp.request("capabilities")
             result["libraryConfigured"] = capabilities["libraryConfigured"]
         except RuntimeError as error:
