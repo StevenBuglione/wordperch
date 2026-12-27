@@ -9,6 +9,7 @@ enum OwnerPlace {
   identity('sign-in'),
   intelligence('ai'),
   plugins('plugins'),
+  specialDays('special-days'),
   jobs('jobs'),
   keys('keys'),
   feedback('feedback'),
@@ -32,6 +33,7 @@ enum OwnerPlace {
     music,
     video,
     plugins,
+    specialDays,
     address,
     backups,
     updates,
@@ -53,7 +55,7 @@ enum OwnerPlace {
 
   static OwnerPlace fromPath(String? value) =>
       values.where((p) => p.path == value || p.name == value).firstOrNull ??
-      overview;
+      (value == 'home' ? specialDays : overview);
 }
 
 enum AdminTask {
@@ -238,14 +240,19 @@ enum AdminTask {
     'adminSettings',
     'updateAdminSettings',
   }),
+  specialDays(OwnerPlace.specialDays, {
+    'adminHome',
+    'updateAdminHome',
+    'addAdminHomeDate',
+    'changeAdminHomeDate',
+    'removeAdminHomeDate',
+  }),
   usualHome(OwnerPlace.advanced, {'adminHome', 'updateAdminHome'});
 
   const AdminTask(this.place, this.operations);
   final OwnerPlace place;
   final Set<String> operations;
 }
-
-const removedFromPhone = {'addAdminHomeDate', 'removeAdminHomeDate'};
 
 const replacedByPlugins = {
   'adminUpdateAgentImage': 'updatePlugin',

@@ -220,6 +220,7 @@ class SettingsFinder {
     OwnerPlace.updates => w.wideFindUpdates,
     OwnerPlace.problems => w.wideFindProblems,
     OwnerPlace.address => w.wideFindAddress,
+    OwnerPlace.specialDays => w.wideFindDays,
     _ => '',
   };
 }

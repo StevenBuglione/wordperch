@@ -14,6 +14,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.identity => Icons.shield_outlined,
     OwnerPlace.intelligence => Icons.auto_awesome_outlined,
     OwnerPlace.plugins => Icons.extension_outlined,
+    OwnerPlace.specialDays => Icons.calendar_today_outlined,
     OwnerPlace.jobs => Icons.history,
     OwnerPlace.keys => Icons.lock_outline,
     OwnerPlace.feedback => Icons.chat_bubble_outline,
@@ -36,6 +37,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.identity => w.serverCompanySignIn,
     OwnerPlace.intelligence => w.serverAiPrograms,
     OwnerPlace.plugins => w.adminPlacePlugins,
+    OwnerPlace.specialDays => w.specialDays,
     OwnerPlace.jobs => w.serverActivity,
     OwnerPlace.keys => w.adminPlaceApiKeys,
     OwnerPlace.feedback => w.serverMessages,
@@ -61,6 +63,7 @@ bool broadPlace(String? path) => switch (OwnerPlace.fromPath(path)) {
   OwnerPlace.libraries ||
   OwnerPlace.music ||
   OwnerPlace.plugins ||
+  OwnerPlace.specialDays ||
   OwnerPlace.backups ||
   OwnerPlace.problems ||
   OwnerPlace.updates => true,

@@ -33,7 +33,7 @@ After the code, the phone asks **Make Sam the admin of this server?** One tap li
 
 ## Your server
 
-The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
+The first line says **Everything's running**, or a card names each problem the server found, with the fix and **Not now**. **Not now** puts a card away for three days; until then the page says **1 thing set aside**, which opens it again. What setup left comes next, with **I'm done**. Below it are People, Libraries, Plugins, [Special days](home-rows.md#special-days), Backups, Updates, the server's name and Advanced. **Updates** is about WordPerch on the server; plugins have their own **Plugin updates** page, inside Plugins.
 
 No page here has a refresh button on a phone. A page looks again when it opens, when you return to it, when the app comes back and every 30 seconds while it's shown. Pulling down does the same. `FreshScope` in `settings/fresh.dart` runs it, and a part of a page takes part through `KeepsFresh`.
 
@@ -42,6 +42,7 @@ No page here has a refresh button on a phone. A page looks again when it opens, 
 | Before | On a phone now |
 | --- | --- |
 | Readers and devices | **People**. Each person has a switch for AI. |
+| Home → your own dates | **Special days**, with one switch for holidays |
 | Feedback | **People → Messages from readers** |
 | Server settings → Readers can lend books | **Libraries** |
 | Jobs → Back up now | **Backups**, which also restores and deletes them |
@@ -60,7 +61,7 @@ These are gone from the phone. A saved value stays saved and still applies. What
 
 - The Home row switches, arranging tabs and the way a book opens. If any of them differ from the usual, Theme & text shows **Use the usual layout**.
 - A model for each feature, favorite models and their ranking. If a feature has its own model, AI & voice offers to use one model for everything.
-- Home themes and dates. If Home is frozen or a theme is pinned, Advanced shows **Go back to the usual Home**.
+- Freezing Home, pinning a row, turning off a single theme and tomorrow's preview. If any of them is saved, Advanced shows **Go back to the usual Home**.
 - The size of the [offline store](offline.md#on-the-server). The API still has it.
 - Quiet hours. The phone's own settings decide. A saved choice other than 10 PM to 7 AM shows a switch that turns it off.
 - Reading speed for time estimates.

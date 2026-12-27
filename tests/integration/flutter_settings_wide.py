@@ -6,7 +6,7 @@ import re
 
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, focus_field, note_errors, reading_server, sign_in
+from flutter_reader import accessible, button, click, note_errors, reading_server, sign_in
 from kavita_contract import PASSPHRASE
 from wording import WORDS
 
@@ -28,6 +28,7 @@ SERVER = {
     WORDS.adminPlaceLibraries: "admin/libraries",
     WORDS.musicTitle: "admin/music",
     WORDS.adminPlacePlugins: "admin/plugins",
+    WORDS.specialDays: "admin/special-days",
     WORDS.backupsTitle: "admin/backups",
     WORDS.adminUpdates: "admin/updates",
     WORDS.diagnosticsProblems: "admin/problems",
@@ -104,6 +105,33 @@ def server(settings):
     settings.row(WORDS.serverPeople).last.click()
     settings.at("admin/readers", WORDS.serverPeople)
     page.go_back()
+    settings.at("admin", WORDS.phoneYourServer)
+
+
+def special_days(settings, wp, owner):
+    """A day added with only the keyboard and a name leads Home, and holidays are one switch."""
+    page = settings.page
+    settings.row(WORDS.specialDays).last.click()
+    settings.row(WORDS.specialDaysAdd).last.click()
+    page.wait_for_timeout(700)
+    page.keyboard.type("Lantern night")
+    page.get_by_role("switch", name=WORDS.specialDaysYearly).click()
+    button(page, WORDS.specialDaysAddShort).click()
+    day = settings.row("Lantern night").last
+    expect(day).to_be_visible()
+    holidays = page.get_by_role("switch", name=WORDS.specialDaysHolidays)
+    holidays.click()
+    expect(holidays).not_to_be_checked()
+    home, _ = wp.request("admin/home", session=owner)
+    assert home["holidays"] is False and [(d["title"], d["yearly"]) for d in home["dates"]] == [("Lantern night", True)]
+    holidays.click()
+    expect(holidays).to_be_checked()
+    day.click()
+    button(page, WORDS.commonRemove).last.click()
+    page.wait_for_timeout(700)
+    button(page, WORDS.commonRemove).last.click()
+    expect(settings.row("Lantern night")).to_have_count(0)
+    settings.escape()
     settings.at("admin", WORDS.phoneYourServer)
 
 
@@ -185,6 +213,7 @@ def verify(browser):
             rows(settings)
             expect(button(settings.page, WORDS.wideAdminOffer)).to_be_visible()
             server(settings)
+            special_days(settings, wp, owner)
             reloads(settings)
             search(settings)
             sheets(settings)
@@ -194,9 +223,9 @@ def verify(browser):
                 settings.page.context.close()
         settings.row(WORDS.phoneYourServer).first.click()
         button(settings.page, WORDS.wideAdminOffer).click()
-        focus_field(settings.page, settings.page.get_by_role("textbox", name=WORDS.settingsPassword, exact=True))
+        settings.page.wait_for_timeout(700)
         settings.page.keyboard.type(PASSPHRASE)
-        button(settings.page, WORDS.adminDoorContinue).click()
+        settings.page.keyboard.press("Enter")
         expect(button(settings.page, WORDS.wideAdminOffer)).to_have_count(0)
         settings.at("admin", WORDS.phoneYourServer)
         settings.page.context.close()
@@ -211,4 +240,5 @@ def verify(browser):
 if __name__ == "__main__":
     expect.set_options(timeout=20000)
     with sync_playwright() as pw, pw.chromium.launch() as chrome:
+        print(chrome.browser_type.name, chrome.version, flush=True)
         verify(chrome)

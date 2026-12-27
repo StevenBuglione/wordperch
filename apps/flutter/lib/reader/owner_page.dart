@@ -22,6 +22,7 @@ import 'admin/server_libraries.dart';
 import 'admin/server_people.dart';
 import 'admin/server_updates.dart';
 import 'admin/slots.dart';
+import 'admin/special_days.dart';
 import 'admin/trusted_devices.dart';
 import 'admin/video.dart';
 import 'i18n/language.dart';
@@ -137,6 +138,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.identity => OwnerIdentity(api, edits: edits),
       OwnerPlace.intelligence => OwnerIntelligence(api),
       OwnerPlace.plugins => _PhonePlugins(api),
+      OwnerPlace.specialDays => SpecialDays(api),
       OwnerPlace.jobs => OwnerJobs(api),
       OwnerPlace.keys => OwnerKeys(
         api,

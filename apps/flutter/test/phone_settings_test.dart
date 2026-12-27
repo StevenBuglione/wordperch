@@ -58,6 +58,7 @@ const placeFiles = {
     '$admin/tidy_up.dart',
   ],
   OwnerPlace.music: ['$admin/music.dart'],
+  OwnerPlace.specialDays: ['$admin/special_days.dart'],
   OwnerPlace.video: ['$admin/video.dart'],
   OwnerPlace.plugins: [
     '$market/plugins_page.dart',
@@ -286,7 +287,7 @@ void main() {
       ('ai', OwnerPlace.intelligence),
       ('intelligence', OwnerPlace.intelligence),
       ('jobs', OwnerPlace.jobs),
-      ('home', OwnerPlace.advanced),
+      ('home', OwnerPlace.specialDays),
       ('settings', OwnerPlace.settings),
       ('feedback', OwnerPlace.feedback),
       ('nothing-here', OwnerPlace.overview),
@@ -329,7 +330,6 @@ void main() {
   test('an admin request without a phone task is noticed', () {
     final covered = {
       for (final task in AdminTask.values) ...task.operations,
-      ...removedFromPhone,
       ...replacedByPlugins.keys,
     };
     final adminOnly = {

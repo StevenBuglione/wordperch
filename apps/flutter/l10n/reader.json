@@ -4308,8 +4308,8 @@
     "es": "Volver al Inicio habitual"
   },
   "serverUsualHomeNote": {
-    "en": "Home was frozen or pinned before, so everyone sees the same themed rows each day.",
-    "es": "Inicio se congeló o se fijó antes, así que todos ven las mismas filas temáticas cada día."
+    "en": "Something about Home was changed before: it was frozen, or a row was pinned or turned off.",
+    "es": "Antes se cambió algo en Inicio: se congeló, o se fijó o desactivó una fila."
   },
   "serverNameMissing": {
     "en": "Not set",
@@ -9402,5 +9402,65 @@
   "wideTvAskFirstNote": {
     "en": "When someone at this TV switches to you, your own devices ask if it’s you. Without it, anyone there can switch to you.",
     "es": "Cuando alguien ante esta tele cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
+  },
+  "specialDays": {
+    "en": "Special days",
+    "es": "Días especiales"
+  },
+  "specialDaysNote": {
+    "en": "Birthdays, book clubs and other days of your own. On each one, Home starts with books for the day.",
+    "es": "Cumpleaños, clubes de lectura y otros días tuyos. Cada uno de esos días, Inicio empieza con libros para la ocasión."
+  },
+  "specialDaysAdd": {
+    "en": "Add a day",
+    "es": "Añadir un día"
+  },
+  "specialDaysAddShort": {
+    "en": "Add",
+    "es": "Añadir"
+  },
+  "specialDaysNew": {
+    "en": "New day",
+    "es": "Nuevo día"
+  },
+  "specialDaysChange": {
+    "en": "Change this day",
+    "es": "Cambiar este día"
+  },
+  "specialDaysName": {
+    "en": "Name",
+    "es": "Nombre"
+  },
+  "specialDaysDate": {
+    "en": "Date",
+    "es": "Fecha"
+  },
+  "specialDaysYearly": {
+    "en": "Every year",
+    "es": "Cada año"
+  },
+  "specialDaysRemoveNote": {
+    "en": "Home stops showing books for it.",
+    "es": "Inicio deja de mostrar libros para ese día."
+  },
+  "specialDaysHolidays": {
+    "en": "Show holidays",
+    "es": "Mostrar fiestas"
+  },
+  "specialDaysHolidaysNote": {
+    "en": "Halloween, Thanksgiving, Christmas, New Year and Valentine’s Day. The seasons always show.",
+    "es": "Halloween, Acción de Gracias, Navidad, Año Nuevo y San Valentín. Las estaciones se muestran siempre."
+  },
+  "specialDaysUpdate": {
+    "en": "Update your server to add days of your own.",
+    "es": "Actualiza tu servidor para añadir tus propios días."
+  },
+  "wideFindDays": {
+    "en": "birthday, holiday, date, book club, Christmas",
+    "es": "cumpleaños, fiesta, fecha, club de lectura, Navidad"
+  },
+  "specialDaysRemove": {
+    "en": "Remove %1$s?",
+    "es": "¿Quitar %1$s?"
   }
 }

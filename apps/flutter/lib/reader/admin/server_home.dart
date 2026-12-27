@@ -432,6 +432,7 @@ class _ServerHomeState extends State<ServerHome>
               ? w.serverNoneYet
               : _counted(watch.plugins, (_, shown) => shown),
         ),
+        _line(ServerPlace.days, OwnerPlace.specialDays),
       ]),
       SettingsGroup([
         _line(
