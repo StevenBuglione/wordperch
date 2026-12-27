@@ -258,10 +258,11 @@ impl Stage {
         for one in found {
             let picture = match one.subject {
                 Subject::Quote(quote) => passage(book, quote, None, ""),
-                Subject::Names(names) => {
-                    let moment: Vec<_> = book.moment(&names).into_iter().collect();
-                    edge(book, &names, &moment, "", None)
-                }
+                Subject::Names(names) => match (book.numbered(), book.moment(&names)) {
+                    (true, moment) => edge(book, &names, moment.as_slice(), "", None),
+                    (false, Some(quote)) => passage(book, quote, None, ""),
+                    (false, None) => continue,
+                },
             };
             let cue = self.cue((one.at, one.sound));
             if check::allowed(&picture) {

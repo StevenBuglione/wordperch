@@ -58,7 +58,9 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Automations | `chapter.name` and `highlight.chapterName` for a webhook, and above the notes in a Markdown export. A plugin's hook [hears it](automations.md) through `event-chapters`. |
 | Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
 
-All of these fields are optional, so an older app or plugin ignores them. Names of chapters the reader hasn't reached can give the story away, so no name is sent to a model: what WordPerch Intelligence is told about a book's sections, and a notebook page it reads, have the [printed number](#printed-numbers) only. Voice answers say the number only.
+All of these fields are optional, so an older app or plugin ignores them. The name of a chapter the reader hasn't reached can give the story away, so it is never sent to a model or shown in an answer. What WordPerch Intelligence is told about a book's sections, and a notebook page it reads, have the [printed number](#printed-numbers) only. The headings it knows are those in the text the reader has read.
+
+A live voice says the printed number of a chapter it moved to. Where the book prints none, it says the name if the reader has reached the chapter, and otherwise "a later chapter" (`called` in `crates/intelligence/src/voice/places.rs`). The picture of the book's edge needs numbers, so a book without them shows the passage instead.
 
 ## Printed numbers
 
@@ -82,7 +84,7 @@ A chapter's number is the one the book prints ([#385](https://github.com/StevenB
 
 Notes, highlights, bookmarks and notebook sources keep the number they were stored with, but it is never shown. Their number is looked up by their place whenever they are listed, exported or given to a model, and a number that an app sends back is ignored. Something without a place has no number.
 
-In what WordPerch Intelligence reads, a part without a number has a key of its own: 0 before chapter 1, and -3 after chapter 3. The key only tells parts apart in the tools. It is never sent to an app as a chapter. In a book without any printed numbers the files are counted, and the tools tell the model never to say those numbers.
+In what WordPerch Intelligence reads, a part without a number has a key of its own: 0 before chapter 1, and -3 after chapter 3. The key only tells parts apart in the tools. It is never sent to an app as a chapter. In a book without any printed numbers the files are counted, and the tools tell the model never to say those numbers. X-Ray and Search then say only how often someone is mentioned: the server sends 0 as their first chapter, and the app leaves it out.
 
 ## Books prepared earlier
 
