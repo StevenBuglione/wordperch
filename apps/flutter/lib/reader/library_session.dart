@@ -276,6 +276,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book)? readBook, showBook;
   void Function(BuildContext context, String id)? openNote;
   void Function(CatalogBook book, {ReadingWay? way})? readAgain;
+  void Function(CatalogBook book, ReadingWay way)? readNext;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;

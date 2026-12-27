@@ -96,6 +96,8 @@ With the row showing, Left and Right move along it.
 - **Back from a panel.** On Page, closing a panel returns to the button that opened it. In Focus and Listen it returns to the paused sentence instead, so one Select reads on.
 - **Listen on Home or on a book's page is itself a Play.** It starts reading aloud. On every other device Listen opens paused.
 - **A card in Continue Reading on the TV goes on the way the book was last read on it.** An audiobook plays at once, a book last listened to is read aloud at once, and any other book opens silently in Focus or Page. The Play key on Home and the card at the place you stopped do the same.
+- **A book the TV hasn't opened before** goes on the way its last finished chapter was read on another device. Without one, it opens in the mode the reader chose for all books, or silently in Focus.
+- **A card in Read next follows the book just finished.** The next book is read aloud at once only if the finished one was listened to. An audiobook always plays.
 - **Text size.** The TV draws on a fixed canvas, so the system text size doesn't change the player.
 
 ## Playback and place

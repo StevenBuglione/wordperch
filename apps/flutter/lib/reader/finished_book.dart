@@ -15,6 +15,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'finished_parts.dart';
 import 'front/couch/finished.dart';
+import 'front/couch/going_on.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_time.dart';
@@ -81,6 +82,19 @@ class _FinishedBook extends State<FinishedBook> {
     }
   }
 
+  Future<void> _goOnTo(CatalogBook next, {required CatalogBook from}) async {
+    final session = widget.session;
+    final way = await wayFinishedIn(session, from);
+    final CatalogBook book;
+    try {
+      book = await session.catalog.book(next.id);
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+      return;
+    }
+    if (mounted) session.readNext?.call(book, way);
+  }
+
   void visit(ReaderLocation location, {bool root = false}) {
     final go = ReaderNavigation.of(context)?.visit;
     if (go == null) return;
@@ -107,8 +121,7 @@ class _FinishedBook extends State<FinishedBook> {
               setState(() => busy = true);
               unawaited(marks(choice: choice));
             },
-            start: (next) =>
-                visit(ReaderLocation(['listen', next.id], next.title)),
+            start: (next) => unawaited(_goOnTo(next, from: book)),
           );
         }
         final series = booksIn(details.series, 'books');

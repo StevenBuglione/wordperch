@@ -197,6 +197,17 @@ void main() {
     });
   }
 
+  testWidgets('a recording after a book read by eye plays on a TV', (
+    tester,
+  ) async {
+    final book = _recorded(alone: true);
+    await _open(tester, const Size(1920, 1080), book, (tour, session) async {
+      session.readNext!(CatalogBook.fromJson(book), ReadingWay.focus);
+      await tour.settle(40);
+      expect(session.heard.value?.playing, isTrue);
+    }, tv: true);
+  });
+
   testWidgets('a phone opens a recording paused on the TV', (tester) async {
     await _open(tester, const Size(1920, 1080), _recorded(alone: true), (
       tour,

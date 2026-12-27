@@ -52,6 +52,7 @@ import 'details.dart';
 import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
+import 'front/couch/going_on.dart';
 import 'front/couch/library.dart';
 import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
@@ -801,6 +802,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session
       ..readBook = ((book) => unawaited(read(book)))
       ..readAgain = ((book, {way}) => unawaited(again(book, way)))
+      ..readNext = ((book, way) => unawaited(readNext(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
       ..openNote = ((context, id) =>
@@ -1216,8 +1218,19 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (book != null && mounted && !atBook) unawaited(goOn(book));
   }
 
-  Future<void> goOn(CatalogBook book) =>
-      book.heard?.playable ?? false ? hear(book) : speak(book);
+  Future<void> goOn(CatalogBook book) async {
+    if (book.heard?.playable ?? false) return hear(book);
+    final way = await wayToGoOn(session, book);
+    if (mounted && !atBook) await _resumeIn(book, way);
+  }
+
+  Future<void> readNext(CatalogBook book, ReadingWay way) =>
+      book.recorded || way == ReadingWay.listen
+      ? hear(book)
+      : _resumeIn(book, way);
+
+  Future<void> _resumeIn(CatalogBook book, ReadingWay way) =>
+      readIn(session, book, way, () => unawaited(speak(book)));
 
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
