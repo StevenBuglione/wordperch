@@ -524,4 +524,34 @@ void main() {
     expect(value(), 3);
     expect(find.text('13,500'), findsOneWidget);
   });
+
+  test('a picture asks first, and the answer shows in the same picture', () {
+    final card = cards.firstWhere(
+      (card) => card['card'] == 'Count' && card['book'] == 'novel',
+    );
+    final data = {...card['data'] as Json, 'hidden': true};
+    final show = StageShow()
+      ..apply(StageEvent.fromJson(moment(card, data: data)));
+    addTearDown(show.dispose);
+    final picture = show.live!;
+    expect(show.ask!.text, 'How many by the sixth spring?');
+    expect(show.ask!.choices.map((choice) => choice.text), [
+      'Ten',
+      'More than fifty',
+    ]);
+
+    show.answered();
+    expect(show.ask, isNull);
+    expect(show.live, same(picture));
+    expect(picture.sent['hidden'], isTrue);
+
+    show.apply(
+      StageEvent.fromJson(
+        moment(card, data: {...data, 'hidden': false, 'ask': null}),
+      ),
+    );
+    expect(show.live, same(picture));
+    expect(picture.sent['hidden'], isFalse);
+    expect(show.moments, isEmpty);
+  });
 }
