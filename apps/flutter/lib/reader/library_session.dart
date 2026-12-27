@@ -299,6 +299,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(String name, List<CatalogBook> books)? startProject;
   bool _projects = false;
   Future<bool> Function(String book)? keepDocked;
+  VoidCallback? backAtBook;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)
     ..changed = elsewhere.heard;
