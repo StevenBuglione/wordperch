@@ -61,10 +61,12 @@ class Composer extends StatefulWidget {
     required this.panel,
     required this.talk,
     this.live,
+    this.clear = false,
     super.key,
   });
   final ChatDesk desk;
   final double width, settled, room;
+  final bool clear;
   final ValueNotifier<ComposerPanel> panel;
   final VoidCallback? talk;
   final LiveTalk? live;
@@ -198,7 +200,6 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
     split = dictating
         ? false
         : words.contains('\n') || measured(narrow) > line * 1.5;
-    final most = line * (scaler.scale(17) > 24 ? 4 : 7);
     const side = 62;
     long = split && measured(widget.settled - side) > line * 3.5;
     if (!long) tall = false;
@@ -210,17 +211,19 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       (sum, item) => sum + QuoteBlock.heightOf(context, item, widget.settled),
     );
     final chips = _chips.isNotEmpty;
+    final taken =
+        row + quotes + (chips ? ContextChip.heightOf(context) + 14 : 0);
+    final lines = line * (scaler.scale(17) > 24 ? 4 : 7);
+    final most = widget.clear
+        ? math.max(line, math.min(lines, _room(taken, line)))
+        : lines;
     return ComposerShape(
       row: row,
       field: dictating
           ? line
           : split
           ? tall
-                ? _room(
-                    row +
-                        quotes +
-                        (chips ? ContextChip.heightOf(context) + 14 : 0),
-                  )
+                ? _room(taken, widget.clear ? line : 140)
                 : measured(widget.settled - side).clamp(line, most)
           : line,
       split: split ? 1 : 0,
@@ -238,8 +241,8 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
 
   static const _clear = 8.0, _own = 18.0;
 
-  double _room(double taken) =>
-      math.max(140, widget.room - _clear - _own - taken);
+  double _room(double taken, double least) =>
+      math.max(least, widget.room - _clear - _own - taken);
 
   List<ChatAttachment> get _quotes => desk.unconnected || dictating
       ? const []

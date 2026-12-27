@@ -305,6 +305,30 @@ HELPER = {"what it is": "SELECT id, name, chosen, version, state FROM helper",
           "what it did": "SELECT operation, ended, message FROM helper_run ORDER BY 1"}
 
 
+# What build 288 brought: helpers that wait for a book, and the books they put in a collection.
+NOTICING = {"what it waits for": "SELECT rule, kind FROM helper_waits ORDER BY 1, 2",
+            "what it put in a collection": "SELECT run_id, shelf_id, book_id FROM helper_run_shelf ORDER BY 1, 2, 3"}
+
+
+def helpers_notice(server):
+    return server.wp.sql("SELECT count(*) FROM sqlite_master WHERE name IN ('helper_waits', 'helper_run_shelf')") == [[2]]
+
+
+def asked_of_helper(server):
+    asked = {**HELPER, **NOTICING} if helpers_notice(server) else HELPER
+    return {what: server.wp.sql(sql) for what, sql in asked.items()}
+
+
+def notices_a_book(server):
+    """This helper has no such rule, and there is no collection here, so both are put into the database by hand."""
+    for sql in ("INSERT INTO helper_waits SELECT id, principal_id, 'pick', 'book.finished' FROM helper",
+                "INSERT INTO reader_shelf(id, principal_id, kind, name, position, created_at, updated_at) "
+                "SELECT 'shelf-by-helper', principal_id, 'collection', 'Finished', 9, 1800000000, 1800000000 FROM helper",
+                "INSERT INTO helper_run_shelf SELECT r.id, r.principal_id, 'shelf-by-helper', s.id "
+                "FROM helper_run r, (SELECT id FROM library_series LIMIT 1) s"):
+        server.wp.sql(sql)
+
+
 def keeps_a_helper(server):
     """What build 287 brought: a helper that picks a book each week. It has run once, has a book and knows its next time."""
     ask = lambda method, path, body: done(server.machine, "jar", method, path, body)
@@ -318,7 +342,9 @@ def keeps_a_helper(server):
         server.wp.sql("INSERT INTO helper_row SELECT h.id, h.principal_id, 'picks', 0, s.id, "
                       "'{\"values\":{\"book\":{\"book\":\"' || s.id || '\"}},\"reached\":[]}' "
                       "FROM helper h, (SELECT id FROM library_series LIMIT 1) s")
-    found = {what: server.wp.sql(sql) for what, sql in HELPER.items()}
+    if helpers_notice(server):
+        notices_a_book(server)
+    found = asked_of_helper(server)
     assert all(found.values()), found
     return found
 
@@ -326,10 +352,36 @@ def keeps_a_helper(server):
 def helper_went_back(server, before, left_out):
     """It is there as it was, or the answer names it."""
     if has_helpers(server):
-        found = {what: server.wp.sql(sql) for what, sql in HELPER.items()}
-        assert found == before and "helper" not in " ".join(left_out), (before, found, left_out)
+        found = asked_of_helper(server)
+        assert found == {what: before[what] for what in found}, (before, found, left_out)
+        for kind in ("helpers: ", "what helpers put in collections: "):
+            assert any(one.startswith(kind) for one in left_out) == (len(found) < len(before)), (kind, left_out)
     else:
         assert any(one.startswith("helpers: ") for one in left_out), left_out
+
+
+OPEN_ACCOUNT = "SELECT provider, label, page, held, since FROM reader_ai_unresolved ORDER BY principal_id, provider"
+
+
+def knows_open_accounts(server):
+    return server.wp.sql("SELECT count(*) FROM sqlite_master WHERE name='reader_ai_unresolved'") == [[1]]
+
+
+def leaves_an_account_open(server):
+    """What build 288 brought: the note that a disconnected AI account may still be open. No account is used here."""
+    server.wp.sql("INSERT INTO reader_ai_unresolved SELECT id,'claude','Claude','https://claude.ai/',1,1800000000 "
+                  "FROM library_reader")
+    found = server.wp.sql(OPEN_ACCOUNT)
+    assert found
+    return found
+
+
+def open_account_went_back(server, before, left_out):
+    """The note is there as it was, or the answer names it."""
+    if knows_open_accounts(server):
+        assert server.wp.sql(OPEN_ACCOUNT) == before
+    else:
+        assert any(one.startswith("AI accounts that may still be open at their provider: ") for one in left_out), left_out
 
 
 def leaves(app, words):
@@ -441,6 +493,7 @@ def check(machine, wp, files, book, work):
         if films:
             watches_and_adds_dates(server)
         helper = keeps_a_helper(server) if has_helpers(server) else None
+        account = leaves_an_account_open(server) if knows_open_accounts(server) else None
         leaves(new, " Written while the server went back.")
         furthest = server.lantern()
         kept = wp.ask("rollback")["kept"]
@@ -458,6 +511,8 @@ def check(machine, wp, files, book, work):
             films_and_dates_went_back(server, left_out)
         if helper:
             helper_went_back(server, helper, left_out)
+        if account:
+            open_account_went_back(server, account, left_out)
         assert server.lantern() == furthest, "the place from after the update didn't come back"
         back = {title: " ".join(lines) for title, lines in server.notes().items()}
         for title in ("Open old app, new server", "Old app, new server", "New app, new server"):

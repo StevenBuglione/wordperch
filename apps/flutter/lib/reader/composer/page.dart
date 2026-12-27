@@ -14,11 +14,14 @@ import '../chats/arriving.dart';
 import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../watch/film_capsule.dart';
+import '../watch/film_run.dart';
 import '../wide/beside.dart';
 import '../wide/column.dart';
 import 'book_tint.dart';
 import 'chips.dart';
 import 'desk.dart';
+import 'dock.dart';
 import 'header.dart';
 import 'notice_room.dart';
 import 'panels.dart';
@@ -34,15 +37,18 @@ class ChatPage extends StatelessWidget {
     required this.safeBottom,
     this.back,
     this.playing,
+    this.film,
+    this.barred = false,
     this.closes = false,
     super.key,
   });
   final ChatDesk desk;
-  final bool active, history, closes;
+  final bool active, history, closes, barred;
   final ValueChanged<bool>? toggleHistory;
   final ValueChanged<BuildContext> models;
   final VoidCallback? back;
   final Widget? playing;
+  final FilmRun? film;
   final double safeBottom;
 
   @override
@@ -58,7 +64,11 @@ class ChatPage extends StatelessWidget {
           : chat.thread?['book'] as String? ?? chat.book?.id;
       final edge = PhoneChrome.backgroundOf(context);
       final tone = Tones.of(context);
-      const header = 64.0;
+      const header = ChatDock.header;
+      final capsule = switch (film) {
+        final run? when !barred || FilmCapsule.due(context) => FilmCapsule(run),
+        _ => null,
+      };
       final lit = BesideList.of(context) != null;
       return BookTint(
         desk.session,
@@ -98,13 +108,14 @@ class ChatPage extends StatelessWidget {
             GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: desk.focus.unfocus,
-              child: ValueListenableBuilder(
-                valueListenable: desk.height,
-                builder: (context, height, _) {
+              child: ListenableBuilder(
+                listenable: desk.reach,
+                builder: (context, _) {
                   final below = displayOf(context).roomy
                       ? PhoneChrome.clearanceOf(context)
                       : safeBottom;
-                  final bottom = height + 12 + below;
+                  final bottom =
+                      desk.height.value + desk.above.value + 12 + below;
                   if (arriving != null) {
                     return const WaitingWords(top: header);
                   }
@@ -134,23 +145,26 @@ class ChatPage extends StatelessWidget {
               right: WideColumn.side(context),
               child: ValueListenableBuilder(
                 valueListenable: desk.roomy,
-                builder: (context, covered, head) => IgnorePointer(
-                  ignoring: covered,
-                  child: ExcludeSemantics(
-                    excluding: covered,
-                    child: FadedGlass.towards(
-                      covered ? 0 : 1,
-                      duration: motion(context, 180),
-                      child: head!,
+                builder: (context, roomy, head) {
+                  final covered = roomy && capsule == null;
+                  return IgnorePointer(
+                    ignoring: covered,
+                    child: ExcludeSemantics(
+                      excluding: covered,
+                      child: FadedGlass.towards(
+                        covered ? 0 : 1,
+                        duration: motion(context, 180),
+                        child: head!,
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
                 child: ChatHeader(
                   desk,
                   models: models,
                   back: back,
                   closes: closes,
-                  playing: playing,
+                  playing: film == null ? playing : capsule,
                   showHistory: toggleHistory == null
                       ? null
                       : () => toggleHistory!(true),

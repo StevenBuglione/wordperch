@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -11,6 +12,8 @@ import '../library_session.dart';
 import '../phone_chrome.dart';
 import '../portrait_dock.dart';
 import '../primary_bar.dart';
+import '../step_aside.dart';
+import 'beside.dart';
 import 'keys.dart';
 import 'room.dart';
 import 'tabs.dart';
@@ -25,6 +28,8 @@ class WideFrame extends StatelessWidget {
     this.trailing,
     this.account,
     this.held,
+    this.over,
+    this.field,
     this.heldWidth,
     this.seat,
     this.composer,
@@ -34,7 +39,8 @@ class WideFrame extends StatelessWidget {
   final PrimaryBar nav;
   final LibrarySession session;
   final Widget light, child;
-  final Widget? leading, trailing, account, held, composer;
+  final Widget? leading, trailing, account, held, over, composer;
+  final ValueListenable<double>? field;
   final double Function(double width)? heldWidth;
   final HeldSeat? seat;
   final VoidCallback? escape;
@@ -66,6 +72,21 @@ class WideFrame extends StatelessWidget {
   static double _rest(double floor, double bare, [double above = 2]) =>
       floor > 0 ? floor + above : bare;
 
+  Widget _seat(bool hidden, Widget bar, WideRoom room, double slot) => HeldOut(
+    hidden ? 0 : 1,
+    child: Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: math.min(_most(room), slot - 2 * WideRoom.side(slot)),
+        ),
+        child: _turn(4.5, bar),
+      ),
+    ),
+  );
+
+  static double _most(WideRoom room) => room.besides ? 480 : 440;
+
   Widget _frame(BuildContext context) {
     final around = MediaQuery.of(context);
     final room = WideRoom(around.size.width);
@@ -78,9 +99,11 @@ class WideFrame extends StatelessWidget {
     final held = composer == null ? this.held : null;
     final seat = this.seat?.call(width, around.textScaler.scale(17) / 17);
     final slot = seat?.width ?? width;
+    final parted = !open && drop == 0 && (seat?.start ?? 0) > 0;
+    final pane = parted ? ListBeside.under : drop;
     final widest = switch (heldWidth) {
       final most? => math.min(most(slot), slot - 2 * WideRoom.side(slot)),
-      null => room.besides ? 480.0 : 440.0,
+      null => _most(room),
     };
     final apart = (around.size.width - tabs.bar) / 2 - WideRoom.side(width);
     final badge = drop > 0 && apart >= _bar + 10 ? account : null;
@@ -102,6 +125,7 @@ class WideFrame extends StatelessWidget {
           final typing = around.viewInsets.bottom > 0;
           final foot = typing ? 6.0 : _rest(floor, 18) - below;
           final edge = WideRoom.side(width);
+          final lift = over == null ? 0.0 : _bar + PortraitDock.gap;
           return Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
@@ -131,7 +155,9 @@ class WideFrame extends StatelessWidget {
                           button: placed ? null : account,
                           homeActions: placed ? null : account,
                           clearance:
-                              below + foot + (held == null ? 0 : _bar + 14),
+                              below +
+                              foot +
+                              (held == null ? 0 : _bar + 14 + lift),
                           status: clock + pad + drop,
                           backgroundInsets: EdgeInsetsDirectional.only(
                             start: start,
@@ -140,7 +166,9 @@ class WideFrame extends StatelessWidget {
                           child: FocusReach(
                             above: _bar + 16,
                             below:
-                                below + foot + (held == null ? 8 : _bar + 22),
+                                below +
+                                foot +
+                                (held == null ? 8 : _bar + 22 + lift),
                             child: TopMiddle(
                               open || drop > 0 ? 0 : tabs.bar,
                               child: child,
@@ -203,11 +231,23 @@ class WideFrame extends StatelessWidget {
                           top: first + _drop + drop,
                           child: _turn(3, tool),
                         ),
+                      if (over case final bar? when composer != null)
+                        AnimatedBuilder(
+                          animation: field ?? kAlwaysDismissedAnimation,
+                          child: _seat(typing, bar, room, slot),
+                          builder: (context, bar) => PositionedDirectional(
+                            start: start + (seat?.start ?? 0),
+                            width: slot,
+                            bottom:
+                                foot + (field?.value ?? 0) + PortraitDock.gap,
+                            child: bar!,
+                          ),
+                        ),
                       if (composer case final field?)
                         PositionedDirectional(
                           start: start + (seat?.start ?? 0),
                           width: slot,
-                          top: first,
+                          top: over == null ? first : first + pane,
                           bottom: foot,
                           child: MediaQuery(
                             data: around.copyWith(
@@ -221,11 +261,20 @@ class WideFrame extends StatelessWidget {
                           start: start + (seat?.start ?? 0),
                           width: slot,
                           bottom: foot,
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: widest),
-                              child: _turn(5, bar),
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: PortraitDock.gap,
+                            children: [
+                              if (over case final film?)
+                                _seat(false, film, room, slot),
+                              Center(
+                                heightFactor: 1,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: widest),
+                                  child: _turn(5, bar),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                     ],

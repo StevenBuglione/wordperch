@@ -261,16 +261,26 @@ class _ListeningBarState extends State<_ListeningBar>
               : PortraitDock.shrink(_position.value.clamp(0, 1));
           final turn = (yielding?.turn() ?? 0).clamp(0.0, 1.0);
           final left = 1 - const Interval(0, .42).transform(turn);
+          final held = player == null ? null : yielding?.player?.call();
+          if (held != null && held.lifted == 1 && held.over == 0) {
+            return Center(
+              heightFactor: 1,
+              child: SizedBox(
+                width: LandscapeDock.limit / 2,
+                child: player!(0),
+              ),
+            );
+          }
           final tucked =
               const Interval(.42, 1).transform(turn) *
               (1 - (yielding?.gone() ?? 0));
           return Stack(
             alignment: AlignmentDirectional.centerStart,
             children: [
-              if (left > 0)
+              if (left > 0 || held != null)
                 IgnorePointer(
                   ignoring: left < 1,
-                  child: GlassFade(
+                  child: HeldOut(
                     left,
                     child: _LandscapeBar(
                       nav: nav!,
@@ -323,71 +333,96 @@ class _ListeningBarState extends State<_ListeningBar>
       );
     }
 
-    final high = player == null ? PortraitDock.tabs : PortraitDock.expanded;
+    final rides = player == null ? null : yielding?.player;
+    double high() => player == null
+        ? PortraitDock.tabs
+        : math.max(
+            PortraitDock.expanded,
+            (rides?.call().over ?? 0) + PortraitDock.height,
+          );
     return GlassGroup(
       child: AnimatedBuilder(
-        animation: _squeeze,
-        builder: (context, bar) => Transform.scale(
-          scale: 1 - (1 - PortraitDock.squeezed) * _squeeze.value,
-          alignment: Alignment(0, 1 - PortraitDock.tabs / high),
-          child: bar,
-        ),
-        child: SizedBox(
-          height: high,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: PortraitDock.tabs,
-                child: PhoneTabFold(
-                  motion: motion,
-                  places: places,
-                  start: yielding == null || !yielding.writing
-                      ? widget.start
-                      : (
-                          title: context.words.composerShowTabs,
-                          icon: widget.start.icon,
-                          open: yielding.open,
-                          selected: true,
-                        ),
-                  child: widget.nav,
-                ),
+        animation: Listenable.merge([
+          _squeeze,
+          if (rides != null) yielding?.motion,
+        ]),
+        builder: (context, bar) {
+          final tall = high();
+          return Transform.scale(
+            scale: 1 - (1 - PortraitDock.squeezed) * _squeeze.value,
+            alignment: Alignment(0, 1 - PortraitDock.tabs / tall),
+            child: SizedBox(height: tall, child: bar),
+          );
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: PortraitDock.tabs,
+              child: PhoneTabFold(
+                motion: motion,
+                places: places,
+                start: yielding == null || !yielding.writing
+                    ? widget.start
+                    : (
+                        title: context.words.composerShowTabs,
+                        icon: widget.start.icon,
+                        open: yielding.open,
+                        selected: true,
+                      ),
+                child: widget.nav,
               ),
-              if (player != null)
-                AnimatedBuilder(
-                  animation: motion,
-                  builder: (context, _) {
-                    final t = _position.value;
-                    final at = PortraitDock.player(t);
-                    final left = 1 - const Interval(0, .42).transform(turn());
+            ),
+            if (player != null)
+              AnimatedBuilder(
+                animation: motion,
+                builder: (context, _) {
+                  final t = _position.value;
+                  final at = PortraitDock.player(t);
+                  if (rides?.call() case final held?) {
+                    final up = held.lifted, rest = 1 - up;
                     return Positioned(
-                      bottom: at.bottom - 10 * (1 - left),
-                      left: at.inset,
-                      right: at.inset,
-                      child: left <= 0
-                          ? const SizedBox.shrink()
-                          : IgnorePointer(
-                              ignoring: left < 1,
-                              child: GlassFade(
-                                left,
-                                child: player(
-                                  PortraitDock.narrow(t).clamp(0.0, 1.0),
-                                ),
+                      bottom: at.bottom * rest + held.over * up,
+                      left: at.inset * rest,
+                      right: at.inset * rest,
+                      child: HeldOut(
+                        held.shown,
+                        child: player(
+                          (PortraitDock.narrow(t) * rest).clamp(0.0, 1.0),
+                        ),
+                      ),
+                    );
+                  }
+                  final left = 1 - const Interval(0, .42).transform(turn());
+                  return Positioned(
+                    bottom: at.bottom - 10 * (1 - left),
+                    left: at.inset,
+                    right: at.inset,
+                    child: left <= 0
+                        ? const SizedBox.shrink()
+                        : IgnorePointer(
+                            ignoring: left < 1,
+                            child: GlassFade(
+                              left,
+                              child: player(
+                                PortraitDock.narrow(t).clamp(0.0, 1.0),
                               ),
                             ),
-                    );
-                  },
-                ),
-            ],
-          ),
+                          ),
+                  );
+                },
+              ),
+          ],
         ),
       ),
     );
   }
 }
+
+typedef DockPlayer = ({double lifted, double over, double shown});
 
 class DockYield extends InheritedWidget {
   const DockYield({
@@ -397,10 +432,12 @@ class DockYield extends InheritedWidget {
     required this.open,
     required this.writing,
     required super.child,
+    this.player,
     super.key,
   });
   final Listenable motion;
   final double Function() turn, gone;
+  final DockPlayer Function()? player;
   final VoidCallback open;
   final bool writing;
 
@@ -408,7 +445,8 @@ class DockYield extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<DockYield>();
 
   @override
-  bool updateShouldNotify(DockYield old) => old.writing != writing;
+  bool updateShouldNotify(DockYield old) =>
+      old.writing != writing || (old.player == null) != (player == null);
 }
 
 class _DockCircle extends StatelessWidget {

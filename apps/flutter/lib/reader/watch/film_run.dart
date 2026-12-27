@@ -1,18 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../data/films.dart';
 import '../../data/watching.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'film_hands.dart';
 import 'film_on_tv.dart';
 import 'film_outside.dart';
 
 class FilmRun with WidgetsBindingObserver {
-  FilmRun(this.session, this.watching);
+  FilmRun(this.session, this.watching, {FilmHands? hands})
+    : hands = hands ?? FilmHands();
   final LibrarySession session;
   final Watching watching;
+  final FilmHands hands;
   late final _outside = FilmOutside(
     FilmOnTv(watching, resume: () => unawaited(watching.resume())),
     session.films,
@@ -20,6 +24,10 @@ class FilmRun with WidgetsBindingObserver {
   );
   final _done = Completer<void>();
   bool _away = false, _left = false, _closed = false, _follows = false;
+  bool _small = false, _upright = false;
+
+  bool get small => _small;
+  bool get minimizes => !watching.trailer && !_left;
 
   void start(
     VideoCard card, {
@@ -39,6 +47,43 @@ class FilmRun with WidgetsBindingObserver {
 
   void speak(ReaderStrings words) => _outside.speak(words);
 
+  void sit() {
+    if (minimizes) session.filmRun.value = this;
+  }
+
+  void minimize({required bool upright}) {
+    if (!minimizes) return;
+    _small = true;
+    sit();
+    if (upright) {
+      _upright = true;
+      unawaited(
+        SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
+      );
+    }
+    _goesOn();
+  }
+
+  void expand() {
+    _small = false;
+    _turnFreely();
+  }
+
+  void _turnFreely() {
+    if (!_upright) return;
+    _upright = false;
+    unawaited(SystemChrome.setPreferredOrientations([]));
+  }
+
+  Future<void> toggle() {
+    if (watching.trouble != null) return watching.again();
+    final runs = watching.playing || watching.state == FilmState.waiting;
+    if (!runs) session.sounding.hush();
+    return watching.over && watching.next != null
+        ? watching.playNext()
+        : watching.toggle();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     switch (state) {
@@ -53,7 +98,14 @@ class FilmRun with WidgetsBindingObserver {
     }
   }
 
-  void _goesOn() => _follows |= watching.over && watching.next != null;
+  void _goesOn() {
+    if (!watching.over) return;
+    _follows |= watching.next != null;
+    if (!_small || watching.next != null && !watching.asks) return;
+    scheduleMicrotask(() {
+      if (_small) unawaited(close());
+    });
+  }
 
   void _yield() {
     if (session.sounding.on) unawaited(watching.pause());
@@ -67,27 +119,33 @@ class FilmRun with WidgetsBindingObserver {
 
   void _leave() {
     _left = true;
+    _small = false;
+    _turnFreely();
     unawaited(watching.pause());
     final card = watching.card, length = watching.length;
-    if (card == null || watching.trailer || !watching.ran) return;
-    session.lastFilm.left(
-      card,
-      watching.over ? length ?? watching.at : watching.at,
-      length,
-      watching.next,
-      follows: _follows,
-      settled: _done.future,
-    );
+    if (card != null && !watching.trailer && watching.ran) {
+      session.lastFilm.left(
+        card,
+        watching.over ? length ?? watching.at : watching.at,
+        length,
+        watching.next,
+        follows: _follows,
+        settled: _done.future,
+      );
+    }
+    if (session.filmRun.value == this) session.filmRun.value = null;
   }
 
-  void close() {
-    if (_closed) return;
+  Future<void> close() {
+    if (_closed) return _done.future;
     leave();
     _closed = true;
     _outside.dispose();
     session.sounding.removeListener(_yield);
     watching.removeListener(_goesOn);
     WidgetsBinding.instance.removeObserver(this);
+    hands.dispose();
     unawaited(watching.finish().whenComplete(_done.complete));
+    return _done.future;
   }
 }

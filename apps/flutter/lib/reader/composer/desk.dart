@@ -110,6 +110,8 @@ class ChatDesk extends ChangeNotifier {
   final AskController chat;
   final focus = FocusNode(debugLabel: 'Ask');
   final height = ValueNotifier<double>(50);
+  final above = ValueNotifier<double>(0);
+  late final reach = Listenable.merge([height, above]);
   final writing = ValueNotifier<bool>(true);
   final sent = ValueNotifier<int>(0);
   final moved = ValueNotifier<int>(0);
@@ -727,6 +729,7 @@ class ChatDesk extends ChangeNotifier {
     chat.dispose();
     focus.dispose();
     height.dispose();
+    above.dispose();
     writing.dispose();
     sent.dispose();
     moved.dispose();
