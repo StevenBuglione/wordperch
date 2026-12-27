@@ -39,11 +39,6 @@ async fn a_due_helper_runs_once_and_tells_its_reader() {
     let page = shelves.done("GET", &format!("{PATH}/{id}"), Value::Null).await;
     assert_eq!(ids(&page["card"])[0], ids(&promised["card"])[0]);
     let told = shelves.messages().await;
-    let older = shelves.done("GET", "me/inbox", Value::Null).await;
-    assert_eq!(
-        (&older["items"][0]["kind"], older["items"][0].get("helperId")),
-        (&json!("admin"), None)
-    );
     assert_eq!(told.len(), 1);
     assert_eq!(
         (&told[0]["helperId"], &told[0]["title"]),
@@ -59,6 +54,18 @@ async fn a_due_helper_runs_once_and_tells_its_reader() {
         .await;
     assert_eq!(shelves.messages().await.len(), 0);
     assert!(shelves.next() > now());
+}
+
+#[tokio::test]
+async fn a_due_helper_tells_an_app_from_before_in_a_kind_it_knows() {
+    let shelves = Shelves::new().await;
+    shelves.keep("sunday-pick", json!([]), 1).await;
+    shelves.at(shelves.next()).await;
+    assert_eq!(shelves.messages().await.len(), 1);
+    let older = shelves.done("GET", "me/inbox", Value::Null).await;
+    let items = older["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!((&items[0]["kind"], items[0].get("helperId")), (&json!("admin"), None));
 }
 
 #[tokio::test]
