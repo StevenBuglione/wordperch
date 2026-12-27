@@ -832,7 +832,7 @@ WORDPERCH_BUILD_NUMBER=291 tools/dev/flutter-native emulator-profile   # in the 
 python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 293.apk --screens shots
 ```
 
-Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none.
+Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none. With `--tv` the same packages go onto a TV emulator, which is paired once and steered with the remote's keys.
 
 ### Architecture-specific Android packages
 

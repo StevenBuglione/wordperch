@@ -8,6 +8,7 @@ Give four `tools/dev/flutter-native emulator-profile` packages, in the order the
     later   the later code, with a build number above all
 
 The phone reads without a connection on the newer app, and is still without one when the earlier code comes back.
+With --tv the packages go onto a TV, which is paired once and steered with its remote.
 Nothing of a person's own: a new emulator, a synthetic library and a signing key that lives as long as the check."""
 import argparse
 from contextlib import contextmanager
@@ -49,7 +50,7 @@ class Phone(Device):
                      lambda: print(self.shell("logcat -b crash -d | tail -n 60; logcat -b events -d | grep -E 'am_crash|am_proc_died|am_kill' | grep wordperch").decode(errors="replace"))):
             try:
                 tell()
-            except (OSError, subprocess.SubprocessError, ElementTree.ParseError) as trouble:
+            except (OSError, AssertionError, subprocess.SubprocessError, ElementTree.ParseError) as trouble:
                 print("Can't tell:", trouble, flush=True)
 
     def words(self):
@@ -189,20 +190,112 @@ def leaves_unsent(phone, book):
     return place
 
 
-def run(packages, shots):
+def pair(tv, reader):
+    tv.launch()
+    tv.wait("Connect to your server")
+    tv.keys("DPAD_DOWN", "DPAD_CENTER")
+    until(lambda: b"mInputShown=true" in tv.shell("dumpsys", "input_method"), "the keyboard came up")
+    tv.shell("input", "text", tv.wp.origin)
+    tv.wait(tv.wp.origin)
+    tv.keys("ENTER")
+    code, _ = tv.wait("pairing code", "[A-Z0-9]{8}")
+    offer, _ = tv.wp.request("pairings/review", body={"code": code}, session=reader)
+    tv.wp.request(f"pairings/{offer['id']}/approve", body={"code": code}, session=reader, status=204)
+
+
+def tv_journey(tv, wp, reader, book):
+    """The TV keeps no book. So it is asked what a person sees, and the server what it knows of the TV."""
+    edition = wp.request(f"books/{book}/prepare", body={}, session=reader)[0]["editionId"]
+
+    def shown():
+        mine, = wp.request("devices/now", session=reader)[0]["devices"]
+        return mine
+
+    def place():
+        known = wp.request(f"editions/{edition}/progress", session=reader, status=(200, 204))[0]
+        return here(known) if known else ("", -1)
+
+    def home(name):
+        tv.wait("The Lantern")
+        tv.wait("Listen")
+        said = tv.words()
+        assert not {"Connect to your server", "Scan to sign in"} & set(said), said
+        numbers.append(tv.number())
+        time.sleep(3)
+        tv.shot(name + "-home")
+
+    def listens(name):
+        tv.keys("DPAD_CENTER")
+        until(lambda: shown()["live"] and shown()["mode"] == "listen" and shown()["bookId"] == book, "the book opened")
+        time.sleep(3)
+        tv.shot(name + "-book")
+
+    def moves_on():
+        before = place()
+        tv.keys("DPAD_CENTER", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
+        until(lambda: place() > before, "the remote moved the place")
+        return place()
+
+    numbers = []
+    pair(tv, reader)
+    home("older")
+    listens("older")
+    paired = shown()["deviceId"]
+    wp.request(f"devices/{paired}/commands", body={"action": "speed:150"}, session=reader, status=202)
+    until(lambda: shown()["speed"] != 100, "the speed changed")
+    speed = shown()["speed"]
+    left = moves_on()
+
+    def same(name):
+        home(name)
+        listens(name)
+        now = shown()
+        assert (now["deviceId"], now["speed"]) == (paired, speed), now
+        assert here(now) == left, (here(now), left)
+
+    tv.install("newer")
+    tv.launch()
+    same("newer")
+    left = moves_on()
+    print("The newer app is still paired, at the same place and speed", flush=True)
+    with wp.interrupt():
+        tv.shell("am", "force-stop", tv.app)
+        refused = tv.put("older")
+        assert "INSTALL_FAILED_VERSION_DOWNGRADE" in refused, refused
+        print("Android refuses the older build number", flush=True)
+        tv.install("again")
+        tv.launch()
+        # A server that doesn't answer gets half a minute.
+        said = until(tv.words, "the TV said something without its server", 90)
+        tv.shot("again-without-server")
+        print("Without its server the TV says", said[:4], flush=True)
+        assert not {"Connect to your server", "Scan to sign in"} & set(said), said
+    tv.launch()
+    same("again")
+    left = moves_on()
+    print("The older code is still paired, at the newer app's place and speed", flush=True)
+    tv.install("later")
+    tv.launch()
+    same("later")
+    assert numbers == sorted(set(numbers)) and len(numbers) == len(ORDER), numbers
+    print("Updated again in place: still paired, at the same place and speed", *numbers, flush=True)
+
+
+def run(packages, shots, tv=False):
     if shots:
         shots.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp, reading_server(series=2) as (wp, book):
         folder = Path(tmp)
         prepare(folder, packages)
         _, reader = wp.sign_in()
-        with emulator_app(folder, tv=False, apk=folder / "older.apk") as adb:
-            adb("root")
-            adb("wait-for-device")
-            time.sleep(2)
+        with emulator_app(folder, tv=tv, apk=folder / "older.apk") as adb:
+            if not tv:  # The TV image lets nobody look into the app's files.
+                adb("root")
+                adb("wait-for-device")
+                time.sleep(2)
             phone = Phone(adb, wp, folder, shots)
             try:
-                journey(phone, wp, reader, book)
+                (tv_journey if tv else journey)(phone, wp, reader, book)
             except Exception:
                 phone.explain()
                 raise
@@ -279,6 +372,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ORDER:
         parser.add_argument(name, type=Path)
+    parser.add_argument("--tv", action="store_true", help="on a simulated TV with its remote")
     parser.add_argument("--screens", type=Path)
     options = parser.parse_args()
-    run({name: getattr(options, name) for name in ORDER}, options.screens)
+    run({name: getattr(options, name) for name in ORDER}, options.screens, options.tv)

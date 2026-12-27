@@ -37,7 +37,9 @@ The version line in About then shows the new number, not the older one. Say in t
 
 Anything a newer build adds can wait like that. Before you go back, open the app with a connection so that it sends what it still holds.
 
-`tests/integration/flutter_android_going_back.py` runs this check ([how to run it](../contributing/flutter-client.md#going-back-to-an-older-android-app)). The packages were profile builds with a temporary key. Going back hasn't been tried on a TV, an iPhone or with the installed signing key.
+`tests/integration/flutter_android_going_back.py` runs this check ([how to run it](../contributing/flutter-client.md#going-back-to-an-older-android-app)). **On a TV**, checked the same day on a TV emulator with the same four packages: the TV stayed paired each time and kept the listening speed, and the older code opened the book at the place the newer app had reached. Without its server the older code said that it can't reach it and didn't ask for a new pairing. A TV keeps no books, so it has no saved book to check.
+
+The packages were profile builds with a temporary key. Going back hasn't been tried on a real TV, an iPhone or with the installed signing key.
 
 ## The version line in About
 
