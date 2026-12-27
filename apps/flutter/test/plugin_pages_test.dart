@@ -108,7 +108,7 @@ void main() {
     await tour.tester.tap(find.text('Turn off').last);
     await tour.settle();
     await _show(tour, 'Remove');
-    expect(find.text('Turn on'), findsOneWidget);
+    expect(find.text('Turn on'), findsNWidgets(2));
     await tour.tap('Remove');
     expect(find.text('Remove S3 storage?'), findsOneWidget);
     expect(find.textContaining('already made stay where'), findsOneWidget);
