@@ -133,6 +133,26 @@ void main() {
     expect(desk.kept.single, containsPair('id', 'test/b/1/words'));
   });
 
+  testWidgets('a tap anywhere in a table field starts writing', (tester) async {
+    await _Desk().tour(tester, (tour) async {
+      changeWords(tour.context, _table).ignore();
+      await tour.settle(20);
+      final box = find.ancestor(
+        of: find.widgetWithText(TextField, 'Mara'),
+        matching: find.byType(DecoratedBox),
+      );
+      final within = tester.getRect(box.first).deflate(3);
+      for (final at in [within.topCenter, within.bottomRight]) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tour.settle(2);
+        expect(tester.testTextInput.isVisible, isFalse);
+        await tester.tapAt(at);
+        await tour.settle(2);
+        expect(tester.testTextInput.isVisible, isTrue);
+      }
+    });
+  });
+
   for (final (name, block, open) in [
     ('a table', _table, changeWords),
     ('a line', const PageBlock(id: 'line', text: 'Mara'), changeWords),
