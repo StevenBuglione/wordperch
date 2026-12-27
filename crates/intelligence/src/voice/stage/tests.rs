@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::book::tests::book;
+use super::book::tests::{book, unnumbered};
 use super::*;
 
 mod eager;
@@ -93,6 +93,21 @@ fn a_second_name_changes_the_same_edge() {
     let shown = stage.take();
     assert_eq!(cues(&shown), [("known-1", 1, 0, 0), ("known-1", 1, 11, 0)]);
     assert_eq!(data(&shown[1])["people"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+fn a_book_whose_chapters_have_no_numbers_never_shows_one() {
+    let mut stage = Stage::new(Some(unnumbered()));
+    let edge = json!({"picture": "p", "kind": "edge", "names": ["Jory"]}).to_string();
+    assert!(stage.call("show", &edge).is_err());
+    stage.hear(1, "Jory knows Mara.", true);
+    let shown = stage.take();
+    assert!(!shown.is_empty(), "the passage stands in for the edge");
+    for one in &shown {
+        let data = data(one);
+        assert!(data["quote"].is_string() && data.get("chapters").is_none(), "{data}");
+        assert!(!data["where"].to_string().contains("Chapter"), "{data}");
+    }
 }
 
 #[test]
