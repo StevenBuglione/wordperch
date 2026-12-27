@@ -371,14 +371,17 @@ class _TurnsState extends State<Turns> {
               ignoring: !far,
               child: ExcludeSemantics(
                 excluding: !far,
-                child: FadedGlass.towards(
-                  far ? 1 : 0,
-                  duration: motion(context, 180),
-                  child: AnimatedScale(
-                    scale: far ? 1 : .7,
-                    duration: motion(context, 260),
-                    curve: curve,
-                    child: child,
+                child: ExcludeFocus(
+                  excluding: !far,
+                  child: FadedGlass.towards(
+                    far ? 1 : 0,
+                    duration: motion(context, 180),
+                    child: AnimatedScale(
+                      scale: far ? 1 : .7,
+                      duration: motion(context, 260),
+                      curve: curve,
+                      child: child,
+                    ),
                   ),
                 ),
               ),
