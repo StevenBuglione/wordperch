@@ -107,18 +107,18 @@ class Arrange extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Move ${entry.name} up',
+                    tooltip: context.words.adminLibraryMoveUp(entry.name),
                     onPressed: i == 0 ? null : () => move(-1),
                     icon: const WpGlyph(Icons.expand_less),
                   ),
                   IconButton(
-                    tooltip: 'Move ${entry.name} down',
+                    tooltip: context.words.adminLibraryMoveDown(entry.name),
                     onPressed: i == rows.length - 1 ? null : () => move(1),
                     icon: const WpGlyph(Icons.expand_more),
                   ),
                   if (entry.book != null)
                     IconButton(
-                      tooltip: 'Remove ${entry.name}',
+                      tooltip: context.words.adminRemoveNamed(entry.name),
                       onPressed: remove,
                       icon: const WpGlyph(Icons.close),
                     ),

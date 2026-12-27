@@ -223,7 +223,7 @@ class _CollectionPage extends State<CollectionPage>
                       children: [
                         if (focus != null) ...[
                           Press(
-                            'Details for ${focus.title}',
+                            context.words.libraryDetailsFor(focus.title),
                             () => widget.open(focus),
                             BookCover(
                               widget.session,
@@ -263,7 +263,10 @@ class _CollectionPage extends State<CollectionPage>
                           ),
                         gap(8),
                         text(
-                          '${group.read} of ${all.length + group.missing.length} read',
+                          context.words.librarySeriesReadOf(
+                            group.read,
+                            all.length + group.missing.length,
+                          ),
                           d.couch ? 24 : 17,
                           color: Tones.of(context).coverCaption,
                         ),
@@ -291,7 +294,9 @@ class _CollectionPage extends State<CollectionPage>
                         if (group.missing.isNotEmpty) ...[
                           gap(12),
                           text(
-                            'Missing from your library · ${group.missing.join(', ')}',
+                            context.words.libraryMissingList(
+                              group.missing.join(', '),
+                            ),
                             16,
                             align: TextAlign.center,
                             color: muted,
