@@ -332,7 +332,7 @@ pub struct VoiceQuestion {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[wire(
-    description = "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note)."
+    description = "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `only_named` (a chapter's number, in a book whose chapters have only names), `passage` or `words` (an empty note)."
 )]
 pub struct VoiceUnclear {
     #[wire(constant = "unclear")]

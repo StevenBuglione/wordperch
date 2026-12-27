@@ -312,4 +312,17 @@ void main() {
       expect(deeds.latest?.undoable, isFalse);
     },
   );
+
+  test('only a chapter asked by number offers the list of names', () {
+    var opened = 0;
+    final named = VoiceDeeds(Hands(), deeds.receipts, contents: () => opened++);
+    addTearDown(named.dispose);
+    named.unclear(const VoiceUnclear(reason: 'chapter'));
+    expect(named.latest!.said(w), w.voiceUnclearChapter);
+    expect(named.chapterList, isNull);
+    named.unclear(const VoiceUnclear(reason: 'only_named'));
+    expect(named.latest!.said(w), w.voiceChaptersOnlyNamed);
+    named.chapterList!();
+    expect(opened, 1);
+  });
 }

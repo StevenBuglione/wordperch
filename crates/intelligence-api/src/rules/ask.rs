@@ -214,7 +214,7 @@ fn no_such_number(q: &str, number: i32) -> AskAnswer {
         None,
         format!("Chapter {number}"),
         format!(
-            "Ask doesn't know where Chapter {number} is in this book. Say its title, or something that happens in it."
+            "This book doesn't number its chapters, so there's no Chapter {number} to look in. Say a chapter's title, or something that happens in it."
         ),
     )
 }

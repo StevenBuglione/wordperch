@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../chapter_name.dart';
 import '../place_store.dart';
 import '../reading_session.dart';
 
@@ -30,12 +31,12 @@ class SessionHands implements ReaderHands {
   ReaderPlace get place => _now == _begun ? _start : _now;
 
   @override
-  int? get chapter => reader.asked();
+  int? get chapter => chapterHeard(reader, (reader.section, reader.offset));
 
   @override
   int? chapterAt(ReaderPlace place) {
     final section = reader.edition.chapters.indexOf(place.href);
-    return section < 0 ? null : reader.asked((section, place.offset));
+    return section < 0 ? null : chapterHeard(reader, (section, place.offset));
   }
 
   @override

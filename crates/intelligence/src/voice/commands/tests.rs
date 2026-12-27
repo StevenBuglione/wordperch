@@ -361,3 +361,27 @@ fn a_note_from_an_agent_holds_only_the_readers_words() {
     }
     assert_eq!(note("Make a note", "Mara"), Judged::Unclear(Unclear::Words));
 }
+
+#[test]
+fn an_agents_place_in_the_list_never_stands_in_for_a_number_the_reader_said() {
+    let listed = Command::Chapter(Chapter::Listed(5));
+    let numbered = |number| sure(chapter(number));
+    for (line, wanted) in [
+        ("Could you jump over to chapter five for me?", numbered(5)),
+        ("Would you open the fifth chapter for me now?", numbered(5)),
+        ("¿Me llevas ahora? Abre el capítulo cinco para mí", numbered(5)),
+    ] {
+        assert_eq!(judged(line, &listed), wanted, "{line}");
+    }
+    for line in [
+        "Open the chapter where five ships burn",
+        "Open the chapter a sailor tells",
+    ] {
+        let described = Judged::Asked {
+            command: listed.clone(),
+            plays: false,
+            sure: false,
+        };
+        assert_eq!(judged(line, &listed), described, "{line}");
+    }
+}

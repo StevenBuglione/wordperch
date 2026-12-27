@@ -151,7 +151,14 @@ class ChatHub {
       ),
     );
     if ((another ?? false) && context.mounted) await models(context);
+    if (context.mounted) _keysReturnToTheDraft();
     return true;
+  }
+
+  void _keysReturnToTheDraft() {
+    final byKeys =
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    if (byKeys && !displayOf(context).couch) desk.focus.requestFocus();
   }
 
   Future<void> models(BuildContext button) async {

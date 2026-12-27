@@ -80,6 +80,8 @@ import 'reading_tools.dart';
 import 'returning/desk.dart';
 import 'returning/over.dart';
 import 'returning/talk.dart';
+import 'sound_host.dart';
+import 'sound_room.dart';
 import 'themes/air.dart';
 import 'tv/book.dart';
 import 'tv/contents.dart';
@@ -253,7 +255,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return _chat ??= ChatHub(
       context,
       session,
-      page: OpenBook(widget.book, r, places, talked: talked),
+      page: OpenBook(
+        widget.book,
+        r,
+        places,
+        talked: talked,
+        contents: () => _contents(r),
+      ),
     )..live.addListener(_voiced);
   }
 
@@ -325,6 +333,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     carryOn();
   }
 
+  late final sounds = SoundHost.of(context);
   ChatHub? _beside;
   PagePassage? _asked;
   final _pageKeys = FocusNode(debugLabel: 'Page');
@@ -367,6 +376,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         widget.book,
         desk,
         places: places,
+        contents: () => _contents(r),
       ),
       _ => null,
     };
@@ -557,6 +567,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           unlocked: AppLockScope.of(context)?.whenOpen,
         );
       }
+      sounds?.music.value = r.music;
       r.playback.mobilePace = mobilePace;
       r.connectFonts(widget.session.fonts);
       r.onFocusBoundary = () => unawaited(nextFocus(r));
@@ -827,6 +838,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     _pageKeys.dispose();
+    if (reader?.music case final music? when sounds?.music.value == music) {
+      sounds?.music.value = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     widget.session.alerts.reading = false;
     final reports = DeviceReports.of(widget.session.api);
@@ -962,6 +976,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.book,
             desk,
             places: places,
+            contents: () => _contents(r),
             selection: range,
           ),
         );
@@ -1060,12 +1075,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => KeepsPlace(
-    child: ToneScope(
-      Tones.dark,
-      child: Theme(
-        data: readerTheme(Tones.dark, phone: displayOf(context).mobile),
-        child: _body(context),
+  Widget build(BuildContext context) => SoundControl(
+    child: KeepsPlace(
+      child: ToneScope(
+        Tones.dark,
+        child: Theme(
+          data: readerTheme(Tones.dark, phone: displayOf(context).mobile),
+          child: _body(context),
+        ),
       ),
     ),
   );

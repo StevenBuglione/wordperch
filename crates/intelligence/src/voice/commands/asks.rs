@@ -216,6 +216,26 @@ fn named(command: &Command, words: &[Word]) -> bool {
     }
 }
 
+fn by_number(words: &[Word]) -> Option<u32> {
+    let chapter = |word: &Word| matches!(word.text.as_str(), "chapter" | "capitulo");
+    let at = words.iter().position(chapter)?;
+    let (before, after) = (words.get(..at)?, words.get(at + 1..)?);
+    let counted = |word: &Word| !among("a an un una", &word.text);
+    let after = after
+        .first()
+        .filter(|word| counted(word))
+        .and_then(|_| number(after).or_else(|| ordinal(after)));
+    let before = || ordinal(before.get(at.checked_sub(1)?..)?);
+    after.or_else(before).map(|(number, _)| number)
+}
+
+fn as_said(wanted: &Command, words: &[Word]) -> Command {
+    match (wanted, by_number(words)) {
+        (Command::Chapter(Chapter::Listed(_)), Some(number)) => Command::Chapter(Chapter::Numbered(number)),
+        _ => wanted.clone(),
+    }
+}
+
 fn own_words(line: &str, note: &str) -> Judged {
     let (said, wanted) = (clauses(line), clauses(note));
     if wanted.is_empty() {
@@ -281,10 +301,12 @@ pub fn judge(line: &str, wanted: &Command, plays: bool) -> Judged {
     }
     let said = sentences(line);
     if asks(&said, cues(wanted)) {
+        let words = clauses(line);
+        let command = as_said(wanted, &words);
         return Judged::Asked {
-            command: wanted.clone(),
-            plays: plays && wanted.moves() && asks(&said, CONTINUE),
-            sure: named(wanted, &clauses(line)),
+            plays: plays && command.moves() && asks(&said, CONTINUE),
+            sure: named(&command, &words),
+            command,
         };
     }
     if agreed(line) == Some(true) {
