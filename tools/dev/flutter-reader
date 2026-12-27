@@ -69,9 +69,11 @@ rsync -a --checksum pubspec.yaml pubspec.lock "$cache_root/"
   if [[ $(sed -n '2p' .wasm-deferred-flag) == yes ]]; then
     options+=(--enable-wasm-deferred-loading)
   fi
+  python3 "$flutter_dir/tool/built_from.py" write .
   python3 "$flutter_dir/tool/whole_deps.py" tidy .
   flutter build web --release --no-pub --no-web-resources-cdn -O1 "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
+  python3 "$flutter_dir/tool/built_from.py" check build/web
   python3 "$flutter_dir/tool/whole_deps.py" check .
   for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/NOTICES assets/AssetManifest.bin.json assets/shaders/glass.frag; do
     test -s "build/web/$file"

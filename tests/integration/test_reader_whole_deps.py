@@ -24,21 +24,47 @@ class WholeDepsTests(unittest.TestCase):
     def run_tool(self, task):
         return subprocess.run([sys.executable, TOOL, task, self.stage], capture_output=True, text=True)
 
-    def test_a_file_left_empty_is_thrown_away_and_whole_ones_stay(self):
+    def ends_well(self):
+        self.assertEqual(self.run_tool("tidy").returncode, 0)
+        self.whole.write_text("/stage/main.dart.js: /stage/lib/a.dart /stage/lib/b.dart")
+        self.assertEqual(self.run_tool("check").returncode, 0)
+
+    def test_after_a_whole_build_the_lists_are_kept(self):
+        self.ends_well()
+        self.assertEqual(self.run_tool("tidy").stdout, "")
+        self.assertTrue(self.whole.exists())
+
+    def test_after_a_cut_off_build_no_list_is_trusted_even_one_that_looks_whole(self):
+        self.ends_well()
+        self.run_tool("tidy")
+        self.whole.write_text("/stage/main.dart.js: /stage/lib/a.dart")
+        self.assertIn("1 lists thrown away", self.run_tool("tidy").stdout)
+        self.assertFalse(self.whole.exists())
+
+    def test_a_folder_from_before_this_tool_or_another_version_starts_clean(self):
+        self.run_tool("tidy")
+        self.assertFalse(self.whole.exists())
+        self.ends_well()
+        (self.stage / ".build-whole").write_text("0\n")
+        self.run_tool("tidy")
+        self.assertFalse(self.whole.exists())
+
+    def test_a_build_that_leaves_an_empty_list_fails_and_leaves_no_note(self):
+        self.ends_well()
+        self.run_tool("tidy")
         cut_off = self.build / "dart2wasm.d"
         cut_off.touch()
         self.assertEqual(self.run_tool("check").returncode, 1)
-        done = self.run_tool("tidy")
-        self.assertEqual(done.returncode, 0)
-        self.assertIn("dart2wasm.d", done.stdout)
-        self.assertFalse(cut_off.exists())
-        self.assertTrue(self.whole.exists())
-        self.assertEqual(self.run_tool("check").returncode, 0)
-
-    def test_a_file_cut_off_in_the_middle_is_thrown_away(self):
-        self.whole.write_text("/stage/main.dart.js")
+        self.assertFalse((self.stage / ".build-whole").exists())
         self.run_tool("tidy")
-        self.assertFalse(self.whole.exists())
+        self.assertFalse(cut_off.exists())
+
+    def test_an_empty_list_is_thrown_away_even_after_a_whole_build(self):
+        self.ends_well()
+        (self.build / "dart2wasm.d").touch()
+        self.run_tool("tidy")
+        self.assertFalse((self.build / "dart2wasm.d").exists())
+        self.assertTrue(self.whole.exists())
 
     def test_a_first_build_has_nothing_to_tidy(self):
         with TemporaryDirectory() as empty:
@@ -47,7 +73,7 @@ class WholeDepsTests(unittest.TestCase):
 
     def test_the_build_tidies_before_and_checks_after(self):
         script = (ROOT / "tools/dev/flutter-reader").read_text()
-        steps = [script.index(step) for step in ("whole_deps.py\" tidy", "flutter build web --release", "whole_deps.py\" check")]
+        steps = [script.index(step) for step in ("whole_deps.py\" tidy", "flutter build web --release", "built_from.py\" check", "whole_deps.py\" check")]
         self.assertEqual(steps, sorted(steps))
 
 
