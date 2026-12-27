@@ -384,7 +384,7 @@ class SourceList extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: source.kind == SourceKind.book
+            child: source.inBookWords
                 ? text(said, 18, book: true, height: 1.38, lines: 3)
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

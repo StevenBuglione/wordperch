@@ -233,7 +233,7 @@ class _PassageCardState extends State<PassageCard> {
               curve: passageOpens,
               SizedBox(
                 width: double.infinity,
-                child: source.kind == SourceKind.book
+                child: source.inBookWords
                     ? _page(source, look)
                     : _site(words, source, look),
               ),

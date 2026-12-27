@@ -287,6 +287,10 @@ void main() {
       await tester.tap(find.text('2 books'));
       await tour.settle(20);
       await photograph(tour, 'sources');
+      expect(
+        tester.widget<Text>(find.text('The River Gate').last).style!.fontFamily,
+        startsWith('Inter'),
+      );
       await tester.tap(find.text('The River Gate').last);
       await tour.settle(20);
       expect(find.text('2 books'), findsNothing);

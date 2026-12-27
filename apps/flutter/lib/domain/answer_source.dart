@@ -62,6 +62,8 @@ class AnswerSource {
       book;
 
   bool get whole => kind == SourceKind.book && book != null && href == null;
+  bool get inBookWords =>
+      kind == SourceKind.book && (quote != null || after != null);
 
   bool get placed => href != null && start != null && onPage != null;
 
