@@ -137,7 +137,14 @@ def journey(browser, origin, cookie, depth, shots):
     page.on("pageerror", lambda e: errors.append(str(e)[:200]))
     shelf = Shelf(page)
     page.goto(origin + "/reader/#/library")
-    page.wait_for_timeout(5000)
+    # On a slow machine Library is still empty after five seconds, and a click where "All books" will be does nothing.
+    waits, last = monotonic(), monotonic()
+    while monotonic() - last < 3:
+        assert monotonic() - waits < 8 * WAIT, "Library never finished loading"
+        size = len(shelf.pages)
+        page.wait_for_timeout(250)
+        if not size or len(shelf.pages) != size or shelf.asked:
+            last = monotonic()
     page.mouse.move(SIZE[0] * .5, SIZE[1] * .5)
     for _ in range(turns):
         page.mouse.wheel(0, 240)
