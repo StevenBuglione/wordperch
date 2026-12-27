@@ -6,6 +6,7 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/text_ruler.dart';
+import '../book_year.dart';
 import '../i18n/language.dart';
 import '../reading_time.dart';
 import 'parts.dart';
@@ -35,12 +36,9 @@ FactCell? readingTimeFact(BuildContext context, List<CatalogBook> books) {
   );
 }
 
-String _year(BuildContext context, int value) =>
-    value < 0 ? context.words.libraryYearBc(-value) : '$value';
-
 FactCell? livedFact(BuildContext context, CollectionDetail author) {
   final words = context.words;
-  String year(int value) => _year(context, value);
+  String year(int value) => yearName(context, value);
   return switch ((author.years?.born, author.years?.died)) {
     (final born?, final died?) => (
       label: words.libraryLived,
@@ -82,7 +80,7 @@ List<FactCell> seriesFacts(
     if (from != null && to != null)
       (
         label: words.libraryWritten,
-        value: {_year(context, from), _year(context, to)}.join('–'),
+        value: {yearName(context, from), yearName(context, to)}.join('–'),
         note: null,
       ),
     if (series.genres.firstOrNull case final genre?)

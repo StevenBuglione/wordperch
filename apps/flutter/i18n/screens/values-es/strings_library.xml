@@ -185,6 +185,7 @@
     </plurals>
     <string name="library_book_fact_series">Serie</string>
     <string name="library_book_fact_published">Publicado</string>
+    <string name="library_book_fact_this_edition">Esta edición</string>
     <string name="library_book_fact_genres">Géneros</string>
     <string name="library_book_fact_language">Idioma</string>
     <string name="library_book_fact_pages">Páginas</string>

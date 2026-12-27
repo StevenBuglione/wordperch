@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
+import 'book_year.dart';
 import 'components.dart';
 import 'front/about_sheet.dart';
 import 'front/series_order.dart';
@@ -280,8 +281,8 @@ class BookInformation extends StatelessWidget {
                 ? text(seriesName, phone ? 17 : 14)
                 : link(seriesName, series!),
           ),
-        if (about['year'] case final year?)
-          fact(w.libraryBookFactPublished, text('$year', phone ? 17 : 14)),
+        for (final year in yearFacts(context, detail))
+          fact(year.name, text(year.value, phone ? 17 : 14)),
         if (detail.genres.isNotEmpty)
           fact(
             w.libraryBookFactGenres,

@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/cover_lift.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
+import '../book_year.dart';
 import '../components.dart';
 import '../cover_press.dart';
 import '../cover_slot.dart';
@@ -149,7 +150,7 @@ class BookMatch extends StatelessWidget {
     final number = book.volumeNumber;
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
-    final year = !best ? book.year?.toString() : null;
+    final year = best ? null : firstYear(context, book);
     final detail = [
       if (phone && book.author != null)
         [book.author!, ?year].join(' · ')

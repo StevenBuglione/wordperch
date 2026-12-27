@@ -2475,6 +2475,7 @@ class ReaderStrings {
   String get libraryBookFactPages => _language == 'es' ? "Páginas" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝéš ŏñ⟧" : "Pages";
   String get libraryBookFactPublished => _language == 'es' ? "Publicado" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîšĥéđ ŏñé⟧" : "Published";
   String get libraryBookFactSeries => _language == 'es' ? "Serie" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕîéš ŏñ⟧" : "Series";
+  String get libraryBookFactThisEdition => _language == 'es' ? "Esta edición" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš éđîţîöñ ŏñé⟧" : "This edition";
   String get libraryBookFactWords => _language == 'es' ? "Palabras" : kDebugMode && _language == 'en-XA' ? "⟦Ŵöŕđš ŏñ⟧" : "Words";
   String get libraryBookGuide => _language == 'es' ? "Guía del libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ ĝûîđé ŏñé⟧" : "Book guide";
   String libraryBookInSeries(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "Libro $v1 de $v2 de $v3" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ $v1 öƒ $v2 îñ $v3 ŏñé⟧" : "Book $v1 of $v2 in $v3";

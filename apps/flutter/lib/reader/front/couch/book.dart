@@ -10,6 +10,7 @@ import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
+import '../../book_year.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -182,7 +183,7 @@ class _CouchBookState extends State<CouchBook> {
           ...tale.genres,
         ],
         second: (context, tale) => [
-          if (tale.year case final year?) '$year',
+          if (tale.year case final year?) yearName(context, year),
           if (tale.words case final count?)
             words.composerPastedWords(grouped(context, count)),
           if (shown.recording case final copy?)

@@ -7,6 +7,7 @@ import '../../../domain/study_entry.dart' show withoutGaps;
 import '../../../kit.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
+import '../../book_year.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../library_shelf.dart' show NamedShelf;
@@ -34,10 +35,7 @@ class FoundCard {
     [
       context.words.libraryKindBook,
       ?book.author,
-      ?switch (book.firstPublished) {
-        final year? when year > 0 => '$year',
-        _ => null,
-      },
+      ?firstYear(context, book),
     ].join(' · '),
     open,
     (_) => _jacket(session, CoverRef.of(book)),

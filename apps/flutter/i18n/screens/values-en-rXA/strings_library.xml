@@ -172,6 +172,7 @@
     </plurals>
     <string name="library_book_fact_series">⟦Šéŕîéš ŏñ⟧</string>
     <string name="library_book_fact_published">⟦Þûƀļîšĥéđ ŏñé⟧</string>
+    <string name="library_book_fact_this_edition">⟦Ţĥîš éđîţîöñ ŏñé⟧</string>
     <string name="library_book_fact_genres">⟦Ĝéñŕéš ŏñ⟧</string>
     <string name="library_book_fact_language">⟦Ļåñĝûåĝé ŏñ⟧</string>
     <string name="library_book_fact_pages">⟦Þåĝéš ŏñ⟧</string>
