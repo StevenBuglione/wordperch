@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/model_usage.dart' show groupedCount;
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/text_ruler.dart';
@@ -327,10 +328,8 @@ class FrontWaiting extends StatelessWidget {
   );
 }
 
-String grouped(BuildContext context, int count) {
-  final mark = Localizations.localeOf(context).languageCode == 'es' ? '.' : ',';
-  return '$count'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => mark);
-}
+String grouped(BuildContext context, int count) =>
+    context.words.figures(groupedCount(count));
 
 String bookCount(BuildContext context, int count) =>
     context.words.libraryBookCount(count, grouped(context, count));

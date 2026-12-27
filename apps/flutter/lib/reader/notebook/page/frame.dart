@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../kit.dart';
 import '../../../ui/clear_top.dart';
 import '../../../ui/haptics.dart';
+import '../../../ui/spoken_turn.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
 import '../../live/talk.dart';
@@ -104,51 +105,59 @@ class _PageFrameState extends State<PageFrame> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ClearTop(
-                  clock: edge.top,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          UiEdge.page,
-                          edge.top + 74,
-                          UiEdge.page,
-                          0,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              widget.title,
-                              style: look.titlePen.style,
+                SpokenTurn(
+                  1,
+                  child: ClearTop(
+                    clock: edge.top,
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            UiEdge.page,
+                            edge.top + 74,
+                            UiEdge.page,
+                            0,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                widget.title,
+                                style: look.titlePen.style,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      ...widget.slivers(
-                        context,
-                        look,
-                        voice ? () => unawaited(_talk()) : null,
-                      ),
-                      SliverToBoxAdapter(
-                        child: SizedBox(height: PageTalk.orbRoom(context) + 40),
-                      ),
-                    ],
+                        ...widget.slivers(
+                          context,
+                          look,
+                          voice ? () => unawaited(_talk()) : null,
+                        ),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: PageTalk.orbRoom(context) + 40,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Positioned(
                   top: edge.top + 8,
                   left: 16,
-                  child: GlassSurface(
-                    overArtwork: true,
-                    child: circle(
-                      context.words.commonBack,
-                      Icons.chevron_left,
-                      () => Navigator.of(context).maybePop(),
-                      flat: true,
+                  child: SpokenTurn(
+                    0,
+                    child: GlassSurface(
+                      overArtwork: true,
+                      child: circle(
+                        context.words.commonBack,
+                        Icons.chevron_left,
+                        () => Navigator.of(context).maybePop(),
+                        flat: true,
+                      ),
                     ),
                   ),
                 ),

@@ -51,7 +51,9 @@ A reservation doesn't stop builds or phones that already run there. Compare fram
 
 On these emulated phones the app sometimes stops for good, mostly while the keyboard rises or falls. Android may then say "WordPerch isn't responding". Suspect the emulator first: `tools/dev/look stop`, then `start` and `open` again.
 
-To make sure, look at the app's threads before you stop the phone. Run this in the folder outside Git that holds the phones. `state/NAME/phone.json` has the phone's `port`, and `adb` uses the next number:
+When a sign-in or a wait for a word fails, `look` reads the app's threads itself. It says whether this is the emulator's freeze and keeps the threads in `state/NAME/threads.txt`.
+
+In any other case, look at the threads before you stop the phone. Run this in the folder outside Git that holds the phones. `state/NAME/phone.json` has the phone's `port`, and `adb` uses the next number:
 
 ```bash
 ANDROID_ADB_SERVER_PORT=5941 ADB_VENDOR_KEYS=$PWD/keys device/sdk/platform-tools/adb -s 127.0.0.1:PORT_PLUS_1 \
@@ -62,7 +64,7 @@ It is the emulator's fault when `RenderThread`, which draws Android's own parts,
 
 On 2026-12-24 two builds opened and closed the keyboard in Search 405 times each, on three machines. The older one, `80e4c31bc`, froze 9 times and the newer one, `bf84a849a`, 14 times. That difference can be chance. Of these freezes, 22 were recorded with their threads, and all 22 were this one. About 2.3 GB of the phone's memory was free each time.
 
-On 2026-12-26, 2 of 15 sign-ins froze the same way, during the fade to Home as the keyboard closed.
+On 2026-12-26, 2 of 15 sign-ins froze the same way, during the fade to Home as the keyboard closed. On 2026-12-27 a sign-in with build 295 did too.
 
 No setting that was tried is better, so `look` keeps its own:
 

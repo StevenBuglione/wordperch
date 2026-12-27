@@ -33,7 +33,7 @@ class FlutterBrowserTests(unittest.TestCase):
         self.root = Path(scratch.name)
         self.clone = self.root / "clone"
         (self.clone / "tests/integration").mkdir(parents=True)
-        for name in ("flutter_browser.py", "browser.py", "reader_javascript.py"):
+        for name in ("flutter_browser.py", "browser.py", "model_requests.py", "reader_javascript.py"):
             shutil.copy2(HERE / name, self.clone / "tests/integration" / name)
         (self.clone / "tools/dev").mkdir(parents=True)
         shutil.copy2(HERE.parents[1] / "tools/dev/silent.py", self.clone / "tools/dev/silent.py")

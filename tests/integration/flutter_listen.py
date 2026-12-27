@@ -10,14 +10,13 @@ def leave(page):
     click(page, WORDS.clientCloseBook)
 
 
-def back_in(page, width):
+def back_in(page, width, start=WORDS.libraryStart):
     """Return to the book. On a phone the small player stands for it, and its page shows no second button."""
     if width < 600:
-        expect(button(page, WORDS.libraryStart)).to_have_count(0)
+        expect(button(page, start)).to_have_count(0)
         click(page, WORDS.libraryContinueListening)
     else:
-        # Four characters rounds to zero percent, so the button still says Start.
-        click(page, WORDS.libraryStart)
+        click(page, start)
 
 
 def verify(browser, width, height):
@@ -59,7 +58,8 @@ def verify(browser, width, height):
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
             leave(page)
-            back_in(page, width)
+            # Four characters are read by now, and a book counts as begun from its first words.
+            back_in(page, width, WORDS.libraryBookResume)
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == [spoken, stopped]
             _, reader = wp.sign_in()

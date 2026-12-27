@@ -128,7 +128,7 @@ class CopyList extends StatelessWidget {
   final List<StoredCopy> copies;
 
   String _about(ReaderStrings w, StoredCopy copy) {
-    final size = fileSize(copy.bytes);
+    final size = w.figures(fileSize(copy.bytes));
     if (!copy.complete) return w.copiesIncomplete;
     return switch (copy.books) {
       0 => size,

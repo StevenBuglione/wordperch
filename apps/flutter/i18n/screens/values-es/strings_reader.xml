@@ -378,7 +378,7 @@
     <string name="reader_listen_voice">Voz</string>
     <string name="reader_listen_speed">Velocidad</string>
     <string name="reader_listen_sleep_timer">Temporizador</string>
-    <string name="reader_listen_tv_no_voice">Añade una voz en los ajustes de la TV para escuchar.</string>
+    <string name="reader_listen_tv_no_voice">Añade una voz en los ajustes del televisor para escuchar.</string>
     <string name="reader_listen_end_of_book">Fin del libro</string>
     <string name="reader_listen_stops_chapter_end">Se detiene al final del capítulo</string>
     <string name="reader_listen_end_of_chapter">Final del capítulo</string>

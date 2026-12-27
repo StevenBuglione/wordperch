@@ -91,6 +91,7 @@
     <string name="app_row_season">⟦Šéåšöñåļ åñđ ţĥéɱéđ ŏñé ţŵ⟧</string>
     <string name="app_reviews_waiting_storage">⟦Ŕéʋîéŵš åŕé ŵåîţîñĝ ƒöŕ åççéšš ţö đéʋîçé šţöŕåĝé. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="app_card_changed_elsewhere">⟦Å çåŕđ çĥåñĝéđ öñ åñöţĥéŕ đéʋîçé. Ŵé ķéþţ ţĥé ļåţéšţ ʋéŕšîöñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="app_nothing_kept">⟦Çĥåñĝéš çåñ’ţ ƀé šåʋéđ öñ ţĥîš đéʋîçé ŕîĝĥţ ñöŵ. Šţåý çöññéçţéđ ţö ýöûŕ šéŕʋéŕ šö ñöţĥîñĝ îš ļöšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх š⟧</string>
     <string name="app_note_changed_elsewhere">⟦Å ñöţé çĥåñĝéđ éļšéŵĥéŕé. Öþéñ îţ îñ ýöûŕ ñöţéƀööķ öŕ îţš ƀööķ ţö çöɱþåŕé éđîţš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <plurals name="app_notes_refused">
         <item quantity="one">⟦Ýöûŕ šéŕʋéŕ ţûŕñéđ đöŵñ å ñöţé šåʋéđ öñ ţĥîš đéʋîçé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</item>

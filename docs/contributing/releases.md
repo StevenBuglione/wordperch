@@ -28,6 +28,19 @@ The [installer](../../tools/dev/setup-hooks) migrates the old local WordPerch ho
 
 Lefthook checks the subject on commit and every outgoing branch commit on push, including new branches. History through the Release Please bootstrap commit and Git-generated merge subjects on real merges are exempt. A rejected push lists the offending commit IDs. Correct unpublished subjects locally. If published history conflicts with these checks, coordinate with a maintainer before rewriting anything.
 
+### The address in your commits
+
+If your commits on `origin/main` use a noreply address, a push with another address is refused. A new clone often has the wrong one, because Git falls back to the computer's own. Merges count too, and so do commits that are already on another branch. The check never prints an address, and it doesn't affect someone without commits on `origin/main`. `tools/dev/task start` sets the right address in a clone that has none of its own.
+
+To correct commits that aren't published yet, set the address and write them again. This makes you the author of every commit since then, so use it only when all of them are yours. Give the branch you started from in place of `origin/main` if it was another one:
+
+```sh
+git config user.email "$(git log -1 --author="$(git config user.name)" --format=%ae origin/main)"
+git rebase --rebase-merges origin/main --exec 'git commit --amend --no-edit --reset-author'
+```
+
+If the address came with a branch you started from, move your own commits to a clean one: `git rebase --onto origin/main <old base>`.
+
 Run `lefthook validate` and `python3 -m unittest discover -s tests/integration -p 'test_git_hooks.py'` to check the installation logic against a disposable remote. [Local hooks](https://git-scm.com/docs/githooks) can be bypassed and do not run on GitHub. Check the final squash title and any breaking-change footer in the web UI.
 
 ## Review and release

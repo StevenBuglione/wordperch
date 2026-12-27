@@ -1,13 +1,15 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 
 typedef ChangeAutomation =
     Future<void> Function(Future<AutomationSummary> Function());
 
-String activityDate(int seconds) => DateTime.fromMillisecondsSinceEpoch(
-  seconds * 1000,
-).toLocal().toString().substring(0, 16);
+String activityDate(BuildContext context, int seconds) =>
+    dayAndTime(context, DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
 
 String ago(ReaderStrings w, int seconds, {int? now}) {
   final elapsed =

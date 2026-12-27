@@ -23,6 +23,7 @@ class GitHookTests(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "LEFTHOOK"))}
         self.env.update(HOME=temp.name, XDG_CONFIG_HOME=temp.name, GIT_CONFIG_NOSYSTEM="1")
         for name in ("lefthook.yml", "tools/git-hooks/commits.py", "tools/git-hooks/pre-push/subjects",
+                     "tools/git-hooks/addresses.py", "tools/git-hooks/pre-push/addresses",
                      "tools/git-hooks/migrations.py", "tools/git-hooks/pre-push/migrations",
                      "tools/dev/setup-hooks", ".github/release-please-config.json"):
             target = self.root / name
@@ -88,6 +89,53 @@ class GitHookTests(unittest.TestCase):
         # Another branch may carry any number until it reaches main.
         migration("V0__branch_only.sql")
         self.run_cmd("git", "push", "origin", "HEAD:refs/heads/topic")
+
+    def commits(self, subject, address, name="Ada", merge=None):
+        who = ("-c", "user.name=" + name, "-c", "user.email=" + address)
+        words = ("merge", "--no-ff", merge) if merge else ("commit", "--allow-empty")
+        self.run_cmd("git", *who, *words, "-m", subject)
+
+    def refused(self, branch, *private):
+        said = self.run_cmd("git", "push", "origin", "HEAD:refs/heads/" + branch, success=False)
+        self.assertIn("another address than your earlier commits", said)
+        for address in private:
+            self.assertNotIn(address, said)
+
+    def test_a_push_with_another_address_than_before_is_refused(self):
+        self.run_cmd("tools/dev/setup-hooks")
+        usual, private = "1+ada@users.noreply.github.com", "ada@home.example"
+        self.commits("feat: begin", usual)
+        self.commits("feat: help", "bob@work.example", "Bob")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/main")
+        self.run_cmd("git", "switch", "-c", "topic")
+        self.commits("fix: go on", usual.upper())
+        self.commits("fix: help from another place", "bob@home.example", "Bob")
+        self.commits("fix: a first commit", "eve@home.example", "Eve")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/topic")
+
+        self.commits("fix: from a new clone", private)
+        self.refused("topic", usual, private)
+        self.refused("new", usual, private)
+        self.run_cmd("git", "-c", "user.name=Ada", "-c", "user.email=" + usual, "commit", "--amend", "--no-edit",
+                     "--allow-empty")
+        self.refused("topic", usual, private)
+        self.run_cmd("git", "-c", "user.name=Ada", "-c", "user.email=" + usual, "commit", "--amend", "--no-edit",
+                     "--allow-empty", "--reset-author")
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/topic")
+
+    def test_a_merge_and_a_branch_that_already_has_the_address_are_refused(self):
+        self.run_cmd("tools/dev/setup-hooks")
+        usual, private = "1+ada@users.noreply.github.com", "ada@home.example"
+        self.commits("feat: begin", usual)
+        self.run_cmd("git", "push", "origin", "HEAD:refs/heads/main")
+        self.run_cmd("git", "switch", "-c", "part")
+        self.commits("fix: a part", usual)
+        self.run_cmd("git", "switch", "-c", "round", "main")
+        self.commits("chore: merge the part", private, merge="part")
+        self.refused("round", usual, private)
+        self.run_cmd("git", "push", "--no-verify", "origin", "HEAD:refs/heads/round")
+        self.commits("fix: more on top", usual)
+        self.refused("on-top", usual, private)
 
     def test_bootstrap_and_native_merge(self):
         self.run_cmd("git", "commit", "--allow-empty", "-m", "Pre-policy subject")

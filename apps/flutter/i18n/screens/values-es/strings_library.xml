@@ -426,10 +426,10 @@
     <!-- %1$s is library_series_owned_of or library_book_count, %2$s how many the reader finished. -->
     <string name="library_series_owned_read">%1$s · %2$s leídos</string>
     <!-- %1$s is the volume's own number, such as 4 or 2.5. -->
-    <string name="library_series_where_volume">Libro %1$s, %2$s. %3$d% leído.</string>
-    <string name="library_series_volume_progress">Libro %1$s de %2$d, %3$d% de %4$s</string>
+    <string name="library_series_where_volume">Libro %1$s, %2$s. %3$d % leído.</string>
+    <string name="library_series_volume_progress">Libro %1$s de %2$d, %3$d % de %4$s</string>
     <string name="library_volume_read">Leído</string>
-    <string name="library_volume_reading">Leyendo · %1$d%</string>
+    <string name="library_volume_reading">Leyendo · %1$d %</string>
     <string name="library_volume_unread">Sin leer</string>
     <string name="library_volume_number">Libro %1$d</string>
     <string name="library_volume_missing">Falta</string>
@@ -617,7 +617,7 @@
     <string name="library_kind_series">Serie</string>
     <string name="library_best_match">%1$s, mejor resultado</string>
     <string name="library_also_matching">También coinciden</string>
-    <string name="library_in_your_highlights">En tus subrayados</string>
+    <string name="library_in_your_highlights">En tus resaltados</string>
     <string name="library_read_now">Leer</string>
     <string name="library_time_to_go">quedan %1$s</string>
     <string name="library_next_in_your_series">Lo siguiente en tu serie</string>

@@ -20,6 +20,7 @@ import '../ui/glass_menu.dart';
 import '../ui/leave_page.dart';
 import '../ui/menu_button.dart';
 import '../ui/riding_title.dart';
+import '../ui/spoken_turn.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -129,8 +130,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     back: format == EntryFormat.note ? '' : field.text,
     suffix: keep ? entry.suffix : '',
   );
-  void changeFormat(EntryFormat next) {
-    if (next == format || saving) return;
+  Future<void> changeFormat(EntryFormat next) async {
+    if (next == format || saving || !await _wordsArrived()) return;
     final converted = current.convert(next);
     prompt.text = converted.front;
     field.text = next == EntryFormat.note ? converted.front : converted.back;
@@ -157,6 +158,17 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
   bool saving = false;
+  bool _arriving = false;
+
+  Future<bool> _wordsArrived() async {
+    if (accessible) return true;
+    if (_arriving) return false;
+    _arriving = true;
+    await manuscript.lettersArrived();
+    _arriving = false;
+    return mounted;
+  }
+
   bool comparing = false;
   bool get dirty => current.changedFrom(source);
   @override
@@ -177,7 +189,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<void> save() async {
-    if (saving) return;
+    if (saving || !await _wordsArrived() || !mounted) return;
     final body = current.body;
     if (!current.complete) {
       toast(context, context.words.clientFillInBothPartsBeforeSaving);
@@ -224,7 +236,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<bool> canLeave() async {
-    if (saving) return false;
+    if (saving || !await _wordsArrived() || !mounted) return false;
     if (!dirty) return true;
     if (phoneWriting(context)) {
       return writingDecision(
@@ -260,6 +272,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   Future<void> option(NoteOption chosen) async {
     if (chosen == NoteOption.history) {
+      if (!await _wordsArrived() || !mounted) return;
       if (dirty) {
         toast(context, context.words.clientSaveThisNoteBeforeOpeningItsHistory);
         return;
@@ -512,91 +525,98 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                       ),
                     ],
                   ),
-            body: SafeArea(
-              top: !phone,
-              bottom: !phone,
-              child: _wrap(
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 780),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: phone ? 20 : 24,
-                      ),
-                      child: Builder(
-                        builder: (context) {
-                          final edge = phone
-                              ? MediaQuery.paddingOf(context)
-                              : EdgeInsets.zero;
-                          return ClearTop(
-                            enabled: phone,
-                            clock: status,
-                            child: accessible
-                                ? ListView(
-                                    padding: EdgeInsets.only(
-                                      top: edge.top,
-                                      bottom: edge.bottom,
-                                    ),
-                                    children: [
-                                      header(quote),
-                                      Semantics(
-                                        key: ValueKey(format),
-                                        label: format.fieldName(context.words),
-                                        child: TextField(
-                                          undoController: history,
-                                          controller: field,
-                                          focusNode: fieldFocus,
-                                          autofocus:
-                                              autoFocus &&
-                                              format == EntryFormat.note,
-                                          enabled: !saving,
-                                          minLines: format == EntryFormat.note
-                                              ? 7
-                                              : 4,
-                                          maxLines: null,
-                                          textAlignVertical:
-                                              TextAlignVertical.top,
-                                          style: type(
-                                            phone ? 17 : 19,
-                                            height: phone ? 1.36 : 1.48,
-                                            color: Tones.of(context).ink,
+            body: SpokenTurn(
+              1,
+              child: SafeArea(
+                top: !phone,
+                bottom: !phone,
+                child: _wrap(
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 780),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: phone ? 20 : 24,
+                        ),
+                        child: Builder(
+                          builder: (context) {
+                            final edge = phone
+                                ? MediaQuery.paddingOf(context)
+                                : EdgeInsets.zero;
+                            return ClearTop(
+                              enabled: phone,
+                              clock: status,
+                              child: accessible
+                                  ? ListView(
+                                      padding: EdgeInsets.only(
+                                        top: edge.top,
+                                        bottom: edge.bottom,
+                                      ),
+                                      children: [
+                                        header(quote),
+                                        Semantics(
+                                          key: ValueKey(format),
+                                          label: format.fieldName(
+                                            context.words,
                                           ),
-                                          decoration: InputDecoration(
-                                            hintText: format.hint(
-                                              context.words,
+                                          child: TextField(
+                                            undoController: history,
+                                            controller: field,
+                                            focusNode: fieldFocus,
+                                            autofocus:
+                                                autoFocus &&
+                                                format == EntryFormat.note,
+                                            enabled: !saving,
+                                            minLines: format == EntryFormat.note
+                                                ? 7
+                                                : 4,
+                                            maxLines: null,
+                                            textAlignVertical:
+                                                TextAlignVertical.top,
+                                            style: type(
+                                              phone ? 17 : 19,
+                                              height: phone ? 1.36 : 1.48,
+                                              color: Tones.of(context).ink,
+                                            ),
+                                            decoration: InputDecoration(
+                                              hintText: format.hint(
+                                                context.words,
+                                              ),
                                             ),
                                           ),
                                         ),
+                                        hints,
+                                      ],
+                                    )
+                                  : ManuscriptView(
+                                      manuscript,
+                                      displayOf(context),
+                                      scroll,
+                                      plainHint: format.hint(context.words),
+                                      headingHint:
+                                          context.words.pagesHintHeading,
+                                      focus: fieldFocus,
+                                      autoFocus:
+                                          autoFocus &&
+                                          format == EntryFormat.note,
+                                      footer: phone
+                                          ? Padding(
+                                              padding: EdgeInsets.only(
+                                                top: 16,
+                                                bottom: edge.bottom,
+                                              ),
+                                              child: hints,
+                                            )
+                                          : hints,
+                                      editable: !saving,
+                                      header: Padding(
+                                        padding: EdgeInsets.only(top: edge.top),
+                                        child: header(quote),
                                       ),
-                                      hints,
-                                    ],
-                                  )
-                                : ManuscriptView(
-                                    manuscript,
-                                    displayOf(context),
-                                    scroll,
-                                    plainHint: format.hint(context.words),
-                                    headingHint: context.words.pagesHintHeading,
-                                    focus: fieldFocus,
-                                    autoFocus:
-                                        autoFocus && format == EntryFormat.note,
-                                    footer: phone
-                                        ? Padding(
-                                            padding: EdgeInsets.only(
-                                              top: 16,
-                                              bottom: edge.bottom,
-                                            ),
-                                            child: hints,
-                                          )
-                                        : hints,
-                                    editable: !saving,
-                                    header: Padding(
-                                      padding: EdgeInsets.only(top: edge.top),
-                                      child: header(quote),
                                     ),
-                                  ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),

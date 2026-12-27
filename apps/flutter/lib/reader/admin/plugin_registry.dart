@@ -14,6 +14,7 @@ String? _registryProblem(String code, ReaderStrings w) => switch (code) {
   'registry_exists' => w.problemRegistryAdded,
   'registry_unreachable' => w.problemRegistrySilent,
   'registry_unsigned' => w.problemRegistryUnsigned,
+  'developer_plugins_off' => w.problemDeveloperPlugins,
   _ => null,
 };
 
@@ -174,15 +175,19 @@ class _RegistryState extends State<_Registry> {
   }
 
   Future<void> install(Json entry) async {
+    final w = context.words;
     await widget.page.change(() async {
-      await widget.page.api.call(
-        Operation.pluginRegistryInstall,
-        path: path,
-        body: {
-          'plugin': entry['id'],
-          'version': entry['version'],
-          'permissions': entry['permissions'] ?? <String>[],
-        },
+      await _worded(
+        w,
+        widget.page.api.call(
+          Operation.pluginRegistryInstall,
+          path: path,
+          body: {
+            'plugin': entry['id'],
+            'version': entry['version'],
+            'permissions': entry['permissions'] ?? <String>[],
+          },
+        ),
       );
       if (mounted) {
         browse();

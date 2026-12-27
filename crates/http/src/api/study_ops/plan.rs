@@ -9,6 +9,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::Route;
@@ -53,6 +54,7 @@ pub(super) struct Planned<S: Services> {
     comparison_allowed: bool,
     cost: Option<wordperch_intelligence_api::study::operations::StudyCost>,
     original: Option<Arc<Ticket<S>>>,
+    language: Language,
 }
 
 struct Work {
@@ -67,6 +69,10 @@ struct Work {
 }
 
 impl<S: Services> Planned<S> {
+    pub(super) fn said_in(self, language: Language) -> Self {
+        Self { language, ..self }
+    }
+
     pub(super) fn by_use(&self) -> bool {
         self.choice.as_ref().is_some_and(|choice| choice.gate().route.by_use)
     }
@@ -208,6 +214,7 @@ fn immediate<S: Services>(
         comparison_allowed: false,
         cost: None,
         original: None,
+        language: Language::default(),
     }
 }
 
@@ -243,6 +250,7 @@ pub(super) async fn plan<S: Services>(
             comparison_allowed: false,
             cost: None,
             original: None,
+            language: Language::default(),
         });
     }
     let edition = match existing {

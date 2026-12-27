@@ -92,7 +92,7 @@
     </plurals>
     <string name="notes_empty_title">Guarda un pasaje</string>
     <string name="notes_empty_write">Escribe donde vas, o mantén pulsado un pasaje mientras lees para resaltarlo.</string>
-    <string name="notes_empty_tv">Guarda un resaltado o una nota mientras lees. Puedes volver a verlo aquí en tu TV.</string>
+    <string name="notes_empty_tv">Guarda un resaltado o una nota mientras lees. Puedes volver a verlo aquí en tu televisor.</string>
     <string name="notes_choose_book">Elegir un libro</string>
     <string name="notes_browse_library">Explorar la biblioteca</string>
 
@@ -527,7 +527,7 @@
     <string name="notes_recent_title">Notas recientes</string>
     <string name="notes_filter_due">Para repasar</string>
     <string name="notes_filter_unplaced">Sin pasaje</string>
-    <string name="notes_from_television">Televisión</string>
+    <string name="notes_from_television">Televisor</string>
     <string name="notes_kept_closed">Las notas de un libro que ahora no puedes abrir se quedan en este dispositivo. Irán a tu servidor cuando puedas volver a abrirlo.</string>
     <string name="notes_review_place">%1$s   ·   %2$s de %3$s</string>
     <string name="notes_ask_plainly">Explica el primer pasaje con palabras sencillas. ¿Por qué es importante?</string>

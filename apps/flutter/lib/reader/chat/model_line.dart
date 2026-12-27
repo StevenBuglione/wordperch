@@ -93,7 +93,7 @@ class ModelRow extends StatelessWidget {
     final m = line.model, w = context.words;
     final label = line.named ? '${m.owner.label} · ${m.label}' : m.label;
     final facts = [
-      if (m.context != null) w.aiModelContext(tokens(m.context!)),
+      if (m.context != null) w.aiModelContext(w.figures(tokens(m.context!))),
       if (m.free) w.aiModelFree else if (m.price != null) priced(w, m.price!),
     ];
     final badges = [

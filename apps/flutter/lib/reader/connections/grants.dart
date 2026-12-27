@@ -82,7 +82,7 @@ class GrantPage extends StatelessWidget {
                     ListTile(
                       title: Text(item['label'] as String),
                       subtitle: Text(
-                        '${item['revokedAt'] != null ? context.words.settingsApiKeyRevoked : context.words.settingsApiKeyExpired} · ${_summary(context.words, kind, item)}',
+                        '${item['revokedAt'] != null ? context.words.settingsApiKeyRevoked : context.words.settingsApiKeyExpired} · ${_summary(context, kind, item)}',
                       ),
                     ),
                 ],
@@ -109,7 +109,8 @@ String _counted(String Function(int, Object?) words, Object? count) {
   return words(n, n);
 }
 
-String _summary(ReaderStrings w, ReaderGrant kind, Json item) {
+String _summary(BuildContext context, ReaderGrant kind, Json item) {
+  final w = context.words;
   final latest = items(item, 'recent').firstOrNull;
   return [
     if (kind == ReaderGrant.app)
@@ -118,7 +119,7 @@ String _summary(ReaderStrings w, ReaderGrant kind, Json item) {
       w.connectEnding(item['hint']),
     if (item['lastUsedAt'] case final int at)
       w.settingsLastUsed(
-        kind == ReaderGrant.script ? activityDate(at) : ago(w, at),
+        kind == ReaderGrant.script ? activityDate(context, at) : ago(w, at),
       )
     else
       w.settingsNotUsedYet,
@@ -131,7 +132,7 @@ String _summary(ReaderStrings w, ReaderGrant kind, Json item) {
     if (kind == ReaderGrant.script) ...[
       _counted(w.adminKeyRequests, item['uses']),
       if (item['expiresAt'] case final int expiry)
-        w.adminKeyExpiresOn(activityDate(expiry))
+        w.adminKeyExpiresOn(activityDate(context, expiry))
       else
         w.settingsApiKeyNoExpiry,
     ],
@@ -150,7 +151,7 @@ class _ActiveGrant extends StatelessWidget {
         id = entry['id'] as String,
         label = entry['label'] as String;
     return AccountGroup(label, [
-      ListTile(title: Text(_summary(context.words, kind, entry))),
+      ListTile(title: Text(_summary(context, kind, entry))),
       if (kind == ReaderGrant.agent)
         SwitchListTile.adaptive(
           title: Text(context.words.settingsAllowChanges),
@@ -193,7 +194,7 @@ class _ActiveGrant extends StatelessWidget {
                 if (kind == ReaderGrant.script) recent['status'],
                 kind == ReaderGrant.agent
                     ? ago(context.words, recent['at'] as int)
-                    : activityDate(recent['at'] as int),
+                    : activityDate(context, recent['at'] as int),
               ].join(' · '),
             ),
           ),

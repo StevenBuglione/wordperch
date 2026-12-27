@@ -7,6 +7,7 @@ import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
 import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart' show PhoneType;
 import 'common.dart';
 import 'owner_voices.dart';
 
@@ -22,8 +23,9 @@ String voiceRefusal(ReaderStrings w, ApiFailure failure) =>
     };
 
 class VoiceServicePanel extends StatefulWidget {
-  const VoiceServicePanel(this.api, {super.key});
+  const VoiceServicePanel(this.api, {this.titled = true, super.key});
   final Api api;
+  final bool titled;
   @override
   State<VoiceServicePanel> createState() => _VoiceServiceState();
 }
@@ -31,6 +33,7 @@ class VoiceServicePanel extends StatefulWidget {
 class _VoiceServiceState extends State<VoiceServicePanel> {
   static const _patience = Duration(seconds: 60);
   String? said;
+  Map<String, String> refused = const {};
 
   Future<void> ask(OwnerSectionState page, Future<String?> Function() work) =>
       page.change(() async {
@@ -54,7 +57,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       OwnerField(
         'address',
         (w) => w.adminSpeechAddress,
-        value: service.address,
+        value: refused['address'] ?? service.address,
         hint: (w) => w.adminVoiceAddressHint,
       ),
       OwnerField(
@@ -68,20 +71,21 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       OwnerField(
         'model',
         (w) => w.adminSpeechModel,
-        value: service.model,
+        value: refused['model'] ?? service.model,
         optional: true,
         hint: (w) => w.adminSpeechModelHint,
       ),
       OwnerField(
         'voices',
         (w) => w.adminSpeechVoices,
-        value: service.voices.join(', '),
+        value: refused['voices'] ?? service.voices.join(', '),
         optional: true,
         hint: (w) => w.adminVoiceVoicesHint,
       ),
       OwnerField(
         'certificate',
         (w) => w.adminSpeechCertificate,
+        value: refused['certificate'] ?? '',
         optional: true,
         multiline: true,
         hint: (w) => service.hasCertificate
@@ -90,6 +94,10 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       ),
     ]);
     if (entered == null || !page.mounted) return;
+    refused = {
+      for (final MapEntry(:key, :value) in entered.entries)
+        if (key != 'key') key: value,
+    };
     String? secret(String name) =>
         entered[name]?.isNotEmpty == true ? entered[name] : null;
     await ask(page, () async {
@@ -104,6 +112,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
         ).toJson(),
         requestTimeout: _patience,
       );
+      refused = const {};
       return null;
     });
   }
@@ -115,7 +124,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
       requestTimeout: _patience,
     );
     final heard = VoiceTest.fromJson(reply.object);
-    final seconds = (heard.millis / 1000).toStringAsFixed(1);
+    final seconds = w.figures((heard.millis / 1000).toStringAsFixed(1));
     return heard.spoken
         ? w.adminVoiceTested(seconds, heard.answer)
         : w.adminVoiceTestedText(seconds, heard.answer);
@@ -173,7 +182,17 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      section(context.words.adminVoiceTitle, context.words.adminVoiceHelp),
+      if (widget.titled)
+        section(context.words.adminVoiceTitle, context.words.adminVoiceHelp)
+      else
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 18),
+          child: text(
+            context.words.adminVoiceHelp,
+            PhoneType.note,
+            color: muted,
+          ),
+        ),
       OwnerSection(widget.api, Operation.getAdminVoice, (c, json, page) {
         final w = c.words;
         final service = VoiceService.fromJson(json);

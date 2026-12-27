@@ -15,6 +15,7 @@ import '../i18n/language.dart';
 import '../intelligence/connect_here.dart';
 import '../library_session.dart';
 import 'answer_receipt.dart';
+import 'book_lines.dart';
 import 'comparison.dart';
 import 'evidence.dart';
 import 'explore.dart';
@@ -580,7 +581,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 text(context.words.studyThinkAbout, tv ? 22 : 15, color: muted),
                 gap(8),
                 text(
-                  prompt['text'] as String? ?? '',
+                  context.words.asking(prompt['text'] as String? ?? ''),
                   tv ? 28 : 19,
                   book: !displayOf(context).mobile,
                   phone: PhoneText.body,

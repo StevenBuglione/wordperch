@@ -268,8 +268,6 @@
     <string name="admin_column_for">For</string>
     <string name="admin_column_progress">Progress</string>
     <string name="admin_column_started">Started</string>
-    <string name="admin_jobs_empty">No jobs yet. Choose books below to prepare their recaps.</string>
-    <string name="admin_job_all_readers">All readers</string>
     <string name="admin_job_queued">Queued</string>
     <string name="admin_cancelling">Cancelling…</string>
     <string name="admin_retrying">Retrying…</string>
@@ -819,7 +817,6 @@
     <string name="admin_plugin_may_service">Connect to the address you enter</string>
     <string name="admin_registry_key_note">Use the publisher’s verified public key.</string>
     <string name="admin_folder_choose">Choose a mounted folder</string>
-    <string name="admin_prepare_counts">%1$s running · %2$s queued · %3$s failed</string>
     <string name="admin_image_verified">Verified</string>
     <string name="admin_image_not_verified">Unverified</string>
     <string name="admin_sandbox_rootless">Rootless</string>
@@ -848,4 +845,5 @@
     <string name="problem_registry_added">That registry is already added.</string>
     <string name="problem_registry_silent">That registry didn’t answer. Check its address, or try again later.</string>
     <string name="problem_registry_unsigned">This registry isn’t signed with the key you added, so nothing in it can be installed.</string>
+    <string name="problem_developer_plugins">WordPerch hasn’t reviewed this plugin. To use it, turn on Developer plugins on this page.</string>
 </resources>

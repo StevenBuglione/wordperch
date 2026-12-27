@@ -14,7 +14,7 @@ TvLine tvSpeed(ReaderStrings w, TvControls tv, {bool first = false}) => TvLine(
   w.readerListenSpeed,
   first: first,
   value: switch (tv.speed) {
-    final double rate => '${rate.toStringAsFixed(1)}×',
+    final double rate => w.figures('${rate.toStringAsFixed(1)}×'),
     final speed => w.readerWpm(speed),
   },
   less: tv.slower,

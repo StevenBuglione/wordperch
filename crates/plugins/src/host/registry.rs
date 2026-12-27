@@ -8,6 +8,7 @@ use crate::asks::{Now, asks};
 use crate::manifest::{API_MAJOR, API_MINOR, FOLDERS, Manifest, SERVICE};
 use crate::package::{self, InvalidPlugin};
 use crate::registry::{self, Consent, Failure, Installed, ListingFields, PackageManifest};
+use crate::reviewed::developer_off;
 
 pub(crate) const NEEDS_APPROVAL: &str = "update_needs_approval";
 
@@ -15,6 +16,9 @@ pub(crate) fn failure(error: HostError) -> Failure {
     match error {
         HostError::NotFound => Failure::new("plugin_not_found", 404, "That plugin isn't available."),
         HostError::Invalid(detail) => Failure::new("invalid_plugin_request", 422, &detail),
+        HostError::Package(InvalidPlugin(detail)) if detail == developer_off(Language::English) => {
+            Failure::new("developer_plugins_off", 422, &detail)
+        }
         HostError::Package(InvalidPlugin(detail)) => Failure::new("invalid_plugin", 422, &detail),
         HostError::Store(_) => Failure::new("storage_unavailable", 503, "The database didn't answer."),
         HostError::Io(_) => Failure::new("plugin_install_failed", 500, "The plugin couldn't be saved."),

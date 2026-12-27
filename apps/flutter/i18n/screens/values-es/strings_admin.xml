@@ -76,8 +76,8 @@
         <item quantity="other">Lectores</item>
     </plurals>
     <plurals name="admin_stat_tvs">
-        <item quantity="one">TV vinculada</item>
-        <item quantity="other">TV vinculadas</item>
+        <item quantity="one">Televisor vinculado</item>
+        <item quantity="other">Televisores vinculados</item>
     </plurals>
     <plurals name="admin_stat_plugins">
         <item quantity="one">Complemento</item>
@@ -118,8 +118,8 @@
         <item quantity="other">%1$s lectores</item>
     </plurals>
     <plurals name="admin_tvs_count">
-        <item quantity="one">%1$s TV vinculada</item>
-        <item quantity="other">%1$s TV vinculadas</item>
+        <item quantity="one">%1$s televisor vinculado</item>
+        <item quantity="other">%1$s televisores vinculados</item>
     </plurals>
     <string name="admin_readers_subtitle">%1$s, %2$s.</string>
     <string name="admin_invite_reader">Invitar a alguien</string>
@@ -127,19 +127,19 @@
     <string name="admin_column_reader">Lector</string>
     <string name="admin_column_status">Estado</string>
     <string name="admin_column_sign_in">Inicio de sesión</string>
-    <string name="admin_column_tvs">TV</string>
+    <string name="admin_column_tvs">Televisores</string>
     <string name="admin_column_ai_30_days">IA, 30 días</string>
     <string name="admin_no_readers">Aún no hay lectores. Invita a alguien o inicia sesión para leer tú.</string>
     <string name="admin_reader_removed">Eliminado</string>
     <string name="admin_reader_signed_in">Sesión iniciada</string>
     <string name="admin_reader_signed_out">Sesión cerrada</string>
     <string name="admin_permissions">Permisos</string>
-    <string name="admin_paired_tvs">TV vinculadas</string>
+    <string name="admin_paired_tvs">Televisores vinculados</string>
     <string name="admin_column_device">Dispositivo</string>
     <string name="admin_column_session_ends">Fin de la sesión</string>
-    <string name="admin_no_tvs">Aún no hay TV vinculadas. Abre WordPerch en una TV para vincularla.</string>
+    <string name="admin_no_tvs">Aún no hay televisores vinculados. Abre WordPerch en un televisor para vincularlo.</string>
     <string name="admin_tv_expires">%1$s  ·  Caduca el %2$s</string>
-    <string name="admin_unpair_note">Cada lector puede desvincular sus propias TV desde Ajustes, en Dispositivos.</string>
+    <string name="admin_unpair_note">Cada lector puede desvincular sus propios televisores desde Ajustes, en Dispositivos.</string>
     <plurals name="admin_usage_requests">
         <item quantity="one">%1$s solicitud</item>
         <item quantity="other">%1$s solicitudes</item>
@@ -242,8 +242,6 @@
     <string name="admin_column_for">Para</string>
     <string name="admin_column_progress">Progreso</string>
     <string name="admin_column_started">Inicio</string>
-    <string name="admin_jobs_empty">Aún no hay tareas. Elige libros abajo para preparar sus resúmenes.</string>
-    <string name="admin_job_all_readers">Todos los lectores</string>
     <string name="admin_job_queued">En cola</string>
     <string name="admin_cancelling">Cancelando…</string>
     <string name="admin_retrying">Reintentando…</string>
@@ -382,15 +380,15 @@
     <string name="admin_lending_toggle">Los lectores pueden prestar libros</string>
     <string name="admin_lending_note">Un lector puede prestar un libro que solo él puede abrir a otra persona de aquí durante 21 días, renovable una vez. Quien lo recibe lo lee en tu servidor y no puede descargarlo. Al desactivar esto terminan todos los préstamos; quienes los recibieron conservan sus notas y sus posiciones.</string>
     <string name="admin_covers_toggle">Mostrar portadas de la biblioteca antes de iniciar sesión</string>
-    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros que todos los lectores de este servidor pueden abrir. Si no, se muestran clásicos.</string>
-    <string name="admin_covers_note_count">Cualquiera que abra el inicio de sesión o la vinculación de TV verá hasta %1$d portadas de la biblioteca. Desactiva para mostrar clásicos.</string>
+    <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de televisores verá portadas de libros que todos los lectores de este servidor pueden abrir. Si no, se muestran clásicos.</string>
+    <string name="admin_covers_note_count">Cualquiera que abra el inicio de sesión o la vinculación de televisores verá hasta %1$d portadas de la biblioteca. Desactiva para mostrar clásicos.</string>
     <string name="admin_owner_access">Acceso del propietario</string>
     <string name="admin_recover_note">Si pierdes la sesión de propietario de este navegador, ejecuta esto en el equipo del servidor y usa el código en la página de configuración:</string>
     <string name="admin_name">Nombre</string>
     <string name="admin_rename">Cambiar nombre</string>
     <string name="admin_name_invalid">Usa de 1 a 60 caracteres.</string>
     <string name="admin_name_placeholder">Biblioteca de casa</string>
-    <string name="admin_name_help">El teléfono, la tableta, la TV y el navegador de cada lector muestran este nombre para tu servidor. Hasta 60 caracteres.</string>
+    <string name="admin_name_help">El teléfono, la tableta, el televisor y el navegador de cada lector muestran este nombre para tu servidor. Hasta 60 caracteres.</string>
 
     <string name="admin_home_subtitle">Además de las filas propias de cada lector, Inicio muestra festividades, temporadas y tus fechas, a partir de los géneros y etiquetas de tu biblioteca. Los lectores solo ven libros que pueden abrir.</string>
     <string name="admin_home_ai">Escribir los títulos de las filas con el modelo de tu servidor</string>
@@ -687,8 +685,8 @@
     <string name="admin_codex_voice_switch">Permitir la voz de ChatGPT del operador</string>
     <string name="admin_codex_voice_needs_plan">Primero activa el plan de arriba.</string>
     <!-- %1$s is the operator's name. -->
-    <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o computadora, nunca en una TV.</string>
-    <string name="admin_codex_voice_on_you">Activada para ti, en tu propio teléfono, tableta o computadora, nunca en una TV.</string>
+    <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o computadora, nunca en un televisor.</string>
+    <string name="admin_codex_voice_on_you">Activada para ti, en tu propio teléfono, tableta o computadora, nunca en un televisor.</string>
     <string name="admin_codex_voice_off">Desactivada. Al activarla, el operador puede hablar con ChatGPT sobre el pasaje que está leyendo.</string>
     <string name="admin_codex_voice_term_personal">Solo para uso no comercial. Los términos de OpenAI limitan la voz de ChatGPT a un uso no comercial, como tu propia lectura en casa.</string>
     <string name="admin_codex_voice_term_microphone">El micrófono solo se abre después de tocar Hablar, para una pregunta cada vez, y el lector muestra cuándo está escuchando.</string>
@@ -727,7 +725,6 @@
     <string name="admin_plugin_may_service">Conectarse a la dirección que indiques</string>
     <string name="admin_registry_key_note">Usa la clave pública verificada del editor.</string>
     <string name="admin_folder_choose">Elige una carpeta montada</string>
-    <string name="admin_prepare_counts">%1$s en curso · %2$s en cola · %3$s con error</string>
     <string name="admin_image_verified">Verificada</string>
     <string name="admin_image_not_verified">Sin verificar</string>
     <string name="admin_sandbox_rootless">Sin privilegios de administrador</string>
@@ -755,4 +752,5 @@
     <string name="problem_registry_added">Ese registro ya está añadido.</string>
     <string name="problem_registry_silent">Ese registro no ha respondido. Revisa su dirección o inténtalo más tarde.</string>
     <string name="problem_registry_unsigned">Este registro no está firmado con la clave que añadiste, así que no se puede instalar nada de él.</string>
+    <string name="problem_developer_plugins">WordPerch no ha revisado este complemento. Para usarlo, activa Complementos de desarrollador en esta página.</string>
 </resources>
