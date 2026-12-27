@@ -184,7 +184,7 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Rehearsal with two versions
 
-On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, and from build 287 to a later build of that round (0e68d905e), all on Debian 12. No data was lost in any of them.
+On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, from build 287 to a later build of that round (0e68d905e), and from the released build 288 (ec5520066) to the 289 round (aeba49570), all on Debian 12. No data was lost in any of them.
 
 | What was tried | What happened |
 | --- | --- |
@@ -194,6 +194,8 @@ On December 26 and 27, 2026, updates were tried there and back on throwaway virt
 | Going back from the 285 round to 273 | All 17 things written since came back. Nothing was left out. |
 | Going back from the 288 round to 286 | All 24 things that 286 has a place for came back: a reading place, the open copy of a book, Notebook pages, an inbox message, a film's place and marks, and dates on the home page. The answer named the helper, its history and its reader's settings as left out. They stay in the kept file. |
 | Going back from the 288 round to 287 | 28 of the 30 things written since came back, among them a helper with its history and settings. The answer named what 287 has no place for: an AI account that may still be open at its provider, what a helper put in a collection, and what the helper waits for. They stay in the kept file. |
+| Going back from the 289 round to 288 | 35 of the 37 things written since came back, among them a finished book and the notes on two books. The answer named the other two: a link between lines on two books, and one the reader had removed. 288 has no place for them. They stay in the kept file. |
+| Updating to 289 again after that | The two links weren't there by themselves. `wordperch backup import-writes` with the kept file brought both back, and the removed one stayed removed. Run it soon after the update: until then the server doesn't know which link was removed. |
 | Adding the same writes again | Nothing changed. |
 | Too little room for the update | It was refused at once, and nothing changed. |
 | The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened, and not always the same in each run. |
@@ -202,7 +204,7 @@ While the disk was full, the server didn't answer in some steps. It answered aga
 
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
 
 ### Rehearsal of the household updater
 
