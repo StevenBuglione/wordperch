@@ -1,9 +1,9 @@
 use wordperch_creations_api::Need;
-use wordperch_creations_api::format::{Creation, Every, Piece, Point, When};
+use wordperch_creations_api::format::{Creation, Every, Piece, Point, Source, When};
 use wordperch_creations_api::run::{Around, Language};
 
 use super::phrase::Tongue;
-use super::tongue;
+use super::{happening, tongue};
 use crate::needs::needs;
 
 enum Rhythm {
@@ -52,7 +52,38 @@ fn first(creation: &Creation, tongue: &dyn Tongue, language: Language) -> String
     }
 }
 
+fn waits(creation: &Creation, tongue: &dyn Tongue) -> String {
+    let mut whens = creation.rules.iter().flat_map(|rule| &rule.when);
+    let kind = whens.find_map(|when| match when {
+        When::Event { kind, .. } => Some(kind),
+        When::Time { .. } | When::Press { .. } => None,
+    });
+    let words = kind.map_or("", |kind| tongue.phrase(happening(kind)));
+    let mut letters = words.chars();
+    let first: String = letters.next().map_or_default(|first| first.to_uppercase().collect());
+    format!("{first}{}", letters.as_str())
+}
+
+fn beside(creation: &Creation, language: Language) -> Option<&'static str> {
+    let mut looks = creation.shows.iter().flat_map(|show| &show.look);
+    if looks.any(|look| !matches!(look.from, Source::Books)) {
+        return None;
+    }
+    let mut sorts = creation.shows.iter().flat_map(|show| &show.look);
+    let placed = sorts.find_map(|look| look.sort.as_ref().filter(|sort| sort.by == "shelf-place"));
+    Some(match (placed.map(|sort| sort.down), language) {
+        (Some(true), _) => return None,
+        (Some(false), Language::English) => "After that",
+        (Some(false), Language::Spanish) => "Después",
+        (None, Language::English) => "Also",
+        (None, Language::Spanish) => "También",
+    })
+}
+
 fn before(creation: &Creation, tongue: &dyn Tongue, language: Language) -> String {
+    if let Some(words) = beside(creation, language) {
+        return words.to_owned();
+    }
     match (rhythm(creation), language) {
         (Rhythm::Week(day), Language::English) => format!("{}s before", tongue.weekday(&day)),
         (Rhythm::Week(day), Language::Spanish) => {
@@ -87,7 +118,14 @@ fn may(creation: &Creation, language: Language) -> String {
     let needs = needs(creation);
     let books = needs.contains(&Need::Books);
     let all: Vec<&str> = needs.iter().filter_map(|need| sees(*need, books, language)).collect();
-    let never = match (needs.contains(&Need::ChangeBooks), needs.contains(&Need::Ask), language) {
+    let shelves = needs.contains(&Need::Shelve);
+    let puts = match language {
+        _ if !shelves => "",
+        Language::English => "It can put books in the collection you choose, and you can take that back. ",
+        Language::Spanish => "Puede poner libros en la colección que elijas, y puedes deshacerlo. ",
+    };
+    let changes = shelves || needs.contains(&Need::ChangeBooks);
+    let never = match (changes, needs.contains(&Need::Ask), language) {
         (false, false, Language::English) => "It can’t change anything, and it doesn’t ask an AI.",
         (false, false, Language::Spanish) => "No puede cambiar nada ni pregunta a una IA.",
         (false, true, Language::English) => "It can’t change anything.",
@@ -105,7 +143,7 @@ fn may(creation: &Creation, language: Language) -> String {
         [one] => format!("{can} {one}. "),
         [rest @ .., last] => format!("{can} {}{and}{last}. ", rest.join(", ")),
     };
-    format!("{list}{never}").trim_end().to_owned()
+    format!("{list}{puts}{never}").trim_end().to_owned()
 }
 
 pub(crate) fn around(around: Around<'_>, language: Language) -> String {
@@ -128,6 +166,9 @@ pub(crate) fn around(around: Around<'_>, language: Language) -> String {
         (Around::First(creation), _) => first(creation, tongue, language),
         (Around::Before(creation), _) => before(creation, tongue, language),
         (Around::May(creation), _) => may(creation, language),
+        (Around::Waits(creation), _) => waits(creation, tongue),
+        (Around::Found, Language::English) => "It would have found".to_owned(),
+        (Around::Found, Language::Spanish) => "Habría encontrado".to_owned(),
         (Around::Stopped, Language::English) => "It stopped: it didn’t work three times in a row.".to_owned(),
         (Around::Stopped, Language::Spanish) => "Se ha detenido: no ha funcionado tres veces seguidas.".to_owned(),
     }

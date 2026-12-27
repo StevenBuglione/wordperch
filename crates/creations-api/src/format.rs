@@ -47,6 +47,7 @@ pub enum ChoiceKind {
     Book,
     Shelf,
     Collection,
+    OwnCollection,
     Connection,
     Minutes,
     Number,
@@ -238,6 +239,7 @@ pub enum Deed {
     Set { list: String, row: Filled },
     Message { text: Point },
     Join { books: String, keep: Point },
+    Shelve { shelf: String, book: Point },
     Send { to: String, text: Point },
 }
 

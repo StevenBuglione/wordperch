@@ -99,7 +99,7 @@ impl Scope<'_> {
             ChoiceKind::Book => Some(Kind::Book),
             ChoiceKind::Minutes | ChoiceKind::Number => Some(Kind::Number),
             ChoiceKind::Weekday => Some(Kind::Text),
-            ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::Connection => {
+            ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection | ChoiceKind::Connection => {
                 self.notes
                     .add(at, format!("\"{}\" can't be used as a value.", choice.label));
                 None

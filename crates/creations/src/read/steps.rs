@@ -244,7 +244,7 @@ fn typed(object: &Object<'_>) -> Vec<(String, String)> {
         .collect()
 }
 
-const DEEDS: [&str; 5] = ["put", "set", "message", "join", "send"];
+const DEEDS: [&str; 6] = ["put", "set", "message", "join", "shelve", "send"];
 
 fn deed(object: &Object<'_>) -> Option<Deed> {
     let (key, value) = object.one_of(&DEEDS)?;
@@ -262,6 +262,10 @@ fn deed(object: &Object<'_>) -> Option<Deed> {
         "join" => inner
             .text("books", 24)
             .and_then(|books| needed(&inner, "keep").map(|keep| Deed::Join { books, keep })),
+        "shelve" => {
+            inner.need("in")?;
+            choice(&inner, "in").and_then(|shelf| needed(&inner, "book").map(|book| Deed::Shelve { shelf, book }))
+        }
         _ => {
             inner.need("to")?;
             choice(&inner, "to").and_then(|to| needed(&inner, "text").map(|text| Deed::Send { to, text }))

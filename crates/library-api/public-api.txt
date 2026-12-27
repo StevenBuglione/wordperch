@@ -183,6 +183,7 @@ cover_checks::trait CoverChecks< D : Db >::fn perhaps_cut (db : & D :: Conn , vi
 cover_checks::trait CoverChecks< D : Db >::fn printed (db : & D :: Conn) -> Result < Vec < Printed > , D :: Error >
 cover_checks::trait CoverChecks< D : Db >::fn replaced_file (db : & D :: Conn , copy : & str , digest : & [u8]) -> Result < Option < Due > , D :: Error >
 events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
+events::const BOOK_ADDED: & str
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
 events::trait Events< D : Db >

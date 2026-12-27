@@ -41,6 +41,7 @@ where
     assert_eq!(held("door", T::door(db, reader))?, Door::MayOffer);
     assert_eq!(held("list", T::list(db, reader))?.len(), 0);
     assert_eq!(held("due", T::due(db, i64::MAX, 10))?.len(), 0);
+    assert_eq!(held("happened", T::happened(db, i64::MAX, 10))?.len(), 0);
     Ok(())
 }
 

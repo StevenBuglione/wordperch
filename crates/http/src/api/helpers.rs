@@ -2,6 +2,7 @@ mod admin;
 mod home;
 mod library;
 mod pages;
+mod shelving;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 mod tests;

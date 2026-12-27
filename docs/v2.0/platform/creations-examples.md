@@ -495,9 +495,9 @@ Copies side by side. You choose which to keep.
 
 When you finish one, the next in your list is ready.
 
-> When you finish a book from **Which list?**, it picks **the next one** you haven’t started and sends you a message.
+> When you finish a book from **Which collection?**, it picks **the next one** you haven’t started and sends you a message.
 >
-> On Home, you see up to **twelve** books from **Which list?** you haven’t finished.
+> On Home, you see up to **twelve** books from **Which collection?** you haven’t finished.
 
 **Needs:** the books you can open, what you read, a message.
 
@@ -506,7 +506,7 @@ When you finish one, the next in your list is ready.
   "format": 1,
   "name": "Read in order",
   "icon": "list",
-  "choices": {"shelf": {"label": "Which list", "kind": "collection"}},
+  "choices": {"shelf": {"label": "Which collection", "kind": "collection"}},
   "rules": [
     {
       "id": "next",
@@ -519,7 +519,7 @@ When you finish one, the next in your list is ready.
         {"as": "left", "keep": {"of": "order", "where": [{"field": "state", "is": "not-started"}]}},
         {"as": "next", "first": {"of": "left", "count": 1}}
       ],
-      "then": [{"if": "ours", "for": "next", "message": {"text": "Next on your list: {row.title}."}}]
+      "then": [{"if": "ours", "for": "next", "message": {"text": "Next in your collection: {row.title}."}}]
     }
   ],
   "shows": [
@@ -536,7 +536,7 @@ When you finish one, the next in your list is ready.
         }
       ],
       "parts": [{"covers": {"books": "left", "numbered": true}}],
-      "empty": "You've read the whole list."
+      "empty": "You’ve read the whole collection."
     }
   ]
 }
@@ -546,6 +546,53 @@ When you finish one, the next in your list is ready.
 
 - **The list can be deleted.** Closed: the helper waits and asks "Which collection now?"
 - **Order in a collection** has to exist. Smart shelves have a rule instead of an order, so only collections can be chosen here.
+
+## Keep what I finish
+
+Finished books gather in one place by themselves.
+
+> When you finish a book, it goes into **Which collection?**.
+>
+> On Home, you see up to **twelve** books from **Which collection?**.
+
+**Needs:** the books you can open, what you read, putting books in a collection you choose.
+
+```json
+{
+  "format": 1,
+  "name": "Keep what I finish",
+  "icon": "bookmark",
+  "choices": {"shelf": {"label": "Which collection", "kind": "own-collection"}},
+  "rules": [
+    {
+      "id": "keep",
+      "when": [{"event": "book.finished"}],
+      "then": [{"shelve": {"in": {"choice": "shelf"}, "book": {"event": "book"}}}]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "kept",
+          "from": "books",
+          "shelf": {"choice": "shelf"},
+          "sort": {"by": "shelf-place", "down": true},
+          "most": 12
+        }
+      ],
+      "parts": [{"covers": {"books": "kept"}}],
+      "empty": "The next book you finish goes in here."
+    }
+  ]
+}
+```
+
+**Gaps**
+
+- **A shared collection belongs to someone else.** So only the reader's own can be chosen.
+- **Books finished earlier** aren't added. It starts with the next one.
 
 # Plugins
 

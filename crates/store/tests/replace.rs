@@ -13,6 +13,8 @@ use wordperch_store::replace::{
 };
 use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 
+#[path = "replace/helpers.rs"]
+mod helpers;
 #[path = "replace/narrowed.rs"]
 mod narrowed;
 #[path = "replace/passkeys.rs"]

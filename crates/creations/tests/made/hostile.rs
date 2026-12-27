@@ -37,7 +37,10 @@ fn a_title_that_looks_like_an_instruction_stays_a_title() {
     assert_eq!(ran.changes.len(), 2);
     assert_eq!(
         ran.changes[1],
-        Change::Message(format!("Today: {title}, about an hour."))
+        Change::Message {
+            text: format!("Today: {title}, about an hour."),
+            book: Some("b1".to_owned()),
+        }
     );
 }
 
@@ -126,6 +129,22 @@ fn a_list_changes_only_through_its_own_things() {
         "\"from\": \"books\"",
         "\"from\": \"words\"",
         "There is no \"title-key\"",
+    );
+}
+
+#[test]
+fn a_book_goes_only_into_a_collection_the_reader_may_change() {
+    refused(
+        "keep-finished",
+        "\"own-collection\"",
+        "\"collection\"",
+        "is the wrong kind of choice here",
+    );
+    refused(
+        "keep-finished",
+        "\"choice\": \"shelf\"",
+        "\"choice\": \"other\"",
+        "There is no choice called",
     );
 }
 
