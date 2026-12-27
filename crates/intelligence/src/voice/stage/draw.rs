@@ -147,6 +147,11 @@ impl Artist<'_> {
     }
 
     fn edge(&self, asked: &Asked) -> Result<Picture, Unmet> {
+        if !self.book.numbered() {
+            return Err(wrong(
+                "This book's chapters have no numbers, so its edge can't be drawn. Show a passage or ties instead.",
+            ));
+        }
         let mut names = Vec::new();
         for name in &asked.names {
             let known = self.book.known_name(name).ok_or_else(|| {

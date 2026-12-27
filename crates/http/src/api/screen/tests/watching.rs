@@ -157,6 +157,7 @@ async fn a_film_goes_on_where_it_was_left_on_any_device() {
         (&place["positionMs"], &place["device"]),
         (&json!(3_000_000), &json!("Living room"))
     );
+    assert_eq!(going["lastWatchedAt"], place["changedAt"]);
     assert_eq!(titles(&world.get(TV, "display/me/video/continue").await), ["The Tide"]);
     let page = format!("me/video/works/{work}");
     let on_phone = world.get(ANN, &page).await;
@@ -186,7 +187,24 @@ async fn a_film_goes_on_where_it_was_left_on_any_device() {
     let address = tv["address"].as_str().unwrap().strip_prefix("api/v2/").unwrap();
     assert_eq!(world.send("", "GET", address, &Value::Null).await.0, 404);
 
+    let other = world.get(ANN, "me/video").await["works"][0]["work"].clone();
+    let anchor = play(&world, ANN, other.as_str().unwrap()).await;
+    report(&world, ANN, &anchor, 3_000_000).await;
+    let set = "UPDATE watch_places SET changed_at=changed_at-60 WHERE work=?";
+    world.db.execute(set, [other.as_str().unwrap()]).unwrap();
     report(&world, ANN, &phone, 5_900_000).await;
+    let left = world.get(ANN, "me/video/continue").await;
+    assert_eq!(titles(&left), ["Anchor"]);
+    assert!(
+        left["lastWatchedAt"].is_null(),
+        "the last film they watched is finished"
+    );
+    for forgets in [
+        "DELETE FROM watch_places WHERE work=?",
+        "DELETE FROM watch_history WHERE work=?",
+    ] {
+        world.db.execute(forgets, [other.as_str().unwrap()]).unwrap();
+    }
     assert_eq!(world.get(ANN, "me/video/continue").await, json!({"works": []}));
     let history = world.get(ANN, "me/video/history").await;
     assert_eq!(history["watched"].as_array().unwrap().len(), 2);

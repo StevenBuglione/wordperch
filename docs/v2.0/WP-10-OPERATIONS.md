@@ -36,6 +36,10 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - An agent token that may only read in either one may only read afterwards. Its reader can let it make changes again.
 - A reader keeps the smaller set of libraries, downloads, uploads, metadata edits, AI use and request limits. A reading app and an API key reach only what their reader may, so they narrow with it. A key's own scopes and libraries never change after it's made.
 - Group rules for single sign-on are today's, each narrowed by the backup's rule for the same group. If the server has no group rules today, the backup's return.
+- Who may listen to music, who may watch films and who may edit shared book details is exactly as it is today. These lists don't record when somebody was taken off, so the narrower of the two couldn't be undone. An admin who was taken off the films isn't let in again by a backup from before the films.
+- A book that its library has refused someone since doesn't open for them offline.
+
+All of this is about people both have. On a new, empty server the backup's own access returns.
 
 The server remembers keys, passkeys and read-only tokens that the restored backup never had, so restoring another backup later doesn't revive them either. Undoing a restore brings back reader permissions and group rules as they were before it. A profile deleted or a passkey removed by a build older than this one left no record, so those return. If the server can't read part of what was taken away, it keeps the rest, the restore goes on, and the finished page says so. If it can't read today's sign-ins, it restores nothing and keeps what it had.
 

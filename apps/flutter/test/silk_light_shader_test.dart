@@ -18,6 +18,7 @@ Future<int> _steepest(ui.FragmentShader light, double drift) async {
       Color(0xff4d8f86),
       Color(0xff161618),
     ]) ...[color.r, color.g, color.b],
+    1.0,
   ];
   for (final (i, value) in values.indexed) {
     light.setFloat(i, value);

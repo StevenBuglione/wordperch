@@ -323,7 +323,10 @@ class _TurnsState extends State<Turns> {
                   box.maxHeight - widget.top - 14 - bottom,
                 );
                 scroll.within(room);
-                final side = WideColumn.side(context, most: WideColumn.words);
+                final side = WideColumn.side(
+                  context,
+                  most: WideColumn.talk(MediaQuery.sizeOf(context).width),
+                );
                 return AnswerRoom(
                   top: top,
                   bottom: bottom,

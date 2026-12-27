@@ -23,6 +23,7 @@ import '../data/discovery.dart';
 import '../data/films.dart';
 import '../data/helpers.dart';
 import '../data/kept_answers.dart';
+import '../data/last_film.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
@@ -64,6 +65,7 @@ import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
 import 'watch/film_on_tv.dart';
+import 'watch/film_seat.dart';
 
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this._reader, {this.offline = false});
@@ -196,6 +198,12 @@ class LibrarySession extends ChangeNotifier {
   late final music = MusicDesk(MusicShelf(api), allowed: !offline);
   late final trailers = HomeTrailers(api);
   late final films = Films(api, offline: offline);
+  late final lastFilm = LastFilm(
+    films,
+    store: api.isDisplay ? null : platformStore(),
+    owner: ownerKey(api.server, reader.id, display: api.isDisplay),
+  );
+  final filmSeats = FilmSeats();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
@@ -424,6 +432,7 @@ class LibrarySession extends ChangeNotifier {
     request = loaded.whenComplete(settled).then(kept).then((result) {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
+        lastFilm.bookReadAt(result.lastReadAt);
         unawaited(_shelve(result));
         if (result.helpers?.cards.isNotEmpty ?? false) {
           unawaited(helpers.keepTime());
@@ -576,6 +585,8 @@ class LibrarySession extends ChangeNotifier {
     helpers.dispose();
     music.dispose();
     trailers.dispose();
+    lastFilm.dispose();
+    filmSeats.dispose();
     films.dispose();
     sounding.dispose();
     _focusProfile?.dispose();

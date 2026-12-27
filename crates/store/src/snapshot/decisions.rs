@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 18] = [
+const CHANGED_BY_A_RESTORE: [&str; 23] = [
     "ai_card_action",
     "ai_card_review",
     "ai_memory",
@@ -15,16 +15,21 @@ const CHANGED_BY_A_RESTORE: [&str; 18] = [
     "ai_operation",
     "ai_place",
     "api_key",
+    "enrichment_curator_grant",
     "installation",
     "installation_audit",
     "metadata_job",
     "metadata_schedule",
+    "music_access",
+    "offline_access",
     "oidc_group_permission",
     "reader_passkey",
     "reader_permission",
     "reading_app_password",
     "server_job",
     "study_prompt_job",
+    "video_access",
+    "video_sources",
 ];
 
 const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
@@ -34,7 +39,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 234] = [
+const AS_IN_THE_BACKUP: [&str; 229] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -92,7 +97,6 @@ const AS_IN_THE_BACKUP: [&str; 234] = [
     "credential_audit",
     "dictation_intake",
     "edition_metadata",
-    "enrichment_curator_grant",
     "enrichment_field_revision",
     "flyway_schema_history",
     "folder_entry",
@@ -136,7 +140,6 @@ const AS_IN_THE_BACKUP: [&str; 234] = [
     "metadata_schedule_item",
     "metadata_schedule_occurrence",
     "metadata_unbound_import",
-    "music_access",
     "music_folder",
     "music_playlist",
     "music_playlist_entry",
@@ -173,7 +176,6 @@ const AS_IN_THE_BACKUP: [&str; 234] = [
     "notebook_source",
     "notebook_trial",
     "notebook_way",
-    "offline_access",
     "offline_original",
     "oidc_pending",
     "own_cover",
@@ -251,14 +253,12 @@ const AS_IN_THE_BACKUP: [&str; 234] = [
     "tidy_step",
     "vault_sync_conflict",
     "vault_sync_file",
-    "video_access",
     "video_contents",
     "video_descriptions",
     "video_item_identifiers",
     "video_items",
     "video_pictures",
     "video_sections",
-    "video_sources",
     "video_subtitles",
     "video_versions",
     "voice_choice",

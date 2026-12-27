@@ -2295,6 +2295,14 @@
     "en": "%1$s has this answer. To change it, use your %1$s settings.",
     "es": "%1$s tiene esta respuesta. Para cambiarla, usa los ajustes de %1$s."
   },
+  "aiMessageTooLong": {
+    "en": "Too long: %1$s of %2$s characters",
+    "es": "Demasiado largo: %1$s de %2$s caracteres"
+  },
+  "aiMessageLength": {
+    "en": "%1$s of %2$s characters",
+    "es": "%1$s de %2$s caracteres"
+  },
   "connectTermsTitle": {
     "en": "Before you connect %1$s",
     "es": "Antes de conectar %1$s"
@@ -9024,8 +9032,28 @@
     "es": "Temporada %1$d, episodio %2$d"
   },
   "watchShortEpisode": {
-    "en": "S%1$d E%2$d",
-    "es": "T%1$d E%2$d"
+    "en": "S%1$d, E%2$d",
+    "es": "T%1$d, E%2$d"
+  },
+  "watchResume": {
+    "en": "Resume",
+    "es": "Reanudar"
+  },
+  "watchGoToFilm": {
+    "en": "Go to Film",
+    "es": "Ir a la película"
+  },
+  "watchGoToSeries": {
+    "en": "Go to Series",
+    "es": "Ir a la serie"
+  },
+  "watchStartOver": {
+    "en": "Start Over",
+    "es": "Empezar de nuevo"
+  },
+  "watchBookInstead": {
+    "en": "Show My Book Instead",
+    "es": "Mostrar mi libro"
   },
   "watchPlayWhich": {
     "en": "Play %1$s",
@@ -9745,6 +9773,34 @@
   "aiAccessChecked": {
     "en": "I’ve checked",
     "es": "Ya lo comprobé"
+  },
+  "aiHistoryTitle": {
+    "en": "Recent sign-ins",
+    "es": "Inicios de sesión recientes"
+  },
+  "aiHistoryIn": {
+    "en": "Signed in",
+    "es": "Sesión iniciada"
+  },
+  "aiHistoryOut": {
+    "en": "Signed out",
+    "es": "Sesión cerrada"
+  },
+  "aiHistoryKeyIn": {
+    "en": "Key added",
+    "es": "Clave añadida"
+  },
+  "aiHistoryKeyOut": {
+    "en": "Key removed",
+    "es": "Clave quitada"
+  },
+  "aiHistoryRefused": {
+    "en": "%1$s asked for a new sign-in",
+    "es": "%1$s pidió iniciar sesión de nuevo"
+  },
+  "aiHistoryKeyRefused": {
+    "en": "%1$s refused the key",
+    "es": "%1$s rechazó la clave"
   },
   "aiAccountUnsure": {
     "en": "Couldn’t confirm removal. Check access at %1$s.",

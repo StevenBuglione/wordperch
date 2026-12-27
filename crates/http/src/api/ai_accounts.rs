@@ -1,13 +1,14 @@
+mod history;
 #[cfg(test)]
 mod tests;
 
 use crate::hosts::{Accounts, Entry};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_accounts_api::vault::Vault as _;
+use wordperch_accounts_api::vault::{Status, Vault as _};
 use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{
-    AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiUnresolved,
+    AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiSignInEvent, AiUnresolved,
 };
 use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup, Unresolved};
 use wordperch_providers_api::readers::{Access, Agreement, Disclosure, ReaderProviders as _};
@@ -246,6 +247,7 @@ struct Connection {
     disclosure: Option<Disclosed>,
     question: Option<AiQuestion>,
     manage: Option<String>,
+    history: Vec<AiSignInEvent>,
 }
 
 #[derive(Serialize)]
@@ -254,6 +256,16 @@ struct Listed {
     connections: Vec<Connection>,
     sign_in_here: bool,
     unresolved: Vec<AiUnresolved>,
+}
+
+async fn held_in_vault<S: Services>(api: &Arc<Api<S>>, reader: &str, entries: &[Entry<S>]) -> Vec<Status> {
+    if entries.iter().all(|e| e.slot.is_none()) {
+        return Vec::new();
+    }
+    let who = reader.to_owned();
+    api.db(move |store| store.read(|db| S::AccountsVault::statuses(db, &who, now())))
+        .await
+        .unwrap_or_default()
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -269,11 +281,9 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     let accounts = accounts(api).await?;
     let asking = Arc::clone(&accounts);
     let entries = api.db(move |_| accounts.entries()).await?;
-    let held = if entries.iter().any(|e| e.slot.is_some()) {
-        let who = reader.clone();
-        api.db(move |store| store.read(|db| S::AccountsVault::statuses(db, &who, now())))
-            .await
-            .unwrap_or_default()
+    let held = held_in_vault(api, &reader, &entries).await;
+    let events = if mine {
+        history::of(api, &reader).await?
     } else {
         Vec::new()
     };
@@ -322,6 +332,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             disclosure: disclosed(entry.connections.disclosure(), agreement),
             question,
             manage: entry.connections.access_page().map(str::to_owned),
+            history: history::for_account(&events, &entry.id),
         });
     }
     Ok(ok(&Listed {

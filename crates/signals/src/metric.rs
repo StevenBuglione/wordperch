@@ -178,7 +178,11 @@ pub(crate) fn database<T>(work: impl FnOnce() -> T) -> T {
     }
     let statements = tally.reads.wrapping_add(tally.writes);
     if statements > 0 {
-        crate::trace::queried(statements, took);
+        crate::trace::queried(crate::event::Database {
+            statements,
+            writes: tally.writes,
+            took,
+        });
     }
     done
 }

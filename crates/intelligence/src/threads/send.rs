@@ -18,6 +18,7 @@ use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::Link;
 
 const WIND_DOWN: Duration = Duration::from_secs(1);
+const LONGEST: usize = wordperch_intelligence_api::rules::history::LONGEST;
 
 #[derive(Clone, Copy)]
 struct Sending<'a> {
@@ -277,11 +278,13 @@ fn problem_answer(failure: &Error) -> Answer {
 fn question_of(input: &Outgoing) -> Result<String> {
     let question = utf16::trim(&input.text).to_owned();
     if question.is_empty()
-        || utf16::utf16_len(&question) > 2000
         || question.chars().any(|c| utf16::is_iso_control(c) && c != '\n')
         || !uuid_shaped(&input.operation_id)
     {
         return Err(Error::Failure("invalid_question"));
+    }
+    if utf16::utf16_len(&question) > LONGEST {
+        return Err(Error::Failure("ai_message_too_long"));
     }
     Ok(question)
 }

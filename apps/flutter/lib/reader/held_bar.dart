@@ -10,15 +10,13 @@ import '../ui/faded_picture.dart';
 import '../ui/growing_glass.dart';
 import '../ui/haptics.dart';
 import '../ui/hold_slide.dart';
-import 'artwork.dart';
-import 'held_book.dart';
+import 'held_book.dart' show HeldMove;
 import 'held_card.dart';
+import 'held_facts.dart';
 import 'held_row.dart';
 import 'held_shape.dart';
 import 'i18n/language.dart';
-import 'listening/heard_cover.dart';
 import 'navigation.dart';
-import 'player_seat.dart';
 import 'portrait_dock.dart';
 
 class HeldBar extends StatefulWidget {
@@ -52,7 +50,7 @@ class HeldBar extends StatefulWidget {
        lifted = null,
        carriesCover = false;
 
-  final HeldBook facts;
+  final HeldFacts facts;
   final double inset;
   final Widget row;
   final Widget Function(VoidCallback choices) bar;
@@ -322,9 +320,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
 
   void _choose(HeldMove move) {
     if (_closing || _leaving) return;
-    if (move.way == widget.facts.way || (_down && move == HeldMove.about)) {
-      return unawaited(_enter());
-    }
+    if (_down && move == HeldMove.about) return unawaited(_enter());
     _close();
     widget.choose(move);
   }
@@ -461,7 +457,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     scopesRoute: true,
     namesRoute: true,
     explicitChildNodes: true,
-    label: context.words.readerHoldChoices(widget.facts.book.title),
+    label: context.words.readerHoldChoices(widget.facts.title),
     child: SlideArea(
       child: GestureDetector(
         excludeFromSemantics: true,
@@ -487,8 +483,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                     controller: _scroll,
                     primary: false,
                     physics: const ClampingScrollPhysics(),
-                    child: HeldCard(
-                      widget.facts,
+                    child: widget.facts.card((
                       head: _head,
                       shown: _open,
                       across: _still || _down ? 0 : _across,
@@ -498,7 +493,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
                       open: () => unawaited(_enter()),
                       choose: _choose,
                       leave: _leave,
-                    ),
+                    )),
                   ),
                   if (!_still)
                     HeldRow(
@@ -522,10 +517,9 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       Offset(0, widget.grows.rise(card, _height, HeldCardSize.head)) * by;
 
   double get _across =>
-      (PlayerSeat.wordsOf(heard: widget.facts.heard) -
-          (widget.inset +
-              PlayerSeat.barOf(heard: widget.facts.heard).width +
-              10)) *
+      (widget.facts.seat.card.right +
+          HeldCardSize.beside -
+          (widget.inset + widget.facts.seat.bar.width + 10)) *
       (Directionality.of(context) == TextDirection.rtl ? -1 : 1);
 
   Rect _jacket(Size size, TextDirection way) => HeldShape.jacket(
@@ -539,7 +533,6 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
 
   Widget _cover(BuildContext context) {
     final way = Directionality.of(context);
-    final facts = widget.facts;
     return Positioned.fill(
       child: IgnorePointer(
         child: CustomSingleChildLayout(
@@ -552,21 +545,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
           ),
           child: AnimatedBuilder(
             animation: _pull,
-            child: FittedBox(
-              fit: BoxFit.fill,
-              child: facts.heard
-                  ? HeardCover(
-                      facts.session,
-                      facts.book,
-                      PlayerSeat.cardOf(heard: true).size,
-                    )
-                  : BookCover(
-                      facts.session,
-                      facts.book,
-                      56,
-                      cut: CoverCut.whole,
-                    ),
-            ),
+            child: FittedBox(fit: BoxFit.fill, child: widget.facts.cover()),
             builder: (_, cover) => Visibility.maintain(
               visible: !widget.carriesCover || _pull.value <= 0,
               child: cover!,

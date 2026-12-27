@@ -24,6 +24,7 @@ pub struct Watched {
 
 pub trait Watching<D: Db> {
     fn going(db: &D::Conn, viewer: Viewer<'_>, most: usize) -> Result<Vec<Card>, D::Failure>;
+    fn last_watched(db: &D::Conn, viewer: Viewer<'_>, first: &Card) -> Result<Option<i64>, D::Failure>;
     fn after(db: &D::Conn, viewer: Viewer<'_>, episode: &str) -> Result<Option<Card>, D::Failure>;
     fn report(tx: &D::Tx<'_>, reader: &str, work: &str, report: &Report<'_>) -> Result<(), D::Failure>;
     fn mark(tx: &D::Tx<'_>, reader: &str, work: &str, watched: bool, now: i64) -> Result<(), D::Failure>;

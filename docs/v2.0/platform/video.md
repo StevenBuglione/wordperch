@@ -689,6 +689,11 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
   *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
   settings exists only while a video plugin is installed.
+- **The bar above the tabs** shows what this reader last had open, a book or a film. *Continue Watching* says when a film
+  was last watched (`lastWatchedAt`, absent once it is finished with no next episode), Home says when a book was last
+  read (`lastReadAt`), and the later one is shown. Nothing is asked for more often because of it. Leaving a film shows it
+  there at once. Opening a book, or *Show My Book Instead* in the bar's card, brings the book back until a film is
+  watched again.
 - **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
   to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for

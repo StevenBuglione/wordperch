@@ -36,7 +36,7 @@ void main() {
           }
           await tour.settle(40);
           final field = tester.getRect(find.byType(Composer).hitTestable());
-          expect(field.width, lessThanOrEqualTo(WideColumn.words));
+          expect(field.width, lessThanOrEqualTo(WideColumn.words + 80));
           expect(field.bottom, lessThanOrEqualTo(window.height));
           if (find.byType(WideTabs).evaluate().isNotEmpty) {
             final tabs = tester.getRect(find.byType(WideTabs));

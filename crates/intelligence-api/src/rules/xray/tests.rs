@@ -228,6 +228,16 @@ fn a_part_without_a_number_is_never_called_a_chapter() {
     assert_eq!(moments.collect::<Vec<_>>(), [(0, "a"), (1, "b"), (0, "c"), (2, "d")]);
     scope.numbered = false;
     assert_eq!(xray_person(&scope, "Elizabeth").first_chapter, None);
+    let index = xray_index(&scope, "book", None, None, None).unwrap();
+    assert!(
+        index.entries.len() > 2 && index.entries.iter().all(|entry| entry.first_chapter == 0),
+        "{index:?}"
+    );
+    let found = people_matching(&scope, "Elizabeth", "b1", "The Party");
+    assert!(
+        !found.is_empty() && found.iter().all(|person| person.first_chapter == 0),
+        "{found:?}"
+    );
 }
 
 #[test]
