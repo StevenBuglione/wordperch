@@ -113,7 +113,7 @@ WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tes
 Only Ogg Vorbis and Opus are in doubt. `playsHere` asks about one of them when a list, a book's page or the player shows a recording in it, once for each until the app is started again. Nothing is asked at the start, and nothing at all in a library without such recordings. `FormatCheck` finds the answer without playing anything:
 
 - **iPhone and iPad:** the app looks for the decoder in the system's own list. No player is made and the sound session isn't touched. iOS calls Ogg Vorbis playable, so that answer isn't used.
-- **Browsers:** `canPlayType` is asked first, and "probably" and an empty answer settle it. Safari says "maybe" for Ogg Vorbis. Only then is a silent file opened, muted and never played, after a silent M4A has shown that the browser opens sounds at all.
+- **Browsers:** `canPlayType` is asked first, and "probably" and an empty answer settle it. Safari says "probably" for Ogg Vorbis and then can't open it, so a yes from an Apple browser doesn't count for this format. Only when the answer is open is a silent file opened, muted and never played, after a silent M4A has shown that the browser opens sounds at all.
 - **Android:** plays them all and isn't asked.
 
 No answer within two seconds means unknown. The page never waits, and an unknown format keeps its Listen button. For a format that doesn't play, Home, the book's page and the player say so in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.

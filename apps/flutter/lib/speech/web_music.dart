@@ -12,9 +12,12 @@ MusicOutput makeMusicOutput() =>
 Future<bool?> soundKnown(String type) async =>
     switch (web.HTMLAudioElement().canPlayType(type)) {
       '' => false,
-      'probably' => true,
+      'probably' when !_overclaims(type) => true,
       _ => null,
     };
+
+bool _overclaims(String type) =>
+    type.contains('vorbis') && web.window.navigator.vendor.startsWith('Apple');
 
 OpensSound? get soundOpens => _opens;
 
