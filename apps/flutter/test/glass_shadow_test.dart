@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/ui/glass_shadow.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
@@ -17,6 +18,15 @@ void main() {
       (Size(120, 53), 26.5),
     ]) {
       expect(GlassShadow.shared(size, radius), (size, radius));
+      expect(GlassShadow.even(size, radius), isTrue);
+    }
+    for (final (size, radius) in const [
+      (Size(68.9, 26), 13.0),
+      (Size(120, 60), 14.5),
+      (Size(44, 44), 21.5),
+    ]) {
+      expect(GlassShadow.even(size, radius), isFalse);
+      expect(GlassShadow.exact(size, radius), (size, radius));
     }
     expect(GlassShadow.shared(const Size(350, 90), 20), (
       const Size(140, 90),
@@ -41,6 +51,41 @@ void main() {
       );
       expect(size.height, 48);
     }
+  });
+
+  testWidgets('a pill as wide as its words keeps its own shadow at rest', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, (tour) async {
+      final width = ValueNotifier(68.9);
+      addTearDown(width.dispose);
+      await tour.show(
+        Center(
+          child: ValueListenableBuilder(
+            valueListenable: width,
+            builder: (context, wide, _) => GlassSurface(
+              radius: 13,
+              child: SizedBox(width: wide, height: 26),
+            ),
+          ),
+        ),
+      );
+      await tour.settle(60);
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'at rest');
+      expect(GlassShadow.last.width, closeTo(68.9, .001));
+      final from = GlassShadow.drawn;
+      for (var wide = 69.4; wide < 90; wide += .3) {
+        width.value = wide;
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(GlassShadow.drawn - from, lessThan(12), reason: '69 widths');
+      width.value = 82.8;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(GlassShadow.last.width, closeTo(82.8, .001));
+      await tour.settle(4);
+      expect(tester.binding.hasScheduledFrame, isFalse, reason: 'painted once');
+    }, screen: const Size(402, 874));
   });
 
   for (final name in ['All chats', 'Library']) {
