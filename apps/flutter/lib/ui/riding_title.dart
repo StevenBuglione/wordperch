@@ -4,6 +4,7 @@ import 'adaptive.dart';
 import 'clear_top.dart';
 import 'faded_glass.dart';
 import 'motion.dart';
+import 'standing_title.dart';
 
 class StillTop extends InheritedWidget {
   const StillTop(this.still, {required super.child, super.key});
@@ -60,7 +61,12 @@ class _RidingTitlesState extends State<RidingTitles> {
         onNotification: (note) => _follow(note.metrics, note.depth),
         child: NotificationListener<ScrollUpdateNotification>(
           onNotification: (note) => _follow(note.metrics, note.depth),
-          child: _Ride(offset, laidOut, large, child: widget.child),
+          child: _Ride(
+            offset,
+            laidOut,
+            large,
+            child: TitleStand(child: widget.child),
+          ),
         ),
       );
 }
@@ -89,7 +95,7 @@ class RidingTitle extends StatelessWidget {
     if (ride == null) return child;
     return ValueListenableBuilder(
       valueListenable: ride.offset,
-      child: child,
+      child: TitleShown(0, child: child),
       builder: (context, offset, child) {
         final ridden = offset * (1 - hold);
         return Transform.translate(
@@ -157,7 +163,10 @@ class SettledTitle extends StatelessWidget {
         return IgnorePointer(
           child: ExcludeSemantics(
             excluding: shown < 1,
-            child: Opacity(opacity: shown, child: child),
+            child: Opacity(
+              opacity: shown,
+              child: TitleShown(shown, child: child!),
+            ),
           ),
         );
       },
@@ -230,7 +239,7 @@ class _RidingBarState extends State<RidingBar> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         KeyedSubtree(key: _leaving, child: LeavingRow(widget.leaving)),
-        widget.held,
+        Standing(widget.held, reaches: false),
       ],
     );
     if (ride == null) return bar;
@@ -287,8 +296,10 @@ class ArrivingTitle extends StatelessWidget {
               tween: Tween(end: passed ? 1 : 0),
               duration: motion(context, 180),
               child: child,
-              builder: (_, shown, child) =>
-                  Opacity(opacity: shown, child: child),
+              builder: (_, shown, child) => Opacity(
+                opacity: shown,
+                child: TitleShown(shown, child: child!),
+              ),
             ),
           ),
         );
