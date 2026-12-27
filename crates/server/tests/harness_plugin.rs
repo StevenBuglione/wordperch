@@ -2,6 +2,8 @@
 
 #[path = "harness_plugin/antigravity.rs"]
 mod antigravity;
+#[path = "harness_plugin/antigravity_again.rs"]
+mod antigravity_again;
 #[path = "harness_plugin/antigravity_history.rs"]
 mod antigravity_history;
 #[path = "harness_plugin/antigravity_question.rs"]
