@@ -9,7 +9,6 @@ import 'book_films.dart';
 import 'couch_cards.dart';
 import 'open.dart';
 import 'picture.dart';
-import 'with_films.dart';
 import 'words.dart';
 
 class CouchWatching extends StatelessWidget {
@@ -18,21 +17,25 @@ class CouchWatching extends StatelessWidget {
   final BookAction book;
 
   @override
-  Widget build(BuildContext context) => WithFilms(session.films, (context) {
-    final going = session.films.going;
-    if (going.isEmpty) return const SizedBox.shrink();
-    final words = context.words;
-    return FilmLane(
-      words.watchContinue,
-      count: going.length,
-      size: WideCard.home,
-      id: (i) => going[i].within?.series ?? going[i].work,
-      name: (i) => filmSpoken(words, going[i]),
-      open: (i) => unawaited(playFilm(context, session, going[i], book)),
-      hold: (cell, i) => unawaited(showFilmMenu(cell, session, going[i], book)),
-      cell: (context, i) => watchingCard(context, session.films, going[i]),
-    );
-  });
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session.films,
+    builder: (context, _) {
+      final going = session.films.going;
+      if (going.isEmpty) return const SizedBox.shrink();
+      final words = context.words;
+      return FilmLane(
+        words.watchContinue,
+        count: going.length,
+        size: WideCard.home,
+        id: (i) => going[i].within?.series ?? going[i].work,
+        name: (i) => filmSpoken(words, going[i]),
+        open: (i) => unawaited(playFilm(context, session, going[i], book)),
+        hold: (cell, i) =>
+            unawaited(showFilmMenu(cell, session, going[i], book)),
+        cell: (context, i) => watchingCard(context, session.films, going[i]),
+      );
+    },
+  );
 }
 
 class CouchFilmsOfBook extends StatelessWidget {
