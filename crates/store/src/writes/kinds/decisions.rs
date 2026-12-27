@@ -92,7 +92,6 @@ const EXCEPTIONS: &[Exception] = &[
             "audiobook_part",
             "audiobook_recording",
             "book_identifier",
-            "book_lookup",
             "book_record",
             "catalog_book",
             "catalog_progress",

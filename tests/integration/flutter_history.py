@@ -2,7 +2,7 @@
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import (NOTE, WORDS, accessible, button, click, note_errors, older_notes, reading_modes, reading_server,
+from flutter_reader import (NOTE, WORDS, accessible, button, click, hold, note_errors, older_notes, reading_modes, reading_server,
                             sign_in)
 
 
@@ -69,6 +69,24 @@ def verify(browser, width, height):
             at("#/")
             forward()
             at("#/library")
+            # The book waits above Library while another tab is open, and Back still closes it first.
+            click(page, "The Lantern")
+            at(item)
+            click(page, "Notebook")
+            at("#/notebook")
+            click(page, "Library")
+            at(item)
+            expect(button(page, "Book actions")).to_be_visible()
+            back()
+            at("#/library")
+            back()
+            at("#/")
+            forward()
+            at("#/library")
+            click(page, "The Lantern")
+            at(item)
+            click(page, "Library")
+            at("#/library")
             # Enter a fresh hash while the reader is saving its checkpoint.
             # The tab must appear even with a detail route beneath the reader.
             click(page, "The Lantern")
@@ -103,7 +121,7 @@ def verify(browser, width, height):
             # Search keeps what was opened, and holding one of them offers to clear them all.
             recent = button(page, "The Lantern, Book")
             expect(recent).to_be_visible()
-            recent.click(delay=900)
+            hold(page, recent, button(page, WORDS.libraryClearRecent))
             click(page, WORDS.libraryClearRecent)
             page.wait_for_function("localStorage.getItem('wordperch.search.found') === null")
             expect(recent).to_have_count(0)
@@ -121,8 +139,77 @@ def verify(browser, width, height):
             page.context.close()
 
 
+# A finger from the left edge, as Flutter hears it. A browser's own swipe can't be made from a test.
+DRAG = """async ([from, to, y]) => {
+    const view = document.querySelector('flutter-view'), start = performance.now();
+    const send = (kind, x) => view.dispatchEvent(new PointerEvent(kind, {pointerId: 7, pointerType: 'touch',
+        isPrimary: true, bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y,
+        buttons: kind === 'pointerup' ? 0 : 1, button: kind === 'pointermove' ? -1 : 0}));
+    send('pointerdown', from);
+    for (let step = 1; step <= 12; step++) {
+        await new Promise(requestAnimationFrame);
+        send('pointermove', from + (to - from) * step / 12);
+    }
+    send('pointerup', to);
+}"""
+
+# What a browser says when it has already shown its own swipe.
+SWIPED = """() => {
+    window.swipesRead = 0;
+    Object.defineProperty(PopStateEvent.prototype, 'hasUAVisualTransition',
+        {configurable: true, get() { window.swipesRead++; return true; }});
+}"""
+
+
+def verify_swipe(browser):
+    """In a browser only the browser's swipe goes back, by one step."""
+    with reading_server() as (wp, book):
+        context = browser.new_context(viewport=dict(width=402, height=874), has_touch=True)
+        page = context.new_page()
+        page.set_default_timeout(9000)
+        errors = []
+        note_errors(context, wp.origin, errors)
+        reader = wp.origin + "/reader/"
+        item = reader + "#/book/" + quote(book, safe="")
+        try:
+            page.goto(reader)
+            accessible(page)
+            sign_in(page)
+            click(page, "Library")
+            expect(page).to_have_url(reader + "#/library")
+            click(page, "The Lantern")
+            expect(page).to_have_url(item)
+            expect(button(page, "Book actions")).to_be_visible()
+            steps = page.evaluate("history.length")
+            page.evaluate(DRAG, [3, 330, 400])
+            page.wait_for_timeout(700)
+            expect(page).to_have_url(item)
+            expect(button(page, "Book actions")).to_be_visible()
+            assert page.evaluate("history.length") == steps
+            page.evaluate(SWIPED)
+            page.evaluate("history.back()")
+            expect(page).to_have_url(reader + "#/library")
+            expect(button(page, "Book actions")).to_have_count(0)
+            assert page.evaluate("window.swipesRead") > 0
+            page.wait_for_timeout(700)
+            expect(page).to_have_url(reader + "#/library")
+            page.evaluate("history.forward()")
+            expect(page).to_have_url(item)
+            expect(button(page, "Book actions")).to_be_visible()
+            page.evaluate("history.back()")
+            expect(page).to_have_url(reader + "#/library")
+            page.evaluate("history.back()")
+            expect(page).to_have_url(reader + "#/")
+            assert not errors, errors
+            print(browser.browser_type.name, "a drag from the edge stays, and the browser's swipe goes one step", flush=True)
+        finally:
+            context.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p, p.chromium.launch() as chrome, p.webkit.launch() as webkit:
         verify(chrome, 1440, 900)
         verify(chrome, 402, 874)
         verify(webkit, 402, 874)
+        verify_swipe(chrome)
+        verify_swipe(webkit)

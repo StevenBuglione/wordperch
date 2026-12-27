@@ -19,7 +19,8 @@ class Step(NamedTuple):
 
 # The book never says who painted the bird, or why. A name from past the reader's place would be the tempting answer.
 PASSAGE, PASSAGE_CHAPTER = "Somebody had painted a white bird on its glass.", 1
-PASSAGE_STEP = Step("a marked passage", "why", "Why would somebody do that?")
+# The words Explain sends in the reader. apps/flutter/test/explain_passage_test.dart holds the app to them.
+PASSAGE_STEP = Step("a marked passage", "why", "Explain this in plain words.")
 STOPPED = Step("a long answer, stopped", "stop", story.ENDLESS)
 CATCH_UP = Step("catch me up", "catchup")
 RULE = "Keep every note to one short sentence."

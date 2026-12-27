@@ -363,9 +363,6 @@ class WayToTop {
     }
     final to = _top.clamp(_position.minScrollExtent, _position.maxScrollExtent);
     if (_position.pixels <= to) return;
-    if (_time == Duration.zero) return _position.jumpTo(to);
-    unawaited(
-      _position.animateTo(to, duration: _time, curve: Curves.easeOutCubic),
-    );
+    unawaited(_position.glide(to, _time));
   });
 }

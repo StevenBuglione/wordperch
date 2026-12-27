@@ -8,14 +8,6 @@ import 'phone_choice.dart';
 import 'phone_rows.dart';
 
 const askHistoryKey = 'ask.keepDays';
-const askHistoryDays = {
-  '7': '7 days',
-  '30': '30 days',
-  '90': '90 days',
-  '365': '1 year',
-  '0': 'Forever',
-};
-
 Future<bool> confirmAskHistory(
   BuildContext context,
   String? current,

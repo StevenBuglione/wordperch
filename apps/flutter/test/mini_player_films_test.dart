@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/last_film.dart';
 import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/reader/watch/film_strip.dart';
 import 'package:wordperch_playground/reader/watch/phone_player.dart';
+import 'package:wordperch_playground/ui/phone_transport.dart';
 
 import 'support/film_scene.dart';
 import 'support/phone_tour.dart';
@@ -32,23 +34,53 @@ void main() {
     expect(filmBar, findsOneWidget);
   }, watched: agoSeconds(const Duration(hours: 1)));
 
-  filmVisit('leaving a film puts it in the bar at once, and a tap goes on', (
+  filmVisit(
+    'leaving a film puts it in the bar at once, and a tap opens it paused',
+    (scene) async {
+      expect(bookBar, findsOneWidget);
+      await scene.play('lamp');
+      scene.player.becomes(FilmState.playing, at: const Duration(minutes: 70));
+      await scene.tour.settle(2);
+      await scene.tour.tap('Close');
+      expect(find.byType(PhonePlayer), findsNothing);
+      expect(scene.told, 'The Lamp Room / 42 min left');
+      await scene.tour.settle(30);
+      expect(scene.told, 'The Lamp Room / 42 min left');
+      await scene.tester.tap(filmBar);
+      await scene.tour.settle();
+      expect(find.byType(PhonePlayer), findsOneWidget);
+      expect(scene.player.at, const Duration(minutes: 70));
+      expect(scene.player.state, FilmState.paused);
+      await scene.tour.tap('Play');
+      expect(scene.player.state, FilmState.playing);
+      await scene.tour.tap('Close');
+      final play = find.descendant(
+        of: find.byType(FilmStrip),
+        matching: find.byType(PhoneTransport),
+      );
+      await scene.tester.tap(play.hitTestable());
+      await scene.tour.settle();
+      expect(scene.player.state, FilmState.playing);
+    },
+  );
+
+  filmVisit('a film opened to rest stays quiet when the server drops out', (
     scene,
   ) async {
-    expect(bookBar, findsOneWidget);
-    await scene.play('lamp');
-    scene.player.becomes(FilmState.playing, at: const Duration(minutes: 70));
-    await scene.tour.settle(2);
-    await scene.tour.tap('Close');
-    expect(find.byType(PhonePlayer), findsNothing);
-    expect(scene.told, 'The Lamp Room / 42 min left');
-    await scene.tour.settle(30);
-    expect(scene.told, 'The Lamp Room / 42 min left');
     await scene.tester.tap(filmBar);
     await scene.tour.settle();
-    expect(find.byType(PhonePlayer), findsOneWidget);
-    expect(scene.player.at, const Duration(minutes: 70));
-  });
+    expect(scene.player.state, FilmState.paused);
+    scene.player.becomes(FilmState.failed);
+    for (var i = 0; i < 4; i++) {
+      await scene.tester.pump(const Duration(seconds: 4));
+    }
+    await scene.tour.settle();
+    expect(scene.player.opened, hasLength(2));
+    expect(scene.player.state, FilmState.paused);
+    await scene.tour.tap('Play');
+    expect(scene.player.state, FilmState.playing);
+    await scene.tour.tap('Close');
+  }, watched: agoSeconds(const Duration(hours: 1)));
 
   filmVisit('the player comes out of the bar and goes back into it', (
     scene,

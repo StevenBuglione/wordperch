@@ -351,7 +351,7 @@ class _PrintedReader extends State<PrintedReader> {
                                             value: p.page.toDouble(),
                                             max: l.pages.length - 1.0,
                                             divisions: l.pages.length - 1,
-                                            label: 'Page',
+                                            label: context.words.settingsPage,
                                             onChanged: (v) => p.to(v.round()),
                                           ),
                                         )

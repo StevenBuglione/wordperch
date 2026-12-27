@@ -41,7 +41,10 @@ class FilmStrip extends ShelfPlayer {
       session.filmSeats,
       HeldFilm(session.films, card, words, doors, line: line),
       spoken: [words.watchResumeWhich(name), line].join(', '),
-      open: resume,
+      open: () {
+        Haptics.press();
+        doors.open();
+      },
       picture: (size) => FilmStill(session.films, card, size),
       collapse: collapse,
       ends: [

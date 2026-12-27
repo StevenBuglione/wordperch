@@ -67,7 +67,7 @@ pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> R
         })
         .await?;
     for (principal, causes) in by_reader(due, happened) {
-        let reached = reach(api, &principal).await;
+        let reached = reach(api, &principal, (Through::App, Permission::ReadLibrary)).await;
         let reader = principal.clone();
         let ran = api
             .db(move |store| match reached {
@@ -84,8 +84,12 @@ pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> R
     Ok(())
 }
 
-async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> std::result::Result<Opened, Stop> {
-    let reader = catalog::on_behalf(api, principal, Through::App, Permission::ReadLibrary).await?;
+pub(super) async fn reach<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    (through, permission): (Through, Permission),
+) -> std::result::Result<Opened, Stop> {
+    let reader = catalog::on_behalf(api, principal, through, permission).await?;
     let mut view = catalog::combined(api, &reader).await?.view();
     let principal = principal.to_owned();
     let (told, known) = api

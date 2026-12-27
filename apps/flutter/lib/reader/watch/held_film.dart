@@ -14,6 +14,7 @@ import 'words.dart';
 
 typedef FilmDoors = ({
   VoidCallback resume,
+  VoidCallback open,
   VoidCallback page,
   VoidCallback startOver,
   VoidCallback seen,

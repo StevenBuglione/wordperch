@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/watch/words.dart';
 
 import 'support/films.dart';
 import 'support/phone_tour.dart';
+import 'support/plain_titles.dart';
 
 const _phone = Size(402, 874), _wide = Size(1440, 900);
 
@@ -61,6 +62,7 @@ Future<void> _open(PhoneTour tour) async {
   await tour.tap('Films & Series');
   await tour.tap('Watch History');
   await tour.settle(20);
+  expect(plainTitles(tour.tester), isEmpty);
 }
 
 VideoFile _file(String type, String? picture, List<String> sounds) => VideoFile(

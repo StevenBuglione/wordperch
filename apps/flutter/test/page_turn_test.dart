@@ -93,6 +93,22 @@ void main() {
       });
     });
 
+    testWidgets('$turn turns the page from the very edge and never leaves the '
+        'book', (tester) async {
+      await read(tester, turn, (tour, r) async {
+        await drag(tester, -270);
+        await tour.settle(40);
+        expect(index(r), 1);
+        await drag(tester, 270, from: 4);
+        await tour.settle(40);
+        expect(index(r), 0);
+        await drag(tester, 270, from: 4);
+        await tour.settle(40);
+        expect(index(r), 0);
+        expect(find.byType(ReadingPage), findsOneWidget);
+      });
+    });
+
     testWidgets('$turn can be caught, and two flicks turn two pages', (
       tester,
     ) async {

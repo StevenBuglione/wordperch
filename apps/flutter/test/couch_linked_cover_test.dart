@@ -13,6 +13,8 @@ import 'support/front_library.dart';
 
 const _cover = Key('flying cover');
 const _frame = Duration(milliseconds: 40);
+const _late = Duration(seconds: 12);
+final asked = <String>[];
 
 http.Response _json(Object value) => http.Response(
   jsonEncode(value),
@@ -22,14 +24,17 @@ http.Response _json(Object value) => http.Response(
 
 Future<void> _library(
   WidgetTester tester,
-  Future<void> Function(Couch couch) body,
-) {
+  Future<void> Function(Couch couch) body, {
+  bool slow = false,
+}) {
+  Map<String, Object?> pictured(Map<String, Object?> book) =>
+      slow ? {...book, 'coverState': 'original'} : book;
   final books = [
-    for (final book in FrontServer.shelf(12))
+    for (final book in FrontServer.shelf(12).map(pictured))
       <String, Object>{
         for (final MapEntry(:key, :value) in book.entries) key: ?value,
         'percent': book['progressPercent']!,
-        'coverPath': '',
+        'coverPath': slow ? '/covers/${book['id']}' : '',
       },
   ];
   return Couch.app(
@@ -45,6 +50,11 @@ Future<void> _library(
         'featured': books.first,
       },
       '*': (http.BaseRequest request) async {
+        if (slow && request.url.path.contains('cover')) {
+          asked.add(request.url.path);
+          await Future<void>.delayed(_late);
+          return null;
+        }
         final path = request.url.path.split('/display/').last;
         if (path == 'search') {
           return _json({
@@ -57,7 +67,7 @@ Future<void> _library(
         if (RegExp(r'^books/(\d+)/detail$').firstMatch(path)
             case final found?) {
           return _json({
-            'book': FrontServer.book(int.parse(found[1]!)),
+            'book': pictured(FrontServer.book(int.parse(found[1]!))),
             'canRead': true,
             'about': <String, Object>{},
             'sections': <Object>[],
@@ -144,6 +154,102 @@ void main() {
     });
   });
 
+  for (final frames in const [2, 5, 8]) {
+    testWidgets('Back after $frames frames turns the cover round and keeps the '
+        'focus', (tester) async {
+      await _library(tester, (couch) async {
+        await _toRow(couch);
+        final (name, place) = (couch.focused, couch.place);
+        expect(
+          (Offset.zero & const Size(1920, 1080))
+              .inflate(1)
+              .contains(place.topLeft),
+          isTrue,
+        );
+        expect(
+          (Offset.zero & const Size(1920, 1080))
+              .inflate(1)
+              .contains(place.bottomRight),
+          isTrue,
+        );
+        await _open(tester);
+        for (var i = 0; i < frames; i++) {
+          await tester.pump(_frame);
+        }
+        final held = tester.getRect(find.byKey(_cover));
+        final home = await _flight(tester, () => _close(tester));
+        if (home.isNotEmpty) {
+          expect(home.first.height, lessThanOrEqualTo(held.height + 1));
+          expect(
+            (home.first.center - held.center).distance,
+            lessThan((held.center - place.center).distance * .45 + 12),
+          );
+        }
+        await couch.settle();
+        expect(find.byType(CouchBook), findsNothing);
+        expect(couch.focused, name);
+        expect(couch.place, place);
+      });
+    });
+  }
+
+  testWidgets(
+    'covers that come late move nothing on the page and keep the focus',
+    (tester) async {
+      asked.clear();
+      Future<void> read() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(_frame);
+        }
+      }
+
+      await _library(tester, slow: true, (couch) async {
+        await _toRow(couch);
+        await read();
+        final (name, place) = (couch.focused, couch.place);
+        expect(asked, isNotEmpty);
+        await _open(tester);
+        await couch.settle();
+        expect(find.byType(CouchBook), findsOneWidget);
+        final before = _words(tester);
+        expect(before, isNotEmpty);
+        await tester.pump(_late);
+        await read();
+        await couch.settle();
+        expect(_words(tester), before);
+        await couch.back();
+        expect(find.byType(CouchBook), findsNothing);
+        expect(couch.focused, name);
+        expect(couch.place, place);
+      });
+    },
+  );
+
+  for (final wait in const [0, 1, 3]) {
+    testWidgets('Select twice, $wait frames apart, opens the book once', (
+      tester,
+    ) async {
+      await _library(tester, (couch) async {
+        await _toRow(couch);
+        final (name, place) = (couch.focused, couch.place);
+        await _open(tester);
+        for (var i = 0; i < wait; i++) {
+          await tester.pump(_frame);
+        }
+        await _open(tester);
+        await couch.settle();
+        expect(find.byType(CouchBook, skipOffstage: false), findsOneWidget);
+        await couch.back();
+        expect(find.byType(CouchBook), findsNothing);
+        expect(couch.focused, name);
+        expect(couch.place, place);
+      });
+    });
+  }
+
   testWidgets('Reduce Motion opens and closes the page without a flight', (
     tester,
   ) async {
@@ -220,6 +326,14 @@ void main() {
     });
   });
 }
+
+List<(String?, Rect)> _words(WidgetTester tester) => [
+  for (final word
+      in find
+          .descendant(of: find.byType(CouchBook), matching: find.byType(Text))
+          .evaluate())
+    ((word.widget as Text).data, tester.getRect(find.byWidget(word.widget))),
+];
 
 bool _onCover() => find
     .byWidgetPredicate((w) => w is Standing && w.focused)

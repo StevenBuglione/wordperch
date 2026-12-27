@@ -4103,6 +4103,10 @@
     "en": "You’ll need to sign in again to read on this phone.",
     "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono."
   },
+  "signOutKeptHere": {
+    "en": "The books and recordings you kept on this device are removed.",
+    "es": "Se quitarán los libros y las grabaciones que guardaste en este dispositivo."
+  },
   "phoneSignOutEverywhere": {
     "en": "Sign out everywhere",
     "es": "Cerrar sesión en todas partes"

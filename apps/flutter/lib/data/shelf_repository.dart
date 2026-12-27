@@ -85,28 +85,35 @@ class ShelfRepository {
   }
 
   Future<Map<String, BookRow>> homeRows(int wpm) async {
-    final result = <String, BookRow>{};
-    final data = await shelves();
-    for (final row in items(
-      data,
+    final chosen = items(
+      await shelves(),
       'mine',
-    ).where((s) => s['home'] == true).take(8)) {
-      final id = row['id'] as String;
+    ).where((s) => s['home'] == true).take(8);
+    Future<List<CatalogBook>> books(String id) async {
       try {
         final page = await Catalog(
           api,
         ).page(shelf: id, sort: 'shelf', wpm: wpm);
-        if (page.books.isNotEmpty) {
-          result[id] = (
+        return page.books.take(20).toList();
+      } on ApiFailure catch (_) {
+        return const [];
+      }
+    }
+
+    final found = await Future.wait([
+      for (final row in chosen)
+        books(row['id'] as String).then((books) => (row, books)),
+    ]);
+    return {
+      for (final (row, books) in found)
+        if (books.isNotEmpty)
+          row['id'] as String: (
             builtIn: null,
             title: row['name'] as String,
-            books: page.books.take(20).toList(),
+            books: books,
             reason: null,
-          );
-        }
-      } on ApiFailure catch (_) {}
-    }
-    return result;
+          ),
+    };
   }
 
   Future<List<CatalogBook>> allBooks(String id, int wpm) async {

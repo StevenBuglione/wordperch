@@ -178,6 +178,7 @@ class _FinishedBook extends State<FinishedBook> {
                                 tracking: d.mobile ? -.85 : 0,
                                 lines: 3,
                                 align: TextAlign.center,
+                                heading: true,
                               ),
                               if (book.author != null)
                                 text(
@@ -289,9 +290,7 @@ class _FinishedBook extends State<FinishedBook> {
                                       context.words.libraryFinishedYourNotes,
                                       Icons.edit_note,
                                       () => visit(
-                                        const ReaderLocation([
-                                          'notebook',
-                                        ], 'Notebook'),
+                                        const ReaderLocation(['notebook']),
                                         root: true,
                                       ),
                                     ),

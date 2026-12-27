@@ -5,22 +5,14 @@ import '../../data/discovery.dart';
 import '../library_session.dart';
 
 class HomeFeed {
-  HomeFeed(this.session, this.home, int wpm)
-    : activity = session.offline
-          ? null
-          : Activity(
-              session.api,
-            ).read().then<ReadingActivity?>((v) => v, onError: (_) => null),
-      personal = session.offline
-          ? null
-          : session
-                .personal(wpm)
-                .then((rows) => rows, onError: (_) => <String, BookRow>{});
+  HomeFeed(this.session, this.home)
+    : week = session.homeRest.week,
+      own = session.homeRest.own;
 
   final LibrarySession session;
   final Discovery home;
-  final Future<ReadingActivity?>? activity;
-  final Future<Map<String, BookRow>>? personal;
+  final ReadingActivity? week;
+  final Map<String, BookRow>? own;
   final _series = <String, Future<Json?>>{};
 
   static const few = 8;

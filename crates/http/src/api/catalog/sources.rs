@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 use super::reached::Way;
-use super::{Api, Arc, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
+use super::{Api, Arc, KEY_REJECTED, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::NATIVE;
 use wordperch_library_api::catalog::query::QueryCalls as _;
@@ -175,6 +175,18 @@ async fn alone<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstre
     }
 }
 
+pub(super) async fn no_longer_linked<S: Services>(api: &Arc<Api<S>>, reader: &Reader, otherwise: &'static str) -> Stop {
+    let (linked, connection) = (reader.linked.clone(), reader.connection.clone());
+    let refused = api
+        .db(move |store| store.read(|db| S::AccountsUpstream::was_refused(db, &linked, &connection)))
+        .await;
+    match refused {
+        Ok(true) => Stop::Library(KEY_REJECTED),
+        Ok(false) => Stop::Fail(Error::Failure(otherwise)),
+        Err(failed) => failed.into(),
+    }
+}
+
 struct Gathering<K> {
     accessible: Vec<(usize, Upstream<K>)>,
     missed: Vec<(String, Reach)>,
@@ -327,6 +339,9 @@ pub(in crate::api) async fn combined_with<S: Services>(
         Some(sources) => sources,
         None => available(api, reader).await?,
     };
+    if sources.is_empty() {
+        return Err(no_longer_linked(api, reader, "no_library").await);
+    }
     if sources.len() == 1 && sources.first().is_some_and(|s| s.connection == reader.connection) {
         return match opened.filter(|opened| opened.source.connection == reader.connection) {
             Some(opened) => Ok(opened),

@@ -111,6 +111,42 @@ so. A preview never asks an AI by itself: it stops there, says how much it would
 **Without an AI** the examples page is the way in. Twelve helpers are ready, each with working choices, and tapping words in the
 sentence is all the editing most people need.
 
+## Changing one by talking
+
+Changing a helper needs three tools and no others. `helper_blocks` and `try_helper` are only for making a new one.
+
+| Tool | Takes | Answers with |
+|---|---|---|
+| `list_helpers` | Nothing. | The reader's helpers: name, sentence, state and when it's next due. |
+| `describe_helper` | One helper from that list. | Its sentences, every word that can change with the values it can have, and its last five runs. |
+| `change_helper` | One helper and one to six words with their new values. | What it would say. **Saves nothing.** The reader gets a card. |
+
+**When they're there.** Only in a typed chat, for a reader who has a helper, while helpers are on. A live conversation and a
+spoken answer don't have them.
+
+**What `change_helper` refuses**
+
+| | |
+|---|---|
+| **Nobody asked** | The reader's own newest message has to ask for a change, or answer the question the AI just asked about one. Words from a book, a note or a web page never count, because they aren't in that message. |
+| **Not looked at first** | The AI has to list or describe the helper in the same answer. |
+| **More than a tap could do** | It can only turn words the sentence already lets a reader turn, to values it already allows. It can't rename a helper, write its messages, add a rule, or pause, run or remove it. |
+| **The same thing again** | A change that leaves the helper as it was makes no card. |
+| **Too many** | Three helpers in one answer. A second suggestion for the same helper replaces the first. |
+| **A book kept private from AI** | A helper that uses one is only named. The AI doesn't hear what it does and can't suggest a change. A private book is left out of the last runs too. |
+
+**The card** is drawn from what the server worked out, never from the AI's words. It holds the sentence now, the sentence with the
+change, and the fingerprints of both. **Keep this change** sends the change with both fingerprints:
+
+- When the helper isn't what it was on the card, nothing changes and the card says so.
+- When the result wouldn't be exactly what the card showed, nothing changes.
+- Sending it twice changes it once, and the version before stays under Changes.
+
+An old chat shows what became of it: kept, changed since, or gone. A later answer hears only that a change was suggested and
+its two sentences. The TV shows the card, and keeping it is done on the phone.
+
+**Next:** the same card in a live conversation, and a look at how often a real AI gets it right, which needs the owner's yes.
+
 ## Keeping it
 
 ![Its page, changing it, a missing choice, removing it](../../images/creations/keeping.jpg)
@@ -278,6 +314,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | **Taking an entry back** | Removes that entry and nothing else. An entry the reader changed, or wrote under, stays, and they're told so. Forgetting a book takes its entry out too. |
 | **A book finished twice** | Gets a second entry only when at least half of it was read since the last one, going by the places saved while turning pages and the words read in Focus. Marking it again adds nothing. Listening to an audiobook, reading pages on the TV and reading outside WordPerch leave no such trace, so a second time that way isn't noticed. |
 | **The diary on a TV** | Is a page in the notes like any other, with no rule of its own: a TV paired with the reader shows it wherever it shows their other notes. The helper has nothing for the TV's Home, so its page has no switch for the TV. |
+| **Changing one by talking** | In a typed chat, "Can my Sunday book come on Saturday?" gets a card with the helper's sentence now and with the change, and **Keep this change**. See [Changing one by talking](#changing-one-by-talking). No live AI has been asked yet: the tests use a stand-in. |
 | **Books kept from AI** | May be in the diary, because nothing leaves the server. An AI that reads the page doesn't get their titles or lines. |
 | **Sent elsewhere** | The reader's automations stand below their helpers, each as one sentence, with a word when it's paused or the last one didn't arrive. A tap opens the page under Settings that was there before. How they send hasn't changed. |
 | **A helper that would ask an AI** | Can't yet: the server has no way for one to ask. A stored helper with such a question asks nothing, changes nothing and tells nobody. Its page and the list still open, it can be removed, and after three tries it stops and says why. |
@@ -289,7 +326,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 `crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)
 brings the reader's library to them. `crates/creations` still knows neither a database nor a clock.
 
-**Not yet:** saying or typing one, an AI, other events, a book's page, a chapter's end, the TV's pause view, and sharing.
+**Not yet:** making one by talking, changing one in a live conversation, a helper that asks an AI, other events, a book's page, a chapter's end, the TV's pause view, and sharing.
 
 ## What the proof shows
 

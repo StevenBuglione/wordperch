@@ -74,7 +74,7 @@ fn package_command(release: &str) -> Option<&'static str> {
         .into_iter()
         .chain(like.split_whitespace())
         .find_map(|system| match system {
-            "debian" | "ubuntu" => Some("sudo apt install podman"),
+            "debian" | "ubuntu" => Some("sudo apt update && sudo apt install podman"),
             "fedora" | "rhel" | "centos" => Some("sudo dnf install podman"),
             "opensuse" | "suse" => Some("sudo zypper install podman"),
             "arch" => Some("sudo pacman -S podman"),
@@ -104,14 +104,17 @@ mod tests {
     #[test]
     fn a_missing_podman_comes_with_the_command_for_the_system() {
         for (release, install) in [
-            ("ID=ubuntu\nVERSION_ID=\"24.04\"\n", "sudo apt install podman"),
+            (
+                "ID=ubuntu\nVERSION_ID=\"24.04\"\n",
+                "sudo apt update && sudo apt install podman",
+            ),
             (
                 "PRETTY_NAME=\"Debian 13\"\nID=debian\nVERSION_ID=\"13\"\n",
-                "sudo apt install podman",
+                "sudo apt update && sudo apt install podman",
             ),
             (
                 "ID=linuxmint\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22\"\n",
-                "sudo apt install podman",
+                "sudo apt update && sudo apt install podman",
             ),
             ("ID=fedora\nVERSION_ID=45\n", "sudo dnf install podman"),
             (

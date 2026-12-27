@@ -10,10 +10,11 @@ use wordperch_mcp_api::turn::{
     TurnProject, Unmet, Wrote,
 };
 use wordperch_providers_api::BoxFuture;
-use wordperch_providers_api::turns::{Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
+use wordperch_providers_api::turns::{Card, Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
 use wordperch_voice_api::LiveTools;
 
 use super::Api;
+use super::helpers::may_be_asked;
 use super::mcp::turn_answer;
 use crate::Services;
 
@@ -169,7 +170,7 @@ fn shown<S: Services>(event: ToolEvent, project: Option<&TurnProject>) -> ToolCa
         _ if name == "book_id" => false,
         "remember" => name == "text" && event.state == "done",
         "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change"
-        | "change_note_rules" | "try_note_rules" | "keep_note_trial" => false,
+        | "change_note_rules" | "try_note_rules" | "keep_note_trial" | "describe_helper" | "change_helper" => false,
         "write_page" | "show" => name == "title",
         READS | "recap" => event.numbered || !["chapter", "from", "to"].contains(&name),
         _ => true,
@@ -208,6 +209,12 @@ impl<S: Services> Turns for Desk<S> {
         let ledger = api.ledgers.of(&turn.reader, &turn.id);
         let project = ledger.as_ref().and_then(|ledger| project(&open(ledger)));
         let chats = (turn.book.is_some() || project.is_some()) && ledger.is_some();
+        let helpers = !turn.bare && !turn.spoken && turn.thread.is_some() && live.is_none() && {
+            let asked = api
+                .store()
+                .and_then(|store| store.read(|db| may_be_asked::<S>(db, &turn.reader)));
+            asked.unwrap_or(false)
+        };
         let mut names = S::McpTools::turn_names(Offers {
             nothing: turn.bare,
             book: turn.book.is_some(),
@@ -216,6 +223,7 @@ impl<S: Services> Turns for Desk<S> {
             passage: turn.passage.is_some(),
             project: project.is_some(),
             pages: turn.thread.is_some() || live.is_some(),
+            helpers,
         });
         let extra = live.iter().map(|live| &live.tools);
         let extra = extra.chain(drawing.iter().map(|drawing| &drawing.tools));
@@ -237,6 +245,7 @@ impl<S: Services> Turns for Desk<S> {
             spoken: turn.spoken,
             acts,
             chats,
+            helpers,
             result_bytes: turn.result_bytes,
         };
         let listener = Box::new(move |event: ToolEvent| {
@@ -247,7 +256,13 @@ impl<S: Services> Turns for Desk<S> {
                 turn::Limit::Steps => Limit::Steps,
                 turn::Limit::Text => Limit::Text,
             });
+            let card = event.card.clone().map(|card| Card {
+                kind: card.kind,
+                id: card.id,
+                data: card.data,
+            });
             used(Used {
+                card,
                 call: shown::<S>(event, project.as_ref()),
                 spent,
             });

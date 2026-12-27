@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+
+import 'spoken_headings.dart';
 
 mixin SteadySemantics on RendererBinding {
   int get semanticsFinishedAgain => _owner.finishedAgain;
@@ -7,6 +10,12 @@ mixin SteadySemantics on RendererBinding {
 
   @override
   PipelineOwner createRootPipelineOwner() => _owner;
+
+  @override
+  SemanticsUpdateBuilder createSemanticsUpdateBuilder() {
+    final told = super.createSemanticsUpdateBuilder();
+    return kIsWeb ? told : SpokenHeadings(told);
+  }
 }
 
 class SteadyBinding extends WidgetsFlutterBinding with SteadySemantics {

@@ -6,11 +6,13 @@ import '../../data/api.dart';
 import '../../domain/answer_source.dart';
 import '../../domain/chat_answer.dart';
 import '../../domain/chat_attachment.dart';
+import '../../domain/helper_suggestion.dart';
 import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/answer_card.dart';
 import '../../ui/cover_tint.dart';
 import '../composer/desk.dart';
+import '../helpers/suggested.dart';
 import '../i18n/language.dart';
 import '../live/stage/kept.dart';
 import '../notebook/keep_picture.dart';
@@ -94,6 +96,8 @@ class ClearAnswer extends StatelessWidget {
           'data': final Map<dynamic, dynamic> data,
         }:
           found.add(data.cast<String, dynamic>());
+        case {'type': 'card', 'kind': 'helper-change'}:
+          if (HelperSuggestion.read(part) case final change?) found.add(change);
         case {'type': 'moments'}:
           final moments = items(part, 'items');
           found.addAll(moments.length > 1 ? [moments] : moments);
@@ -196,6 +200,8 @@ class ClearAnswer extends StatelessWidget {
               AnswerProse(piece, sources: sources, place: place, grows: grows)
             else if (piece is List<Json>)
               KeptMoments(piece, colors, keep: _keep)
+            else if (piece is HelperSuggestion)
+              SuggestedChange(desk.session, piece)
             else if (piece is Json)
               PictureCard(piece, colors, ask: _ask, keep: _keep),
         ],

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import 'edge_words.dart';
 import 'glide.dart';
+import 'keys.dart';
 import 'look.dart';
 import 'place_chart.dart';
 import 'place_painter.dart';
@@ -134,6 +135,20 @@ class _PlacePictureState extends State<PlacePicture>
     );
   }
 
+  void _ask(PlaceSpot spot, StageScope scope) {
+    Haptics.press();
+    scope.touch(spot.id, null, scope.copy.what(spot.name));
+  }
+
+  Rect _touched(PlaceChart chart, PlaceSpot spot) =>
+      chart.on(spot.at).translate(spot.left ? -130 : -24, -24) &
+      const Size(154, 48);
+
+  bool _seen(PlaceChart chart, PlaceSpot spot) {
+    final shown = _touched(chart, spot).intersect(Offset.zero & chart.size);
+    return shown.width >= 48 && shown.height >= 24;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
@@ -201,11 +216,8 @@ class _PlacePictureState extends State<PlacePicture>
                     ),
                   ),
                   for (final spot in widget.spots)
-                    Positioned(
-                      left: chart.on(spot.at).dx - (spot.left ? 130 : 24),
-                      top: chart.on(spot.at).dy - 24,
-                      width: 154,
-                      height: 48,
+                    Positioned.fromRect(
+                      rect: _touched(chart, spot),
                       child: Semantics(
                         button: scope.asks,
                         hint: scope.asks ? scope.copy.what(spot.name) : null,
@@ -214,18 +226,14 @@ class _PlacePictureState extends State<PlacePicture>
                           for (final person in widget.people)
                             if (person.at == spot.id) person.name,
                         ].join(', '),
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: !scope.asks
-                              ? null
-                              : () {
-                                  Haptics.press();
-                                  scope.touch(
-                                    spot.id,
-                                    null,
-                                    scope.copy.what(spot.name),
-                                  );
-                                },
+                        child: StageKeys(
+                          press: scope.asks && _seen(chart, spot)
+                              ? () => _ask(spot, scope)
+                              : null,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: scope.asks ? () => _ask(spot, scope) : null,
+                          ),
                         ),
                       ),
                     ),

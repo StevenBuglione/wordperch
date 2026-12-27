@@ -111,7 +111,7 @@ class ChatPreviewClient extends http.BaseClient {
       'provider': 'anthropic',
       'monogram': 'C',
       'costLine': 'Uses your Claude plan',
-      'privacyLine': '',
+      'privacyLine': 'Sent to Anthropic under your account’s settings',
       'models': [
         _model('opus', 'Opus 5.6', 'Most capable for ambitious work'),
         _model('sonnet', 'Sonnet 5.6', 'Efficient for everyday tasks'),
@@ -130,7 +130,7 @@ class ChatPreviewClient extends http.BaseClient {
       'provider': 'openai',
       'monogram': 'G',
       'costLine': 'Uses your ChatGPT plan',
-      'privacyLine': '',
+      'privacyLine': 'Sent to OpenAI under your account’s settings',
       'models': [
         _model('gpt-6.3', 'GPT-6.3', 'Latest frontier agentic model'),
         _model('gpt-6.1-sol', 'GPT-6.1 Sol', 'Fast and affordable model'),
@@ -142,7 +142,7 @@ class ChatPreviewClient extends http.BaseClient {
       'provider': 'openrouter',
       'monogram': 'O',
       'costLine': 'You pay for each answer',
-      'privacyLine': '',
+      'privacyLine': 'Paid models keep nothing. Free ones may keep what’s sent',
       'models': [
         _model(
           'qwen',

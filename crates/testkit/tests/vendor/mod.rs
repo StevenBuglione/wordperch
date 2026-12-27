@@ -21,6 +21,7 @@ use wordperch_testkit::engine::FakeEngine;
 use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
 
 pub(crate) const PROGRAM: &[u8] = b"synthetic program";
+pub(crate) const COMPANION: &[u8] = b"synthetic companion";
 
 pub(crate) fn debian_package(libraries: &[(&str, &[u8])]) -> Vec<u8> {
     let entries: Vec<TarEntry> = libraries
@@ -75,9 +76,32 @@ impl Vendor {
                 "files": ["ld-linux-x86-64.so.2", "libc.so.6"],
             }],
         }});
+        self.offer("claude", recipe);
+    }
+
+    pub(crate) fn publish_chatgpt(&self, version: &str) {
+        self.registry.set_file("/vendor/codex", PROGRAM);
+        self.registry.set_file("/vendor/codex-companion", COMPANION);
+        let mut recipe = serde_json::to_value(bundled("codex").unwrap()).unwrap();
+        let name = recipe["downloads"][AMD64]["companions"][0]["name"].clone();
+        recipe["version"] = json!(version);
+        recipe["downloads"] = json!({AMD64: {
+            "source": format!("http://{}/vendor/codex", self.registry.host()),
+            "sha256": sha256(PROGRAM),
+            "libraries": [],
+            "companions": [{
+                "name": name,
+                "source": format!("http://{}/vendor/codex-companion", self.registry.host()),
+                "sha256": sha256(COMPANION),
+            }],
+        }});
+        self.offer("codex", recipe);
+    }
+
+    fn offer(&self, program: &str, mut recipe: serde_json::Value) {
         recipe["unavailable"] = json!({ARM64: "This stand-in has no build for it"});
         self.registry.set_artifacts(vec![Artifact {
-            repository: "recipes/claude".into(),
+            repository: format!("recipes/{program}"),
             tag: "latest".into(),
             media: MEDIA_TYPE.into(),
             bytes: recipe.to_string().into_bytes(),
@@ -86,10 +110,10 @@ impl Vendor {
         }]);
     }
 
-    pub(crate) async fn follow(&self, recipes: &Recipes) {
+    pub(crate) async fn follow(&self, program: &str, recipes: &Recipes) {
         let address = format!("{}/recipes", self.registry.host());
         recipes.use_registry(&address, &[self.registry.public_key()]).unwrap();
-        assert_eq!(recipes.refresh("claude", SystemTime::now()).await, Refreshed::Updated);
+        assert_eq!(recipes.refresh(program, SystemTime::now()).await, Refreshed::Updated);
     }
 }
 
@@ -97,25 +121,35 @@ pub(crate) fn open(state: &Path) -> Recipes {
     Recipes::open(state, Trust::allowing(Arc::new(|| true))).allowing_loopback_for_tests()
 }
 
-pub(crate) fn layout(build: &Build) -> LayoutFn {
-    let libraries = build.libraries.clone().unwrap();
+pub(crate) fn layout(program: &str, build: &Build) -> LayoutFn {
+    let libraries = build.libraries.clone();
+    let companions = build.companions.clone();
+    let folder = format!("opt/{program}");
+    let path = format!("{folder}/{program}");
     Arc::new(move |bytes: &[u8]| {
-        let mut files = vec![TarEntry::new("opt/claude/claude", Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?];
-        files.extend(libraries.entries(AMD64)?);
-        Ok(ImageLayout::new(files, vec!["/opt/claude/claude".into()]))
+        let mut files = vec![TarEntry::new(&path, Some(bytes.to_vec()), 0o755).map_err(|e| e.0)?];
+        if let Some(libraries) = &libraries {
+            files.extend(libraries.entries(AMD64)?);
+        }
+        if let Some(companions) = &companions {
+            for (name, companion) in companions.archives()? {
+                files.push(TarEntry::new(&format!("{folder}/{name}"), Some(companion), 0o755).map_err(|e| e.0)?);
+            }
+        }
+        Ok(ImageLayout::new(files, vec![format!("/{path}")]))
     })
 }
 
-pub(crate) fn plans(smoke: SmokeFn) -> PlanSource {
+pub(crate) fn plans(program: &'static str, smoke: SmokeFn) -> PlanSource {
     Arc::new(move |_, _, hosting| {
-        let (chosen, placed) = hosting.recipes.choose("claude", AMD64, None).unwrap();
+        let (chosen, placed) = hosting.recipes.choose(program, AMD64, None).unwrap();
         let recipe = chosen.document.harness(AMD64).unwrap();
         let Some(placed) = placed else {
             return vec![HarnessPlan::waiting(recipe.image_recipe().unwrap(), "Not approved")];
         };
         let build = hosting.recipes.build(&chosen, recipe, AMD64, placed, None).unwrap();
         vec![HarnessPlan {
-            layout: layout(&build),
+            layout: layout(program, &build),
             recipe: build.recipe,
             source: build.source,
             smoke: Arc::clone(&smoke),
@@ -140,10 +174,20 @@ pub(crate) async fn hosted_with(
     smoke: SmokeFn,
     recipes: Recipes,
 ) -> (FakeEngine, AgentHost) {
+    hosted_for("claude", state, vendor, smoke, recipes).await
+}
+
+pub(crate) async fn hosted_for(
+    program: &'static str,
+    state: &Path,
+    vendor: &Vendor,
+    smoke: SmokeFn,
+    recipes: Recipes,
+) -> (FakeEngine, AgentHost) {
     let engine = FakeEngine::start(state).unwrap();
-    vendor.follow(&recipes).await;
+    vendor.follow(program, &recipes).await;
     let engines = Engines::at(vec![EngineSocket::private(engine.socket())]);
-    let host = AgentHost::on(engines, Arc::new(|_| None), state, plans(smoke), recipes)
+    let host = AgentHost::on(engines, Arc::new(|_| None), state, plans(program, smoke), recipes)
         .await
         .unwrap();
     (engine, host)

@@ -17,6 +17,8 @@ pub struct PageDesk {
     pages: HashMap<String, SeenPage>,
     books: Vec<String>,
     rules: HashMap<String, String>,
+    helpers: HashMap<String, String>,
+    proposed: Vec<String>,
 }
 
 fn key<T>(held: &mut HashMap<String, T>, first: char, id: &str, same: impl Fn(&T) -> bool) -> String {
@@ -63,6 +65,27 @@ impl PageDesk {
 
     pub fn known_rule(&self, key: &str) -> Option<&str> {
         self.rules.get(key.trim()).map(String::as_str)
+    }
+
+    pub fn helper(&mut self, id: &str) -> String {
+        let name = key(&mut self.helpers, 'h', id, |held| held == id);
+        self.helpers.insert(name.clone(), id.to_owned());
+        name
+    }
+
+    pub fn known_helper(&self, key: &str) -> Option<&str> {
+        self.helpers.get(key.trim()).map(String::as_str)
+    }
+
+    pub fn proposes(&mut self, helper: &str, most: usize) -> bool {
+        if self.proposed.iter().any(|known| known == helper) {
+            return true;
+        }
+        let fits = self.proposed.len() < most;
+        if fits {
+            self.proposed.push(helper.to_owned());
+        }
+        fits
     }
 
     pub fn read(&mut self, page: &str, revision: i64) {
@@ -122,6 +145,16 @@ mod tests {
         let rule = desk.rule("rule-1");
         assert_eq!(desk.known_rule(&rule), Some("rule-1"));
         assert_eq!(PageDesk::default().known_rule(&rule), None);
+    }
+
+    #[test]
+    fn an_answer_proposes_for_few_helpers_and_may_correct_itself() {
+        let mut desk = PageDesk::default();
+        let sunday = desk.helper("helper-1");
+        assert_eq!(desk.known_helper(&sunday), Some("helper-1"));
+        assert_eq!(PageDesk::default().known_helper(&sunday), None);
+        let asked = ["helper-1", "helper-2", "helper-1", "helper-3"].map(|id| desk.proposes(id, 2));
+        assert_eq!(asked, [true, true, true, false]);
     }
 
     #[test]

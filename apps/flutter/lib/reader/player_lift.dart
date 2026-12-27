@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
 import 'artwork.dart';
 import 'device_style.dart';
 import 'display_options.dart';
+import 'dock_push.dart';
 import 'front/cover_faces.dart';
 import 'held_shape.dart';
 import 'i18n/language.dart';
@@ -46,26 +48,23 @@ class PlayerLift extends StatefulWidget {
 }
 
 class _PlayerLift extends State<PlayerLift>
-    with SingleTickerProviderStateMixin {
-  late final rise = AnimationController.unbounded(vsync: this);
+    with TickerProviderStateMixin, PushesDock {
   Rect? origin;
   bool holding = false;
   double travel = 0;
 
   @override
-  void dispose() {
-    rise.dispose();
-    super.dispose();
-  }
+  Rect get dock => origin!;
 
-  Rect window(double amount) =>
+  @override
+  Rect lifted(double amount) =>
       DockOpening.lift(origin!, MediaQuery.sizeOf(context), amount);
 
   void begin(DragStartDetails details) {
     if (ModalRoute.isCurrentOf(context) != true) return;
     final box = context.findRenderObject()! as RenderBox;
     origin = box.localToGlobal(Offset.zero) & box.size;
-    rise.stop();
+    takeHold();
     travel = rise.value;
     holding = true;
   }
@@ -84,18 +83,15 @@ class _PlayerLift extends State<PlayerLift>
     if (end != null &&
         ModalRoute.isCurrentOf(context) == true &&
         (speed < -260 || (speed < 120 && travel >= 58))) {
-      widget.open(rise.value == 0 ? null : window(rise.value));
+      leaveOpen();
+      widget.open(rise.value == 0 ? null : lifted(rise.value));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !holding && ModalRoute.isCurrentOf(context) == true) {
           rise.value = 0;
         }
       });
     } else {
-      rise.animateTo(
-        0,
-        duration: motion(context, 245),
-        curve: Curves.easeOutCubic,
-      );
+      letGo();
     }
   }
 
@@ -118,9 +114,28 @@ class _PlayerLift extends State<PlayerLift>
           builder: (context, _) {
             final up = rise.value;
             if (up == 0 || origin == null) {
-              return GlassSurface.dock(child: widget.row);
+              final screen = MediaQuery.sizeOf(context);
+              return Stack(
+                clipBehavior: Clip.none,
+                fit: StackFit.expand,
+                children: [
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    width: screen.width,
+                    height: screen.height,
+                    child: Offstage(
+                      child: TickerMode(
+                        enabled: false,
+                        child: _Ground(widget.session, widget.item),
+                      ),
+                    ),
+                  ),
+                  GlassSurface.dock(child: widget.row),
+                ],
+              );
             }
-            final frame = window(up);
+            final frame = lifted(up);
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -179,7 +194,7 @@ class LiftedPlayer extends StatelessWidget {
     );
     final room = frame.height - PortraitDock.height;
     final lift = (room / (screen.height - PortraitDock.height)).clamp(0.0, 1.0);
-    final reveal = Curves.easeInOut.transform((room / 300).clamp(0, 1));
+    final reveal = DockOpening.ground(frame.height);
     final spread = Curves.easeInOut.transform(((room - 54) / 176).clamp(0, 1));
     final expanded = const Interval(
       .32,
@@ -190,7 +205,7 @@ class LiftedPlayer extends StatelessWidget {
     final radius = held?.corner ?? math.min(24 + spread * 14, frame.top * .22);
     final player = item.player;
     final around = Tones.of(context);
-    final look = item.voice?.r.look ?? StyleScope.of(context)!.settings;
+    final look = _Ground.lookOf(context, item);
     final night = pageControlsTone(
       context,
       PageTone.from(context, look).palette(context).background,
@@ -222,21 +237,7 @@ class LiftedPlayer extends StatelessWidget {
                       height: screen.height,
                       child: Opacity(
                         opacity: reveal * carried,
-                        child: ListenTheme(
-                          session,
-                          item.book,
-                          () => look,
-                          ceiling: item.heard ? HeardPage.ceiling : null,
-                          child: item.heard
-                              ? Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    HeardCloth(session, item.book),
-                                    const HeardShade(),
-                                  ],
-                                )
-                              : const SizedBox.expand(),
-                        ),
+                        child: _Ground(session, item),
                       ),
                     ),
                     CustomMultiChildLayout(
@@ -272,6 +273,9 @@ class LiftedPlayer extends StatelessWidget {
                                 expanded: expanded,
                                 lift: lift,
                                 collapse: collapse,
+                                coverRoom: PlayerSeat.besideOf(
+                                  heard: item.heard,
+                                ),
                                 credit: item.heard
                                     ? player.credit(context.words)
                                     : null,
@@ -325,6 +329,29 @@ class LiftedPlayer extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Ground extends StatelessWidget {
+  const _Ground(this.session, this.item);
+  final LibrarySession session;
+  final ListeningItem item;
+
+  static ReadingSettings lookOf(BuildContext context, ListeningItem item) =>
+      item.voice?.r.look ?? StyleScope.of(context)!.settings;
+
+  @override
+  Widget build(BuildContext context) => ListenTheme(
+    session,
+    item.book,
+    () => lookOf(context, item),
+    ceiling: item.heard ? HeardPage.ceiling : null,
+    child: item.heard
+        ? Stack(
+            fit: StackFit.expand,
+            children: [HeardCloth(session, item.book), const HeardShade()],
+          )
+        : const SizedBox.expand(),
+  );
 }
 
 class _Inked extends StatelessWidget {

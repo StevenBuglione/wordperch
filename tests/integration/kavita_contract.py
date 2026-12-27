@@ -334,6 +334,12 @@ class WordPerch(Kavita):
         """Signs in to an account [join] made. Returns the profile and a session of its own."""
         return self.request("auth/wordperch", body={"username": username, "password": PASSPHRASE}, **kwargs)
 
+    def pair(self, session, name="Fixture TV"):
+        """Pairs a TV with the signed-in reader. Returns the TV's session."""
+        state, _ = self.request("pairings", body={"name": name}, status=201)
+        self.request("pairings/" + state["id"] + "/approve", body={"code": state["code"]}, session=session, status=204)
+        return self.request("pairings/" + state["id"] + "/exchange", body={"proof": state["proof"]})[1]
+
     def add_plugin(self, plugin, session):
         items = self.request("admin/marketplace", session=session)[0]["items"]
         item = next(item for item in items if item["id"] == plugin)
@@ -342,11 +348,11 @@ class WordPerch(Kavita):
             item, _ = self.request(f"admin/marketplace/{plugin}/get", body=body, session=session, status=202)
         assert item["state"] == "INSTALLED", item
 
-    def indexed_books(self, session):
+    def indexed_books(self, session, shelf="books"):
         # The initial live list and the indexed shelf have separate sort orders and cursors.
         deadline = monotonic() + 30
         while True:
-            initial, _ = self.request("books", session=session)
+            initial, _ = self.request(shelf, session=session)
             if initial.get("counts") is not None:
                 break
             assert monotonic() < deadline, "The reader catalog did not finish indexing"
@@ -354,7 +360,7 @@ class WordPerch(Kavita):
         cards = list(initial["books"])
         cursor = initial["nextCursor"]
         while cursor is not None:
-            page, _ = self.request("books?" + urlencode({"cursor": cursor}), session=session)
+            page, _ = self.request(shelf + "?" + urlencode({"cursor": cursor}), session=session)
             cards.extend(page["books"])
             cursor = page["nextCursor"]
             assert len(cards) <= initial["counts"]["all"]
@@ -571,7 +577,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert wrong_account["code"] == "invitation_invalid_or_expired"
             _, cookies["bob"] = wp.enroll("bob", bob_invite)
             wp.enroll("bob", bob_invite, status=403)
-            wp.request("books", session=cookies["bob"], status=401)
+            assert wp.request("books", session=cookies["bob"], status=409)[0]["code"] == "no_library"
             refused = wp.connect(cookies["bob"], "synthetic-wrong-key", status=422)
             assert refused["code"] == "invalid_credential"
             taken = wp.connect(cookies["bob"], alice_key, status=409)
@@ -623,8 +629,10 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 shelf, books = wp.indexed_books(cookies[reader])
                 assert set(shelf["libraries"]) == allowed
                 assert {book["library"] for book in books} == allowed
-                fields = {"id", "library", "title", "author", "progressPercent", "series", "seriesId", "number", "year", "status"}
-                assert all({"id", "library", "title"} <= set(book) <= fields for book in books)
+                fields = {"id", "library", "title", "author", "authors", "progressPercent", "series", "seriesId", "number",
+                          "year", "firstPublished", "status", "startedIn", "finishedAt", "words", "wordsLeft", "estimate",
+                          "rating", "genres", "recording", "coverState"}
+                assert all({"id", "library", "title"} <= set(book) <= fields for book in books), books
                 assert len(books) == len({book["id"] for book in books}) == shelf["counts"]["all"]
             verify_sync_transition(wp, directory / "wp-state/wordperch.sqlite3", profiles["alice"]["id"], cookies)
             first_page, alice_books = wp.indexed_books(cookies["alice"])
@@ -802,6 +810,19 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             assert (carried["href"], carried["offset"]) == (old_progress["href"], old_progress["offset"]), carried
             retained, _ = wp.request("editions/" + old_edition["editionId"] + "/progress", session=cookies["bob"])
             assert retained == old_progress
+            # A TV shows what the reader it is paired with may see, and nothing of another reader's.
+            def on_tv(tv):
+                return {(book["title"], book["library"]) for book in wp.indexed_books(tv, "display/books")[1]}
+
+            tv = wp.pair(cookies["bob"])
+            bob_on_tv = on_tv(tv)
+            assert ("Night Crossing", "Bob Private") in bob_on_tv, bob_on_tv
+            assert {library for _, library in bob_on_tv} == {"Shared", "Bob Private"}, bob_on_tv
+            wp.request("display/books/" + bob_private, session=tv)
+            wp.request("display/books/" + private_id, session=tv, status=404)
+            wp.request("display/editions/" + prepared["editionId"] + "/progress", session=tv, status=404)
+            tv_edition = "display/editions/" + updated["editionId"] + "/progress"
+            wp.request(tv_edition, session=tv)
             bob_account = api.call("Account", key=bob_key)
             grants = {
                 "userId": bob_account["id"], "username": bob_account["username"], "roles": bob_account["roles"],
@@ -819,8 +840,21 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(old_path + "/manifest", session=cookies["bob"], status=404)
             wp.request(old_download, session=cookies["bob"], status=404)
             wp.request(old_path + "/progress", session=cookies["bob"], status=404)
+            assert {library for _, library in on_tv(tv)} == {"Shared"}
+            wp.request("display/books/" + bob_private, session=tv, status=404)
+            wp.request(tv_edition, session=tv, status=404)
             api.call("Account/update", auth=admin, body={**grants, "libraries": [shared_library, bob_library]})
             assert wp.request(old_path + "/progress", session=cookies["bob"])[0] == retained
+            assert on_tv(tv) == bob_on_tv
+            wp.request(tv_edition, session=tv)
+            # The TV goes to the other reader.
+            wp.request("display", session=tv, method="DELETE", status=204)
+            handed = wp.pair(cookies["alice"])
+            wp.request("display/books", session=tv, status=401)
+            assert {library for _, library in on_tv(handed)} == {"Shared", "Alice Private"}
+            wp.request("display/books/" + private_id, session=handed)
+            wp.request("display/books/" + bob_private, session=handed, status=404)
+            wp.request(tv_edition, session=handed, status=404)
             for secret in (alice_key, rotated, bob_key, viewer_key, bob_invite, viewer_invite):
                 db_file = directory / "wp-state" / "wordperch.sqlite3"
                 for file in db_file.parent.glob("wordperch.sqlite3*"):
@@ -912,7 +946,7 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         result, _ = wp.request(activate_path, body=activate, session=owner)
         assert result["generation"] == 2
         assert wp.request(activate_path, body=activate, session=owner)[0] == result
-        wp.request("books", session=before_switch, status=401)
+        assert wp.request("books", session=before_switch, status=409)[0]["code"] == "no_library"
         assert wp.request("me", session=before_switch)[0]["id"] == old_profile["id"]
         assert wp.connect(before_switch, alice_key, status=422)["code"] == "invalid_credential"
         wp.connect(before_switch, incoming_key)

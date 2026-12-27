@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/alerts/alerts.dart';
+import '../data/alerts/device.dart';
 import '../kit.dart';
 import 'account_controls.dart';
 import 'components.dart';
@@ -64,13 +65,15 @@ class _Controls extends State<AlertControls> {
             ? (w.settingsDevicePhone, w.settingsThisPhone)
             : (w.settingsDeviceTablet, w.settingsThisTablet);
         final status = switch (alerts.status) {
-          'on' => w.appAlertsClosedOn(host.service),
+          'on' => w.appAlertsClosedOn(switch (host.route) {
+            AlertRoute.push => w.settingsAlertsThroughPush,
+            AlertRoute.relay => w.settingsAlertsThroughRelay,
+            AlertRoute.browser => w.settingsAlertsThroughBrowser,
+          }),
           'background' => w.appAlertsClosedBackground(device),
           'unavailable' => w.appAlertsClosedUnavailable(device),
           'failed' => w.appAlertsClosedFailed,
-          'none' when displayOf(c).mobile => w.appAlertsClosedNonePhone(device),
-          'none' =>
-            'No kind of news is set to alert on this $form. Choose ${phone ? "All devices or Phone alerts" : "All devices"} above.',
+          'none' => w.appAlertsClosedNonePhone(device),
           _ => w.appAlertsClosedOff(device),
         };
         final ValueChanged<bool>? change = working

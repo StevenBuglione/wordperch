@@ -16,6 +16,7 @@ class DeviceAlerts extends ChangeNotifier {
   DeviceAlerts(
     this.account,
     String reader, {
+    required this.wording,
     this.locate = platform.device,
     this.read = store.read,
     this.write = store.write,
@@ -29,6 +30,7 @@ class DeviceAlerts extends ChangeNotifier {
   final Future<Values> Function(List<String>) read;
   final Future<void> Function(Map<String, String?>) write;
   final DateTime Function() clock;
+  final ReminderWords Function() wording;
   AlertDevice? _device;
   AlertDevice? get device => _device;
   bool get remindsHere => _device?.localReminders ?? !kIsWeb;
@@ -221,13 +223,12 @@ class DeviceAlerts extends ChangeNotifier {
       offsetMinutes: _minutes,
       slackSeconds: host.slackSeconds,
     );
+    final words = wording();
     await _try(
       () => host.reminders(
         times,
-        'Time to read',
-        book == null
-            ? 'Your library is waiting.'
-            : 'Pick up $book where you left off.',
+        words.title,
+        book == null ? words.waiting : words.resume(book),
       ),
     );
   }

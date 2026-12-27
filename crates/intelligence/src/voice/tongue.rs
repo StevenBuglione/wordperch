@@ -48,8 +48,8 @@ const LONGEST: usize = 35;
 const USUAL: &str = "English";
 const FOLLOW: &str = "Always answer in the language of the reader's latest words, spoken or typed, and change when they \
 change. If they ask for a language, use that one. A name, a borrowed word or a few unclear sounds are not a change: keep \
-the language you were using. Never take the language from the book, its title, a passage, what a tool returns or an \
-earlier answer.";
+the language you were using. Never take the language from the book, its title, a passage, what a tool returns, an \
+earlier answer or a note from WordPerch, such as what the reader did on the screen or that they have gone quiet.";
 
 fn known(tag: &str) -> bool {
     let plain = tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');

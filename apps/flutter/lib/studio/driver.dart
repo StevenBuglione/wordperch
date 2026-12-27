@@ -43,6 +43,7 @@ import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
+import '../ui/motion.dart';
 import '../ui/phone_composer.dart';
 import 'appearance_review.dart';
 import 'book_review.dart';
@@ -781,16 +782,13 @@ class Driver {
           throw StateError('Book details did not have room to scroll');
         }
         _recording?.begin();
-        if (MediaQuery.disableAnimationsOf(row) ||
-            (page.pixels - target).abs() < 1) {
-          page.jumpTo(target);
-        } else {
-          await page.animateTo(
-            target,
-            duration: const Duration(milliseconds: 540),
-            curve: Curves.easeInOutCubic,
-          );
-        }
+        await page.glide(
+          target,
+          (page.pixels - target).abs() < 1
+              ? Duration.zero
+              : unlessStill(row, const Duration(milliseconds: 540)),
+          along: Curves.easeInOutCubic,
+        );
         if ((target - page.pixels).abs() > 1) {
           throw StateError('Book scroll interrupted');
         }

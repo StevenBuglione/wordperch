@@ -12,8 +12,9 @@ struct FlutterError {
 
 final class PlaybackGap {
   static let shared = PlaybackGap()
+  private(set) var closed = 0
   func open() {}
-  func close() {}
+  func close() { closed += 1 }
 }
 
 struct NoMessenger: FlutterBinaryMessenger {}
@@ -83,15 +84,38 @@ final class CallChecks {
     let app = FlutterMethodChannel.opened!
     var offered: [String] = []
     app.call("voices") { offered = ($0 as? [[String: String]] ?? []).compactMap { $0["id"] } }
+    guard offered.isEmpty else { fail("the voices are looked up on the main thread") }
+    let asked = Date()
+    while offered.isEmpty, Date() < asked + 240 { wait(0.01) }
+    guard !offered.isEmpty else { fail("no voice was offered in 240 s") }
+    let waited = Date().timeIntervalSince(asked)
     let language = Locale.current.languageCode ?? "en"
     let installed = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix(language) }
     let jokes = installed.filter { $0.voiceTraits.contains(.isNoveltyVoice) }.map(\.identifier)
     guard Set(offered) == Set(installed.map(\.identifier)).subtracting(jokes) else {
-      fail("the voices offered are not the installed ones without the joke voices")
+      fail("\(offered.count) voices offered, of \(installed.count) installed with \(jokes.count) joke voices")
     }
-    guard !offered.isEmpty else { fail("no voice is offered") }
+    speechEndedAtOnceStaysSilent(app)
     withExtendedLifetime(speech) {}
-    print("Reading voices: \(offered.count) offered, \(jokes.count) joke voices left out")
+    print("Reading voices: \(offered.count) offered, \(jokes.count) joke voices left out, answered after \(String(format: "%.1f", waited)) s")
+  }
+
+  private func speechEndedAtOnceStaysSilent(_ app: FlutterMethodChannel) {
+    let before = PlaybackGap.shared.closed
+    var answers: [Any?] = []
+    for turn in 1...20 {
+      app.call("speak", ["turn": turn, "text": "Never heard", "rate": NSNumber(value: 1)]) { answers.append($0) }
+      app.call("stop")
+    }
+    app.call("speak", ["turn": 21, "text": "Never heard", "rate": NSNumber(value: 1), "local": true, "voice": "none"]) {
+      answers.append($0)
+    }
+    let late = Date() + 60
+    while answers.count < 21, Date() < late { wait(0.01) }
+    guard answers.count == 21, answers.dropLast().allSatisfy({ $0 == nil }),
+          (answers.last as? FlutterError)?.code == "missing_voice" else { fail("speech answered \(answers)") }
+    guard PlaybackGap.shared.closed == before else { fail("speech that was stopped at once began") }
+    print("Reading voices: speech stopped at once never began, 20 times")
   }
 
   private func speechLeavesInShortPieces() {

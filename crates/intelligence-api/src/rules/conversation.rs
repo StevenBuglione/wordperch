@@ -8,6 +8,7 @@ use crate::tasks::model::{Context, Message, Part, Role};
 
 pub const CARD_TEXT_CHARS: usize = 2_000;
 pub const PICTURE: &str = "picture";
+pub const HELPER_CHANGE: &str = "helper-change";
 
 const LISTED: usize = 20;
 const OPENING: usize = 160;
@@ -128,6 +129,13 @@ fn part_text(part: &Part, written: bool) -> Option<String> {
             }
             let plain = data.get("plain").and_then(Value::as_str).unwrap_or_default();
             Some(format!("[Showed a picture: {}]", utf16::take(plain, CARD_TEXT_CHARS)))
+        }
+        Part::Card { kind, data } if kind == HELPER_CHANGE => {
+            let plain = data.get("plain").and_then(Value::as_str).unwrap_or_default();
+            Some(format!(
+                "[Suggested a change to a helper: {}]",
+                utf16::take(plain, CARD_TEXT_CHARS)
+            ))
         }
         Part::Card { kind, data } => {
             let data = data.to_string();
