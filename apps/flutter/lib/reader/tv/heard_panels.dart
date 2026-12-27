@@ -16,6 +16,7 @@ import 'pause/panels.dart' show BookPanel;
 List<PausePanel> heardPanels(
   ReaderStrings words,
   HeardBook book, {
+  required Widget cover,
   required VoidCallback close,
   VoidCallback? music,
 }) {
@@ -57,7 +58,7 @@ List<PausePanel> heardPanels(
       BookPanel.info,
       words.tvPauseInfo,
       width: PauseToolCard.width,
-      beside: PauseFacts(book.facts(words), switch ([
+      beside: PauseFacts(cover, book.title, book.facts(words), switch ([
         ?book.leftOutIn(words),
         ?book.about,
       ]) {
