@@ -1,5 +1,5 @@
 use wordperch_helpers_api::{
-    Because, Cause, Due, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, limits,
+    Because, Cause, Due, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, Undone, limits,
 };
 
 use crate::{DAY, FRIDAY_NOON, Kept, LINE, PICK, books, fresh, keep, next, picked, press, settle};
@@ -28,8 +28,8 @@ fn a_press_happens_once_and_can_be_taken_back() {
     assert_eq!(runs[0].books, ["b2"]);
     let undo = |reader: &str| Kept::undo(&db, reader, &pick.id, &run, FRIDAY_NOON + 3).unwrap();
     assert_eq!(undo("bob"), Err(Refused::Gone));
-    assert_eq!(undo("alice"), Ok(Vec::new()));
-    assert_eq!(undo("alice"), Ok(Vec::new()));
+    assert_eq!(undo("alice"), Ok(Undone::default()));
+    assert_eq!(undo("alice"), Ok(Undone::default()));
     assert_eq!(books(&db, &pick), ["b1"]);
     assert_eq!(Kept::runs(&db, "alice", &pick.id).unwrap()[0].undo, Undo::Done);
 }
