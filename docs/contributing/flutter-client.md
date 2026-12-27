@@ -849,6 +849,20 @@ python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 
 
 Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none. With `--tv` the same packages go onto a TV emulator, which is paired once and steered with the remote's keys.
 
+### One reader on a phone and in a browser
+
+`tests/integration/flutter_two_devices.py` walks one reader through the Android app and Chromium at the same time. It needs `tools/dev/flutter-native emulator-profile`, the web reader and a JDK:
+
+```bash
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_devices.py reader.apk
+```
+
+The phone goes offline, reads on and changes a note. Meanwhile the browser reads further and changes the same note, and the server restarts. When the phone comes back, nothing newer may be replaced, and the note must ask which version to keep. Then the reader goes back in the book on purpose, and the phone has to follow. A second reader must never see any of it.
+
+### A long reading session
+
+`tests/integration/flutter_long_session.py` reads for about half an hour in the Android app without closing it: 12 rounds of 150 page turns, with a second book in between. It fails if the page isn't the expected one, if the server has another place, if Android ended the app, or if its memory grew by more than 40 MiB. Memory is what Android counts for the whole app in the Library, after both books are closed. Change the length with `--rounds` and `--turns`.
+
 ### Architecture-specific Android packages
 
 For a known Android processor, pass its ABI explicitly to `tools/dev/flutter-native android` or `tools/dev/flutter-native tv-household`. Supported values are `armeabi-v7a`, `arm64-v8a` and `x86_64`. With no ABI argument the output remains universal. A single-target build is written separately to `apps/flutter/build/native/<target>/<abi>/reader.apk`. The script checks the compiled engine and app and rejects a package with extra native architectures. This only produces unsigned local artifacts. Keep the established application ID, signing identity and update sequence when comparing releases.

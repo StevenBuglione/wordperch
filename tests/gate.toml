@@ -252,11 +252,13 @@ files = [
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
   "tests/integration/flutter_iphone.py",
+  "tests/integration/flutter_long_session.py",
   "tests/integration/flutter_music_apple.py",
   "tests/integration/flutter_two_sounds.py",
   "tests/integration/flutter_native.py",
   "tests/integration/flutter_recording_apple.py",
   "tests/integration/flutter_safari.py",
+  "tests/integration/flutter_two_devices.py",
 ]
 
 [[by_hand]]

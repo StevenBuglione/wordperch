@@ -67,7 +67,9 @@ class Phone:
 
     def nodes(self):
         try:
-            self.shell("uiautomator", "dump", "/data/local/tmp/wp.xml")
+            # When Android can't read the screen it says so and leaves the previous page's file in place.
+            if "dumped to:" not in self.shell("uiautomator", "dump", "/data/local/tmp/wp.xml"):
+                return []
             return list(ElementTree.fromstring(self.adb("exec-out", "cat", "/data/local/tmp/wp.xml")).iter("node"))
         except (ElementTree.ParseError, subprocess.SubprocessError):
             return []
