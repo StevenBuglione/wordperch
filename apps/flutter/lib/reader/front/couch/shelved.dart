@@ -69,6 +69,7 @@ class Shelved extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final up = Standing.of(context);
+    final enlarged = MediaQuery.textScalerOf(context).scale(1) > 1;
     return OverflowBox(
       alignment: look.centered
           ? Alignment.topCenter
@@ -105,7 +106,7 @@ class Shelved extends StatelessWidget {
                 ShelvedLook.title,
                 weight: FontWeight.w600,
                 tracking: -.3,
-                lines: up && look.named ? 2 : 1,
+                lines: look.named && (up || enlarged) ? 2 : 1,
                 align: look.centered ? TextAlign.center : null,
               ),
               if (note case final line? when look.named)
