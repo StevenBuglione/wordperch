@@ -47,6 +47,7 @@ import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
 import 'front/couch/library.dart';
+import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
 import 'front/sideways.dart';
@@ -983,7 +984,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      unawaited(showPage<void>(context, page, location: location));
+      final show = size.couch ? showLinkedPage : showPage<void>;
+      unawaited(show(context, page, location: location));
     }
   }
 
