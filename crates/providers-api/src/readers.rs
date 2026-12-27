@@ -50,6 +50,19 @@ pub enum Agreement {
     Given,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Revoked,
+    Open,
+    Unresolved,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Disconnected {
+    pub removed: bool,
+    pub access: Option<Access>,
+}
+
 pub trait ReaderProviders<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn declaration(&self) -> &Declaration;
     fn disclosure(&self) -> Option<&Disclosure>;
@@ -73,7 +86,8 @@ pub trait ReaderProviders<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::D
     ) -> impl Future<Output = Result<AccountStatus, D::Failure>> + Send;
     fn progress(&self, reader: &str, flow: &str) -> &'static str;
     fn cancel_sign_in(&self, reader: &str, flow: &str);
-    fn disconnect(&self, reader: &str) -> impl Future<Output = Result<bool, D::Failure>> + Send;
+    fn access_page(&self) -> Option<&str>;
+    fn disconnect(&self, reader: &str) -> impl Future<Output = Result<Disconnected, D::Failure>> + Send;
     fn stand_by(&self, reader: &str);
     fn cancel(&self, reader: &str);
     fn usage(&self, reader: &str, reference: &str) -> impl Future<Output = Option<Usage>> + Send;

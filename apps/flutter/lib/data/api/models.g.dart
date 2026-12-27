@@ -3161,6 +3161,7 @@ final class AiConnection {
     this.monogram,
     this.disclosure,
     this.question,
+    this.manage,
   });
 
   factory AiConnection.fromJson(Json json) => AiConnection(
@@ -3179,6 +3180,7 @@ final class AiConnection {
     monogram: switch (json['monogram']) { null => null, final v => v as String },
     disclosure: switch (json['disclosure']) { null => null, final v => AiDisclosure.fromJson(v as Json) },
     question: switch (json['question']) { null => null, final v => AiQuestion.fromJson(v as Json) },
+    manage: switch (json['manage']) { null => null, final v => v as String },
   );
 
   final String provider;
@@ -3196,6 +3198,7 @@ final class AiConnection {
   final String? monogram;
   final AiDisclosure? disclosure;
   final AiQuestion? question;
+  final String? manage;
 
   Json toJson() => {
     'provider': provider,
@@ -3213,6 +3216,7 @@ final class AiConnection {
     if (monogram != null) 'monogram': monogram!,
     if (disclosure != null) 'disclosure': disclosure!.toJson(),
     if (question != null) 'question': question!.toJson(),
+    if (manage != null) 'manage': manage!,
   };
 }
 
@@ -3220,19 +3224,23 @@ final class AiConnections {
   const AiConnections({
     required this.connections,
     required this.signInHere,
+    this.unresolved,
   });
 
   factory AiConnections.fromJson(Json json) => AiConnections(
     connections: switch (json['connections']) { final v? => [for (final e in v as List) AiConnection.fromJson(e as Json)], _ => throw const FormatException('connections') },
     signInHere: switch (json['signInHere']) { final v? => v as bool, _ => throw const FormatException('signInHere') },
+    unresolved: switch (json['unresolved']) { null => null, final v => [for (final e in v as List) AiUnresolved.fromJson(e as Json)] },
   );
 
   final List<AiConnection> connections;
   final bool signInHere;
+  final List<AiUnresolved>? unresolved;
 
   Json toJson() => {
     'connections': [for (final e in connections) e.toJson()],
     'signInHere': signInHere,
+    if (unresolved != null) 'unresolved': [for (final e in unresolved!) e.toJson()],
   };
 }
 
@@ -3304,23 +3312,43 @@ final class AiDisclosure {
   };
 }
 
+enum AiDisconnectedAccess {
+  revoked('revoked'),
+  open('open'),
+  unresolved('unresolved');
+
+  const AiDisconnectedAccess(this.wire);
+  final String wire;
+
+  static AiDisconnectedAccess fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown AiDisconnectedAccess: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class AiDisconnected {
   const AiDisconnected({
     required this.provider,
     required this.removed,
+    this.access,
   });
 
   factory AiDisconnected.fromJson(Json json) => AiDisconnected(
     provider: switch (json['provider']) { final v? => v as String, _ => throw const FormatException('provider') },
     removed: switch (json['removed']) { final v? => v as bool, _ => throw const FormatException('removed') },
+    access: switch (json['access']) { null => null, final v => AiDisconnectedAccess.fromJson(v) },
   );
 
   final String provider;
   final bool removed;
+  final AiDisconnectedAccess? access;
 
   Json toJson() => {
     'provider': provider,
     'removed': removed,
+    if (access != null) 'access': access!.toJson(),
   };
 }
 
@@ -4982,6 +5010,38 @@ final class AiToolCall {
     if (count != null) 'count': count!,
     if (chars != null) 'chars': chars!,
     if (seconds != null) 'seconds': seconds!,
+  };
+}
+
+final class AiUnresolved {
+  const AiUnresolved({
+    required this.provider,
+    required this.label,
+    this.page,
+    required this.held,
+    required this.since,
+  });
+
+  factory AiUnresolved.fromJson(Json json) => AiUnresolved(
+    provider: switch (json['provider']) { final v? => v as String, _ => throw const FormatException('provider') },
+    label: switch (json['label']) { final v? => v as String, _ => throw const FormatException('label') },
+    page: switch (json['page']) { null => null, final v => v as String },
+    held: switch (json['held']) { final v? => v as bool, _ => throw const FormatException('held') },
+    since: switch (json['since']) { final v? => (v as num).toInt(), _ => throw const FormatException('since') },
+  );
+
+  final String provider;
+  final String label;
+  final String? page;
+  final bool held;
+  final int since;
+
+  Json toJson() => {
+    'provider': provider,
+    'label': label,
+    if (page != null) 'page': page!,
+    'held': held,
+    'since': since,
   };
 }
 

@@ -7,6 +7,7 @@ use wordperch_providers_api::accounts::Setup;
 use wordperch_store::{Sqlite, Store};
 
 use crate::accounts::{Accounts, Wiring};
+use crate::codex::REVOKE;
 use crate::hosting::Hosting;
 use crate::keys::Keys;
 use crate::opencode;
@@ -41,6 +42,7 @@ where
         relay: opencode::bundled_relay(hosting.runtime.clone(), trust.into()),
         hosting,
         openrouter_api: setup.openrouter_api,
+        codex_revoke: env("WORDPERCH_CODEX_REVOKE").unwrap_or_else(|| REVOKE.to_owned()),
         keys: Keys::of::<V>(),
         settings: Settings::of::<I>(),
         begun: setup.earlier.map_or_else(Begun::default, Accounts::begun),

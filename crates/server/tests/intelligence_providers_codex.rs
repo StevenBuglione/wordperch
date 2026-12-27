@@ -8,6 +8,7 @@ mod support {
 
 mod codex_harness {
     mod image;
+    mod leaving;
     mod refusals;
     mod sign_in;
     mod thinking;
@@ -69,7 +70,7 @@ fn secrets() -> [String; 2] {
 }
 
 struct World {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     engine: FakeEngine,
     store: Arc<Store>,
     vault: Vault,
@@ -150,7 +151,7 @@ async fn world() -> World {
         harnesses,
     };
     World {
-        _dir: dir,
+        dir,
         engine,
         store,
         vault,

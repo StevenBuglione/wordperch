@@ -168,15 +168,37 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     refused(&cx.client.delete(As::Cookie(&tv), &path)?, 401, "sign_in_required")?;
     let removed = cx.client.delete(cx.reader(), &path)?.expect(200)?;
-    ensure!(removed.json()?.at("provider") == "openrouter", "{:?}", removed.body);
+    let left = removed.json()?;
+    ensure!(left.at("provider") == "openrouter", "{:?}", removed.body);
+    ensure!(
+        left.at("removed") == true && left.at("access") == "open",
+        "{:?}",
+        removed.body
+    );
+    let again = cx.client.delete(cx.reader(), &path)?.expect(200)?;
+    ensure!(again.json()?.at("access").is_null(), "{:?}", again.body);
     let after = cx.client.get(cx.reader(), BASE)?.expect(200)?;
     let state: &Value = after.json()?.at("connections").at(0).at("state");
     ensure!(state == "signed_out", "{state}");
+    let manage: &Value = after.json()?.at("connections").at(0).at("manage");
+    ensure!(manage == "https://openrouter.ai/settings/keys", "{manage}");
+    let unresolved: &Value = after.json()?.at("unresolved");
+    ensure!(unresolved == &serde_json::json!([]), "{unresolved}");
+    settle(cx, &format!("{path}/unresolved"))?;
     refused(
         &cx.client.delete(cx.reader(), &format!("{BASE}/nobody"))?,
         404,
         "ai_provider_not_found",
     )?;
+    Ok(())
+}
+
+fn settle(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
+    untrusted(cx, Method::DELETE, path, None)?;
+    signed_out(cx, &Method::DELETE, path, None)?;
+    let tv = tv(cx)?;
+    refused(&cx.client.delete(As::Cookie(&tv), path)?, 401, "sign_in_required")?;
+    cx.client.delete(cx.reader(), path)?.expect(204)?;
     Ok(())
 }
 

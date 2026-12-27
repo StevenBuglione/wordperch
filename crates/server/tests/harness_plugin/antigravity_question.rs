@@ -114,7 +114,7 @@ async fn signing_out_forgets_the_answer() {
     let booth = booth().await;
     booth.on().await;
     let connections = std::sync::Arc::clone(&booth.accounts.get(&booth.id).unwrap().connections);
-    assert!(connections.disconnect(ANN).await.unwrap());
+    assert!(connections.disconnect(ANN).await.unwrap().removed);
     assert_eq!(booth.asked().answer, Answer::Waiting);
     booth.agy.sign_in(ANN).await;
     assert_eq!(
