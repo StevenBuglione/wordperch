@@ -1,5 +1,6 @@
-use crate::rules::study::{StudyBlock, StudyHistory, StudyPage, clipped};
+use crate::rules::study::{StudyBlock, StudyHistory, StudyPage, StudySource, clipped};
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::language::Language;
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
 use wordperch_library_api::notes;
@@ -80,37 +81,66 @@ fn squeeze(text: &str) -> String {
     out
 }
 
-fn recap_scope(page: &StudyPage, numbered: bool) -> Option<String> {
+fn recap_scope(page: &StudyPage, numbered: bool, language: Language) -> Option<String> {
     if page.mode != "recap" || page.from.is_none() && page.person.is_none() {
         return None;
     }
     let up_to = page.up_to?;
     let start = page.from.unwrap_or(1);
-    let span = if !numbered {
-        "Recap of what you’ve read".to_owned()
-    } else if start >= up_to {
-        format!("Recap of chapter {up_to}")
-    } else {
-        format!("Recap of chapters {start}–{up_to}")
+    let span = match language {
+        Language::English if !numbered => "Recap of what you’ve read".to_owned(),
+        Language::English if start >= up_to => format!("Recap of chapter {up_to}"),
+        Language::English => format!("Recap of chapters {start}–{up_to}"),
+        Language::Spanish if !numbered => "Resumen de lo que has leído".to_owned(),
+        Language::Spanish if start >= up_to => format!("Resumen del capítulo {up_to}"),
+        Language::Spanish => format!("Resumen de los capítulos {start}–{up_to}"),
     };
+    let following = language.pick("following", "siguiendo a");
     Some(match &page.person {
-        Some(person) => format!("{span}, following {person}"),
+        Some(person) => format!("{span}, {following} {person}"),
         None => span,
     })
 }
 
-fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, card: bool, numbered: bool) -> String {
-    if card {
+#[derive(Clone, Copy)]
+struct Kind {
+    card: bool,
+    numbered: bool,
+}
+
+fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, kind: Kind, language: Language) -> String {
+    if kind.card {
+        let asked = language.pick("What does this passage mean?", "¿Qué significa este pasaje?");
         let quote = clipped(utf16::trim(&squeeze(quote)), 150);
-        format!(
-            "What does this passage mean?\n“{quote}”\n\n{}\n\n#flashcard",
-            block.text
-        )
+        format!("{asked}\n“{quote}”\n\n{}\n\n#flashcard", block.text)
     } else {
-        let scope = recap_scope(page, numbered).map_or_else(String::new, |s| format!("\n\n{s}"));
+        let scope = recap_scope(page, kind.numbered, language).map_or_else(String::new, |s| format!("\n\n{s}"));
         let tag = if page.mode == "explain" { "explanation" } else { "recap" };
         format!("{}{scope}\n\n#{tag}", block.text)
     }
+}
+
+fn already_kept(db: &Connection, kept: &Kept<'_>, source: &StudySource, bodies: [&str; 2]) -> Result<Option<String>> {
+    let [english, spanish] = bodies;
+    let same = db
+        .query_row(
+            "SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?
+                AND href=? AND start_offset=? AND end_offset=? AND quote=? AND body IN (?,?) AND placement IS NULL LIMIT 1",
+            params![
+                kept.reader,
+                kept.book,
+                kept.edition,
+                source.href,
+                source.start,
+                source.end,
+                source.quote,
+                english,
+                spanish
+            ],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(same)
 }
 
 pub fn save_paragraph<C: crate::Config>(
@@ -121,7 +151,12 @@ pub fn save_paragraph<C: crate::Config>(
     previous: Option<&str>,
     now: i64,
 ) -> Result<String> {
-    let Kept { reader, book, edition } = *kept;
+    let Kept {
+        reader,
+        book,
+        edition,
+        language,
+    } = *kept;
     let stale = || Error::Failure(STALE);
     let block = usize::try_from(selection.block)
         .ok()
@@ -163,25 +198,12 @@ pub fn save_paragraph<C: crate::Config>(
         return Ok(previous.to_owned());
     }
     let numbered = crate::assistant::last_printed::<C>(db, edition)?.is_some();
-    let body = note_body(page, block, &source.quote, selection.format == "card", numbered);
-    let same: Option<String> = db
-        .query_row(
-            "SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?
-                AND href=? AND start_offset=? AND end_offset=? AND quote=? AND body=? AND placement IS NULL LIMIT 1",
-            params![
-                reader,
-                book,
-                edition,
-                source.href,
-                source.start,
-                source.end,
-                source.quote,
-                body
-            ],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if let Some(same) = same {
+    let kind = Kind {
+        card: selection.format == "card",
+        numbered,
+    };
+    let [english, spanish] = Language::ALL.map(|each| note_body(page, block, &source.quote, kind, each));
+    if let Some(same) = already_kept(db, kept, source, [&english, &spanish])? {
         return Ok(same);
     }
     let input = notes::Input {
@@ -189,7 +211,7 @@ pub fn save_paragraph<C: crate::Config>(
         start: source.start,
         end: source.end,
         quote: source.quote.clone(),
-        body,
+        body: language.pick(english, spanish),
         chapter: Some(source.chapter),
         id: None,
         author: None,
