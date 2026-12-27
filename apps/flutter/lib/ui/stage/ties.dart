@@ -123,8 +123,11 @@ class _TiesPictureState extends State<TiesPicture>
     scope.touch(node.id, null, _question(node, scope));
   }
 
-  String _question(TieNode node, StageScope scope) =>
-      widget.ring ? scope.copy.what(node.name) : scope.copy.who(node.name);
+  String _question(TieNode node, StageScope scope) => hidden.contains(node.id)
+      ? scope.copy.missing
+      : widget.ring
+      ? scope.copy.what(node.name)
+      : scope.copy.who(node.name);
 
   void _remember(TieScene scene) {
     final head = scene.head;
@@ -407,7 +410,7 @@ class _TiesPictureState extends State<TiesPicture>
           for (final phrase in layout.phrases)
             if (phrase.of == node.id) phrase.words,
         ].join('. '),
-        hint: scope.asks && !veiled ? _question(node, scope) : null,
+        hint: scope.asks ? _question(node, scope) : null,
         excludeSemantics: true,
         onTap: taken,
         child: GestureDetector(

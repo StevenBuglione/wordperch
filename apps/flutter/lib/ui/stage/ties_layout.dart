@@ -52,6 +52,7 @@ class TiesLayout {
     final leader = named[head]!;
     final quote = open == head ? leader.line : '';
     final inner = left + indent;
+    final least = 17 / math.max(1, scaler.scale(17) / 17);
     var ease = 1.0;
     late double first, between, whole, own, said;
     late List<double> tells, others, tolds;
@@ -83,7 +84,7 @@ class TiesLayout {
               : 42) *
           ease;
       others = [for (var i = 0; i < many; i++) other(i) * ease];
-      tolds = [for (var i = 0; i < many; i++) math.max(17.0, told(i) * ease)];
+      tolds = [for (var i = 0; i < many; i++) math.max(least, told(i) * ease)];
       own =
           _name(leader.name, first, led).height +
           (leader.detail.isEmpty
@@ -107,13 +108,12 @@ class TiesLayout {
       if (between >= (many == 0 ? -1 : 20) && whole <= room) break;
     }
     between = between.clamp(12.0, many == 1 ? 104.0 : 92.0);
+    final telling = tells.where((tell) => tell > 0).length;
+    if (many > 1 && whole + between * many + 4 * telling > room) {
+      between = math.max(2, (room - whole - 4 * telling) / many);
+    }
     final near = many == 1 ? between : 4.0;
-    final taken =
-        whole +
-        between * many +
-        [
-          for (final tell in tells) tell > 0 ? near : 0.0,
-        ].fold(0.0, (sum, one) => sum + one);
+    final taken = whole + between * many + near * telling;
     var y = top + math.max(0, room - taken) * (many == 0 ? .36 : .42);
     y = _place(leader, first, Offset(ring ? inner : left, y), led, look.first);
     if (leader.detail.isNotEmpty) {

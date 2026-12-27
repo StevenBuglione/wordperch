@@ -15,6 +15,7 @@ import 'package:wordperch_playground/ui/cover_tint.dart';
 import 'package:wordperch_playground/ui/stage/anchors.dart';
 import 'package:wordperch_playground/ui/stage/edge_words.dart' show StageArea;
 import 'package:wordperch_playground/ui/stage/look.dart';
+import 'package:wordperch_playground/ui/stage/ties.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
 import 'support/broken_words.dart';
@@ -74,9 +75,34 @@ void main() {
     ...tester.semantics.simulatedAccessibilityTraversal(),
   ];
 
+  void whole(WidgetTester tester, String reason) {
+    final ties = find.byType(TiesPicture);
+    if (ties.evaluate().isEmpty) return;
+    final names = find.descendant(
+      of: ties,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Stack && widget.clipBehavior == Clip.none,
+      ),
+    );
+    final picture = tester.getRect(ties).inflate(1);
+    final boxes = [
+      for (final element in names.evaluate().skip(1))
+        tester.getRect(find.byElementPredicate((each) => each == element)),
+    ];
+    expect(boxes, isNotEmpty, reason: reason);
+    for (final box in boxes) {
+      expect(
+        box.top >= picture.top && box.bottom <= picture.bottom,
+        isTrue,
+        reason: '$reason: a name at $box leaves its picture $picture',
+      );
+    }
+  }
+
   void readable(WidgetTester tester, String reason) {
     expect(tester.takeException(), isNull, reason: reason);
     expect(brokenWords(tester, upTo: 9), isEmpty, reason: reason);
+    whole(tester, reason);
     final drawn = [
       for (final element in find.byType(RichText).hitTestable().evaluate())
         if (element.renderObject case final RenderParagraph words
@@ -213,7 +239,6 @@ void main() {
         expect(data.label, isNotEmpty, reason: name);
         if (!data.hasAction(SemanticsAction.tap)) continue;
         expect(data.flagsCollection.isButton, isTrue, reason: data.label);
-        if (data.label.startsWith('A name left out')) continue;
         expect(data.hint, isNotEmpty, reason: '$name: ${data.label}');
         touched.clear();
         node.owner!.performAction(node.id, SemanticsAction.tap);
@@ -235,7 +260,12 @@ void main() {
     );
     await Shown(tester).show([Spoken(card, const [])], still: true);
     final all = [for (final node in heard(tester)) node.label];
-    expect(all, contains('A name left out. half of them leave'));
+    final left = heard(tester)
+        .singleWhere(
+          (node) => node.label == 'A name left out. half of them leave',
+        )
+        .getSemanticsData();
+    expect(left.hint, 'What belongs here?');
     expect(all.where((words) => words.contains('Swarm.')), isEmpty);
     spoken.dispose();
   });
