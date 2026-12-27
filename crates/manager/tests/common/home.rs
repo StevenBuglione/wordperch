@@ -8,11 +8,11 @@ use rusqlite::Connection;
 use wordperch_manager::bundle::{self, Contents, Database, database_versions};
 use wordperch_manager::{ADDRESS_PROGRAM, Host as _, Installer, Reach, SERVER_PROGRAM, SERVICE, UPDATER};
 use wordperch_manager_api::{Install, Manager as _, Problem, Service, Source, Step};
-use wordperch_store::DATABASE_FILE;
+use wordperch_store::{DATABASE_FILE, Migration, migrations};
 use wordperch_testkit::registry::Registry;
 use wordperch_updates_api::{Asks, REQUEST_FILE, Request, STATE_FILE, State};
 
-use super::{Build, Computer, Home, SEED, unsigned};
+use super::{Build, Computer, Home, SEED, build, unsigned};
 
 impl Home {
     pub(crate) fn new() -> Self {
@@ -156,6 +156,44 @@ impl Home {
                 |row| row.get(0),
             )
             .unwrap()
+    }
+
+    pub(crate) fn went_back_from_yearly_dates(to: &Build) -> Self {
+        let yearly = |migration: &Migration| migration.version.as_str() == "148";
+        let home = Self::new();
+        home.install(&Build {
+            newest: migrations().iter().position(yearly).unwrap(),
+            ..build(1)
+        });
+        home.manager().update(&unsigned(&home.bundle(to)), &()).unwrap();
+        home.db()
+            .execute_batch(
+                r#"INSERT INTO home_date(id,title,starts,ends,words,created_at,yearly) VALUES
+                    ('fair','The fair','2020-07-04','2020-07-04','["fair"]',1800000000,1),
+                    ('dance','The dance','2020-08-04','2020-08-04','["dance"]',1800000000,1)"#,
+            )
+            .unwrap();
+        let kept = home.manager().rollback(false, &()).unwrap().kept.unwrap();
+        assert!(
+            kept.left_out
+                .iter()
+                .any(|line| line.starts_with("dates on the home page")),
+            "{kept:?}"
+        );
+        home.db().execute("DELETE FROM home_date WHERE id='dance'", []).unwrap();
+        home
+    }
+
+    pub(crate) fn yearly_dates(&self) -> Vec<String> {
+        let db = self.db();
+        let mut dates = db
+            .prepare("SELECT id FROM home_date WHERE yearly=1 AND created_at=1800000000")
+            .unwrap();
+        dates
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
     }
 
     pub(crate) fn read_on(&self, offset: i64) {

@@ -35,6 +35,7 @@ class ServerChange {
       percent = data['percent'] as int? ?? 0,
       automatic = data['automatic'] == true,
       at = data['at'] as int?,
+      returned = data['returned'] as int? ?? 0,
       code = _problem(data)?['code'] as String?,
       cause = _problem(data)?['cause'] as String?;
 
@@ -43,7 +44,7 @@ class ServerChange {
   final String version;
   final bool goingBack, automatic;
   final ChangeState state;
-  final int percent;
+  final int percent, returned;
   final int? at;
   final String? code, cause;
 
@@ -100,6 +101,12 @@ class ServerUpdate {
         when last.state.failed && (last.goingBack || last.version == latest) =>
       last,
     _ => null,
+  };
+
+  int get returned => switch (change) {
+    final last? when last.state == ChangeState.done && !last.goingBack =>
+      last.returned,
+    _ => 0,
   };
 
   static String? _link(String? address) =>

@@ -138,6 +138,32 @@ void main() {
     });
   });
 
+  testWidgets('what the version before had no place for is said to be back', (
+    tester,
+  ) async {
+    for (final (count, said) in [
+      (0, null),
+      (1, '1 thing the version before had no place for is back.'),
+      (3, '3 things the version before had no place for are back.'),
+    ]) {
+      final change =
+          updateChange('done', percent: 100)['change'] as Map<String, dynamic>;
+      final state = updateState(
+        updated: true,
+        more: {
+          'change': {...change, 'returned': count},
+        },
+      );
+      await _on(tester, FakeUpdates(state), (tour) async {
+        expect(
+          find.textContaining('had no place for'),
+          said == null ? findsNothing : findsOneWidget,
+        );
+        if (said != null) expect(find.text(said), findsOneWidget);
+      });
+    }
+  });
+
   testWidgets('a version that did not work says who runs now and why', (
     tester,
   ) async {
