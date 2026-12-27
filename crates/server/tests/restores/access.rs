@@ -1,3 +1,5 @@
+use wordperch_jobs::backup;
+
 use super::*;
 
 const FIRST: &str = "The sun sets at the airport.";
@@ -57,6 +59,50 @@ fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
     assert_eq!(
         (seen.status, &restore["passwords"], &restore["passkeys"]),
         (200, &Value::Null, &Value::Null)
+    );
+}
+
+impl Server {
+    fn has_a_backup_from_before_readers_limited_tvs(&self) -> String {
+        let before = self.root.join("before.sqlite3");
+        self.sql(&format!("VACUUM INTO '{}'", before.display()));
+        Connection::open(&before)
+            .unwrap()
+            .execute_batch(
+                "ALTER TABLE display_device DROP COLUMN own_ai;
+                 DELETE FROM flyway_schema_history WHERE CAST(version AS INTEGER)>=146;",
+            )
+            .unwrap();
+        let plan = backup::Plan {
+            directory: &self.backups(),
+            assets: &self.root.join("assets"),
+            origin: backup::Origin::Manual,
+            keep: None,
+        };
+        let made = backup::run(&wordperch_store::Store::open(before).unwrap(), plan, &mut |_, _| true).unwrap();
+        assert_eq!(made.schema, 145);
+        self.newest("manual")
+    }
+}
+
+#[test]
+fn a_restore_keeps_what_each_tv_may_do_even_from_a_backup_that_does_not_know_it() {
+    let server = Server::claimed();
+    let before = server.has_a_backup_from_before_readers_limited_tvs();
+    server.sql(
+        "INSERT INTO display_device(id,principal_id,name,verifier,expires_at,own_ai)
+           VALUES('tv-no','ann','Den','no',9999999999,0),('tv-plans','ann','Hall','plans',9999999999,2),
+                 ('tv-all','ann','Loft','all',9999999999,1)",
+    );
+    let ended = server.restore(&before);
+    assert_eq!(
+        (&ended["state"], &ended["accessKept"]),
+        (&json!("done"), &json!(true)),
+        "{ended}"
+    );
+    assert_eq!(
+        server.list("SELECT id||' '||own_ai FROM display_device ORDER BY id"),
+        ["tv-all 1", "tv-no 0", "tv-plans 2"]
     );
 }
 

@@ -174,7 +174,7 @@ If the older release can open the database, only the program changes and everyth
 
 **What doesn't come back:**
 
-- anything the older version has no place for.;
+- anything the older version has no place for, such as a series or number somebody gave a book from a connected library, before build 286. Other edited details come along;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn;
 - new loans and automations. They have to be set up again.
