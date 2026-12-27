@@ -113,6 +113,11 @@ pub(super) fn heard(line: &str) -> Reaction {
     events.fold(Reaction::default(), |all, one| all.stdout(&event(one)))
 }
 
+pub(super) fn refuses(sentence: &str) -> Reaction {
+    let refused = json!({"event": "failed", "why": "refused", "line": sentence, "on": false});
+    Reaction::default().stdout(&event(&refused)).exit(1)
+}
+
 struct UnpacksLines;
 
 impl Program for UnpacksLines {

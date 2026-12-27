@@ -113,7 +113,7 @@ tools/dev/flutter-reader
 python3 -I tests/integration/offhost_restore.py rehearse --host NAME
 ```
 
-`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
+`NAME` is a machine in the private inventory that `tools/dev/remote` reads. The command holds that machine's lock. The source side runs the pinned Kavita in Docker with two separate fixture libraries, and the built server with an owner, two invited readers and a third Kavita account that was never invited. Each reader has a position, a note and a bookmark, and one reader has a paired display. The script takes a verified `create-with-originals` snapshot and then writes one more bookmark after the snapshot. It stops Kavita and archives its config volume, media and program files, and copies the key and build separately. Everything goes with rsync over SSH into a new private directory on the target. The target needs Python 3.12 and no root, Docker or internet. A Rust build from a Nix shell links against the Nix store, so the target needs the same store paths. To rehearse with what people install instead, unpack a release and name its folder with `--release`. The script's own help says how. Kavita and WordPerch bind to loopback only. The script prints a JSON report and removes the directory afterwards.
 
 On the target it checks:
 - every file of the recovery set against its digest;
@@ -127,7 +127,29 @@ On the target it checks:
 
 It then damages copies of the set to show how an incomplete backup fails.
 
+### Rehearsal of December 27, 2026
+
+The whole recovery again, with the Rust server as people install it: the release bundle of build 295 (`6cff06eb7`), unpacked and unchanged.
+
+| | Source | Target |
+| --- | --- | --- |
+| Host | NixOS 26.11, kernel 6.18, x86_64, 24 cores | Ubuntu 24.04.4, kernel 6.8, x86_64, 16 cores, 31 GB |
+| WordPerch | 0.1.0, build 295, schema 160 | The same bundle, schema 160 after restore |
+| Kavita | 0.9.1.4, pinned image `sha256:31181a32…` in Docker 29.9 | 0.9.1.4, the same image's program files run without Docker |
+
+The recovery set was 11 files and 769 MB, and took 7.9 seconds to copy on the local network. From the copied set to the last check, recovery took 8.4 seconds: Kavita was ready after 5.1 s and WordPerch after 7.9 s. Every check above passed, and the target directory was removed afterwards. The damaged and incomplete sets were refused as in December's first rehearsal below, with the same messages.
+
+What happened without the right key:
+
+- **The key is missing.** The server starts and readers can sign in, but asking for their place in a book answers `reader_unavailable`, and connecting Kavita again is refused the same way. Their places are still in the database.
+- **A different key.** Readers can sign in, and their places are still in the database. Until they connect Kavita again, their books answer `sign_in_required`. After that their places are back.
+- **The right key comes back later.** A reader who changed nothing in between gets in at once. One who connected Kavita again under the other key has to do it once more, and then has their place too.
+
+The same rehearsal with build 292 found that nobody could connect Kavita again under a different key. That is fixed in build 295.
+
 ### Rehearsal of December 13, 2026
+
+This one ran the retired Kotlin server.
 
 | | Source | Target |
 | --- | --- | --- |

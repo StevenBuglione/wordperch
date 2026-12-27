@@ -11,6 +11,7 @@ import '../../domain/wire_values.dart' show items;
 import '../../kit.dart';
 import '../../ui/answer_card.dart';
 import '../../ui/cover_tint.dart';
+import '../../ui/selectable_words.dart';
 import '../chat/chat_words.dart';
 import '../composer/desk.dart';
 import '../helpers/suggested.dart';
@@ -175,7 +176,7 @@ class ClearAnswer extends StatelessWidget {
     OpenPlace place,
   ) {
     var chosen = '';
-    return SelectionArea(
+    return SelectableWords(
       onSelectionChanged: (value) => chosen = value?.plainText ?? '',
       contextMenuBuilder: (context, region) =>
           AdaptiveTextSelectionToolbar.buttonItems(
