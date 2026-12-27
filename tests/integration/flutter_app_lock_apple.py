@@ -4,7 +4,9 @@
 
 It makes its own simulator and removes it at the end. The app is a copy with tool/lock_simulator.dart, which reads what
 VoiceOver could read and taps by name. The copy also counts Face ID's questions and opens the app the way Spotlight and
-the shortcut do, because nothing outside a simulator can press those. The server is flutter_apple.py's, on this Mac.
+the shortcut do, because nothing outside a simulator can press those. A simulator's Keychain hands out the secret
+without asking for a face, which an iPhone must not do, so the copy asks before it reads the secret. The server is
+flutter_apple.py's, on this Mac.
 What it can't do: press Cancel on Face ID's own question, tap a notification or take a call.
 """
 from http.server import ThreadingHTTPServer
@@ -67,6 +69,16 @@ enum LockLab {
 }
 """
 
+ASKS_FIRST = """context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { passed, _ in
+      guard passed else {
+        DispatchQueue.main.async {
+          Self.prompting = false
+          reply(nil)
+        }
+        return
+      }
+      var found: CFTypeRef?"""
+
 
 def staged(stage, desk):
     host = stage / "ios/Runner"
@@ -74,6 +86,7 @@ def staged(stage, desk):
     shelf.write_text("import Security\nimport UIKit\nimport notify\n" + shelf.read_text() + DOORS % (desk, desk))
     for name, before, after in (("BiometricsBridge.swift", "Self.prompting = true", "Self.prompting = true; LockLab.count()"),
                                 ("BiometricsBridge.swift", "SecItemAdd(entry as CFDictionary, nil)", "LockLab.keeps(entry)"),
+                                ("BiometricsBridge.swift", "work.async {\n      var found: CFTypeRef?", ASKS_FIRST),
                                 ("AppDelegate.swift", "biometrics = BiometricsBridge(", "LockLab.listen(); biometrics = BiometricsBridge(")):
         source = (host / name).read_text()
         assert before in source, (name, before)
@@ -275,7 +288,7 @@ def built(work, desk):
     sources = sorted(path for part in ("lib", "ios/Runner", "tool/lock_simulator.dart", "pubspec.lock")
                      for path in ([ROOT / "apps/flutter" / part] if (ROOT / "apps/flutter" / part).is_file()
                                   else (ROOT / "apps/flutter" / part).rglob("*")) if path.suffix in {".dart", ".swift", ".plist", ".lock"})
-    made_from = sha256((STAGE + DOORS).encode() + b"".join(path.read_bytes() for path in sources)).hexdigest()
+    made_from = sha256((STAGE + DOORS + ASKS_FIRST).encode() + b"".join(path.read_bytes() for path in sources)).hexdigest()
     if app.is_dir() and note.is_file() and note.read_text() == made_from:
         return app
     shutil.rmtree(app, ignore_errors=True)
