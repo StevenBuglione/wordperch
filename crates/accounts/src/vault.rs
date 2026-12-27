@@ -421,6 +421,10 @@ mod tests {
             .map(|secret| secret.as_str().to_owned())
     }
 
+    fn fits(db: &Connection, aead: &Aead) -> bool {
+        wordperch_store::every_lock_opens(db, |lock| aead.may_open(lock)).unwrap()
+    }
+
     #[test]
     fn a_wrong_key_file_costs_only_what_was_linked_again_under_it() {
         let mut db = database();
@@ -435,6 +439,8 @@ mod tests {
         let handle = link(&tx, &right, "ann", OPENROUTER, "ann's key", 10).unwrap();
         link(&tx, &right, "ben", CODEX, "ben's sign-in", 10).unwrap();
 
+        assert!(fits(&tx, &right));
+        assert!(!fits(&tx, &wrong));
         assert_eq!(secret(&tx, &wrong, "ann", OPENROUTER), None);
         assert_eq!(
             link(&tx, &wrong, "ann", OPENROUTER, "linked again", 12).unwrap(),
@@ -442,6 +448,8 @@ mod tests {
         );
         assert_eq!(secret(&tx, &wrong, "ann", OPENROUTER).as_deref(), Some("linked again"));
         assert_eq!(secret(&tx, &wrong, "ann", CODEX), None);
+        assert!(!fits(&tx, &wrong), "ben's sign-in still doesn't open");
+        assert!(fits(&tx, &right), "every reader has a key that opens");
 
         assert_eq!(secret(&tx, &right, "ben", CODEX).as_deref(), Some("ben's sign-in"));
         assert_eq!(secret(&tx, &right, "ann", CODEX).as_deref(), Some("ann's sign-in"));
@@ -456,6 +464,7 @@ mod tests {
         let current = current_key(&tx, "ann").unwrap().unwrap();
         assert!(reader_key(&right, "ann", &current).is_some());
         assert_eq!(keys_before(&tx, "ann").unwrap().len(), 1);
+        assert!(fits(&tx, &right));
         assert_eq!(keys_before(&tx, "ben").unwrap(), Vec::<Vec<u8>>::new());
     }
 
