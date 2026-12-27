@@ -61,18 +61,19 @@ class _BookEvidenceState extends State<BookEvidence> {
         tv: tv,
       ),
     ]);
+    String when(String time, Json item) => switch (a.printed(item['chapter'])) {
+      final number? => w.studyWhenChapter(time, number),
+      null => time,
+    };
     Widget trail() {
       final selected = entries[cursor];
-      final counts = <int, int>{};
-      for (final item in entries) {
-        final n = item['chapter'] as int;
-        counts[n] = (counts[n] ?? 0) + 1;
-      }
-      final indices = <int, int>{};
-      String name(int ch) {
-        if (counts[ch] == 1) return w.studyChShort(ch);
-        final n = indices[ch] = (indices[ch] ?? 0) + 1;
-        return '${w.studyChShort(ch)} · $n';
+      final places = [for (final item in entries) a.printed(item['chapter'])];
+      String name(int index) {
+        final number = places[index];
+        final said = number == null ? w.studyPassage : w.studyChShort(number);
+        if (places.where((one) => one == number).length == 1) return said;
+        final nth = places.take(index + 1).where((one) => one == number).length;
+        return '$said · $nth';
       }
 
       return group([
@@ -81,10 +82,7 @@ class _BookEvidenceState extends State<BookEvidence> {
             entries.length <= 3 &&
             MediaQuery.textScalerOf(context).scale(16) < 23)
           ReaderSegments<int>(
-            values: {
-              for (final (i, item) in entries.indexed)
-                i: name(item['chapter'] as int),
-            },
+            values: {for (final (i, _) in entries.indexed) i: name(i)},
             selected: cursor,
             choose: (i) => setState(() => cursor = i),
           )
@@ -93,13 +91,10 @@ class _BookEvidenceState extends State<BookEvidence> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (i, item) in entries.indexed)
+              for (final (i, _) in entries.indexed)
                 ChoiceChip(
                   label: FitLine(
-                    Text(
-                      name(item['chapter'] as int),
-                      style: TextStyle(fontSize: size),
-                    ),
+                    Text(name(i), style: TextStyle(fontSize: size)),
                   ),
                   selected: i == cursor,
                   onSelected: (_) => setState(() => cursor = i),
@@ -127,14 +122,8 @@ class _BookEvidenceState extends State<BookEvidence> {
         return trail();
       case AnswerBlock.compare:
         return StudyColumns(
-          passage(
-            w.studyWhenChapter(w.studyEarlier, entries.first['chapter']),
-            entries.first,
-          ),
-          passage(
-            w.studyWhenChapter(w.studyLater, entries.last['chapter']),
-            entries.last,
-          ),
+          passage(when(w.studyEarlier, entries.first), entries.first),
+          passage(when(w.studyLater, entries.last), entries.last),
         );
       case AnswerBlock.practice:
         final quote = a.moments.last['quote'] as String;
@@ -166,7 +155,10 @@ class _BookEvidenceState extends State<BookEvidence> {
         ]);
       case AnswerBlock.recall:
         final moment = a.moments.first;
-        final label = w.studyRecallPassage(moment['chapter']);
+        final label = switch (a.printed(moment['chapter'])) {
+          final number? => w.studyRecallPassage(number),
+          null => w.studyPassage,
+        };
         if (widget.reveal == null) return passage(label, moment);
         return group([
           text(label, size, bold: true),
@@ -185,11 +177,14 @@ class _BookEvidenceState extends State<BookEvidence> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: text((item['label'] ?? item['quote']) as String, size),
-              trailing: text(
-                w.studyChShort(item['chapter']),
-                size,
-                color: muted,
-              ),
+              trailing: switch (a.printed(item['chapter'])) {
+                final number? => text(
+                  w.studyChShort(number),
+                  size,
+                  color: muted,
+                ),
+                null => null,
+              },
               onTap: () => widget.read(item),
             ),
         ]);
@@ -232,7 +227,9 @@ class BookSources extends StatelessWidget {
   final BookAnswer answer;
   @override
   Widget build(BuildContext context) {
-    final chapters = answer.chapters;
+    final chapters = answer.chapters
+        .where((chapter) => answer.printed(chapter) != null)
+        .toList();
     if (chapters.isEmpty) return const SizedBox.shrink();
     final w = context.words;
     final from = (answer.usedNote

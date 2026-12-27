@@ -2,6 +2,8 @@ use http_body_util::BodyExt as _;
 
 use super::*;
 
+mod numbers;
+
 const ANN: Owner<'static> = Owner::new("ann", "s1");
 
 fn page(mode: &str, message: &str) -> StudyPage {

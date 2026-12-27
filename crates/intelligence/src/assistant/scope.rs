@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
+use crate::rules::ask::{SourceRequest, StudySource, study_sources};
 use crate::rules::recap::{RecapScopes, recap_scopes};
 use crate::rules::scope::{Note, Scope, ask_scope, numbered};
 use rusqlite::Connection;
@@ -48,6 +49,25 @@ pub fn read_scope<C: crate::Config>(db: &Connection, principal: &str, edition: &
     let begins =
         <C::Printed as wordperch_reading_api::printed::Printed<wordperch_store::Sqlite>>::chapters(db, edition)?;
     Ok(numbered(scope, &begins, place))
+}
+
+pub fn sources<C: crate::Config>(
+    db: &Connection,
+    edition: &str,
+    scope: &Scope,
+    request: &SourceRequest,
+) -> Result<Vec<StudySource>> {
+    let mut sources = study_sources(scope, request);
+    for source in sources.iter_mut().filter(|source| !scope.prints(source.chapter)) {
+        source.chapter_title =
+            <C::Printed as wordperch_reading_api::printed::Printed<wordperch_store::Sqlite>>::chapter_name(
+                db,
+                edition,
+                &source.href,
+                source.start,
+            )?;
+    }
+    Ok(sources)
 }
 
 pub fn last_printed<C: crate::Config>(db: &Connection, edition: &str) -> Result<Option<i32>> {

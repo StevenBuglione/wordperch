@@ -149,6 +149,12 @@ pub struct RecapScopes {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 8)]
     pub people: Option<Vec<String>>,
+    #[wire(
+        description = "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub numbered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -240,6 +246,12 @@ pub struct StudyPage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, default = "0")]
     pub withheld: Option<i64>,
+    #[wire(
+        description = "False when the book prints no chapter numbers. The numbers here then only tell its chapters apart and are never shown."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub numbered: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -385,6 +397,10 @@ pub struct StudySource {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub highlighted: Option<bool>,
+    #[wire(description = "The chapter's name, when the book prints no number for it.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

@@ -28,6 +28,8 @@ pub struct StudySource {
     pub names: Vec<String>,
     #[serde(default)]
     pub highlighted: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -295,6 +297,7 @@ fn sources_of(
             quote: string(&quote),
             names,
             highlighted: marked(notes, p),
+            chapter_title: None,
         };
         if !out
             .iter()
