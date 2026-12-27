@@ -96,6 +96,7 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     let started = Instant::now();
     let line = api.live.reader(&reader.grant.id);
     if waiting.is_empty()
+        && tv.knows(ai)
         && let Some(_place) = api.live.place(&tv.line)
     {
         while waiting.is_empty() {
@@ -118,6 +119,7 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
             }
         }
     }
+    tv.says(ai);
     let reply = DisplayWaiting {
         commands: requests(waiting),
         server: api.live.boot().to_owned(),
