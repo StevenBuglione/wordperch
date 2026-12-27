@@ -68,6 +68,18 @@ void main() {
     expect((await mark(tester, Icons.more_horiz, phone)).$1, 22);
   });
 
+  testWidgets('a round close button on a plain sheet has the same cross', (
+    tester,
+  ) async {
+    Future<double> cross(Size screen) async {
+      await show(tester, circle('Close', Icons.close, () {}), screen);
+      return tester.widget<WpGlyph>(find.byType(WpGlyph)).size!;
+    }
+
+    expect(await cross(phone), closeTo(33.4, .1));
+    expect(await cross(wide), 22);
+  });
+
   testWidgets('wide pages and buttons without glass keep their symbols', (
     tester,
   ) async {

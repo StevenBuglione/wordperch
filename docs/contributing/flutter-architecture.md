@@ -105,7 +105,7 @@ A phone's cover grid follows the text size, so titles and authors stay whole. It
 
 A word never breaks in the middle without a hyphen. From a text size setting of about 1.6, `Unbroken` (`lib/ui/unbroken.dart`) makes one line of text smaller until its longest word fits. It never goes below 11 points. A word that is still too long is then divided with a hyphen, and a screen reader still says it whole. Addresses, codes and words with digits get no hyphen, because it would look like a part of them. `text()` does this for everything it draws on more than one line. Wrap a plain `Text` in `Unbroken.of`. At those sizes a row's cover or picture also moves above its words, and the words aren't cut. `test/server_largest_text_test.dart` opens every page of Settings and Your server, films, a book's music and the note lists at the largest size.
 
-The symbols in a phone's glass circles are as large as Apple's. `CircleMark` (`lib/ui/circle_mark.dart`) holds the sizes, measured beside native buttons on iOS 27.2: 28 points with a medium stroke in a 44-point circle, and larger for back and close. Wide pages, the TV and buttons without glass keep their own size. `test/circle_mark_test.dart` checks both.
+The symbols in a phone's glass circles are as large as Apple's. `CircleMark` (`lib/ui/circle_mark.dart`) holds the sizes, measured beside native buttons on iOS 27.2: 28 points with a medium stroke in a 44-point circle, and larger for back and close. A close button on a plain sheet has the same cross. Wide pages, the TV and buttons without glass keep their own size. `test/circle_mark_test.dart` checks both.
 
 ## Answers and models on a phone
 
