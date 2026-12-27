@@ -49,6 +49,27 @@ void main() {
     });
   });
 
+  testWidgets('a camera at the side takes nothing off the other end', (
+    tester,
+  ) async {
+    const window = Size(1194, 834), camera = 84.5, corner = 46.5;
+    await PhoneTour.run(
+      tester,
+      screen: window,
+      edges: const FakeViewPadding(left: camera, right: corner),
+      (tour) async {
+        for (final page in const ['home', 'library', 'notes']) {
+          await tour.visit([page]);
+          await tour.settle(20);
+          final badge = tester.getRect(
+            find.byType(AccountBadge).hitTestable().first,
+          );
+          expect(badge.right, lessThanOrEqualTo(window.width - corner - 20));
+        }
+      },
+    );
+  });
+
   for (final window in const [_upright, Size(1179, 820), _wide]) {
     testWidgets('a new book says its length once at $window', (tester) async {
       await PhoneTour.run(tester, screen: window, state: 'catalogue', (
