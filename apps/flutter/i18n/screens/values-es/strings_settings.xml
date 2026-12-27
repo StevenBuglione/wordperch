@@ -1172,4 +1172,8 @@
     <string name="connect_remove_note">WordPerch deja de usarla al momento. Quitarla aquí no la cancela en %1$s.</string>
     <string name="connect_may_folders">Leer archivos en las carpetas que eligió el propietario</string>
     <string name="connect_may_text">Leer pasajes solo hasta donde has leído</string>
+    <string name="settings_credential_account">Cuenta de %1$s</string>
+    <string name="settings_credential_library">Cuenta de la biblioteca</string>
+    <string name="settings_credential_sign_in">Inicio de sesión en %1$s</string>
+    <string name="settings_credential_key">Clave de API de %1$s</string>
 </resources>
