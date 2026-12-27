@@ -12,6 +12,7 @@ use wordperch_content::helper::{Helper, Limits};
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER, RESTRICTED, SECTIONS};
 
+use super::super::index;
 use crate::Tested;
 use crate::api::Api;
 use crate::api::plugins::with_drafts;
@@ -195,7 +196,18 @@ impl World {
             }
         };
         tokio::time::timeout(PATIENCE, done).await.unwrap();
-        super::super::index::everything(&self.api).await.ok().unwrap();
+        self.index().await;
+    }
+
+    pub(super) async fn index(&self) {
+        for (_, plugin) in index::plugins(&self.api, true).await.ok().unwrap() {
+            let read = async {
+                while index::look(Arc::clone(&self.api), plugin.clone()).await.is_err() {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+            };
+            tokio::time::timeout(PATIENCE, read).await.unwrap();
+        }
     }
 
     pub(super) async fn reply(

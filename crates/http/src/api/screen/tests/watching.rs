@@ -1,7 +1,6 @@
 use axum::http::Method;
 use serde_json::{Value, json};
 
-use super::super::index;
 use super::super::{Route, route};
 use super::world::{ANN, BOB, BOOK, FILES, TV, World};
 
@@ -272,7 +271,7 @@ async fn a_film_kept_off_the_tv_is_gone_from_it_and_a_folder_from_whom_it_is_kep
     assert_eq!(titles(&world.get(BOB, "me/video").await).len(), 2);
     let nowhere = json!({"readers": [ANN], "section": "nowhere"});
     assert_eq!(world.send(ANN, "PUT", &readers, &nowhere).await.0, 404);
-    index::everything(&world.api).await.ok().unwrap();
+    world.index().await;
     assert_eq!(titles(&world.get(BOB, "me/video").await).len(), 2);
 }
 
