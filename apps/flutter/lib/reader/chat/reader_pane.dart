@@ -9,6 +9,7 @@ import '../../data/offline/platform_store.dart';
 import '../../domain/reading_question.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask.dart';
 import '../ask_controller.dart';
@@ -605,7 +606,7 @@ class _PaneHeader extends StatelessWidget {
     final travel = motion;
     void finish([double? velocity]) =>
         travel?.finish(context, expand == null, velocity, resize, minimize);
-    return GestureDetector(
+    return HandDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: travel == null ? null : (_) => travel.begin(height),
       onVerticalDragUpdate: travel == null

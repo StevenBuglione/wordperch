@@ -1,6 +1,8 @@
 mod ages;
 mod arriving;
+mod failing;
 mod links;
+mod rounds;
 mod subtitles;
 mod trailers;
 mod watching;

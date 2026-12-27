@@ -9,7 +9,15 @@ import 'note_changes.dart';
 import 'replay.dart';
 import 'storage.dart';
 
-bool retryNote(ApiFailure e) => holdsForAll(e);
+bool retryNote(ApiFailure e) =>
+    e.unavailable ||
+    e.code.startsWith('http_') ||
+    const {
+      'checkpoint_reader_changed',
+      'sign_in_required',
+      'reader_session_expired',
+      'no_library',
+    }.contains(e.code);
 
 typedef SubmitNote = Future<Json?> Function(Json operation);
 
@@ -34,7 +42,9 @@ class NoteQueue extends Replay with NoteChanges {
   @override
   bool get pending {
     final skipped = blocked;
-    return waiting.any((v) => !skipped.contains(v['id']) && !_rests(v));
+    return waiting.any(
+      (v) => !skipped.contains(v['id']) && !_closed.contains(v['bookId']),
+    );
   }
 
   bool _rests(Json op) =>
@@ -43,7 +53,6 @@ class NoteQueue extends Replay with NoteChanges {
   @override
   Future<void> reload() {
     _closed.clear();
-    _passed.clear();
     return super.reload();
   }
 
@@ -159,9 +168,13 @@ class NoteQueue extends Replay with NoteChanges {
   Future<void> send() async {
     try {
       if (!active || !await verify()) return;
+    } on ApiFailure catch (e) {
+      put(e);
+      return;
     } on Object catch (_) {
       return;
     }
+    _passed.clear();
     int refused = 0, kept = 0;
     while (active) {
       final next = await _begin();
@@ -176,7 +189,11 @@ class NoteQueue extends Replay with NoteChanges {
           break;
         }
       } on ApiFailure catch (e) {
-        if (!active || retryNote(e)) break;
+        if (!active) break;
+        if (holdsForAll(e)) {
+          put(e);
+          break;
+        }
         if (e.code == 'book_not_found' && next['kind'] != 'delete') {
           _closed.add(next['bookId'] as String);
           if (next['away'] != true && await _setAside(next)) kept++;
@@ -186,6 +203,7 @@ class NoteQueue extends Replay with NoteChanges {
         final gone = next['kind'] == 'delete' && e.code == 'note_not_found';
         rejected = !gone && !conflict;
         if (rejected && !neverStorable(e)) {
+          put(e);
           _passed.add(next['id'] as String);
           continue;
         }

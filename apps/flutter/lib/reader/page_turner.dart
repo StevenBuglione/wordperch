@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../domain/curl_shape.dart';
 import '../domain/turn_motion.dart';
+import '../ui/hand_speed.dart';
 import '../ui/haptics.dart';
 import '../ui/motion.dart';
 import 'page_curl.dart';
@@ -267,7 +268,7 @@ class PageTurnerState extends State<PageTurner> with TickerProviderStateMixin {
                 ),
               ),
             if (widget.enabled)
-              GestureDetector(
+              HandDetector(
                 key: const ValueKey('turn'),
                 excludeFromSemantics: true,
                 supportedDevices: const {PointerDeviceKind.touch},

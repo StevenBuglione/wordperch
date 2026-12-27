@@ -8,6 +8,7 @@ import '../../data/free_models.dart';
 import '../../data/reading_models.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
+import '../../ui/foot_room.dart';
 import '../chat/phone_sheet.dart';
 import '../chat/terms.dart';
 import '../components.dart';
@@ -375,10 +376,14 @@ class _ChatRouteState extends State<ChatRoute> {
   @override
   Widget build(BuildContext context) {
     final edge = MediaQuery.paddingOf(context);
+    final foot = FootRoom.over(
+      edge.bottom,
+      otherwise: math.max(10, edge.bottom),
+    );
     return Scaffold(
       backgroundColor: Tones.of(context).navigationCanvas,
       body: SafeArea(
-        minimum: const EdgeInsets.only(bottom: 10),
+        minimum: EdgeInsets.only(bottom: foot),
         child: PhoneChrome(
           button: null,
           clearance: 0,
@@ -387,7 +392,7 @@ class _ChatRouteState extends State<ChatRoute> {
             top: edge.top,
             left: edge.left,
             right: edge.right,
-            bottom: math.max(10, edge.bottom),
+            bottom: foot,
           ),
           child: Stack(
             fit: StackFit.expand,

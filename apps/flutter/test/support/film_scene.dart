@@ -29,6 +29,7 @@ void filmVisit(
   double textScale = 1,
   int? watched,
   String? last,
+  FakeViewPadding? edges,
 }) => testWidgets(name, (tester) async {
   final server = FilmServer()
     ..remembers = true
@@ -60,6 +61,7 @@ void filmVisit(
       ));
     },
     screen: screen,
+    edges: edges,
     textScale: textScale,
     replies: server.replies,
   );

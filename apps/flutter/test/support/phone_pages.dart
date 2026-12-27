@@ -585,7 +585,7 @@ final phonePages = <PhonePage>[
   }),
   _tabs('Chats', ['Chats']),
   _tabs('A new chat', ['Chats', '?All chats', 'New chat']),
-  _link('?All chats', ['chats']),
+  _link('All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
     final session = t.session;

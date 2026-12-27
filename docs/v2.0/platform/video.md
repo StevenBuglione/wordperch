@@ -374,6 +374,9 @@ Search never wait for a plugin. The [budgets for large libraries](large-librarie
 - **Changes.** As soon as a plugin has written down what changed in its folders, when an admin asks, and otherwise every
   15 minutes, the server reads the changes or compares revisions, then fetches only what differs. An item counts as gone
   only after a complete list without it.
+- **A failed or late answer.** The server asks that plugin again after 10 seconds, then after 1 and 5 minutes, then as
+  usual. A service that names a longer wait gets it. Each plugin is looked at on its own, so one that hangs holds up no
+  other (`crates/http/src/api/screen/rounds.rs`).
 - **Source off or unreachable.** Its items stay, marked "Your Plex server isn't answering". Another copy plays if there
   is one.
 - **One film, many copies.** The server's own record of a film, series, season or episode is a **screen work**. Copies

@@ -127,6 +127,7 @@ class LeftPlaces {
   Future<int> send({
     required Future<bool> Function(String book) refused,
     required Future<bool> Function() mine,
+    void Function(ApiFailure refusal)? held,
     String? only,
   }) async {
     await _places.refresh();
@@ -151,7 +152,11 @@ class LeftPlaces {
           if (arrived) sent++;
         }
       } on ApiFailure catch (failure) {
-        if (!neverStorable(failure)) continue;
+        if (!neverStorable(failure)) {
+          held?.call(failure);
+          if (holdsForAll(failure)) return sent;
+          continue;
+        }
       }
       await remove(place);
     }

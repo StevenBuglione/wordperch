@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/foot_room.dart';
 import '../chat/phone_passage.dart';
 import '../composer/hub.dart';
 import '../composer/open_book.dart' show PagePassage;
@@ -87,6 +88,7 @@ class _BesideTalk extends State<BesideTalk> {
     final open = hub != null;
     final beside = room.besides;
     const inset = WideRoom.inset;
+    final foot = FootRoom.over(around.padding.bottom, otherwise: inset);
     final low = WideRoom.below(around.size.height);
     final taken = !open
         ? Size.zero
@@ -98,8 +100,8 @@ class _BesideTalk extends State<BesideTalk> {
       around.size.height - taken.height,
     );
     final panel = beside
-        ? Size(WideRoom.talk, around.size.height - _top(around) - inset)
-        : Size(around.size.width - 2 * inset, low - inset);
+        ? Size(WideRoom.talk, around.size.height - _top(around) - foot)
+        : Size(around.size.width - 2 * inset, low - foot);
     final time = _moving ? motion(context, 320) : Duration.zero;
     final reading = around.copyWith(
       size: page,
@@ -140,7 +142,7 @@ class _BesideTalk extends State<BesideTalk> {
             duration: time,
             curve: curve,
             end: open || !beside ? inset : -panel.width - inset,
-            bottom: open || beside ? inset : -panel.height - inset,
+            bottom: open || beside ? foot : -panel.height - inset,
             width: panel.width,
             height: panel.height,
             child: hub == null

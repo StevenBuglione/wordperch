@@ -8,6 +8,7 @@ import '../domain/page_numbers.dart';
 import '../domain/scrub_line.dart';
 import '../kit.dart';
 import '../ui/faded_glass.dart';
+import '../ui/foot_room.dart';
 import '../ui/haptics.dart';
 import 'chapter_name.dart';
 import 'components.dart';
@@ -165,13 +166,14 @@ class _PageScrubberState extends State<PageScrubber>
           final length = math.min(_length, box.maxHeight * .5);
           final line = _line(numbers, length);
           final top = (box.maxHeight - length) / 2;
+          final side = FootRoom.right(MediaQuery.viewPaddingOf(context));
           return Stack(
             fit: StackFit.expand,
             children: [
               if (_page case final page?)
-                _label(context, numbers, line, top, page, box.maxWidth),
+                _label(context, numbers, line, top, page, box.maxWidth, side),
               Positioned(
-                right: 0,
+                right: side,
                 width: _reach,
                 top: top - 22,
                 height: length + 44,
@@ -235,6 +237,7 @@ class _PageScrubberState extends State<PageScrubber>
     double top,
     int page,
     double width,
+    double side,
   ) {
     final words = context.words, tone = Tones.of(context);
     final at = numbers.at(page);
@@ -243,8 +246,8 @@ class _PageScrubberState extends State<PageScrubber>
     return AnimatedBuilder(
       animation: _grip,
       builder: (context, child) => Positioned(
-        right: _reach,
-        width: math.min(230, width - _reach - 40),
+        right: _reach + side,
+        width: math.min(230, width - side - _reach - 40),
         top: top + _grip.value - 40,
         height: 80,
         child: child!,

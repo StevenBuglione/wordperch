@@ -7,6 +7,7 @@ import '../../../domain/stage_event.dart';
 import '../../../kit.dart';
 import '../../../ui/a2ui/stage_show.dart';
 import '../../../ui/faded_glass.dart';
+import '../../../ui/hand_speed.dart';
 import '../../../ui/settling_text.dart';
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart';
@@ -206,7 +207,7 @@ class _LiveSceneState extends State<LiveScene>
     final alone = picture == null || aside;
     final beside = SpokenThinkingLine.tallAt(context);
     final extra = math.max(0.0, beside - 44);
-    return GestureDetector(
+    return HandDetector(
       excludeFromSemantics: true,
       onHorizontalDragEnd: _swipe,
       child: Stack(

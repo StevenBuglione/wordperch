@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
+import '../ui/hand_speed.dart';
 import 'artwork.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -96,7 +97,7 @@ class _PlayerLift extends State<PlayerLift>
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => HandDetector(
     excludeFromSemantics: true,
     behavior: HitTestBehavior.opaque,
     dragStartBehavior: DragStartBehavior.down,

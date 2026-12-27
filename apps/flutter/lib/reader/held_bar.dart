@@ -8,6 +8,7 @@ import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/faded_picture.dart';
 import '../ui/growing_glass.dart';
+import '../ui/hand_speed.dart';
 import '../ui/haptics.dart';
 import '../ui/hold_slide.dart';
 import 'held_book.dart' show HeldMove;
@@ -76,9 +77,10 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   final _scroll = ScrollController();
   final _sheet = GlobalKey(), _head = GlobalKey();
   Timer? _waits, _covering;
-  int? _pointer;
+  int? _pointer, _finger;
   Offset _touched = Offset.zero;
   HoldSlide? _slide;
+  HandSpeed? _speed;
   Rect _bar = Rect.zero;
   bool _up = false, _closing = false, _pulling = false, _leaving = false;
   double _travel = 0;
@@ -108,6 +110,11 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
       };
 
   void _touch(PointerDownEvent event) {
+    if (_slide == null) {
+      _finger = event.pointer;
+      _speed = HandSpeed.withKind(event.kind)
+        ..addPosition(event.timeStamp, event.position);
+    }
     if (_pointer != null || _up || _still) return;
     _pointer = event.pointer;
     _touched = event.position;
@@ -118,6 +125,9 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
   }
 
   void _moved(PointerMoveEvent event) {
+    if (event.pointer == _finger) {
+      _speed?.addPosition(event.timeStamp, event.position);
+    }
     if (event.pointer != _pointer || _slide != null) return;
     if ((event.position - _touched).distance > 10) _rest();
   }
@@ -236,7 +246,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     if (!_pulling) return slide.release(touch.globalPosition);
     slide.cancel();
     _pulling = false;
-    _settle(touch.velocity.pixelsPerSecond.dy);
+    _settle(_speed?.getVelocity().pixelsPerSecond.dy ?? 0);
   }
 
   void _drawUp(double travel) {
@@ -459,7 +469,7 @@ class HeldBarState extends State<HeldBar> with TickerProviderStateMixin {
     explicitChildNodes: true,
     label: context.words.readerHoldChoices(widget.facts.title),
     child: SlideArea(
-      child: GestureDetector(
+      child: HandDetector(
         excludeFromSemantics: true,
         onVerticalDragStart: (_) => _travel = _pull.value,
         onVerticalDragUpdate: _dragged,

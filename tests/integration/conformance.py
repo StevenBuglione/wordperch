@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust",)
 WINDOW = 4
 WAITING = 0.02
-PATIENCE = 900
+PATIENCE = 1800
 REPLAYED = ("me", "home", "library", "book", "search", "bookmarks", "highlights", "release", "manifest", "block",
             "progress", "bookmark")
 

@@ -6,7 +6,13 @@ import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'page_measure.dart';
 import 'phone_tour.dart';
 
-typedef Reachable = ({Rect place, String name, bool main});
+typedef Reachable = ({
+  Rect place,
+  String name,
+  bool main,
+  Axis? scrolls,
+  Element element,
+});
 
 const _most = 260.0;
 
@@ -21,6 +27,12 @@ bool _tapped(Widget widget) => switch (widget) {
   EditableText() => true,
   _ => false,
 };
+
+bool _dragged(Widget widget) =>
+    widget is GestureDetector &&
+    (widget.onVerticalDragUpdate != null ||
+        widget.onHorizontalDragUpdate != null ||
+        widget.onPanUpdate != null);
 
 String _named(Element element) {
   final words = <String>[];
@@ -81,9 +93,9 @@ class BarClear {
     }
   }
 
-  List<Reachable> beneath(Rect bar) {
+  List<Reachable> beneath(Rect bar, {bool drags = false}) {
     final found = <Reachable>[];
-    void look(Element element, Rect clip) {
+    void look(Element element, Rect clip, Axis? along) {
       final widget = element.widget;
       if (hidden(element) || widget is ShelfPlayer) return;
       if (widget
@@ -92,27 +104,34 @@ class BarClear {
         return;
       }
       var bounds = clip;
+      final scrolls = widget is Scrollable ? widget.axis : along;
       if (widget is Viewport && widget.clipBehavior != Clip.none) {
         if (placeOf(element) case final place?) bounds = clip.intersect(place);
       }
-      if (_tapped(widget) && _current(element)) {
+      final reached = _tapped(widget) || drags && _dragged(widget);
+      if (reached && _current(element)) {
         final place = placeOf(element)?.intersect(bounds);
-        if (place != null && place.height < _most) {
+        final small =
+            place != null &&
+            (place.height < _most || drags && place.width < _most);
+        if (small) {
           final shared = place.intersect(bar);
           if (shared.width > 1 && shared.height > 1) {
             found.add((
               place: place,
               name: _named(element),
               main: widget is FilledButton,
+              scrolls: scrolls,
+              element: element,
             ));
           }
         }
       }
-      element.visitChildren((inner) => look(inner, bounds));
+      element.visitChildren((inner) => look(inner, bounds, scrolls));
     }
 
     final screen = Offset.zero & tester.view.physicalSize;
-    tester.binding.rootElement!.visitChildren((e) => look(e, screen));
+    tester.binding.rootElement!.visitChildren((e) => look(e, screen, null));
     return found;
   }
 }
