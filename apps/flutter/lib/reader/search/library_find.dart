@@ -18,24 +18,27 @@ class FindIn {
       genre = null,
       shelf = null,
       books = null,
+      shown = null,
       whole = true;
   const FindIn.films()
     : status = 'films',
       genre = null,
       shelf = null,
       books = null,
+      shown = null,
       whole = false;
-  const FindIn.shelf(this.status, {this.genre, this.shelf})
+  const FindIn.shelf(this.status, {this.genre, this.shelf, this.shown})
     : books = null,
       whole = false;
   const FindIn.books(List<CatalogBook> this.books)
     : status = 'all',
       genre = null,
       shelf = null,
+      shown = null,
       whole = false;
   final String status;
   final String? genre, shelf;
-  final List<CatalogBook>? books;
+  final List<CatalogBook>? books, shown;
   final bool whole;
 
   GroupType? get group => switch (status) {
@@ -49,6 +52,7 @@ class FindIn {
   static const _named = {'lists', 'shelves', 'collections'};
 
   bool holds(CatalogBook book) => switch (status) {
+    'all' when shelf != null => shown?.any((one) => one.id == book.id) ?? false,
     'all' || 'saved' => genre == null && shelf == null,
     'listening' => book.recording != null,
     _ => book.status == status,

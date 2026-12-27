@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use wordperch_agents::supervisor::ImageFn;
 
 use super::hosting::Hosting;
-use super::router::{self, Answer, Decimal, OpenRouter, Prepared};
+use super::router::{self, Answer, OpenRouter, Prepared, Receipt};
 use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use wordperch_providers_api::gate::Usage;
@@ -172,13 +172,6 @@ impl std::fmt::Debug for OpenCodeProvider {
     }
 }
 
-struct Receipt {
-    id: String,
-    input: i64,
-    output: i64,
-    cost: Decimal,
-}
-
 fn fixed_route(fixed: OpenRouter) -> ReaderRoute {
     Arc::new(move |_, _| {
         let route = fixed.clone();
@@ -279,22 +272,21 @@ impl OpenCodeProvider {
         outcome: &OpenCodeOutcome,
         ledger: &mut Ledger<'_>,
     ) -> Result<TaskResult, Failure> {
-        let receipt = match receipt(outcome) {
-            Ok(receipt) => receipt,
+        let completions = match receipts(outcome) {
+            Ok(completions) => completions,
             Err(failure) => {
                 ledger.end("failed", Some(&failure.problem.wire().to_uppercase()));
                 return Err(failure);
             }
         };
-        (request.on_reference)(&receipt.id);
+        if let Some(last) = completions.last() {
+            (request.on_reference)(&last.id);
+        }
         let settled = async {
             let answer = Answer {
-                id: receipt.id,
                 content: outcome.text.clone(),
-                input: receipt.input,
-                output: receipt.output,
-                cost: receipt.cost,
                 reasoning: String::new(),
+                completions,
             };
             route.settle(prepared, &answer).await
         };
@@ -344,7 +336,7 @@ impl Drop for Ledger<'_> {
     }
 }
 
-fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
+fn receipts(outcome: &OpenCodeOutcome) -> Result<Vec<Receipt>, Failure> {
     let unknown = |why: String| Failure::with(Problem::OutcomeUnknown, why);
     let completions = outcome.completions();
     if !completions.is_empty() && completions.iter().all(|c| c.status() == Some(429)) {
@@ -359,23 +351,10 @@ fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
             "the key relay refused a completion from OpenCode",
         ));
     }
-    let mut whole: Option<Receipt> = None;
-    for completion in &completions {
-        let one = completed(completion)?;
-        whole = Some(match whole {
-            Some(before) => Receipt {
-                input: before.input + one.input,
-                output: before.output + one.output,
-                cost: before
-                    .cost
-                    .plus(one.cost)
-                    .ok_or_else(|| unknown("the costs don't add up".into()))?,
-                id: one.id,
-            },
-            None => one,
-        });
+    if completions.is_empty() {
+        return Err(unknown("OpenRouter's program sent no completion".into()));
     }
-    whole.ok_or_else(|| unknown("OpenRouter's program sent no completion".into()))
+    completions.into_iter().map(completed).collect()
 }
 
 fn completed(completion: &RelayLine) -> Result<Receipt, Failure> {

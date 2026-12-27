@@ -12,7 +12,7 @@ use serde_json::json;
 use support::keys::Keys;
 use support::router::{self, MODEL, PAID, Router};
 use wordperch_providers::router::{
-    ANY, Answer, Decimal, OpenRouter, Reconciliation, Retention, RouterRoute, catalogue,
+    ANY, Answer, Decimal, OpenRouter, Receipt, Reconciliation, Retention, RouterRoute, catalogue,
 };
 use wordperch_providers::{AccountProvider, AccountStatus, Disconnection, Draft, Problem, TaskRequest};
 
@@ -180,12 +180,14 @@ async fn a_completion_settles_once_openrouters_record_matches_it() {
     let id = generation();
     let content = json!({"meaning": "Elinor goes early, as the letter told her to.", "evidence": "walked to the harbour at dawn"});
     let answer = Answer {
-        id: id.clone(),
         content: content.to_string(),
-        input: 120,
-        output: 30,
-        cost: Decimal::ZERO,
         reasoning: String::new(),
+        completions: vec![Receipt {
+            id: id.clone(),
+            input: 120,
+            output: 30,
+            cost: Decimal::ZERO,
+        }],
     };
     stand_in.queue("/generation", 404, &json!({"error": {"code": 404}}));
     stand_in.queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));

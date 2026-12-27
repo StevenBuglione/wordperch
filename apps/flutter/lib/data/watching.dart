@@ -112,9 +112,10 @@ class Watching extends ChangeNotifier {
     bool beginning = false,
     Duration? at,
   }) async {
-    final turn = ++_turn;
+    final turn = ++_turn, before = _play != null;
     await _leave();
     if (turn != _turn || _closed) return;
+    if (before) unawaited(films.look(again: true));
     _card = card;
     _trailer = trailer;
     _about = null;

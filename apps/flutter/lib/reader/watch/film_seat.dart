@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../../data/films.dart';
+import 'film_face.dart';
+import 'film_run.dart';
 import 'picture.dart';
 
 abstract final class FilmFrame {
@@ -95,5 +97,36 @@ class FilmStill extends StatelessWidget {
         child: FilmPicture.wide(films, card, width: FilmFrame.drawn),
       ),
     ),
+  );
+}
+
+class FilmLive extends StatelessWidget {
+  const FilmLive(
+    this.run,
+    this.card,
+    this.size, {
+    this.held = false,
+    super.key,
+  });
+  final FilmRun run;
+  final VideoCard card;
+  final Size size;
+  final bool held;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      FilmStill(run.session.films, card, size),
+      if (!held || !run.hands.single)
+        SizedBox.fromSize(
+          size: size,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size.height * FilmFrame.corner),
+            child: IgnorePointer(
+              child: FilmFace.seat(run.watching.player, run.hands),
+            ),
+          ),
+        ),
+    ],
   );
 }
