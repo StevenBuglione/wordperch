@@ -124,6 +124,16 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM notebook_question_settled ORDER BY question_id"),
     },
     Fact {
+        name: "what a helper waits for",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_waits ORDER BY helper_id, rule, kind"),
+    },
+    Fact {
+        name: "what a helper still has to be told",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_event ORDER BY seq"),
+    },
+    Fact {
         name: "the helpers a reader keeps",
         since: super::HELPERS,
         sql: Sql::Same("SELECT * FROM helper ORDER BY id"),
@@ -206,7 +216,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "the films an admin named",
         since: super::FILMS,
-        sql: Sql::Same("SELECT * FROM screen_works ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id, kind, parent, number, title, name, year, minimum_age, added_at FROM screen_works ORDER BY id",
+        ),
     },
     Fact {
         name: "what a film is recognised by",
@@ -247,5 +259,20 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "the chapters an admin corrected",
         since: super::CORRECTED_CHAPTERS,
         sql: Sql::Same("SELECT * FROM audiobook_chapter_correction ORDER BY recording_id, step"),
+    },
+    Fact {
+        name: "where a reader is in a film",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_places ORDER BY principal_id, work"),
+    },
+    Fact {
+        name: "what a reader watched",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_history ORDER BY id"),
+    },
+    Fact {
+        name: "what a reader keeps off shared screens",
+        since: super::WATCHING,
+        sql: Sql::Same("SELECT * FROM watch_off_tv ORDER BY principal_id, work"),
     },
 ];

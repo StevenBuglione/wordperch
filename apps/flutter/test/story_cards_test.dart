@@ -11,6 +11,7 @@ import 'package:wordperch_playground/reader/answers/prose.dart';
 import 'package:wordperch_playground/reader/chat/answer_chart.dart';
 import 'package:wordperch_playground/reader/live/stage/kept.dart';
 import 'package:wordperch_playground/reader/television.dart';
+import 'package:wordperch_playground/reader/wide/escape.dart';
 import 'package:wordperch_playground/ui/a2ui/stage_catalog.dart';
 import 'package:wordperch_playground/ui/cover_tint.dart';
 import 'package:wordperch_playground/ui/stage/count.dart';
@@ -67,6 +68,7 @@ class Shown {
   Shown(this.tester);
   final WidgetTester tester;
   final asked = <String>[];
+  final pages = GlobalKey<NavigatorState>();
 
   static void screen(WidgetTester tester, Size size) {
     tester.view
@@ -91,8 +93,11 @@ class Shown {
             ),
             child: child!,
           );
-          return tv ? Television(child: media) : media;
+          return tv
+              ? Television(child: media)
+              : EscapeCloses(pages: () => pages.currentState, child: media);
         },
+        navigatorKey: pages,
         home: Material(
           color: Tones.dark.navigationCanvas,
           child: SingleChildScrollView(
@@ -193,6 +198,56 @@ void main() {
       await tester.binding.handlePopRoute();
       await shown.settle();
       expect(find.byType(PictureCard), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a screen reader hears each card once, between the words around '
+      'it, and an opened one from top to bottom', (tester) async {
+    Shown.screen(tester, screens['phone']!);
+    final spoken = tester.ensureSemantics();
+    List<String> heard() => [
+      for (final node in tester.semantics.simulatedAccessibilityTraversal())
+        if (node.label.isNotEmpty) node.label,
+    ];
+    for (final card in cards) {
+      final shown = Shown(tester);
+      final plain = card['plain'] as String;
+      await shown.show([
+        const Text('Before.'),
+        shown.card(moment(card)),
+        const Text('After.'),
+      ]);
+      expect(heard(), ['Before.', plain, 'After.'], reason: '${card['card']}');
+      await tester.tap(find.byType(PictureCard));
+      await shown.settle();
+      expect(heard(), [
+        'Close',
+        '$plain\nChapter 2',
+      ], reason: '${card['card']}');
+      await tester.pumpWidget(const SizedBox());
+    }
+    spoken.dispose();
+  });
+
+  testWidgets('Tab reaches every card, Enter opens it and Escape closes it', (
+    tester,
+  ) async {
+    Shown.screen(tester, screens['web']!);
+    for (final card in cards) {
+      final shown = Shown(tester);
+      await shown.show([shown.card(moment(card))]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await shown.settle();
+      expect(find.byType(PictureCard), findsNothing, reason: '${card['card']}');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await shown.settle();
+      expect(
+        find.byType(PictureCard),
+        findsOneWidget,
+        reason: '${card['card']}',
+      );
       await tester.pumpWidget(const SizedBox());
     }
   });

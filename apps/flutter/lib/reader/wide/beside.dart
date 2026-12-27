@@ -1,0 +1,257 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../kit.dart';
+import '../../ui/adaptive.dart';
+import '../../ui/faded_glass.dart';
+import '../../ui/riding_title.dart';
+import '../../ui/top_middle.dart';
+import '../i18n/language.dart';
+import '../phone_chrome.dart';
+import 'room.dart';
+import 'tabs.dart';
+
+class BesideList extends InheritedWidget {
+  const BesideList({required super.child, super.key});
+
+  static BesideList? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BesideList>();
+
+  @override
+  bool updateShouldNotify(BesideList old) => false;
+}
+
+class ListBeside extends StatelessWidget {
+  const ListBeside({
+    required this.list,
+    required this.page,
+    this.behind,
+    super.key,
+  });
+  final Widget list, page;
+  final Widget? behind;
+
+  static const _least = 760.0, _apart = 8.0;
+
+  static double _letters(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(17) / 17;
+
+  static bool fits(BuildContext context) =>
+      displayOf(context).roomy &&
+      MediaQuery.sizeOf(context).width >= _least * _letters(context);
+
+  static double _list(double width, double letters) =>
+      (width * .27).clamp(248.0, 320.0) * letters.clamp(1, 1.3);
+
+  @override
+  Widget build(BuildContext context) {
+    final around = MediaQuery.of(context);
+    final width = around.size.width;
+    final side = WideRoom.side(width);
+    final list = _list(width, _letters(context)) + 2 * UiEdge.page;
+    final start = side - UiEdge.page;
+    final from = start + list + _apart;
+    final spare = side - WideRoom.side(width - from);
+    final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
+    final behind = PhoneChrome.backgroundOf(context);
+    final drop = TopMiddle.of(context) > 0 ? WideTabs.height + 10 : 0.0;
+    final leftward = Directionality.of(context) == TextDirection.rtl;
+    Widget part(double wide, Widget child, {bool page = false}) => MediaQuery(
+      data: around.copyWith(
+        size: Size(wide, around.size.height - (page ? drop : 0)),
+      ),
+      child: PhoneChrome(
+        button: null,
+        clearance: PhoneChrome.clearanceOf(context),
+        status: (chrome?.status ?? 0) + (page ? drop : 0),
+        backgroundInsets: page
+            ? behind +
+                  EdgeInsets.only(
+                    left: leftward ? spare : from,
+                    right: leftward ? from : spare,
+                    top: drop,
+                  )
+            : EdgeInsets.zero,
+        child: TopMiddle(0, child: FocusTraversalGroup(child: child)),
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        ?this.behind,
+        PositionedDirectional(
+          start: from,
+          end: spare,
+          top: drop,
+          bottom: 0,
+          child: BesideList(
+            child: part(width - from - spare, page, page: true),
+          ),
+        ),
+        if (PhoneChrome.accountOf(context) case final account?)
+          PositionedDirectional(
+            end: side,
+            top: 6,
+            height: 48,
+            child: Center(child: FloatingControls(child: account)),
+          ),
+        PositionedDirectional(
+          start: start,
+          width: list,
+          top: 0,
+          bottom: 0,
+          child: part(list, this.list),
+        ),
+      ],
+    );
+  }
+}
+
+class ListLine extends StatelessWidget {
+  const ListLine(
+    this.name, {
+    required this.run,
+    this.detail,
+    this.leading,
+    this.chosen = false,
+    this.hold,
+    super.key,
+  });
+  final String name;
+  final String? detail;
+  final Widget? leading;
+  final bool chosen;
+  final VoidCallback run;
+  final VoidCallback? hold;
+
+  static const inset = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: UiEdge.page - inset),
+      child: Semantics(
+        selected: chosen,
+        child: Press(
+          [name, ?detail].join(', '),
+          run,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: chosen ? tone.ink.withValues(alpha: .11) : null,
+              borderRadius: BorderRadius.circular(UiCorner.cell),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: inset,
+                  vertical: 7,
+                ),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    ?leading,
+                    Expanded(child: _words(tone)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          onLongPress: hold,
+          radius: UiCorner.cell,
+          grow: false,
+        ),
+      ),
+    );
+  }
+
+  Widget _words(Tones tone) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      text(
+        name,
+        PhoneText.body.size,
+        weight: FontWeight.w600,
+        tracking: -.35,
+        height: 1.22,
+        lines: 2,
+      ),
+      if (detail case final more?) ...[
+        gap(1),
+        text(
+          more,
+          PhoneText.second.size,
+          color: tone.coverCaption,
+          tracking: -.2,
+          lines: 1,
+        ),
+      ],
+    ],
+  );
+}
+
+class ListTop extends StatelessWidget {
+  const ListTop(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 18, UiEdge.page, 5),
+    child: Semantics(
+      header: true,
+      child: text(
+        label,
+        PhoneText.second.size,
+        weight: FontWeight.w600,
+        color: Tones.of(context).coverCaption,
+        tracking: -.2,
+      ),
+    ),
+  );
+}
+
+class ListName extends StatelessWidget {
+  const ListName(this.name, {this.back = false, super.key});
+  final String name;
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(UiEdge.page, 6, UiEdge.page, 3),
+    child: SizedBox(
+      height: 48,
+      child: Row(
+        spacing: 12,
+        children: [
+          if (back)
+            GlassSurface(
+              child: circle(
+                context.words.commonBack,
+                Icons.arrow_back_ios_new,
+                () => Navigator.maybePop(context),
+                flat: true,
+              ),
+            ),
+          Expanded(
+            child: BesideGlass(
+              RidingTitle(
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Semantics(
+                      header: true,
+                      child: PhoneTitle(name, landscape: false),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

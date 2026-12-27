@@ -7,4 +7,14 @@ pub struct OwnerDate {
     pub starts: Date,
     pub ends: Date,
     pub words: Vec<String>,
+    pub yearly: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct DateDraft<'a> {
+    pub title: &'a str,
+    pub starts: Date,
+    pub ends: Date,
+    pub words: Option<&'a [String]>,
+    pub yearly: bool,
 }

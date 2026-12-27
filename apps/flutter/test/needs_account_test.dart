@@ -76,6 +76,18 @@ void main() {
         tour,
       ) async {
         await tour.visit(['notebook']);
+        if (screen == _wide) {
+          await tester.scrollUntilVisible(
+            find.text('All highlights and notes'),
+            120,
+            scrollable: find
+                .ancestor(
+                  of: find.text('Recent pages'),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        }
         await tour.tap('All highlights and notes');
         await tour.tap('The missing bridge');
         await tour.tap('Explain');

@@ -18,12 +18,13 @@ class ModelAccount {
       account = data.account,
       cost = data.costLine,
       privacy = data.privacyLine,
-      free = data.free {
+      free = data.free,
+      byUse = data.byUse {
     models = [...?data.models?.map((m) => Model(this, m))];
   }
   final String id, label, provider, monogram, cost, privacy;
   final String? account;
-  final bool free;
+  final bool free, byUse;
   late final List<Model> models;
 }
 
@@ -48,6 +49,7 @@ class Model {
   final bool free, reasoning, tools, vision;
   String get chip => owner.free ? owner.label : '${owner.label} · $label';
   bool get enabled => hint == null;
+  bool get costs => owner.byUse && !free;
   bool matches(List<String> query) {
     final fields = [
       label,

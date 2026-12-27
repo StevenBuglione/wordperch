@@ -198,14 +198,14 @@ class SettingsFinder {
     ])
       if (_exists(place))
         (
-          name: place.title(w, phone: true),
+          name: place.title(w),
           others: _placeOthers(place),
           row: SettingsRow.server,
           setting: null,
           place: place,
           above: () =>
               OwnerPage(session.access, reader: true, initial: place.path),
-          location: place.location(w, phone: true),
+          location: place.location(w),
         ),
   ];
 
@@ -224,6 +224,7 @@ class SettingsFinder {
     OwnerPlace.updates => w.wideFindUpdates,
     OwnerPlace.problems => w.wideFindProblems,
     OwnerPlace.address => w.wideFindAddress,
+    OwnerPlace.specialDays => w.wideFindDays,
     _ => '',
   };
 }

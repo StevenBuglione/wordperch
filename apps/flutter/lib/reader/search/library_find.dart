@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/films.dart';
 import '../../domain/search_words.dart';
 import '../front/library_shelf.dart' show LibraryShelf, NamedShelf;
 import '../i18n/language.dart';
@@ -18,6 +19,12 @@ class FindIn {
       shelf = null,
       books = null,
       whole = true;
+  const FindIn.films()
+    : status = 'films',
+      genre = null,
+      shelf = null,
+      books = null,
+      whole = false;
   const FindIn.shelf(this.status, {this.genre, this.shelf})
     : books = null,
       whole = false;
@@ -37,6 +44,7 @@ class FindIn {
     _ => null,
   };
   bool get onDevice => status == 'saved';
+  bool get filmed => status == 'films';
   bool get named => _named.contains(status);
   static const _named = {'lists', 'shelves', 'collections'};
 
@@ -66,6 +74,8 @@ String findHint(ReaderStrings words, FindIn within) => within.whole
     ? words.tvFindAuthor
     : within.named
     ? words.findTheseCollections
+    : within.filmed
+    ? words.findTheseFilms
     : words.findTheseBooks;
 
 class LibraryFound {
@@ -75,6 +85,7 @@ class LibraryFound {
     this.authors = const [],
     this.series = const [],
     this.collections = const [],
+    this.films = const [],
     this.count,
     this.cursor,
     this.suggestion,
@@ -84,12 +95,17 @@ class LibraryFound {
   final List<CatalogBook> books;
   final List<CollectionRef> authors, series;
   final List<NamedShelf> collections;
+  final List<VideoCard> films;
   final int? count;
   final String? cursor, suggestion;
   final bool kept;
 
   bool get empty =>
-      books.isEmpty && authors.isEmpty && series.isEmpty && collections.isEmpty;
+      books.isEmpty &&
+      authors.isEmpty &&
+      series.isEmpty &&
+      collections.isEmpty &&
+      films.isEmpty;
 
   LibraryFound and(ShelfPage page) {
     final known = {for (final book in books) book.id};
@@ -99,6 +115,7 @@ class LibraryFound {
       authors: authors,
       series: series,
       collections: collections,
+      films: films,
       count: count,
       cursor: page.books.isEmpty || page.cursor == cursor ? null : page.cursor,
       suggestion: suggestion,
@@ -235,6 +252,9 @@ class LibraryFind extends ChangeNotifier {
   }
 
   Future<LibraryFound> _fromServer(String asked) async {
+    if (_within.filmed) {
+      return LibraryFound(asked, films: await session.films.find(asked));
+    }
     if (_within.named) {
       return LibraryFound(asked, collections: await _named(asked));
     }
@@ -245,10 +265,11 @@ class LibraryFind extends ChangeNotifier {
       final page = await _page(asked);
       return _books(asked, page);
     }
-    final (hits, page, named) = await (
+    final (hits, page, named, films) = await (
       session.browse.search(asked, covers: 3),
       _page(asked),
       _quietly(_named(asked)),
+      _films(asked),
     ).wait;
     final books = _books(asked, page), groups = _groups(asked, hits);
     return LibraryFound(
@@ -259,6 +280,7 @@ class LibraryFind extends ChangeNotifier {
       authors: groups.authors,
       series: groups.series,
       collections: named,
+      films: films,
       suggestion: hits.suggestion,
     );
   }
@@ -310,6 +332,14 @@ class LibraryFind extends ChangeNotifier {
       return await asked;
     } on Object catch (_) {
       _shelves = null;
+      return const [];
+    }
+  }
+
+  Future<List<VideoCard>> _films(String asked) async {
+    try {
+      return await session.films.find(asked);
+    } on Object catch (_) {
       return const [];
     }
   }

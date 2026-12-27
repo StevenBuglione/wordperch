@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reader_account.dart';
 import '../data/vault.dart';
 import '../kit.dart';
+import '../ui/takes_keyboard.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
@@ -181,18 +182,23 @@ class _LinkFormState extends State<_LinkForm> {
         phone: PhoneText.second,
       ),
       gap(16),
-      TextField(
-        controller: secret,
-        enabled: !busy,
-        obscureText: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        onChanged: (_) => setState(() {}),
-        onSubmitted: (_) => link(),
-        decoration: InputDecoration(
-          labelText: context.words.clientLibraryAPIKey,
-          errorText: error,
+      TakesKeyboard(
+        ready: !busy,
+        builder: (focus) => TextField(
+          focusNode: focus,
+          controller: secret,
+          enabled: !busy,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          onChanged: (_) => setState(() {}),
+          textInputAction: TextInputAction.go,
+          onSubmitted: (_) => link(),
+          decoration: InputDecoration(
+            labelText: context.words.clientLibraryAPIKey,
+            errorText: error,
+          ),
         ),
       ),
       gap(18),

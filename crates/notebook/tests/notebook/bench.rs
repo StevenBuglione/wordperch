@@ -172,6 +172,11 @@ impl Bench {
             .unwrap();
     }
 
+    pub(crate) fn names(&self, section: &str, title: &str) {
+        let named = "UPDATE reading_chapter SET title=? WHERE edition_id='first' AND href=?";
+        self.db.execute(named, params![title, section]).unwrap();
+    }
+
     pub(crate) fn tell(&self, kind: &str, book: &str, value: &Value) {
         self.db
             .execute(

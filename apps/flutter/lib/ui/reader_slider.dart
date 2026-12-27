@@ -33,6 +33,13 @@ class ReaderSlider extends StatefulWidget {
 
 class _ReaderSlider extends State<ReaderSlider> {
   bool highlighted = false;
+
+  void _step(double next) {
+    widget.onChangeStart?.call(widget.value);
+    widget.onChanged(next);
+    widget.onChangeEnd?.call(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = widget;
@@ -69,8 +76,8 @@ class _ReaderSlider extends State<ReaderSlider> {
       value: describe(w.value),
       increasedValue: describe(up),
       decreasedValue: describe(down),
-      onIncrease: () => w.onChanged(up),
-      onDecrease: () => w.onChanged(down),
+      onIncrease: () => _step(up),
+      onDecrease: () => _step(down),
       child: ExcludeSemantics(
         child: Focus(
           onFocusChange: (v) => setState(() => highlighted = v),
@@ -79,13 +86,11 @@ class _ReaderSlider extends State<ReaderSlider> {
             final key = e.logicalKey;
             if (key == LogicalKeyboardKey.arrowLeft ||
                 key == LogicalKeyboardKey.arrowRight) {
-              w.onChanged(
-                (key == LogicalKeyboardKey.arrowRight) != rtl ? up : down,
-              );
+              _step((key == LogicalKeyboardKey.arrowRight) != rtl ? up : down);
             } else if (key == LogicalKeyboardKey.home) {
-              w.onChanged(w.min);
+              _step(w.min);
             } else if (key == LogicalKeyboardKey.end) {
-              w.onChanged(w.max);
+              _step(w.max);
             } else {
               return KeyEventResult.ignored;
             }

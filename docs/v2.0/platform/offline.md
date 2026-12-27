@@ -10,7 +10,7 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 ### On the server
 
 - **What it keeps.** It keeps the prepared original of every book a reader opens. When a reader opens a book in a series, the server also prepares the next book in that series in the background, provided the reader may read it. Originals live in `staging/originals/<sha256>.epub` and are shared by every reader who opens the same file. Their text is already in the database (`reading_resource`, `reading_block`), so the original file is what's needed to serve the book again.
-- **The cap.** The owner picks a cap in server admin → Settings → **While Kavita is down**: 1, 2, 5, 10, 20, 50 or 100 GB, with a default of 5 GB. The setting is `offlineCacheGb` in `/api/v2/admin/settings`, and `offlineCacheUsed` reports the current total.
+- **The cap.** It is 5 GB. No page has a setting for it. `offlineCacheGb` in `/api/v2/admin/settings` changes it to 1, 2, 5, 10, 20, 50 or 100 GB, and `offlineCacheUsed` reports the current total.
   - After each book is prepared, a background pass removes the least recently read originals until the total is within the cap.
   - It never removes the book just prepared, or a book that any active reader has in Continue reading. A book stays in Continue reading while its status is "reading", in WordPerch or in Kavita.
   - A removed book is fetched from Kavita again the next time someone opens it while Kavita is up.

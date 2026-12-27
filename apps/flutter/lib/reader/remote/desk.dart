@@ -252,6 +252,20 @@ class RemoteDesk extends ChangeNotifier {
     return () => session.readFrom?.call(book, place: place, way: move);
   }
 
+  Future<RemoteFilmNow?> leaveFilm() async {
+    final shown = _shown, film = shown?.film;
+    if (leaving || shown == null || film == null) return null;
+    leaving = true;
+    notifyListeners();
+    final settled = session.tvs.settled(id, within: patience);
+    unawaited(send('settle', expect: const {'playing': false}));
+    final kept = await settled;
+    leaving = false;
+    if (_closed) return null;
+    notifyListeners();
+    return kept?.film ?? _shown?.film ?? film;
+  }
+
   @override
   void dispose() {
     _closed = true;

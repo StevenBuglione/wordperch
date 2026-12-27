@@ -216,7 +216,7 @@ away gives one missed run, never a pile. Times are in the reader's own time zone
 
 ## What is stored
 
-This is the design. `V147` has the tables as built.
+This is the design. `V150` and `V151` have the tables as built.
 
 | Table | Holds | Kept |
 |---|---|---|
@@ -235,8 +235,9 @@ theirs alone, with its own switch and **Delete all**. Turning on Word cards says
 
 [Automations](automations.md) stay as they are, and helpers stand on them.
 
-- **One outbox.** A helper is one more kind of target in `automation_delivery`, next to a webhook, Readwise, Markdown and a
-  plugin's hook. Order, retries and "only when someone listens" come with it. Ids only are kept at rest there, as now.
+- **One event, two queues.** The same call that tells automations also tells helpers. `automation_delivery` can't hold a helper's
+  events, because each of its rows belongs to an automation. So helpers have `helper_event`, with ids only and "only when someone
+  listens" as there. `helper_waits` says who listens.
 - **Two new kinds**: `word.looked-up`, and `schedule.fired`, which a timer writes once for each time that comes due.
 - **Addresses become connections.** An automation's webhook or Readwise account is what a helper's `connection` choice offers.
   Nothing has to be entered twice.
@@ -262,12 +263,15 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 
 | | |
 |---|---|
-| **The three helpers** | Sunday pick, A line for the morning and Nearly done, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
+| **The five helpers** | Sunday pick, A line for the morning, Nearly done, Read in order and More by writers I like, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
 | **Where** | A phone, the iPad and the web, and rows on the TV's Home. On a wide window the pages open beside the list in Settings. |
 | **The name** | Until the reader gives it one, it follows the words: "Saturday pick" after Sunday became Saturday, and "A line for the evening" after the hour moved to six. A name of the reader's own never changes. |
 | **How long a book is** | A new book says how long it takes. A book being read says what is left, the same number as everywhere else on Home. |
 | **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. |
 | **The timer** | One look every 30 seconds, with one question to the database for every reader's helpers together. Each due day has a name of its own in the history, so a restart in the middle can't do it twice. |
+| **Noticing** | A finished book and a new book reach the helpers that wait for one, at the timer's next look. The same thing is told once. When nothing comes of it, nothing is written in the history. A paused helper hears nothing, and nothing piles up for it. A hundred times a day is the most, so a big import can't flood anybody. |
+| **What it would have found** | The preview of such a helper goes through the last twelve finished or new books and shows the first that would have led to something. |
+| **A collection to choose** | Read in order needs one. The preview lists the reader's own collections under the sentence, and **Keep** comes once one is chosen. A smart shelf has no order of its own, so it isn't offered. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
 | **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. The message can pause its helper, and then says so. An app from before helpers gets the same message as the kind it already knows. |
 | **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
@@ -275,7 +279,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 `crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)
 brings the reader's library to them. `crates/creations` still knows neither a database nor a clock.
 
-**Not yet:** saying or typing one, an AI, events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
+**Not yet:** saying or typing one, an AI, adding a note or a book to a collection, other events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
 same page.
 
 ## What the proof shows

@@ -11,6 +11,7 @@ fn call(route: &str, charge: &str, free_terms: bool) -> Call {
                 charge: charge.into(),
                 paid: charge != "none",
                 free_terms,
+                by_use: false,
                 provider: TaskProvider {
                     id: format!("account:{route}"),
                     label: "OpenRouter".into(),

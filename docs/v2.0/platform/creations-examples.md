@@ -536,7 +536,7 @@ When you finish one, the next in your list is ready.
         }
       ],
       "parts": [{"covers": {"books": "left", "numbered": true}}],
-      "empty": "You've read the whole collection."
+      "empty": "You’ve read the whole collection."
     }
   ]
 }

@@ -84,7 +84,7 @@ async fn a_list_is_asked_for_before_it_is_kept_and_again_once_it_is_gone() {
         "operationId": "00000000-0000-4000-8000-000000000009", "example": "reading-order", "changes": [],
         "fingerprint": preview["fingerprint"], "zone": super::ZONE,
     });
-    assert_eq!(shelves.ask("POST", PATH, asked).await.0, 400);
+    assert_eq!(shelves.ask("POST", PATH, asked).await.0, 422);
     let page = shelves.keep("reading-order", on_the_list(), 1).await;
     assert_eq!(page["state"], "on");
     let own = format!("{PATH}/{}", page["id"].as_str().unwrap());

@@ -16,6 +16,7 @@ enum ServerPlace {
   music(WpSymbol.music, Color(0xffef3261)),
   video(WpSymbol.film, Color(0xff5856d6)),
   plugins(WpSymbol.puzzle, Color(0xff00a5b9)),
+  days(WpSymbol.calendar, Color(0xffff3c32)),
   backups(WpSymbol.cloud, Color(0xff28b856)),
   updates(WpSymbol.refresh, Color(0xff087fff)),
   problems(WpSymbol.alert, Color(0xffff3c32)),

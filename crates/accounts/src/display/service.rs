@@ -1,4 +1,4 @@
-use super::{Candidate, Code, Connection, Device, Result, Transaction, Turn, Wishes};
+use super::{Candidate, Code, Connection, Device, Lending, Lent, Result, Transaction, Turn, Wishes};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
@@ -88,18 +88,23 @@ impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn lend_ai(db: &Transaction<'_>, user: &str, id: &str, on: bool, now: i64) -> Result<()> {
-        super::lend_ai(db, user, id, on, now)
+    fn lend_ai(db: &Transaction<'_>, user: &str, id: &str, wish: Lending, now: i64) -> Result<Lent> {
+        super::lend_ai(db, user, id, wish, now)
     }
 
     #[inline]
-    fn lends_ai(db: &Connection, id: &str) -> Result<Option<bool>> {
+    fn lends_ai(db: &Connection, id: &str) -> Result<Option<Lent>> {
         super::lends_ai(db, id)
     }
 
     #[inline]
-    fn lending_ai(db: &Connection, user: &str) -> Result<Vec<String>> {
+    fn lending_ai(db: &Connection, user: &str) -> Result<Vec<(String, Lent)>> {
         super::lending_ai(db, user)
+    }
+
+    #[inline]
+    fn pays_by_use(db: &Connection, user: &str) -> Result<bool> {
+        super::pays_by_use(db, user)
     }
 
     #[inline]

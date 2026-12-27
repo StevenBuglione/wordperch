@@ -18,6 +18,7 @@ import '../i18n/language.dart';
 import '../intelligence/connect_here.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
 import '../wide/column.dart';
 import 'doors.dart';
 import 'home.dart' show talkAbout;
@@ -42,8 +43,10 @@ class JournalPage extends StatefulWidget {
     required this.write,
     required this.note,
     required this.made,
+    this.told,
     super.key,
   });
+  final Widget? told;
   final NotesDoors doors;
   final NotesShelf shelf;
   final BookNotes book;
@@ -169,6 +172,7 @@ class _JournalPageState extends State<JournalPage> {
       final journal = this.journal;
       final w = context.words;
       final here = this.here;
+      final beside = BesideList.of(context) != null;
       final thread = journal == null ? null : threadOf(journal, here: here);
       final items = thread == null || journal!.empty
           ? const <ThreadItem>[]
@@ -186,7 +190,9 @@ class _JournalPageState extends State<JournalPage> {
                 parent: BouncingScrollPhysics(),
               ),
               slivers: WideColumn.slivers(context, [
-                SliverToBoxAdapter(child: SizedBox(height: status + 68)),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: status + (beside ? 22 : 68)),
+                ),
                 SliverToBoxAdapter(child: _head(context, journal)),
                 SliverToBoxAdapter(
                   child: Padding(
@@ -196,22 +202,32 @@ class _JournalPageState extends State<JournalPage> {
                       UiEdge.page,
                       30,
                     ),
-                    child: NotesPills(
-                      write: widget.write,
-                      writeLabel: w.pagesWrite,
-                      talkLabel: w.pagesTalk,
-                      talk: widget.doors.ask == null
-                          ? null
-                          : () => unawaited(
-                              talkAbout(
-                                widget.doors,
-                                id,
-                                () => w.pagesTalkAbout(widget.book.title),
-                              ),
-                            ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: beside ? 420 : double.infinity,
+                        ),
+                        child: NotesPills(
+                          write: widget.write,
+                          writeLabel: w.pagesWrite,
+                          talkLabel: w.pagesTalk,
+                          talk: widget.doors.ask == null
+                              ? null
+                              : () => unawaited(
+                                  talkAbout(
+                                    widget.doors,
+                                    id,
+                                    () => w.pagesTalkAbout(widget.book.title),
+                                  ),
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
+                if (widget.told case final told?)
+                  SliverToBoxAdapter(child: told),
                 if (_whole(w, journal) case final whole?)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -253,17 +269,22 @@ class _JournalPageState extends State<JournalPage> {
                     ),
                     sliver: SliverList.builder(
                       itemCount: items.length,
-                      itemBuilder: (context, i) => ThreadLine(
-                        items[i],
-                        tint: tint,
-                        from: i / items.length,
-                        to: (i + 1) / items.length,
-                        last: i == items.length - 1,
-                        page: widget.page,
-                        scrap: (scrap) => unawaited(_read(scrap)),
-                        hold: (anchor, scrap) =>
-                            unawaited(_hold(anchor, scrap)),
-                        rest: (chapter) => setState(() => spread.add(chapter)),
+                      itemBuilder: (context, i) => _column(
+                        beside,
+                        ThreadLine(
+                          straight: beside,
+                          items[i],
+                          tint: tint,
+                          from: i / items.length,
+                          to: (i + 1) / items.length,
+                          last: i == items.length - 1,
+                          page: widget.page,
+                          scrap: (scrap) => unawaited(_read(scrap)),
+                          hold: (anchor, scrap) =>
+                              unawaited(_hold(anchor, scrap)),
+                          rest: (chapter) =>
+                              setState(() => spread.add(chapter)),
+                        ),
                       ),
                     ),
                   ),
@@ -291,23 +312,34 @@ class _JournalPageState extends State<JournalPage> {
               ]),
             ),
           ),
-          PositionedDirectional(
-            top: 8,
-            start: displayOf(context).roomy ? WideColumn.side(context) : 16,
-            child: GlassSurface(
-              child: circle(
-                w.commonBack,
-                Icons.chevron_left,
-                widget.back,
-                flat: true,
-                size: 48,
+          if (!beside)
+            PositionedDirectional(
+              top: 8,
+              start: displayOf(context).roomy ? WideColumn.side(context) : 16,
+              child: GlassSurface(
+                child: circle(
+                  w.commonBack,
+                  Icons.chevron_left,
+                  widget.back,
+                  flat: true,
+                  size: 48,
+                ),
               ),
             ),
-          ),
         ],
       );
     }),
   );
+
+  static Widget _column(bool beside, Widget line) => beside
+      ? Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 34 + 680),
+            child: line,
+          ),
+        )
+      : line;
 
   Widget? _whole(ReaderStrings w, Journal? journal) {
     final page = journal?.onePage;
@@ -340,7 +372,9 @@ class _JournalPageState extends State<JournalPage> {
     final large = MediaQuery.textScalerOf(context).scale(16) > 22;
     final pages = journal?.pageCount ?? widget.book.pages;
     final asked = journal?.questions.length ?? 0;
-    final kept = journal?.scrapCount ?? widget.book.notes;
+    final kept = BesideList.of(context) == null
+        ? journal?.scrapCount ?? widget.book.notes
+        : widget.book.notes;
     final said = [
       if (pages > 0) pages == 1 ? w.pagesOne : w.pagesMany(pages),
       if (asked > 0)

@@ -2,11 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/films.dart';
+import '../../domain/cover_title.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart' show PlainCover;
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../watch/picture.dart';
+import '../watch/words.dart';
 import 'library_shelf.dart' show NamedShelf;
 import 'parts.dart';
 import 'portrait.dart';
@@ -18,6 +22,7 @@ class FoundRow extends StatelessWidget {
       count = group.count,
       cover = group.covers.firstOrNull,
       author = group.type == GroupType.author ? group : null,
+      film = null,
       _kind = group.type == GroupType.author
           ? ((words) => words.libraryKindAuthor)
           : ((words) => words.libraryKindSeries);
@@ -27,13 +32,22 @@ class FoundRow extends StatelessWidget {
       count = shelf.count,
       cover = shelf.books.firstOrNull,
       author = null,
+      film = null,
       _kind = ((words) => words.findKindCollection);
+
+  FoundRow.film(this.session, VideoCard this.film, this.open, {super.key})
+    : name = film.title,
+      count = null,
+      cover = null,
+      author = null,
+      _kind = ((words) => filmKind(words, film));
 
   final LibrarySession session;
   final String name;
   final int? count;
   final CoverRef? cover;
   final CollectionRef? author;
+  final VideoCard? film;
   final VoidCallback open;
   final String Function(ReaderStrings words) _kind;
 
@@ -89,7 +103,31 @@ class FoundRow extends StatelessWidget {
     );
   }
 
-  Widget _picture() => switch (author) {
+  Widget _picture() => switch (film) {
+    final card? => _poster(card),
+    null => _named(),
+  };
+
+  Widget _poster(VideoCard card) {
+    final width = seat.height * 2 / 3;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        width: width,
+        height: seat.height,
+        child: FilmPicture(
+          session.films,
+          card.work,
+          card.pictures,
+          kinds: FilmPicture.posters,
+          width: width,
+          missing: PlainCover(coverTitle(card.title), width),
+        ),
+      ),
+    );
+  }
+
+  Widget _named() => switch (author) {
     CollectionRef(:final id, portrait: final version?) =>
       ValueListenableBuilder(
         valueListenable: Portraits.of(session).watch(id, version, small: true),

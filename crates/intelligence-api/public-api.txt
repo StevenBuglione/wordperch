@@ -76,7 +76,7 @@ assistant::turns::trait TurnsCalls< D : Db , I : Hosts < D > >::fn run_turn < C 
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq , serde :: Deserialize)] # [serde (deny_unknown_fields)] pub struct Favorites { # [serde (default)] pub favorites : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Models { pub accounts : Vec < ModelAccount > , pub defaults : Vec < (String , ModelChoice) > , pub favorites : Vec < ModelChoice > , pub recent : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub options : & 'a [ModelOption] , pub settings : Option < & 'a Preferences > , pub automatic : Option < & 'a str > , pub chosen : & 'a [(String , ModelChoice)] , pub recent : & 'a [ModelChoice] , pub choosers : & 'a [String] , pub listed : Option < & 'a HashMap < String , Vec < Model > > > , pub open_router : & 'a [Model] , }
-catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub models : Vec < Model > , }
+catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub by_use : bool , pub models : Vec < Model > , }
 catalog::const PAID_OFF: & str
 catalog::fn account (option : & ModelOption) -> ModelAccount
 catalog::fn capitalized (text : & str) -> String
@@ -153,7 +153,7 @@ gate::trait Held< D : Db , I : Hosts < D > >
 gate::trait Held< D : Db , I : Hosts < D > >::fn task (& self) -> & Arc < I :: Handle >
 gate::trait Library< D : Db >
 gate::trait Library< D : Db >::fn book_title < 'a > (& 'a self , reader : & 'a str , book : & 'a str ,) -> Pin < Box < dyn Future < Output = Result < String , D :: Failure > > + Send + 'a > >
-gate::trait Library< D : Db >::fn evidence (& self , db : & D :: Conn) -> Result < () , D :: Failure >
+gate::trait Library< D : Db >::fn evidence (& self , db : & D :: Conn , route : & Route) -> Result < () , D :: Failure >
 generation::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Overflow ;
 generation::const MAX_REPLY: usize
 generation::const OVERFLOW: & str
@@ -708,6 +708,7 @@ tasks::problems::const NOTES_UNUSABLE: & str
 tasks::problems::const NOTES_WAITED: & str
 tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
+tasks::problems::const TV_BY_USE_OFF: & str
 tasks::problems::const TV_OFF: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task

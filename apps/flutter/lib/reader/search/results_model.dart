@@ -9,7 +9,7 @@ import '../../data/recent_searches.dart';
 import '../notebook_index.dart';
 import 'library_find.dart' show LibraryFound;
 
-enum Scope { top, books, people, series, authors, notes }
+enum Scope { top, books, people, series, authors, notes, films }
 
 class SearchResults {
   SearchResults(Matches hits, this.notes, bool canAsk)

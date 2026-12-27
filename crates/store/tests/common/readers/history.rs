@@ -582,6 +582,18 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         &["INSERT INTO audiobook_chapter_correction VALUES('tide-recording',1,'m',0,'The Old Pier',NULL,1700008400)"],
     ),
     (
+        super::WATCHING,
+        &[
+            "INSERT INTO watch_places VALUES('alice','film-1',1200000,7200000,NULL,1,1700009000000,'Tablet')",
+            "INSERT INTO watch_history VALUES('play-1','alice','film-1',1700008000000,1700009000000)",
+            "INSERT INTO watch_off_tv VALUES('alice','film-1')",
+            "INSERT INTO video_sections VALUES('video.example','a','Films')",
+            "INSERT INTO video_descriptions VALUES('video.example','f-1','A keeper waits for the tide.','[\"Drama\"]')",
+            "INSERT INTO video_pictures VALUES('video.example','f-1','POSTER','folder-2','The Harbour (2020)/poster.jpg','1:2:3')",
+            "INSERT INTO video_contents VALUES('video.example','t-1','file',90000,'avc1.640028',1920,1080,'[]','[]')",
+        ],
+    ),
+    (
         super::HELPERS,
         &[
             r#"INSERT INTO helper VALUES('helper-1','alice','sunday-pick','Sunday pick','moon','{"format":1}','{"evening":{"number":180}}',1,'on',1,1,'request-2',1700008000,1700008000)"#,
@@ -592,6 +604,13 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO helper_run_row VALUES('run-1','alice',0,'picks','harbor',NULL,'{"values":{"book":{"book":"harbor"}},"reached":[]}')"#,
             "INSERT INTO helper_reader VALUES('alice','America/New_York','en',240,1700008200,0)",
             "INSERT INTO helper_server VALUES(1,0)",
+        ],
+    ),
+    (
+        super::HELPER_EVENTS,
+        &[
+            "INSERT INTO helper_waits VALUES('helper-1','alice','next','book.finished')",
+            "INSERT INTO helper_event VALUES(1,'helper-1','alice','next','book.finished','harbor@1700008000','harbor',1700008000,1700008000)",
         ],
     ),
 ];

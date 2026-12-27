@@ -17,6 +17,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::support::library_failure;
+use crate::api::tv::lent;
 
 type Answer = (Private, Result<Response, Stop>);
 
@@ -130,6 +131,7 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
         }
         S::AccountsVault::checked(slot, &secret, label.as_deref())?;
         let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
+        let who = principal.clone();
         let status = api
             .db(move |store| {
                 let now = now();
@@ -144,6 +146,7 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
                 status_of::<S>(store, &principal, slot, now)
             })
             .await?;
+        lent::connected(api, &who).await;
         Ok(ok(&status))
     };
     (Private::After, answer.await)

@@ -39,13 +39,21 @@ class _UsualHomeState extends State<_UsualHome> {
   late Future<Json> home = widget.api.get(Operation.adminHome);
   bool busy = false;
 
+  static List<String> _off(Json home) => [
+    for (final key in const ['themes', 'dates'])
+      for (final row in items(home, key))
+        if (row['off'] == true) row['id'] as String,
+  ];
+
   Future<void> restore() async {
     setState(() => busy = true);
     try {
-      await widget.api.call(
-        Operation.updateAdminHome,
-        body: {'frozen': false, 'pin': ''},
-      );
+      for (final change in [
+        {'frozen': false, 'pin': ''},
+        for (final id in _off(await home)) {'turnOn': id},
+      ]) {
+        await widget.api.call(Operation.updateAdminHome, body: change);
+      }
       home = widget.api.get(Operation.adminHome);
     } on Object catch (error) {
       if (mounted) toast(context, humanError(error));
@@ -61,7 +69,9 @@ class _UsualHomeState extends State<_UsualHome> {
       final value = found.data;
       final held =
           value != null &&
-          (value['frozen'] != null || (value['pinned'] ?? '') != '');
+          (value['frozen'] != null ||
+              (value['pinned'] ?? '') != '' ||
+              _off(value).isNotEmpty);
       if (!held) return const SizedBox.shrink();
       final w = context.words;
       return PhoneGroup([

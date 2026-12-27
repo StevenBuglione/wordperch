@@ -11,6 +11,8 @@ import 'package:wordperch_playground/reader/front/library_shelf.dart';
 import 'package:wordperch_playground/reader/library_grid.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 
+import 'package:wordperch_playground/reader/wide/library.dart';
+
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
@@ -213,7 +215,17 @@ void main() {
         tour,
       ) async {
         expect(find.byType(FrontLibrary), findsOneWidget, reason: '$screen');
-        expect(find.byType(LibraryGrid), findsNothing, reason: '$screen');
+        final wide = screen.shortestSide >= 600;
+        expect(
+          find.byType(WideLibrary),
+          wide ? findsOneWidget : findsNothing,
+          reason: '$screen',
+        );
+        expect(
+          find.byType(LibraryGrid),
+          wide ? findsOneWidget : findsNothing,
+          reason: '$screen',
+        );
       });
     }
   });
