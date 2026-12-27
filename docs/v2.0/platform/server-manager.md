@@ -252,6 +252,8 @@ If the older release can open the database, only the program changes and everyth
 
 **What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, places in films and what was watched, helpers with what they collected and did, dates an admin added to the home page, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
 
+**Books added or first opened since the update** come along with their text, so a place, note or highlight in one still has its book. Up to build 290 the list of its passages stayed behind, and such a book didn't open after going back, nor after the next update. The passages are copied now. A server that is already in that state makes them again from the book's file the next time somebody opens it, with the same place.
+
 **What doesn't come back:**
 
 - anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers. Before build 288 it is the note that a disconnected AI account may still be open at its provider;

@@ -21,7 +21,9 @@ pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option
     Ok(db
         .query_row_cached(
             "SELECT id, text_version FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version IN (?,?,?)
-             AND NOT EXISTS (SELECT 1 FROM reading_resource r WHERE r.edition_id=reading_edition.id AND r.sha256='')",
+             AND NOT EXISTS (SELECT 1 FROM reading_resource r WHERE r.edition_id=reading_edition.id AND r.sha256='')
+             AND (EXISTS (SELECT 1 FROM reading_block b WHERE b.edition_id=reading_edition.id)
+                  OR NOT EXISTS (SELECT 1 FROM reading_resource r WHERE r.edition_id=reading_edition.id AND trim(r.text)<>''))",
             params![
                 book,
                 digest,
