@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/returning.dart';
@@ -30,12 +31,14 @@ void main() {
     Future<void> Function(TvSofa sofa, Voice voice) body, {
     bool works = true,
     double textScale = 1,
+    Map<String, Object> replies = const {},
   }) async {
     final voice = Voice(tester)..works = works;
     await TvSofa.run(
       tester,
       novel: SampleNovel(place: SampleNovel.near(7, _stop)),
       textScale: textScale,
+      replies: replies,
       (sofa) async {
         sofa.session.catchUps = returns;
         openCatchUp(sofa.session, sofa.tour.book);
@@ -140,6 +143,42 @@ void main() {
       await sofa.press(ok);
       expect(sofa.controls.playing, isFalse);
     });
+  });
+
+  testWidgets('trying again after a lost connection still tells the recap', (
+    tester,
+  ) async {
+    var reached = false;
+    await previously(
+      tester,
+      written(),
+      replies: {
+        '*': (http.BaseRequest request) {
+          if (!reached && request.url.path.endsWith('/open')) {
+            throw http.ClientException('no route', request.url);
+          }
+          return null;
+        },
+      },
+      (sofa, voice) async {
+        await sofa.tour.settle(20);
+        expect(page, findsNothing);
+        expect(find.text('Try again'), findsOneWidget);
+        await sofa.press(ok);
+        await sofa.tour.settle(20);
+        expect(page, findsNothing);
+        expect(find.text('Try again'), findsOneWidget);
+        reached = true;
+        await sofa.press(ok);
+        await sofa.tour.settle(40);
+        expect(page, findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+        await sofa.press(ok);
+        await sofa.tour.settle(10);
+        expect(page, findsNothing);
+        expect(find.byType(ReadingPage), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('Back returns to where it was pressed and moves no place', (
