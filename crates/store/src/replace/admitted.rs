@@ -57,7 +57,7 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, access: Access) -> r
         .cloned()
         .collect();
     let mut complete = true;
-    if access == Access::AsBackedUp && !known.is_empty() {
+    if access == Access::AsBackedUp && !known.is_empty() && has_table(to, "video_sources")? {
         complete &= keep_sources(from, to)?;
     }
     for list in &LISTS {
