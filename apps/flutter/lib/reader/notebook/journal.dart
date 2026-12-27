@@ -12,6 +12,7 @@ import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
 import '../../ui/pane_stack.dart';
+import '../../ui/spoken_turn.dart';
 import '../components.dart';
 import '../composer/book_tint.dart';
 import '../i18n/language.dart';
@@ -182,146 +183,152 @@ class _JournalPageState extends State<JournalPage> {
         clipBehavior: Clip.none,
         children: [
           NotesLight(shelf.session, id, strength: .66),
-          ReachTop(
-            (context, status) => CustomScrollView(
-              controller: scroll,
-              clipBehavior: Clip.none,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: WideColumn.slivers(context, [
-                SliverToBoxAdapter(
-                  child: SizedBox(height: status + (beside ? 22 : 68)),
+          SpokenTurn(
+            1,
+            child: ReachTop(
+              (context, status) => CustomScrollView(
+                controller: scroll,
+                clipBehavior: Clip.none,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-                SliverToBoxAdapter(child: _head(context, journal)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      UiEdge.page,
-                      20,
-                      UiEdge.page,
-                      30,
-                    ),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: beside ? 420 : double.infinity,
-                        ),
-                        child: NotesPills(
-                          write: widget.write,
-                          writeLabel: w.pagesWrite,
-                          talkLabel: w.pagesTalk,
-                          talk: widget.doors.ask == null
-                              ? null
-                              : () => unawaited(
-                                  talkAbout(
-                                    widget.doors,
-                                    id,
-                                    () => w.pagesTalkAbout(widget.book.title),
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.told case final told?)
-                  SliverToBoxAdapter(child: told),
-                if (_whole(w, journal) case final whole?)
+                slivers: WideColumn.slivers(context, [
                   SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 0, 22, 26),
-                      child: whole,
-                    ),
+                    child: SizedBox(height: status + (beside ? 22 : 68)),
                   ),
-                if (journal == null)
-                  SliverToBoxAdapter(child: _wait(context))
-                else if (journal.empty)
+                  SliverToBoxAdapter(child: _head(context, journal)),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         UiEdge.page,
-                        6,
+                        20,
                         UiEdge.page,
-                        0,
+                        30,
                       ),
-                      child: text(
-                        w.pagesJournalEmpty,
-                        17,
-                        height: 1.42,
-                        color: Tones.of(context).coverCaption,
-                      ),
-                    ),
-                  )
-                else ...[
-                  if (thread!.people.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: PeopleStrip(
-                        thread.people,
-                        tint,
-                        (person) => widget.page(person.id),
-                      ),
-                    ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: UiEdge.page,
-                    ),
-                    sliver: SliverList.builder(
-                      itemCount: items.length,
-                      itemBuilder: (context, i) => _column(
-                        beside,
-                        ThreadLine(
-                          straight: beside,
-                          items[i],
-                          tint: tint,
-                          from: i / items.length,
-                          to: (i + 1) / items.length,
-                          last: i == items.length - 1,
-                          page: widget.page,
-                          scrap: (scrap) => unawaited(_read(scrap)),
-                          hold: (anchor, scrap) =>
-                              unawaited(_hold(anchor, scrap)),
-                          rest: (place) => setState(() => spread.add(place)),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: beside ? 420 : double.infinity,
+                          ),
+                          child: NotesPills(
+                            write: widget.write,
+                            writeLabel: w.pagesWrite,
+                            talkLabel: w.pagesTalk,
+                            talk: widget.doors.ask == null
+                                ? null
+                                : () => unawaited(
+                                    talkAbout(
+                                      widget.doors,
+                                      id,
+                                      () => w.pagesTalkAbout(widget.book.title),
+                                    ),
+                                  ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  if (journal.next case final next?)
+                  if (widget.told case final told?)
+                    SliverToBoxAdapter(child: told),
+                  if (_whole(w, journal) case final whole?)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 0, 22, 26),
+                        child: whole,
+                      ),
+                    ),
+                  if (journal == null)
+                    SliverToBoxAdapter(child: _wait(context))
+                  else if (journal.empty)
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
                           UiEdge.page,
-                          26,
+                          6,
                           UiEdge.page,
                           0,
                         ),
-                        child: NotesPill(
-                          reading ? w.commonLoading : w.pagesOlder,
-                          () => unawaited(_more(next)),
+                        child: text(
+                          w.pagesJournalEmpty,
+                          17,
+                          height: 1.42,
+                          color: Tones.of(context).coverCaption,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    if (thread!.people.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: PeopleStrip(
+                          thread.people,
+                          tint,
+                          (person) => widget.page(person.id),
+                        ),
+                      ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: UiEdge.page,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: items.length,
+                        itemBuilder: (context, i) => _column(
+                          beside,
+                          ThreadLine(
+                            straight: beside,
+                            items[i],
+                            tint: tint,
+                            from: i / items.length,
+                            to: (i + 1) / items.length,
+                            last: i == items.length - 1,
+                            page: widget.page,
+                            scrap: (scrap) => unawaited(_read(scrap)),
+                            hold: (anchor, scrap) =>
+                                unawaited(_hold(anchor, scrap)),
+                            rest: (place) => setState(() => spread.add(place)),
+                          ),
                         ),
                       ),
                     ),
-                ],
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: PhoneChrome.clearanceOf(context) + 40,
+                    if (journal.next case final next?)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            UiEdge.page,
+                            26,
+                            UiEdge.page,
+                            0,
+                          ),
+                          child: NotesPill(
+                            reading ? w.commonLoading : w.pagesOlder,
+                            () => unawaited(_more(next)),
+                          ),
+                        ),
+                      ),
+                  ],
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: PhoneChrome.clearanceOf(context) + 40,
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ),
           ),
           if (!beside)
             PositionedDirectional(
               top: 8,
               start: displayOf(context).roomy ? WideColumn.side(context) : 16,
-              child: GlassSurface(
-                child: circle(
-                  w.commonBack,
-                  Icons.chevron_left,
-                  widget.back,
-                  flat: true,
-                  size: 48,
+              child: SpokenTurn(
+                0,
+                child: GlassSurface(
+                  child: circle(
+                    w.commonBack,
+                    Icons.chevron_left,
+                    widget.back,
+                    flat: true,
+                    size: 48,
+                  ),
                 ),
               ),
             ),

@@ -21,6 +21,16 @@ abstract final class WideColumn {
     return math.max(WideRoom.side(width), (width - most) / 2);
   }
 
+  static EdgeInsetsDirectional rows(BuildContext context) {
+    final start = side(context) - UiEdge.page;
+    final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+    final free = MediaQuery.sizeOf(context).width - start;
+    return EdgeInsetsDirectional.only(
+      start: start,
+      end: math.max(start, free - words * scale),
+    );
+  }
+
   static EdgeInsets bar(BuildContext context) {
     final edge = displayOf(context).roomy ? side(context) : 16.0;
     return EdgeInsets.fromLTRB(edge, 6, edge, 3);
