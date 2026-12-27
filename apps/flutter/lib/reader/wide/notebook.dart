@@ -132,7 +132,10 @@ class WideNotebook extends StatelessWidget {
             for (final card in home.recent.take(_recent))
               ListLine(
                 pageTitle(w, card),
-                detail: sayDay(context, card.changed),
+                detail: [
+                  if (card.kind == PageKind.book) w.pagesWhole,
+                  sayDay(context, card.changed),
+                ].join(' · '),
                 leading: _sign(context, pageIcon(card.kind)),
                 chosen: card.id == shown,
                 run: () => page(card),
