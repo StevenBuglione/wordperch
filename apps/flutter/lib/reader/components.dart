@@ -17,7 +17,7 @@ import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
-import 'sound_room.dart';
+import 'tab_places.dart';
 
 export '../ui/adaptive.dart';
 export 'navigation.dart';
@@ -242,13 +242,17 @@ Future<T?> showPage<T>(
   ReaderLocation? location,
   bool allowSnapshotting = true,
   bool overAll = false,
-}) => Navigator.of(context, rootNavigator: overAll).push<T>(
-  MaterialPageRoute(
-    allowSnapshotting: allowSnapshotting,
-    settings: RouteSettings(arguments: location),
-    builder: (_) => SoundRoom(page),
-  ),
-);
+}) {
+  final staying = StayingPage(page);
+  return Navigator.of(context, rootNavigator: overAll).push<T>(
+    MaterialPageRoute(
+      allowSnapshotting: allowSnapshotting,
+      settings: RouteSettings(arguments: location),
+      builder: (_) => staying,
+    ),
+  );
+}
+
 Future<T?> showPanel<T>(BuildContext context, Widget child) {
   final d = displayOf(context);
   final phone = d.mobile;

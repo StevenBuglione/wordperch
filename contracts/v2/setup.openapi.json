@@ -26184,6 +26184,10 @@
             "type": ["boolean", "null"],
             "description": "Whether new versions go on by themselves at night. Absent on a server that can't replace itself."
           },
+          "setAside": {
+            "type": ["boolean", "null"],
+            "description": "True when the newest version failed here or someone went back from it, so it never goes on by itself"
+          },
           "back": {
             "oneOf": [{"$ref": "#/components/schemas/ServerBack"}, {"type": "null"}],
             "description": "The version the server can go back to, while it still has it"

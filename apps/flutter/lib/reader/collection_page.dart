@@ -22,7 +22,7 @@ import 'phone_collection.dart';
 import 'phone_collection_light.dart';
 import 'rereads.dart';
 import 'shelves.dart';
-import 'sound_room.dart';
+import 'tab_places.dart';
 import 'volume_row.dart';
 
 Future<void> showGroup(
@@ -58,17 +58,18 @@ Future<void> showGroup(
     return showPage<void>(context, page, location: location);
   }
   final settings = RouteSettings(arguments: location);
+  final staying = StayingPage(page);
   final route = MediaQuery.disableAnimationsOf(context)
       ? PageRouteBuilder<void>(
           settings: settings,
           transitionDuration: Duration.zero,
           reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => SoundRoom(page),
+          pageBuilder: (_, _, _) => staying,
         )
       : CupertinoPageRoute<void>(
           settings: settings,
           allowSnapshotting: false,
-          builder: (_) => SoundRoom(page),
+          builder: (_) => staying,
         );
   return Navigator.of(context).push<void>(route);
 }

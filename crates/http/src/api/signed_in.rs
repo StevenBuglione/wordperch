@@ -2,6 +2,8 @@
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 pub(super) mod tests;
 
+mod left;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -368,6 +370,7 @@ pub(super) struct Told {
     user_agent: Option<String>,
     reader: Option<String>,
     display: Option<String>,
+    left: Option<[u8; 32]>,
 }
 
 impl Told {
@@ -384,6 +387,7 @@ impl Told {
             user_agent: text("user-agent").map(str::to_owned),
             reader: cookie(headers, READER_COOKIE).map(str::to_owned),
             display: cookie(headers, DISPLAY_COOKIE).map(str::to_owned),
+            left: left::of(headers),
         }
     }
 
@@ -569,12 +573,12 @@ fn new_sign_in(arrival: &Arrival) -> Notice {
 
 pub(super) async fn welcome<S: Services>(api: &Arc<Api<S>>, told: &Told, token: String) {
     let described = told.described::<S>();
-    let (previous, session) = (told.reader.clone(), verifier(&token));
+    let (previous, session) = (left::replaced(told), verifier(&token));
     let arrived = api
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                let arrival = S::AccountsDevices::arrived(tx, &token, previous.as_deref(), &described, now)?;
+                let arrival = S::AccountsDevices::arrived(tx, &token, &previous, &described, now)?;
                 let Some(arrival) = arrival.filter(|arrival| arrival.others) else {
                     return Ok(None);
                 };

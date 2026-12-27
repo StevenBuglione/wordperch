@@ -71,6 +71,9 @@ Map<String, Widget> _covers(LibrarySession session) => {
 };
 
 void main() {
+  Iterable<RenderImage> images(WidgetTester tester) =>
+      tester.renderObjectList<RenderImage>(find.byType(RawImage));
+
   Future<void> show(WidgetTester tester, Widget cover, Size screen) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -85,16 +88,13 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 4 || (i < 200 && images(tester).isEmpty); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
       await tester.pump(const Duration(milliseconds: 300));
     }
   }
-
-  Iterable<RenderImage> images(WidgetTester tester) =>
-      tester.renderObjectList<RenderImage>(find.byType(RawImage));
 
   double visible(RenderImage drawn) {
     final whole = Size(

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
+import 'dock_push.dart';
 import 'player_motion.dart';
 import 'reading_spot.dart';
 
@@ -34,27 +35,30 @@ class ReadingLift extends StatefulWidget {
 }
 
 class _ReadingLift extends State<ReadingLift>
-    with SingleTickerProviderStateMixin {
-  late final rise = AnimationController.unbounded(vsync: this);
+    with TickerProviderStateMixin, PushesDock {
   late Rect origin;
   double travel = 0;
   bool holding = false;
 
   @override
-  void dispose() {
-    rise.dispose();
-    super.dispose();
-  }
+  Rect get dock => origin;
 
-  Rect get dock {
+  @override
+  Rect lifted(double amount) => DockOpening.lift(
+    origin,
+    MediaQuery.sizeOf(Navigator.of(context).context),
+    amount,
+  );
+
+  Rect get _standing {
     final box = context.findRenderObject()! as RenderBox;
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
   void begin(DragStartDetails event) {
     if (ModalRoute.isCurrentOf(context) != true) return;
-    origin = dock;
-    rise.stop();
+    origin = _standing;
+    takeHold();
     holding = true;
     travel = rise.value;
   }
@@ -71,7 +75,8 @@ class _ReadingLift extends State<ReadingLift>
     final speed = event?.primaryVelocity ?? 0;
     if (event != null && ModalRoute.isCurrentOf(context) == true) {
       if (speed < -260 || (speed < 120 && travel >= 58)) {
-        final start = dock;
+        final start = _standing;
+        leaveOpen();
         widget.open(
           ReadingLaunch(
             start,
@@ -89,11 +94,7 @@ class _ReadingLift extends State<ReadingLift>
         return;
       }
     }
-    rise.animateTo(
-      0,
-      duration: motion(context, 245),
-      curve: Curves.easeOutCubic,
-    );
+    letGo();
   }
 
   @override
@@ -119,11 +120,7 @@ class _ReadingLift extends State<ReadingLift>
             );
           }
           final start = origin;
-          final frame = DockOpening.lift(
-            start,
-            MediaQuery.sizeOf(Navigator.of(context).context),
-            up,
-          );
+          final frame = lifted(up);
           return SizedBox(
             height: start.height,
             child: Stack(

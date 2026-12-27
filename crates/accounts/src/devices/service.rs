@@ -11,7 +11,7 @@ impl wordperch_accounts_api::devices::Devices<Sqlite> for crate::Accounts {
     fn arrived(
         tx: &Transaction<'_>,
         token: &str,
-        replaced: Option<&str>,
+        replaced: &[[u8; 32]],
         described: &Described,
         now: i64,
     ) -> Result<Option<Arrival>> {

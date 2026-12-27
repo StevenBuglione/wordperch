@@ -55,6 +55,10 @@ class Device {
 
   Future<void> arrive(String reader) => books(reader).connect();
   Future<void> leave() => rememberOwner(store, null);
+  Future<void> signOut(String reader) async {
+    await leave();
+    await books(reader).leave();
+  }
 
   Future<List<(String, String, int)>> places(String reader) async {
     String? kept;
@@ -168,7 +172,48 @@ void twoReaders(
     expectNothing(await device.look(device.elsewhere));
   });
 
-  test('saved books wait for a reader who signs out and in again', () async {
+  test('signing out removes the books kept here at once, and the reader’s '
+      'own chats wait', () async {
+    final device = Device(open());
+    await device.arrive(device.ann);
+    await device.use(device.ann);
+    await device.signOut(device.ann);
+    expect(device.files.contents, isEmpty);
+    await device.store.access(['saved.books'], (kept) {
+      expect(kept['saved.books'], isNull);
+    });
+    await device.arrive(device.ann);
+    final back = await device.look(device.ann);
+    expect(back.books, isEmpty);
+    expectOwnChats(back);
+  });
+
+  test('signing out keeps a place not sent yet for its reader', () async {
+    final device = Device(open());
+    await device.arrive(device.ann);
+    await device.use(device.ann);
+    await device.books(device.ann).keep({
+      ..._saved,
+      'bookId': 'quay',
+      'placeUnsent': true,
+      'place': {'href': 'b', 'offset': 7, 'revision': 2},
+    });
+    await device.signOut(device.ann);
+    expect(device.files.contents, isEmpty);
+    expect(await device.places(device.ann), [('quay', 'b', 7)]);
+    await device.arrive(device.bob);
+    expect(await device.places(device.bob), isEmpty);
+  });
+
+  test('one reader’s sign-out leaves another’s books alone', () async {
+    final device = Device(open());
+    await device.arrive(device.bob);
+    await device.use(device.bob);
+    await device.books(device.ann).leave();
+    expect((await device.look(device.bob)).books, ['harbor']);
+  });
+
+  test('saved books wait for a reader whose sign-in only ran out', () async {
     final device = Device(open());
     await device.arrive(device.ann);
     await device.use(device.ann);

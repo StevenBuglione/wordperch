@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'portrait_dock.dart';
+
 abstract final class DockOpening {
   static const duration = Duration(milliseconds: 422);
   static const jacket = Cubic(.2, .78, .2, 1);
@@ -17,6 +19,10 @@ abstract final class DockOpening {
       start.bottom + (screen.height - start.bottom) * spread,
     );
   }
+
+  static double ground(double height) => Curves.easeOut.transform(
+    ((height - PortraitDock.height) / 80).clamp(0, 1),
+  );
 
   static double sheetWidth(double time, double start, double viewport) {
     final scale = (start / viewport).clamp(0.0, 1.0);
