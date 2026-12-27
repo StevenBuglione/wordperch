@@ -44,6 +44,12 @@ enum LockLab {
     try? String(before + 1).write(toFile: file, atomically: true, encoding: .utf8)
   }
 
+  static func keeps(_ entry: [String: Any]) -> OSStatus {
+    let status = SecItemAdd(entry as CFDictionary, nil)
+    try? "\\(status)".write(toFile: "%s/kept", atomically: true, encoding: .utf8)
+    return status
+  }
+
   static func listen() {
     for (name, open) in [("shortcut", shortcut), ("spotlight", spotlight)] {
       var token: Int32 = 0
@@ -65,12 +71,20 @@ enum LockLab {
 def staged(stage, desk):
     host = stage / "ios/Runner"
     shelf = host / "LibraryShelf.swift"
-    shelf.write_text("import UIKit\nimport notify\n" + shelf.read_text() + DOORS % desk)
+    shelf.write_text("import Security\nimport UIKit\nimport notify\n" + shelf.read_text() + DOORS % (desk, desk))
     for name, before, after in (("BiometricsBridge.swift", "Self.prompting = true", "Self.prompting = true; LockLab.count()"),
+                                ("BiometricsBridge.swift", "SecItemAdd(entry as CFDictionary, nil)", "LockLab.keeps(entry)"),
                                 ("AppDelegate.swift", "biometrics = BiometricsBridge(", "LockLab.listen(); biometrics = BiometricsBridge(")):
         source = (host / name).read_text()
         assert before in source, (name, before)
         (host / name).write_text(source.replace(before, after))
+
+
+class English(Fixture):
+    def reply(self, body):
+        if "ui.language" in body.get("values", {}):
+            body = {"values": {**body["values"], "ui.language": "en"}}
+        super().reply(body)
 
 
 class Lab:
@@ -106,11 +120,14 @@ class Lab:
             if any(re.fullmatch(pattern, word, re.S) for word in seen):
                 return
             time.sleep(.3)
-        raise AssertionError((pattern, seen))
+        raise AssertionError((pattern, self.state, seen))
 
     def tap(self, pattern):
         self.find(pattern)
-        assert self.ask(on=pattern), pattern
+        end = time.monotonic() + 15
+        while not self.ask(on=pattern):
+            assert time.monotonic() < end, (pattern, self.state, self.labels())
+            time.sleep(.3)
 
     def digits(self):
         for digit in CODE:
@@ -137,7 +154,30 @@ class Lab:
         subprocess.run(["xcrun", "simctl", "terminate", self.phone, BUNDLE], capture_output=True, timeout=60)
         self.opens()
 
+    def waits_for_a_question(self, begun):
+        end = time.monotonic() + 60
+        while self.questions() == begun:
+            assert time.monotonic() < end, self.labels()
+            time.sleep(.2)
+        time.sleep(1)
+
+    def gets_the_face_kept(self):
+        """iOS gives up on a question it can't show within five seconds, which happens in a simulator that has just started."""
+        kept, end = self.desk / "kept", time.monotonic() + 240
+        while True:
+            for _ in range(8):
+                self.face(True)
+                time.sleep(1)
+                if kept.exists():
+                    return
+            assert time.monotonic() < end, "iOS never showed its question"
+            print("Face ID's window didn't come in time, once more", flush=True)
+            begun = self.questions()
+            self.tap("Unlock with Face ID.*")
+            self.waits_for_a_question(begun)
+
     def asks_once(self, begun):
+        self.waits_for_a_question(begun)
         time.sleep(8)
         assert self.questions() == begun + 1, self.questions() - begun
 
@@ -155,11 +195,78 @@ def sees_faces(phone, home):
                    " VALUES('kTCCServiceFaceID',?,0,2,2,1)", [BUNDLE])
 
 
-def check(lab, work):
+def shows_nothing_in_the_switcher(home, work):
+    """iOS keeps a picture of the app for the switcher. The middle of the newest one is a single colour."""
+    pictures = sorted(home.glob("Library/SplashBoard/Snapshots/**/*.ktx"), key=lambda path: path.stat().st_mtime)
+    assert pictures, "iOS kept no picture of the app"
+    subprocess.run(["sips", "-s", "format", "bmp", pictures[-1], "--out", work / "switcher.bmp"], check=True, capture_output=True, timeout=60)
+    drawn = (work / "switcher.bmp").read_bytes()
+    start, wide, tall = (int.from_bytes(drawn[at:at + 4], "little", signed=True) for at in (10, 18, 22))
+    size = int.from_bytes(drawn[28:30], "little") // 8
+    line, tall = (wide * size + 3) // 4 * 4, abs(tall)
+    middle = {drawn[(at := start + y * line + x * size):at + 3]
+              for y in range(tall * 3 // 10, tall * 7 // 10, 5) for x in range(wide * 3 // 10, wide * 7 // 10, 5)}
+    assert len(middle) == 1, f"{len(middle)} colours"
+
+
+def check(lab, work, home):
     say = lambda words: print("lock:", words, flush=True)
-    lab.find(f".*{TITLE}.*", 120)
-    print(lab.labels(), flush=True)
-    raise SystemExit("the steps after the first page are still to be written with the words it shows")
+    book = f".*{TITLE}.*"
+    lab.find(book, 150)
+    lab.tap("Account")
+    lab.tap("Account\n.*")
+    lab.tap("App lock.*")
+    lab.find("Ask for a password when WordPerch opens.*")
+    lab.tap("App lock")
+    lab.find("Choose a password.*")
+    lab.digits()
+    lab.find("Type it again.*")
+    lab.digits()
+    lab.waits_for_a_question(0)
+    lab.gets_the_face_kept()
+    print("the Keychain said:", (lab.desk / "kept").read_text(), flush=True)
+    lab.tap("Always ask.*")
+    lab.find("WordPerch locks every time you leave it.*")
+    say("it can be turned on with a password and Face ID")
+
+    begun = lab.questions()
+    lab.starts()
+    lab.asks_once(begun)
+    lab.is_closed()
+    lab.face(True)
+    lab.find(book, 60)
+    say("a new start asks once, shows nothing meanwhile, and the right face opens the app")
+
+    lab.leaves()
+    shows_nothing_in_the_switcher(home, work)
+    say("the picture for the app switcher is a plain cover")
+
+    begun = lab.questions()
+    lab.opens()
+    lab.asks_once(begun)
+    lab.face(False)
+    time.sleep(3)
+    lab.is_closed()
+    say(f"another face is refused; Face ID's own question {'stays' if lab.state != 'resumed' else 'went away'}")
+    lab.face(True)
+    lab.find(book)
+
+    for way in ("spotlight", "shortcut"):
+        lab.leaves()
+        begun = lab.questions()
+        lab.opens()
+        lab.tells("wordperch.lab." + way)
+        lab.asks_once(begun)
+        lab.is_closed()
+        print(way, "while locked:", lab.labels(), flush=True)
+        lab.face(True)
+        time.sleep(5)
+        print(way, "after unlocking:", lab.labels(), flush=True)
+        lab.starts()
+        lab.waits_for_a_question(begun + 1)
+        lab.face(True)
+        lab.find(book, 60)
+        say(f"{way} waits behind the lock")
 
 
 def built(work, desk):
@@ -193,10 +300,10 @@ def run(work):
     desk = work / "desk"
     desk.mkdir(parents=True, exist_ok=True)
     app = built(work, desk)
-    for name in ("asked.json", "told.json", "questions"):
+    for name in ("asked.json", "told.json", "questions", "kept"):
         (desk / name).unlink(missing_ok=True)
     phone = sim("create", "WordPerch app lock check", PHONE, SYSTEM)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Fixture)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), English)
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         subprocess.run(["xcrun", "simctl", "bootstatus", phone, "-b"], check=True, timeout=600, stdout=subprocess.DEVNULL)
@@ -207,7 +314,7 @@ def run(work):
         sees_faces(phone, home.parents[3])
         lab = Lab(phone, desk)
         lab.opens()
-        check(lab, work)
+        check(lab, work, home)
     except BaseException:
         said = subprocess.run(["xcrun", "simctl", "spawn", phone, "log", "show", "--last", "3m", "--style", "compact", "--predicate",
                                'process == "Runner"'], capture_output=True, text=True, timeout=120).stdout
