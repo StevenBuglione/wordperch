@@ -26,7 +26,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, token, trusted, untrusted};
 use super::book::with_book;
 use super::catalog::{Reader, reader};
-use super::support::{json, private};
+use super::support::{json, language, private};
 use super::tv::lent;
 use crate::{Ports, Services};
 
@@ -285,6 +285,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
     let page = ticket.completed(now())?;
     with_book(api, &reader, &book).await?;
     let (who, about) = (reader.grant.id.clone(), book.clone());
+    let language = language(&call.parts);
     let note = api
         .db(move |store| {
             ticket.save(&selection, now(), |previous| {
@@ -295,6 +296,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
                         reader: &reader.grant.id,
                         book: &book,
                         edition: ticket.edition(),
+                        language,
                     };
                     S::AiStudyStore::save_paragraph::<Ports<S>>(tx, &where_, &page, &selection, previous, at)
                 })
@@ -342,7 +344,9 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     ticket.confirm(input.confirmation.as_deref(), now())?;
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, ticket.request(), &operations, false).await?;
+    let planned = plan::plan(api, &reader, &book, ticket.request(), &operations, false)
+        .await?
+        .said_in(language(&call.parts));
     ticket.check_plan(&planned.proof, planned.dispatch, now())?;
     if planned.dispatch {
         lent::begin(api, &reader, &input.operation_id, planned.by_use()).await?;
@@ -376,7 +380,9 @@ async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
         super::ask::named(&mut input.operation_id)?;
     }
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, &input, &operations, false).await?;
+    let planned = plan::plan(api, &reader, &book, &input, &operations, false)
+        .await?
+        .said_in(language(&call.parts));
     if !planned.dispatch {
         let page = plan::start(api, &reader, &book, &planned, None, None).await?;
         return Ok(stream(page, None));

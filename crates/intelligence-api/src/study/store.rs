@@ -4,12 +4,14 @@ use crate::rules::study::StudyHistory;
 use crate::rules::study::StudyPage;
 use crate::study::operations::Save;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Kept<'a> {
     pub reader: &'a str,
     pub book: &'a str,
     pub edition: &'a str,
+    pub language: Language,
 }
 
 pub trait StoreCalls<D: Db, I: Hosts<D>> {

@@ -205,7 +205,7 @@ projects::trait ProjectsCalls< D : Db , I : Hosts < D > >::fn list (db : & D :: 
 projects::trait ProjectsCalls< D : Db , I : Hosts < D > >::fn moved (db : & D :: Conn , reader : & str , book : & str) -> Result < Vec < Moved > , D :: Failure >
 projects::trait ProjectsCalls< D : Db , I : Hosts < D > >::fn one (db : & D :: Conn , reader : & str , id : & str) -> Result < Project , D :: Failure >
 projects::trait ProjectsCalls< D : Db , I : Hosts < D > >::fn shut (db : & D :: Conn , reader : & str , id : & str , closed : & [String] , now : i64) -> Result < Vec < Shut > , D :: Failure >
-returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
+returning::# [derive (Debug , Clone , Copy)] pub struct Whose < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , pub language : Language , }
 returning::# [derive (Debug , Clone , Default)] pub struct Seen { pub stopped : Option < Stopped > , pub limit : Scope , pub plain : Plain , pub told : Option < Told < Cited > > , pub ask : Option < Ask < Cited > > , pub outdated : bool , pub whole : bool , pub asks : bool , }
 returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Made { pub place : Place , pub model : String , pub page : Page < Spot > , }
 returning::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stopped { pub place : Place , pub chapter : Option < i32 > , }

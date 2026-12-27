@@ -3,6 +3,7 @@ use crate::hosts::Ticket;
 use crate::{Ports, Services};
 use rusqlite::Connection;
 use std::sync::Arc;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::rules::ask::study_sources;
@@ -23,6 +24,7 @@ pub(super) struct Check<S: Services> {
     pub(super) choice: Option<wordperch_intelligence_api::gate::Choice>,
     pub(super) ticket: Option<Arc<Ticket<S>>>,
     pub(super) original: Option<Arc<Ticket<S>>>,
+    pub(super) language: Language,
 }
 
 impl<S: Services> Check<S> {

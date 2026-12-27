@@ -72,7 +72,6 @@ limits::const WORKS: usize
 macro creations_contract
 needs::# [derive (Debug , Clone , Copy , PartialEq , Eq , PartialOrd , Ord)] pub enum Need { Books , Reading , Notes , Passages , ChangeBooks , Shelve , Write , Message , Send , Ask , }
 needs::impl Need::const fn id (self) -> & 'static str
-needs::impl Need::const fn words (self) -> & 'static str
 pub use format :: Creation ;
 pub use needs :: Need ;
 run::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Screen { Own , SharedTv { agreed : bool } , }
