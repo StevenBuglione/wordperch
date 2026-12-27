@@ -1,10 +1,14 @@
+mod back;
+mod books;
 mod export;
 mod import;
 mod kinds;
 mod query;
+mod replay;
 
 use std::collections::HashMap;
 use std::io;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 use serde_json::{Map, Value as Json};
@@ -12,6 +16,8 @@ use serde_json::{Map, Value as Json};
 use crate::error::StoreError;
 use crate::snapshot::SnapshotError;
 
+pub use back::Brought;
+pub(crate) use back::{Written, bring_back};
 pub use export::export_since;
 pub use import::import_writes;
 
@@ -42,6 +48,8 @@ pub struct ImportedWrites {
     pub kept_newer: Counts,
     pub removed: Counts,
     pub skipped: Counts,
+    pub partly: Counts,
+    pub replaced: Option<PathBuf>,
 }
 
 pub type Counts = Vec<(String, usize)>;
@@ -51,12 +59,9 @@ pub type Counts = Vec<(String, usize)>;
 struct WritesFile {
     format: i32,
     installation: String,
-    #[serde(rename = "snapshotSchema")]
-    _snapshot_schema: i32,
-    #[serde(rename = "sourceSchema")]
-    _source_schema: i32,
-    #[serde(rename = "exportedAt")]
-    _exported_at: String,
+    snapshot_schema: i32,
+    source_schema: i32,
+    exported_at: String,
     kinds: HashMap<String, Changes>,
 }
 
@@ -133,13 +138,39 @@ impl ImportedWrites {
                     .collect(),
             )
         };
-        serde_json::json!({
+        let mut json = serde_json::json!({
             "applied": counts(&self.applied),
             "keptNewer": counts(&self.kept_newer),
             "removed": counts(&self.removed),
             "skipped": counts(&self.skipped),
-        })
-        .to_string()
+        });
+        if let Some(json) = json.as_object_mut()
+            && !self.partly.is_empty()
+        {
+            json.insert("partly".to_owned(), counts(&self.partly));
+        }
+        if let Some(json) = json.as_object_mut()
+            && let Some(file) = &self.replaced
+        {
+            json.insert("replaced".to_owned(), file.display().to_string().into());
+        }
+        json.to_string()
+    }
+
+    pub fn brought(&self) -> usize {
+        self.applied.iter().chain(&self.removed).map(|(_, count)| count).sum()
+    }
+
+    pub fn left_out(&self) -> Vec<String> {
+        let partly = self
+            .partly
+            .iter()
+            .map(|(name, count)| format!("{name}: a part of them has no place in this version ({count})"));
+        self.skipped
+            .iter()
+            .map(|(why, count)| format!("{why} ({count})"))
+            .chain(partly)
+            .collect()
     }
 }
 

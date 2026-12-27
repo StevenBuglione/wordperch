@@ -24,6 +24,7 @@ pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::
     for table in KEPT_TODAY.iter().chain(&ADDED_TODAY) {
         copy(&from, &tx, table)?;
     }
+    let tvs_signed_out = sign_out_tvs_that_may_not_use_all_ai(&from, &tx)?;
     end_openings_without_their_device(&from, &tx)?;
     keep_owner(&from, &tx)?;
     give_the_admin_what_plugins_kept_for_the_owner(&tx)?;
@@ -37,6 +38,7 @@ pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::
     tx.commit()?;
     Ok(Effects {
         access_kept,
+        tvs_signed_out,
         passwords: passwords.map(|names| if access == Access::AsToday { Vec::new() } else { names }),
         passkeys,
     })
@@ -86,6 +88,23 @@ fn reader_exists(db: &Connection, reader: Option<&Value>) -> rusqlite::Result<bo
             .optional()?
             .is_some()),
     }
+}
+
+fn sign_out_tvs_that_may_not_use_all_ai(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<usize> {
+    let knows =
+        |db: &Connection| Ok::<_, rusqlite::Error>(columns(db, "display_device")?.contains(&"own_ai".to_owned()));
+    if !knows(from)? || knows(to)? {
+        return Ok(0);
+    }
+    let mut limited = from.prepare("SELECT id FROM display_device WHERE own_ai IS NOT 1")?;
+    let mut rows = limited.query([])?;
+    let mut signed_out = 0;
+    while let Some(row) = rows.next()? {
+        let id: Value = row.get(0)?;
+        signed_out += to.execute("DELETE FROM display_device WHERE id=?", [&id])?;
+        to.execute("DELETE FROM display_pairing WHERE id=?", [&id])?;
+    }
+    Ok(signed_out)
 }
 
 fn end_openings_without_their_device(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {
