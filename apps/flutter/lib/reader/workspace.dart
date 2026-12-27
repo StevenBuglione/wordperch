@@ -1146,8 +1146,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               setState(() => listening.park((book: reading, player: player)));
               if (session.api.isDisplay) {
                 controlDocked((book: reading, player: player));
-                unawaited(player.r.save().catchError((Object _) => false));
               }
+              unawaited(
+                player.r
+                    .save()
+                    .catchError((Object _) => false)
+                    .whenComplete(session.lookAgain),
+              );
             },
             startListening: listen,
             speaks: speaks,
