@@ -71,8 +71,9 @@ class Scrolled:
     def kept(self):
         if self.edition is None:
             return None
-        at = self.wp.request(f"editions/{self.edition}/progress", session=self.wp.reader_session)[0]
-        return CHAPTERS.index(at["href"]) + 1, at["offset"]
+        # The app has begun to save, but the server may not have the first place yet.
+        at = self.wp.request(f"editions/{self.edition}/progress", session=self.wp.reader_session, status=(200, 204))[0]
+        return at and (CHAPTERS.index(at["href"]) + 1, at["offset"])
 
     def pieces(self):
         """Where each piece of text starts, as (top, chapter, offset), from the top of the page down."""
