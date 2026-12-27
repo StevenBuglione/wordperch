@@ -199,6 +199,7 @@ class CatalogBook {
   final BorrowedCopy? loan;
   final RecordedCopy? recording;
   bool get recorded => recording?.alone ?? false;
+  bool get silent => recorded && !recording!.playable;
   RecordedCopy? get heard => switch (recording) {
     final copy? when copy.alone || copy.latest && copy.playable => copy,
     _ => null,

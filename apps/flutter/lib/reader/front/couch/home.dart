@@ -203,6 +203,11 @@ class _CouchHomeState extends State<CouchHome> {
     ].take(HomeShelf.most).toList();
   }
 
+  static List<HeroBook> _large(List<HeroBook> first) {
+    final open = first.where((one) => !one.book.silent);
+    return (open.isEmpty ? first : open).take(_heroes).toList();
+  }
+
   List<CatalogBook> _others(List<CatalogBook> books, Set<String> shown) {
     final left = books.where((book) => !shown.contains(book.id)).toList();
     return left.length < _least ? books : left;
@@ -220,13 +225,14 @@ class _CouchHomeState extends State<CouchHome> {
   }
 
   Widget? _stopped() => switch (home.featured) {
-    final book? when _started(book) && home.canRead => StoppedHere(
-      session,
-      book,
-      _evening.stop,
-      open: () => widget.listen(book),
-      hold: (card) => showHoldMenu(card, session, book, widget.details),
-    ),
+    final book? when _started(book) && !book.silent && home.canRead =>
+      StoppedHere(
+        session,
+        book,
+        _evening.stop,
+        open: () => widget.listen(book),
+        hold: (card) => showHoldMenu(card, session, book, widget.details),
+      ),
     _ => null,
   };
 
@@ -315,7 +321,7 @@ class _CouchHomeState extends State<CouchHome> {
               ),
             HomeHero(
               session,
-              first.take(_heroes).toList(),
+              _large(first),
               evening: _evening,
               visit: widget.visit,
               details: widget.details,
