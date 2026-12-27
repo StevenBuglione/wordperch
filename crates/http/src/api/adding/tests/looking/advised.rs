@@ -6,6 +6,7 @@ use super::super::super::looking::advice;
 use super::*;
 
 const NEW: &str = "me/ai/tasks";
+const AI: &str = "me/intelligence";
 
 struct Advised {
     home: Home,
@@ -17,6 +18,22 @@ impl Advised {
         Self::of(Home::new().await)
     }
 
+    async fn unasked() -> Self {
+        let advised = Self::new().await;
+        advised.home.house.db.execute("DELETE FROM ai_preference", []).unwrap();
+        advised
+    }
+
+    async fn says(&self, yes: bool) {
+        let home = &self.home;
+        let mut state = home.get(&home.bea, AI).await;
+        state["settings"]["lookForBooks"] = yes.into();
+        let change = json!({ "revision": state["revision"], "settings": state["settings"] });
+        let saved = home.ask(&home.bea, "PATCH", AI, change).await;
+        assert_eq!(saved.status, 200, "{}", saved.body);
+        assert_eq!(saved.body["settings"]["lookForBooks"], yes);
+    }
+
     fn of(mut home: Home) -> Self {
         let script = Arc::<Script>::default();
         let mut server = api(&home.house.server.config.state, true, None);
@@ -24,6 +41,8 @@ impl Advised {
         server.config.intelligence.ai_providers = true;
         server.config.ai.providers.claude = true;
         home.house.server = scripted(server, &script);
+        let agreed = r#"INSERT INTO ai_preference VALUES(?,1,'{"lookForBooks":true}')"#;
+        home.house.db.execute(agreed, [home.id("bea")]).unwrap();
         Self { home, script }
     }
 
@@ -297,4 +316,99 @@ async fn no_ai_is_asked_about_a_kept_back_book_an_old_one_or_past_the_daily_limi
     assert_eq!(advised.sent().len(), 1);
     let tasks = home.get(&home.bea, NEW).await.to_string();
     assert!(tasks.contains("Finding out which book"), "{tasks}");
+}
+
+#[tokio::test]
+async fn nothing_is_sent_before_the_reader_says_yes_and_nothing_after_they_turn_it_off() {
+    let advised = Advised::unasked().await;
+    let home = &advised.home;
+    home.turns_on(&[&shelf("shelf", &["isbn"], false, Vec::new())]).await;
+    let item = advised.unknown(&plain("")).await;
+    assert_eq!(item["offerAi"], true, "{item}");
+    let listed = home.get(&home.bea, PATH).await;
+    assert_eq!(listed["items"][0]["offerAi"], true, "{listed}");
+    advised.thinks().await;
+    assert_eq!(advised.sent(), Vec::<String>::new());
+
+    advised.says(true).await;
+    let item = home.now(&home.bea, &item).await;
+    assert_eq!(item["offerAi"], Value::Null, "{item}");
+    advised.will(names("", ""));
+    advised.thinks().await;
+    assert_eq!(advised.sent().len(), 1);
+    let later = volume("The Salt Door", "Mara Ellison", None, "");
+    advised.will(names("", ""));
+    advised.unknown(&later).await;
+    advised.thinks().await;
+    assert_eq!(advised.sent().len(), 2, "a yes counts for later books");
+
+    advised.says(false).await;
+    let off = advised
+        .unknown(&volume("Cold Harbour", "Martin Ellison", None, ""))
+        .await;
+    assert_eq!(off["offerAi"], Value::Null, "{off}");
+    advised.thinks().await;
+    assert_eq!(advised.sent().len(), 2);
+}
+
+#[tokio::test]
+async fn a_no_is_remembered_for_later_books() {
+    let advised = Advised::unasked().await;
+    let home = &advised.home;
+    home.turns_on(&[&shelf("shelf", &["isbn"], false, Vec::new())]).await;
+    let first = advised.unknown(&plain("")).await;
+    assert_eq!(first["offerAi"], true, "{first}");
+    advised.says(false).await;
+    let later = advised
+        .unknown(&volume("Cold Harbour", "Martin Ellison", None, ""))
+        .await;
+    advised.thinks().await;
+    for item in [&first, &later] {
+        let item = home.now(&home.bea, item).await;
+        assert_eq!(item["offerAi"], Value::Null, "{item}");
+    }
+    assert_eq!(advised.sent(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_unclear_match_is_offered_too() {
+    let (advised, item) = between_two_authors().await;
+    let home = &advised.home;
+    home.house.db.execute("DELETE FROM ai_preference", []).unwrap();
+    let item = home.now(&home.bea, &item).await;
+    assert_eq!(item["offerAi"], true, "{item}");
+    advised.thinks().await;
+    assert_eq!(advised.sent(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn ai_is_not_offered_where_it_could_not_help() {
+    let advised = Advised::unasked().await;
+    let home = &advised.home;
+    let source = shelf("shelf", &["isbn"], false, vec![road("s1")]);
+    home.turns_on(&[&source]).await;
+    let isbn = format!("<dc:identifier>urn:isbn:{ISBN}</dc:identifier>");
+    let known = home.add(&home.bea, "known.epub", &plain(&isbn)).await;
+    home.looks().await;
+    assert_eq!(home.now(&home.bea, &known).await["offerAi"], Value::Null);
+
+    let item = advised
+        .unknown(&volume("Cold Harbour", "Martin Ellison", None, ""))
+        .await;
+    let offered = async || home.now(&home.bea, &item).await["offerAi"].clone();
+    assert_eq!(offered().await, true);
+    let change = |sql: &str, args: &[&dyn rusqlite::ToSql]| {
+        assert_ne!(home.house.db.execute(sql, args).unwrap(), 0, "{sql}");
+    };
+    change(
+        "INSERT INTO ai_book_policy(principal_id,book_id,revision,private) VALUES(?,?,1,1)",
+        &[&home.id("bea"), &text(&item["book"], "id")],
+    );
+    assert_eq!(offered().await, Value::Null, "a book kept from AI");
+    change("DELETE FROM ai_book_policy", &[]);
+    change(
+        r#"INSERT INTO ai_preference VALUES(?,1,'{"defaultModel":"source"}')"#,
+        &[&home.id("bea")],
+    );
+    assert_eq!(offered().await, Value::Null, "a reader who wants no AI");
 }

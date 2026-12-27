@@ -48,11 +48,18 @@ The same file with the same answers always ends the same, whatever order a sourc
 
 ### When the sources don't know the book
 
-If nothing was found, the reader's own AI may help, if they connected one. It only names a number. It never fills in a detail:
+If nothing was found, the reader's own AI may help, if they connected one and said yes. Nothing is sent before that:
+
+- The first time a book they added isn't found, or its place is unclear, its card and its details ask "Let AI look for this book?" and say what the AI gets. The answer is `lookForBooks` in their AI settings, with a switch in **Settings > AI & voice**. It has three states: not asked yet, yes and no.
+- A yes counts for later books too. A no isn't asked about again. Turning the switch off stops everything that hasn't been sent.
+- The server says when to ask, with `offerAi` on the added book. It is there only while the reader hasn't answered, for a book added in the last week that the AI could help with, and only if the reader has an account that can answer.
+- A restored backup never brings back a yes that was withdrawn since.
+
+The AI only names a number. It never fills in a detail:
 
 - The AI gets what the file says about the book and the kinds of number the sources read. It answers with one kind and one value, or with nothing. An answer with anything else in it is thrown away.
 - WordPerch asks the sources for that number. The record that comes back is held against the file by the same rules as a search. The same title by the same author is taken. A partly different one is asked about. A record by another author is dropped, and so is a number no source knows.
-- So every detail comes from a record that was fetched, and the app shows it under the name of the source it came from. The AI searches nothing on the web.
+- So every detail comes from a record that was fetched, and the app shows it under the name of the source it came from. The AI searches nothing on the web, on purpose: a source answers with a record that can be checked.
 
 The AI can also answer the one question of [fitting a book in](#fitting-a-book-in):
 
@@ -60,7 +67,7 @@ The AI can also answer the one question of [fitting a book in](#fitting-a-book-i
 - WordPerch takes the choice only if a fetched record of the book backs it: the record names that author, or that series or book by the same author. Without such a record the AI isn't asked at all.
 - Its choice is placed like the reader's own answer, with undo. Any other answer leaves the question with the reader.
 
-This happens in the background with the AI of the person who added the book, for books added in the last week. Each question is sent once, at most 20 a day for each reader, and none while that reader waits for another answer or is near a limit of their account. Nothing is sent for a book that a reader keeps from AI. Each request is in the reader's Activity.
+After a yes, this happens in the background with the AI of the person who added the book, for books added in the last week. Each question is sent once, at most 20 a day for each reader, and none while that reader waits for another answer or is near a limit of their account. Nothing is sent for a book that a reader keeps from AI. Each request is in the reader's Activity.
 
 ## Author names
 

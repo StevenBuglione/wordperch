@@ -9262,6 +9262,42 @@
     "en": "Now and then, one short question about a chapter you finished. It stops by itself if you leave three in a row.",
     "es": "De vez en cuando, una pregunta corta sobre un capítulo que terminaste. Se detiene sola si dejas tres seguidas."
   },
+  "addingAiAsk": {
+    "en": "Let AI look for this book?",
+    "es": "¿Dejar que la IA busque este libro?"
+  },
+  "addingAiAskMany": {
+    "en": "Let AI look for these books?",
+    "es": "¿Dejar que la IA busque estos libros?"
+  },
+  "addingAiNote": {
+    "en": "Your own AI account gets the title, the author, what the file says about itself and any matches, never the book’s text. This counts for later books too.",
+    "es": "Tu propia cuenta de IA recibe el título, el autor, lo que el archivo dice de sí mismo y las coincidencias, nunca el texto del libro. Vale también para los próximos libros."
+  },
+  "addingAiYes": {
+    "en": "Let it look",
+    "es": "Dejar que busque"
+  },
+  "addingAiNo": {
+    "en": "No, thanks",
+    "es": "No, gracias"
+  },
+  "addingAiLooking": {
+    "en": "AI is looking. You can follow it in AI activity.",
+    "es": "La IA está buscando. Puedes seguirlo en la actividad de la IA."
+  },
+  "addingAiDeclined": {
+    "en": "AI won’t be asked. You can change this in AI & voice.",
+    "es": "No se preguntará a la IA. Puedes cambiarlo en IA y voz."
+  },
+  "phoneLookForBooks": {
+    "en": "Look for books I add",
+    "es": "Buscar los libros que añado"
+  },
+  "phoneLookForBooksNote": {
+    "en": "When a book isn’t found or its place is unclear. AI gets its title, its author, what the file says about itself and any matches, never its text.",
+    "es": "Cuando un libro no se encuentra o no está claro dónde va. La IA recibe su título, su autor, lo que el archivo dice de sí mismo y las coincidencias, nunca su texto."
+  },
   "quietAboutNamed": {
     "en": "About %1$s",
     "es": "Sobre «%1$s»"

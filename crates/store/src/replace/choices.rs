@@ -309,5 +309,11 @@ fn stricter(held: &Map<String, Json>, today: &Map<String, Json>) -> Map<String, 
     if today.get("keepNotes") == off {
         settings.insert("keepNotes".to_owned(), Json::Bool(false));
     }
+    let agreed = |of: &Map<String, Json>| of.get("lookForBooks").and_then(Json::as_bool);
+    match (agreed(today), agreed(held)) {
+        (Some(false), _) => drop(settings.insert("lookForBooks".to_owned(), Json::Bool(false))),
+        (None, Some(true)) => drop(settings.remove("lookForBooks")),
+        _ => {}
+    }
     settings
 }

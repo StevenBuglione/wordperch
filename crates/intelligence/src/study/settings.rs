@@ -24,8 +24,12 @@ fn settings(p: &Preferences, display: bool) -> Value {
         .opt("openRouterFreeAcceptedAt", p.open_router_free_accepted_at)
         .put("chatFavorites", p.chat_favorites.wire(Mode::Full))
         .put("keepNotes", p.keeps_notes());
-    match p.ask_about_chapters {
+    let settings = match p.ask_about_chapters {
         Some(chosen) => settings.put("askAboutChapters", chosen),
+        None => settings,
+    };
+    match p.look_for_books {
+        Some(agreed) => settings.put("lookForBooks", agreed),
         None => settings,
     }
     .done()
@@ -106,6 +110,7 @@ pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOpt
     settings.chat_favorites.clone_from(&old.chat_favorites);
     settings.keep_notes = settings.keep_notes.or(old.keep_notes);
     settings.ask_about_chapters = settings.ask_about_chapters.or(old.ask_about_chapters);
+    settings.look_for_books = settings.look_for_books.or(old.look_for_books);
     if current.revision != change.revision {
         return Err(Error::Failure("intelligence_conflict"));
     }

@@ -17,6 +17,7 @@ use super::super::super::super::ai::connected::standing_account;
 use super::super::super::super::ai::space::ai_on;
 use super::super::super::super::{Api, running};
 use super::super::may_leave;
+use super::agreed;
 use crate::hosts::{Choice, Handle};
 use crate::{Ports, Services};
 
@@ -79,7 +80,9 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
     }
 
     fn evidence(&self, db: &Connection, _route: &Route) -> Result<()> {
-        let open = ai_on::<S>(db, self.about.reader, self.about.book)? && may_leave::<S>(db, self.about.entry)?;
+        let open = agreed::<S>(db, self.about.reader)? == Some(true)
+            && ai_on::<S>(db, self.about.reader, self.about.book)?
+            && may_leave::<S>(db, self.about.entry)?;
         if open { Ok(()) } else { Err(Error::Failure(PRIVATE)) }
     }
 }

@@ -33,6 +33,7 @@ abstract interface class AddingDoor {
   Future<RecordsFound> search(String id, RecordSearch wanted);
   Future<Arrival> lookAgain(String id);
   Future<Arrival> backToFile(String id);
+  Future<void> letAiLook({required bool on});
   Future<BookFacts> facts(String id);
   Future<BookFacts> write(String id, String field, Object? value);
   Future<BookFacts> restore(String id, String field);

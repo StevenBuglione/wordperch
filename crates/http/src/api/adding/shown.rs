@@ -29,6 +29,7 @@ struct Found {
     unlisted: bool,
     placed: bool,
     waiting: Vec<Added>,
+    open: Vec<(usize, String)>,
 }
 
 pub(super) async fn all<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Shown, Stop> {
@@ -50,15 +51,38 @@ async fn settled<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: Option<Strin
         found = look(api, parts, id.clone(), None).await?;
     }
     if found.waiting.is_empty() && !found.placed {
-        return Ok(found.shown);
+        return Ok(offered(api, found).await);
     }
     let Some(view) = fitting::view(api, parts, &found.reader).await else {
-        return Ok(found.shown);
+        return Ok(offered(api, found).await);
     };
     if !found.waiting.is_empty() {
         fitting::fit_in(api, &found.reader, view.clone(), found.waiting).await?;
     }
-    Ok(look(api, parts, id, Some(view)).await?.shown)
+    found = look(api, parts, id, Some(view)).await?;
+    Ok(offered(api, found).await)
+}
+
+async fn offered<S: Services>(api: &Arc<Api<S>>, found: Found) -> Shown {
+    let Found {
+        mut shown,
+        reader,
+        open,
+        ..
+    } = found;
+    let entries = open.iter().map(|(_, entry)| entry.clone()).collect();
+    let offers = looking::advice::offers(api, &reader, entries)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::info!(%error, "Whether the reader's AI could help with an added book is not known");
+            Vec::new()
+        });
+    for (at, entry) in open {
+        if let Some(item) = shown.items.get_mut(at).filter(|_| offers.contains(&entry)) {
+            item.offer_ai = Some(true);
+        }
+    }
+    shown
 }
 
 async fn look<S: Services>(
@@ -96,6 +120,7 @@ fn found<S: Services>(
     let edits = who.may::<S>(Permission::EditDetails);
     let (mut unlisted, mut placed, mut waiting) = (false, false, Vec::new());
     let mut items = Vec::with_capacity(added.len());
+    let mut open = Vec::new();
     for item in added {
         let mut book = book::<S>(db, at.reader, &item)?;
         if book.is_none() && item.book.is_some() {
@@ -121,6 +146,9 @@ fn found<S: Services>(
                 }
                 placed |= landed.fitted.is_some();
                 book.series = landed.series.take().or(book.series.take());
+                if asked.editable && unclear(&landed) {
+                    open.push((items.len(), entry.clone()));
+                }
                 landed
             }
             _ => Landed::default(),
@@ -133,7 +161,13 @@ fn found<S: Services>(
         unlisted,
         placed,
         waiting,
+        open,
     })
+}
+
+fn unclear(landed: &Landed) -> bool {
+    let unknown = |lookup: &t::AddedBookLookup| lookup.identity == t::AddedBookIdentity::Unknown;
+    landed.question.is_some() || landed.lookup.as_ref().is_some_and(unknown)
 }
 
 fn book<S: Services>(
@@ -240,6 +274,7 @@ fn wire(item: Added, book: Option<t::AddedBookFound>, landed: Landed, may_share:
         question: landed.question.or(landed.record),
         lookup: landed.lookup,
         not_looked_up: landed.closed,
+        offer_ai: None,
     }
 }
 

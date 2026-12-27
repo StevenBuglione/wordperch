@@ -166,6 +166,7 @@ final class AddedBook {
     this.question,
     this.lookup,
     this.notLookedUp,
+    this.offerAi,
   });
 
   factory AddedBook.fromJson(Json json) => AddedBook(
@@ -185,6 +186,7 @@ final class AddedBook {
     question: switch (json['question']) { null => null, final v => AddedBookQuestion.fromJson(v as Json) },
     lookup: switch (json['lookup']) { null => null, final v => AddedBookLookup.fromJson(v as Json) },
     notLookedUp: switch (json['notLookedUp']) { null => null, final v => AddedBookNotLookedUp.fromJson(v) },
+    offerAi: switch (json['offerAi']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -203,6 +205,7 @@ final class AddedBook {
   final AddedBookQuestion? question;
   final AddedBookLookup? lookup;
   final AddedBookNotLookedUp? notLookedUp;
+  final bool? offerAi;
 
   Json toJson() => {
     'id': id,
@@ -221,6 +224,7 @@ final class AddedBook {
     if (question != null) 'question': question!.toJson(),
     if (lookup != null) 'lookup': lookup!.toJson(),
     if (notLookedUp != null) 'notLookedUp': notLookedUp!.toJson(),
+    if (offerAi != null) 'offerAi': offerAi!,
   };
 }
 
@@ -13853,6 +13857,7 @@ final class IntelligencePreferences {
     this.chatFavorites,
     this.keepNotes = true,
     this.askAboutChapters,
+    this.lookForBooks,
   });
 
   factory IntelligencePreferences.fromJson(Json json) => IntelligencePreferences(
@@ -13867,6 +13872,7 @@ final class IntelligencePreferences {
     chatFavorites: switch (json['chatFavorites']) { null => null, final v => [for (final e in v as List) AiModelChoice.fromJson(e as Json)] },
     keepNotes: switch (json['keepNotes']) { null => true, final v => v as bool },
     askAboutChapters: switch (json['askAboutChapters']) { null => null, final v => v as bool },
+    lookForBooks: switch (json['lookForBooks']) { null => null, final v => v as bool },
   );
 
   final String? defaultModel;
@@ -13880,6 +13886,7 @@ final class IntelligencePreferences {
   final List<AiModelChoice>? chatFavorites;
   final bool keepNotes;
   final bool? askAboutChapters;
+  final bool? lookForBooks;
 
   Json toJson() => {
     if (defaultModel != null) 'defaultModel': defaultModel!,
@@ -13893,6 +13900,7 @@ final class IntelligencePreferences {
     if (chatFavorites != null) 'chatFavorites': [for (final e in chatFavorites!) e.toJson()],
     'keepNotes': keepNotes,
     if (askAboutChapters != null) 'askAboutChapters': askAboutChapters!,
+    if (lookForBooks != null) 'lookForBooks': lookForBooks!,
   };
 }
 

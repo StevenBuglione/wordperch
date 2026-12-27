@@ -24,6 +24,7 @@ import '../library_notice.dart' show openOwnerPlugins;
 import '../library_session.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import 'ai_offer.dart';
 import 'cover_choice.dart';
 import 'desk.dart';
 import 'edit_fact.dart';
@@ -271,12 +272,18 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
             color: tabFill(Tones.of(context)),
             borderRadius: BorderRadius.circular(UiCorner.lifted),
           ),
-          child: QuestionBody(
-            arrival.desk,
-            item,
-            item.question!,
-            inBook: true,
-            key: ValueKey(item.question!.id),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              QuestionBody(
+                arrival.desk,
+                item,
+                item.question!,
+                inBook: true,
+                key: ValueKey(item.question!.id),
+              ),
+              if (item.offersAi) AiOffer(arrival.desk, under: true),
+            ],
           ),
         ),
         gap(16),
@@ -292,6 +299,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               ? () => unawaited(_lookAgain(arrival))
               : null,
           look: () => unawaited(findRecord(context, arrival.desk, arrival.key)),
+          offer: item.offersAi ? AiOffer(arrival.desk, under: true) : null,
           more: admin
               ? () => unawaited(openOwnerPlugins(context, widget.session))
               : null,

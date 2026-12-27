@@ -8,6 +8,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{Adding as _, Listed};
+use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Origin, TaskKind};
 use wordperch_intelligence_api::tasks::store::{Start, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
@@ -95,6 +96,10 @@ impl Wanted {
     }
 }
 
+fn agreed<S: Services>(db: &Connection, reader: &str) -> Result<Option<bool>> {
+    Ok(S::AiPreferences::read(db, reader)?.settings.look_for_books)
+}
+
 fn wanted<S: Services>(db: &Connection, listed: &Listed, sources: &[Source], now: i64) -> Result<Option<Wanted>> {
     let entry = listed.entry.as_str();
     let (Some(reader), Some((_, book))) = (listed.reader.clone(), S::LibraryCopies::listed(db, NATIVE, entry)?) else {
@@ -114,7 +119,12 @@ fn wanted<S: Services>(db: &Connection, listed: &Listed, sources: &[Source], now
 async fn advised<S: Services>(api: &Arc<Api<S>>, sources: &[Source], listed: Listed, now: i64) -> Result<()> {
     let (about, asking) = (listed.clone(), sources.to_vec());
     let wanted = api
-        .db(move |store| store.read(|db| wanted::<S>(db, &about, &asking, now)))
+        .db(move |store| {
+            store.read(|db| match &about.reader {
+                Some(reader) if agreed::<S>(db, reader)? == Some(true) => wanted::<S>(db, &about, &asking, now),
+                Some(_) | None => Ok(None),
+            })
+        })
         .await?;
     let Some(wanted) = wanted else { return Ok(()) };
     let request = wanted.request();
@@ -150,4 +160,47 @@ async fn advised<S: Services>(api: &Arc<Api<S>>, sources: &[Source], listed: Lis
         }
     };
     tasks.run(&handle, work).await
+}
+
+fn unanswered<S: Services>(
+    db: &Connection,
+    reader: &str,
+    entries: &[String],
+    sources: &[Source],
+    now: i64,
+) -> Result<Vec<(String, String)>> {
+    let mut open = Vec::new();
+    if agreed::<S>(db, reader)?.is_some() {
+        return Ok(open);
+    }
+    for listed in S::Adding::listed_since(db, now - RECENT)? {
+        if listed.reader.as_deref() == Some(reader) && entries.contains(&listed.entry) {
+            open.extend(wanted::<S>(db, &listed, sources, now)?.map(|wanted| (listed.entry, wanted.book)));
+        }
+    }
+    Ok(open)
+}
+
+pub(in crate::api::adding) async fn offers<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+    entries: Vec<String>,
+) -> Result<Vec<String>> {
+    if entries.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sources = sources(api).await?;
+    if sources.is_empty() {
+        return Ok(Vec::new());
+    }
+    let user = reader.to_owned();
+    let open = api
+        .db(move |store| store.read(|db| unanswered::<S>(db, &user, &entries, &sources, now())))
+        .await?;
+    match open.first() {
+        Some((_, book)) if chosen(api, reader, book).await?.is_some() => {
+            Ok(open.into_iter().map(|(entry, _)| entry).collect())
+        }
+        Some(_) | None => Ok(Vec::new()),
+    }
 }

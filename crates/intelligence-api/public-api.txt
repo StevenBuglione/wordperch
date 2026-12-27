@@ -24,6 +24,7 @@ assistant::history::trait HistoryCalls< D : Db , I : Hosts < D > >::fn forget_op
 assistant::models::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Chat { pub title : String , pub question : String , pub history : History , pub about : Option < String > , pub known : Option < String > , pub notes : Option < String > , pub passages : Vec < String > , pub aloud : Option < wordperch_providers_api :: task :: Aloud > , pub drawing : Option < wordperch_providers_api :: task :: Drawing > , }
 assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Filled { pub answer : Value , pub usage : Usage , }
 assistant::models::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Form { pub task : & 'static str , pub title : String , pub written : Written , pub passages : Vec < String > , pub operation : String , }
+assistant::models::const PLACE: & str
 assistant::models::const TIDY: & str
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Clone
 assistant::models::impl < D : Db , I : Hosts < D > >Runner < '_ , D , I > : Copy
@@ -166,7 +167,7 @@ openrouter::const API: & str
 openrouter::const MODELS: & str
 openrouter::fn api_refusal (var : & impl Fn (& str) -> Option < String >) -> Option < & 'static str >
 openrouter::impl Addresses::fn read (var : & impl Fn (& str) -> Option < String >) -> Result < Self , String >
-preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , # [serde (default)] pub ask_about_chapters : Option < bool > , }
+preferences::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Preferences { # [serde (default = "auto")] pub default_model : String , # [serde (default)] pub tasks : Map < String , Value > , # [serde (default)] pub favorites : Vec < String > , # [serde (default = "yes")] pub local_only : bool , # [serde (default)] pub rank_favorites : bool , # [serde (default = "yes")] pub open_router_free_only : bool , # [serde (default)] pub open_router_free_model : Option < String > , # [serde (default)] pub open_router_free_accepted_at : Option < i64 > , # [serde (default)] pub chat_favorites : Vec < ModelChoice > , # [serde (default)] pub keep_notes : Option < bool > , # [serde (default)] pub ask_about_chapters : Option < bool > , # [serde (default)] pub look_for_books : Option < bool > , }
 preferences::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Stored { pub revision : i64 , pub settings : Preferences , }
 preferences::const fn yes () -> bool
 preferences::fn auto () -> String
@@ -823,9 +824,11 @@ usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Limits
 usage::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Summary { pub day : i64 , pub month : i64 , pub limits : Limits , pub uncertain : i64 , pub costs : Vec < Cost > , pub unpriced : i64 , pub spend : Vec < consents :: Spend > , }
 usage::# [derive (Debug , Clone , Serialize)] pub struct ReaderUsage { pub reader : String , pub name : String , pub usage : Summary , }
 usage::const NOTES_A_DAY: i64
+usage::const PLACES_A_DAY: i64
 usage::trait UsageCalls< D : Db , I : Hosts < D > >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn answering (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn find (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < Receipt > , D :: Failure >
+usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn may_place < C : Config < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < bool , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn postponed (problem : & str) -> bool
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn readers < C : Config < D > > (db : & D :: Conn , now : i64) -> Result < Vec < ReaderUsage > , D :: Failure >
 usage::trait UsageCalls< D : Db , I : Hosts < D > >::fn reconcilable (db : & D :: Conn , reader : & str , id : & str) -> Result < Option < (String , String) > , D :: Failure >

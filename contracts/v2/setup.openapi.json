@@ -15798,6 +15798,10 @@
           "notLookedUp": {
             "$ref": "#/components/schemas/AddedBookNotLookedUp",
             "description": "Why no source may be asked about this book. Only while an outside source for books is on. Then neither looking up again nor a search finds anything."
+          },
+          "offerAi": {
+            "type": "boolean",
+            "description": "True when this person's own AI could help with the book and they have not said yet whether it may. Their answer is lookForBooks in their AI settings, for this book and later ones."
           }
         }
       },
@@ -21599,6 +21603,10 @@
           "askAboutChapters": {
             "type": "boolean",
             "description": "Now and then a quiet question about a finished chapter (#385). On unless it is false, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
+          },
+          "lookForBooks": {
+            "type": "boolean",
+            "description": "Whether the reader's AI may be asked about a book they add when no source knows it or its place is unclear (#374). Nothing is sent until it is true, and it is absent until they said yes or no. A save without it keeps the reader's choice."
           }
         }
       },

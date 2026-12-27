@@ -221,6 +221,12 @@ pub struct IntelligencePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub ask_about_chapters: Option<bool>,
+    #[wire(
+        description = "Whether the reader's AI may be asked about a book they add when no source knows it or its place is unclear (#374). Nothing is sent until it is true, and it is absent until they said yes or no. A save without it keeps the reader's choice."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub look_for_books: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
