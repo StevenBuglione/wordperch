@@ -19,8 +19,8 @@ import 'package:wordperch_playground/reader/admin/trusted_devices.dart';
 import 'package:wordperch_playground/reader/chat/phone_passage.dart';
 import 'package:wordperch_playground/reader/chat/phone_sheet.dart';
 import 'package:wordperch_playground/reader/chat/pick_book.dart';
-import 'package:wordperch_playground/reader/chats/page.dart';
 import 'package:wordperch_playground/reader/chats/rooms.dart';
+import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/collections/arrange.dart';
 import 'package:wordperch_playground/reader/collections/membership.dart';
 import 'package:wordperch_playground/reader/collections/shelf_editor.dart';
@@ -45,6 +45,7 @@ import 'package:wordperch_playground/reader/past_chapter.dart';
 import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/reader/test_me/page.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
+import 'package:wordperch_playground/ui/adaptive.dart';
 
 import 'adding_door.dart';
 import 'address_pages.dart';
@@ -417,9 +418,9 @@ final phonePages = <PhonePage>[
     then: ['Book actions', 'Add', 'Add to collection'],
   ),
   _link('Book actions', ['book', 'test'], then: ['Book actions']),
-  _tabs('A book’s recap', ['Chats', 'All chats', 'A World of Tides', 'Recap']),
-  _tabs('Who’s who', ['Chats', 'All chats', 'A World of Tides', 'Who’s who']),
-  _tabs('A quiz', ['Chats', 'All chats', 'A World of Tides', 'Quiz']),
+  _tabs('A book’s recap', ['Chats', '?All chats', 'A World of Tides', 'Recap']),
+  _tabs('Who’s who', ['Chats', '?All chats', 'A World of Tides', 'Who’s who']),
+  _tabs('A quiz', ['Chats', '?All chats', 'A World of Tides', 'Quiz']),
   _tabs('Settings from your picture', ['Account']),
   _tabs('A chat’s models', ['Chats', 'Opus 5.6']),
   _link(
@@ -485,18 +486,29 @@ final phonePages = <PhonePage>[
   ),
   _link('Notebook', ['notebook']),
   _link('All highlights and notes', ['notebook'], then: [_older]),
-  _link('A journal', ['notebook'], then: ['The River Gate, journal']),
   _link(
-    'A finished book on one page',
+    'A journal',
     ['notebook'],
-    then: ['This book on one page'],
+    then: ['The River Gate, journal|The River Gate'],
   ),
+  PhonePage('A finished book on one page', (t) async {
+    await t.visit(['notebook']);
+    if (displayOf(t.context).roomy) await t.tap('A World of Tides');
+    await t.tap('This book on one page');
+  }),
   _link(
     'How your notes are kept',
     ['notebook'],
     then: ['How your notes are kept'],
   ),
-  _link('Searching the notebook', ['notebook'], then: ['Search your notebook']),
+  PhonePage('Searching the notebook', (t) async {
+    await t.visit(['notebook']);
+    if (t.labels.contains('Search your notebook')) {
+      return t.tap('Search your notebook');
+    }
+    await t.tester.showKeyboard(find.byType(TextField).first);
+    await t.settle();
+  }),
   _link('A new page', ['notebook'], then: ['New page']),
   _page('A page'),
   PhonePage('A page shown as questions', (tour) async {
@@ -572,8 +584,8 @@ final phonePages = <PhonePage>[
     await t.tap('The map room');
   }),
   _tabs('Chats', ['Chats']),
-  _tabs('A new chat', ['Chats', 'All chats', 'New chat']),
-  _link('All chats', ['chats']),
+  _tabs('A new chat', ['Chats', '?All chats', 'New chat']),
+  _link('?All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
     t.start(
@@ -587,20 +599,20 @@ final phonePages = <PhonePage>[
   }),
   _tabs('A chat', [
     'Chats',
-    'All chats',
+    '?All chats',
     'The Last Light',
     'Is the keeper telling the truth',
   ]),
-  _tabs('A book in Chats', ['Chats', 'All chats', 'A World of Tides']),
+  _tabs('A book in Chats', ['Chats', '?All chats', 'A World of Tides']),
   _tabs('A book with no picture in Chats', [
     'Chats',
-    'All chats',
+    '?All chats',
     'A World of Tides',
   ], state: 'missing'),
   PhonePage('What it knows', (t) async {
     await t.visit(['chats']);
     t.tester
-        .widget<ChatsPage>(find.byType(ChatsPage))
+        .state<ChatStageState>(find.byType(ChatStage))
         .enter(const BookRoom('test', 'The River Gate'));
     await t.settle();
     await t.tapStarting('The old map shows a bridge');
@@ -784,7 +796,10 @@ final phonePages = <PhonePage>[
     (t) => t.show(AccountEnrollment(t.session.access, EnrollmentKind.recover)),
   ),
   PhonePage('Finish an account on opening', (_) async {}, state: 'unfinished'),
-  _settings('Connect Kavita', ['Library & downloads', 'Connect Kavita']),
+  _settings('Connect Kavita', [
+    'Library & downloads',
+    'Connect Kavita|Connect',
+  ]),
   PhonePage(
     'Tabs',
     (t) => t.show(TabSettings(chats: true, account: t.session.account)),
@@ -813,7 +828,7 @@ final phonePages = <PhonePage>[
   _server('People', 'readers'),
   _server('Libraries', 'libraries'),
   _server('Plugins', 'plugins'),
-  _server('Plugin updates', 'plugins', ['Plugin updates']),
+  _server('Plugin updates', 'plugins', ['Plugin updates|See updates']),
   _server('A plugin', 'plugins', ['Claude']),
   _server('An installed plugin', 'plugins', ['ChatGPT']),
   _server('Backups', '', ['Backups']),
