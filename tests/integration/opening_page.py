@@ -56,6 +56,21 @@ def opened(browser, saved=(), installed=False, change=written, **options):
     return context, page, asked
 
 
+def appears_in_its_place(browser):
+    """WebKit once painted the page before its script had run, with the book's light in the corner."""
+    context, page, _ = opened(browser, change=lambda html: html[:html.index("  <script>\n    // The opening.")])
+    shown = page.evaluate("[...document.querySelectorAll('.stage, .stage *')].filter(one => one.checkVisibility({visibilityProperty: true})).length")
+    assert not shown, f"{shown} parts of the book can be seen before it has its place"
+    context.close()
+    context, page, _ = opened(browser)
+    middle = page.evaluate("""['.left', '.right'].map(name => document.querySelector('#opening ' + name).getBoundingClientRect())
+        .reduce((sum, box) => sum + box.left + box.right, 0) / 4""")
+    assert page.locator("#opening .stage").evaluate("stage => getComputedStyle(stage).visibility") == "visible"
+    assert abs(middle - 201) < 2, middle
+    context.close()
+    print("The book appears in its place, never in the corner first")
+
+
 def keeps_still(browser):
     for name, options in (("the system", {"reduced_motion": "reduce"}), ("WordPerch's setting", {"saved": {"a11y.motion": "on"}})):
         context, page, asked = opened(browser, **options)
@@ -108,6 +123,7 @@ if __name__ == "__main__":
     options = args.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) if options.chromium else p.webkit.launch()
+        appears_in_its_place(browser)
         keeps_still(browser)
         starts_in_its_colour(browser)
         reaches_only_its_server(browser)

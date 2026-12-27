@@ -4,7 +4,7 @@ The web reader opens with the WordPerch bird and its golden book while the app l
 
 ## Two pictures
 
-- **The page's own picture.** [index.html](../../../apps/flutter/web_reader/index.html) holds the book and the bird as SVG, with the light, rays and letters of the sign-in page. A short script moves them with the browser's own animations of `transform` and `opacity`. It needs nothing else, so it is on screen first.
+- **The page's own picture.** [index.html](../../../apps/flutter/web_reader/index.html) holds the book and the bird as SVG, with the light, rays and letters of the sign-in page. A short script moves them with the browser's own animations of `transform` and `opacity`. It needs nothing else, so it is on screen first. The book stays hidden until the script has given it its place, because a browser may paint the page before that.
 - **The scene.** A worker draws one scene with WebGL 2 on the same page's canvas. It first draws the scene once out of sight. When the graphics chip has finished that, it takes over from the page's picture at the same pose. The page's own bird waits one second for it, then flies in by itself.
 
 The app and the scene share one graphics chip. The scene never has more than two unfinished frames waiting there, and its clock stops while it waits, so it goes on from where it was.
@@ -25,7 +25,7 @@ The page starts in the colour of the app's own page: dark, paper, or black in hi
 
 After a graphics error, "Try again" lets the app draw without the graphics chip. Every moving picture then takes time from the reader, so the opening and the bird on the sign-in page keep still, and nothing is warmed up.
 
-The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text. [opening_page.py](../../../tests/integration/opening_page.py) checks this, the still picture and the colours in both engines.
+The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text. [opening_page.py](../../../tests/integration/opening_page.py) checks this, the place of the book, the still picture and the colours in both engines.
 
 ## The scenes
 
