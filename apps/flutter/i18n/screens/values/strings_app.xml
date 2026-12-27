@@ -344,7 +344,6 @@
     <string name="setup_do_it_now">Do it now</string>
     <string name="setup_done_setting_up">I'm done setting up</string>
     <!-- Admin overview's card until setup is finished. -->
-    <string name="setup_finish_card_title">Finish setting up</string>
     <!-- %1$d steps are done of %2$d; %3$s names the steps left, joined with commas. -->
     <plurals name="setup_finish_card_body">
         <item quantity="one">%1$d of %2$d step done. Still to do: %3$s.</item>

@@ -65,6 +65,12 @@ impl Date {
         java::day_of_week(self.0)
     }
 
+    #[must_use]
+    pub fn in_year(self, year: i64) -> Self {
+        let (_, month, day) = java::civil(self.0);
+        Self::of(year, month, day.min(days_in_month(year, month)))
+    }
+
     pub fn month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
         format!("{} {day}", month_name(month))
@@ -175,5 +181,8 @@ mod tests {
         assert_eq!(day.month_day(), "November 26");
         assert_eq!(day.short_month_day(), "Nov 26");
         assert_eq!(Date::of_epoch_day(MAX).and_then(|d| d.plus(1)), None);
+        let leap = Date::of(2024, 2, 29);
+        assert_eq!(leap.in_year(2027).to_string(), "2027-02-28");
+        assert_eq!(leap.in_year(2028).to_string(), "2028-02-29");
     }
 }

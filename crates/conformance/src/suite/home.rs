@@ -122,6 +122,8 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
         json!({"turnOff": "summer"}),
         json!({"turnOn": "holiday"}),
         json!({"pin": "winter", "ai": false}),
+        json!({"holidays": false}),
+        json!({"holidays": true}),
         json!({"frozen": true}),
     ] {
         change(cx, &body)?;
@@ -179,6 +181,26 @@ fn date_refusals(cx: &Context<'_>, owner: &str, today: &str) -> anyhow::Result<(
     Ok(())
 }
 
+fn change_date(cx: &Context<'_>, owner: &str, path: &str, today: &str) -> anyhow::Result<()> {
+    let body = json!({"title": "Crime week", "starts": today, "ends": today, "yearly": true});
+    coded(&cx.client.put(cx.reader(), path, &body)?, 403)?;
+    body_refusals(cx, As::Cookie(owner), &Method::PUT, path, 2048, "invalid_home_date")?;
+    let reply = cx.client.put(As::Cookie(owner), path, &body)?.expect(200)?;
+    let date = reply.json()?.at("dates").at(0).clone();
+    ensure!(
+        *date.at("title") == "Crime week"
+            && *date.at("yearly") == true
+            && *date.at("words") == json!(["mystery", "fantasy", "history"]),
+        "the date didn't change: {date}"
+    );
+    refused(
+        &cx.client
+            .put(As::Cookie(owner), &format!("{DATES}/date-00000000"), &body)?,
+        404,
+        "home_date_not_found",
+    )
+}
+
 fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let view = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
@@ -200,9 +222,10 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         .and_then(|d| d.first())
         .map(|d| text(d, "id"))
         .context("the date wasn't listed")??;
+    let path = format!("{DATES}/{id}");
+    change_date(cx, &owner, &path, &today)?;
     change(cx, &json!({"pin": id}))?;
     change(cx, &json!({"turnOff": id}))?;
-    let path = format!("{DATES}/{id}");
     coded(&cx.client.delete(cx.reader(), &path)?, 403)?;
     for missing in ["date-00000000", "not-a-date"] {
         refused(
