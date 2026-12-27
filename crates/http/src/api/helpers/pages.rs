@@ -153,7 +153,7 @@ pub(super) fn tells(creation: &Creation) -> bool {
 }
 
 pub(in crate::api) fn allowed<S: Services>(db: &Connection, principal: &str) -> Result<()> {
-    if S::Helpers::server_off(db)? || S::Helpers::reader(db, principal)?.off {
+    if S::Helpers::off(db, principal)? {
         return Err(Error::Failure("helpers_off"));
     }
     Ok(())
