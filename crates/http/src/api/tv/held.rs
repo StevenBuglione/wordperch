@@ -28,7 +28,7 @@ const PHONE_WAITS: u64 = 25;
 const STATE_BYTES: usize = 16_384;
 const LAPSES: i64 = 21;
 const MOST_TRACKS: usize = 24;
-const TAKES: [&str; 4] = ["showing", "handoff", "card", "film"];
+const TAKES: [&str; 5] = ["showing", "handoff", "card", "film", "goes-on"];
 const HANDED: [&str; 6] = ["note", "draft", "chat", "list", "source", "problem"];
 const AIMED: [&str; 3] = ["note", "draft", "chat"];
 

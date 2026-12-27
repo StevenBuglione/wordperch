@@ -820,10 +820,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           unawaited(startProject(name, books));
     }
     session.keepDocked = (book) async {
-      final player = listening.item?.voice;
-      if (player == null || player.r.bookId != book) return;
-      player.pause();
-      await player.r.save();
+      final item = listening.item;
+      if (item == null || item.book.id != book) return false;
+      final played = item.player.canPause;
+      item.player.pause();
+      try {
+        await item.player.save();
+      } on ApiFailure catch (_) {}
+      return played;
     };
     if (widget.access.api.isDisplay) {
       final tv = session.tv = TvLink(
@@ -1454,7 +1458,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
   }
 
-  Future<void> openOnTv(String id, ReadingWay? way) async {
+  Future<void> openOnTv(
+    String id,
+    ReadingWay? way, {
+    required bool plays,
+  }) async {
     final raw = await session.catalog.details(id);
     final book = CatalogBook.fromJson(raw['book'] as Json);
     if (!mounted ||
@@ -1466,7 +1474,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (reading == null) {
       if (session.filmOnTv.value != null) await homeOnTv();
       if (!mounted) return;
-      if (way == ReadingWay.listen) return unawaited(hear(book));
+      if (plays) return unawaited(hear(book));
+      if (way == ReadingWay.listen && (book.recording?.playable ?? false)) {
+        return unawaited(openHeard(book));
+      }
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
     }
@@ -1476,7 +1487,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         _ => route.isFirst,
       },
     );
-    if (way != null) session.onTv.once(id, (tv) => tv.turnTo(way));
+    if (way != null) {
+      session.onTv.once(id, (tv) => tv.opensIn(way, plays: plays));
+    }
     await reading.openAnother?.call(book);
   }
 
