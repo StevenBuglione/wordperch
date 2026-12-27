@@ -367,7 +367,66 @@ void main() {
     expect(await p.keeper.kept.list(), hasLength(1));
   });
 
-  phone('A recording this reader may not open goes with its sound and place', (
+  int waiting(ListeningPhone p) => UnsentWork.count({
+    for (final MapEntry(:key, :value) in p.store.data.entries) key: ?value,
+  }).places;
+
+  phone('A recording this reader may not open goes, and its place is sent once '
+      'when it opens again', (t, server, p) async {
+    await whole(t, p);
+    await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+    server.refusal = 'book_not_found';
+    for (var look = 0; look < 2; look++) {
+      await p.downloads.reached();
+      expect(await p.keeper.kept.all(), isEmpty);
+      expect((p.sounds as MemorySounds).kept, isEmpty);
+      expect(server.saves, isEmpty);
+      expect(waiting(p), 1);
+    }
+    expect(p.store.data.values.join(), isNot(contains('Night Ferry')));
+
+    final next = ListeningPhone(server, store: p.store, sounds: p.sounds);
+    server.refusal = null;
+    expect(await next.downloads.sendPlaces(), 1);
+    expect(await next.downloads.sendPlaces(), 0);
+    expect(server.saves, hasLength(1));
+    expect((server.place!['part'], server.place!['atMs']), (1, 5000));
+    expect(waiting(p), 0);
+    next.downloads.dispose();
+  });
+
+  phone('A place left behind gives way to one further on, and follows a file '
+      'that moved', (t, server, p) async {
+    Future<void> leave() async {
+      server.refusal = null;
+      await whole(t, p);
+      await p.keeper.kept.stay(_id, (part: 0, at: 20000), 1);
+      server.refusal = 'book_not_found';
+      await p.downloads.reached();
+      server.refusal = null;
+    }
+
+    await leave();
+    server
+      ..place = null
+      ..elsewhere(1, 5000)
+      ..elsewhere(1, 6000);
+    await p.downloads.sendPlaces();
+    expect(server.saves, isEmpty);
+    expect(server.place!['atMs'], 6000);
+    expect(waiting(p), 0);
+
+    await leave();
+    server
+      ..place = null
+      ..version = 'v2'
+      ..parts = [file(500, 9000), ...server.parts];
+    await p.downloads.sendPlaces();
+    expect((server.place!['part'], server.place!['atMs']), (1, 20000));
+    expect(waiting(p), 0);
+  });
+
+  phone('A refused recording can still be removed, and its place waits', (
     t,
     server,
     p,
@@ -375,11 +434,10 @@ void main() {
     await whole(t, p);
     await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
     server.refusal = 'book_not_found';
-    await p.downloads.dropRefused();
-    expect(await p.keeper.kept.all(), isEmpty);
+    final kept = (await p.downloads.items()).single;
+    expect(await p.downloads.remove(kept), 0);
     expect((p.sounds as MemorySounds).kept, isEmpty);
-    await p.downloads.sendPlaces();
-    expect(server.saves, isEmpty);
+    expect(waiting(p), 1);
   });
 
   phone('A recording stays when the answer is unclear or for someone else', (

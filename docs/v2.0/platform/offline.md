@@ -61,12 +61,12 @@ A reader can lose a book when its library is taken from them, an age limit chang
 | Notes, highlights with the words they mark, saved study questions, notebook pages and chats | They stay the reader's. They can be read, changed, exported and deleted | As before, on the same passages |
 | Places, bookmarks and reading history | They stay on the server, out of sight | As before |
 | A book kept on a device | It stays until the device next reaches the server. Then its text and pictures go | The reader keeps it again |
-| A place read offline and not sent yet | The device keeps the place without the book | It is sent once, unless a newer place was saved elsewhere |
+| A place read or listened to offline and not sent yet | The device keeps the place without the book or its sound | It is sent once, unless a newer place was saved elsewhere |
 | A note or notebook page written offline and not sent yet | It stays on the device, and nothing else waits for it | It is sent once |
 
 - A device that is offline can't know that access ended. Until it reaches the server, a kept book can still be read there.
 - Work that waits on a device belongs to the reader who wrote it. It is never sent for another reader who signs in on the same device.
-- An audiobook kept on a device goes the same way, but a listening place that wasn't sent yet goes with it.
+- An audiobook kept on a device goes the same way. Its unsent listening place waits without the sound, the title or the cover.
 
 ## Alternatives considered
 
