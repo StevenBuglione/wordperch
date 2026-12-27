@@ -15,6 +15,8 @@ mod app_server;
 mod asking;
 #[path = "intelligence_voice/behind.rs"]
 mod behind;
+#[path = "intelligence_voice/chapters.rs"]
+mod chapters;
 #[path = "intelligence_voice/delay.rs"]
 mod delay;
 #[path = "intelligence_voice/early.rs"]
