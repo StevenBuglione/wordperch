@@ -17,7 +17,7 @@ import time
 
 from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
 from flutter_reader import NOTE, accessible, button, click, older_notes
-from flutter_study_apart import PHONE, WELCOMED, keep_book, sign_in, tree
+from flutter_study_apart import KEPT, PHONE, WELCOMED, keep_book, sign_in, tree
 from secure_origin import secure_study
 from silent import silenced
 
@@ -63,13 +63,12 @@ class App:
         accessible(page)
         return page
 
-    def end(self):
-        """WebKit is killed with the page open, as iOS does it. Chromium is closed: it writes a page's storage to the disk
-        minutes later, so a kill would only measure that."""
-        if self.name == "chromium":
+    def end(self, closes=False):
+        """The browser is killed with the page open, a second after the last change. iOS does it, and so does a crash."""
+        if closes:
             self.context.close()
             return
-        time.sleep(5)
+        time.sleep(1)
         held = [int(one.parent.name) for one in Path("/proc").glob("[0-9]*/cmdline") if self._ours(one)]
         assert held, "the browser wasn't found"
         for pid in {each for one in held for each in below(one)}:
@@ -133,7 +132,6 @@ def run(engines):
     with sync_playwright() as pw:
         for name in engines:
             with secure_study(FURTHER) as (wp, book, reader, door), TemporaryDirectory() as profile:
-                ended = "closed" if name == "chromium" else "killed"
                 app = App(getattr(pw, name), name, Path(profile), wp)
 
                 def say(text):
@@ -157,15 +155,17 @@ def run(engines):
                 here = until("saved the place", lambda: place() != before and place())
                 page.wait_for_timeout(1500)
                 here = place()
-                app.end()
+                # Chromium writes a new sign-in to the disk within half a minute, so it is closed properly this once.
+                app.end(closes=name == "chromium")
 
                 page = app.start()
                 still_signed_in(page)
                 assert place() == here, (place(), here)
+                assert page.evaluate(KEPT), "the list of kept books was lost"
                 opened(page)
                 page.wait_for_timeout(2500)
                 assert place() == here, (place(), here)
-                say(f"signed in and at the same place after the browser was {ended}")
+                say("signed in and at the same place after the browser ended")
 
                 door.shut()
                 turned(page)
@@ -178,7 +178,7 @@ def run(engines):
                 until("sent the place", lambda: place() != here)
                 further = place()
                 assert further > here, (further, here)
-                say(f"a place turned to without a connection is sent after the browser was {ended}")
+                say("a place turned to without a connection is sent after the browser was killed")
 
                 page.goto(f"{wp.origin}/reader/#/notebook")
                 page.wait_for_timeout(1500)
@@ -209,7 +209,7 @@ def run(engines):
                 body, = written()
                 assert body.count(ADDED.strip()) == 1 and "Jory promised" in body, body
                 assert page.evaluate(WAITING) == [] and place() == further
-                say(f"a note whose saving was cut off is sent once after the browser was {ended}")
+                say("a note whose saving was cut off is sent once after the browser was killed")
                 app.end()
 
 

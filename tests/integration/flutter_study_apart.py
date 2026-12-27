@@ -25,6 +25,19 @@ STORAGE = {
 }
 WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('cards.waiting'))
   .flatMap(([, value]) => JSON.parse(value))"""
+WAITING_IN_DATABASE = """() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('wordperch.offline.lock', 1);
+  open.onerror = reject;
+  open.onsuccess = () => {
+    const store = open.result.transaction('lock').objectStore('lock');
+    const names = store.getAllKeys(), values = store.getAll();
+    values.onsuccess = () => {
+      open.result.close();
+      resolve(names.result.flatMap((name, i) => name.startsWith('entry:cards.waiting')
+        ? JSON.parse(JSON.parse(values.result[i]).value ?? '[]') : []));
+    };
+  };
+})"""
 SENT = "() => !Object.entries(localStorage).some(([key, value]) => key.includes('cards.waiting') && value !== '[]')"
 KEPT = """() => { const book = JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0];
   return book && !book.automatic }"""
@@ -107,7 +120,8 @@ def keep_book(page):
 
 
 def storage_refused(evening):
-    """The reader opens, and a review that can't be kept is neither lost without a word nor half sent."""
+    """The reader opens. A review that can't be kept is said to be unsaved, and isn't half sent. One of the two places
+    it can be kept in is enough: page storage without a database, or the database when page storage has no room."""
     before = evening.card()
     for name, script in STORAGE.items():
         context = evening.profile(script=script)
@@ -119,9 +133,18 @@ def storage_refused(evening):
             click(page, "Notebook")
         show_card(page)
         evening.writes.clear()
-        answer(page, "Got it")
-        expect(page.get_by_text("Review unsaved. Check device storage and try again.").first).to_be_visible()
-        assert not evening.reviews() and evening.card() == before, name
+        unsaved = page.get_by_text("Review unsaved. Check device storage and try again.").first
+        if name == "no site data":
+            answer(page, "Got it")
+            expect(unsaved).to_be_visible()
+            assert not evening.reviews()
+        else:
+            context.set_offline(True)
+            answer(page, "Got it")
+            expect(page.get_by_text("Saved on this device. Waiting to sync.").last).to_be_visible()
+            expect(unsaved).to_have_count(0)
+            assert len(page.evaluate(WAITING if name == "no database" else WAITING_IN_DATABASE)) == 1, name
+        assert evening.card() == before, name
         context.close()
 
 

@@ -1,6 +1,7 @@
-// Same lock, sequence and transaction boundary as the shipping Wasm client.
-// Only the sequence number is written to this coordination database.
-// The mutation callback must remain synchronous. Never hold it over fetch.
+// One lock for everything the reader keeps, shared with the builds before 297: the same database,
+// sequence and transaction. What must outlive a crash is kept in this database beside the sequence,
+// in the same transaction, and copied to page storage for those older builds.
+// The work must remain synchronous. Never hold it over fetch.
 window.wordperchQueues = (() => {
   const marker = "wordperch.offline.sequence";
   const patience = 2000, step = 64, moment = 500;
@@ -10,12 +11,20 @@ window.wordperchQueues = (() => {
   // still missing after re-reading for a while, is one page storage lost when the browser crashed.
   let opened = null;
 
-  function acquire(work) {
+  class NoDatabase extends Error {}
+
+  // [work] gets the entries of the database and whether an older build has written since they were
+  // kept here. It answers with entries to put and copies for page storage. [counted] work changes
+  // page storage itself, so it also moves the sequence that tells other tabs to wait for it.
+  function acquire(work, counted) {
     return new Promise((resolve, reject) => {
-        const open = indexedDB.open("wordperch.offline.lock", 1);
+        let open;
+        try {
+            open = indexedDB.open("wordperch.offline.lock", 1);
+        } catch (_) { reject(new NoDatabase()); return; }
         open.onupgradeneeded = () => open.result.createObjectStore("lock");
         let cancelled = false;
-        open.onerror = open.onblocked = () => { cancelled = true; reject(); };
+        open.onerror = open.onblocked = () => { cancelled = true; reject(new NoDatabase()); };
         open.onsuccess = () => {
             const db = open.result;
             if (cancelled) { db.close(); return; }
@@ -26,7 +35,7 @@ window.wordperchQueues = (() => {
                 try {
                     const tx = db.transaction("lock", "readwrite");
                     const store = tx.objectStore("lock");
-                    const read = store.get("sequence");
+                    const names = store.getAllKeys(), read = store.getAll();
                     let stale = false;
                     tx.onabort = () => { db.close(); reject(); };
                     tx.oncomplete = () => {
@@ -44,14 +53,16 @@ window.wordperchQueues = (() => {
                     };
                     read.onsuccess = () => {
                         try {
-                            const committed = read.result || 0;
+                            const held = new Map(names.result.map((name, i) => [name, read.result[i]]));
+                            const committed = held.get("sequence") || 0;
                             opened ??= committed;
                             const visible = Number(localStorage.getItem(marker));
+                            const foreign = held.get("seen") !== committed || visible > committed;
                             if (!Number.isSafeInteger(visible) || !Number.isSafeInteger(committed)) {
                                 tx.abort();
                                 return;
                             }
-                            if (visible < committed) {
+                            if (visible < committed && (counted || foreign)) {
                                 if (waited < patience) {
                                     stale = true;
                                     return;
@@ -61,13 +72,34 @@ window.wordperchQueues = (() => {
                                     return;
                                 }
                             }
+                            const moves = counted || visible !== committed;
                             // Reserve a fixed-width slot before invoking the synchronous mutation.
                             // A tab closed after writing its marker can be ahead of the database.
-                            if (visible === 0) localStorage.setItem(marker, "0000000000000000");
-                            const next = Math.max(visible, committed) + 1;
-                            store.put(next, "sequence");
-                            work();
-                            localStorage.setItem(marker, String(next).padStart(16, "0"));
+                            if (moves && visible === 0) localStorage.setItem(marker, "0000000000000000");
+                            const entries = [];
+                            for (const [name, value] of held) {
+                                if (name.startsWith("entry:") || name === "copied") entries.push(name, String(value));
+                            }
+                            const answer = work(entries, foreign);
+                            const next = moves ? Math.max(visible, committed) + 1 : committed;
+                            if (moves) store.put(next, "sequence");
+                            if (answer || !foreign) store.put(next, "seen");
+                            let last = null;
+                            const put = answer?.put ?? [], copy = answer?.copy ?? [];
+                            for (let i = 0; i < put.length; i += 2) {
+                                last = put[i + 1] === null ? store.delete(put[i]) : store.put(put[i + 1], put[i]);
+                            }
+                            const finish = () => {
+                                try {
+                                    for (let i = 0; i < copy.length; i += 2) {
+                                        if (copy[i + 1] === null) localStorage.removeItem(copy[i]);
+                                        else localStorage.setItem(copy[i], copy[i + 1]);
+                                    }
+                                } catch (_) { /* No room for the copy. The next turn tries it again. */ }
+                            };
+                            if (last) last.onsuccess = finish;
+                            else finish();
+                            if (moves) localStorage.setItem(marker, String(next).padStart(16, "0"));
                         } catch (error) { tx.abort(); }
                     };
                 } catch (error) { db.close(); reject(); }
@@ -77,10 +109,20 @@ window.wordperchQueues = (() => {
     });
   }
 
+  function inTurn(work) {
+    return navigator.locks?.request ? navigator.locks.request("wordperch.offline", work) : work();
+  }
+
   function lock(work) {
-    return navigator.locks?.request
-      ? navigator.locks.request("wordperch.offline", () => acquire(work))
-      : acquire(work);
+    return inTurn(() => acquire(() => { work(); }, true));
+  }
+
+  // Without a database, as in some private windows, the work changes page storage alone.
+  function turn(work, counted, alone) {
+    return inTurn(() => acquire(work, counted).catch(error => {
+      if (!(error instanceof NoDatabase)) throw error;
+      alone();
+    }));
   }
 
   // Look at the count at once, and mend a lost one before the reader has anything to save.
@@ -106,6 +148,7 @@ window.wordperchQueues = (() => {
 
   return Object.freeze({
     lock,
+    turn,
     send(kind, work) {
       return navigator.locks?.request
         ? navigator.locks.request("wordperch.send." + kind, () => work())
