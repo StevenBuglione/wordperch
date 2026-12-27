@@ -56,14 +56,18 @@ pub(super) fn serve(engine: &str, stream: UnixStream, state: &Mutex<State>) -> s
     while let Some(request) = read_request(&mut reader)? {
         let answer = routes::route(engine, &request, state);
         let created = request.line() == "POST /containers/create";
-        lock(state).requests.push(request);
-        let delay = lock(state).creating.filter(|_| created);
+        let (delay, waits) = {
+            let mut state = lock(state);
+            state.requests.push(request);
+            let waits = created && std::mem::take(&mut state.holds_next);
+            state.holding |= waits;
+            (state.creating.filter(|_| created), waits)
+        };
         if let Some(delay) = delay {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "each fake engine connection is served on a thread of its own"
-            )]
-            std::thread::sleep(delay);
+            pause(delay);
+        }
+        while waits && lock(state).holding {
+            pause(Duration::from_millis(5));
         }
         if let Some(attach) = answer.attach {
             return attached(&attach, answer.hold.is_some(), &mut reader, &mut writer, state);
@@ -80,6 +84,14 @@ pub(super) fn serve(engine: &str, stream: UnixStream, state: &Mutex<State>) -> s
         writer.write_all(&body)?;
     }
     Ok(())
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "each fake engine connection is served on a thread of its own"
+)]
+fn pause(time: Duration) {
+    std::thread::sleep(time);
 }
 
 fn attached(
@@ -117,11 +129,7 @@ fn wait_while_running(attach: &Attach, until: Option<Instant>, state: &Mutex<Sta
             && !state.stopped.contains(&attach.container)
     };
     while running() && until.is_none_or(|until| Instant::now() < until) {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "each fake engine connection is served on a thread of its own"
-        )]
-        std::thread::sleep(Duration::from_millis(10));
+        pause(Duration::from_millis(10));
     }
 }
 
