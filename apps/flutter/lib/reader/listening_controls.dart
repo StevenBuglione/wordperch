@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/named_line.dart';
 import '../ui/phone_transport.dart';
 import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
@@ -9,6 +10,7 @@ import 'corners/gives_way.dart';
 import 'i18n/language.dart';
 import 'listen_options.dart';
 import 'listening/heard_book.dart';
+import 'listening/heard_words.dart';
 import 'listening/skip_key.dart';
 import 'listening/spoken_book.dart';
 import 'listening_timeline.dart';
@@ -64,9 +66,12 @@ class ListeningControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words, p = player, ink = Tones.of(context).ink;
+    final mini = 1 - expanded;
+    final chapter = p.chapterIn(w);
+    final time = mini > 0 && chapter == null ? p.bookLeft(w) : null;
     final line = p.renewing
         ? w.readerListenRecordingUpdated
-        : note ?? p.chapterIn(w) ?? '';
+        : note ?? chapter ?? time ?? '';
     final dim = ink.withValues(alpha: .77);
     final fast = motion(context, 180);
     final d = displayOf(context);
@@ -116,7 +121,6 @@ class ListeningControls extends StatelessWidget {
     final back = skipKey(w, p.moves, ahead: false);
     final ahead = skipKey(w, p.moves, ahead: true);
     final rate = '${p.rate.toStringAsFixed(1)}×';
-    final mini = 1 - expanded;
     Widget surface(Widget child) =>
         d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
     final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
@@ -134,15 +138,28 @@ class ListeningControls extends StatelessWidget {
           lines: 1,
         ),
         if (expanded > .5 || MediaQuery.textScalerOf(context).scale(1) < 1.35)
-          text(
-            line,
-            onPhone(context, 17, portrait ? 19 : 18) -
-                (onPhone(context, 3, portrait ? 5 : 4) + collapse) * mini,
-            tracking: -.35,
-            height: 1.26 - .11 * mini,
-            color: Color.lerp(dim, ink, mini)!,
-            lines: lines,
-          ),
+          if (mini > 0)
+            NamedLine(
+              line,
+              onPhone(context, 17, portrait ? 19 : 18) -
+                  (onPhone(context, 3, portrait ? 5 : 4) + collapse) * mini,
+              tracking: -.35 * expanded,
+              height: 1.26 - .1 * mini,
+              color: Color.lerp(
+                time == null ? dim : dim.withValues(alpha: 0),
+                ink,
+                mini,
+              ),
+              lines: lines,
+            )
+          else
+            text(
+              line,
+              onPhone(context, 17, portrait ? 19 : 18),
+              tracking: -.35,
+              color: dim,
+              lines: lines,
+            ),
         if (credit case final credit? when expanded > 0)
           ClipRect(
             child: Align(

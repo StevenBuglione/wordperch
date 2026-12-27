@@ -118,7 +118,7 @@ class HeldBook implements HeldFacts {
         ReadingWay.listen,
         switch (item.voice) {
           final voice? => (words) => [
-            ?voice.shortIn(words),
+            ?voice.chapterIn(words),
             if (countsDown(voice.r))
               words.readerListeningLeft(voice.minutesLeft),
           ],
