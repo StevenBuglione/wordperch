@@ -1,10 +1,12 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _};
+use wordperch_core::language::Language;
 use wordperch_core::reading::ConfirmedRange;
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection};
 use wordperch_core::utf16;
-use wordperch_library_api::inbox::{ACCOUNT, ACCOUNT_NEW_SECONDS, SEEN, seen_on};
+use wordperch_library_api::inbox::told::{Matter, Reaches, Told, Words};
+use wordperch_library_api::inbox::{ACCOUNT, ACCOUNT_NEW_SECONDS, BODY_UNITS, SEEN, TITLE_UNITS, seen_on};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -23,6 +25,7 @@ const CHAPTER_MIN_CHARS: usize = 1000;
 struct News<'a, 'v> {
     db: &'a Connection,
     principal: &'a str,
+    language: Language,
     seen: i64,
     account_new_after: i64,
     visible: &'a mut Visible<'v, Error>,
@@ -30,18 +33,14 @@ struct News<'a, 'v> {
     account: Vec<Item>,
 }
 
-struct Story {
-    title: String,
-    body: String,
-}
-
 impl News<'_, '_> {
-    fn add(&mut self, id: String, kind: &str, story: Story, book: Option<String>, at: i64) {
+    fn add(&mut self, id: String, kind: &str, told: &Told, book: Option<String>, at: i64) {
+        let words = told.words(self.language);
         self.items.push(Item {
             id,
             kind: kind.to_owned(),
-            title: story.title,
-            body: story.body,
+            title: words.title,
+            body: words.body,
             book_id: book,
             at,
             unread: at > self.seen,
@@ -69,6 +68,7 @@ pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     db: &Connection,
     principal: &str,
     device: Option<&str>,
+    language: Language,
     now: i64,
     visible: &mut Visible<'_, Error>,
 ) -> Result<Inbox> {
@@ -82,6 +82,7 @@ pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>
     let mut news = News {
         db,
         principal,
+        language,
         seen,
         account_new_after: seen_here.max(now - ACCOUNT_NEW_SECONDS),
         visible,
@@ -155,26 +156,17 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
             news.add(
                 format!("books-{day}"),
                 "books",
-                Story {
-                    title: format!("{} new books on your server", books.len()),
-                    body: format!("Including {}. Added by your server's admin.", first.1),
+                &Told::BooksAdded {
+                    count: books.len(),
+                    first: first.1.clone(),
                 },
                 Some(first.0.clone()),
                 first.2,
             );
         } else {
             for (id, name, at) in books {
-                let item = (format!("book-{id}"), format!("{name} is in your library"));
-                news.add(
-                    item.0,
-                    "book",
-                    Story {
-                        title: item.1,
-                        body: "Added to your server.".to_owned(),
-                    },
-                    Some(id),
-                    at,
-                );
+                let told = Told::BookAdded { title: name };
+                news.add(format!("book-{id}"), "book", &told, Some(id), at);
             }
         }
     }
@@ -222,17 +214,10 @@ fn xrays<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(ne
         if !started.contains(&book) {
             continue;
         }
-        let name = L::book_title(news.db, &book)?;
-        news.add(
-            format!("xray-{book}"),
-            "xray",
-            Story {
-                title: format!("{name}'s X-Ray is ready"),
-                body: "People, places and recaps, up to where you are.".to_owned(),
-            },
-            Some(book),
-            at,
-        );
+        let told = Told::XrayReady {
+            title: L::book_title(news.db, &book)?,
+        };
+        news.add(format!("xray-{book}"), "xray", &told, Some(book), at);
     }
     Ok(())
 }
@@ -255,27 +240,17 @@ fn answers(news: &mut News<'_, '_>) -> Result<()> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for (id, kind, body, state, at) in rows {
-        let what = match kind.as_deref() {
-            Some("idea") => "idea",
-            Some("problem") => "problem report",
-            _ => "book report",
+        let about = match kind.as_deref() {
+            Some("idea") => Matter::Idea,
+            Some("problem") => Matter::Problem,
+            _ => Matter::Book(None),
         };
-        let done = state.as_deref() == Some("done");
-        let title = if done {
-            format!("Your admin dealt with your {what}")
-        } else {
-            format!("Your admin read your {what}")
+        let told = Told::Looked {
+            about,
+            done: state.as_deref() == Some("done"),
+            said: utf16::take(&body, 120).into_owned(),
         };
-        news.add(
-            format!("admin-{id}"),
-            "admin",
-            Story {
-                title,
-                body: format!("\u{201c}{}\u{201d}", utf16::take(&body, 120)),
-            },
-            None,
-            at,
-        );
+        news.add(format!("admin-{id}"), "admin", &told, None, at);
     }
     Ok(())
 }
@@ -291,7 +266,18 @@ struct Kept {
     source: String,
 }
 
-fn told(kept: Kept, book: Option<String>, held: Option<(String, String, i32)>, seen: i64) -> Item {
+impl Kept {
+    fn spoken(mut self, facts: Option<&str>, language: Language) -> Self {
+        if let Some(told) = facts.and_then(Told::read) {
+            let words = told.words(language);
+            self.title = utf16::take(&words.title, TITLE_UNITS).into_owned();
+            self.body = utf16::take(&words.body, BODY_UNITS).into_owned();
+        }
+        self
+    }
+}
+
+fn told(kept: Kept, book: Option<String>, held: Option<(Words, i32)>, seen: i64) -> Item {
     let about = |kind: &str| {
         let named = kept.source.split_once(':').filter(|_| kept.kind == kind);
         named.map(|(_, id)| id.to_owned())
@@ -299,7 +285,7 @@ fn told(kept: Kept, book: Option<String>, held: Option<(String, String, i32)>, s
     let (device_id, helper_id) = (about(SECURITY), about(HELPER));
     let (title, body, waits_for) = match held {
         None => (kept.title, kept.body, None),
-        Some((title, body, boundary)) => (title, body, Some(boundary)),
+        Some((words, boundary)) => (words.title, words.body, Some(boundary)),
     };
     Item {
         id: format!("kept-{}", kept.id),
@@ -320,14 +306,15 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     admin: bool,
     helpers: bool,
 ) -> Result<()> {
+    let language = news.language;
     let kept = news
         .db
         .prepare_cached(
-            "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at, source FROM reader_inbox_item
+            "SELECT id, kind, title, body, book_id, spoiler_chapter, created_at, source, facts FROM reader_inbox_item
              WHERE principal_id=? ORDER BY source GLOB 'account:*' DESC, created_at DESC, rowid DESC LIMIT 100",
         )?
         .query_map([news.principal], |r| {
-            Ok(Kept {
+            let kept = Kept {
                 id: r.get(0)?,
                 kind: r.get(1)?,
                 title: r.get(2)?,
@@ -336,7 +323,8 @@ fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
                 boundary: r.get(5)?,
                 at: r.get(6)?,
                 source: r.get(7)?,
-            })
+            };
+            Ok(kept.spoken(r.get::<_, Option<String>>(8)?.as_deref(), language))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let books: Vec<String> = kept.iter().filter_map(|k| k.book.clone()).collect();
@@ -389,7 +377,7 @@ fn held<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     news: &News<'_, '_>,
     book: &str,
     boundary: i32,
-) -> Result<Option<(String, String, i32)>> {
+) -> Result<Option<(Words, i32)>> {
     let chapters = chapters(news.db, news.principal, book)?;
     if chapters.is_some_and(|(read, _)| read >= boundary) {
         return Ok(None);
@@ -398,53 +386,36 @@ fn held<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         Some(edition) => crate::printed::only_named(news.db, &edition)?,
         None => false,
     };
-    let numbered = format!("Chapter {boundary}");
-    let (past, later) = if unnumbered {
-        ("that chapter", "a later chapter")
+    let reaches = if chapters.is_some_and(|(_, place)| place >= boundary) {
+        Reaches::PlaceIsPast
     } else {
-        (numbered.as_str(), numbered.as_str())
+        Reaches::NotYet {
+            title: L::book_title(news.db, book)?,
+        }
     };
-    let why = if chapters.is_some_and(|(_, place)| place >= boundary) {
-        format!(
-            "Your place is past {past}, but WordPerch hasn't seen you read that far here. In the book's X-Ray, Count up to my place opens it."
-        )
-    } else {
-        let name = L::book_title(news.db, book)?;
-        format!("It talks about {name} up to {later}, so it opens when you get there.")
+    let waits = Told::ReplyWaits {
+        chapter: (!unnumbered).then_some(boundary),
+        reaches,
     };
-    Ok(Some((format!("A reply waits for {later}"), why, boundary)))
+    Ok(Some((waits.words(news.language), boundary)))
 }
 
 fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(news: &mut News<'_, '_>) -> Result<()> {
     let drafts = L::note_drafts(news.db, news.principal)?;
     let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
     let visible = (news.visible)(&books)?;
-    let mut called = Called::new(news.db);
+    let mut called = Called::in_language(news.db, news.language);
     for d in drafts {
         if !visible.contains(&d.book_id) {
             continue;
         }
-        let title = L::book_title(news.db, &d.book_id)?;
-        let place = match called.at(&d.edition, &d.href, d.start)? {
-            Some(chapter) => format!("{chapter} in {title}"),
-            None => title,
+        let told = Told::Draft {
+            chapter: called.at(&d.edition, &d.href, d.start)?,
+            from: d.from_device,
+            title: L::book_title(news.db, &d.book_id)?,
+            written: (!utf16::is_blank(&d.body)).then(|| utf16::take(&d.body, 160).into_owned()),
         };
-        let body = if utf16::is_blank(&d.body) {
-            format!("A note at {place}, still to write.")
-        } else {
-            format!("\u{201c}{}\u{201d}, at {place}.", utf16::take(&d.body, 160))
-        };
-        let from = d.from_device.as_deref().unwrap_or("another device");
-        news.add(
-            format!("draft-{}", d.id),
-            "draft",
-            Story {
-                title: format!("Finish your note from {from}"),
-                body,
-            },
-            Some(d.book_id),
-            d.created_at,
-        );
+        news.add(format!("draft-{}", d.id), "draft", &told, Some(d.book_id), d.created_at);
     }
     Ok(())
 }

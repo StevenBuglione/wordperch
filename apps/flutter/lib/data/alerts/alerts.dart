@@ -52,6 +52,7 @@ class DeviceAlerts extends ChangeNotifier {
     'alerts.readDay',
     'alerts.remindedDay',
     'alerts.book',
+    'alerts.language',
     'push.state',
     'push.device',
     'push.registered',
@@ -117,6 +118,10 @@ class DeviceAlerts extends ChangeNotifier {
   Future<void> changed(Values values) => _queue(() async {
     if (_device != null) await _sync(values);
   });
+  Future<void> languageChanged() => _queue(() async {
+    if (_device != null) await _sync();
+  });
+
   Future<bool> enable(bool on) async {
     final host = _device;
     if (host == null || _closed || _leaving) return false;
@@ -168,6 +173,8 @@ class DeviceAlerts extends ChangeNotifier {
       ).hasMatch(_local['push.device'] ?? '')) {
         await _save({'push.device': newPushId()});
       }
+      final language = account.api.language;
+      if (language != null) await _save({'alerts.language': language});
       await registration.register(_id, host, sub, _minutes);
       await _save({'push.registered': '1'});
       await _setStatus('on');

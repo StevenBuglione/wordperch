@@ -8,6 +8,7 @@ use tokio::task::JoinHandle;
 use wasmtime::Engine;
 use wasmtime::component::{HasSelf, Linker};
 use wordperch_contract::types::{PluginInfo, PluginStatus};
+use wordperch_core::language::Language;
 use wordperch_store::StoreError;
 
 use crate::bindings::backup_storage::wordperch::plugin::storage_service;
@@ -23,7 +24,7 @@ use crate::state::{self, Record};
 use files::{Kind, files, kind, modified};
 use package::{Approved, InvalidPlugin, Package, SPEECH_TIMES};
 pub(crate) use status::data;
-use status::{Standing, file_of, info, unreadable};
+use status::{Seen, Standing, file_of, info, unreadable};
 pub use versions::NOTHING_BEFORE;
 
 mod files;
@@ -42,7 +43,12 @@ mod voices;
 
 pub const SETTLE: Duration = Duration::from_millis(750);
 pub const POLL: Duration = Duration::from_secs(2);
-pub const JAVA_PROBLEM: &str = "Built for the Java plugin system. Install its WebAssembly version.";
+fn built_for_java(language: Language) -> &'static str {
+    language.pick(
+        "Built for the Java plugin system. Install its WebAssembly version.",
+        "Hecho para el sistema de complementos de Java. Instala su versión de WebAssembly.",
+    )
+}
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -470,6 +476,10 @@ impl Host {
     }
 
     pub fn list(&self) -> Result<Vec<PluginInfo>, HostError> {
+        self.list_in(Language::English)
+    }
+
+    pub fn list_in(&self, language: Language) -> Result<Vec<PluginInfo>, HostError> {
         let (known, loaded, failures) = {
             let shared = lock(&self.0.shared);
             let loaded: HashMap<String, String> = shared
@@ -484,10 +494,20 @@ impl Host {
             .iter()
             .map(|entry| match entry {
                 Entry::Invalid { file, problem } => Ok(unreadable(file, file, PluginStatus::Invalid, problem)),
-                Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, JAVA_PROBLEM)),
+                Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, built_for_java(language))),
                 Entry::Valid { file, package } => {
                     let record = state::record(&self.0.services.store, &package.manifest.id)?;
-                    let mut info = info(file, package, record.as_ref(), &loaded, &failures, &standing);
+                    let mut info = info(
+                        file,
+                        package,
+                        record.as_ref(),
+                        &Seen {
+                            loaded: &loaded,
+                            failures: &failures,
+                            standing: &standing,
+                        },
+                        language,
+                    );
                     if let Some(called) = self.called(&info.id) {
                         info.name.clone_from(&called.name);
                         info.description.clone_from(&called.summary);
@@ -499,7 +519,11 @@ impl Host {
     }
 
     pub fn info(&self, id: &str) -> Result<Option<PluginInfo>, HostError> {
-        Ok(self.list()?.into_iter().find(|info| info.id == id))
+        self.info_in(id, Language::English)
+    }
+
+    pub fn info_in(&self, id: &str, language: Language) -> Result<Option<PluginInfo>, HostError> {
+        Ok(self.list_in(language)?.into_iter().find(|info| info.id == id))
     }
 
     pub fn running(&self) -> Vec<Arc<Running>> {

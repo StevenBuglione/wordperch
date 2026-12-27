@@ -108,7 +108,7 @@ impl Reading {
     async fn new() -> Self {
         let shelves = Shelves::new();
         let about = format!("<dc:title>{TITLE}</dc:title><dc:creator>Mara Ellison</dc:creator>");
-        let words = format!("The lamp of {TITLE} is lit at dusk. ").repeat(40);
+        let words = format!("The lamp of {TITLE} is lit at dusk. They lived in {TITLE}. ").repeat(40);
         let attic = shelves.shelved("Attic", &book::illustrated(&about, &words), None);
         let cellar = shelves.library("Cellar", "The Iron Gate", None);
         let phone = shelves.enroll("ada").await;

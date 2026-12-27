@@ -1,14 +1,7 @@
 import '../data/api/models.g.dart' as wire;
 import 'wire_values.dart';
 
-const readingTasks = {
-  'explain': 'Explain',
-  'ask': 'Ask',
-  'recap': 'Recaps',
-  'quiz': 'Quizzes',
-  'xray': 'X-Ray',
-  'word': 'Words and translation',
-};
+const readingTasks = {'explain', 'ask', 'recap', 'quiz', 'xray', 'word'};
 final freeModelId = RegExp(
   r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free$',
 );
@@ -37,15 +30,15 @@ class ReadingModel {
   bool supports(String task) => ready && _answers(task);
   bool pickedFor(String task) => (ready || waking) && _answers(task);
   bool _answers(String task) =>
-      readingTasks.containsKey(task) &&
+      readingTasks.contains(task) &&
       tasks.contains(task) &&
       account &&
       (programPayers.contains(billing) ||
           _accountPayers.contains((destination, billing)));
 
   bool get account => id.startsWith('account:') && id.length > 8;
-  bool get asDefault => readingTasks.keys.every(supports);
-  bool get usable => readingTasks.keys.any(supports);
+  bool get asDefault => readingTasks.every(supports);
+  bool get usable => readingTasks.any(supports);
 }
 
 enum ModelReason {
@@ -146,12 +139,6 @@ class ModelSettings {
   ReadingModel? find(String? id) => models.where((m) => m.id == id).firstOrNull;
   ReadingModel? get effective =>
       find(defaultModel == 'auto' ? autoId : defaultModel);
-  String label(String id) => switch (id) {
-    'auto' => 'Automatic',
-    'source' => 'Sources only',
-    'inherit' => 'Use default',
-    _ => find(id)?.label ?? 'Unavailable',
-  };
   List<ReadingModel> get ranked => [
     for (final id in favorites) ?find(id),
     for (final option in models)
@@ -193,7 +180,7 @@ class ModelSettings {
     return {
       'tasks': {
         ...tasks,
-        for (final task in readingTasks.keys.where(model.supports)) task: id,
+        for (final task in readingTasks.where(model.supports)) task: id,
       },
     };
   }

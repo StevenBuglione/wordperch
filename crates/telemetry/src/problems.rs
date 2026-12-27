@@ -1,5 +1,6 @@
 use rusqlite::{Connection, OptionalExtension as _, Result, Row, params};
 use serde_json::{Map, Value};
+use wordperch_core::language::Language;
 use wordperch_telemetry_api::{Before, Detail, Problem};
 
 use crate::words;
@@ -13,7 +14,7 @@ struct Cause {
     code: String,
 }
 
-fn cause(row: &Row<'_>) -> Result<Cause> {
+fn cause(row: &Row<'_>, language: Language) -> Result<Cause> {
     let (kind, what, reason): (String, Option<String>, Option<String>) = (row.get(0)?, row.get(1)?, row.get(2)?);
     let severity = if row.get(3)? { "error" } else { "warn" };
     let more = |at: usize| row.get::<_, Option<String>>(at);
@@ -32,7 +33,7 @@ fn cause(row: &Row<'_>) -> Result<Cause> {
             program.as_deref(),
         ]),
         problem: Problem {
-            text: words::told((&kind, severity), what.as_deref(), reason.as_deref()),
+            text: words::told((&kind, severity), what.as_deref(), reason.as_deref(), language),
             kind,
             severity: severity.to_owned(),
             count: row.get(4)?,
@@ -45,7 +46,7 @@ fn cause(row: &Row<'_>) -> Result<Cause> {
     })
 }
 
-fn causes(db: &Connection, reader: Option<&str>) -> Result<Vec<Cause>> {
+fn causes(db: &Connection, reader: Option<&str>, language: Language) -> Result<Vec<Cause>> {
     db.prepare(
         "SELECT kind, what, reason, max(severity='error'), count(*), min(at), max(at), reader, device, max(id),
              fields->>'wordperch.ai.reason' AS why, fields->>'wordperch.ai.frame' AS frame,
@@ -58,7 +59,7 @@ fn causes(db: &Connection, reader: Option<&str>) -> Result<Vec<Cause>> {
          GROUP BY kind, what, reason, reader, device, why, setting, frame, plugin, program
          ORDER BY max(at) DESC, max(id) DESC LIMIT ?2",
     )?
-    .query_map(params![reader, MOST_KINDS], cause)?
+    .query_map(params![reader, MOST_KINDS], |row| cause(row, language))?
     .collect()
 }
 
@@ -74,9 +75,9 @@ fn join(known: &mut Problem, more: &Problem) {
     }
 }
 
-pub(crate) fn all(db: &Connection, reader: Option<&str>) -> Result<Vec<Problem>> {
+pub(crate) fn all(db: &Connection, reader: Option<&str>, language: Language) -> Result<Vec<Problem>> {
     let mut found: Vec<Problem> = Vec::new();
-    for Cause { problem, .. } in causes(db, reader)? {
+    for Cause { problem, .. } in causes(db, reader, language)? {
         match found.iter_mut().find(|known| same(known, &problem)) {
             Some(known) => join(known, &problem),
             None => found.push(problem),
@@ -98,7 +99,7 @@ fn fields(text: &str) -> Map<String, Value> {
     serde_json::from_str(text).unwrap_or_default()
 }
 
-fn latest(db: &Connection, id: i64) -> Result<Option<Latest>> {
+fn latest(db: &Connection, id: i64, language: Language) -> Result<Option<Latest>> {
     db.query_row(
         "SELECT kind, severity, what, reason, at, trace, reader, device, fields FROM record WHERE id=? AND trouble=1",
         [id],
@@ -107,7 +108,7 @@ fn latest(db: &Connection, id: i64) -> Result<Option<Latest>> {
             let (what, reason): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
             let severity = if severity == "error" { "error" } else { "warn" };
             Ok(Latest {
-                text: words::told((&kind, severity), what.as_deref(), reason.as_deref()),
+                text: words::told((&kind, severity), what.as_deref(), reason.as_deref(), language),
                 at: row.get(4)?,
                 trace: row.get(5)?,
                 reader: row.get(6)?,
@@ -135,7 +136,7 @@ fn said(fields: &Map<String, Value>, name: &str) -> Option<String> {
     (!text.is_empty() && text != "unknown").then(|| text.to_owned())
 }
 
-fn step(row: &Row<'_>) -> Result<Before> {
+fn step(row: &Row<'_>, language: Language) -> Result<Before> {
     let (kind, severity): (String, String) = (row.get(1)?, row.get(2)?);
     let (trouble, took): (bool, Option<i64>) = (row.get(3)?, row.get(4)?);
     let (what, reason): (Option<String>, Option<String>) = (row.get(5)?, row.get(6)?);
@@ -148,9 +149,9 @@ fn step(row: &Row<'_>) -> Result<Before> {
     Ok(Before {
         at: row.get(0)?,
         text: if trouble {
-            words::told((&kind, &severity), what.as_deref(), reason.as_deref())
+            words::told((&kind, &severity), what.as_deref(), reason.as_deref(), language)
         } else {
-            words::step(&kind).to_owned()
+            words::step(&kind, language).to_owned()
         },
         code: words::code(&[
             Some(&kind),
@@ -162,7 +163,7 @@ fn step(row: &Row<'_>) -> Result<Before> {
     })
 }
 
-fn before(db: &Connection, id: i64, latest: &Latest) -> Result<Vec<Before>> {
+fn before(db: &Connection, id: i64, latest: &Latest, language: Language) -> Result<Vec<Before>> {
     let mut steps: Vec<Before> = db
         .prepare(
             "SELECT at, kind, severity, trouble, took, what, reason, fields FROM record
@@ -180,20 +181,20 @@ fn before(db: &Connection, id: i64, latest: &Latest) -> Result<Vec<Before>> {
                 latest.device,
                 MOST_STEPS
             ],
-            step,
+            |row| step(row, language),
         )?
         .collect::<Result<_>>()?;
     steps.reverse();
     Ok(steps)
 }
 
-pub(crate) fn one(db: &Connection, id: i64, version: &str) -> Result<Option<Detail>> {
-    let Some(latest) = latest(db, id)? else {
+pub(crate) fn one(db: &Connection, id: i64, version: &str, language: Language) -> Result<Option<Detail>> {
+    let Some(latest) = latest(db, id, language)? else {
         return Ok(None);
     };
     let mut codes = Vec::new();
     let mut found: Option<Problem> = None;
-    for Cause { problem, code } in causes(db, latest.reader.as_deref())? {
+    for Cause { problem, code } in causes(db, latest.reader.as_deref(), language)? {
         let ours = problem.text == latest.text && problem.reader == latest.reader && problem.device == latest.device;
         if !ours {
             continue;
@@ -208,7 +209,10 @@ pub(crate) fn one(db: &Connection, id: i64, version: &str) -> Result<Option<Deta
         return Ok(None);
     };
     let named = |name| said(&latest.fields, name);
-    let system = [named("os.name").map(words::system), named("os.version")];
+    let system = [
+        named("os.name").map(|name| words::system(name, language)),
+        named("os.version"),
+    ];
     let system: Vec<String> = system.into_iter().flatten().collect();
     let stack = named("exception.stacktrace").unwrap_or_default();
     Ok(Some(Detail {
@@ -219,6 +223,6 @@ pub(crate) fn one(db: &Connection, id: i64, version: &str) -> Result<Option<Deta
         system: (!system.is_empty()).then(|| system.join(" ")),
         model: named("device.model.identifier"),
         server: server(db, latest.at)?.unwrap_or_else(|| version.to_owned()),
-        before: before(db, id, &latest)?,
+        before: before(db, id, &latest, language)?,
     }))
 }

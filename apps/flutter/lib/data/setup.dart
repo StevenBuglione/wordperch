@@ -12,13 +12,7 @@ import 'catalog.dart';
 import 'discovery.dart';
 import 'vault.dart';
 
-const setupSteps = {
-  'owner': 'Owner',
-  'library': 'Library',
-  'preview': 'Preview',
-  'invite': 'Invite',
-  'read': 'Read',
-};
+const setupSteps = ['owner', 'library', 'preview', 'invite', 'read'];
 
 class SetupSession extends ChangeNotifier {
   SetupSession(this.access, {required this.reading, this.code});
@@ -27,7 +21,7 @@ class SetupSession extends ChangeNotifier {
   final bool reading;
   Api get api => access.api;
   String step = 'loading';
-  String? _key, address, problem, codeCommand;
+  String? _key, address, codeCommand;
   Object? failure;
   ReaderIdentity? reader;
   bool busy = false, closed = false;
@@ -54,7 +48,6 @@ class SetupSession extends ChangeNotifier {
 
   void show(String next) {
     if (closed) return;
-    problem = null;
     failure = null;
     step = next;
     notifyListeners();
@@ -63,7 +56,6 @@ class SetupSession extends ChangeNotifier {
   Future<void> _run(Future<void> Function() action) async {
     if (closed || busy) return;
     busy = true;
-    problem = null;
     failure = null;
     notifyListeners();
     try {
@@ -73,15 +65,6 @@ class SetupSession extends ChangeNotifier {
       await action();
     } on Object catch (e) {
       failure = e;
-      problem = e is ApiFailure
-          ? switch (e.status) {
-              401 || 403 => 'Check the address, credentials and server code.',
-              409 => 'This step has changed. Check the server setup again.',
-              422 => 'Check the values and try again.',
-              429 => 'Too many attempts. Wait before trying again.',
-              _ => 'Could not complete this step. Check your server.',
-            }
-          : 'Could not reach your server.';
     } finally {
       if (!closed) {
         busy = false;

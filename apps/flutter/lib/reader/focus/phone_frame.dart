@@ -11,9 +11,14 @@ import 'first_time.dart';
 import 'stage.dart';
 
 class PhoneFocusFrame extends StatefulWidget {
-  const PhoneFocusFrame(this.r, {required this.busy, super.key});
+  const PhoneFocusFrame(
+    this.r, {
+    required this.busy,
+    required this.browser,
+    super.key,
+  });
   final ReadingSession r;
-  final bool busy;
+  final bool busy, browser;
 
   @override
   State<PhoneFocusFrame> createState() => _PhoneFocusFrameState();
@@ -30,7 +35,7 @@ class _PhoneFocusFrameState extends State<PhoneFocusFrame> {
 
   Widget _named(BuildContext context, Widget child) {
     final r = widget.r, words = context.words;
-    final voiced = r.playback.voiced;
+    final paced = !r.playback.voiced && !widget.browser;
     final range = FocusPace(r.look.phoneTop);
     final slower = range.shift(r.wpm, -1), faster = range.shift(r.wpm, 1);
     return Semantics(
@@ -38,11 +43,11 @@ class _PhoneFocusFrameState extends State<PhoneFocusFrame> {
       button: true,
       label: r.playing ? words.readerPlaybackPause : words.readerChromePlay,
       value: words.readerWpm(r.wpm),
-      increasedValue: voiced ? null : words.readerWpm(faster),
-      decreasedValue: voiced ? null : words.readerWpm(slower),
+      increasedValue: paced ? words.readerWpm(faster) : null,
+      decreasedValue: paced ? words.readerWpm(slower) : null,
       onTap: r.toggle,
-      onIncrease: voiced ? null : () => r.pace(faster),
-      onDecrease: voiced ? null : () => r.pace(slower),
+      onIncrease: paced ? () => r.pace(faster) : null,
+      onDecrease: paced ? () => r.pace(slower) : null,
       customSemanticsActions: {
         CustomSemanticsAction(label: words.readerChromeBackSentence): () =>
             r.sentence(-1),

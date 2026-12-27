@@ -698,4 +698,25 @@
     <string name="library_here_ipad">este iPad</string>
     <string name="library_here_browser">este navegador</string>
     <string name="library_here_device">este dispositivo</string>
+    <plurals name="library_import_pages">
+        <item quantity="one">%1$s página del cuaderno</item>
+        <item quantity="other">%1$s páginas del cuaderno</item>
+    </plurals>
+    <plurals name="library_import_helpers">
+        <item quantity="one">%1$s ayudante</item>
+        <item quantity="other">%1$s ayudantes</item>
+    </plurals>
+    <string name="library_reading_list_empty">No hay libros en esta lista.</string>
+    <string name="library_no_books_yet">Aún no hay libros.</string>
+    <string name="library_shelf_limit_reached">Has llegado al límite de estantes.</string>
+    <string name="library_rule_length_at">Duración en horas a %1$s ppm</string>
+    <string name="library_rule_shortest">Más corto</string>
+    <string name="library_rule_longest">Más largo</string>
+    <string name="library_place_unsent">Tu posición aquí aún no ha llegado a tu servidor. Se queda hasta que se envíe.</string>
+    <string name="library_admin_sees_book">Tu administrador verá tu nombre, tu mensaje y este libro. No incluyas contraseñas ni claves.</string>
+    <string name="library_details_for">Detalles de %1$s</string>
+    <string name="library_missing_list">Faltan en tu biblioteca · %1$s</string>
+    <string name="library_open_notebook">Abrir el cuaderno</string>
+    <string name="library_check_access">Comprobar el acceso a la biblioteca</string>
+    <string name="library_export_too_large">Elige una exportación de hasta 32 MB.</string>
 </resources>

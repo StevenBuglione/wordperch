@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::collections::HashSet;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +32,7 @@ pub trait InboxCalls<D: Db> {
         db: &D::Conn,
         principal: &str,
         device: Option<&str>,
+        language: Language,
         now: i64,
         visible: &mut Visible<'_, D::Failure>,
     ) -> Result<Inbox, D::Failure>;

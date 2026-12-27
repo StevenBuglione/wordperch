@@ -4,6 +4,7 @@ import '../../domain/reading_models.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'model_words.dart';
 
 String runningName(ReaderStrings w, ModelSettings state, String task) {
   final running = state.running(task);
@@ -48,14 +49,16 @@ Future<String?> chooseModel(
         Semantics(
           header: true,
           child: Text(
-            readingTasks[task] ?? 'Default model',
+            task == null
+                ? context.words.optionsDefaultModel
+                : taskName(context.words, task),
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
         for (final id in state.choices(task))
           Builder(
             builder: (c) => ListTile(
-              title: Text(state.label(id)),
+              title: Text(modelName(context.words, state, id)),
               selected: selected == id,
               trailing: id == selected ? const WpGlyph(Icons.check) : null,
               onTap: () => Navigator.pop(c, id),

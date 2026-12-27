@@ -144,6 +144,7 @@ pub struct Talk<D: Db, I: Hosts<D>> {
     pub model: Option<String>,
     pub shows: bool,
     pub thinks: bool,
+    pub cards: bool,
     pub spoken: bool,
     pub language: String,
     pub voice: Option<String>,

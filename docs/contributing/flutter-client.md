@@ -814,6 +814,18 @@ Baseline after c9aeb2b3 on the Pixel 6 profile with x86-64 SwiftShader, for 0.1.
 
 The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download. A second run measured 694 ms median, 736 ms slowest and 87.3 MiB median PSS.
 
+### Going back to an older Android app
+
+`tests/integration/flutter_android_going_back.py` installs the earlier code again under a higher build number, over the newer app, as [going back on a phone or TV](../v2.0/DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) says. It needs four packages, two from each commit, and a JDK:
+
+```bash
+WORDPERCH_BUILD_NUMBER=290 tools/dev/flutter-native emulator-profile   # in the earlier checkout; then again with 292
+WORDPERCH_BUILD_NUMBER=291 tools/dev/flutter-native emulator-profile   # in the later checkout; then again with 293
+python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 293.apk --screens shots
+```
+
+Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none.
+
 ### Architecture-specific Android packages
 
 For a known Android processor, pass its ABI explicitly to `tools/dev/flutter-native android` or `tools/dev/flutter-native tv-household`. Supported values are `armeabi-v7a`, `arm64-v8a` and `x86_64`. With no ABI argument the output remains universal. A single-target build is written separately to `apps/flutter/build/native/<target>/<abi>/reader.apk`. The script checks the compiled engine and app and rejects a package with extra native architectures. This only produces unsigned local artifacts. Keep the established application ID, signing identity and update sequence when comparing releases.

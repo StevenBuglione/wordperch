@@ -58,14 +58,19 @@ class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
   bool _focused = false;
 
-  Object? _activate(Intent _) {
+  void _run() {
+    Tooltip.dismissAllToolTips();
     widget.run();
+  }
+
+  Object? _activate(Intent _) {
+    _run();
     return null;
   }
 
   void _tapped() {
     if (widget.feel && displayOf(context).mobile) Haptics.press();
-    widget.run();
+    _run();
   }
 
   @override
@@ -89,7 +94,7 @@ class _PressState extends State<Press> {
     return Semantics(
       button: true,
       label: widget.name,
-      onTap: widget.run,
+      onTap: _run,
       onLongPress: widget.onLongPress ?? widget.held,
       child: FocusableActionDetector(
         focusNode: widget.focusNode,

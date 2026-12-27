@@ -430,4 +430,16 @@
         <item quantity="one">Not shown: %1$d line the passages don’t support</item>
         <item quantity="other">Not shown: %1$d lines the passages don’t support</item>
     </plurals>
+    <string name="study_compare_still">%1$s Your original is still here.</string>
+    <string name="study_compare_spend">Comparing would pass your spending limit. Your original is still here.</string>
+    <string name="study_compare_pays_owner">Your server’s owner provides it, so it costs you nothing.</string>
+    <string name="study_compare_detail_shared">Sends the same passages to %1$s. %2$s Your first answer isn’t asked again.</string>
+    <string name="study_since_last_read_chapters">Since you last read · Chapters %1$s–%2$s</string>
+    <string name="study_lens_context_label">Explain earlier context</string>
+    <plurals name="study_left_out">
+        <item quantity="one">%1$d unsupported line left out.</item>
+        <item quantity="other">%1$d unsupported lines left out.</item>
+    </plurals>
+    <string name="study_error_unproven">This answer didn’t pass WordPerch’s checks, so it isn’t shown.</string>
+    <string name="study_error_settings">Your AI settings changed. You can still review the original passages, or start again.</string>
 </resources>

@@ -45,6 +45,7 @@ class CouchHome extends StatefulWidget {
     required this.details,
     required this.read,
     required this.listen,
+    required this.goOn,
     required this.library,
     required this.passage,
     required this.visit,
@@ -53,7 +54,7 @@ class CouchHome extends StatefulWidget {
   final LibrarySession session;
   final Discovery home;
   final HomeRows rows;
-  final BookAction details, read, listen;
+  final BookAction details, read, listen, goOn;
   final VoidCallback library;
   final OpenPassage passage;
   final VisitPassage visit;
@@ -238,7 +239,7 @@ class _CouchHomeState extends State<CouchHome> {
         session,
         book,
         _evening.stop,
-        open: () => widget.listen(book),
+        open: () => widget.goOn(book),
         hold: (card) => showHoldMenu(card, session, book, widget.details),
       ),
     _ => null,
@@ -338,7 +339,7 @@ class _CouchHomeState extends State<CouchHome> {
                   ? words.couchContinueReading
                   : words.libraryUpNext,
               [for (final one in first) one.book],
-              start: home.canRead ? widget.listen : widget.details,
+              start: home.canRead ? widget.goOn : widget.details,
               open: widget.details,
             ),
             gap(74),

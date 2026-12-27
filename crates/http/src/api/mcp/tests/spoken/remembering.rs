@@ -41,7 +41,7 @@ async fn known(world: &Space) -> Vec<Value> {
 }
 
 impl<W: Stage> Spoken<W> {
-    async fn names(&self) -> Vec<String> {
+    pub(super) async fn names(&self) -> Vec<String> {
         let list = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}).to_string();
         let bearer = format!("Bearer {}", self.token);
         let (_, body) = Box::pin(turn_answer(self.world.api(), &bearer, list.as_bytes())).await;

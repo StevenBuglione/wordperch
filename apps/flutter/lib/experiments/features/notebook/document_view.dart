@@ -87,6 +87,9 @@ class _DocumentView extends State<DocumentView> {
   Widget build(BuildContext context) {
     final d = widget.d;
     return ManuscriptView(
+      emptyHint: 'Write a thought…',
+      headingHint: 'Heading',
+      label: 'Note editor',
       buffer,
       d,
       scroll,

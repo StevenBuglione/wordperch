@@ -20,4 +20,11 @@ pub(crate) const HELPED: &[(u64, &[&str])] = &[
             "INSERT INTO helper_run_shelf VALUES('run-1','alice','shelf-aaaaaaaaaaaaaaaa','harbor')",
         ],
     ),
+    (
+        super::NEWS_IN_EVERY_LANGUAGE,
+        &[
+            r#"UPDATE reader_inbox_item SET facts='{"replied":{"about":"idea","reply":"Noted."}}' WHERE id='inbox-1'"#,
+            "UPDATE push_device SET language='es' WHERE device_id='device-1'",
+        ],
+    ),
 ];

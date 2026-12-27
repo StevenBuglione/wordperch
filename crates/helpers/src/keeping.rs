@@ -174,15 +174,16 @@ fn plan<C: Creations>(db: &Connection, helper: &Helper, now: i64) -> Result<()> 
 }
 
 fn write_clock(db: &Connection, principal: &str, clock: &Clock<'_>) -> Result<()> {
-    let language = match clock.language {
-        Language::English => "en",
-        Language::Spanish => "es",
-    };
     db.execute(
         "INSERT INTO helper_reader(principal_id, zone, language, pace) VALUES(?, ?, ?, ?)
          ON CONFLICT(principal_id) DO UPDATE SET zone=excluded.zone, language=excluded.language,
             pace=coalesce(excluded.pace, pace)",
-        params![principal, clock.zone, language, clock.pace.filter(|pace| *pace > 0)],
+        params![
+            principal,
+            clock.zone,
+            clock.language.code(),
+            clock.pace.filter(|pace| *pace > 0)
+        ],
     )?;
     Ok(())
 }

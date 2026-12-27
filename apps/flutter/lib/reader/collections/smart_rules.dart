@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'shelf_words.dart';
 
 class SmartRules extends StatelessWidget {
   const SmartRules(
@@ -74,10 +75,23 @@ class SmartRules extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      options('Read state', 'states', ShelfDraft.choices['states']!),
-      options('Rating', 'ratings', ShelfDraft.choices['ratings']!),
-      options('Format', 'formats', ShelfDraft.choices['formats']!),
-      if (libraries.isNotEmpty) options('Library', 'libraries', libraries),
+      options(
+        context.words.libraryShelfRuleState,
+        'states',
+        shelfChoices(context.words, 'states'),
+      ),
+      options(
+        context.words.libraryShelfRuleRating,
+        'ratings',
+        shelfChoices(context.words, 'ratings'),
+      ),
+      options(
+        context.words.libraryShelfRuleFormat,
+        'formats',
+        shelfChoices(context.words, 'formats'),
+      ),
+      if (libraries.isNotEmpty)
+        options(context.words.libraryLibrary, 'libraries', libraries),
       gap(20),
       Text(context.words.clientAddedToTheLibrary),
       gap(6),
@@ -85,7 +99,7 @@ class SmartRules extends StatelessWidget {
         spacing: 8,
         runSpacing: 6,
         children: [
-          for (final e in ShelfDraft.recent.entries)
+          for (final e in shelfAges(context.words).entries)
             ChoiceChip(
               label: FitLine(Text(e.value)),
               selected: (draft.days ?? 0) == e.key,
@@ -97,13 +111,23 @@ class SmartRules extends StatelessWidget {
         ],
       ),
       gap(20),
-      Text('Length in hours at $wpm wpm'),
+      Text(context.words.libraryRuleLengthAt(wpm)),
       gap(8),
       Row(
         children: [
-          bound(context, 'Shortest', draft.min, (v) => draft.min = v),
+          bound(
+            context,
+            context.words.libraryRuleShortest,
+            draft.min,
+            (v) => draft.min = v,
+          ),
           gap(10),
-          bound(context, 'Longest', draft.max, (v) => draft.max = v),
+          bound(
+            context,
+            context.words.libraryRuleLongest,
+            draft.max,
+            (v) => draft.max = v,
+          ),
         ],
       ),
       for (final field in ['genres', 'authors', 'series'])
@@ -196,7 +220,11 @@ class _RulePickerState extends State<_RulePicker> {
           onSubmitted: free ? choose : null,
           decoration: labelled(
             context,
-            free ? context.words.clientAddAGenre : 'Find ${widget.field}',
+            free
+                ? context.words.clientAddAGenre
+                : widget.field == 'authors'
+                ? context.words.libraryShelfFindAuthor
+                : context.words.libraryShelfFindSeries,
             end: free
                 ? IconButton(
                     tooltip: context.words.clientAddGenre,
@@ -211,7 +239,11 @@ class _RulePickerState extends State<_RulePicker> {
           children: [
             for (final id in widget.selected)
               InputChip(
-                label: FitLine(Text(free ? id : names[id] ?? 'Unknown')),
+                label: FitLine(
+                  Text(
+                    free ? id : names[id] ?? context.words.libraryShelfUnknown,
+                  ),
+                ),
                 onDeleted: () {
                   widget.selected.remove(id);
                   widget.changed();

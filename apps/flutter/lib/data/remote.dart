@@ -128,18 +128,6 @@ class RemoteNow {
         : words;
   }
 
-  String get label {
-    if (!live) {
-      return 'Not on right now. Turn the TV on and open WordPerch, and it shows here.';
-    }
-    if (!reading) {
-      return 'On Home. Open a book on the TV, and you can follow it here.';
-    }
-    if (mode == 'pages') return 'Reading now';
-    final text = mode == 'focus' ? 'Focus reading' : 'Listening';
-    return playing ? text : '$text, paused';
-  }
-
   int? get number => switch (section) {
     final at? => at + 1,
     null => int.tryParse(chapter?.replaceAll(RegExp('[^0-9]'), '') ?? ''),

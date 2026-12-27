@@ -7,6 +7,7 @@ use wordperch_contract::types::{
     PluginUpdate, PluginUpdateKind,
 };
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 use crate::registry::Error;
 
@@ -74,7 +75,7 @@ pub trait Market<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static
 
     fn new(store: Arc<D::Store>, host: Self::Host, registries: Self::Registries, shelf: ShelfSource) -> Self;
 
-    fn offers(&self) -> impl Future<Output = Result<Offers, Error<D::Failure>>> + Send;
+    fn offers(&self, language: Language) -> impl Future<Output = Result<Offers, Error<D::Failure>>> + Send;
 
     fn connectors(&self) -> Result<Vec<Connector>, Error<D::Failure>>;
 
@@ -85,7 +86,7 @@ pub trait Market<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static
         how: PluginChangeHow,
     ) -> impl Future<Output = Result<PluginInfo, Error<D::Failure>>> + Send;
 
-    fn updates(&self) -> impl Future<Output = Result<Vec<PluginUpdate>, Error<D::Failure>>> + Send;
+    fn updates(&self, language: Language) -> impl Future<Output = Result<Vec<PluginUpdate>, Error<D::Failure>>> + Send;
 
     fn recent(&self) -> Result<Vec<PluginChange>, Error<D::Failure>>;
 
@@ -121,7 +122,7 @@ pub trait Market<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static
 
     fn settle(&self, parts: &[(&str, bool)]) -> Result<(), Error<D::Failure>>;
 
-    fn need(&self, id: &str) -> Result<Option<PluginNeed>, Error<D::Failure>>;
+    fn need(&self, id: &str, language: Language) -> Result<Option<PluginNeed>, Error<D::Failure>>;
 
     fn adopt(&self, programs: &[String]) -> impl Future<Output = Result<Vec<String>, Error<D::Failure>>> + Send;
 }

@@ -142,8 +142,10 @@ impl Said {
             data,
         });
         let text = (!words.is_empty()).then_some(Part::Text { text });
-        let work = self.work.into_iter();
-        work.chain(text).chain(shown).chain(cited).collect()
+        let is_card = |part: &Part| matches!(part, Part::Card { .. });
+        let (cards, work): (Vec<_>, Vec<_>) = self.work.into_iter().partition(is_card);
+        let answer = work.into_iter().chain(text).chain(shown).chain(cited);
+        answer.chain(cards).collect()
     }
 }
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../../domain/helper_suggestion.dart';
 import '../../../domain/spoken_quote.dart';
 import '../../../domain/stage_event.dart';
 import '../../../domain/thinking.dart';
@@ -25,6 +26,8 @@ class StageRun extends ChangeNotifier {
   StreamSubscription<StageEvent>? _events;
   int? _reading;
   VoiceDeed? deed, _deed;
+  HelperSuggestion? change, _change;
+  bool _askedSince = false;
   Timer? _telling;
   StageTouch? next;
   bool opened = false, _watching = false;
@@ -122,9 +125,13 @@ class StageRun extends ChangeNotifier {
       }
     }
     _tell(talk.deeds?.latest);
+    _suggest(talk.talk?.suggestion);
     _cues();
     opened |=
-        show.live != null || deed != null || speaking && spoken.length > 16;
+        show.live != null ||
+        deed != null ||
+        change != null ||
+        speaking && spoken.length > 16;
     notifyListeners();
   }
 
@@ -137,6 +144,20 @@ class StageRun extends ChangeNotifier {
       deed = null;
       notifyListeners();
     });
+  }
+
+  void _suggest(HelperSuggestion? now) {
+    if (now != null && now != _change) {
+      _change = change = now;
+      _askedSince = false;
+    }
+    _askedSince |= hearing;
+  }
+
+  void leaveChange() {
+    if (change == null) return;
+    change = null;
+    notifyListeners();
   }
 
   void _listen(Conversation? voice) {
@@ -160,6 +181,7 @@ class StageRun extends ChangeNotifier {
         _reading = event.looking;
       } else {
         show.apply(event);
+        if (_askedSince) change = null;
         _drawn = event.answer;
       }
     }
@@ -175,6 +197,7 @@ class StageRun extends ChangeNotifier {
     next = null;
     _telling?.cancel();
     deed = _deed = null;
+    change = _change = null;
     opened = _watching = false;
     _words = 0;
     said.value = '';

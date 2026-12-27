@@ -273,7 +273,7 @@ fn what_is_deleted_is_gone_from_the_disk() {
     assert!(lab.file(Some("bo")).contains("green knight"));
     lab.kept.erase(Erase::Everything).unwrap();
     assert!(!holds(&lab.on_disk(), "green knight"));
-    assert_eq!(lab.kept.problems(None, 10).unwrap(), []);
+    assert_eq!(lab.kept.problems(None, 10, Language::English).unwrap(), []);
 }
 
 #[test]
@@ -420,7 +420,7 @@ fn an_answers_own_ending_is_never_told_as_the_servers_error() {
         });
     }
     lab.collect();
-    let problems = lab.kept.problems(None, 10).unwrap();
+    let problems = lab.kept.problems(None, 10, Language::English).unwrap();
     let mut texts: Vec<_> = problems
         .iter()
         .map(|p| (p.severity.as_str(), p.text.as_str()))

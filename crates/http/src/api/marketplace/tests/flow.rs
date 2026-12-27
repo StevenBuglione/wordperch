@@ -129,6 +129,15 @@ async fn a_failed_download_says_what_happened_in_plain_words() {
         problem,
         "The download from Anthropic didn't finish. Check this server's internet connection, then try again."
     );
+    let spanish = world.item_in_spanish(CLAUDE).await;
+    assert_eq!(
+        spanish["progress"]["problem"],
+        "La descarga de Anthropic no terminó. Revisa la conexión a internet de este servidor y vuelve a intentarlo."
+    );
+    assert_eq!(
+        spanish["stops"],
+        "Nadie podrá preguntarle nada. Los chats ya guardados se conservan."
+    );
 }
 
 #[tokio::test]

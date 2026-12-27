@@ -3,6 +3,7 @@ use std::future::{Future, ready as now_ready};
 use std::path::{Path, PathBuf};
 
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_crypto::tokens::automation_folder;
 use wordperch_crypto::webpush::VapidKey;
 
@@ -198,6 +199,7 @@ where
         utc_offset_minutes: 0,
         pushed_through: NOW,
         failures: 0,
+        language: Language::English,
     };
     let message = Message {
         id: "news".to_owned(),

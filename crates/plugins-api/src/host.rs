@@ -5,6 +5,7 @@ use std::sync::Arc;
 use wordperch_backup_storage_api::{Failure, Place, Storage};
 use wordperch_contract::types::{PluginData, PluginDeveloper, PluginInfo};
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_music_api::Source;
 use wordperch_sources_api::source::Source as FactSource;
 use wordperch_speech_api::Speaker;
@@ -109,6 +110,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
     fn set_developer(&self, on: bool) -> impl Future<Output = Result<(), HostError<D::Failure>>> + Send;
 
     fn list(&self) -> Result<Vec<PluginInfo>, HostError<D::Failure>>;
+
+    fn list_in(&self, language: Language) -> Result<Vec<PluginInfo>, HostError<D::Failure>>;
 
     fn info(&self, id: &str) -> Result<Option<PluginInfo>, HostError<D::Failure>>;
 

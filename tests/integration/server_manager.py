@@ -24,6 +24,7 @@ page of releases inside the machine, updates from it and reads everything that w
 --programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
 and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
 --household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
+--television OLD.apk NEW.apk pairs an Android TV emulator and updates it and the server separately, with keys made here.
 --contacts-only records every name a server looks up and every host it contacts from set-up to removal (#342). It never
 uses --newer. With --internet its machine reaches the internet, but no other computer at home.
 
@@ -59,6 +60,7 @@ import server_releases
 import server_requests
 import server_secure
 import server_setup
+import server_television
 
 IMAGES = {
     "debian": ("https://cloud.debian.org/images/cloud/bookworm/20261217-2695/"
@@ -355,7 +357,7 @@ def bundles(args, work):
             made = [(name, number, packing.submit(repack, source, work, args.images, name, number, change, args.commits[name]))
                     for name, source, number, change in planned]
         return {name: (bundle.result(), number) for name, number, bundle in made}, {}
-    if args.mixed_only:
+    if args.mixed_only or args.television:
         return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     if args.programs_only:
         args.newer_database = newer["database"]["newest"] > build["database"]["newest"]
@@ -530,6 +532,10 @@ def check(system, args, files, bad):
                 with told(system, "worked with an older and a newer app, and with a full disk or no network"):
                     server_mixed.check(machine, wp, files, ORCHARD, Path(folder))
                 return
+            if args.television:
+                with told(system, "kept a television paired while it and the server had different versions"):
+                    server_television.check(machine, wp, files, ORCHARD, Path(folder), *args.television)
+                return
             if args.household_only:
                 begun = lambda: (signs_in(machine, wp, None), starts_with_computer(machine, wp))
                 with told(system, "updated a household from its own checkout, with a phone"):
@@ -640,6 +646,8 @@ def main():
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
     parser.add_argument("--programs-only", action="store_true", help="check only reading without a sandbox and AI sign-ins through an update")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
+    parser.add_argument("--television", nargs=2, type=lambda text: Path(text).resolve(), metavar=("OLD", "NEW"),
+                        help="check only a paired television, with its packages for the two bundles")
     parser.add_argument("--household-only", action="store_true", help="check only tools/release/household, with a stand-in for its Mac and iPhone")
     parser.add_argument("--contacts-only", action="store_true", help="record every name looked up and host contacted, from set-up to removal")
     parser.add_argument("--internet", action="store_true", help="with --contacts-only, let the machine reach the internet")

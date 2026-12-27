@@ -12,6 +12,7 @@ import '../components.dart';
 import '../connections/grants.dart';
 import '../i18n/language.dart';
 import '../intelligence/model_guide.dart';
+import '../intelligence/model_words.dart';
 import '../library_session.dart';
 import '../server/live_tile.dart';
 import '../server/settings_list.dart' show SettingsGroup, SettingsLine;
@@ -209,7 +210,7 @@ class _ModelsState extends State<_Models> {
                         w.wideModelPicked(model!.label),
                       'auto' => w.phoneModelAuto,
                       'source' => w.optionsSourcesOnly,
-                      _ => state.label(id),
+                      _ => modelName(w, state, id),
                     },
                 },
                 state.defaultModel,

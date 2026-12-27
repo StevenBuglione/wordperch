@@ -2,6 +2,7 @@ use rusqlite::params;
 use serde_json::{Value, json};
 use wordperch_contract::operations;
 use wordperch_crypto::tokens::verifier;
+use wordperch_library_api::inbox::told::By;
 use wordperch_permissions_api::Role;
 use wordperch_store::now;
 
@@ -117,6 +118,32 @@ async fn a_new_code_tells_the_person_who_made_it_and_when() {
     assert!(notice["deviceId"].is_null(), "it names no device to sign out");
     assert!((before..=now()).contains(&notice["at"].as_i64().unwrap()));
     assert!(!body.contains(made.body["code"].as_str().unwrap()));
+    let spanish = |reply: &Reply| {
+        let items = reply.body["items"].as_array().unwrap().clone();
+        let mut titles: Vec<String> = items
+            .iter()
+            .map(|item| item["title"].as_str().unwrap().to_owned())
+            .collect();
+        titles.sort();
+        titles
+    };
+    let asked = ("GET", "me/inbox");
+    let read = family
+        .house
+        .call_from(From::InSpanish, asked, &family.bob, Value::Null)
+        .await;
+    let heading = "Nuevo código para entrar en tu cuenta";
+    assert!(spanish(&read).iter().any(|title| title == heading), "{}", read.body);
+    let older = "UPDATE reader_inbox_item SET facts=NULL WHERE source GLOB 'account:*'";
+    family.house.db.execute(older, []).unwrap();
+    let read = family
+        .house
+        .call_from(From::InSpanish, asked, &family.bob, Value::Null)
+        .await;
+    assert!(
+        spanish(&read).iter().any(|title| title == NEW_CODE),
+        "a message from before keeps its words"
+    );
     assert_eq!(family.kept(&family.adas), []);
 
     family.code(&family.ada).await;
@@ -359,7 +386,7 @@ async fn every_signed_in_device_is_told_except_the_one_that_did_it() {
     let tx = family.house.db.unchecked_transaction().unwrap();
     let change = Change::Role(Role::Reader);
     let reached = |except| {
-        let told = post::<Tested>(&tx, &family.bobs, "You", &change, except, now()).unwrap();
+        let told = post::<Tested>(&tx, &family.bobs, By::You, &change, except, now()).unwrap();
         let mut names: Vec<String> = told.devices.into_iter().map(|device| device.id).collect();
         names.sort();
         names

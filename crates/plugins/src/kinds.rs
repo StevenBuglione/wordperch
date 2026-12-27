@@ -1,3 +1,5 @@
+use wordperch_core::language::Language;
+
 use crate::manifest::{
     AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, FACTS, LIBRARY, Manifest, READING_ALOUD, VIDEO, VOICE_AGENT,
 };
@@ -13,8 +15,6 @@ pub enum Kind {
     Facts,
     Video,
 }
-
-const OTHERWISE: &str = "What it adds to WordPerch goes away. Everything else stays.";
 
 impl Kind {
     pub const ALL: [Self; 8] = [
@@ -41,37 +41,63 @@ impl Kind {
         }
     }
 
-    const fn stops(self) -> &'static str {
+    fn stops(self, language: Language) -> &'static str {
         match self {
-            Self::Library => {
+            Self::Library => language.pick(
                 "Its books won't open until it's back, except copies already saved on this server. Reading progress, \
-                 notes, accounts and the library's address are kept."
-            }
-            Self::Assistant => "Nobody can ask it anything. Chats already saved stay.",
-            Self::ReadingAloud => "Its voices stop reading aloud. The other voices stay.",
-            Self::Voice => "Live voice through it stops. The voice service's address and key are kept.",
-            Self::Music => "Its music stops. What readers chose for their books is kept.",
-            Self::BackupStorage => {
+                 notes, accounts and the library's address are kept.",
+                "Sus libros no se abrirán hasta que vuelva, salvo las copias ya guardadas en este servidor. Se \
+                 conservan el progreso de lectura, las notas, las cuentas y la dirección de la biblioteca.",
+            ),
+            Self::Assistant => language.pick(
+                "Nobody can ask it anything. Chats already saved stay.",
+                "Nadie podrá preguntarle nada. Los chats ya guardados se conservan.",
+            ),
+            Self::ReadingAloud => language.pick(
+                "Its voices stop reading aloud. The other voices stay.",
+                "Sus voces dejan de leer en voz alta. Las demás voces se quedan.",
+            ),
+            Self::Voice => language.pick(
+                "Live voice through it stops. The voice service's address and key are kept.",
+                "La voz en directo que pasa por él deja de funcionar. Se conservan la dirección y la clave del \
+                 servicio de voz.",
+            ),
+            Self::Music => language.pick(
+                "Its music stops. What readers chose for their books is kept.",
+                "Su música deja de sonar. Se conserva lo que los lectores eligieron para sus libros.",
+            ),
+            Self::BackupStorage => language.pick(
                 "New backups won't be copied. The copies already made stay where they are, and so do the storage's \
-                 details."
-            }
-            Self::Facts => {
-                "What it found about authors and books isn't shown any more, and the next source fills in what it can. \
-                 What your own library says and what you chose yourself stay."
-            }
-            Self::Video => "Its trailers stop playing. The films linked to your books stay linked.",
+                 details.",
+                "Las copias de seguridad nuevas no se copiarán. Las ya hechas se quedan donde están, y también los \
+                 datos del almacenamiento.",
+            ),
+            Self::Facts => language.pick(
+                "What it found about authors and books isn't shown any more, and the next source fills in what it \
+                 can. What your own library says and what you chose yourself stay.",
+                "Deja de mostrarse lo que encontró sobre autores y libros, y la siguiente fuente completa lo que \
+                 pueda. Se conserva lo que dice tu propia biblioteca y lo que elegiste tú.",
+            ),
+            Self::Video => language.pick(
+                "Its trailers stop playing. The films linked to your books stay linked.",
+                "Sus tráileres dejan de reproducirse. Las películas vinculadas a tus libros siguen vinculadas.",
+            ),
         }
     }
 }
 
-pub(crate) fn stops(manifest: &Manifest) -> String {
+pub(crate) fn stops(manifest: &Manifest, language: Language) -> String {
     let said: Vec<&str> = Kind::ALL
         .into_iter()
         .filter(|kind| manifest.provides(kind.contract()))
-        .map(Kind::stops)
+        .map(|kind| kind.stops(language))
         .collect();
     if said.is_empty() {
-        OTHERWISE.to_owned()
+        let otherwise = language.pick(
+            "What it adds to WordPerch goes away. Everything else stays.",
+            "Desaparece lo que añade a WordPerch. Todo lo demás se queda.",
+        );
+        otherwise.to_owned()
     } else {
         said.join(" ")
     }

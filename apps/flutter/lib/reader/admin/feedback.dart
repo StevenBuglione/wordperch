@@ -9,16 +9,17 @@ class OwnerFeedback extends StatelessWidget {
   const OwnerFeedback(this.api, {super.key});
   final Api api;
   Future<void> reply(BuildContext c, OwnerSectionState page, Json item) async {
-    final values = await ownerForm(c, 'Reply to ${item['reader']}', [
-      OwnerField('body', c.words.adminReply, multiline: true),
-      if (item['bookId'] != null)
-        OwnerField(
-          'chapter',
-          c.words.clientWaitUntilChapter,
-          optional: true,
-          hint: 'Leave blank to send immediately.',
-        ),
-    ], ok: c.words.adminSendReply);
+    final values =
+        await ownerForm(c, c.words.adminFeedbackReplyTo(item['reader']), [
+          OwnerField('body', c.words.adminReply, multiline: true),
+          if (item['bookId'] != null)
+            OwnerField(
+              'chapter',
+              c.words.clientWaitUntilChapter,
+              optional: true,
+              hint: c.words.adminFeedbackSendNow,
+            ),
+        ], ok: c.words.adminSendReply);
     if (!c.mounted || values == null) return;
     final wait = values['chapter'] ?? '';
     final chapter = int.tryParse(wait);
@@ -47,11 +48,11 @@ class OwnerFeedback extends StatelessWidget {
                 Text(
                   [
                     switch (item['state']) {
-                      'new' => 'New',
-                      'done' => 'Done',
-                      _ => 'Read',
+                      'new' => context.words.adminFeedbackNew,
+                      'done' => context.words.adminFeedbackDone,
+                      _ => context.words.adminFeedbackRead,
                     },
-                    item['kind'],
+                    feedbackKind(context.words, item['kind'] as String?),
                     item['bookTitle'],
                     if (item['createdAt'] != null)
                       dateAt(context, item['createdAt'] as int?),
@@ -66,7 +67,7 @@ class OwnerFeedback extends StatelessWidget {
                   Text(
                     item['replyUpTo'] == null
                         ? context.words.clientYourReply
-                        : 'Held until chapter ${item['replyUpTo']}',
+                        : context.words.adminFeedbackHeld(item['replyUpTo']),
                   ),
                   Text(item['reply'] as String),
                 ],
@@ -148,3 +149,10 @@ class _FeedbackActions extends StatelessWidget {
     );
   }
 }
+
+String? feedbackKind(ReaderStrings w, String? kind) => switch (kind) {
+  'idea' => w.adminFeedbackIdea,
+  'problem' => w.adminFeedbackProblem,
+  'book' => w.adminFeedbackBook,
+  _ => kind,
+};

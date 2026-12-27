@@ -17,37 +17,26 @@ import 'page.dart';
 import 'parts.dart';
 import 'pictures.dart';
 
-class SuggestedChange extends StatefulWidget {
-  const SuggestedChange(this.session, this.change, {super.key});
-  final LibrarySession session;
-  final HelperSuggestion change;
-
-  @override
-  State<SuggestedChange> createState() => _SuggestedChangeState();
-}
-
-class _SuggestedChangeState extends State<SuggestedChange> {
-  Helper? _helper;
-  bool _looked = false, _gone = false, _keeping = false;
+mixin KeepsSuggestion<T extends StatefulWidget> on State<T> {
+  Helper? helper;
+  bool looked = false, keeping = false, _gone = false;
   int _asked = 0;
 
-  HelperDesk get _desk => widget.session.helpers;
+  LibrarySession get session;
+  HelperSuggestion get change;
 
-  SuggestionState get _state => _gone
-      ? SuggestionState.gone
-      : widget.change.stateOf(_helper?.fingerprint);
+  HelperDesk get _desk => session.helpers;
+
+  SuggestionState get state =>
+      _gone ? SuggestionState.gone : change.stateOf(helper?.fingerprint);
+
+  String get called => helper?.name_ ?? change.name;
 
   @override
   void initState() {
     super.initState();
     _desk.addListener(_refresh);
-    unawaited(_look());
-  }
-
-  @override
-  void didUpdateWidget(SuggestedChange old) {
-    super.didUpdateWidget(old);
-    if (old.change.helper != widget.change.helper) unawaited(_look());
+    unawaited(look());
   }
 
   @override
@@ -57,77 +46,106 @@ class _SuggestedChangeState extends State<SuggestedChange> {
   }
 
   void _refresh() {
-    if (!_keeping) unawaited(_look());
+    if (!keeping) unawaited(look());
   }
 
-  Future<void> _look() async {
+  Future<void> look() async {
     final asked = ++_asked;
     Helper? found;
     var gone = false;
     try {
-      found = await _desk.page(widget.change.helper);
+      found = await _desk.page(change.helper);
     } on ApiFailure catch (error) {
       gone = error.status == 404;
     } on Object catch (_) {}
     if (!mounted || asked != _asked) return;
     setState(() {
-      _helper = found ?? _helper;
+      helper = found ?? helper;
       _gone = gone;
-      _looked = true;
+      looked = true;
     });
   }
 
-  Future<void> _keep() async {
-    setState(() => _keeping = true);
+  Future<void> keep() async {
+    setState(() => keeping = true);
     _asked++;
     try {
-      final found = await _desk.change(
-        widget.change.helper,
-        widget.change.edit,
-      );
+      final found = await _desk.change(change.helper, change.edit);
       if (!mounted) return;
       Haptics.set();
-      setState(() => _helper = found);
+      setState(() => helper = found);
     } on Object catch (error) {
       if (!mounted) return;
       final moved = error is ApiFailure && error.code == 'helper_changed';
       if (!moved) toast(context, helperProblem(context, error));
-      await _look();
+      await look();
     } finally {
-      if (mounted) setState(() => _keeping = false);
+      if (mounted) setState(() => keeping = false);
     }
   }
 
-  String get _called => _helper?.name_ ?? widget.change.name;
-
-  Widget _name() {
-    final card = _helper?.card;
-    return _Name(
-      _called,
+  SuggestedName named(double size) {
+    final card = helper?.card;
+    return SuggestedName(
+      called,
       HelperPicture(
-        widget.session,
-        example: widget.change.example,
+        session,
+        example: change.example,
         books: card?.books ?? const [],
         quote: card?.quote?.text,
       ),
+      size: size,
     );
+  }
+
+  Widget? outcome(BuildContext context) {
+    final words = context.words;
+    final next = helper?.next;
+    return switch (state) {
+      SuggestionState.open => null,
+      SuggestionState.kept => SuggestedNote(
+        next == null
+            ? words.helpersKept
+            : '${words.helpersKept}. ${words.helpersNext(next)}',
+        done: true,
+      ),
+      SuggestionState.moved => SuggestedNote(words.helpersMoved),
+      SuggestionState.gone => SuggestedNote(words.helpersGone),
+    };
+  }
+}
+
+class SuggestedChange extends StatefulWidget {
+  const SuggestedChange(this.session, this.change, {super.key});
+  final LibrarySession session;
+  final HelperSuggestion change;
+
+  @override
+  State<SuggestedChange> createState() => _SuggestedChangeState();
+}
+
+class _SuggestedChangeState extends State<SuggestedChange>
+    with KeepsSuggestion {
+  @override
+  LibrarySession get session => widget.session;
+  @override
+  HelperSuggestion get change => widget.change;
+
+  @override
+  void didUpdateWidget(SuggestedChange old) {
+    super.didUpdateWidget(old);
+    if (old.change.helper != change.helper) unawaited(look());
   }
 
   void _open() => unawaited(
     pushHelper<void>(
       context,
-      HelperPage(
-        widget.session,
-        widget.change.helper,
-        widget.session.showBook ?? (_) {},
-      ),
+      HelperPage(session, change.helper, session.showBook ?? (_) {}),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
-    final change = widget.change;
-    final state = _state;
     return SelectionContainer.disabled(
       child: Semantics(
         container: true,
@@ -135,17 +153,26 @@ class _SuggestedChangeState extends State<SuggestedChange> {
         child: AnswerCard(
           label: '',
           plain: '',
-          foot: _foot(context, state),
+          foot: Semantics(
+            liveRegion: looked,
+            child:
+                outcome(context) ??
+                HelperButton(
+                  context.words.helpersKeepChange,
+                  looked ? () => unawaited(keep()) : null,
+                  busy: keeping,
+                ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (state == SuggestionState.gone)
-                _name()
+                named(58)
               else
                 Press(
-                  context.words.helpersOpenPage(_called),
+                  context.words.helpersOpenPage(called),
                   _open,
-                  _name(),
+                  named(58),
                   radius: UiCorner.cell,
                   grow: false,
                 ),
@@ -157,33 +184,11 @@ class _SuggestedChangeState extends State<SuggestedChange> {
       ),
     );
   }
-
-  Widget _foot(BuildContext context, SuggestionState state) {
-    final words = context.words;
-    final next = _helper?.next;
-    return Semantics(
-      liveRegion: _looked,
-      child: switch (state) {
-        SuggestionState.open => HelperButton(
-          words.helpersKeepChange,
-          _looked ? () => unawaited(_keep()) : null,
-          busy: _keeping,
-        ),
-        SuggestionState.kept => _Note(
-          next == null
-              ? words.helpersKept
-              : '${words.helpersKept}. ${words.helpersNext(next)}',
-          done: true,
-        ),
-        SuggestionState.moved => _Note(words.helpersMoved),
-        SuggestionState.gone => _Note(words.helpersGone),
-      },
-    );
-  }
 }
 
-class _Name extends StatelessWidget {
-  const _Name(this.name, this.picture);
+class SuggestedName extends StatelessWidget {
+  const SuggestedName(this.name, this.picture, {this.size = 58, super.key});
+  final double size;
   final String name;
   final HelperPicture picture;
 
@@ -191,7 +196,7 @@ class _Name extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 12,
     children: [
-      HelperTile(picture, 58, radius: UiCorner.small),
+      HelperTile(picture, size, radius: UiCorner.small),
       Expanded(
         child: text(
           name,
@@ -204,8 +209,8 @@ class _Name extends StatelessWidget {
   );
 }
 
-class _Note extends StatelessWidget {
-  const _Note(this.words, {this.done = false});
+class SuggestedNote extends StatelessWidget {
+  const SuggestedNote(this.words, {this.done = false, super.key});
   final String words;
   final bool done;
 
