@@ -7,6 +7,7 @@ import '../../ui/ground.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/row_ring.dart';
 import '../../ui/top_row.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
@@ -234,6 +235,11 @@ class _Find extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final focus = SettingsFind.of(context);
+    final (hint, whole) = WholeLabel.of(
+      context,
+      context.words.wideSettingsFind,
+      type(PhoneText.body.size, color: hintInk(context), tracking: -.2),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: tone.ink.withValues(alpha: .083),
@@ -269,7 +275,8 @@ class _Find extends StatelessWidget {
                   filled: false,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 9),
-                  hintText: context.words.wideSettingsFind,
+                  hintText: hint,
+                  hint: whole,
                   hintMaxLines: 1,
                   hintStyle: type(
                     PhoneText.body.size,

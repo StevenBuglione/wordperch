@@ -140,7 +140,7 @@ PhonePage _settings(
 Future<void> _enterCode(PhoneTour t) async {
   await t.visit(['settings']);
   await t.tap('I run this server');
-  await t.tester.enterText(find.byType(TextField), 'c' * 43);
+  await t.tester.enterText(find.byType(TextField).first, 'c' * 43);
   await t.tap('Sign in as owner');
 }
 
