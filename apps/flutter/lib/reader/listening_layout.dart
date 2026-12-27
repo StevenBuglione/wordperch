@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import 'corners/room.dart';
+import 'page_room.dart';
 
 class ListeningMetrics {
   ListeningMetrics({
@@ -12,12 +14,34 @@ class ListeningMetrics {
     required bool mobile,
     required double typeScale,
     double wrapped = 0,
+    EdgeInsets? corners,
   }) {
     final h = viewport.height, width = viewport.width;
-    landscape = h < 480 && width > 530;
+    final sideways = h < 480 && width > 530;
+    landscape = sideways || corners != null && h < _low && width >= _beside;
     phone = mobile && !landscape;
     short = h <= 630;
-    largeType = typeScale > 1.28;
+    final lettering = _letters + wrapped;
+    _corners =
+        landscape &&
+            corners != null &&
+            (!sideways ||
+                _reaches(corners, h, _keys + 18 + lettering * typeScale))
+        ? corners
+        : null;
+    foot = !phone
+        ? _corners?.bottom ?? 0
+        : corners != null && h < _shallow
+        ? math.max(_foot, corners.bottom)
+        : _foot;
+    final free = h - (_corners?.vertical ?? topBand + foot + 8);
+    letters = switch ((corners, _corners)) {
+      (null, _) => double.infinity,
+      (_, null) when landscape => double.infinity,
+      (_, null) => math.max(1, (free - _keys - _least - 12) / lettering),
+      _ => math.max(1, (free - _keys - 6) / lettering),
+    };
+    largeType = math.min(typeScale, letters) > 1.28;
     final maxCover =
         screenHeight *
         (landscape
@@ -27,7 +51,9 @@ class ListeningMetrics {
             : short
             ? .38
             : .50);
-    gapY = landscape
+    gapY = _corners != null
+        ? 6.0
+        : landscape
         ? 18.0
         : short
         ? 6.0
@@ -41,16 +67,23 @@ class ListeningMetrics {
         : phone && !short
         ? slider +
               transport +
-              headingAndClock * typeScale +
+              headingAndClock * math.min(typeScale, letters) +
               gapY * (1 + .46 + 1) +
               (largeType ? 24 : 12)
-        : (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0);
-    final wraps = largeType && !landscape ? wrapped * typeScale : 0.0;
+        : math.max(
+            (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0),
+            phone ? _keys + gapY + _letters * math.min(typeScale, letters) : 0,
+          );
+    final wraps = largeType && !landscape
+        ? wrapped * math.min(typeScale, letters)
+        : 0.0;
     height = math.max(
       48.0,
       math.min(
         math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
-        h - (phone ? topBand + foot + 8 : 44) - reserve - wraps,
+        (_corners == null ? h - (phone ? topBand + foot + 8 : 44) : free) -
+            reserve -
+            wraps,
       ),
     );
     horizontal = landscape
@@ -62,14 +95,47 @@ class ListeningMetrics {
   }
 
   late final bool landscape, phone, short, largeType;
-  late final double gapY, height, horizontal, broadest;
+  late final double gapY, height, horizontal, broadest, letters, foot;
+  late final EdgeInsets? _corners;
 
   static const topBand = 58.0, column = 455.0;
   static const credited = (19 + 15 + 15) * 1.26;
-  double get foot => phone ? 48 : 0;
+  static const _low = 400.0, _beside = 360.0, _shallow = 520.0, _foot = 48.0;
+  static const _keys = 44 + 60.0, _letters = (20 + 17 + 13) * 1.26;
+  static const _least = 48.0, transport = 184.0;
+
+  static bool _reaches(EdgeInsets corners, double h, double tall) {
+    final middle = (20 + h) / 2;
+    return tall / 2 >
+        math.min(middle - corners.top, h - corners.bottom - middle);
+  }
+
+  double controls(double width) =>
+      math.max(math.min(348, width * .49), _corners == null ? 0 : transport);
+
+  static EdgeInsets? cornersIn(BuildContext context) {
+    if (!pageMeetsEdges(context)) return null;
+    final outside = Navigator.of(context).context;
+    final safe = MediaQuery.paddingOf(outside);
+    final room = CornerRoom(MediaQuery.sizeOf(outside), safe);
+    return EdgeInsets.only(
+      top: room.close.bottom - safe.top,
+      bottom:
+          room.screen.height -
+          safe.bottom -
+          math.min(room.view.top, room.bottomMiddle - 22),
+    );
+  }
+
+  Widget lettered(Widget controls) => letters.isFinite
+      ? MediaQuery.withClampedTextScaling(
+          maxScaleFactor: letters,
+          child: controls,
+        )
+      : controls;
 
   double top(bool question) => landscape
-      ? 20
+      ? _corners?.top ?? 20
       : phone
       ? topBand
       : 38;

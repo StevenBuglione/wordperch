@@ -283,6 +283,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
       mobile: d.mobile,
       typeScale: MediaQuery.textScalerOf(context).scale(1),
       wrapped: ListeningMetrics.credited,
+      corners: ListeningMetrics.cornersIn(context),
     );
     final route = switch (ModalRoute.of(context)) {
       final ReaderRoute<Object?> route when !route.reduced => route,
@@ -311,17 +312,19 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
     final refused = book.refused(context.words);
     Widget controls(double lift) => refused != null
         ? HeardRefused(book, refused)
-        : ListeningControls(
-            book,
-            lift: lift,
-            title: book.title,
-            credit: book.credit(context.words),
-            note: _note,
-            bookLeft: cornered ? null : book.bookLeft(context.words),
-            more: cornered ? null : _tools,
-            contents: _chapters,
-            short: layout.short && !layout.landscape,
-            gapY: layout.gapY,
+        : layout.lettered(
+            ListeningControls(
+              book,
+              lift: lift,
+              title: book.title,
+              credit: book.credit(context.words),
+              note: _note,
+              bookLeft: cornered ? null : book.bookLeft(context.words),
+              more: cornered ? null : _tools,
+              contents: _chapters,
+              short: layout.short && !layout.landscape,
+              gapY: layout.gapY,
+            ),
           );
     final said = switch (book.error) {
       final error? => Notice(error, retry: book.toggle),
@@ -334,7 +337,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
               SizedBox(width: math.min(box.maxWidth * .36, 260), child: said),
               SizedBox(width: box.maxWidth * .045),
               SizedBox(
-                width: math.min(348, box.maxWidth * .49),
+                width: layout.controls(box.maxWidth),
                 child: controls(1),
               ),
             ],
