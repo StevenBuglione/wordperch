@@ -130,8 +130,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     back: format == EntryFormat.note ? '' : field.text,
     suffix: keep ? entry.suffix : '',
   );
-  void changeFormat(EntryFormat next) {
-    if (next == format || saving) return;
+  Future<void> changeFormat(EntryFormat next) async {
+    if (next == format || saving || !await _wordsArrived()) return;
     final converted = current.convert(next);
     prompt.text = converted.front;
     field.text = next == EntryFormat.note ? converted.front : converted.back;
@@ -158,6 +158,17 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
   bool saving = false;
+  bool _arriving = false;
+
+  Future<bool> _wordsArrived() async {
+    if (accessible) return true;
+    if (_arriving) return false;
+    _arriving = true;
+    await manuscript.lettersArrived();
+    _arriving = false;
+    return mounted;
+  }
+
   bool comparing = false;
   bool get dirty => current.changedFrom(source);
   @override
@@ -178,7 +189,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<void> save() async {
-    if (saving) return;
+    if (saving || !await _wordsArrived() || !mounted) return;
     final body = current.body;
     if (!current.complete) {
       toast(context, context.words.clientFillInBothPartsBeforeSaving);
@@ -225,7 +236,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<bool> canLeave() async {
-    if (saving) return false;
+    if (saving || !await _wordsArrived() || !mounted) return false;
     if (!dirty) return true;
     if (phoneWriting(context)) {
       return writingDecision(
@@ -261,6 +272,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   Future<void> option(NoteOption chosen) async {
     if (chosen == NoteOption.history) {
+      if (!await _wordsArrived() || !mounted) return;
       if (dirty) {
         toast(context, context.words.clientSaveThisNoteBeforeOpeningItsHistory);
         return;
