@@ -142,7 +142,7 @@ pub(super) fn purposes() -> Vec<String> {
 
 pub(super) fn named(about: &About, language: Language) -> String {
     if about.id == SERVER {
-        language.pick(&about.name, "Voz de casa").to_owned()
+        language.pick(about.name.as_str(), "Voz de casa").to_owned()
     } else {
         about.name.clone()
     }
