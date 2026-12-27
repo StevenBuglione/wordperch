@@ -123,7 +123,7 @@ def journey(browser, context, origin, size):
         expect(book).to_be_in_viewport()
     with measure("details"):
         tap(book)
-        start = button(page, "Start reading" if width >= 900 else "Start")
+        start = button(page, "Start")
         expect(start).to_be_in_viewport()
     with measure("page"):
         tap(start)
@@ -147,8 +147,7 @@ def journey(browser, context, origin, size):
     page.close()
 
     page = enter("notebook")
-    if width < 845:
-        older_notes(page)
+    older_notes(page)
     expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     tap(button(page, "New note"))

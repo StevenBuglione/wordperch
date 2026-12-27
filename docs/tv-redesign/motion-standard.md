@@ -31,6 +31,43 @@ python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3
 
 `flutter_motion.py` operates the release web reader against a disposable server and synthetic catalog. It counts `requestAnimationFrame` intervals while the shelf sits idle, scrolls, opens details, turns a page, plays Focus, opens the Notebook editor, types and rotates. It reports the median, p95 and maximum interval of each step, and the renderer's peak memory. These describe the browser's cadence, not presented frames or display latency.
 
+## How soon the browser answers
+
+```bash
+python3 tests/integration/flutter_answer.py --web now=apps/flutter/build/reader --sizes phone web --runs 3
+```
+
+`flutter_answer.py` opens a book, goes back with the Back button and, on a wide page, with Escape, and starts reading. For each step it measures from the browser's own time of the click or key to the first frame in which the reader's canvas looks different. It counts missed frames until 900 ms after that. It names the renderer with every line. A software renderer's times say nothing about a real device, and WebKit always calls itself "Apple GPU".
+
+The times are measured **without the screen reader's tree**. With it on, Flutter's web engine keeps a press back for up to 200 ms.
+
+`--web` takes several builds and measures them in turn, for a comparison before and after a change. `--chromium-flag=--use-angle=vulkan --chromium-flag=--enable-gpu` draws with the graphics card.
+
+### Measured on December 27, 2026
+
+Before is `b887d345f`, the commit right before the covers stopped jumping and the screen stopped blinking. After is `20d521ac4`, build 294. Other changes lie between them too. Both are production Wasm builds, against a disposable server with 61 synthetic books. The computer has an NVIDIA GeForce RTX 3070 and runs Linux. The browsers were headless at 60 frames a second, and nothing else ran in a browser. The load stayed below 7.
+
+Each cell gives the median and the largest value, before → after.
+
+| Browser and size | Step | Times measured per build | First change, ms | Missed frames |
+| --- | --- | --- | --- | --- |
+| Chromium 156, graphics card, 402 × 874 | Open a book | 9 | 26, 48 → 26, 44 | 0, 0 → 0, 0 |
+| | Back | 6 | 27, 31 → 26, 30 | 0, 0 → 0, 0 |
+| | Start reading | 3 | 46, 47 → 42, 48 | 17, 17 → 17, 17 |
+| Chromium 156, graphics card, 1440 × 900 | Open a book | 12 | 55, 109 → 53, 76 | 0, 7 → 0, 8 |
+| | Back | 6 | 43, 53 → 44, 52 | 1, 3 → 0.5, 2 |
+| | Escape | 3 | 48, 61 → 50, 53 | 0, 0 → 0, 0 |
+| | Start reading | 3 | 49, 54 → 46, 48 | 3, 4 → 3, 4 |
+| WebKit 27.2 on Linux, 402 × 874 | Open a book | 6 | 31, 49 → 33, 58 | 0, 2 → 0, 2 |
+| | Back | 4 | 27, 55 → 24, 33 | 0.5, 1 → 0, 0 |
+| | Start reading | 2 | 42, 44 → 38, 39 | 15, 15 → 17.5, 20 |
+
+- **Nothing got slower to answer.** Every first change in build 294 came within 76 ms, under the 100 ms target. One of the 54 earlier ones took 109 ms.
+- **Start reading misses the target for frames**, in both builds. At phone size one gap lasts about 300 ms, at 1440 × 900 up to 83 ms. The test chapter is a single paragraph of about 10,000 letters, which makes this gap longer than in an ordinary book.
+- **The first book opened after the page loads** misses 6 to 8 frames at 1440 × 900, in both builds. Later ones miss none in build 294.
+
+This is a desktop browser, not a phone, a tablet, a TV or Safari.
+
 ## Device timing (open)
 
 A browser run can't see frame cost or input latency. M8 and missed frames need a capture at the device's refresh rate, from input to settled frame. Run it on these devices:
