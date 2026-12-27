@@ -32,7 +32,7 @@ void main() {
         'Ada',
         'Ada y Ben',
         'Ada, Ben e Isabel',
-        'Subrayaste esto',
+        'Resaltaste esto',
         'Escribiste “so sad”',
         'what the server said',
       ],

@@ -6,6 +6,7 @@ use wordperch_core::language::Language;
 #[serde(tag = "why", rename_all = "SCREAMING_SNAKE_CASE")]
 pub(super) enum Why {
     NotDownloaded { vendor: Option<String> },
+    NotAsPublished { vendor: Option<String> },
     NotPrepared,
     NotSound,
     Interrupted,
@@ -56,7 +57,9 @@ impl Why {
             return None;
         }
         let first = record.reasons.first().map_or("", String::as_str);
-        Some(if first.starts_with("The program could not be fetched") {
+        Some(if first.contains("recipe's checksum") {
+            Self::NotAsPublished { vendor }
+        } else if first.starts_with("The program could not be fetched") {
             Self::NotDownloaded { vendor }
         } else if first.starts_with("The image could not be built") {
             Self::NotPrepared
@@ -76,6 +79,7 @@ impl Why {
     pub(super) fn words(&self, language: Language) -> String {
         let said = match self {
             Self::NotDownloaded { vendor } => return not_downloaded(vendor.as_deref(), language),
+            Self::NotAsPublished { vendor } => return not_as_published(vendor.as_deref(), language),
             Self::Refused { detail } => {
                 let detail = wordperch_agents::words::said(detail, language);
                 return wordperch_plugins_api::words::said(&detail, language);
@@ -103,6 +107,22 @@ impl Why {
             Self::NotSaved => language.pick("The update couldn't be saved.", "No se pudo guardar la actualización."),
         };
         said.to_owned()
+    }
+}
+
+fn not_as_published(vendor: Option<&str>, language: Language) -> String {
+    match language {
+        Language::English => {
+            let vendor = vendor.unwrap_or("the vendor");
+            format!("The file from {vendor} wasn't the one WordPerch expected, so it was thrown away. Try again later.")
+        }
+        Language::Spanish => {
+            let vendor = vendor.map_or_else(|| "del proveedor".to_owned(), |vendor| format!("de {vendor}"));
+            format!(
+                "El archivo {vendor} no era el que WordPerch esperaba, así que se descartó. Vuelve a intentarlo más \
+                 tarde."
+            )
+        }
     }
 }
 

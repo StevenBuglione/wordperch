@@ -2533,7 +2533,7 @@
   },
   "composerWithoutAccount": {
     "en": "Your notes, highlights and review cards work without one.",
-    "es": "Tus notas, subrayados y tarjetas de repaso funcionan sin ella."
+    "es": "Tus notas, resaltados y tarjetas de repaso funcionan sin ella."
   },
   "composerPasted": {
     "en": "Pasted text",
@@ -2633,7 +2633,7 @@
   },
   "composerHighlights": {
     "en": "Highlights and notes",
-    "es": "Subrayados y notas"
+    "es": "Resaltados y notas"
   },
   "composerAnotherBook": {
     "en": "Another book",
@@ -3311,6 +3311,10 @@
     "en": "It asks to",
     "es": "Pide permiso para"
   },
+  "marketOffNote": {
+    "en": "This plugin is turned off.",
+    "es": "Este complemento está desactivado."
+  },
   "marketNeedsNote": {
     "en": "This plugin is off until you allow what it asks for.",
     "es": "Este complemento está desactivado hasta que le des permiso."
@@ -3821,7 +3825,7 @@
   },
   "adminDoorFace": {
     "en": "your face",
-    "es": "tu rostro"
+    "es": "tu cara"
   },
   "adminDoorFingerprint": {
     "en": "your fingerprint",
@@ -4189,7 +4193,7 @@
   },
   "phoneKeepNotesNote": {
     "en": "When you stop reading, your AI turns what you highlighted, wrote and asked into notes. You can change any of them.",
-    "es": "Cuando dejas de leer, tu IA convierte en notas lo que subrayaste, escribiste y preguntaste. Puedes cambiar cualquiera."
+    "es": "Cuando dejas de leer, tu IA convierte en notas lo que resaltaste, escribiste y preguntaste. Puedes cambiar cualquiera."
   },
   "phoneOneModel": {
     "en": "Use this model everywhere",
@@ -6045,7 +6049,7 @@
   },
   "pagesFirstWritten": {
     "en": "WordPerch wrote this from what you highlighted, wrote and asked. Change anything you like, or turn it off in %1$s.",
-    "es": "WordPerch escribió esto a partir de lo que subrayaste, escribiste y preguntaste. Cambia lo que quieras o desactívalo en %1$s."
+    "es": "WordPerch escribió esto a partir de lo que resaltaste, escribiste y preguntaste. Cambia lo que quieras o desactívalo en %1$s."
   },
   "pagesRestDaily": {
     "en": "That’s enough new notes for today. The rest will be written tomorrow, and nothing is lost.",
@@ -6425,7 +6429,7 @@
   },
   "readerBookmarksHighlights": {
     "en": "Bookmarks & highlights",
-    "es": "Marcadores y subrayados"
+    "es": "Marcadores y resaltados"
   },
   "readerMinutesLeftInChapter": {
     "en": "%1$d min left in chapter",
@@ -7021,7 +7025,7 @@
   },
   "ownerLibraryMoveKeptNote": {
     "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
-    "es": "Los puntos de lectura, las notas y los subrayados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+    "es": "Los puntos de lectura, las notas y los resaltados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
   },
   "ownerLibraryMoveNow": {
     "en": "Move to this Kavita",
@@ -8541,7 +8545,7 @@
   },
   "couchHighlights": {
     "en": "From Your Highlights",
-    "es": "De tus subrayados"
+    "es": "De tus resaltados"
   },
   "couchYourWeek": {
     "en": "Your Week",
@@ -8829,11 +8833,11 @@
   },
   "couchMarkedOne": {
     "en": "1 highlight",
-    "es": "1 subrayado"
+    "es": "1 resaltado"
   },
   "couchMarkedMany": {
     "en": "%1$d highlights",
-    "es": "%1$d subrayados"
+    "es": "%1$d resaltados"
   },
   "wideMenuShow": {
     "en": "Show side menu",
@@ -9525,7 +9529,7 @@
   },
   "studyYouHighlighted": {
     "en": "You highlighted this",
-    "es": "Subrayaste esto"
+    "es": "Resaltaste esto"
   },
   "catchUpElsewhere": {
     "en": "Go to your place on another device",
@@ -10193,7 +10197,7 @@
   },
   "aiProjectDeleteBody": {
     "en": "Its chats can go back to their books, or be deleted too. Your books, notes and highlights stay.",
-    "es": "Sus chats pueden volver a sus libros o eliminarse también. Tus libros, notas y subrayados se quedan."
+    "es": "Sus chats pueden volver a sus libros o eliminarse también. Tus libros, notas y resaltados se quedan."
   },
   "aiProjectKeepChats": {
     "en": "Keep the chats",
