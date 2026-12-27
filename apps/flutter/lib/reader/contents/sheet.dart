@@ -10,6 +10,7 @@ import '../../domain/book_outline.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/notice_room.dart';
 import '../../ui/reader_segments.dart';
 import '../../ui/reader_sheet.dart';
@@ -376,7 +377,7 @@ class _ContentsSheetState extends State<ContentsSheet> {
     if (place == null) {
       return r.listening
           ? _go(r.section, r.offset, ReadingWay.page)
-          : Navigator.pop(context);
+          : leavePage(context);
     }
     final section = _names.section(place.$1);
     if (section >= 0) _go(section, place.$2);

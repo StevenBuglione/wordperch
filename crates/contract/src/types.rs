@@ -208,9 +208,10 @@ pub use note_pages::{
     BookJournal, NewerNoteRule, NoteAuthor, NoteBlock, NoteBlockChapter, NoteBlockInput, NoteChangeBlock,
     NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin,
     NotePageChanged, NotePageConflict, NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink,
-    NotePageTouched, NotePageUndone, NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap,
-    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NoteUnnumbered,
-    NotebookBook, NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
+    NotePageTouched, NotePageUndone, NotePages, NotePair, NotePairSide, NoteQuestion, NoteRemoveBlock, NoteRule,
+    NoteRuleInput, NoteScrap, NoteSetKind, NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept,
+    NoteTrialRequest, NoteUnnumbered, NotebookBook, NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay,
+    OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{

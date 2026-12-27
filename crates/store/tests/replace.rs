@@ -15,6 +15,8 @@ use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 
 #[path = "replace/admitted.rs"]
 mod admitted;
+#[path = "replace/closed.rs"]
+mod closed;
 #[path = "replace/helpers.rs"]
 mod helpers;
 #[path = "replace/narrowed.rs"]

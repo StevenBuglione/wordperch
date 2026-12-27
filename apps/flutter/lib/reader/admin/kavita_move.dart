@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/server_libraries.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../server/live_tile.dart';
@@ -40,18 +41,21 @@ class _KavitaMoveState extends State<KavitaMove> {
     if (_moving) return;
     setState(() => _moving = true);
     try {
-      await widget.api.get(
-        Operation.activateSourceReplacement,
-        body: {
-          'reviewId': widget.review['reviewId'],
-          'authKey': widget.authKey,
-        },
+      await holdPage(
+        context,
+        () => widget.api.get(
+          Operation.activateSourceReplacement,
+          body: {
+            'reviewId': widget.review['reviewId'],
+            'authKey': widget.authKey,
+          },
+        ),
       );
-      if (mounted) Navigator.pop(context, MoveOutcome.moved);
+      if (mounted) leavePage(context, MoveOutcome.moved);
     } on Object catch (failure) {
       if (!mounted) return;
       if (failure case ApiFailure(:final code) when _outdated.contains(code)) {
-        return Navigator.pop(context, MoveOutcome.outdated);
+        return leavePage(context, MoveOutcome.outdated);
       }
       toast(context, setupProblem(context.words, failure));
     } finally {

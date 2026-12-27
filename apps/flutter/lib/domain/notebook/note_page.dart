@@ -67,12 +67,40 @@ PageLink _link(Json json) => (
   text: json['text'] as String? ?? '',
 );
 
+typedef PairSide = ({
+  String page,
+  String block,
+  String book,
+  String bookTitle,
+  String quote,
+  int? chapter,
+});
+
+typedef NotePair = ({String id, String why, PairSide here, PairSide there});
+
+PairSide _side(Json json) => (
+  page: json['page'] as String,
+  block: json['block'] as String,
+  book: json['book'] as String,
+  bookTitle: json['bookTitle'] as String? ?? '',
+  quote: json['quote'] as String? ?? '',
+  chapter: (json['chapter'] as num?)?.toInt(),
+);
+
+NotePair _pair(Json json) => (
+  id: json['id'] as String,
+  why: json['why'] as String? ?? '',
+  here: _side(json['here'] as Json),
+  there: _side(json['there'] as Json),
+);
+
 class NotePage {
   const NotePage({
     required this.card,
     this.blocks = const [],
     this.links = const [],
     this.linkedFrom = const [],
+    this.pairs = const [],
     this.shownAs,
     this.chapterTitles = const {},
   });
@@ -82,6 +110,7 @@ class NotePage {
     blocks: List.unmodifiable(items(json, 'blocks').map(PageBlock.fromJson)),
     links: List.unmodifiable(items(json, 'links').map(_link)),
     linkedFrom: List.unmodifiable(items(json, 'linkedFrom').map(_link)),
+    pairs: List.unmodifiable(items(json, 'pairs').map(_pair)),
     shownAs: json['shownAs'] as String?,
     chapterTitles: {
       for (final named in items(json, 'chapterTitles'))
@@ -92,6 +121,7 @@ class NotePage {
   final PageCard card;
   final List<PageBlock> blocks;
   final List<PageLink> links, linkedFrom;
+  final List<NotePair> pairs;
   final String? shownAs;
   final Map<String, String> chapterTitles;
 
@@ -113,26 +143,48 @@ class NotePage {
           .firstOrNull ??
       block.text;
 
-  NotePage copy({PageCard? card, String? title, List<PageBlock>? blocks}) =>
-      NotePage(
-        card: title == null
-            ? card ?? this.card
-            : (card ?? this.card).having({'title': title}),
-        blocks: blocks == null ? this.blocks : List.unmodifiable(blocks),
-        links: links,
-        linkedFrom: linkedFrom,
-        shownAs: shownAs,
-        chapterTitles: chapterTitles,
-      );
+  NotePage copy({
+    PageCard? card,
+    String? title,
+    List<PageBlock>? blocks,
+    List<NotePair>? pairs,
+  }) => NotePage(
+    card: title == null
+        ? card ?? this.card
+        : (card ?? this.card).having({'title': title}),
+    blocks: blocks == null ? this.blocks : List.unmodifiable(blocks),
+    links: links,
+    linkedFrom: linkedFrom,
+    pairs: pairs ?? this.pairs,
+    shownAs: shownAs,
+    chapterTitles: chapterTitles,
+  );
 
   Json toJson() => {
     'page': card.json,
     'blocks': [for (final block in blocks) block.toJson()],
     'links': [for (final link in links) _unlink(link)],
     'linkedFrom': [for (final link in linkedFrom) _unlink(link)],
+    if (pairs.isNotEmpty) 'pairs': [for (final pair in pairs) _unpair(pair)],
     'shownAs': ?shownAs,
   };
 }
+
+Json _unpair(NotePair pair) => {
+  'id': pair.id,
+  'why': pair.why,
+  'here': _unside(pair.here),
+  'there': _unside(pair.there),
+};
+
+Json _unside(PairSide side) => {
+  'page': side.page,
+  'block': side.block,
+  'book': side.book,
+  'bookTitle': side.bookTitle,
+  'quote': side.quote,
+  'chapter': ?side.chapter,
+};
 
 Json _unlink(PageLink link) => {
   'page': link.page,

@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../account_controls.dart';
 import '../collection_chrome.dart';
 import '../components.dart';
@@ -135,9 +136,9 @@ class _ShelfPageView extends State<ShelfPageView> {
     if (!ok || !mounted || busy) return;
     setState(() => busy = true);
     try {
-      await widget.session.shelves.remove(widget.id);
+      await holdPage(context, () => widget.session.shelves.remove(widget.id));
       widget.session.refresh();
-      if (mounted) Navigator.pop(context);
+      if (mounted) leavePage(context);
     } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);

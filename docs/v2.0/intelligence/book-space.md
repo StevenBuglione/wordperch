@@ -20,9 +20,11 @@ A **space** is the reader and one book. Projects across books ([#324](https://gi
 - **Links that are checked.** Each chat and message a turn shows gets a short key, `c1`, `c2` and so on. The model cites `[c1]`. The server keeps the list of keys it really gave out and turns those into numbered `citation` parts with `origin: "chat"`, `thread` and `messageId`. Any other key is dropped. The label and quote are read when the thread is opened, so a renamed chat shows its new name, a deleted one says so, and one past the reader's place has a neutral label.
 - **No raw keys, anywhere.** The server removes them from streamed pieces too. It holds back a trailing `[`, `[c` or `[c1` until it knows what it is.
 
-A chat without a book gets none of this. Neither do Words, X-Ray, recaps or study runs. A turn's tool list names these tools only when they can work there.
+- **The notes that fit the question**, before the passages. See [answers from the notes](notebook.md#answers-from-the-notes).
 
-**Talking gets all of it.** A live talk about a book that is saved as a chat starts with the same block and has the same tools. Each spoken question is saved as soon as its words are final, and a tool waits up to six seconds for that, so an item always has the question it was learned from. The rules start again with every question: two items for each answer, and `forget` looks at the newest words. This is the same whether the voice is Codex, which is the agent, or the owner's own service handing the question to the reader's connected agent. An app too old to save a talk gets no block and isn't offered the tools. The voice is told never to say a key, and WordPerch takes keys out of what a connected agent returns.
+A chat without a book gets only the notes. Neither do Words, X-Ray, recaps or study runs. A turn's tool list names these tools only when they can work there.
+
+**Talking gets all of it.** A live talk about a book that is saved as a chat starts with the same block and has the same tools. Each spoken question is saved as soon as its words are final, and a tool waits up to six seconds for that, so an item always has the question it was learned from. The rules start again with every question: two items for each answer, and `forget` looks at the newest words. This is the same whether the voice is Codex, which is the agent, or the owner's own service handing the question to the reader's connected agent. An app too old to save a talk gets no block and isn't offered the tools. A spoken question gets only the notes on its own book, without keys. The voice is told never to say a key, and WordPerch takes keys out of what a connected agent returns.
 
 ## What is kept
 
@@ -56,6 +58,7 @@ A book the reader keeps private from AI has no chats, tools or answers of its ow
 - **The reader's own words stay.** If they name the book themself, a model sees that. This includes a chat's title, which is their first question.
 - **A message with a passage from the book attached is left out.** Sending a new one is refused with `intelligence_book_private`, and nothing reaches the provider.
 - **An answer is left out if it may describe the book.** That is one asked for before the book was made private, in a chat where a model had by then searched the library, talked aloud or been given a passage from the book. The chats of one book count together, because they share what they know. The server can't tell which books an old search named, so it leaves out too much rather than too little.
+- **An answer that used a note** about the book, or that looked at the reader's pages, is left out in the same way, in a chat about any book or none.
 - **An item a model kept from such an answer** isn't in the block. It stays on the book's page, where only the reader sees it.
 
 A tool never says that a book is private: a model hears that [there is no such book](../platform/mcp.md#decision), and only the reader sees why a step was refused.

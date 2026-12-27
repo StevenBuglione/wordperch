@@ -3797,6 +3797,8 @@ final class AiPart {
     this.origin,
     this.thread,
     this.messageId,
+    this.page,
+    this.block,
     this.program,
     this.components,
     this.action,
@@ -3834,6 +3836,8 @@ final class AiPart {
     origin: switch (json['origin']) { null => null, final v => v as String },
     thread: switch (json['thread']) { null => null, final v => v as String },
     messageId: switch (json['messageId']) { null => null, final v => v as String },
+    page: switch (json['page']) { null => null, final v => v as String },
+    block: switch (json['block']) { null => null, final v => v as String },
     program: switch (json['program']) { null => null, final v => v as String },
     components: switch (json['components']) { null => null, final v => [for (final e in v as List) e as String] },
     action: switch (json['action']) { null => null, final v => AiAction.fromJson(v as Json) },
@@ -3870,6 +3874,8 @@ final class AiPart {
   final String? origin;
   final String? thread;
   final String? messageId;
+  final String? page;
+  final String? block;
   final String? program;
   final List<String>? components;
   final AiAction? action;
@@ -3906,6 +3912,8 @@ final class AiPart {
     if (origin != null) 'origin': origin!,
     if (thread != null) 'thread': thread!,
     if (messageId != null) 'messageId': messageId!,
+    if (page != null) 'page': page!,
+    if (block != null) 'block': block!,
     if (program != null) 'program': program!,
     if (components != null) 'components': components!,
     if (action != null) 'action': action!.toJson(),
@@ -16168,6 +16176,7 @@ sealed class NoteOperation {
     'remove' => NoteRemoveBlock.fromJson(json),
     'title' => NoteSetTitle.fromJson(json),
     'layout' => NoteSetLayout.fromJson(json),
+    'kind' => NoteSetKind.fromJson(json),
     final v => throw FormatException('Unknown NoteOperation: $v'),
   };
 
@@ -16182,6 +16191,7 @@ final class NotePage {
     required this.linkedFrom,
     this.shownAs,
     this.chapterTitles,
+    this.pairs,
   });
 
   factory NotePage.fromJson(Json json) => NotePage(
@@ -16191,6 +16201,7 @@ final class NotePage {
     linkedFrom: switch (json['linkedFrom']) { final v? => [for (final e in v as List) NotePageLink.fromJson(e as Json)], _ => throw const FormatException('linkedFrom') },
     shownAs: switch (json['shownAs']) { null => null, final v => v as String },
     chapterTitles: switch (json['chapterTitles']) { null => null, final v => [for (final e in v as List) NoteBlockChapter.fromJson(e as Json)] },
+    pairs: switch (json['pairs']) { null => null, final v => [for (final e in v as List) NotePair.fromJson(e as Json)] },
   );
 
   final NotePageCard page;
@@ -16199,6 +16210,7 @@ final class NotePage {
   final List<NotePageLink> linkedFrom;
   final String? shownAs;
   final List<NoteBlockChapter>? chapterTitles;
+  final List<NotePair>? pairs;
 
   Json toJson() => {
     'page': page.toJson(),
@@ -16207,6 +16219,7 @@ final class NotePage {
     'linkedFrom': [for (final e in linkedFrom) e.toJson()],
     if (shownAs != null) 'shownAs': shownAs!,
     if (chapterTitles != null) 'chapterTitles': [for (final e in chapterTitles!) e.toJson()],
+    if (pairs != null) 'pairs': [for (final e in pairs!) e.toJson()],
   };
 }
 
@@ -16631,6 +16644,70 @@ final class NotePages {
   };
 }
 
+final class NotePair {
+  const NotePair({
+    required this.id,
+    required this.why,
+    required this.here,
+    required this.there,
+  });
+
+  factory NotePair.fromJson(Json json) => NotePair(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    why: switch (json['why']) { final v? => v as String, _ => throw const FormatException('why') },
+    here: switch (json['here']) { final v? => NotePairSide.fromJson(v as Json), _ => throw const FormatException('here') },
+    there: switch (json['there']) { final v? => NotePairSide.fromJson(v as Json), _ => throw const FormatException('there') },
+  );
+
+  final String id;
+  final String why;
+  final NotePairSide here;
+  final NotePairSide there;
+
+  Json toJson() => {
+    'id': id,
+    'why': why,
+    'here': here.toJson(),
+    'there': there.toJson(),
+  };
+}
+
+final class NotePairSide {
+  const NotePairSide({
+    required this.page,
+    required this.block,
+    required this.book,
+    required this.bookTitle,
+    required this.quote,
+    this.chapter,
+  });
+
+  factory NotePairSide.fromJson(Json json) => NotePairSide(
+    page: switch (json['page']) { final v? => v as String, _ => throw const FormatException('page') },
+    block: switch (json['block']) { final v? => v as String, _ => throw const FormatException('block') },
+    book: switch (json['book']) { final v? => v as String, _ => throw const FormatException('book') },
+    bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
+    quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
+    chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String page;
+  final String block;
+  final String book;
+  final String bookTitle;
+  final String quote;
+  final int? chapter;
+
+  Json toJson() => {
+    'page': page,
+    'block': block,
+    'book': book,
+    'bookTitle': bookTitle,
+    'quote': quote,
+    if (chapter != null) 'chapter': chapter!,
+  };
+}
+
 final class NotePlace {
   const NotePlace({
     required this.href,
@@ -16980,6 +17057,26 @@ final class NoteSearchHit {
     'quote': quote,
     'reflection': reflection,
     'revision': revision,
+  };
+}
+
+final class NoteSetKind extends NoteOperation {
+  const NoteSetKind({
+    required this.kind,
+  });
+
+  factory NoteSetKind.fromJson(Json json) => json['type'] != 'kind'
+      ? throw const FormatException('type')
+      : NoteSetKind(
+    kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+  );
+
+  final String kind;
+
+  @override
+  Json toJson() => {
+    'type': 'kind',
+    'kind': kind,
   };
 }
 

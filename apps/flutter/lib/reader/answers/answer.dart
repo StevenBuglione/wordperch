@@ -13,6 +13,7 @@ import '../../ui/cover_tint.dart';
 import '../composer/desk.dart';
 import '../i18n/language.dart';
 import '../live/stage/kept.dart';
+import '../notebook/keep_picture.dart';
 import 'card.dart';
 import 'doors.dart';
 import 'foot.dart';
@@ -51,6 +52,15 @@ class ClearAnswer extends StatelessWidget {
     );
     desk.focus.requestFocus();
   }
+
+  KeepPicture? get _keep => desk.session.offline || desk.session.api.isDisplay
+      ? null
+      : (context, picture) => keepPicture(
+          context,
+          desk.session,
+          picture,
+          book: answeredBook(desk),
+        );
 
   List<Object> get _pieces {
     final found = <Object>[];
@@ -112,6 +122,7 @@ class ClearAnswer extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     gap(14),
+                    NotesUsed(sources, place: place),
                     AnswerFoot(
                       desk,
                       id: '${message['id']}',
@@ -127,7 +138,9 @@ class ClearAnswer extends StatelessWidget {
               )
             else if (sources.isNotEmpty && pieces.isNotEmpty) ...[
               gap(6),
-              SourcesLine(sources, place: place),
+              NotesUsed(sources, place: place),
+              if (sources.any((s) => s.kind != SourceKind.note))
+                SourcesLine(sources, place: place),
             ],
           ],
         ),
@@ -167,9 +180,9 @@ class ClearAnswer extends StatelessWidget {
             if (piece is String)
               AnswerProse(piece, sources: sources, place: place, grows: grows)
             else if (piece is List<Json>)
-              KeptMoments(piece, colors)
+              KeptMoments(piece, colors, keep: _keep)
             else if (piece is Json)
-              PictureCard(piece, colors, ask: _ask),
+              PictureCard(piece, colors, ask: _ask, keep: _keep),
         ],
       ),
     );

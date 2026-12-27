@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/vault.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/takes_keyboard.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -68,7 +69,7 @@ class _KavitaFormState extends State<KavitaForm> {
       );
       if (!mounted) return;
       secret.clear();
-      Navigator.pop(context, true);
+      leavePage(context, true);
     } on Object catch (e) {
       if (!mounted) return;
       final w = context.words;

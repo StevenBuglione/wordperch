@@ -20,6 +20,7 @@ mod household;
 mod left;
 mod lending;
 mod opening;
+mod taken;
 
 const PHONE: From<'static> = From::App("phone", "Phone");
 const RELAY_TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

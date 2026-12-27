@@ -105,6 +105,7 @@ fn tidying_leaves_every_word_of_the_reader() {
         json!({"type": "move", "block": "mine", "after": "agents"}),
         json!({"type": "title", "title": "The keeper"}),
         json!({"type": "layout", "layout": "wide"}),
+        json!({"type": "kind", "kind": "idea"}),
     ] {
         let steps = vec![edit("my-page-a", 2, std::slice::from_ref(&operation), &[])];
         assert_eq!(code(bench.by(TIDY, steps)), refused, "{operation}");
@@ -195,6 +196,8 @@ fn what_does_not_fit_is_refused_with_a_plain_code() {
             &[json!({"type": "title", "title": "t".repeat(201)})],
             &[],
         )],
+        vec![edit("my-page-a", 1, &[json!({"type": "kind", "kind": "book"})], &[])],
+        vec![edit("my-page-a", 1, &[json!({"type": "kind", "kind": "poem"})], &[])],
         vec![Step::Make(page("a", None, &[]))],
     ] {
         assert_eq!(code(bench.by(HAND, steps)), "invalid_notebook");

@@ -288,7 +288,12 @@ pub async fn run_task<C: crate::Config>(
 
 fn said_so_far(request: &TaskRequest, about: Option<&str>) -> Vec<String> {
     let turns = request.earlier.iter().map(|turn| turn.text.as_str());
-    let asked = [request.question.as_deref(), about, request.known.as_deref()];
+    let asked = [
+        request.question.as_deref(),
+        about,
+        request.known.as_deref(),
+        request.notes.as_deref(),
+    ];
     let asked = asked.into_iter().flatten();
     asked.chain(turns).map(str::to_owned).collect()
 }
@@ -339,6 +344,7 @@ impl Sender<TaskResult> for Tasked<'_> {
             earlier: &earlier.join("\n\n"),
             about: request.about.as_deref(),
             known: request.known.as_deref(),
+            notes: request.notes.as_deref(),
             tools: &request.tools,
             language: &request.language,
         });

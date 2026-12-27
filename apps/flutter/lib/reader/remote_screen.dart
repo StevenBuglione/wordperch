@@ -8,6 +8,7 @@ import '../data/remote.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/haptics.dart';
+import '../ui/leave_page.dart';
 import '../ui/symbol_view.dart';
 import '../ui/wp_glyph.dart';
 import 'asking_page.dart';
@@ -134,7 +135,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     Haptics.open();
     final open = await desk.bringHere();
     if (open == null || !mounted) return;
-    Navigator.pop(context);
+    leavePage(context);
     open();
   }
 
@@ -143,7 +144,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     final film = await desk.leaveFilm();
     if (film == null || !mounted) return;
     final root = Navigator.of(context, rootNavigator: true);
-    Navigator.pop(context);
+    leavePage(context);
     await watchHere(root.context, session, film, session.readBook ?? (_) {});
   }
 

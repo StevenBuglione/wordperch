@@ -93,7 +93,7 @@ pub struct NotePageHistory {
 pub struct NotePageKept {
     pub page: String,
     pub title: String,
-    #[wire(description = "block, title, layout or page.")]
+    #[wire(description = "block, title, layout, kind or page.")]
     pub what: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

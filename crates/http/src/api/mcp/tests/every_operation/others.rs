@@ -141,6 +141,7 @@ async fn an_admin_changes_nothing_of_another_persons_with_a_whole_request() {
             }),
         ),
         ("POST", "/api/v2/me/notebook/changes/bobs-change-1/undo", Value::Null),
+        ("DELETE", "/api/v2/me/notebook/pairs/bobs-pair-1", Value::Null),
         ("DELETE", "/api/v2/me/notebook/pages/bobs-page-1", Value::Null),
         (
             "PUT",

@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -75,12 +76,15 @@ class _ShelfEditor extends State<ShelfEditor> {
       saving = true;
     });
     try {
-      final result = await widget.session.shelves.save(
-        draft.input,
-        id: widget.original?['id'] as String?,
+      final result = await holdPage(
+        context,
+        () => widget.session.shelves.save(
+          draft.input,
+          id: widget.original?['id'] as String?,
+        ),
       );
       widget.session.refresh();
-      if (mounted) Navigator.pop(context, result);
+      if (mounted) leavePage(context, result);
     } on Object catch (e) {
       if (mounted) {
         setState(() {

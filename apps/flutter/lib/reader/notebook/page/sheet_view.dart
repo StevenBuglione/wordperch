@@ -17,6 +17,7 @@ import '../visual_words.dart';
 import 'frame.dart';
 import 'line.dart';
 import 'look.dart';
+import 'pairs.dart';
 import 'reach.dart';
 
 class PageSheetView extends StatelessWidget {
@@ -30,7 +31,7 @@ class PageSheetView extends StatelessWidget {
   final NotesDoors doors;
   final PageWriter writer;
   final VoidCallback edit;
-  final ValueChanged<String> open;
+  final void Function(String page, [String? line]) open;
 
   Future<void> _ask(NotePage page, String words) async {
     final about = page.card.book;
@@ -116,6 +117,10 @@ class PageSheetView extends StatelessWidget {
             icon: pageIcon(link.kind),
             run: () => open(link.page),
           ),
+      ],
+      if (page.pairs.isNotEmpty) ...[
+        gap(30),
+        PagePairs(writer, look: look, open: open),
       ],
     ];
   }

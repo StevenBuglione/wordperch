@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/book_films.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../adding/details.dart' show DetailAction, DetailGroup;
 import '../admin/administering.dart';
 import '../admin/common.dart' show confirm;
@@ -63,7 +64,7 @@ class _BookFilmPageState extends State<BookFilmPage> {
       );
       if (!mounted) return false;
       if (!after.opened) {
-        if (linked == null) Navigator.pop(context);
+        if (linked == null) leavePage(context);
         return false;
       }
       final (links, any) = after.value!;

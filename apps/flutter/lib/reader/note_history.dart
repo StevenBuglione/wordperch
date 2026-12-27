@@ -4,6 +4,7 @@ import 'package:wordperch_playground/data/api.dart';
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/readable_text.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -73,8 +74,11 @@ class _NoteHistory extends State<NoteHistory> {
     }
     setState(() => saving = true);
     try {
-      await Notebook(widget.notes).restore(widget.original, revision);
-      if (mounted) Navigator.pop(context, true);
+      await holdPage(
+        context,
+        () => Notebook(widget.notes).restore(widget.original, revision),
+      );
+      if (mounted) leavePage(context, true);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {

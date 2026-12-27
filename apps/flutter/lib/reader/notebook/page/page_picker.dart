@@ -9,24 +9,25 @@ import '../../../kit.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../search.dart' show pageIcon;
 import '../titles.dart';
 import 'sheet.dart';
 
 Future<PageCard?> pickPage(
   BuildContext context,
   LibrarySession session, {
-  required String except,
+  String? except,
+  String? title,
   String? book,
 }) => showNotesSheet<PageCard>(
   context,
-  (_) => _PagePicker(session.pages, except, book),
+  (_) => _PagePicker(session.pages, except, title, book),
 );
 
 class _PagePicker extends StatefulWidget {
-  const _PagePicker(this.desk, this.except, this.book);
+  const _PagePicker(this.desk, this.except, this.title, this.book);
   final PageDesk desk;
-  final String except;
-  final String? book;
+  final String? except, title, book;
 
   @override
   State<_PagePicker> createState() => _PagePickerState();
@@ -129,7 +130,7 @@ class _PagePickerState extends State<_PagePicker> {
           radius: UiCorner.cell,
         );
     return NotesSheet(
-      title: w.pagesLink,
+      title: widget.title ?? w.pagesLink,
       top: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
         child: SheetField(
@@ -163,7 +164,9 @@ class _PagePickerState extends State<_PagePicker> {
                     page.title.isEmpty ? null : page.preview,
                     page.kind == PageKind.person
                         ? Icons.person_outline
-                        : Icons.link,
+                        : widget.title == null
+                        ? Icons.link
+                        : pageIcon(page.kind),
                     () => Navigator.of(context).pop(page),
                   ),
             ],

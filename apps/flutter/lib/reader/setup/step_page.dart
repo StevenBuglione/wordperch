@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/filling_column.dart';
+import '../../ui/fit_words.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../perch/look.dart';
@@ -152,13 +153,17 @@ class SetupStepPage extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(
+          child: FitWords(
             title,
-            32,
-            weight: FontWeight.w700,
-            tracking: -1,
-            height: 1.13,
-            phone: PhoneText.page,
+            beside: 84,
+            typeOn(
+              context,
+              32,
+              weight: FontWeight.w700,
+              tracking: -1,
+              height: 1.13,
+              phone: PhoneText.page,
+            ),
           ),
         ),
         if (about case final line?) ...[

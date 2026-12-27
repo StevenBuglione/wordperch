@@ -7,6 +7,7 @@ import '../../data/discovery.dart' show items;
 import '../../data/word_lookup.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -78,17 +79,20 @@ class _WordState extends State<_Word> {
     setState(() => _saving = true);
     final lines = widget.lines, range = widget.word.range;
     try {
-      await widget.desk.session.notes.create(
-        lines.book,
-        href: lines.href,
-        text: lines.text,
-        start: range.start,
-        end: range.end,
-        body: '',
-        chapter: widget.desk.now?.number,
+      await holdPage(
+        context,
+        () => widget.desk.session.notes.create(
+          lines.book,
+          href: lines.href,
+          text: lines.text,
+          start: range.start,
+          end: range.end,
+          body: '',
+          chapter: widget.desk.now?.number,
+        ),
       );
       Haptics.success();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) leavePage(context, true);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);

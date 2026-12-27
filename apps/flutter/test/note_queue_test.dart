@@ -112,6 +112,43 @@ void main() {
       expect(alerts, isEmpty);
     },
   );
+  test('notes on a book that can’t be opened wait for it, hold up nothing '
+      'else and go once', () async {
+    final alerts = <String>[];
+    queue.notice = alerts.add;
+    var open = false;
+    final sent = <String>[];
+    respond = (op) async {
+      if (op['bookId'] == 'b' && !open) {
+        throw const ApiFailure(404, 'book_not_found');
+      }
+      sent.add(op['operation'] as String);
+      return {...annotation, 'id': op['id'], 'bookId': op['bookId']};
+    };
+    await queue.add('b', input);
+    await queue.add('b', {...input, 'id': 'second'});
+    await queue.add('c', {...input, 'id': 'other'});
+    await queue.send();
+    expect(queue.waiting.map((op) => op['id']), ['n', 'second']);
+    expect(sent, hasLength(1));
+    expect(queue.pending, isFalse);
+    expect(alerts, [startsWith('Notes on a book you can’t open right now')]);
+
+    await queue.reload();
+    await pumpEventQueue();
+    expect(queue.waiting, hasLength(2));
+    expect(alerts, hasLength(1));
+
+    open = true;
+    await queue.reload();
+    await pumpEventQueue();
+    await queue.reload();
+    await pumpEventQueue();
+    expect(queue.waiting, isEmpty);
+    expect(sent.toSet(), hasLength(3));
+    expect(sent, hasLength(3));
+    expect(alerts, hasLength(1));
+  });
   test(
     'keep mine applies at the fetched revision, conflict blocks only this note',
     () async {

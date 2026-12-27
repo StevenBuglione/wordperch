@@ -19,6 +19,7 @@ class SamplePages {
   final _blocks = <String, List<Json>>{};
   final _gone = <String, (Json, List<Json>)>{};
   final _before = <String, (Json, List<Json>)>{};
+  final _unpaired = <String>{};
   int _turn = 0;
   final _way = SampleWay();
 
@@ -577,6 +578,51 @@ class SamplePages {
     };
   }
 
+  Json _pairs(String id, List<Json> books) {
+    if (!const {'hours', 'bay'}.contains(id) || _unpaired.contains('tides')) {
+      return const {};
+    }
+    Json side(
+      String page,
+      String block,
+      String book,
+      int chapter,
+      String said,
+    ) => {
+      'page': page,
+      'block': block,
+      'book': book,
+      'bookTitle': _title(books, book) ?? 'Another book',
+      'quote': said,
+      'chapter': chapter,
+    };
+    final gate = side(
+      'hours',
+      'hours-1',
+      'test',
+      1,
+      'Mara traced the tide lines on the map, counting the hours as her mother had taught her.',
+    );
+    final tides = side(
+      'bay',
+      'bay-0',
+      'v3',
+      2,
+      'In a narrow bay the water has nowhere to go but up.',
+    );
+    return {
+      'pairs': [
+        {
+          'id': 'tides',
+          'why':
+              'Mara counts what this chapter measures: how long the water takes to climb.',
+          'here': id == 'hours' ? gate : tides,
+          'there': id == 'hours' ? tides : gate,
+        },
+      ],
+    };
+  }
+
   String? _title(List<Json> books, Object? id) =>
       books.where((book) => book['id'] == id).firstOrNull?['title'] as String?;
 
@@ -676,7 +722,12 @@ class SamplePages {
       case ('POST', ['pages']):
         return _make(input);
       case ('GET', ['pages', final id]):
-        return _pages.containsKey(id) ? _ok(_whole(id)) : _missing;
+        return _pages.containsKey(id)
+            ? _ok({..._whole(id), ..._pairs(id, books)})
+            : _missing;
+      case ('DELETE', ['pairs', final id]):
+        _unpaired.add(id);
+        return (body: const <String, dynamic>{}, status: 204);
       case ('DELETE', ['pages', final id]):
         if (!_pages.containsKey(id)) return _missing;
         final card = _card(id);
@@ -801,7 +852,7 @@ class SamplePages {
     }
     final blocks = [..._blocks[id]!];
     final revision = (page['revision'] as int) + 1;
-    var title = page['title'];
+    var title = page['title'], kind = page['kind'];
     final touched = <Object?>{};
     int place(Json op) {
       final beside = op['after'] ?? op['before'];
@@ -844,12 +895,15 @@ class SamplePages {
           blocks.removeAt(at);
         case 'title':
           title = op['title'];
+        case 'kind':
+          kind = op['kind'];
       }
     }
     _blocks[id] = blocks;
     _pages[id] = {
       ...page,
       'title': title,
+      'kind': kind,
       'revision': revision,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     };

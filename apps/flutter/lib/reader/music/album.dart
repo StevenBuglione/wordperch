@@ -6,6 +6,7 @@ import '../../data/api.dart' show ApiFailure;
 import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -103,8 +104,8 @@ class _AlbumPageState extends State<AlbumPage> {
     setState(() => saving = true);
     try {
       preview.stop();
-      await widget.choose();
-      if (mounted) Navigator.pop(context, true);
+      await holdPage(context, widget.choose);
+      if (mounted) leavePage(context, true);
     } on ApiFailure catch (e) {
       if (!mounted) return;
       setState(() => saving = false);

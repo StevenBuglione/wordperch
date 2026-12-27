@@ -160,6 +160,10 @@ class HelperDesk extends ChangeNotifier {
     changed?.call();
   }
 
+  void changedElsewhere() {
+    if (!_gone) notifyListeners();
+  }
+
   @override
   void dispose() {
     _gone = true;

@@ -4,10 +4,10 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
-use axum::response::Response;
+use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Grant;
-use wordperch_contract::types::{NotePageEdit, NotePageInput, NotePageUndone, OnePageRequest};
+use wordperch_contract::types::{NotePage, NotePageEdit, NotePageInput, NotePageUndone, OnePageRequest};
 use wordperch_core::reading::shared::is_uuid;
 use wordperch_notebook_api::{Draft, Edits, NewPage, Notebook as _, Operation, Outcome, PageEdit, Search, Step};
 use wordperch_store::{Error, now_millis, uuid};
@@ -39,6 +39,7 @@ pub(super) enum Route {
     Change(String),
     Markdown(String),
     Undo(String),
+    RemovePair(String),
     Journal(String),
     OnePage(String),
     Way(way::Route),
@@ -48,7 +49,12 @@ pub(super) enum Route {
 impl Route {
     const fn writes(&self) -> bool {
         match self {
-            Self::Create | Self::Delete(_) | Self::Change(_) | Self::Undo(_) | Self::OnePage(_) => true,
+            Self::Create
+            | Self::Delete(_)
+            | Self::Change(_)
+            | Self::Undo(_)
+            | Self::RemovePair(_)
+            | Self::OnePage(_) => true,
             Self::Way(route) => route.writes(),
             Self::Tv(route) => route.writes(),
             Self::Home | Self::List | Self::Page(_) | Self::History(_) | Self::Markdown(_) | Self::Journal(_) => false,
@@ -71,6 +77,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(change) = rest.strip_prefix("changes/") {
         let change = super::segment(change.strip_suffix("/undo")?)?;
         return (method == Method::POST).then_some(Route::Undo(change));
+    }
+    if let Some(pair) = rest.strip_prefix("pairs/") {
+        let pair = super::segment(pair)?;
+        return (method == Method::DELETE).then_some(Route::RemovePair(pair));
     }
     if let Some(book) = rest.strip_prefix("books/") {
         if let Some(book) = book.strip_suffix("/one-page") {
@@ -122,7 +132,7 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
         Route::Create => create(api, call).await,
         Route::Page(page) => {
             let page = page.clone();
-            let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::page(db, &grant.id, &page);
+            let read = move |db: &Connection, grant: &Grant, _: i64| whole::<S>(db, &grant.id, &page);
             Ok(ok(&personal(api, &call.parts, false, false, read).await?))
         }
         Route::Delete(page) => {
@@ -133,6 +143,7 @@ async fn answered<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: &Route
         Route::Change(page) => change(api, call, page.clone()).await,
         Route::Markdown(page) => markdown(api, &call.parts, page.clone()).await,
         Route::Undo(change) => undo(api, &call.parts, change.clone()).await,
+        Route::RemovePair(pair) => remove_pair(api, &call.parts, pair.clone()).await,
         Route::Journal(book) => {
             let (book, before) = (book.clone(), query(&call.parts.uri, "before"));
             let read = move |db: &Connection, grant: &Grant, _: i64| {
@@ -272,6 +283,27 @@ async fn apply<S: Services>(
             Ok(private_json(done, &changed))
         }
     }
+}
+
+fn whole<S: Services>(db: &Connection, reader: &str, id: &str) -> wordperch_store::Result<NotePage> {
+    let mut page = S::Notebook::page(db, reader, id)?;
+    page.pairs = S::Notebook::pairs::<Ports<S>>(db, reader, id)?;
+    Ok(page)
+}
+
+async fn remove_pair<S: Services>(api: &Arc<Api<S>>, parts: &Parts, pair: String) -> Result<Response, Stop> {
+    let write = move |db: &Connection, grant: &Grant, _: i64| {
+        let mut touched = Vec::new();
+        for page in S::Notebook::remove_pair(db, &grant.id, &pair, now_millis())? {
+            if let Ok(held) = S::Notebook::page(db, &grant.id, &page) {
+                touched.push((page, held.page.revision));
+            }
+        }
+        Ok((grant.id.clone(), touched))
+    };
+    let (reader, touched) = personal(api, parts, false, true, write).await?;
+    api.pages_changed(&reader, None, touched);
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn undo<S: Services>(api: &Arc<Api<S>>, parts: &Parts, change: String) -> Result<Response, Stop> {

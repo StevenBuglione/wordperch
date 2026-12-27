@@ -69,7 +69,7 @@ impl Judge<'_> {
         };
         self.open(&target.page);
         let words = self.their_words(settled.scrap, question, Some(settled));
-        self.write(&target, words, &named, None, None)
+        self.write(&target, words, &named, None, None).map(drop)
     }
 
     pub(super) fn their_words(&self, scrap: usize, question: String, settled: Option<Settled>) -> Words {
@@ -118,7 +118,7 @@ impl Judge<'_> {
             words
         };
         words.sources.truncate(MOST_SOURCES);
-        self.write(target, words, &links, None, fit.quote)
+        self.write(target, words, &links, None, fit.quote).map(drop)
     }
 
     fn replied_to(&self, name: &str) -> Option<Asked> {

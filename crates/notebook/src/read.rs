@@ -96,6 +96,7 @@ pub(crate) fn page(db: &Connection, reader: &str, id: &str) -> Result<NotePage> 
     Ok(NotePage {
         page: card,
         chapter_titles: printed::titles(db, &blocks)?,
+        pairs: Vec::new(),
         blocks: blocks.iter().map(Block::wire).collect(),
         links: links(db, reader, id)?,
         linked_from: linked_from(db, reader, id)?,
@@ -151,17 +152,20 @@ pub(crate) fn after(cursor: Option<&str>) -> Result<(i64, String)> {
     Ok((at.parse().map_err(|_| INVALID)?, id.to_owned()))
 }
 
-pub(crate) fn same_books<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
-    let work = P::work(db, book)?;
-    let held = db
+pub(crate) fn books_with_pages(db: &Connection, reader: &str) -> Result<Vec<String>> {
+    Ok(db
         .prepare_cached(
             "SELECT DISTINCT book_id FROM notebook_page
              WHERE principal_id=? AND book_id IS NOT NULL AND deleted_at IS NULL",
         )?
-        .query_map([reader], |r| r.get::<_, String>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        .query_map([reader], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn same_books<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    let work = P::work(db, book)?;
     let mut same = Vec::new();
-    for known in held {
+    for known in books_with_pages(db, reader)? {
         if P::work(db, &known)? == work {
             same.push(known);
         }
@@ -209,7 +213,7 @@ fn matching(db: &Connection, reader: &str, words: &[String]) -> Result<Vec<i64>>
     Ok(found.unwrap_or_default().into_iter().collect())
 }
 
-fn line_with(text: &str, words: &[String]) -> Option<String> {
+pub(crate) fn line_with(text: &str, words: &[String]) -> Option<String> {
     let line = utf16::lines(text).into_iter().map(utf16::trim).find(|line| {
         let low = line.to_lowercase();
         words.iter().any(|word| low.contains(word))

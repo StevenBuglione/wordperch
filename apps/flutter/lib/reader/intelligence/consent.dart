@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/spending.dart';
+import '../../ui/leave_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/item.dart';
@@ -92,13 +93,14 @@ class _ConsentPanelState extends State<ConsentPanel> {
       notice = null;
     });
     try {
-      if (withdraw) {
-        await widget.store.withdraw(t);
-      } else {
-        await widget.store.allow(t, selected);
-      }
-      if (mounted && ModalRoute.isCurrentOf(context) == true) {
-        Navigator.pop(context);
+      await holdPage(
+        context,
+        () => withdraw
+            ? widget.store.withdraw(t)
+            : widget.store.allow(t, selected),
+      );
+      if (mounted) {
+        leavePage(context);
       }
     } on Object catch (e) {
       if (mounted) {

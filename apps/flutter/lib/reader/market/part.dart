@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/marketplace.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_downloads.dart';
 import '../admin/common.dart';
@@ -111,7 +112,7 @@ class _PartSheetState extends State<PartSheet> {
       }
       return item;
     });
-    if (mounted && (_item?.runs ?? false)) Navigator.pop(context, true);
+    if (mounted && (_item?.runs ?? false)) leavePage(context, true);
   }
 
   Future<void> _open() async {
@@ -120,7 +121,7 @@ class _PartSheetState extends State<PartSheet> {
     await openPreference<void>(context, PluginItemPage(shop, item));
     if (!mounted) return;
     await _during(_look);
-    if (mounted && (_item?.runs ?? false)) Navigator.pop(context, true);
+    if (mounted && (_item?.runs ?? false)) leavePage(context, true);
   }
 
   SheetChoice _main(ReaderStrings w) {

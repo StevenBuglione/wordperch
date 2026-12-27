@@ -33,7 +33,7 @@ const A_RULE: &str = "Trying a rule on";
 const A_LAYOUT: &str = "Trying a layout on";
 
 pub(super) enum Work {
-    Tidy(Packet),
+    Tidy(Box<Packet>),
     Whole(Whole),
     Trial(Trying),
 }

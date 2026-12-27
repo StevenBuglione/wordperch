@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/reader_account.dart';
 import '../data/vault.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/takes_keyboard.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
@@ -50,7 +51,7 @@ class LibraryAccounts extends StatelessWidget {
                         if (await connectReaderLibrary(context, session) &&
                             context.mounted) {
                           if (returnOnLink) {
-                            Navigator.of(context).pop(true);
+                            leavePage(context, true);
                           } else {
                             session.refresh();
                             await update(account.libraries);
@@ -95,7 +96,7 @@ class LibraryAccounts extends StatelessWidget {
                     if (result == null) return;
                     await update(() async => result);
                     if (returnOnLink && context.mounted) {
-                      Navigator.of(context).pop(true);
+                      leavePage(context, true);
                     } else {
                       session.refresh();
                     }
@@ -154,11 +155,11 @@ class _LinkFormState extends State<_LinkForm> {
       error = null;
     });
     try {
-      final accounts = await widget.account.link(
-        widget.library.id,
-        secret.text.trim(),
+      final accounts = await holdPage(
+        context,
+        () => widget.account.link(widget.library.id, secret.text.trim()),
       );
-      if (mounted) Navigator.pop(context, accounts);
+      if (mounted) leavePage(context, accounts);
     } on Object catch (e) {
       if (mounted) {
         setState(() {

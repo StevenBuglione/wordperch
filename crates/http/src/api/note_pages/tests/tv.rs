@@ -16,7 +16,7 @@ fn tv_of(reader: &str) -> String {
     if reader == ANN { "T" } else { "U" }.repeat(43)
 }
 
-fn pair(world: &World, reader: &str) {
+pub(super) fn pair(world: &World, reader: &str) {
     world
         .db
         .execute(
@@ -47,7 +47,7 @@ async fn called(world: &World, cookie: String, method: Method, path: &str) -> (u
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
-async fn on_tv(world: &World, reader: &str, method: Method, path: &str) -> (u16, Value) {
+pub(super) async fn on_tv(world: &World, reader: &str, method: Method, path: &str) -> (u16, Value) {
     let cookie = format!("wordperch-display={}", tv_of(reader));
     called(world, cookie, method, &format!("{TV}{path}")).await
 }

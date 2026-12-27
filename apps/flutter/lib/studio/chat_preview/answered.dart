@@ -224,6 +224,24 @@ final answeredChats = <AnsweredChat>[
     ],
   ),
   (
+    id: 'noted',
+    question: 'How does anyone here know the time?',
+    parts: [
+      _text(
+        'They watch the water. You noted that nobody looks at a watch, and that being late means being underwater. [9]',
+      ),
+      {
+        'type': 'citation',
+        'origin': 'note',
+        'label': 'Tides as a clock',
+        'quote': 'So being late here means being underwater.',
+        'page': 'hours',
+        'block': 'hours-2',
+        'n': 9,
+      },
+    ],
+  ),
+  (
     id: 'link',
     question: 'Where can I read about real tide mills?',
     parts: [

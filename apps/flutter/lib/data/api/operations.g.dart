@@ -686,6 +686,7 @@ enum Operation {
   notePageHistory('GET', '/api/v2/me/notebook/pages/{page}/changes'),
   changeNotePage('POST', '/api/v2/me/notebook/pages/{page}/changes'),
   notePageMarkdown('GET', '/api/v2/me/notebook/pages/{page}/markdown'),
+  removeNotePair('DELETE', '/api/v2/me/notebook/pairs/{pair}'),
   undoNotePageChange('POST', '/api/v2/me/notebook/changes/{change}/undo'),
   readerBookJournal('GET', '/api/v2/me/notebook/books/{book}'),
   putReaderBookOnOnePage('POST', '/api/v2/me/notebook/books/{book}/one-page'),

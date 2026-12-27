@@ -107,6 +107,15 @@ fn seed(db: &Connection) -> rusqlite::Result<()> {
     ] {
         notebook_page(db, who, book)?;
     }
+    for (id, who, page, other) in [
+        ("pair-lantern", "ann", "page-ann-lantern", "page-ann-harbour"),
+        ("pair-harbour", "ann", "page-ann-harbour", "page-ann-loose"),
+    ] {
+        db.execute(
+            "INSERT INTO notebook_pair VALUES(?, ?, ?, 'b', 'one', '{}', 'q', ?, 'b', 'two', '{}', 'q', 'w', '[]', 1, NULL)",
+            [id, who, page, other],
+        )?;
+    }
     note_rules(db)?;
     helpers(db)?;
     for who in ["ann", "bob"] {
@@ -348,6 +357,9 @@ fn forgetting_a_book_keeps_the_rest() {
             for kept in ["page-ann-harbour", "page-ann-loose", "page-bob-lantern"] {
                 assert_eq!(notebooks(db, kept), [1; 7], "{kept}");
             }
+            let pairs = "SELECT group_concat(id, ' ') FROM (SELECT id FROM notebook_pair ORDER BY id)";
+            let pairs: String = db.query_row(pairs, [], |r| r.get(0)).unwrap();
+            assert_eq!(pairs, "pair-harbour");
             assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='ann'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM notebook_rule WHERE principal_id='bob'"), 2);
             assert_eq!(count(db, "SELECT count(*) FROM notebook_trial"), 1);
@@ -407,6 +419,7 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "plugin_reader_choice",
                 "note_operation",
                 "notebook_page",
+                "notebook_pair",
                 "notebook_change",
                 "notebook_way",
                 "notebook_question",

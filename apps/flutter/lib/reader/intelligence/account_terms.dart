@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/fit_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'sign_in.dart';
@@ -63,9 +64,11 @@ class AccountTerms extends StatelessWidget {
         if (flow.account.manageAt case final page?)
           TextButton(
             onPressed: () => openProvider(context, page, inside: true),
-            child: Text(
+            child: FitWords(
               w.connectManageAt(page.host),
-              textAlign: TextAlign.center,
+              const TextStyle(),
+              beside: 100,
+              align: TextAlign.center,
             ),
           ),
       ],

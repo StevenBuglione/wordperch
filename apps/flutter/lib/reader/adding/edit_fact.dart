@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/adding/facts.dart';
 import '../../domain/book_facts.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import 'pieces.dart';
@@ -62,10 +63,11 @@ class _EditFactState extends State<_EditFact> {
     BookFacts? after;
     final wrong = await problemIn(
       context,
-      () async => after = await widget.desk.write(changes),
+      () async =>
+          after = await holdPage(context, () => widget.desk.write(changes)),
     );
     if (!mounted) return;
-    if (wrong == null) return Navigator.pop(context, after);
+    if (wrong == null) return leavePage(context, after);
     setState(() {
       busy = false;
       problem = context.words.addingNotSaved(wrong);

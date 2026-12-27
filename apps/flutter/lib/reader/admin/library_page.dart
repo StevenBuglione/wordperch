@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart' show FolderScan;
 import '../../domain/server_libraries.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../server/list_action.dart';
@@ -107,7 +108,7 @@ class _LibraryState extends State<_Library> {
       library.name,
       note: context.words.ownerLibraryRemoveNote,
     );
-    if (gone && mounted) Navigator.pop(context);
+    if (gone && mounted) leavePage(context);
   }
 
   @override

@@ -6,6 +6,7 @@ mod music;
 mod names;
 mod note_rules;
 mod notebook;
+mod noted;
 mod page;
 mod passages;
 mod picked;

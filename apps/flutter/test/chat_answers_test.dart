@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/picture_words.dart';
 import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/answers/keep.dart';
@@ -12,6 +14,7 @@ import 'package:wordperch_playground/reader/answers/prose.dart';
 import 'package:wordperch_playground/reader/chats/stage.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/composer/desk.dart';
+import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/chat_preview/server.dart';
@@ -207,6 +210,50 @@ void main() {
     });
   });
 
+  testWidgets('a drawn picture is kept on a page by hand and taken back', (
+    tester,
+  ) async {
+    await answered(tester, 'card', (tour, desk) async {
+      final pages = desk.session.pages.remote;
+      Future<List<PageBlock>> pictures(String title) async {
+        final found = await pages.find(words: title);
+        final id = found.pages.firstWhere((page) => page.title == title).id;
+        final page = await pages.read(id);
+        return [
+          for (final block in page.blocks)
+            if (block.kind == LineKind.picture) block,
+        ];
+      }
+
+      final before = await pictures('The ferryman');
+      final drawn = tester.widget<PictureCard>(find.byType(PictureCard)).moment;
+      await tester.tap(find.byType(PictureCard));
+      await tour.settle();
+      await tour.tap('Keep in notebook');
+      await tour.settle(20);
+      await tour.tap('The ferryman');
+      await tour.settle(40);
+      expect(find.text('In your notebook'), findsOneWidget);
+      final kept = await pictures('The ferryman');
+      expect(kept, hasLength(before.length + 1));
+      expect(kept.last.text, drawn['plain']);
+      expect(kept.last.byAgent, isFalse);
+      expect(kept.last.sources.single['book'], desk.chat.thread!['book']);
+      expect(pictureOf(kept.last)!['messages'], drawn['messages']);
+      await tour.tap('Undo');
+      await tour.settle(40);
+      expect(await pictures('The ferryman'), hasLength(before.length));
+
+      await tour.tap('Keep in notebook');
+      await tour.settle(20);
+      await tester.enterText(find.byType(EditableText).last, 'Lamps');
+      await tour.settle(20);
+      await tour.tapStarting('New page');
+      await tour.settle(40);
+      expect(await pictures('Lamps'), hasLength(1));
+    });
+  });
+
   for (final (scale, told) in [(1.0, findsNothing), (2.0, findsOneWidget)]) {
     testWidgets('a picture says its words in large text, $scale', (
       tester,
@@ -234,6 +281,37 @@ void main() {
         ),
         findsWidgets,
       );
+    }, coming: true);
+  });
+
+  testWidgets('an answer from a note says so and opens it at that line', (
+    tester,
+  ) async {
+    await answered(tester, 'noted', (tour, desk) async {
+      final said = find.text('From your note “Tides as a clock”');
+      expect(said, findsOneWidget);
+      expect(find.textContaining('passage'), findsNothing);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle();
+      expect(
+        find.text('So being late here means being underwater.'),
+        findsOneWidget,
+      );
+      expect(find.text('Open your note'), findsOneWidget);
+      await tester.tap(find.byType(SourceMark).last);
+      await tour.settle(20);
+      await tester.tap(said);
+      await tour.settle(20);
+      final page = tester.widget<NotePageView>(find.byType(NotePageView));
+      expect((page.writer.id, page.line), ('hours', 'hours-2'));
+      final line = find.textContaining(
+        'being late here means',
+        findRichText: true,
+      );
+      expect(tester.getRect(line.last).bottom, lessThan(874));
+      await tour.tap('Back');
+      await tour.settle(20);
+      expect(said, findsOneWidget);
     }, coming: true);
   });
 

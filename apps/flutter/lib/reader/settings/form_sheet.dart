@@ -153,11 +153,12 @@ Color formInk(Tones tone) => tone == Tones.paper || tone == Tones.phoneDark
     : Colors.black;
 
 InputDecoration preferenceInput(BuildContext context, String hint) {
-  final (plain, whole) = WholeLabel.of(context, hint);
+  final look = type(17, color: hintInk(context), tracking: -.12);
+  final (plain, whole) = WholeLabel.of(context, hint, look);
   return InputDecoration(
     hintText: plain,
     hint: whole,
-    hintStyle: type(17, color: hintInk(context), tracking: -.12),
+    hintStyle: look,
     filled: false,
     border: InputBorder.none,
     enabledBorder: InputBorder.none,

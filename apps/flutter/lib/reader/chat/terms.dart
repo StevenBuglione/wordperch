@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/free_models.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
 
@@ -63,7 +64,7 @@ class _NoticeState extends State<_Notice> {
       final agreed = await widget.store.approved();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (agreed) {
-        Navigator.pop(context, true);
+        leavePage(context, true);
       } else {
         waitForPhone();
       }
@@ -83,9 +84,9 @@ class _NoticeState extends State<_Notice> {
       failed = false;
     });
     try {
-      await widget.store.accept();
+      await holdPage(context, widget.store.accept);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.pop(context, true);
+        leavePage(context, true);
       }
     } on Object catch (_) {
       if (mounted) {

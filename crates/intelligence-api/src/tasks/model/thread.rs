@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::message::Message;
 use super::{ModelChoice, ReasoningSource, Step, Task, ToolCall};
+use crate::rules::spaces::NOTE_LABEL;
 use crate::tasks::wire::{Mode, Obj, Wire};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +73,19 @@ pub struct Context {
     pub quote: Option<String>,
     #[serde(default)]
     pub locator: Option<String>,
+}
+
+impl Context {
+    pub fn notes_on(book: String) -> Self {
+        Self {
+            kind: "notes".to_owned(),
+            label: NOTE_LABEL.to_owned(),
+            book: Some(book),
+            up_to_chapter: None,
+            quote: None,
+            locator: None,
+        }
+    }
 }
 
 impl Wire for Context {

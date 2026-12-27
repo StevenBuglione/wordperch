@@ -7,6 +7,7 @@ import '../../data/notebook.dart';
 import '../../kit.dart';
 import '../../ui/couch/button.dart';
 import '../../ui/couch/glass.dart';
+import '../../ui/leave_page.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../review_round.dart';
@@ -47,7 +48,7 @@ class _CouchCardsState extends State<CouchCards> {
       GradeTrouble.changed => words.clientThisCardChangedOnAnotherDevice,
       GradeTrouble.refused => humanError(round.error!),
     });
-    if (trouble == GradeTrouble.changed) Navigator.pop(context);
+    if (trouble == GradeTrouble.changed) leavePage(context);
   }
 
   @override

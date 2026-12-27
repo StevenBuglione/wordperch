@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/note_page.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
@@ -43,6 +44,57 @@ void main() {
     await open(tester, 'long', (tour, desk) async {
       expect(find.textContaining('Line 2.'), findsOneWidget);
       expect(find.textContaining('Line 400.'), findsNothing);
+    });
+  });
+
+  testWidgets('a page opens at the line an answer came from', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
+      await tour.visit(['notebook']);
+      final doors = tester
+          .widget<NotebookStage>(find.byType(NotebookStage))
+          .doors;
+      tour.start(
+        openNotePage(tour.context, doors, id: 'long', line: 'long-397'),
+      );
+      await tour.settle(60);
+      final line = find.textContaining('Line 397.', findRichText: true);
+      expect(line, findsWidgets);
+      expect(tester.getRect(line.first).top, greaterThan(60));
+      expect(tester.getRect(line.first).bottom, lessThan(884));
+      expect(find.byType(EditableText), findsNothing);
+    });
+  });
+
+  testWidgets('a link to another book shows both passages and why, once', (
+    tester,
+  ) async {
+    await open(tester, 'hours', (tour, desk) async {
+      const why =
+          'Mara counts what this chapter measures: how long the water takes to climb.';
+      await tester.scrollUntilVisible(
+        find.text('Remove'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tour.settle();
+      expect(find.text('In another book'), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
+      expect(
+        find.text('In a narrow bay the water has nowhere to go but up.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Open the note'));
+      await tour.settle(20);
+      expect(writer().id, 'bay');
+      await tour.tap('Back');
+      await tour.settle(20);
+      await tester.tap(find.text('Remove'));
+      await tour.settle(20);
+      expect(find.text(why), findsNothing);
+      expect(writer().page!.pairs, isEmpty);
+      await desk.remote.read('hours').then((page) {
+        expect(page.pairs, isEmpty);
+      });
     });
   });
 
@@ -276,6 +328,23 @@ void main() {
       await tour.tap('Undo');
       await tour.settle();
       expect(blocks()[4].id, moved);
+    });
+  });
+
+  testWidgets('the reader says who or what a page is about', (tester) async {
+    await open(tester, 'trust', (tour, desk) async {
+      final before = writer().page!.card.kind;
+      expect(before, isNot(PageKind.person));
+      await tour.tap('More');
+      await tour.tap('What it’s about');
+      await tour.tap('Person');
+      expect(writer().page!.card.kind, PageKind.person);
+      await tour.settle(40);
+      final kept = await desk.remote.read('trust');
+      expect(kept.card.kind, PageKind.person);
+      await tour.tap('Undo');
+      await tour.settle(40);
+      expect(writer().page!.card.kind, before);
     });
   });
 

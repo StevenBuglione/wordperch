@@ -701,6 +701,14 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   `FilmRun` holds the one player and outlives the page that shows it. A browser has a single video element for a film,
   which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame and keeps it
   out of sight while no place shows it.
+- **A running film can be paused on every page of Chats.** The bar rides on top of the message field, and stays above the
+  keyboard in the list of chats. While someone writes with the keyboard up, or holds the phone sideways, `FilmCapsule` in
+  the chat's header has the picture and pause instead. A chat opened on its own always has the capsule. The message field
+  never grows over either of them. A film at rest leaves Chats as it was.
+- **So can a book that is heard, and its music.** A chat's header has the book's cover and pause (`ListeningCapsule`), and
+  the message field stays below it. The list of chats keeps the bar, also above the keyboard. `StillHeard` remembers that
+  the book was heard on this page, so pausing it doesn't take the button away. A chat opened over the page being read has
+  the music's cover and pause (`MusicCapsule`). A book that is open without sound leaves Chats as it was.
 - **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
   to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for
