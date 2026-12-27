@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/form_card.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
+import 'package:wordperch_playground/ui/wp_glyph.dart';
 
 import 'support/couch.dart';
 import 'support/phone_tour.dart';
@@ -198,6 +199,20 @@ void main() {
         }
       });
     }
+  });
+
+  testWidgets('the marks in a row of X-Ray are one size', (tester) async {
+    await openPlayer(tester, (player) async {
+      await player.tap('More');
+      await player.tap('X-Ray');
+      await tester.tap(find.text(_person).hitTestable().last);
+      await player.tour.settle(40);
+      Size mark(IconData icon) => tester.getSize(
+        find.byWidgetPredicate((one) => one is WpGlyph && one.icon == icon),
+      );
+      expect(mark(Icons.bookmark_outline), mark(Icons.search));
+      expect(mark(Icons.bookmark_outline), mark(Icons.forum_outlined));
+    });
   });
 
   testWidgets('Escape closes one layer and gives the button back its place', (

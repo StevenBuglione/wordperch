@@ -21,6 +21,7 @@ Widget action(
   bool primary = false,
   bool prominent = false,
   bool only = false,
+  bool inRow = false,
   bool flat = false,
   bool first = false,
   bool tv = false,
@@ -71,7 +72,7 @@ Widget action(
               if (prominent && icon != null)
                 NavigationMark(icon, tones.resolve(ink), 22)
               else if (icon != null)
-                only
+                only && !inRow
                     ? CircleMark(
                         icon,
                         h,
@@ -130,6 +131,7 @@ Widget circle(
   Color? tint,
   BoxDecoration? surface,
   bool menu = false,
+  bool inRow = false,
 }) => action(
   name,
   icon,
@@ -137,6 +139,7 @@ Widget circle(
   primary: primary,
   flat: flat,
   only: true,
+  inRow: inRow,
   size: size,
   first: first,
   tint: tint,
