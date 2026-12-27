@@ -129,11 +129,14 @@ class _ActivityPage extends State<ActivityPage> {
                       }.entries)
                         pair.key: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: text(
-                            pair.value,
-                            17,
-                            bold: pair.key == period,
-                            align: TextAlign.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: text(
+                              pair.value,
+                              17,
+                              bold: pair.key == period,
+                              align: TextAlign.center,
+                            ),
                           ),
                         ),
                     },

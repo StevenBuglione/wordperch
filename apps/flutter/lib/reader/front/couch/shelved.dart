@@ -47,8 +47,11 @@ class ShelvedLook {
             CouchSize.lines(context, note, 1)
       : tall;
 
+  static int more(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1 ? 2 : 1;
+
   double between(BuildContext context) => math.max(
-    named ? _drop + CouchSize.lines(context, title, 1) + 8 : 36,
+    named ? _drop + CouchSize.lines(context, title, more(context)) + 8 : 36,
     step - extent(context),
   );
 }
@@ -69,6 +72,7 @@ class Shelved extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final up = Standing.of(context);
+    final more = ShelvedLook.more(context);
     return OverflowBox(
       alignment: look.centered
           ? Alignment.topCenter
@@ -105,7 +109,7 @@ class Shelved extends StatelessWidget {
                 ShelvedLook.title,
                 weight: FontWeight.w600,
                 tracking: -.3,
-                lines: up && look.named ? 2 : 1,
+                lines: look.named && (up || more > 1) ? more + 1 : 1,
                 align: look.centered ? TextAlign.center : null,
               ),
               if (note case final line? when look.named)

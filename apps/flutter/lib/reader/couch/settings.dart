@@ -426,7 +426,13 @@ class _Fact extends StatelessWidget {
           Expanded(child: text(name, CouchText.body)),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: text(value, CouchText.body, color: muted, lines: 1),
+            child: text(
+              value,
+              CouchText.body,
+              color: muted,
+              lines: 2,
+              align: TextAlign.end,
+            ),
           ),
         ],
       ),

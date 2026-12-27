@@ -84,6 +84,7 @@ class _CouchActivityState extends State<CouchActivity> {
               Flexible(child: SizedBox(height: 190, child: _Days(stats))),
               gap(40),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   const Expanded(child: SizedBox.shrink()),
                   for (final (_, unit) in facts)
@@ -92,7 +93,7 @@ class _CouchActivityState extends State<CouchActivity> {
                         unit,
                         CouchText.small,
                         color: muted,
-                        lines: 1,
+                        lines: 2,
                       ),
                     ),
                 ],

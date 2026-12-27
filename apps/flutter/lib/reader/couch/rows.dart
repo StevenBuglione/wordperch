@@ -118,7 +118,13 @@ class CouchRow extends StatelessWidget {
                 if (value case final now?)
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 420),
-                    child: text(now, CouchText.body, color: muted, lines: 1),
+                    child: text(
+                      now,
+                      CouchText.body,
+                      color: muted,
+                      lines: 2,
+                      align: TextAlign.end,
+                    ),
                   ),
                 if (chosen)
                   WpGlyph(Icons.check, size: 30, color: tone.ink)

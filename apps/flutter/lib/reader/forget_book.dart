@@ -43,21 +43,27 @@ class _ForgetBook extends State<ForgetBook> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           if (phone) ...[
-            CupertinoSearchTextField(
-              placeholder: w.settingsFindStartedBook,
-              style: type(20, color: tone.ink, tracking: -.25),
-              placeholderStyle: type(
-                20,
-                color: hintInk(context),
-                tracking: -.25,
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: CupertinoSearchTextField(
+                placeholder: w.settingsFindStartedBook,
+                style: type(20, color: tone.ink, tracking: -.25),
+                placeholderStyle: type(
+                  20,
+                  color: hintInk(context),
+                  tracking: -.25,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 6,
+                ),
+                prefixInsets: const EdgeInsetsDirectional.only(start: 16),
+                suffixInsets: const EdgeInsetsDirectional.only(end: 12),
+                backgroundColor: preferenceSurface(context),
+                borderRadius: BorderRadius.circular(26),
+                itemColor: tone.secondary,
+                onChanged: filter,
               ),
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-              prefixInsets: const EdgeInsetsDirectional.only(start: 16),
-              suffixInsets: const EdgeInsetsDirectional.only(end: 12),
-              backgroundColor: preferenceSurface(context),
-              borderRadius: BorderRadius.circular(26),
-              itemColor: tone.secondary,
-              onChanged: filter,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 18, 26),

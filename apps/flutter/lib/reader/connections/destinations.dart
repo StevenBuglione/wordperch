@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
+import '../../ui/worded_end.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -124,6 +125,14 @@ class _DestinationsState extends State<Destinations> {
     });
   }
 
+  Widget _state(Json target) => Text(
+    target['available'] == false
+        ? context.words.commonOff
+        : target == chosen
+        ? context.words.commonCancel
+        : context.words.settingsSetUp,
+  );
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -132,14 +141,13 @@ class _DestinationsState extends State<Destinations> {
         for (final target in widget.targets)
           ListTile(
             title: Text(target['label'] as String),
-            subtitle: Text(_about(target)),
-            trailing: Text(
-              target['available'] == false
-                  ? context.words.commonOff
-                  : target == chosen
-                  ? context.words.commonCancel
-                  : context.words.settingsSetUp,
-            ),
+            subtitle: stacksRows(context)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [Text(_about(target)), EndBelow(_state(target))],
+                  )
+                : Text(_about(target)),
+            trailing: stacksRows(context) ? null : _state(target),
             onTap: target['available'] == false
                 ? null
                 : () =>
