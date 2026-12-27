@@ -41,7 +41,10 @@ class ListSteps extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(start - 16, 2, 6, 2),
     child: Wrap(
       alignment: WrapAlignment.spaceBetween,
-      children: [for (final step in steps) CardLater(step.words, step.run)],
+      children: [
+        for (final step in steps)
+          CardLater(step.words, step.run, align: TextAlign.start),
+      ],
     ),
   );
 }
