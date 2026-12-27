@@ -287,7 +287,7 @@ void main() {
     await t.pumpAndSettle();
     expect(phone.open, hasLength(2));
     again.downloads.dispose();
-    await again.keeper.kept.erase();
+    await again.keeper.kept.leave();
     expect(phone.open, isEmpty);
   });
 
