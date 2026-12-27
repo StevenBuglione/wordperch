@@ -27,7 +27,7 @@ Whenever the app reaches the server, `Downloads.reached` asks for each saved boo
 
 Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
 
-A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. The gate runs it against the browser's own store. To run that yourself:
+A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/storage_keys_test.dart` finds every stored name in the source and fails within seconds when a phone would refuse one, so a new key can't stop the others. A dotted name that is not a stored key goes in its `_notKept` list. `test/support/two_readers.dart` signs two readers in on both phones' rules. The gate runs it against the browser's own store. To run that yourself:
 
 ```bash
 python3 tests/integration/flutter_browser.py

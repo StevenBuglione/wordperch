@@ -7,6 +7,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
+import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/domain/app_lock.dart';
 
 import 'queue_fixture.dart';
@@ -215,4 +216,37 @@ void main() {
     expect(next.written, isEmpty);
     expect(UnsentWork.count(phone.stored).places, 1);
   });
+
+  test('a key the phone can’t read never stops the other places', () async {
+    final phone = _Phone({}, store: _Refusing('places.left.bob'));
+    await phone.books.connect();
+    await phone.keep('harbor', waiting: true);
+    await phone.keep('quay', waiting: true);
+    await phone.downloads.reached();
+    expect(phone.written, hasLength(2));
+    expect(UnsentWork.count(phone.stored).places, 0);
+  });
+
+  test('a book the phone can’t read never stops the other places', () async {
+    final phone = _Phone({});
+    await phone.books.connect();
+    for (final id in ['harbor', 'pier', 'quay']) {
+      await phone.keep(id, waiting: true);
+    }
+    phone.files.contents['book-harbor'] = 'torn';
+    await phone.downloads.reached();
+    expect(phone.written, hasLength(2));
+    expect(UnsentWork.count(phone.stored).places, 1);
+  });
+}
+
+class _Refusing extends MemoryStore {
+  _Refusing(this.key);
+  final String key;
+
+  @override
+  Future<void> access(List<String> keys, Mutation change) async {
+    if (keys.contains(key)) throw const StorageFailure();
+    await super.access(keys, change);
+  }
 }

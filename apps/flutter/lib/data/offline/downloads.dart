@@ -440,9 +440,7 @@ class Downloads {
       await api.call(Operation.bookDetail, path: {'id': id});
       return false;
     } on ApiFailure catch (failure) {
-      if (failure.status == 0 || failure.signedOut || failure.status == 429) {
-        rethrow;
-      }
+      if (_unanswered(failure)) rethrow;
       if (failure.status != 404 || failure.code != 'book_not_found') {
         return false;
       }
@@ -500,48 +498,61 @@ class Downloads {
     var sent = 0;
     try {
       sent += await _left.send(refused: _refused, mine: _signedIn);
-      for (final entry in (await books.list()).where((e) => e.waiting)) {
-        if (!_active) return sent;
-        if (await _refused(entry.id)) {
-          await _drop(entry);
-          continue;
-        }
-        final book = await books.open(entry.id);
-        if (book == null || !book.waiting) continue;
-        final mine = book.place!;
-        final p = Progress(api, book.edition, reader);
-        final remote = await p.current();
-        if (!await _signedIn()) return sent;
-        if (book.unnamed && remote != null && book.beyond(remote)) continue;
-        final expected = book.expectedRevision(remote);
-        var current = remote;
-        if (expected != null) {
-          final result = await p.save(
-            href: mine.href,
-            offset: mine.offset,
-            revision: expected,
-          );
-          if (result.moved) continue;
-          current = result.current;
-          sent++;
-        }
-        await books.place(
-          entry.id,
-          book.edition,
-          current!,
-          waiting: false,
-          replacing: mine,
-        );
-        if (expected != null &&
-            book.data['layout'] == 'comic' &&
-            mine.href ==
-                ((book.layout?['pages'] as List?)?.lastOrNull
-                    as Json?)?['href']) {
-          await _optional(() => p.complete(mine.href, 'page'));
-        }
-      }
     } on Object catch (_) {}
+    var waiting = const <SavedEntry>[];
+    try {
+      waiting = (await books.list()).where((e) => e.waiting).toList();
+    } on Object catch (_) {}
+    for (final entry in waiting) {
+      if (!_active) return sent;
+      try {
+        if (await _sendPlace(entry)) sent++;
+      } on ApiFailure catch (failure) {
+        if (_unanswered(failure)) return sent;
+      } on Object catch (_) {}
+    }
     return sent;
+  }
+
+  static bool _unanswered(ApiFailure failure) =>
+      failure.status == 0 || failure.signedOut || failure.status == 429;
+
+  Future<bool> _sendPlace(SavedEntry entry) async {
+    if (await _refused(entry.id)) {
+      await _drop(entry);
+      return false;
+    }
+    final book = await books.open(entry.id);
+    if (book == null || !book.waiting) return false;
+    final mine = book.place!;
+    final p = Progress(api, book.edition, reader);
+    final remote = await p.current();
+    if (!await _signedIn()) return false;
+    if (book.unnamed && remote != null && book.beyond(remote)) return false;
+    final expected = book.expectedRevision(remote);
+    var current = remote;
+    if (expected != null) {
+      final result = await p.save(
+        href: mine.href,
+        offset: mine.offset,
+        revision: expected,
+      );
+      if (result.moved) return false;
+      current = result.current;
+    }
+    await books.place(
+      entry.id,
+      book.edition,
+      current!,
+      waiting: false,
+      replacing: mine,
+    );
+    if (expected == null) return false;
+    final last = (book.layout?['pages'] as List?)?.lastOrNull as Json?;
+    if (book.data['layout'] == 'comic' && mine.href == last?['href']) {
+      await _optional(() => p.complete(mine.href, 'page'));
+    }
+    return true;
   }
 }
 
