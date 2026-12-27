@@ -21,7 +21,9 @@ class MainGateTests(unittest.TestCase):
         self.home = base / "cache" / "wordperch"
         self.gate = self.home / "main-gate"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0",
+        inventory = base / "machines.toml"
+        inventory.write_text('[machines.fixture]\nroles = ["build"]\n[machines.phones]\nroles = ["ios"]\n')
+        self.env.update(XDG_CACHE_HOME=str(base / "cache"), MAIN_GATE_MIN_FREE_GB="0", WORDPERCH_MACHINES=str(inventory),
                         GIT_AUTHOR_NAME="Fixture", GIT_AUTHOR_EMAIL="fixture@example.test",
                         GIT_COMMITTER_NAME="Fixture", GIT_COMMITTER_EMAIL="fixture@example.test")
         for path in (self.source, self.gate):
@@ -109,6 +111,17 @@ fi
     def gate_once(self, mode=""):
         return subprocess.run([ROOT / "tools/dev/main-gate", "--once", "fixture"], cwd=self.source,
                               env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
+
+    def test_a_word_that_names_no_builder_starts_nothing(self):
+        self.commit()
+        for word, inventory in (("status", None), ("phones", None), ("fixture", "gone.toml")):
+            env = dict(self.env, **({"WORDPERCH_MACHINES": inventory} if inventory else {}))
+            result = subprocess.run([ROOT / "tools/dev/main-gate", word], cwd=self.source, env=env, timeout=20,
+                                    capture_output=True, text=True)
+            self.assertEqual(2, result.returncode, result.stderr)
+            self.assertIn(f"{word} isn't a builder in", result.stderr)
+            self.assertIn("nothing was started", result.stderr)
+        self.assertFalse((self.home / "steps").exists() or (self.home / "main-gate.log").exists())
 
     def gate_commit(self, revision, mode=""):
         return subprocess.run([ROOT / "tools/dev/main-gate", "--commit", revision, "fixture"], cwd=self.source,
