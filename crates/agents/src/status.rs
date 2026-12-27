@@ -8,6 +8,7 @@ use wordperch_contract::types as t;
 
 use crate::discovery::{EngineFacts, EngineStatus};
 use crate::engine::encode;
+use crate::getting;
 use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
 use crate::progress::{self, Phase};
 use crate::recipes::document::AMD64;
@@ -199,7 +200,10 @@ impl Probe {
             EngineStatus::Ready { facts, .. } => format!("linux/{}", facts.architecture),
             EngineStatus::Unavailable(_) => AMD64.to_owned(),
         };
-        let fresh = report(&status, &(self.harnesses)(&platform), self.installation.as_ref()).await;
+        let mut fresh = report(&status, &(self.harnesses)(&platform), self.installation.as_ref()).await;
+        fresh.unavailable = fresh
+            .unavailable
+            .map(|reason| getting::with(&reason, getting::here(&reason).as_ref()));
         *cached = Some((Instant::now(), finished, fresh.clone()));
         fresh
     }

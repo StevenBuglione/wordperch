@@ -11,6 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
+import server_doctor
 from server_journey import Reader, begins
 from server_nights import done
 from server_setup import ORIGIN, PASSWORD
@@ -23,6 +24,8 @@ STAND_IN = "/usr/local/bin/podman"
 MISSING = ("Needs Podman on your server",)
 # The server asks a Podman that is there for some minutes before it says that it doesn't answer.
 NOT_READY = ("AI programs run only in Podman on your server, and it isn't ready", "Podman is installed but isn't answering on your server")
+# What doctor says to run on each system. Debian 12's own Podman is too old, so it gets no command.
+INSTALLS = {"debian": None, "ubuntu": "sudo apt install podman", "fedora": "sudo dnf install podman"}
 BROKEN = {"never answers": "exec sleep infinity", "always fails": "echo 'this Podman is broken' >&2; exit 125"}
 
 
@@ -47,7 +50,7 @@ def adds_podman(machine):
 def why_not(machine, expected, seconds=180):
     """What the owner is told about the sandbox."""
     deadline = time.monotonic() + seconds
-    while (told := done(machine, "jar", "GET", "admin/agent-runtime").get("unavailable")) not in expected:
+    while not (told := done(machine, "jar", "GET", "admin/agent-runtime").get("unavailable") or "").startswith(expected):
         assert time.monotonic() < deadline, (told, expected)
         time.sleep(1)
     return told
@@ -67,6 +70,11 @@ def reads_without(machine, wp, reader, build_number, say):
     if not has_its_own:
         reads()
         say(f"a page is read without Podman, and the owner is told: {why_not(machine, MISSING)}")
+        (sandbox,) = [found["problem"] for found in server_doctor.diagnose(machine, wp)["findings"] if found["check"] == "sandbox"]
+        install = INSTALLS[machine.system]
+        assert sandbox["fix"] == (install and f"{install} && wordperch stop && wordperch start"), sandbox
+        assert install or "Debian 13 brings one that works" in sandbox["message"], sandbox
+        say(f"doctor says how to get it: {sandbox['fix'] or sandbox['message']}")
     for words, does in BROKEN.items():
         machine.run(f"cat > {STAND_IN} && chmod 755 {STAND_IN}", user="root", stdin=f"#!/bin/sh\n{does}\n")
         wp.ask("stop")

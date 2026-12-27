@@ -5,6 +5,7 @@ pub mod discovery;
 pub mod egress;
 pub mod engine;
 mod files;
+pub mod getting;
 pub mod helpers;
 pub mod host;
 pub mod image_rules;
