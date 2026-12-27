@@ -334,6 +334,11 @@ class _PageBody extends State<PageBody> {
                   source,
                   d.roomy ? wholeWords(source, range) : range,
                 );
+                void leaveFor(VoidCallback action) {
+                  if (!d.roomy) letGo();
+                  action();
+                }
+
                 void ask(bool explain) {
                   if (!mounted ||
                       words == null ||
@@ -341,10 +346,12 @@ class _PageBody extends State<PageBody> {
                       r.href != chapter) {
                     return;
                   }
-                  widget.ask?.call(
-                    source.substring(words.start, words.end),
-                    explain,
-                    words,
+                  leaveFor(
+                    () => widget.ask?.call(
+                      source.substring(words.start, words.end),
+                      explain,
+                      words,
+                    ),
                   );
                 }
 
@@ -357,13 +364,13 @@ class _PageBody extends State<PageBody> {
                           ? context.words.readerHighlightedHere
                           : context.words.readerYourNote,
                       Icons.border_color_outlined,
-                      () => widget.highlight!(range),
+                      () => leaveFor(() => widget.highlight!(range)),
                     ),
                   if (words != null)
                     (
                       context.words.clientAddNote,
                       Icons.edit_note,
-                      () => widget.note(words),
+                      () => leaveFor(() => widget.note(words)),
                     ),
                   if (widget.ask != null && words != null) ...[
                     (
