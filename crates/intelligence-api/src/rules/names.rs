@@ -2,7 +2,10 @@ use std::collections::{HashMap, HashSet};
 
 use super::scope::Passage;
 use super::text::{boundary, cp_at, is, is_letter, is_lower, is_upper, string, trim_end};
+use sign::Sign;
 use wordperch_core::utf16;
+
+mod sign;
 
 const NOT_NAMES: &[&str] = &[
     "The",
@@ -313,37 +316,12 @@ fn lower_words(text: &[u16]) -> Vec<String> {
     out
 }
 
-fn word_before(lead: &[u16]) -> Option<String> {
-    let end = match lead.last() {
-        Some(0x85) => lead.len() - 1,
-        _ => lead.len(),
-    };
-    let mut start = end;
-    while start > 0 {
-        let back = if start >= 2
-            && lead.get(start - 1).is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
-            && lead.get(start - 2).is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
-        {
-            2
-        } else {
-            1
-        };
-        if !is_letter(cp_at(lead, start - back).0) {
-            break;
-        }
-        start -= back;
-    }
-    lead.get(start..end)
-        .filter(|word| !word.is_empty())
-        .map(|word| string(word).to_lowercase())
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Hit {
     pub(super) name: String,
     pub(super) passage: usize,
     pub(super) at: usize,
-    pub(super) before: Option<String>,
+    sign: Sign,
 }
 
 struct Run {
@@ -351,7 +329,7 @@ struct Run {
     at: usize,
     words: Vec<String>,
     opens: bool,
-    before: Option<String>,
+    end: usize,
 }
 
 impl Run {
@@ -366,13 +344,12 @@ impl Run {
         let opens = lead
             .last()
             .is_none_or(|&u| char::from_u32(u32::from(u)).is_some_and(|c| OPENERS.contains(&c)));
-        let before = if opens { None } else { word_before(lead) };
         Self {
             passage,
             at: start,
             words: name.split(' ').map(str::to_owned).collect(),
             opens,
-            before,
+            end: start + utf16::utf16_len(&name),
         }
     }
 }
@@ -396,17 +373,17 @@ impl NameIndex {
             .filter(|run| !run.opens)
             .flat_map(|run| run.words.iter().cloned())
             .collect();
-        let raw = Self::raw(runs, &mid_sentence);
+        let raw = Self::raw(passages, runs, &mid_sentence);
         let counted: Vec<Hit> = raw
             .into_iter()
             .filter(|h| h.name.contains(' ') || !lower_seen.contains(&h.name.to_lowercase()))
             .collect();
         let hits = merged(counted);
-        let places = places(&hits);
+        let places = sign::places(&hits);
         NameIndex { hits, places }
     }
 
-    fn raw(runs: Vec<Run>, mid_sentence: &HashSet<String>) -> Vec<Hit> {
+    fn raw(passages: &[Passage], runs: Vec<Run>, mid_sentence: &HashSet<String>) -> Vec<Hit> {
         let mut raw = Vec::new();
         for run in runs {
             let mut words = run.words.as_slice();
@@ -422,11 +399,12 @@ impl NameIndex {
             if utf16::utf16_len(&name) < 2 || not_name(&name) {
                 continue;
             }
+            let text = passages.get(run.passage).map_or_default(|one| one.text.as_slice());
             raw.push(Hit {
+                sign: Sign::of(text, at, run.end),
                 name,
                 passage: run.passage,
                 at,
-                before: run.before,
             });
         }
         raw
@@ -468,22 +446,6 @@ fn merged(counted: Vec<Hit>) -> Vec<Hit> {
         .collect()
 }
 
-fn places(hits: &[Hit]) -> HashSet<String> {
-    let mut tally: HashMap<&str, (usize, usize)> = HashMap::new();
-    for h in hits {
-        let (all, placed) = tally.entry(h.name.as_str()).or_default();
-        *all += 1;
-        if h.before.as_deref().is_some_and(|b| PLACE_WORDS.contains(&b)) {
-            *placed += 1;
-        }
-    }
-    tally
-        .into_iter()
-        .filter(|&(_, (all, placed))| placed * 2 > all && all >= 2)
-        .map(|(name, _)| name.to_owned())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -505,8 +467,6 @@ mod tests {
         );
         assert_eq!(runs("aMara MaRa Jory Bell Ann Lee Kim"), ["Jory Bell Ann Lee", "Kim"]);
         assert_eq!(lower_words(&units("don't mara- x")), ["don't", "mara"]);
-        assert_eq!(word_before(&units("went to")).as_deref(), Some("to"));
-        assert_eq!(word_before(&units("went 2")), None);
     }
 
     #[test]
