@@ -9,6 +9,7 @@ import 'edge_cover.dart';
 import 'edge_painter.dart';
 import 'edge_words.dart';
 import 'glide.dart';
+import 'keys.dart';
 import 'look.dart';
 
 class EdgePicture extends StatefulWidget {
@@ -275,7 +276,12 @@ class _EdgePictureState extends State<EdgePicture>
       onDecrease: before == null ? null : () => _step(-1),
       hint: asked,
       onTap: asked == null ? null : _release,
-      child: book,
+      child: StageKeys(
+        turn: _step,
+        press: asked == null ? null : _release,
+        radius: 28,
+        child: book,
+      ),
     );
   }
 

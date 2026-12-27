@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
+import 'keys.dart';
 import 'look.dart';
 
 class StageDial extends StatefulWidget {
@@ -73,54 +74,62 @@ class _StageDialState extends State<StageDial> {
       decreasedValue: StageDial.written(_snap(value - widget.step)),
       onIncrease: () => _nudge(1),
       onDecrease: () => _nudge(-1),
-      excludeSemantics: true,
-      child: LayoutBuilder(
-        builder: (context, box) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (_) => setState(() => holding = true),
-          onHorizontalDragUpdate: (event) =>
-              _drag(event.delta.dx, box.maxWidth),
-          onHorizontalDragEnd: (_) => _leave(),
-          onHorizontalDragCancel: () => setState(() => holding = false),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
+      child: StageKeys(
+        turn: _nudge,
+        child: ExcludeSemantics(
+          child: LayoutBuilder(
+            builder: (context, box) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onHorizontalDragStart: (_) => setState(() => holding = true),
+              onHorizontalDragUpdate: (event) =>
+                  _drag(event.delta.dx, box.maxWidth),
+              onHorizontalDragEnd: (_) => _leave(),
+              onHorizontalDragCancel: () => setState(() => holding = false),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Text(widget.label, style: look.detail(look.ink)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            style: look.detail(look.ink),
+                          ),
+                        ),
+                        Text(shown, style: look.name(look.ink, 22)),
+                      ],
                     ),
-                    Text(shown, style: look.name(look.ink, 22)),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      height: 18,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: scope.still
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          height: holding ? 12 : 7,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: look.ink.withValues(alpha: .2),
+                          ),
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor:
+                                ((value - widget.min) /
+                                        (widget.max - widget.min))
+                                    .clamp(0.0, 1.0),
+                            heightFactor: 1,
+                            child: ColoredBox(color: look.ink),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 9),
-                SizedBox(
-                  height: 18,
-                  child: Center(
-                    child: AnimatedContainer(
-                      duration: scope.still
-                          ? Duration.zero
-                          : const Duration(milliseconds: 180),
-                      height: holding ? 12 : 7,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(6),
-                        color: look.ink.withValues(alpha: .2),
-                      ),
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor:
-                            ((value - widget.min) / (widget.max - widget.min))
-                                .clamp(0.0, 1.0),
-                        heightFactor: 1,
-                        child: ColoredBox(color: look.ink),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

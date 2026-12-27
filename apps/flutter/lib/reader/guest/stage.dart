@@ -129,9 +129,11 @@ class _GuestStageState extends State<GuestStage> {
     }
     final at = _scroll.position;
     final step = at.viewportDimension * (down ? .6 : -.6);
-    at.glide(
-      math.min(math.max(at.pixels + step, 0), at.maxScrollExtent),
-      motion(context, 220),
+    unawaited(
+      at.glide(
+        math.min(math.max(at.pixels + step, 0), at.maxScrollExtent),
+        motion(context, 220),
+      ),
     );
     return KeyEventResult.handled;
   }

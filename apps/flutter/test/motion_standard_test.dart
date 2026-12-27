@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/book_route.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
 
 import 'support/page_measure.dart';
 import 'support/phone_tour.dart';
@@ -248,6 +249,38 @@ void main() {
     (_wide, 'library'),
   ]) {
     group('at $window', () {
+      testWidgets('the bar stays where it is while the page grows and '
+          'shrinks', (tester) async {
+        await PhoneTour.run(tester, screen: window, (tour) async {
+          await _find(tour, from);
+          final flight = <Rect>[];
+          Future<void> watch() async {
+            for (var i = 0; i < 30; i++) {
+              await tester.pump(_frame);
+              for (final it in find.byType(ResumeStrip).evaluate()) {
+                if (ModalRoute.of(it) is BookRoute) flight.add(placeOf(it)!);
+              }
+            }
+          }
+
+          await tester.tap(_tile.first);
+          await watch();
+          final rests = flight.last;
+          expect(flight.length, greaterThan(20));
+          await tour.settle();
+          await tester.binding.handlePopRoute();
+          await watch();
+          for (final bar in flight) {
+            expect(
+              (bar.topLeft - rests.topLeft).distance +
+                  (bar.bottomRight - rests.bottomRight).distance,
+              lessThan(MotionLimit.moved),
+              reason: '$flight',
+            );
+          }
+        });
+      });
+
       testWidgets('nothing moves once the page has arrived, however late its '
           'pictures are', (tester) async {
         await PhoneTour.run(tester, screen: window, replies: _slow(), (
