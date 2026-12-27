@@ -60,4 +60,6 @@
         <item>⟦Ţéñ ɱöñţĥš åĝö ŏñé⟧</item>
         <item>⟦Éļéʋéñ ɱöñţĥš åĝö ŏñé ţ⟧</item>
     </string-array>
+    <string name="catch_up_asking">⟦Çåţçĥîñĝ ýöû ûþ… ŏñé ţ⟧</string>
+    <string name="catch_up_failed">⟦Çöûļđñ’ţ çåţçĥ ýöû ûþ ţĥîš ţîɱé. ŏñé ţŵŏ ţĥ⟧</string>
 </resources>

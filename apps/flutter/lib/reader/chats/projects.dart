@@ -11,6 +11,7 @@ import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/dialog_choice.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/phone_sheet.dart';
 import '../components.dart' show humanError, toast;
@@ -570,7 +571,7 @@ class _Choices extends StatelessWidget {
           null,
           () async {
             final made = await newProject(context, rooms, books: chat.books);
-            if (made != null && context.mounted) Navigator.pop(context, made);
+            if (made != null && context.mounted) leavePage(context, made);
           },
         ),
         for (final project in rooms.projects ?? const <ChatProject>[])
