@@ -43,6 +43,7 @@ from uuid import uuid4
 
 import server_doctor
 import server_journey
+import server_mixed
 import server_nights
 import server_requests
 import server_secure
@@ -329,6 +330,9 @@ def bundles(args, work):
             for name, more, change in steps}}, {}
     newer = json.loads(subprocess.run(["tar", "-xOf", args.newer, "manifest.json"], check=True, capture_output=True).stdout)
     first, last = build["build"], newer["build"]
+    assert last > first, "--newer isn't newer enough"
+    if args.mixed_only:
+        return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
     made = {
         "one": (args.bundle, first),
@@ -494,6 +498,10 @@ def check(system, args, files, bad):
                 with told(system, "went from setup to uninstall with one person's reading"):
                     server_journey.check(machine, wp, files, ORCHARD)
                 return
+            if args.mixed_only:
+                with told(system, "worked with an older and a newer app, and with a full disk or no network"):
+                    server_mixed.check(machine, wp, files, ORCHARD, Path(folder))
+                return
             if args.nights_only:
                 with told(system, "updated at night, waited for a reader and refused who may not ask"):
                     machine.run("loginctl enable-linger ada", user="root")
@@ -578,6 +586,7 @@ def main():
     parser.add_argument("--requests-only", action="store_true", help="check only the updates asked for in the app")
     parser.add_argument("--nights-only", action="store_true", help="check only updates at night and who may ask for one")
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
+    parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
