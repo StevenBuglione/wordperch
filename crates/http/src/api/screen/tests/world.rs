@@ -151,6 +151,7 @@ impl World {
             world.put(name, bytes);
         }
         world.install().await;
+        world.choose().await;
         world.look().await;
         world
     }
@@ -165,15 +166,24 @@ impl World {
     }
 
     pub(super) async fn install(&self) {
-        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/samples/hello-video/hello-video.wasm");
+        self.install_from(FILES, "samples/hello-video/hello-video.wasm").await;
+    }
+
+    pub(super) async fn install_from(&self, id: &str, package: &str) {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../plugins")
+            .join(package);
         let host = self.api.plugin_host().await.unwrap();
         host.set_developer(true).await.unwrap();
         host.install(std::fs::read(package).unwrap().into()).await.unwrap();
         let asked = ["folders:read".to_owned(), "storage".to_owned()];
-        host.approve(FILES, &asked).await.unwrap();
+        host.approve(id, &asked).await.unwrap();
+    }
+
+    pub(super) async fn choose(&self) -> Value {
         let folder = json!({"directory": "Films"});
         self.ok(ANN, "POST", &format!("admin/plugins/{FILES}/folders"), &folder)
-            .await;
+            .await
     }
 
     pub(super) async fn look(&self) {

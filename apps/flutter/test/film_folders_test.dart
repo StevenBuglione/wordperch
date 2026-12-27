@@ -11,6 +11,9 @@ class _Folders {
   _Folders(this.names);
   final List<String> names;
   final sent = <Json>[];
+  final folders = <Json>[];
+  bool listed = false;
+  int asked = 0;
 
   Json get _video => {
     'sources': [
@@ -26,6 +29,12 @@ class _Folders {
               'readers': ['owner'],
             },
         ],
+        'folders': {
+          'label': 'Video folders',
+          'folders': folders,
+          'available': folders.isEmpty ? ['Films'] : const <String>[],
+          'reachable': true,
+        },
       },
     ],
   };
@@ -41,7 +50,41 @@ class _Folders {
     );
   }
 
+  http.Response _add(http.BaseRequest request) {
+    folders.add({
+      'id': 'one',
+      'directory': 'Films',
+      'ready': 0,
+      'waiting': 0,
+      'unreadable': 0,
+    });
+    return _answer(http.Request('GET', request.url));
+  }
+
+  http.Response _shelf(http.BaseRequest request) {
+    asked++;
+    return http.Response(
+      jsonEncode({
+        'films': listed,
+        'series': false,
+        'works': [
+          if (listed)
+            {
+              'work': 'tide',
+              'kind': 'film',
+              'title': 'Tide',
+              'pictures': const <Json>[],
+            },
+        ],
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+
   Map<String, Object> get replies => {
+    'POST admin/plugins/files/folders': _add,
+    'GET me/video': _shelf,
     'GET admin/video': _answer,
     'PUT admin/video/sources/files/readers': _answer,
   };
@@ -86,5 +129,32 @@ void main() {
     expect(find.text('Who can watch Films'), findsNothing);
     await tour.tap('A reader');
     expect(folders.sent.single.containsKey('section'), isFalse);
+  });
+
+  visit('A folder just added brings its films to the Library', ['Films'], (
+    tour,
+    folders,
+  ) async {
+    final before = folders.asked;
+    await tour.tap('Add a folder');
+    await tour.tap('Films');
+    await tour.tapStarting('Add ');
+    expect(find.textContaining('Reading'), findsWidgets);
+    folders
+      ..listed = true
+      ..folders.first['ready'] = 1
+      ..folders.first['lookedAt'] = 5;
+    for (var i = 0; i < 12; i++) {
+      await tour.tester.pump(const Duration(seconds: 1));
+    }
+    await tour.settle();
+    expect(folders.asked, greaterThan(before));
+    await tour.visit(['library']);
+    await tour.settle(20);
+    expect(find.text('Films'), findsWidgets);
+    await tour.tester.pump(const Duration(minutes: 2));
+    final settled = folders.asked;
+    await tour.tester.pump(const Duration(minutes: 2));
+    expect(folders.asked, settled);
   });
 }

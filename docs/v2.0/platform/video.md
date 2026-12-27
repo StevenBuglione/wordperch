@@ -371,8 +371,9 @@ use. Video files has `folders:read`, a `folders` section, `ways: ["FILE"]` and n
 The server keeps **its own index** of every source, the way it mirrors [Kavita](library-provider.md). Lists, Home and
 Search never wait for a plugin. The [budgets for large libraries](large-libraries.md) apply, tested with 100,000 items.
 
-- **Changes.** At most every 15 minutes, and when an admin asks, the server reads the changes or compares revisions,
-  then fetches only what differs. An item counts as gone only after a complete list without it.
+- **Changes.** As soon as a plugin has written down what changed in its folders, when an admin asks, and otherwise every
+  15 minutes, the server reads the changes or compares revisions, then fetches only what differs. An item counts as gone
+  only after a complete list without it.
 - **Source off or unreachable.** Its items stay, marked "Your Plex server isn't answering". Another copy plays if there
   is one.
 - **One film, many copies.** The server's own record of a film, series, season or episode is a **screen work**. Copies

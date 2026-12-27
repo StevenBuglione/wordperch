@@ -14,6 +14,7 @@ use crate::folders::Shared;
 use crate::http::{Failure, Method, PluginHttp};
 use crate::manifest::declared::network_host;
 use crate::manifest::{LIBRARY_READ, NETWORK_PREFIX, STORAGE, length};
+use crate::moved::Moved;
 use crate::records::Room;
 use crate::service::{Access, RESERVED};
 use crate::state;
@@ -77,6 +78,7 @@ pub(crate) struct Env {
     pub(crate) service: Option<Access>,
     pub(crate) room: Room,
     pub(crate) unfinished: AtomicBool,
+    pub(crate) films: Option<Moved>,
     pub(crate) withheld: Option<String>,
 }
 
