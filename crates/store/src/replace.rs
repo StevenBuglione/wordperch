@@ -1,6 +1,7 @@
 mod carry;
 mod closed;
 mod foreseen;
+mod helpers;
 mod narrowed;
 mod passwords;
 mod returned;

@@ -267,7 +267,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | **Where** | A phone, the iPad and the web, and rows on the TV's Home. On a wide window the pages open beside the list in Settings. |
 | **The name** | Until the reader gives it one, it follows the words: "Saturday pick" after Sunday became Saturday, and "A line for the evening" after the hour moved to six. A name of the reader's own never changes. |
 | **How long a book is** | A new book says how long it takes. A book being read says what is left, the same number as everywhere else on Home. |
-| **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. |
+| **The doors** | Settings, the plus menu in a chat, and the card on Home after the third finished book. All three go when an admin turns helpers off. Restoring a backup never turns them on again. |
 | **The timer** | One look every 30 seconds, with one question to the database for every reader's helpers together. Each due day has a name of its own in the history, so a restart in the middle can't do it twice. |
 | **Noticing** | A finished book and a new book reach the helpers that wait for one, at the timer's next look. The same thing is told once. When nothing comes of it, nothing is written in the history. A paused helper hears nothing, and nothing piles up for it. A hundred times a day is the most, so a big import can't flood anybody. |
 | **What it would have found** | The preview of such a helper goes through the last twelve finished or new books and shows the first that would have led to something. |
