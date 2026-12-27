@@ -11,7 +11,7 @@ The server is close: it installs, updates, goes back and restores without losing
 - Setting up a server from nothing to an open book passed on Debian 12, Ubuntu 24.04 and Fedora 45. The one-line install command was tried on Debian and Ubuntu. The release page and Tailscale were stand-ins.
 - An update survives a power cut, a full disk and a lost connection, and goes back with what readers wrote since.
 - From the app, on an emulator: updating, going back once, and four refusals: a changed file, a wrong signature, no connection and a full disk.
-- The bundles for x86-64 and ARM are built and signed with a throwaway key. The ARM one has never been started.
+- The bundles for x86-64 and ARM are built and signed with a throwaway key. An earlier ARM bundle (`2af030615`, December 26) passed set-up, reading, backup, restore and restarts, but only on an [emulated ARM processor](platform/server-manager.md#the-bundle-for-arm). No ARM computer has run it.
 - A server contacts nobody by itself, except GitHub when it looks for a new release.
 - Chromium, Firefox and WebKit on Linux read books, also without a connection.
 
@@ -53,7 +53,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | Installing and updating from a signed release | Stand-in: a page on the test machine and a throwaway key. Nothing was downloaded from GitHub | [Releases](platform/server-manager.md#releases), [#346](https://github.com/StevenBuglione/wordperch/issues/346#issuecomment-8119625301) |
 | NixOS, x86-64 | Tested, only for taking over an older server. It needs `nix-ld` | [Takeover](platform/server-takeover.md) |
 | Other Linux with systemd and glibc 2.28 or newer | Should work. Not tested | [Install guide](../../deploy/server-manager.md) |
-| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. Never run on such a computer | [Install guide](../../deploy/server-manager.md#build-the-file) |
+| Linux on 64-bit ARM, such as a Raspberry Pi | Built and signed with a throwaway key. Its programs work on an emulated ARM processor, under an x86-64 kernel. Never run on such a computer, and the secure address wasn't tried | [The bundle for ARM](platform/server-manager.md#the-bundle-for-arm), December 27 |
 | Docker Compose | Tested on Linux x86-64 | [Verification record](IMPLEMENTATION_STATUS.md) |
 | macOS, Windows | Not supported | [#348](https://github.com/StevenBuglione/wordperch/issues/348) |
 | Kavita 0.9.1.4 | Tested against the unmodified program | [Kavita](platform/kavita-component.md) |

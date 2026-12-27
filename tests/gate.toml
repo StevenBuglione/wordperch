@@ -282,6 +282,10 @@ why = "checks the WordPerch Preview install, which holds a real library, from to
 files = ["tests/integration/preview_checks.py"]
 
 [[by_hand]]
+why = "needs KVM, QEMU's translation of ARM programs, a built bundle for ARM and Debian's cloud image"
+files = ["tests/integration/server_arm.py"]
+
+[[by_hand]]
 why = "needs QEMU, two built bundles and the cloud images of Debian, Ubuntu and Fedora"
 files = [
   "tests/integration/server_agent.py",

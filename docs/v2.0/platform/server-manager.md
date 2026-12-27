@@ -437,3 +437,17 @@ With `--contacts-only` it records every name a server looks up and every host it
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
 With `--releases-only` it makes a page of releases with `tools/release/release`, signs it with a key made for the run, and serves it inside the machine. The one-line command installs from it, the app updates from it, a blocked and an older version are refused, and every request the page heard is compared with a plain download.
+
+### The bundle for ARM
+
+`tests/integration/server_arm.py` starts the ARM bundle without an ARM computer. The machine is Debian 12 for x86-64, and QEMU translates each ARM program while it runs. The programs find Nix's ARM C library where a real system has its own.
+
+On December 27, 2026 this passed with the ARM bundle built from `2af030615` on December 26:
+
+- All 80 programs and libraries in use were for ARM. Without the emulator the command didn't start.
+- Setup from nothing, an account, a sign-in, a book with its place, and a page of a PDF.
+- A backup, a restore into a new folder, and signing in again. The place in the book was the one in the backup.
+- Stopping and starting the server, and a power cut. The server came back by itself.
+- `doctor` found nothing broken, and uninstalling removed everything.
+
+It doesn't show how the bundle does on a real ARM computer: its kernel, its own C library and its speed are missing here. The secure address wasn't tried, because its service forbids what the translation needs. Its program only printed its help. AI programs and updates weren't tried either.
