@@ -40,6 +40,7 @@ class HeardPage extends StatefulWidget {
     required this.close,
     this.minimize,
     this.instead,
+    this.about,
     this.contents = false,
     super.key,
   });
@@ -47,7 +48,7 @@ class HeardPage extends StatefulWidget {
   final HeardBook book;
   final VoidCallback close;
   final VoidCallback? minimize;
-  final ValueChanged<CatalogBook>? instead;
+  final ValueChanged<CatalogBook>? instead, about;
   final bool contents;
 
   static const ceiling = .25;
@@ -195,6 +196,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
         leave: _leave,
         goBack: _goBack,
         instead: widget.instead,
+        about: widget.about,
       );
     }
     final page = ListenableBuilder(

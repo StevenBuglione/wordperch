@@ -24,6 +24,8 @@ class _Session extends Fake implements LibrarySession {
   @override
   ResizeImage? lastCover(String id) => null;
   @override
+  bool coverless(String id) => false;
+  @override
   void rememberCover(String id, ResizeImage image) {}
 }
 

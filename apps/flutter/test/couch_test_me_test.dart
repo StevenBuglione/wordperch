@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/domain/test_me.dart';
 import 'package:wordperch_playground/reader/test_me/couch/page.dart';
 
-import 'support/couch.dart' show Remote;
+import 'support/couch.dart';
 import 'support/phone_tour.dart';
 import 'support/test_rounds.dart';
 
@@ -40,6 +40,18 @@ Future<void> _press(PhoneTour tour, Remote key, [int times = 1]) async {
   }
 }
 
+TestRound _telling() {
+  final whole = sampleRound();
+  bool told(TestQuestion question) => question.kind == TestKind.words;
+  return TestRound.of(whole.id, [
+    ...whole.questions.where(told),
+    ...whole.questions.where((question) => !told(question)),
+  ], whole.chapters)!;
+}
+
+bool _answers(WidgetTester tester) =>
+    tester.widget<TextField>(find.byType(TextField)).focusNode!.hasPrimaryFocus;
+
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
@@ -75,6 +87,26 @@ void main() {
       await _press(tour, Remote.select);
       await tour.settle();
       expect(find.byType(CouchTestPage), findsNothing);
+    }),
+  );
+
+  testWidgets(
+    'The arrows lead from the answer to the TV’s keyboard and back',
+    (tester) => _open(tester, round: _telling(), (tour) async {
+      final couch = Couch(tester);
+      await couch.along(Remote.arrowRight, 'Type on your phone', most: 3);
+      await _press(tour, Remote.select);
+      await tour.settle();
+      expect(_answers(tester), isTrue);
+      await _press(tour, Remote.arrowDown);
+      expect(couch.focused, 'Use the TV’s keyboard');
+      await _press(tour, Remote.arrowUp);
+      expect(_answers(tester), isTrue);
+      await _press(tour, Remote.arrowDown);
+      await _press(tour, Remote.select);
+      await tour.settle();
+      expect(find.text('Use the TV’s keyboard'), findsNothing);
+      expect(_answers(tester), isTrue);
     }),
   );
 

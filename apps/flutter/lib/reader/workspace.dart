@@ -1231,8 +1231,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     }
     final from = same ? _boundsOf(dock) : null;
+    final fromDetails = switch (book.shelved) {
+      final shelved? => routes?.showingBook(shelved.id) ?? false,
+      null => false,
+    };
     atBook = true;
-    final instead = await door.show(
+    final onward = await door.show(
       context,
       book,
       from: from,
@@ -1242,7 +1246,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     atBook = false;
     if (!mounted) return;
     session.refresh();
-    if (instead != null) await read(instead);
+    if (onward == null) return;
+    if (!onward.page) return read(onward.book);
+    if (!fromDetails) open(onward.book);
   }
 
   Future<void> read(
