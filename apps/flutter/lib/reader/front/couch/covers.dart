@@ -8,6 +8,7 @@ import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../loan_actions.dart';
 import '../../shelves.dart';
 import '../parts.dart';
 import '../reading_length.dart';
@@ -163,6 +164,7 @@ class BookLane extends StatelessWidget {
 String bookName(BuildContext context, CatalogBook book, CoverWords says) => [
   book.title,
   if (book.recorded) context.words.libraryAudiobook,
+  ?loanStanding(context, book),
   if (says == CoverWords.place) ?placeStanding(context, book) else ?book.author,
   if (says == CoverWords.time) ?readingLength(context, book),
 ].join(', ');
@@ -188,16 +190,16 @@ String? posterLine(
   LibrarySession session,
   CatalogBook book,
   CoverWords says,
-) => switch (says) {
-  CoverWords.place => placeStanding(context, book),
-  CoverWords.time => readingLength(context, book),
-  CoverWords.author when book.percent > 0 && !book.estimate => placeStanding(
-    context,
-    book,
-  ),
-  CoverWords.author when book.recorded => readingLength(context, book),
-  CoverWords.author => BookTales.of(session).now(book).length(context),
-};
+) =>
+    loanStanding(context, book) ??
+    switch (says) {
+      CoverWords.place => placeStanding(context, book),
+      CoverWords.time => readingLength(context, book),
+      CoverWords.author when book.percent > 0 && !book.estimate =>
+        placeStanding(context, book),
+      CoverWords.author when book.recorded => readingLength(context, book),
+      CoverWords.author => BookTales.of(session).now(book).length(context),
+    };
 
 class AllCell extends StatelessWidget {
   const AllCell(this.name, {this.size = CouchSize.cover, super.key});

@@ -175,6 +175,7 @@
     <string name="library_book_completed">Completado</string>
     <string name="library_book_notes_empty">Las notas que tomes mientras lees este libro se reúnen aquí.</string>
     <string name="library_book_borrowed_until">Prestado por %1$s hasta el %2$s</string>
+    <string name="library_book_loan_short">%1$s, hasta el %2$s</string>
     <string name="library_book_original_file">Archivo original</string>
     <string name="library_book_original_note">El archivo tal como lo guarda tu biblioteca, con su propio diseño, para abrirlo en otra app.</string>
     <string name="library_copies_title">Leer desde</string>
