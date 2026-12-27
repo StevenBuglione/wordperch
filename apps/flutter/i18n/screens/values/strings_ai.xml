@@ -18,6 +18,8 @@
 
     <!-- Who answered and how long it took -->
     <string name="ai_free_model">free model</string>
+    <string name="ai_chatgpt_chooses">ChatGPT’s choice</string>
+    <string name="ai_home_voice">Home voice</string>
     <string name="ai_elapsed_seconds">%1$d s</string>
 
     <!-- The activity indicator, as a screen reader says it -->

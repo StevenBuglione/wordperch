@@ -4,6 +4,7 @@ import '../../data/model_usage.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/model_words.dart';
 import '../intelligence/usage_words.dart';
 
 class AnswerReceipt extends StatefulWidget {
@@ -67,10 +68,13 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
 
   List<Widget> fields(ModelReceipt r) => [
     fact(context.words.studyReceiptProvider, r.providerLabel(context.words)),
-    fact(context.words.studyReceiptModel, r.model),
-    if (r.requestedModel != null) ...[
+    fact(context.words.studyReceiptModel, modelTitle(context.words, r.model)),
+    if (r.requestedModel case final asked?) ...[
       text(
-        context.words.studyReceiptSubstituted(r.model, r.requestedModel),
+        context.words.studyReceiptSubstituted(
+          modelTitle(context.words, r.model),
+          modelTitle(context.words, asked),
+        ),
         15,
         color: muted,
       ),

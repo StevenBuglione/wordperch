@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../panel_row.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
+import 'model_words.dart';
 
 class ModelOverview extends StatelessWidget {
   const ModelOverview(
@@ -119,7 +120,7 @@ class ModelOverview extends StatelessWidget {
           for (final model in state.models)
             PanelRow(
               ListTile(
-                title: Text(model.label),
+                title: Text(modelTitle(context.words, model.label)),
                 subtitle: Text(
                   model.usable
                       ? context.words.settingsReady

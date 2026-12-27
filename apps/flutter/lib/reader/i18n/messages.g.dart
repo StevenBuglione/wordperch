@@ -1110,6 +1110,7 @@ class ReaderStrings {
   String get aiBookStale => _language == 'es' ? "Sin conexión. Esto es lo que había antes." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé öƒƒļîñé. Ţĥîš îš ŵĥåţ ŵåš ĥéŕé ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé⟧" : "You’re offline. This is what was here before.";
   String get aiBookWaitsOnline => _language == 'es' ? "Lo que WordPerch recuerda sobre este libro estará aquí cuando vuelvas a tener conexión." : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ ŴöŕđÞéŕçĥ ŕéɱéɱƀéŕš åƀöûţ ţĥîš ƀööķ ŵîļļ ƀé ĥéŕé ŵĥéñ ýöû’ŕé ƀåçķ öñļîñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "What WordPerch remembers about this book will be here when you’re back online.";
   String aiChatMore(Object? v1) => _language == 'es' ? "Más opciones de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƒöŕ $v1 ŏñé⟧" : "More for $v1";
+  String get aiChatgptChooses => _language == 'es' ? "Lo que elija ChatGPT" : kDebugMode && _language == 'en-XA' ? "⟦ÇĥåţĜÞŢ’š çĥöîçé ŏñé ţ⟧" : "ChatGPT’s choice";
   String get aiChatgptPrivacy => _language == 'es' ? "Envía a OpenAI el pasaje que elijas y tu pregunta." : kDebugMode && _language == 'en-XA' ? "⟦Šéñđš ţĥé þåššåĝé ýöû çĥööšé åñđ ýöûŕ ǫûéšţîöñ ţö ÖþéñÅÎ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Sends the passage you choose and your question to OpenAI.";
   String aiChatsAbout(Object? v1) => _language == 'es' ? "Chats sobre $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çĥåţš åƀöûţ $v1 ŏñé⟧" : "Chats about $v1";
   String aiChatsAndMore(Object? v1, Object? v2) => _language == 'es' ? "$v1 y $v2 más" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åñđ $v2 ɱöŕé ŏñé⟧" : "$v1 and $v2 more";
@@ -1219,6 +1220,7 @@ class ReaderStrings {
   String get aiHistoryOut => _language == 'es' ? "Sesión cerrada" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñéđ öûţ ŏñé⟧" : "Signed out";
   String aiHistoryRefused(Object? v1) => _language == 'es' ? "$v1 pidió iniciar sesión de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åšķéđ ƒöŕ å ñéŵ šîĝñ-îñ ŏñé ţŵŏ⟧" : "$v1 asked for a new sign-in";
   String get aiHistoryTitle => _language == 'es' ? "Inicios de sesión recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ šîĝñ-îñš ŏñé⟧" : "Recent sign-ins";
+  String get aiHomeVoice => _language == 'es' ? "Voz de casa" : kDebugMode && _language == 'en-XA' ? "⟦Ĥöɱé ʋöîçé ŏñé⟧" : "Home voice";
   String get aiIndicatorDone => _language == 'es' ? "Listo" : kDebugMode && _language == 'en-XA' ? "⟦Đöñé ŏ⟧" : "Done";
   String aiJobCatchUp(Object? v1) => _language == 'es' ? "Ponerte al día con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ûþ öñ $v1 ŏñé⟧" : "Catch up on $v1";
   String aiJobDefine(Object? v1) => _language == 'es' ? "Definir «$v1»" : kDebugMode && _language == 'en-XA' ? "⟦Đéƒîñé “$v1” ŏñé⟧" : "Define “$v1”";

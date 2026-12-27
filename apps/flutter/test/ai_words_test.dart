@@ -5,6 +5,7 @@ import 'package:wordperch_playground/domain/activity.dart';
 import 'package:wordperch_playground/reader/chat/chat_words.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/intelligence/activity_words.dart';
+import 'package:wordperch_playground/reader/intelligence/model_words.dart';
 import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 import 'package:wordperch_playground/reader/thinking/words.dart';
 
@@ -231,5 +232,33 @@ void main() {
     };
     expect(lookedUp(_en, recap), 'Read chapters 1–4, searched the book');
     expect(lookedUp(_es, recap), 'Leyó los capítulos 1–4, buscó en el libro');
+  });
+
+  test('a model the server names itself is named in the reader’s language', () {
+    final kept = {
+      "ChatGPT's choice": (
+        'ChatGPT’s choice',
+        'Lo que elija ChatGPT',
+        '../../crates/providers-api/src/catalog.rs',
+      ),
+      'Home voice': (
+        'Home voice',
+        'Voz de casa',
+        '../../crates/providers/src/remote.rs',
+      ),
+    };
+    for (final MapEntry(:key, value: (english, spanish, source))
+        in kept.entries) {
+      expect(File(source).readAsStringSync(), contains('"$key"'));
+      expect(modelTitle(_en, key), english);
+      expect(modelTitle(_es, key), spanish);
+      final job = _job('done', provider: {'model': key, 'label': 'ChatGPT'});
+      expect(job.ended(_es, '8 s'), contains(spanish));
+      final message = {
+        'provider': {'model': key, 'label': 'ChatGPT'},
+      };
+      expect(answerLine(_es, message, null), contains(spanish));
+    }
+    expect(modelTitle(_es, 'Sonnet 5.6'), 'Sonnet 5.6');
   });
 }

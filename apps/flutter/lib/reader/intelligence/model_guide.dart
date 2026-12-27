@@ -15,7 +15,7 @@ String runningName(ReaderStrings w, ModelSettings state, String task) {
       state.find(running.wanted)?.service ?? w.optionsUnavailable,
     _ => switch (running.model) {
       final model? when model.service == model.label => model.label,
-      final model? => '${model.service} · ${model.label}',
+      final model? => '${model.service} · ${modelTitle(w, model.label)}',
       null => w.optionsUnavailable,
     },
   };

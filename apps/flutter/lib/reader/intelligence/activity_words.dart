@@ -1,6 +1,7 @@
 import '../../domain/activity.dart';
 import '../../domain/task_state.dart';
 import '../i18n/language.dart';
+import 'model_words.dart';
 import 'problem_words.dart';
 
 extension ActionWords on JobAction {
@@ -96,11 +97,13 @@ extension JobWords on ActivityJob {
     _ => w.aiFeatureOther,
   };
 
-  String ended(ReaderStrings w, String when) => [
-    feature(w),
-    ?(free ? w.aiFreeModel : provider?['model'] ?? provider?['label']),
-    when,
-  ].join(' · ');
+  String? _model(ReaderStrings w) {
+    final named = (provider?['model'] ?? provider?['label']) as String?;
+    return named == null ? null : modelTitle(w, named);
+  }
+
+  String ended(ReaderStrings w, String when) =>
+      [feature(w), ?(free ? w.aiFreeModel : _model(w)), when].join(' · ');
 
   String detail(ReaderStrings w, int now) {
     final seconds =

@@ -155,7 +155,7 @@ class _StudyModelsState extends State<StudyModels> {
                     ),
                   for (final model in choices)
                     ListTile(
-                      title: Text(model.label),
+                      title: Text(modelTitle(ctx.words, model.label)),
                       subtitle: Text(model.service),
                       selected: model.id == resolved,
                       trailing: model.id == resolved
