@@ -171,6 +171,7 @@ class LiftedPlayer extends StatelessWidget {
       mobile: true,
       typeScale: MediaQuery.textScalerOf(context).scale(1),
       wrapped: item.heard ? ListeningMetrics.credited : 0,
+      corners: ListeningMetrics.cornersIn(context),
     );
     final room = frame.height - PortraitDock.height;
     final lift = (room / (screen.height - PortraitDock.height)).clamp(0.0, 1.0);
@@ -259,18 +260,20 @@ class LiftedPlayer extends StatelessWidget {
                             held == null ? ink : null,
                             shown: const Interval(.35, 1).transform(carried),
                             tones: night,
-                            child: ListeningControls.lifting(
-                              player,
-                              title: item.book.title,
-                              short: layout.short,
-                              gapY: layout.gapY,
-                              expanded: expanded,
-                              lift: lift,
-                              collapse: collapse,
-                              credit: item.heard
-                                  ? player.credit(context.words)
-                                  : null,
-                              hasBookmarks: !item.heard && !session.offline,
+                            child: layout.lettered(
+                              ListeningControls.lifting(
+                                player,
+                                title: item.book.title,
+                                short: layout.short && !layout.landscape,
+                                gapY: layout.gapY,
+                                expanded: expanded,
+                                lift: lift,
+                                collapse: collapse,
+                                credit: item.heard
+                                    ? player.credit(context.words)
+                                    : null,
+                                hasBookmarks: !item.heard && !session.offline,
+                              ),
                             ),
                           ),
                         ),
