@@ -95,6 +95,7 @@ With the row showing, Left and Right move along it.
 - **Back after a pause.** Focus and Listen show extras beside a paused sentence for eight seconds. Back puts those away first, then leaves. After stepping to another sentence, the first Back returns to your place.
 - **Back from a panel.** On Page, closing a panel returns to the button that opened it. In Focus and Listen it returns to the paused sentence instead, so one Select reads on.
 - **Listen on Home or on a book's page is itself a Play.** It starts reading aloud. On every other device Listen opens paused.
+- **A card in Continue Reading on the TV means "go on".** Like Continue Watching, it plays: a book is read aloud from its place.
 - **Text size.** The TV draws on a fixed canvas, so the system text size doesn't change the player.
 
 ## Playback and place
