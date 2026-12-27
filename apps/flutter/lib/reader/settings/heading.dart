@@ -202,14 +202,14 @@ class PhoneSettingsPage extends StatelessWidget {
     this.title,
     this.groups, {
     this.sheet = false,
-    this.rides = false,
+    this.pictured = false,
     this.leading,
     this.actions = const [],
     super.key,
   });
   final String title;
   final List<Widget> groups;
-  final bool sheet, rides;
+  final bool sheet, pictured;
   final Widget? leading;
   final List<Widget> actions;
   @override
@@ -227,7 +227,6 @@ class PhoneSettingsPage extends StatelessWidget {
         SettingsHeading(
           title,
           inSheet: sheet,
-          rides: rides,
           leading: leading,
           actions: actions,
         ),
@@ -242,7 +241,7 @@ class PhoneSettingsPage extends StatelessWidget {
             SliverPadding(
               padding: EdgeInsets.fromLTRB(
                 edge,
-                short || rides || paned
+                short || pictured || paned
                     ? 10
                     : sheet
                     ? 30
@@ -268,13 +267,12 @@ class SettingsHeading extends StatelessWidget {
   const SettingsHeading(
     this.title, {
     this.inSheet = false,
-    this.rides = false,
     this.leading,
     this.actions = const [],
     super.key,
   });
   final String title;
-  final bool inSheet, rides;
+  final bool inSheet;
   final Widget? leading;
   final List<Widget> actions;
 
@@ -397,9 +395,7 @@ class SettingsHeading extends StatelessWidget {
 
   Widget _besideTabs(BuildContext context) {
     final lowered = _lowered(context);
-    final name = rides || lowered
-        ? RidingTitle(_label(context))
-        : _label(context);
+    final name = lowered ? RidingTitle(_label(context)) : _label(context);
     return GlassGroup(
       child: Container(
         height: room(context),
@@ -466,7 +462,7 @@ class SettingsHeading extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: rides ? RidingTitle(_label(context)) : _label(context),
+                  child: _label(context),
                 ),
               ),
               if (inSheet)

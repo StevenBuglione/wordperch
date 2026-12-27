@@ -156,7 +156,7 @@ class BackupActions extends StatelessWidget {
 
   static String keepingNote(ReaderStrings w, ServerBackups found) => [
     found.nightly ? w.backupsNightlyNote : w.backupsNoNightlyNote,
-    if (!found.keyCopied) w.backupsKeyNote,
+    if (!found.keyCopied) w.backupsElsewhereNote,
   ].join(' ');
 }
 
