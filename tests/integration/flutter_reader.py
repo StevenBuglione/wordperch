@@ -187,7 +187,11 @@ def sign_out(page):
             # That button was on a page that was leaving, so Settings and its account row are here now.
             expect(account.first).to_be_visible()
     if account.count():
-        account.first.click()
+        try:
+            account.first.click(timeout=3000)
+        except BrowserTimeout:
+            # That row was on the page that was leaving, so the account's own page is here now.
+            expect(button(page, WORDS.settingsSignOut)).to_be_visible()
         page.wait_for_timeout(350)
         button(page, WORDS.settingsSignOut).click()
     page.wait_for_timeout(350)
