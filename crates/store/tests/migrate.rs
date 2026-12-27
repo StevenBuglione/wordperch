@@ -210,7 +210,7 @@ fn a_newer_database_is_refused_and_left_byte_for_byte() {
 #[test]
 fn a_migration_an_earlier_build_went_past_is_refused_and_nothing_changes() {
     let install = Install::new();
-    let shipped = without("104");
+    let shipped = without("116");
     Migrator::new(&install.state, &install.assets)
         .migrations(&shipped)
         .run()
@@ -222,9 +222,9 @@ fn a_migration_an_earlier_build_went_past_is_refused_and_nothing_changes() {
         assert_eq!(
             error.to_string(),
             format!(
-                "This database is at schema {newest} but never had migration 104 (V104__book_space.sql), which this \
+                "This database is at schema {newest} but never had migration 116 (V116__listing_age_limit.sql), which this \
                  build has. Nothing was changed. Start the build that last opened this database, or restore a backup \
-                 from before schema 104."
+                 from before schema 116."
             )
         );
         assert!(matches!(error.schema(), Some(SchemaError::Skipped { .. })));

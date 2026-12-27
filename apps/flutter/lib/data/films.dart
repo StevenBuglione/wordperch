@@ -24,6 +24,7 @@ export 'api/models.g.dart'
         VideoSeason,
         VideoShelf,
         VideoSubtitleTrack,
+        VideoWatched,
         VideoWithin,
         VideoWork;
 
@@ -166,6 +167,11 @@ class Films extends ChangeNotifier {
         work: work,
         body: VideoOffTvChange(offTv: off),
       );
+
+  Future<List<VideoWatched>> history({int? before}) async =>
+      (await _calls.getVideoHistory(before: before)).watched;
+
+  Future<void> forgetHistory() => _calls.forgetVideoHistory();
 
   Future<VideoPlay> play(String work, {bool trailer = false}) {
     final body = VideoPlayRequest(

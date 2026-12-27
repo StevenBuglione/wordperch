@@ -18,6 +18,9 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+sys.path.append(str(Path(__file__).resolve().parents[2] / "tools/dev"))
+import silent  # noqa: E402,F401  Nothing started here can make a sound.
+
 ROOT = Path(__file__).resolve().parents[2]
 WITHIN = 90
 

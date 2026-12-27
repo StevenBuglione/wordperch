@@ -89,4 +89,6 @@ A real Tailscale account was tried on December 25, 2026, on a clean Debian 12 vi
 - Through the public relay, a 10.8 MB file arrived at about 3 MB a second, and one connection held for 81 seconds.
 - After a restart of the computer the address was back in 15 seconds, without a new sign-in.
 
-Not tried yet: a phone, music or a live voice conversation through the public relay, shared and tagged devices on a real tailnet, and an ARM computer. Recognising a person ("Continue as …") isn't built. The program tells the server whose device connects, and nothing uses it yet.
+The whole way was walked on December 27, 2026, with stand-ins for Tailscale and Let's Encrypt and an Android emulator: the one command in a terminal, both approvals, the setup link in the app, the first account, and a book open on the phone, all over the secure address. The person typed only `Enter` and the number of the book folder. A two-way connection like a voice conversation passed 4,200 pieces of 50 ms each way unchanged, with two silent minutes in between.
+
+Not tried on a real tailnet yet: a phone, music or a live voice conversation through the public relay, shared and tagged devices on a real tailnet, and an ARM computer. Recognising a person ("Continue as …") isn't built. The program tells the server whose device connects, and nothing uses it yet.

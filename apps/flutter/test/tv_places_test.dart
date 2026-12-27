@@ -27,6 +27,7 @@ class Home {
   bool online = true, losesReplies = false;
   int ahead = 0;
   int saves = 0;
+  int? began;
 
   int now() => DateTime.now().millisecondsSinceEpoch ~/ 1000 + ahead;
 
@@ -49,7 +50,10 @@ class Home {
   http.Response _json(Object body) => http.Response(
     jsonEncode(body),
     200,
-    headers: {'content-type': 'application/json'},
+    headers: {
+      'content-type': 'application/json',
+      if (began case final began?) 'wordperch-reading-began': '$began',
+    },
   );
 
   http.Response? answer(http.BaseRequest request) {
@@ -59,7 +63,10 @@ class Home {
       return href == null ? http.Response('', 204) : _json(_place);
     }
     final wanted = jsonDecode((request as http.Request).body) as Json;
-    final fits = href == null || wanted['expectedRevision'] == revision;
+    final known = int.parse(request.headers['WordPerch-Reading-Began'] ?? '-1');
+    final fits =
+        href == null ||
+        wanted['expectedRevision'] == revision && known >= (began ?? -1);
     if (fits) {
       href = wanted['href'] as String;
       offset = wanted['offset'] as int;
@@ -264,6 +271,27 @@ void main() {
     expect(find.byType(TwoPlaces), findsNothing);
     expect(r.offset, greaterThan(here));
     expect((home.by, home.href, home.offset), ('TV', r.href, r.offset));
+  });
+
+  sofa('a book started again: reading on never brings the old place back', (
+    sofa,
+    home,
+    r,
+  ) async {
+    home.began = 0;
+    await sofa.press(right, 4);
+    await pass(sofa, 3);
+    home.phone(r.edition.chapters[0], 0);
+    home.began = home.revision;
+    await sofa.tester.sendKeyEvent(right);
+    await pass(sofa, 2);
+    expect(find.text(w.placeBegun), findsOneWidget);
+    await pass(sofa, 21);
+    expect(find.byType(TwoPlaces), findsNothing);
+    await sofa.press(right);
+    await pass(sofa, 35);
+    expect((home.by, home.offset), ('Kitchen phone', 0));
+    expect(r.offset, greaterThan(0));
   });
 
   testWidgets('Play on the phone goes on here while the TV still asks', (

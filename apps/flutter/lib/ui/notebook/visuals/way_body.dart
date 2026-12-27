@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/notebook_visuals/note_sheet.dart';
 import '../../../domain/notebook_visuals/told.dart';
 import '../../cover_tint.dart';
+import '../../fit_words.dart';
 import '../../haptics.dart';
 import '../../press.dart';
 import '../../tokens.dart';
@@ -126,9 +127,9 @@ class _WayBodyState extends State<WayBody> {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Expanded(
-              child: Text(
+              child: FitWords(
                 trial == null ? _name(way.shown) : caption,
-                style: style.strong,
+                style.strong,
               ),
             ),
             if (now && !stacked) Text(copy.wayNow, style: style.small),
@@ -525,9 +526,9 @@ class _Small extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Text(name, style: look.strong),
+        FitWords(name, look.strong),
         const SizedBox(height: 2),
-        Text(about, style: look.small),
+        FitWords(about, look.small),
       ],
     ),
     radius: UiCorner.group,

@@ -14,6 +14,7 @@ use wordperch_store::{Connection, Error, Result, now};
 
 use super::library::Own;
 use super::told::{Here, Said, lost};
+use super::unread::{self, FAILED, shown};
 use super::{Opened, diary, opened};
 use crate::Services;
 use crate::api::account::{Call, Stop, ok};
@@ -108,7 +109,7 @@ impl Made {
     }
 
     pub(super) fn of<S: Services>(helper: &Helper) -> Result<Self> {
-        let creation = S::Creations::read(&helper.file).map_err(|_| Error::Failure("helper_failed"))?;
+        let creation = S::Creations::read(&helper.file).map_err(|_| Error::Failure(FAILED))?;
         Ok(Self {
             example: helper.example.clone(),
             file: helper.file.clone(),
@@ -124,7 +125,7 @@ pub(super) fn made<S: Services>(example: &str, language: Language) -> Result<Mad
         .iter()
         .find(|(id, _)| *id == example)
         .ok_or(Error::Failure("helper_not_found"))?;
-    let creation = S::Creations::read(file).map_err(|_| Error::Failure("helper_failed"))?;
+    let creation = S::Creations::read(file).map_err(|_| Error::Failure(FAILED))?;
     Ok(Made {
         example: Some(example.to_owned()),
         file: (*file).to_owned(),
@@ -179,7 +180,7 @@ pub(super) fn ahead<S: Services>(here: &Here<'_, S>, said: Said<'_>, rule: &str,
     let asked = here.asked(said, kept, Because::Time, Screen::Own);
     let done = S::Creations::run(said.creation, rule, &asked, &here.own, None::<&Nobody>);
     here.own.sound()?;
-    let ran = done.map_err(|_| Error::Failure("helper_failed"))?;
+    let ran = done.map_err(|_| Error::Failure(FAILED))?;
     drop(S::Creations::keep(said.creation, kept, &ran.changes));
     Ok(ran)
 }
@@ -229,14 +230,34 @@ impl Opened {
         then.card(said, &kept, screen)
     }
 
+    fn promised<S: Services>(
+        &self,
+        db: &Connection,
+        zone: &Zone,
+        shown: (Said<'_>, Screen),
+        due: &Due,
+        kept: Kept,
+    ) -> Result<Option<t::HelperCard>> {
+        match self.announced::<S>(db, zone, shown, due, kept) {
+            Err(Error::Failure(FAILED)) => Ok(None),
+            card => card.map(Some),
+        }
+    }
+
     pub(super) fn page<S: Services>(&self, db: &Connection, id: &str) -> Result<t::Helper> {
         self.check::<S>(db)?;
         let helper = self.one::<S>(db, id)?;
+        let page = shown(self.whole::<S>(db, helper.clone()))?;
+        Ok(page.unwrap_or_else(|| unread::page::<S>(helper, self.language)))
+    }
+
+    fn whole<S: Services>(&self, db: &Connection, helper: Helper) -> Result<t::Helper> {
         let made = Made::of::<S>(&helper)?;
         let said = made.said();
         let zone = zone::<S>(db, &helper.principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let lost = lost(&here.own, said);
+        let id = &helper.id;
         let kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
         let written = diary::writes(said.creation).then(|| diary::shown::<S>(db, &here, &helper, &kept));
@@ -252,8 +273,11 @@ impl Opened {
         if bare(&card)
             && let (Some(due), Some(next)) = (due, &next)
         {
-            card = self.announced::<S>(db, &zone, (said, self.screen(helper.on_tv)), &due, kept)?;
-            card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
+            let shown = (said, self.screen(helper.on_tv));
+            if let Some(promised) = self.promised::<S>(db, &zone, shown, &due, kept)? {
+                card = promised;
+                card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
+            }
         }
         card.diary = written.map(|written| written.card);
         Ok(t::Helper {
@@ -313,8 +337,9 @@ impl Opened {
         };
         if bare(&card)
             && let Some(due) = &due
+            && let Some(promised) = self.promised::<S>(db, zone, (said, Screen::Own), due, kept)?
         {
-            card = self.announced::<S>(db, zone, (said, Screen::Own), due, kept)?;
+            card = promised;
         }
         Ok(t::HelperRow {
             state,
@@ -334,7 +359,10 @@ impl Opened {
         let zone = zone::<S>(db, principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let own = S::Helpers::list(db, principal)?;
-        let rows = own.into_iter().map(|helper| self.row(db, &here, &zone, helper));
+        let rows = own.into_iter().map(|helper| {
+            let row = shown(self.row(db, &here, &zone, helper.clone()))?;
+            Ok(row.unwrap_or_else(|| unread::row::<S>(helper, self.language)))
+        });
         let helpers = rows.collect::<Result<Vec<_>>>()?;
         let books = here.pictured(here.own.some(EXAMPLE_BOOKS)?)?;
         let newest = here.own.highlights(EXAMPLE_BOOKS)?;
@@ -456,6 +484,28 @@ impl Opened {
         Ok(t::HelperHistory { runs, versions })
     }
 
+    fn on_home<S: Services>(
+        &self,
+        db: &Connection,
+        here: &Here<'_, S>,
+        helper: Helper,
+    ) -> Result<Option<t::HomeHelper>> {
+        let made = Made::of::<S>(&helper)?;
+        let said = made.said();
+        if !said.creation.shows.iter().any(|show| show.at == Place::Home) || !lost(&here.own, said).is_empty() {
+            return Ok(None);
+        }
+        let kept = S::Helpers::kept(db, &helper.id)?;
+        let card = here.card(said, &kept, self.screen(helper.on_tv))?;
+        Ok((!bare(&card)).then_some(t::HomeHelper {
+            id: helper.id,
+            example: helper.example,
+            name: helper.name,
+            icon: helper.icon,
+            card,
+        }))
+    }
+
     pub(super) fn cards<S: Services>(&self, db: &Connection, zone: &Zone, day: i64) -> Result<Vec<t::HomeHelper>> {
         let here = self.here::<S>(db, zone, day);
         let tv = self.reader.device.is_some();
@@ -464,22 +514,7 @@ impl Opened {
             if helper.state != State::On || (tv && !helper.on_tv) {
                 continue;
             }
-            let made = Made::of::<S>(&helper)?;
-            let said = made.said();
-            if !said.creation.shows.iter().any(|show| show.at == Place::Home) || !lost(&here.own, said).is_empty() {
-                continue;
-            }
-            let card = here.card(said, &S::Helpers::kept(db, &helper.id)?, self.screen(helper.on_tv))?;
-            if bare(&card) {
-                continue;
-            }
-            cards.push(t::HomeHelper {
-                id: helper.id,
-                example: helper.example,
-                name: helper.name,
-                icon: helper.icon,
-                card,
-            });
+            cards.extend(shown(self.on_home(db, &here, helper))?.flatten());
         }
         Ok(cards)
     }

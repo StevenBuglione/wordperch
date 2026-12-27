@@ -29,6 +29,6 @@ pub trait Watching<D: Db> {
     fn report(tx: &D::Tx<'_>, reader: &str, work: &str, report: &Report<'_>) -> Result<(), D::Failure>;
     fn mark(tx: &D::Tx<'_>, reader: &str, work: &str, watched: bool, now: i64) -> Result<(), D::Failure>;
     fn keep_off_tv(tx: &D::Tx<'_>, reader: &str, work: &str, off: bool) -> Result<(), D::Failure>;
-    fn history(db: &D::Conn, viewer: Viewer<'_>, before: Option<i64>, most: u32) -> Result<Vec<Watched>, D::Failure>;
+    fn history(db: &D::Conn, viewer: Viewer<'_>, before: Option<i64>, most: usize) -> Result<Vec<Watched>, D::Failure>;
     fn forget_history(tx: &D::Tx<'_>, reader: &str) -> Result<(), D::Failure>;
 }

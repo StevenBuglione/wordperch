@@ -34,6 +34,9 @@ import time
 import tomllib
 from xml.etree import ElementTree
 
+sys.path.append(str(Path(__file__).resolve().parent))
+import silent  # noqa: E402,F401  Nothing started here can make a sound.
+
 TOOLS = Path(__file__).resolve().parent
 INVENTORY = Path(os.environ.get("WORDPERCH_MACHINES", Path.home() / ".config/wordperch/machines.toml"))
 APP, ACTIVITY = "com.wordperch.app.preview", "com.wordperch.app.MainActivity"

@@ -78,7 +78,7 @@ tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & st
 tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , activity : Activity < '_ > , now : i64) -> Result < () , D :: Failure >
 tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
 tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
-tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the turn may use")] pub struct Offers { pub nothing : bool , pub book : bool , pub acts : bool , pub chats : bool , pub passage : bool , pub pages : bool , }
+tools::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] # [expect (clippy :: struct_excessive_bools , reason = "each flag is one independent thing the turn may use")] pub struct Offers { pub nothing : bool , pub book : bool , pub acts : bool , pub chats : bool , pub passage : bool , pub project : bool , pub pages : bool , }
 tools::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , pub removes : bool , }
 tools::const AGENT_BOOK_CHARS: i32
 tools::const AGENT_PASSAGE_CHARS: i32
@@ -104,9 +104,11 @@ turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct OpenPage 
 turn::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Said { pub now : String , pub before : String , pub question : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub thread : String , pub message : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub numbered : bool , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub spent : Option < Limit > , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TurnBook { pub id : String , pub title : String , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TurnProject { pub id : String , pub books : Vec < TurnBook > , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Unmet { pub reason : & 'static str , pub words : String , }
 turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Wrote { pub page : String , pub change : String , pub revision : i64 , }
-turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub drawing : Option < Drawing > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub result_bytes : Option < u32 > , }
+turn::# [derive (Debug , Clone)] pub struct TurnFor { pub reader : String , pub book : Option < String > , pub project : Option < TurnProject > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub drawing : Option < Drawing > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub result_bytes : Option < u32 > , }
 turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }
 turn::const GRACE_SECONDS: u64
 turn::impl Drawing : std :: fmt :: Debug
@@ -127,11 +129,12 @@ turn::impl TurnGrant::fn live_tools (& self) -> & [Tool]
 turn::impl TurnGrant::fn renew (& self)
 turn::impl TurnGrant::fn revoke (& self)
 turn::impl TurnGrant::fn spend (& self , sent : i32)
+turn::impl TurnProject::fn holds (& self , book : & str) -> bool
 turn::impl TurnTokens::fn grant (& self , secret : & str) -> Option < Arc < TurnGrant > >
 turn::impl TurnTokens::fn grants (& self) -> std :: sync :: MutexGuard < '_ , HashMap < String , Arc < TurnGrant > > >
 turn::impl TurnTokens::fn mint (& self , turn : TurnFor , budget : TurnBudget , listener : Listener ,) -> Result < String , wordperch_crypto :: Error >
 turn::impl TurnTokens::fn revoke (& self , turn : & str)
-turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub drawing : Option < Drawing > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub result_bytes : Option < u32 > , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub whole : AtomicI32 , pub chars : AtomicI32 , pub whole_chars : AtomicI32 , pub revoked : AtomicBool , pub desk : Mutex < PageDesk > , }
+turn::pub struct TurnGrant { pub reader : String , pub book : Option < String > , pub project : Option < TurnProject > , pub thread : Option < String > , pub turn : String , pub live : Option < Live > , pub drawing : Option < Drawing > , pub passage : Option < String > , pub spoken : bool , pub acts : bool , pub chats : bool , pub result_bytes : Option < u32 > , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub whole : AtomicI32 , pub chars : AtomicI32 , pub whole_chars : AtomicI32 , pub revoked : AtomicBool , pub desk : Mutex < PageDesk > , }
 turn::pub type Listener = Box < dyn Fn (ToolEvent) + Send + Sync > ;
 turn::pub type LiveCall = Arc < dyn Fn (& str , & str) -> Result < String , Unmet > + Send + Sync > ;
 turn::pub type LiveQuestion = Arc < dyn Fn () -> Pin < Box < dyn Future < Output = Option < Asked > > + Send > > + Send + Sync > ;

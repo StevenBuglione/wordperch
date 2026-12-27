@@ -30,13 +30,42 @@ class PlaceChart {
       size.width * .56 / math.max(24, whole.width),
     );
     final near = math.max(far * 1.42, size.shortestSide / 62);
+    final close = value('near', 0);
+    double room(PlaceSpot spot, String side) =>
+        goal ? glide.goal((spot.id, side)) : glide.of((spot.id, side));
+    var fits = far;
+    for (final high in spots) {
+      for (final low in spots) {
+        final down = low.at.dy - high.at.dy;
+        if (down <= 0) continue;
+        final free = size.height - room(high, 'above') - room(low, 'below');
+        fits = math.min(fits, free / down);
+      }
+    }
+    fits = math.max(fits, far * .5);
+    var least = double.negativeInfinity, most = double.infinity;
+    for (final spot in spots) {
+      final from = (spot.at.dy - whole.center.dy) * fits;
+      least = math.max(least, room(spot, 'above') - from);
+      most = math.min(most, size.height - room(spot, 'below') - from);
+    }
+    final half = size.height / 2;
+    final centre = least > most
+        ? (least + most) / 2
+        : math.min(most, math.max(least, half));
+    final moved = (centre - half) / math.max(1, size.height);
     return PlaceChart(
       size: size,
       middle: Offset(value('x', whole.center.dx), value('y', whole.center.dy)),
-      anchor: Offset(value('across', .5), value('down', .5)),
-      scale: lerpDouble(far, near, value('near', 0))!,
+      anchor: Offset(
+        value('across', .5),
+        value('down', .5) + moved * (1 - close),
+      ),
+      scale: lerpDouble(fits, near, close)!,
     );
   }
+
+  static const top = 22.0, foot = 16.0;
 
   static Rect _whole(List<PlaceSpot> spots) => spots.isEmpty
       ? const Rect.fromLTWH(0, 0, 100, 130)

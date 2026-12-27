@@ -470,19 +470,34 @@ async fn a_restart_after_filing_files_nothing_more() {
     );
 }
 
+async fn by_itself(session: &Session) {
+    jobs::spawn(&session.world.api);
+    spawn(&session.world.api);
+    let mut left = 600;
+    while left > 0 && session.jobs("done") == 0 {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        left -= 1;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn it_keeps_notes_on_a_server_with_only_its_own_books() {
+    let session = Session::new();
+    let folders = "DELETE FROM library_active_source; UPDATE library_connection SET base_url=''";
+    session.world.db.execute_batch(folders).unwrap();
+    session.will(vec![Step::Fill(answer())]);
+    by_itself(&session).await;
+    assert!(!session.world.api.serves_library().await, "no Kavita is connected");
+    assert_eq!((session.sent(), session.titles().len()), (1, 3));
+}
+
 #[tokio::test(start_paused = true)]
 async fn it_keeps_a_readers_notes_unless_they_turned_it_off() {
     for on in [false, true] {
         let session = Session::new();
         keep_notes(&session, on);
         session.will(vec![Step::Fill(answer())]);
-        jobs::spawn(&session.world.api);
-        spawn(&session.world.api);
-        let mut left = 600;
-        while left > 0 && session.jobs("done") == 0 {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            left -= 1;
-        }
+        by_itself(&session).await;
         assert_eq!(
             (session.sent(), session.titles().len()),
             if on { (1, 3) } else { (0, 0) }

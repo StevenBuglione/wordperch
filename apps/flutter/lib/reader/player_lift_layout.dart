@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/widgets.dart';
 
 import 'held_shape.dart' show HeldLift;
+import 'listening_controls.dart';
 import 'listening_layout.dart';
 import 'player_seat.dart';
 import 'portrait_dock.dart';
@@ -33,8 +35,64 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
   final bool playing, question, rtl;
   final double spread, lift, expanded;
 
+  void _beside(Size size) {
+    final wide = screen.width - insets.horizontal;
+    final cover = layout.cover(wide), apart = layout.gap(wide);
+    final column = layout.controls(wide);
+    final start = insets.left + (wide - cover - apart - column) / 2;
+    final drift = (size.width - screen.width) / 2;
+    final top = insets.top + layout.top(question);
+    final middle = (top + screen.height - insets.bottom - layout.foot) / 2;
+    double mirrored(double left, double width) =>
+        rtl ? size.width - left - width : left;
+
+    final bar = PlayerSeat.barOf(heard: seat.heard);
+    final small = seat.within(const Offset(13, 6.5) & bar);
+    final opened = seat.opened(layout) * (playing ? 1 : .91);
+    final seated = Rect.fromCenter(
+      center: Offset(start + cover / 2 + drift, middle),
+      width: opened.width,
+      height: opened.height,
+    );
+    final risen = Rect.lerp(small, seated, lift)!;
+    final kept = (1 - expanded) * ListeningControls.coverRoom;
+    final left = math.max(
+      lerpDouble(5, start + cover + apart + drift, expanded)!,
+      risen.right + 12 - kept,
+    );
+    final width = math.min(
+      lerpDouble(size.width - 10, column, expanded)!,
+      size.width - 5 - left,
+    );
+    final controls = layoutChild(
+      LiftPart.controls,
+      BoxConstraints.tightFor(width: width),
+    );
+    positionChild(
+      LiftPart.controls,
+      Offset(mirrored(left, width), (middle - controls.height / 2) * lift),
+    );
+
+    final settled =
+        Offset(mirrored(risen.left, risen.width), risen.top) & risen.size;
+    final jacket = switch (held) {
+      final held? => Rect.lerp(held.jacket, settled, held.carried)!,
+      null => settled,
+    };
+    layoutChild(LiftPart.jacket, BoxConstraints.tight(jacket.size));
+    positionChild(LiftPart.jacket, jacket.topLeft);
+    layoutChild(LiftPart.grip, BoxConstraints.tight(_grip));
+    positionChild(
+      LiftPart.grip,
+      Offset((size.width - _grip.width) / 2, 8 + (insets.top + 11.5) * lift),
+    );
+  }
+
+  static const _grip = Size(60, 5);
+
   @override
   void performLayout(Size size) {
+    if (layout.beside) return _beside(size);
     final room = size.height - PortraitDock.height;
     final edge = 5 + (layout.horizontal - 5) * expanded;
     final controlsWidth = math.min(
@@ -52,7 +110,8 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
         top -
         layout.height -
         layout.gapY -
-        controls.height;
+        controls.height -
+        layout.foot;
     final center = const Interval(
       .5,
       1,
@@ -86,7 +145,7 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     };
     layoutChild(LiftPart.jacket, BoxConstraints.tight(jacket.size));
     positionChild(LiftPart.jacket, jacket.topLeft);
-    layoutChild(LiftPart.grip, BoxConstraints.tight(const Size(60, 5)));
+    layoutChild(LiftPart.grip, BoxConstraints.tight(_grip));
     final gripY = 8 + (insets.top + 11.5) * lift;
     positionChild(
       LiftPart.grip,

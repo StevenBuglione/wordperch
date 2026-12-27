@@ -118,6 +118,7 @@
     <string name="app_connect_not_wordperch">That address answered, but not as a WordPerch server.</string>
     <!-- %1$s is the server's address. -->
     <string name="app_connect_unreachable">Can't reach %1$s. Check the address and that this device is on the same network.</string>
+    <string name="app_connect_untrusted">This device doesn't trust the certificate of %1$s. Check the date on this device. If it's right, the server needs a certificate from a known provider, such as Let's Encrypt.</string>
     <string name="app_connect_not_set_up">This server isn't set up yet. Finish setup in a browser first.</string>
     <string name="app_save_needs_server">Connect to your server to save a book.</string>
     <!-- %1$s is a tab's name, said after tapping the tab already at its root. -->

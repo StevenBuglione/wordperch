@@ -117,6 +117,14 @@ class BookLine {
   final String words, href;
   final int? chapter;
   final int start, end;
+
+  bool repeats(BookLine other) =>
+      href == other.href &&
+      start < other.end &&
+      other.start < end &&
+      (_plain.contains(other._plain) || other._plain.contains(_plain));
+
+  String get _plain => words.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
 class CatchUpItem {
@@ -156,6 +164,19 @@ class CatchUp {
   final List<CatchUpNote> notes;
   final List<NamedChapter> chapters;
   final bool ideas;
+
+  List<BookLine> get lastMarks => [
+    if (lastLines case final last?)
+      for (final line in marked)
+        if (line.repeats(last)) line,
+  ];
+  List<BookLine> get otherMarks => switch (lastLines) {
+    final last? => [
+      for (final line in marked)
+        if (!line.repeats(last)) line,
+    ],
+    null => marked,
+  };
 
   bool get written => now != null;
   bool get empty =>

@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/hint_ink.dart';
 import '../ui/menu_look.dart';
+import '../ui/whole_label.dart';
 import '../ui/worded_end.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -29,6 +30,11 @@ class NoteSearch extends StatelessWidget {
         ink = Tones.of(context).ink;
     final phone = displayOf(context).mobile;
     final hint = phone ? w.clientSearchNotes : w.notesSearch;
+    final faint = type(
+      tv ? 24 : 15,
+      color: phone ? hintInk(context) : ink.withValues(alpha: .65),
+    );
+    final (plain, whole) = WholeLabel.of(context, hint, faint);
     void clear() {
       search.clear();
       index.query('');
@@ -49,7 +55,8 @@ class NoteSearch extends StatelessWidget {
               autocorrect: false,
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
-                hintText: hint,
+                hintText: plain,
+                hint: whole,
                 suffixIcon: phone && search.text.isNotEmpty
                     ? Press(
                         w.notesClearSearch,
@@ -69,10 +76,7 @@ class NoteSearch extends StatelessWidget {
                 filled: true,
                 fillColor: ink.withValues(alpha: .06),
                 isDense: true,
-                hintStyle: type(
-                  tv ? 24 : 15,
-                  color: phone ? hintInk(context) : ink.withValues(alpha: .65),
-                ),
+                hintStyle: faint,
                 prefixIcon: WpGlyph(Icons.search, size: tv ? 30 : 18),
                 prefixIconConstraints: BoxConstraints(
                   minHeight: tv ? 68 : 48,
@@ -282,7 +286,7 @@ class NoteBrowser extends StatelessWidget {
     final count = index.visible.length,
         multiple = index.catalog.sources.length > 1;
     final stacked = stacksRows(context);
-    Widget filter(String label, bool books, bool on) {
+    Widget filter(String label, bool books, bool on, {bool named = false}) {
       final shown = Builder(
         builder: (anchor) => Press(
           label,
@@ -296,7 +300,11 @@ class NoteBrowser extends StatelessWidget {
                 : null,
             child: Row(
               children: [
-                Expanded(child: text(label, tv ? 24 : 15, lines: 1)),
+                Expanded(
+                  child: named
+                      ? text(label, tv ? 24 : 15, lines: 1)
+                      : FitLine(text(label, tv ? 24 : 15, lines: 1)),
+                ),
                 WpGlyph(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
               ],
             ),
@@ -315,7 +323,12 @@ class NoteBrowser extends StatelessWidget {
       spacing: tv ? 14 : 8,
       children: [
         if (multiple)
-          filter(index.book ?? w.notesAllBooks, true, index.source != null),
+          filter(
+            index.book ?? w.notesAllBooks,
+            true,
+            index.source != null,
+            named: index.book != null,
+          ),
         filter(
           filterLabel(w, index.filter),
           false,

@@ -37,12 +37,14 @@ class AudiobookServer {
     chapter(1, 0, title: 'The Crossing'),
   ];
   Json? place;
+  int? began;
+  final marked = <({String? at, bool finished})>[];
   int leftOut = 0;
   bool away = false, losesReply = false, hidesDetails = false, renews = false;
   final saves = <http.Request>[];
   final asked = <({int part, int from, int to})>[];
   int breaksAfter = -1;
-  Future<void>? slow;
+  Future<void>? slow, unheard;
   String reader = 'alice';
   String? refusal;
   String tag = '"one"';
@@ -88,7 +90,9 @@ class AudiobookServer {
       place = {
         'part': part,
         'atMs': at,
-        'revision': ((place?['revision'] as int?) ?? 0) + 1,
+        'revision': place == null
+            ? math.max(began ?? 1, 1)
+            : (place!['revision'] as int) + 1,
         'savedAt': 1700000000,
         'savedBy': ?device,
       };
@@ -105,8 +109,25 @@ class AudiobookServer {
     'place': ?place,
   };
 
-  http.Response _json(Object body, [int status = 200]) =>
-      http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+  void startAgain({int part = 0, int at = 0}) {
+    elsewhere(part, at);
+    began = place!['revision'] as int;
+  }
+
+  void startOver() {
+    began = ((place?['revision'] as int?) ?? 0) + 1;
+    place = null;
+  }
+
+  Map<String, String> get _said => {
+    if (began case final began?) 'wordperch-reading-began': '$began',
+  };
+
+  http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+    utf8.encode(jsonEncode(body)),
+    status,
+    headers: _said,
+  );
 
   Future<http.Response> answer(http.Request request) async {
     if (away) throw http.ClientException('away');
@@ -127,6 +148,13 @@ class AudiobookServer {
       await slow;
       return _part(request, part);
     }
+    if (path.last == 'marks') {
+      marked.add((
+        at: request.headers['WordPerch-Finished-At'],
+        finished: (jsonDecode(request.body) as Json)['finished'] as bool,
+      ));
+      return _json(const <String, Object>{});
+    }
     if (path.last == 'me') {
       return _json({
         'id': reader,
@@ -141,9 +169,12 @@ class AudiobookServer {
           : _json({'code': refusal}, 404);
     }
     if (request.method == 'GET') {
-      return place == null ? http.Response('', 204) : _json(place!);
+      return place == null
+          ? http.Response('', 204, headers: _said)
+          : _json(place!);
     }
     saves.add(request);
+    await unheard;
     final body = jsonDecode(request.body) as Json;
     final key = request.headers['Idempotency-Key'];
     if (_receipts[key] case final before?) return _json(before);
@@ -154,13 +185,20 @@ class AudiobookServer {
     final expected = display
         ? body['expectedRevision'] as int? ?? 0
         : int.parse(request.headers['If-Match']?.replaceAll('"', '') ?? '0');
-    final stale = expected != known;
+    final reading = int.tryParse(
+      request.headers['WordPerch-Reading-Began'] ?? '',
+    );
+    final over = began != null && reading != null && reading < began!;
+    final stale = expected != known || over;
     if (!stale) {
       elsewhere(
         body['part'] as int,
         body['atMs'] as int,
         device: display ? 'Living room TV' : body['device'] as String?,
       );
+      if (began != null && request.headers['WordPerch-New-Reading'] == 'true') {
+        began = place!['revision'] as int;
+      }
       if (key != null) _receipts[key] = place!;
     }
     if (losesReply) {

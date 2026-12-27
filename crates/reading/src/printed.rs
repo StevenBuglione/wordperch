@@ -98,6 +98,11 @@ fn stretches(db: &Connection, editions: &[String]) -> Result<HashMap<String, Vec
     Ok(found)
 }
 
+pub(crate) fn only_named(db: &Connection, edition: &str) -> Result<bool> {
+    let chapters = chapters(db, edition)?;
+    Ok(!chapters.is_empty() && chapters.iter().all(|one| one.number.is_none()))
+}
+
 pub(crate) fn reached(db: &Connection, edition: &str, (href, offset): (&str, i32)) -> Result<Option<i32>> {
     let chapters = chapters(db, edition)?;
     if chapters.iter().all(|one| one.number.is_none()) {

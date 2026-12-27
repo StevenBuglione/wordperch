@@ -4,12 +4,12 @@ use rusqlite::{Connection, named_params};
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::titles::{UNTITLED, from_passage, from_question, numbered};
-use wordperch_intelligence_api::spaces::Fence;
-use wordperch_store::{CachedReads as _, Result};
+use wordperch_intelligence_api::spaces::{Fence, Space};
+use wordperch_store::Result;
 
 use super::clean_title;
 use crate::assistant::decode_some;
-use crate::spaces::heard;
+use crate::spaces::{heard, visible};
 use crate::tasks::model::Context;
 
 const CHOSEN: char = ' ';
@@ -18,7 +18,7 @@ const OPENING: i64 = 12;
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Among<'a> {
     Every,
-    Book(&'a str),
+    Space(&'a Space),
     Beside(&'a str),
 }
 
@@ -41,27 +41,13 @@ struct Asked {
 struct Kept {
     id: String,
     title: String,
-    book: Option<String>,
+    home: Option<String>,
     book_title: Option<String>,
     asked: Vec<Asked>,
 }
 
 pub(super) fn chosen_by_reader(title: &str) -> String {
     format!("{title}{CHOSEN}")
-}
-
-pub(crate) fn visible(db: &Connection, message: &str, at: Option<&Fence>) -> Result<bool> {
-    let Some(at) = at else {
-        return Ok(true);
-    };
-    Ok(db.query_row_cached(
-        "SELECT EXISTS (SELECT 1 FROM ai_place WHERE subject='message' AND subject_id=:message AND edition_id=:edition
-            AND (section,utf16_offset)<=(:section,:offset))",
-        named_params! {
-            ":message": message, ":edition": at.edition, ":section": at.section, ":offset": at.offset,
-        },
-        |r| r.get(0),
-    )?)
 }
 
 impl Kept {
@@ -109,20 +95,20 @@ impl Kept {
 }
 
 fn kept(db: &Connection, reader: &str, among: Among<'_>) -> Result<Vec<Kept>> {
-    let (every, book, beside) = match among {
+    let (every, space, beside) = match among {
         Among::Every => (true, None, None),
-        Among::Book(book) => (false, Some(book), None),
+        Among::Space(space) => (false, Some(space.id()), None),
         Among::Beside(thread) => (false, None, Some(thread)),
     };
     let mut statement = db.prepare_cached(
-        "SELECT t.id, t.title, t.book_id, t.book_title, m.id, substr(m.text,1,600), m.context FROM ai_thread t
-            LEFT JOIN ai_message m ON m.thread_id=t.id AND m.role='reader' AND m.seq<=:opening
-            WHERE t.principal_id=:reader AND (:every OR t.book_id IS CASE WHEN :beside IS NULL THEN :book
-                ELSE (SELECT s.book_id FROM ai_thread s WHERE s.id=:beside) END)
+        "SELECT t.id, t.title, coalesce(t.project_id,t.book_id), t.book_title, m.id, substr(m.text,1,600), m.context
+            FROM ai_thread t LEFT JOIN ai_message m ON m.thread_id=t.id AND m.role='reader' AND m.seq<=:opening
+            WHERE t.principal_id=:reader AND (:every OR coalesce(t.project_id,t.book_id) IS CASE WHEN :beside IS NULL
+                THEN :space ELSE (SELECT coalesce(s.project_id,s.book_id) FROM ai_thread s WHERE s.id=:beside) END)
             ORDER BY t.created_at, t.id, m.seq",
     )?;
     let mut rows = statement.query(named_params! {
-        ":opening": OPENING, ":reader": reader, ":every": every, ":book": book, ":beside": beside,
+        ":opening": OPENING, ":reader": reader, ":every": every, ":space": space, ":beside": beside,
     })?;
     let mut found: Vec<Kept> = Vec::new();
     while let Some(r) = rows.next()? {
@@ -131,7 +117,7 @@ fn kept(db: &Connection, reader: &str, among: Among<'_>) -> Result<Vec<Kept>> {
             found.push(Kept {
                 id,
                 title: r.get(1)?,
-                book: r.get(2)?,
+                home: r.get(2)?,
                 book_title: r.get(3)?,
                 asked: Vec::new(),
             });
@@ -162,14 +148,14 @@ impl Names {
         let mut taken: HashSet<(Option<String>, String)> = chats
             .iter()
             .filter(|(_, name)| name.from.is_none())
-            .map(|(chat, name)| (chat.book.clone(), name.title.clone()))
+            .map(|(chat, name)| (chat.home.clone(), name.title.clone()))
             .collect();
         let mut names = HashMap::with_capacity(chats.len());
         for (chat, mut name) in chats {
             if name.from.is_some() {
                 let free = (1..=taken.len().saturating_add(1))
                     .map(|count| numbered(&name.title, count))
-                    .find(|title| taken.insert((chat.book.clone(), title.clone())));
+                    .find(|title| taken.insert((chat.home.clone(), title.clone())));
                 name.title = free.unwrap_or(name.title);
             }
             names.insert(chat.id, name);
@@ -177,7 +163,7 @@ impl Names {
         Ok(Self(names))
     }
 
-    pub(crate) fn shown(&self, db: &Connection, thread: &str, at: Option<&Fence>) -> Result<Option<String>> {
+    pub(crate) fn shown(&self, db: &Connection, thread: &str, at: Option<&[Fence]>) -> Result<Option<String>> {
         let Some(name) = self.0.get(thread) else {
             return Ok(None);
         };
@@ -187,7 +173,7 @@ impl Names {
         })
     }
 
-    pub(crate) fn told(&self, db: &Connection, thread: &str, at: &Fence) -> Result<Option<String>> {
+    pub(crate) fn told(&self, db: &Connection, thread: &str, at: &[Fence]) -> Result<Option<String>> {
         let from = self.0.get(thread).and_then(|name| name.from.as_deref());
         match from {
             Some(message) if !heard(db, message)? => Ok(None),

@@ -11,6 +11,7 @@ mod library;
 mod sunday;
 mod suspects;
 mod turned;
+mod widened;
 
 use workspace_hack as _;
 

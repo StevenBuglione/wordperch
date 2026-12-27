@@ -343,6 +343,7 @@ fn every_turn_tool() -> BTreeSet<&'static str> {
         acts: true,
         chats: true,
         passage: true,
+        project: false,
         pages: true,
     };
     <Tested as Services>::McpTools::turn_names(every).into_iter().collect()
@@ -352,6 +353,7 @@ fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
     let asked = TurnFor {
         reader: ANN.into(),
         book: book.map(str::to_owned),
+        project: None,
         thread: Some(thread.to_owned()),
         turn: turn.to_owned(),
         live: None,

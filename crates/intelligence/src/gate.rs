@@ -357,7 +357,7 @@ impl Sender<TaskResult> for Tasked<'_> {
             chat.then_some(TURN_SECONDS)
         };
         let streamed = self.guard.as_ref().map(|guard| {
-            let keyed = request.book.is_some() && (chat || request.aloud.is_some());
+            let keyed = (request.book.is_some() || request.several) && (chat || request.aloud.is_some());
             Arc::new(Streamed::new(receipt.task(), Arc::clone(guard), &request, keyed))
         });
         if let Some(streamed) = &streamed {

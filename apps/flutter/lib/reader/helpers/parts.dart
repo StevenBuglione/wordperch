@@ -48,6 +48,7 @@ String? helperBookTime(BuildContext context, HelperBook book) => switch ((
 String helperProblem(BuildContext context, Object error) => switch (error) {
   ApiFailure(code: 'helpers_off') => context.words.helpersTurnedOff,
   ApiFailure(code: 'helpers_full') => context.words.helpersEnough,
+  ApiFailure(code: 'helper_enough') => context.words.helpersRests,
   ApiFailure(code: 'helper_entry_changed') => context.words.helpersEntryChanged,
   _ => humanError(error),
 };

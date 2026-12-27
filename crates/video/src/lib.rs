@@ -186,7 +186,7 @@ impl wordperch_video_api::Watching<Sqlite> for Video {
         watching::keep_off_tv(tx, reader, work, off)
     }
     #[inline]
-    fn history(db: &Connection, viewer: Viewer<'_>, before: Option<i64>, most: u32) -> Result<Vec<Watched>> {
+    fn history(db: &Connection, viewer: Viewer<'_>, before: Option<i64>, most: usize) -> Result<Vec<Watched>> {
         watching::history(db, viewer, before, most)
     }
     #[inline]

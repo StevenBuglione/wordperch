@@ -165,8 +165,15 @@ class Recording extends ChangeNotifier with HeardBook {
   @override
   CatalogBook? shelved;
 
-  void furtherOn(String? device, {int? chapter, Duration? gone, DateTime? at}) {
+  void furtherOn(
+    String? device, {
+    int? chapter,
+    Duration? gone,
+    DateTime? at,
+    bool begun = false,
+  }) {
     elsewhere = (
+      begun: begun,
       device: device,
       at: at ?? DateTime(2026),
       chapter: chapter,

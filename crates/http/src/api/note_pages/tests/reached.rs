@@ -51,7 +51,7 @@ async fn a_journal_gathers_notes_and_questions_until_a_page_uses_them() {
     world
         .db
         .execute(
-            "INSERT INTO ai_place VALUES('message', 'chat-1-1', 'e1', 0, 100, 1)",
+            "INSERT INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own) VALUES('message', 'chat-1-1', 'e1', 0, 100, 1)",
             [],
         )
         .unwrap();

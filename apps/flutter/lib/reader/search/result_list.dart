@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../artwork.dart';
 import '../collection_page.dart';
 import '../components.dart';
@@ -400,9 +401,8 @@ class _SearchScope extends StatelessWidget {
         showCheckmark: false,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         visualDensity: VisualDensity.standard,
-        label: Text(
-          label,
-          style: type(tv ? 22 : 15, bold: true, color: tone.ink),
+        label: FitLine(
+          Text(label, style: type(tv ? 22 : 15, bold: true, color: tone.ink)),
         ),
         backgroundColor: tone.ink.withValues(alpha: .06),
         selectedColor: tone.ink.withValues(alpha: .16),

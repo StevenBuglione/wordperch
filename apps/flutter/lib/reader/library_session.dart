@@ -90,6 +90,21 @@ class LibrarySession extends ChangeNotifier {
     if (!_disposed && _filmOnTv.value == film) _filmOnTv.value = null;
   }
 
+  Future<bool> finish(String book, {required bool over}) async {
+    final left = downloads?.finishes;
+    if (!offline) {
+      try {
+        await browse.change(book, 'finished', over);
+        return true;
+      } on ApiFailure catch (failure) {
+        if (left == null || !failure.unavailable) rethrow;
+      }
+    }
+    if (left == null) throw const ApiFailure(0, 'not_saved');
+    await left.keep(book, over: over);
+    return false;
+  }
+
   void Function()? cancelReconnect;
   double _screenPixels() =>
       PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
@@ -244,6 +259,17 @@ class LibrarySession extends ChangeNotifier {
   );
   static const _coversOnTv = 40 << 20;
   late final homeRest = HomeRest(api, offline: offline);
+
+  Future<bool> keepsProjects() async {
+    if (_projects || startProject == null) return _projects;
+    try {
+      await Conversations(api, reader.id).projects();
+      return _projects = true;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
@@ -260,6 +286,8 @@ class LibrarySession extends ChangeNotifier {
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
+  void Function(String name, List<CatalogBook> books)? startProject;
+  bool _projects = false;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)

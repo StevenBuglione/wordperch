@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use wordperch_intelligence_api::spaces::Space;
 use wordperch_intelligence_api::voice::Place;
 use wordperch_library_api::ReaderEdition;
 use wordperch_library_api::bookmarks::{self, Bookmarks as _};
@@ -93,7 +94,8 @@ impl Acting<'_> {
     }
 
     fn changed(&self) {
-        self.tasks.announce(self.reader, Event::Space(self.book.to_owned()));
+        self.tasks
+            .announce(self.reader, Event::Space(Space::Book(self.book.to_owned())));
     }
 
     pub(super) fn undo<C: crate::Config>(&mut self, id: &str, wanted: Option<Kept>) -> Value {

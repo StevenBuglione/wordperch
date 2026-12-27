@@ -4,7 +4,7 @@
 )]
 
 use rusqlite::{Connection, params};
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_library::offline;
 use wordperch_reading::evidence;
 use wordperch_reading::position::{self, Saved, TvSave};
@@ -45,6 +45,7 @@ fn request(offset: i32) -> CheckpointRequest {
         href: "one.xhtml".into(),
         offset,
         device: Some(" Pixel 9 ".into()),
+        reading: Reading::default(),
     }
 }
 
@@ -94,6 +95,7 @@ fn a_tv_keeps_a_newer_place_and_clamps_its_own() {
                     offset: 500,
                     expected_revision: None,
                     saved_by: Some("TV"),
+                    reading: Reading::default(),
                 },
             )?;
             assert!(saved);
@@ -107,6 +109,7 @@ fn a_tv_keeps_a_newer_place_and_clamps_its_own() {
                     offset: 3,
                     expected_revision: Some(7),
                     saved_by: Some("TV"),
+                    reading: Reading::default(),
                 },
             )?;
             assert!(!saved, "another device saved since");
@@ -120,7 +123,8 @@ fn a_tv_keeps_a_newer_place_and_clamps_its_own() {
                         href: "two.xhtml",
                         offset: 3,
                         expected_revision: None,
-                        saved_by: None
+                        saved_by: None,
+                        reading: Reading::default(),
                     }
                 ),
                 Err(Error::Failure("book_not_found"))

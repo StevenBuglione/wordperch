@@ -3,7 +3,7 @@
     python3 tests/integration/flutter_two_sounds.py web [built]               # Chromium and WebKit; built: a page already made
     python3 tests/integration/flutter_two_sounds.py page built                # makes that page on a computer without browsers
     python3 tests/integration/flutter_two_sounds.py apk built.apk             # makes that app without an emulator
-    tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_sounds.py android [phone|tv] [built.apk]
+    tools/dev/lock emulator-phone -- python3 tests/integration/flutter_two_sounds.py android [phone|tablet|tv] [built.apk]
     python3 tests/integration/flutter_two_sounds.py apple                     # on the Mac, with a booted simulator
     python3 tests/integration/flutter_two_sounds.py formats web               # any of these with a book in each format instead
 
@@ -96,11 +96,12 @@ def web(folder, built):
     return well
 
 
-def android(folder, tv, built):
+def android(folder, device, built):
     from android_emulator import emulator_app
 
     apk = Path(built).resolve() if built else staged(folder, "android") / APK
-    with emulator_app(Path(folder), tv=tv, apk=apk) as adb:
+    tv = device == "tv"
+    with emulator_app(Path(folder), tv=tv, tablet=device == "tablet", apk=apk) as adb:
         adb("logcat", "-c")
         packages = adb("shell", "pm", "list", "packages", "com.wordperch").decode().split()
         package = packages[0].removeprefix("package:")
@@ -110,7 +111,7 @@ def android(folder, tv, built):
         while time.monotonic() < limit and not ("two-sounds: all passed" in said or "two-sounds: failed" in said):
             time.sleep(2)
             said = adb("logcat", "-d", "-s", "flutter").decode(errors="replace")
-        return judge("Android TV emulator" if tv else "Android phone emulator", said)
+        return judge(f"Android {'TV' if tv else device} emulator", said)
 
 
 def apple(folder, simulator):
@@ -157,7 +158,7 @@ if __name__ == "__main__":
         if kind == "web":
             passed = web(temporary, given)
         elif kind == "android":
-            passed = android(temporary, given == "tv", more[1] if more[1:] else None)
+            passed = android(temporary, given or "phone", more[1] if more[1:] else None)
         elif kind == "apple":
             passed = apple(temporary, given or "WP iPhone")
         else:

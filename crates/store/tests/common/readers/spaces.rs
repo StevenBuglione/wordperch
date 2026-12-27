@@ -29,7 +29,36 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "the places chats depend on",
         since: 104,
-        sql: Sql::Same("SELECT * FROM ai_place ORDER BY subject, subject_id, edition_id"),
+        sql: Sql::Changed {
+            at: super::PROJECTS,
+            before: "SELECT * FROM ai_place ORDER BY subject, subject_id, edition_id",
+            after: "SELECT subject, subject_id, edition_id, section, utf16_offset, own FROM ai_place ORDER BY subject, subject_id, edition_id",
+        },
+    },
+    Fact {
+        name: "the book each of those places is in",
+        since: super::PROJECTS,
+        sql: Sql::Same("SELECT subject, subject_id, edition_id, book_id FROM ai_place ORDER BY 1, 2, 3"),
+    },
+    Fact {
+        name: "projects",
+        since: super::PROJECTS,
+        sql: Sql::Same("SELECT * FROM ai_project ORDER BY id"),
+    },
+    Fact {
+        name: "the books of a project",
+        since: super::PROJECTS,
+        sql: Sql::Same("SELECT * FROM ai_project_book ORDER BY project_id, position"),
+    },
+    Fact {
+        name: "the chats of a project",
+        since: super::PROJECTS,
+        sql: Sql::Same("SELECT id, project_id FROM ai_thread WHERE project_id IS NOT NULL ORDER BY id"),
+    },
+    Fact {
+        name: "the books a chat in a project could draw on",
+        since: super::PROJECTS,
+        sql: Sql::Same("SELECT * FROM ai_chat_book ORDER BY thread_id, book_id"),
     },
     Fact {
         name: "notebook pages",
@@ -254,6 +283,16 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "where a reader is in an audiobook",
         since: super::AUDIOBOOKS,
         sql: Sql::Same("SELECT * FROM audiobook_place ORDER BY principal_id, recording_id"),
+    },
+    Fact {
+        name: "where a reader's current reading of a text began",
+        since: super::READING_STARTS,
+        sql: Sql::Same("SELECT * FROM reading_start ORDER BY principal_id, edition_id"),
+    },
+    Fact {
+        name: "where a reader's current reading of a recording began",
+        since: super::READING_STARTS,
+        sql: Sql::Same("SELECT * FROM audiobook_start ORDER BY principal_id, recording_id"),
     },
     Fact {
         name: "the music a reader chose under an audiobook",

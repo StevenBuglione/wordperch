@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -11,9 +14,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func client(t *testing.T, mode bool, log *bytes.Buffer) *http.Client {
+	t.Helper()
+	return waiting(t, mode, 0, log)
+}
+
+func waiting(t *testing.T, mode bool, wait time.Duration, log io.Writer) *http.Client {
 	t.Helper()
 	folder := t.TempDir()
 	if err := writeAuthority(folder); err != nil {
@@ -28,7 +37,7 @@ func client(t *testing.T, mode bool, log *bytes.Buffer) *http.Client {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { listener.Close() })
-	stub := &server{authority: authority, canaries: []string{"planted"}, out: log,
+	stub := &server{authority: authority, canaries: []string{"planted"}, out: log, wait: wait,
 		vendor: vendor{tool: mode, meaning: "She left.", evidence: "left at dawn"}}
 	go func() { _ = stub.serve(listener) }()
 	roots := x509.NewCertPool()
@@ -70,6 +79,32 @@ func TestEachVendorAnswersAndAsksForAToolFirst(t *testing.T) {
 		if !strings.Contains(answered, "left at dawn") || !strings.Contains(log.String(), `"asked":false,"canary":false`) {
 			t.Errorf("%s: %s %s", address, answered, log)
 		}
+	}
+}
+
+func TestAnAnswerThatNeverEndsSaysWhenTheProgramHangsUp(t *testing.T) {
+	const model = "https://openrouter.ai/api/v1/chat/completions"
+	said, log := io.Pipe()
+	lines := bufio.NewScanner(said)
+	next := func() string { lines.Scan(); return lines.Text() }
+	go func() {
+		ctx, stop := context.WithCancel(context.Background())
+		request, _ := http.NewRequestWithContext(ctx, http.MethodPost, model, strings.NewReader(`{"stream":true}`))
+		response, err := waiting(t, false, time.Hour, log).Do(request)
+		if err == nil {
+			_, _ = response.Body.Read(make([]byte, 8))
+		}
+		stop()
+	}()
+	for _, event := range []string{"start", "begun", "hung-up"} {
+		if line := next(); !strings.Contains(line, `"event":"`+event+`"`) {
+			t.Fatalf("%s: %s", event, line)
+		}
+	}
+	quick := &bytes.Buffer{}
+	late := post(t, waiting(t, false, time.Millisecond, quick), model, `{"stream":true}`)
+	if !strings.Contains(late, "left at dawn") || !strings.Contains(quick.String(), `"event":"request"`) {
+		t.Errorf("a late answer: %s %s", late, quick)
 	}
 }
 

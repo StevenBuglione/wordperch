@@ -4,6 +4,7 @@ use serde_json::Value;
 use super::message::Message;
 use super::{ModelChoice, ReasoningSource, Step, Task, ToolCall};
 use crate::rules::spaces::NOTE_LABEL;
+use crate::spaces::Space;
 use crate::tasks::wire::{Mode, Obj, Wire};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +14,8 @@ pub struct Thread {
     pub mode: String,
     pub book: Option<String>,
     pub book_title: Option<String>,
+    pub project: Option<String>,
+    pub project_name: Option<String>,
     pub pinned: bool,
     pub archived: bool,
     pub choice: Option<ModelChoice>,
@@ -33,6 +36,8 @@ impl Wire for Thread {
             .put("mode", self.mode.as_str())
             .opt("book", self.book.as_deref())
             .opt("bookTitle", self.book_title.as_deref())
+            .some("project", self.project.as_deref())
+            .some("projectName", self.project_name.as_deref())
             .def("pinned", self.pinned, !self.pinned)
             .def("archived", self.archived, !self.archived)
             .nested("choice", self.choice.as_ref(), mode)
@@ -169,7 +174,7 @@ pub enum Event {
     Marked(String),
     Thread(Box<Thread>),
     Message(Box<Message>),
-    Space(String),
+    Space(Space),
     Notebook {
         page: String,
         revision: i64,
@@ -205,7 +210,8 @@ impl Wire for Event {
             Self::Message(message) => Obj::typed(mode, "message")
                 .with("message", message.as_ref(), mode)
                 .done(),
-            Self::Space(book) => Obj::typed(mode, "space").put("book", book.as_str()).done(),
+            Self::Space(Space::Book(book)) => Obj::typed(mode, "space").put("book", book.as_str()).done(),
+            Self::Space(Space::Project(id)) => Obj::typed(mode, "project").put("project", id.as_str()).done(),
             Self::Notebook { page, revision, change } => Obj::typed(mode, "notebook")
                 .put("page", page.as_str())
                 .put("revision", *revision)

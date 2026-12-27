@@ -6827,6 +6827,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "wordperch-creations-api",
+ "wordperch-store",
  "workspace-hack",
 ]
 

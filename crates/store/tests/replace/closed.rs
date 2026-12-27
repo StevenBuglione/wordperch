@@ -1,6 +1,9 @@
 use super::withdrawn::{LATER, back_up, effects, restore};
 use super::*;
 
+#[path = "doors.rs"]
+mod doors;
+
 pub(super) const OPEN: &str = "INSERT INTO reader_shelf(id,principal_id,kind,name,shared,position,created_at,updated_at)
       VALUES('shelf-lent','ann','collection','Lent',1,1,1,1),('shelf-kept','ann','collection','Kept',0,2,1,1),
         ('shelf-gone','cal','collection','Gone',1,1,1,1);

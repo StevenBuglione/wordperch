@@ -100,11 +100,15 @@ Only the reader whose chats they are. The owner's session gets nothing. With AI 
 | `PATCH /api/v2/me/ai/known/{id}` | `AiKnownChange` (text) puts an item in the reader's words and returns the `AiKnown`. |
 | `DELETE /api/v2/me/ai/known/{id}` | Forgets an item. |
 | `DELETE /api/v2/me/ai/books/{book}/known` | Forgets everything for the book. |
+| `GET`, `POST /api/v2/me/ai/projects` | The reader's projects, the newest used first, or a new one. |
+| `PATCH`, `DELETE /api/v2/me/ai/projects/{id}` | Changes the name, goal or whole list of books, or deletes the project (`?chats=delete` takes its chats too). |
+| `GET /api/v2/me/ai/projects/{id}/space` | `AiProjectSpace`: its books and how each stands, up to 50 chats, the items, and counts of what waits. |
+| `DELETE /api/v2/me/ai/projects/{id}/known` | Forgets everything its chats settled. |
 
 A paired TV has none of these.
 
 - `GET /api/v2/me/ai/threads?q=` searches every message through a trigram index, `ai_message_search`, and obeys the reader's place. `AiThread.match` is the line where the words were found, up to 200 characters. It is absent when only the title matched and never sent for a `later` chat.
-- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, when a chat is deleted, a note changes or a card is graded, and when a note or bookmark is saved or undone for the reader, typed or aloud. It carries nothing else. Installed apps skip event types they don't know.
+- The task stream sends `{"type": "space", "book": "…"}` to that reader when an item is kept, corrected or forgotten, when a chat is deleted, a note changes or a card is graded, and when a note or bookmark is saved or undone for the reader, typed or aloud. It carries nothing else. `{"type": "project", "project": "…"}` says the same of a project. Installed apps skip event types they don't know.
 - `hasRecap` means the reader saved a recap as a note, which ends in `#recap`. `hasQuiz` means a quiz is open or has been answered. `cardsDue` counts cards on notes up to the reader's place.
 
 ## Where it lives
@@ -117,10 +121,18 @@ A paired TV has none of these.
 
 `ai_message_search` points at `ai_message` by its row number. Backups and restores copy pages, so the numbers stay, and tests check the index after both a restore and the upgrade of an older database. Anything that rebuilds that table or runs `VACUUM` must also run `INSERT INTO ai_message_search(ai_message_search) VALUES ('rebuild')`.
 
-## What projects need (#324)
+## Projects across books (#324)
 
-- A `project` in `ai_memory.space`'s check, `Space::Project`, and who belongs to it.
-- Which books each chat in a project draws on, and those books in `AiThread`.
-- A `ChatRoom` in the app beside `BookRoom`. The only one now is `SampleProject` in `lib/studio/chat_preview`, for the design preview.
-- A place in each of those books for a message or item. `ai_place` can already hold several rows. The queries here ask for one book's place and would have to ask for all of them.
-- Paging past 200 chats in a list and 50 on a page.
+A project is a name, an optional sentence about its goal, up to 20 books and the chats about them. Those chats share what they know the way one book's chats do. A reader can have 50 projects, and only that reader sees them.
+
+**Where a chat is.** A chat is in one place at a time: its project when it has one, else its book's page. Moving it into a project adds its book there and takes along what it settled. The book's page then says which project it went to (`moved`). Moving it back works the same way. Only `ask` and `explain` chats can be in a project, and only while no answer is being written.
+
+**The reader's place.** Every answer in a project is marked with the reader's place in each book it could draw on. It is shown, searched, remembered and sent to a model only while the reader is that far in all of them. So going back in one book hides answers that may tell of it, and the page counts them in `laterChats` and `laterKnown` so the app can say so.
+
+**Private and closed books.** A book kept from AI isn't named to the model at all. A book the reader can no longer open is named as closed. The tools refuse both, and nothing said with such a book is given to a model: earlier answers in the same chat, other chats and remembered items are all left out. The rest of the project goes on working. An answer that looked in a book made private meanwhile isn't kept.
+
+**Answers.** The tools that look in a book need its `book_id`. An answer links each book it looked in (`origin: book`) and each chat it used. Pages and acts stay with a book's own chats, and there is no live voice in a project yet.
+
+**Removing and deleting.** The chats about a book taken out of a project go back to that book's page, and items learned from it are forgotten. Deleting a project keeps its chats unless the reader asks for them to go too. Books, notes and highlights always stay.
+
+The tables are in the projects migration, the rules in `crates/intelligence/src/projects.rs` and `spaces/sight.rs`, the routes in `crates/http/src/api/ai/projects.rs`, and the tests beside them.

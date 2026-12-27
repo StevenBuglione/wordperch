@@ -189,10 +189,21 @@ class _OwnerPage extends State<OwnerPage> {
   Future<void> refresh() async {
     try {
       final overview = await widget.access.owner();
+      if (overview == null && await _signingIn()) return;
       if (!mounted) return;
-      setState(() => check = Future.value(overview));
+      setState(() {
+        check = Future.value(overview);
+      });
     } on Object catch (_) {}
     await fresh.pull();
+  }
+
+  Future<bool> _signingIn() async {
+    try {
+      return await check == null;
+    } on Object catch (_) {
+      return false;
+    }
   }
 
   Widget signIn() => widget.access.holdsOwner
