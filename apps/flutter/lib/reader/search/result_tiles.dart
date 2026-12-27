@@ -13,6 +13,7 @@ import '../book_year.dart';
 import '../components.dart';
 import '../cover_press.dart';
 import '../cover_slot.dart';
+import '../front/parts.dart' show readingGold;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notes/placed.dart';
@@ -115,7 +116,7 @@ class MatchTile extends StatelessWidget {
                   LinearProgressIndicator(
                     value: percent / 100,
                     minHeight: 3,
-                    color: d.mobile ? GlassSurface.selection(context) : null,
+                    color: d.couch ? null : readingGold(context),
                     backgroundColor: d.mobile
                         ? Tones.of(context).ink.withValues(alpha: .18)
                         : null,
