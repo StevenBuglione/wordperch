@@ -73,9 +73,6 @@
       "docker compose exec wordperch wordperch {}": "a command to type",
       "./start {}": "a command to type"
     },
-    "lib/domain/model_usage.dart": {
-      "{} UTC": "a time zone’s name"
-    },
     "lib/domain/model_words.dart": {
       "(?:picks|chooses|selects) (?:the|a|your) model": "looked for in a provider’s own text",
       "more (?:of your )?(?:usage|limits?)|(?:usage|limits?) (?:\\S+ ){0,3}faster|higher usage": "looked for in a provider’s own text"
@@ -210,6 +207,9 @@
     },
     "lib/reader/i18n/language_picker.dart": {
       "English": "the language’s own name"
+    },
+    "lib/reader/intelligence/recent_activity.dart": {
+      "{} UTC": "a time zone’s name"
     },
     "lib/reader/offline_home.dart": {
       "Offline": "an error for a log"
