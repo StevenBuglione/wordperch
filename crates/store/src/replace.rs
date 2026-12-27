@@ -5,6 +5,7 @@ mod foreseen;
 mod helpers;
 mod narrowed;
 mod passwords;
+mod private_books;
 mod returned;
 mod status;
 mod withdrawn;

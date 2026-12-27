@@ -1,7 +1,7 @@
 use super::withdrawn::{LATER, back_up, effects, restore};
 use super::*;
 
-fn given(install: &Install, rows: &str) {
+pub(super) fn given(install: &Install, rows: &str) {
     install.sql(&format!(
         "INSERT OR IGNORE INTO video_sources(source,first_at) VALUES('films',1);
          DELETE FROM music_access; DELETE FROM video_access; DELETE FROM enrichment_curator_grant;
@@ -21,7 +21,7 @@ fn curates(install: &Install) -> Vec<String> {
     install.list("SELECT principal_id FROM enrichment_curator_grant ORDER BY 1")
 }
 
-const EVERYBODY: &str = "INSERT INTO music_access VALUES('ann','server',1),('cal','server',1),('cal','radio',1);
+pub(super) const EVERYBODY: &str = "INSERT INTO music_access VALUES('ann','server',1),('cal','server',1),('cal','radio',1);
     INSERT INTO video_access VALUES('ann','films','',1),('cal','films','',1),('dot','films','kids',1),('dot','films','late',1);
     INSERT INTO enrichment_curator_grant VALUES('ann',1),('cal',1);";
 
