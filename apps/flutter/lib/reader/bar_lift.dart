@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/hand_speed.dart';
 
 class BarLift extends StatefulWidget {
   const BarLift({required this.expand, required this.child, super.key});
@@ -27,7 +28,7 @@ class _BarLiftState extends State<BarLift> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => HandDetector(
     excludeFromSemantics: true,
     onVerticalDragStart: (_) => setState(() => dragging = true),
     onVerticalDragUpdate: (event) => setState(() {

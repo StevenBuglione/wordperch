@@ -4,6 +4,7 @@ import '../../domain/narration.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
+import '../../ui/hand_speed.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -112,7 +113,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
           onPointerCancel: (_) {
             if (dragging) cancel();
           },
-          child: GestureDetector(
+          child: HandDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onHorizontalDragStart: count == 1

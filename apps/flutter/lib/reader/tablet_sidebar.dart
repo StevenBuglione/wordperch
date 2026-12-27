@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/personalization.dart';
 import '../kit.dart';
+import '../ui/hand_speed.dart';
 import '../ui/navigation_mark.dart';
 import '../ui/spoken_barrier.dart';
 import 'destinations.dart';
@@ -125,7 +126,7 @@ class TabletSidebar extends StatelessWidget {
     );
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: GestureDetector(
+      child: HandDetector(
         onHorizontalDragEnd: (event) {
           if ((event.primaryVelocity ?? 0) * direction > 120) {
             close();

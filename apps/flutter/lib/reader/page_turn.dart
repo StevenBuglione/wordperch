@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/hand_speed.dart';
 
 class PageFade extends StatelessWidget {
   const PageFade({required this.start, required this.child, super.key});
@@ -78,7 +79,7 @@ class _PageSwipeState extends State<PageSwipe> {
   Widget build(BuildContext context) => Listener(
     onPointerCancel: (_) => _cancel(),
     behavior: HitTestBehavior.translucent,
-    child: GestureDetector(
+    child: HandDetector(
       excludeFromSemantics: true,
       supportedDevices: const {PointerDeviceKind.touch},
       behavior: HitTestBehavior.translucent,

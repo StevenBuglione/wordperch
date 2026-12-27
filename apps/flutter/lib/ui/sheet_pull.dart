@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'hand_speed.dart';
 import 'motion.dart';
 
 class SheetPull extends StatefulWidget {
@@ -64,8 +65,7 @@ class _SheetPullState extends State<SheetPull>
   void _down(PointerDownEvent e) {
     if (_finger != null) return;
     _finger = e.pointer;
-    _speed = VelocityTracker.withKind(e.kind)
-      ..addPosition(e.timeStamp, e.position);
+    _speed = HandSpeed.withKind(e.kind)..addPosition(e.timeStamp, e.position);
     _fromTop = false;
   }
 

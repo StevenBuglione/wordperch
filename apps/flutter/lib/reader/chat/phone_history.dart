@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/hand_speed.dart';
 import '../i18n/language.dart';
 
 class PhoneHistory extends StatefulWidget {
@@ -91,7 +92,7 @@ class _PhoneHistoryState extends State<PhoneHistory>
       animation: slide,
       child: Listener(
         onPointerCancel: (_) => cancelled = true,
-        child: GestureDetector(
+        child: HandDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: (_) {
             cancelled = false;
