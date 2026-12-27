@@ -116,6 +116,22 @@ async fn a_waiting_tv_and_an_open_phone_hear_of_the_switch_at_once() {
     assert!(at - turned < QUICK, "{:?}", at - turned);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_switch_turned_between_two_requests_is_told_at_once() {
+    let (room, tv) = Room::new().await;
+    assert_eq!(room.taken(&tv, "").await.body["ai"], json!(true));
+    assert_eq!(room.lends(&room.phone, DEN, false).await, 204);
+    let asked = Instant::now();
+    let (heard, at) = room.waits("display/commands?wait=15", &tv).await.unwrap();
+    assert_eq!(heard.body["ai"], json!(false));
+    assert!(at - asked < QUICK, "{:?}", at - asked);
+    let waiting = room.waits("display/commands?wait=15", &tv);
+    settled().await;
+    assert!(!waiting.is_finished(), "what the TV has heard is not said again");
+    assert_eq!(room.lends(&room.phone, DEN, true).await, 204);
+    assert_eq!(waiting.await.unwrap().0.body["ai"], json!(true));
+}
+
 #[tokio::test]
 async fn a_tv_added_beside_a_key_gets_the_plan_only_until_a_second_yes() {
     let (room, _) = Room::new().await;
