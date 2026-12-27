@@ -239,6 +239,11 @@
       "Codes:": "the copy of a problem meant for a bug report, in English so anyone who helps can read it",
       "Where:": "the copy of a problem meant for a bug report, in English so anyone who helps can read it",
       "Before it:": "the copy of a problem meant for a bug report, in English so anyone who helps can read it"
+    },
+    "lib/reader/wide/keys.dart": {
+      "Ctrl {}": "a key's name, as it is printed on the keyboard",
+      "Alt {}": "a key's name, as it is printed on the keyboard",
+      "Esc": "a key's name, as it is printed on the keyboard"
     }
   },
   "left": {
@@ -254,10 +259,8 @@
     "lib/domain/chat_history.dart": 8,
     "lib/domain/chat_models.dart": 6,
     "lib/domain/chat_shelf.dart": 3,
-    "lib/domain/growth.dart": 2,
-    "lib/domain/model_usage.dart": 36,
+    "lib/domain/model_usage.dart": 32,
     "lib/domain/proposal/validation.dart": 6,
-    "lib/domain/reading_models.dart": 9,
     "lib/domain/reading_question.dart": 2,
     "lib/domain/spending.dart": 3,
     "lib/domain/study_shortcuts.dart": 4,
@@ -278,7 +281,6 @@
     "lib/reader/intelligence/consent.dart": 12,
     "lib/reader/intelligence/free_options.dart": 2,
     "lib/reader/intelligence/model_controls.dart": 4,
-    "lib/reader/intelligence/model_guide.dart": 1,
     "lib/reader/intelligence/model_overview.dart": 8,
     "lib/reader/intelligence/recent_activity.dart": 3,
     "lib/reader/intelligence/usage_section.dart": 9,
@@ -292,7 +294,6 @@
     "lib/reader/study/note_tabs.dart": 4,
     "lib/reader/study/story.dart": 26,
     "lib/reader/study/surface.dart": 8,
-    "lib/reader/wide/keys.dart": 3,
     "lib/ui/editor/accessible_page.dart": 1,
     "lib/ui/editor/manuscript_view.dart": 2,
     "lib/ui/editor/paper.dart": 13

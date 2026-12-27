@@ -336,7 +336,7 @@ void main() {
             'destination': destination,
             'billing': billing,
             'status': 'ready',
-            'tasks': readingTasks.keys.toList(),
+            'tasks': readingTasks.toList(),
           },
         ],
       });

@@ -16,6 +16,7 @@ import 'consent.dart';
 import 'free_options.dart';
 import 'model_guide.dart';
 import 'model_overview.dart';
+import 'model_words.dart';
 import 'usage_section.dart';
 
 class ModelControls extends StatefulWidget {
@@ -161,9 +162,9 @@ class _ModelControlsState extends State<ModelControls> {
               child: widget.byFeature
                   ? SettingsList(
                       [
-                        for (final task in readingTasks.keys)
+                        for (final task in readingTasks)
                           SettingsItem(
-                            readingTasks[task]!,
+                            taskName(context.words, task),
                             value: runningName(context.words, state, task),
                             detail: runningReason(context.words, state, task),
                             onTap: () => pick(task),
@@ -207,7 +208,7 @@ class _ModelControlsState extends State<ModelControls> {
   Widget _account(AiAccount account, ModelSettings state) {
     final store = widget.store;
     final option = state.find('account:${account.id}');
-    final tasks = readingTasks.keys.where(
+    final tasks = readingTasks.where(
       (key) => option?.tasks.contains(key) == true,
     );
     final connected = account.state != 'signed_out';
@@ -231,9 +232,9 @@ class _ModelControlsState extends State<ModelControls> {
               [
                 for (final key in tasks)
                   SettingsItem(
-                    readingTasks[key]!,
+                    taskName(context.words, key),
                     value: state.tasks.containsKey(key)
-                        ? state.label(state.tasks[key]!)
+                        ? modelName(context.words, state, state.tasks[key]!)
                         : context.words.optionsScopeDefault,
                   ),
               ],

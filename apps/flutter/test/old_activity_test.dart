@@ -30,7 +30,7 @@ void main() {
         'destination': 'local',
         'billing': 'local',
         'status': 'ready',
-        'tasks': readingTasks.keys.toList(),
+        'tasks': readingTasks.toList(),
       }),
     );
     expect(old.usable, isFalse);
