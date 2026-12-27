@@ -307,6 +307,8 @@ be told anything without answering it aloud, so there only the agent behind the 
 
 **How it ends.** The agent has two more tools in such a call: `go_on_reading` and `end_conversation`. The first needs the
 reader's own yes, as [every action does](#one-implementation-two-ways-in). A voice that can only propose uses `continue`.
+A yes or no to a question on the screen, such as whether to save a note, answers only that question. It never ends the
+conversation or starts the reading.
 
 | `ended.reason` | What the app does |
 | --- | --- |
