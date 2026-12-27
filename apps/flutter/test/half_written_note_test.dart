@@ -154,6 +154,26 @@ void main() {
     });
   });
 
+  testWidgets('who writes on without a pause is kept every five seconds', (
+    tester,
+  ) async {
+    final desk = _Desk();
+    await desk.tour(tester, (tour) async {
+      await desk.open(tour, note: _note());
+      final field = tester.widget<TextField>(_field).controller!;
+      for (var letter = 1; letter <= 24; letter++) {
+        field.text = '$_before ${'a' * letter}';
+        await tester.pump(const Duration(milliseconds: 500));
+        final kept = desk.kept.firstOrNull as Map?;
+        expect(kept?['front'], switch (letter) {
+          < 10 => null,
+          < 20 => '$_before ${'a' * 10}',
+          _ => '$_before ${'a' * 20}',
+        }, reason: 'after $letter letters');
+      }
+    });
+  });
+
   testWidgets('Save removes what was kept', (tester) async {
     final desk = _Desk();
     await desk.tour(tester, (tour) async {

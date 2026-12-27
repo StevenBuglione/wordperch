@@ -108,11 +108,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   static const _pause = Duration(seconds: 1);
+  static const _longestUnkept = Duration(seconds: 5);
   NoteDraft? _left;
   late bool _ready = widget.notes.drafts == null;
   bool _over = false;
   Annotation? _savedSoFar;
-  Timer? _resting;
+  Timer? _resting, _writingOn;
   AppLifecycleListener? _life;
   Annotation? get _noted => widget.original ?? widget.draft;
   bool get _changedElsewhere =>
@@ -158,6 +159,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (_over) return;
     _resting?.cancel();
     _resting = Timer(_pause, _keepDraft);
+    _writingOn ??= Timer(_longestUnkept, _keepDraft);
   }
 
   Future<void> _leftAlone() async {
@@ -165,8 +167,14 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (mounted) _keepDraft();
   }
 
-  void _keepDraft() {
+  void _noLongerWaiting() {
     _resting?.cancel();
+    _writingOn?.cancel();
+    _writingOn = null;
+  }
+
+  void _keepDraft() {
+    _noLongerWaiting();
     final drafts = widget.notes.drafts;
     if (drafts == null || !_ready || _over) return;
     final note = _savedSoFar ?? _noted, p = widget.passage, left = _left;
@@ -188,7 +196,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   void _dropDraft() {
-    _resting?.cancel();
+    _noLongerWaiting();
     final drafts = widget.notes.drafts;
     if (drafts == null) return;
     for (final one in {_noted?.id ?? id, ?_left?.id}) {
