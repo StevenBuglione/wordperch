@@ -65,7 +65,7 @@
 
     <!-- Quiz -->
     <!-- %1$d of %2$d is the question's place in the quiz, %3$s the kind of question. -->
-    <string name="study_you_wrote">Escribiste “%1$s”</string>
+    <string name="study_you_wrote">Escribiste «%1$s»</string>
     <string name="study_selected">Seleccionada</string>
 
     <!-- Ask -->
@@ -113,7 +113,7 @@
     <string name="study_checking">Comprobando…</string>
     <string name="study_check_again">Comprobar de nuevo</string>
     <string name="study_mark_not_charged">Marcar como no cobrado</string>
-    <string name="study_undo_not_charged">Deshacer “no cobrado”</string>
+    <string name="study_undo_not_charged">Deshacer «no cobrado»</string>
     <string name="study_receipt_private">Este registro no guarda ninguna pregunta, pasaje ni respuesta, y solo tú puedes verlo.</string>
 
     <!-- Chapter debrief -->

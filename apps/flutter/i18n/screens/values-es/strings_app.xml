@@ -35,7 +35,7 @@
     <string name="app_row_upnext">A continuación</string>
     <string name="app_row_borrowed">Prestados</string>
     <string name="app_row_recent">Añadidos recientemente</string>
-    <string name="app_row_series">Lo siguiente de tus series</string>
+    <string name="app_row_series">Lo siguiente en tus series</string>
     <string name="app_row_authors">Sin leer de autores que terminas</string>
     <string name="app_row_short">Lecturas cortas para esta noche</string>
     <string name="app_row_shelf">De vuelta en tu estante</string>
@@ -44,7 +44,7 @@
     <string name="app_reviews_waiting_storage">Los repasos esperan acceso al almacenamiento del dispositivo.</string>
     <string name="app_card_changed_elsewhere">Una tarjeta cambió en otro dispositivo. Conservamos la versión más reciente.</string>
     <string name="app_nothing_kept">Ahora no se pueden guardar cambios en este dispositivo. Sigue conectado a tu servidor para no perder nada.</string>
-    <string name="app_note_changed_elsewhere">Una nota cambió en otro lugar. Ábrela en tus notas o en su libro para comparar los cambios.</string>
+    <string name="app_note_changed_elsewhere">Una nota cambió en otro lugar. Ábrela en tu cuaderno o en su libro para comparar los cambios.</string>
     <plurals name="app_notes_refused">
         <item quantity="one">Tu servidor rechazó %1$d nota guardada en este dispositivo.</item>
         <item quantity="other">Tu servidor rechazó %1$d notas guardadas en este dispositivo.</item>
@@ -56,7 +56,7 @@
     <string name="app_tab_top">%1$s, arriba</string>
     <string name="app_tab_inbox">Bandeja de entrada</string>
     <string name="app_back">Atrás</string>
-    <string name="app_back_notebook">Notas</string>
+    <string name="app_back_notebook">Cuaderno</string>
     <string name="setup_connect_title">Conéctate a tu servidor</string>
     <string name="setup_connect_body">WordPerch lee desde tu propio servidor, el que configuraste. Escribe la dirección que usas en el navegador.</string>
     <string name="setup_connecting">Conectando…</string>
@@ -136,9 +136,9 @@
     <string name="tv_remote_previous_page">Página anterior</string>
     <string name="tv_remote_next_page">Página siguiente</string>
     <string name="tv_remote_note_hint">Tu nota sobre este pasaje</string>
-    <string name="tv_remote_note_saved">Guardada en tus notas, en la posición del televisor.</string>
+    <string name="tv_remote_note_saved">Guardada en tu cuaderno, en la posición del televisor.</string>
     <string name="tv_remote_note_pinned">La nota queda fijada al pasaje que muestra el televisor.</string>
-    <string name="tv_note_saved">Guardada en tus notas, en este pasaje.</string>
+    <string name="tv_note_saved">Guardada en tu cuaderno, en este pasaje.</string>
     <string name="tv_note_save_failed">No se pudo guardar. %1$s Selecciona Guardar nota para volver a intentarlo: se guarda una sola vez aunque lo intentes varias.</string>
     <string name="tv_note_sent">Enviada a tu teléfono. Termínala desde la bandeja de entrada allí.</string>
     <string name="tv_note_send_failed">No se pudo enviar. %1$s</string>
@@ -166,8 +166,8 @@
     <string name="tv_search_series">Series</string>
     <string name="tv_search_authors">Autores</string>
     <string name="tv_search_notes">Notas</string>
-    <string name="tv_search_no_matches">No hay resultados para “%1$s”</string>
-    <string name="tv_search_did_you_mean">¿Quisiste decir “%1$s”?</string>
+    <string name="tv_search_no_matches">No hay resultados para «%1$s»</string>
+    <string name="tv_search_did_you_mean">¿Quisiste decir «%1$s»?</string>
     <string name="tv_search_try_shorter">Prueba con una palabra más corta o con el apellido del autor.</string>
     <plurals name="tv_search_book_count">
         <item quantity="one">%1$s libro</item>
@@ -189,13 +189,13 @@
     <string name="tv_reader_two_pages">Dos, una al lado de otra</string>
     <string name="tv_reader_one_page">Una a la vez</string>
     <string name="tv_reader_text_size">Tamaño del texto</string>
-    <string name="tv_reader_font">Fuente</string>
+    <string name="tv_reader_font">Tipo de letra</string>
     <string name="tv_reader_up_to_chapter">Hasta el capítulo %1$s</string>
     <string name="tv_reader_place">Lugar</string>
     <string name="tv_reader_person">Persona</string>
     <string name="tv_reader_what_is">¿Qué es %1$s?</string>
     <string name="web_title_sign_in">Iniciar sesión</string>
-    <string name="web_title_notebook">Notas</string>
+    <string name="web_title_notebook">Cuaderno</string>
     <string name="web_title_book">Libro</string>
     <string name="web_title_reading">Leyendo</string>
     <string name="web_title_series">Series</string>
@@ -247,8 +247,8 @@
     <string name="setup_phone_folder_none">Tu servidor aún no ve ninguna carpeta. Pon una dentro de library-files en el servidor y vuelve a comprobarlo.</string>
     <string name="setup_phone_folder_gone">Tu servidor no puede abrir su carpeta de libros. Comprueba que library-files esté ahí y vuelve a intentarlo.</string>
     <string name="setup_phone_kavita_about">Tus libros se quedan en Kavita.</string>
-    <string name="setup_phone_kavita_key">Clave de autenticación de Kavita</string>
-    <string name="setup_phone_kavita_admin">Usa una clave de autenticación de un administrador de Kavita.</string>
+    <string name="setup_phone_kavita_key">Auth Key de Kavita</string>
+    <string name="setup_phone_kavita_admin">Usa una Auth Key de un administrador de Kavita.</string>
     <string name="setup_phone_sending">Añadiendo %1$s de %2$s</string>
     <string name="setup_phone_found_none">Aún no hay libros</string>
     <string name="setup_phone_found_none_about">WordPerch añadirá los libros cuando aparezcan ahí.</string>

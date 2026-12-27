@@ -156,7 +156,7 @@
     <string name="updates_returned">Tu servidor volvió a la %1$s por sí solo. Tus libros, notas y posiciones siguen ahí.</string>
     <string name="updates_nothing">Tu servidor sigue con la %1$s y no se ha cambiado nada.</string>
     <string name="updates_failed_note">Tu servidor no volverá a probar esta versión por sí solo. Espera a la siguiente.</string>
-    <string name="updates_again">Intentar de nuevo</string>
+    <string name="updates_again">Reintentar</string>
     <string name="updates_back">Volver a la %1$s</string>
     <string name="updates_back_since">Actualizado: %1$s</string>
     <string name="updates_back_ask">¿Volver a WordPerch %1$s?</string>

@@ -256,7 +256,7 @@
     <string name="reader_place_closest">Lo más parecido en esta edición</string>
     <string name="reader_place_closest_chapter">Lo más parecido en esta edición, capítulo %1$s</string>
     <string name="reader_place_no_match">No hay nada parecido en esta edición.</string>
-    <string name="reader_place_other_edition">Tu lugar estaba en otra edición.</string>
+    <string name="reader_place_other_edition">Tu posición estaba en otra edición.</string>
     <!-- The card the bar above the tabs opens into when it is held -->
     <string name="reader_hold_minutes_left">%1$s min restantes</string>
     <string name="reader_hold_almost">Menos de un minuto</string>
@@ -269,10 +269,10 @@
     <string name="reader_words_per_minute">%1$s palabras por minuto</string>
     <string name="reader_text_size_now">Tamaño del texto · %1$s %</string>
     <string name="reader_font_too_large">Ese archivo supera los 10 MB. Prueba con WOFF2 o con un subconjunto.</string>
-    <string name="reader_font_collection">Elige una sola tipografía de esta colección, en TTF u OTF.</string>
-    <string name="reader_font_limit">Quita una tipografía antes de añadir otra.</string>
-    <string name="reader_font_unreadable">WordPerch no pudo leer este archivo de tipografía.</string>
-    <string name="reader_font_gone">Esta tipografía se quitó en otro dispositivo.</string>
+    <string name="reader_font_collection">Elige un solo tipo de letra de esta colección, en TTF u OTF.</string>
+    <string name="reader_font_limit">Quita un tipo de letra antes de añadir otro.</string>
+    <string name="reader_font_unreadable">WordPerch no pudo leer este archivo de tipo de letra.</string>
+    <string name="reader_font_gone">Este tipo de letra se quitó en otro dispositivo.</string>
     <plurals name="reader_font_styles">
         <item quantity="one">%1$d estilo</item>
         <item quantity="other">%1$d estilos</item>
