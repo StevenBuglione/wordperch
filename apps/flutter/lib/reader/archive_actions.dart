@@ -116,7 +116,7 @@ class _ArchiveActions extends State<ArchiveActions> {
                   : () => openPreference<void>(
                       context,
                       ExportPage(widget.session.api),
-                      location: const ReaderLocation(['export'], 'Export'),
+                      location: const ReaderLocation(['export']),
                     ),
             ),
             w.settingsExportDataNote,

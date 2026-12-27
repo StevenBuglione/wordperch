@@ -64,9 +64,6 @@ Future<void> reviewJob(
   await openPreference<void>(
     context,
     IntelligenceAccounts(session),
-    location: const ReaderLocation([
-      'settings',
-      'intelligence',
-    ], 'Intelligence'),
+    location: const ReaderLocation(['settings', 'intelligence']),
   );
 }

@@ -177,7 +177,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await _lock?.whenOpen();
       final open = await _inbox.invokeMethod<bool>('take');
       if (open == true && mounted) {
-        await links.visit(const ReaderLocation(['inbox'], 'Inbox'));
+        await links.visit(const ReaderLocation(['inbox']));
       }
     } on MissingPluginException catch (_) {}
   }
@@ -363,7 +363,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (next == Destination.library && search.searching) {
-      selectLink(const ReaderLocation(['library'], 'Library'));
+      selectLink(const ReaderLocation(['library']));
     } else {
       tab(next);
     }
@@ -579,7 +579,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (!search.returnHome) {
-      selectLink(const ReaderLocation(['library'], 'Library'));
+      selectLink(const ReaderLocation(['library']));
       return;
     }
     search.leave();
@@ -643,8 +643,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!widget.reader.canAsk) return;
     if (newChatOn(context)) {
       final location = id == null
-          ? ReaderLocation(['ask', ?book?.id], 'New chat')
-          : ReaderLocation(['chats', id], 'Chats');
+          ? ReaderLocation(['ask', ?book?.id])
+          : ReaderLocation(['chats', id]);
       if (Navigator.of(context).canPop()) {
         await showPage<void>(
           context,
@@ -695,13 +695,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             askNow: askNow,
             header: true,
             onThread: (saved) =>
-                routes?.current(ReaderLocation(['chats', saved], 'Chats')),
+                routes?.current(ReaderLocation(['chats', saved])),
           ),
         ),
       ),
       location: id == null
-          ? ReaderLocation(['ask', ?book?.id], 'New chat')
-          : ReaderLocation(['chats', id], 'Chats'),
+          ? ReaderLocation(['ask', ?book?.id])
+          : ReaderLocation(['chats', id]),
     );
   }
 
@@ -713,13 +713,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.library => search.location,
     Destination.notebook => ReaderLocation([
       highlights ? 'highlights' : 'notebook',
-    ], 'Notebook'),
+    ]),
     Destination.ask =>
       showingHistory
-          ? const ReaderLocation(['chats'], 'Chats')
+          ? const ReaderLocation(['chats'])
           : activeChat == null
-          ? const ReaderLocation(['ask'], 'Chats')
-          : ReaderLocation(['chats', activeChat!], 'Chats'),
+          ? const ReaderLocation(['ask'])
+          : ReaderLocation(['chats', activeChat!]),
   };
 
   @override
@@ -1548,7 +1548,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return openSettingsMenu(
         context,
         settings(),
-        const ReaderLocation(['settings'], 'Settings'),
+        const ReaderLocation(['settings']),
       );
     }
     if (displayOf(context).couch) {
@@ -1571,7 +1571,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await openPreference<void>(
         context,
         Inbox(session, open),
-        location: const ReaderLocation(['inbox'], 'Inbox'),
+        location: const ReaderLocation(['inbox']),
       );
     } else if (item == AccountAction.activity) {
       await showPage<void>(context, ActivityPage(session, open));
@@ -1579,7 +1579,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await openSettingsMenu(
         context,
         settings(),
-        const ReaderLocation(['settings'], 'Settings'),
+        const ReaderLocation(['settings']),
       );
     } else if (item != null &&
         [
@@ -1590,7 +1590,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       await showPage<void>(
         context,
         settings(initial: item.name),
-        location: const ReaderLocation(['settings'], 'Settings'),
+        location: const ReaderLocation(['settings']),
       );
     }
     if (item == AccountAction.exit && mounted) {

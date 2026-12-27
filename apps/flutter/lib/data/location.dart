@@ -8,9 +8,9 @@ class ReaderLocation {
   String get key => parts.firstOrNull ?? 'home';
   String? get id => parts.elementAtOrNull(1);
   static const home = ReaderLocation([]);
-  static const setup = ReaderLocation(['setup'], 'Setup');
-  static const signIn = ReaderLocation(['signin'], 'Sign in');
-  static const admin = ReaderLocation(['admin'], 'Administration');
+  static const setup = ReaderLocation(['setup']);
+  static const signIn = ReaderLocation(['signin']);
+  static const admin = ReaderLocation(['admin']);
   static ReaderLocation parse(String fragment) {
     final path = fragment.startsWith('#') ? fragment.substring(1) : fragment;
     final uri = Uri.tryParse(path);

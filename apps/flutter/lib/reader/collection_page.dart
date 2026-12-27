@@ -44,13 +44,7 @@ Future<void> showGroup(
     },
   );
   final page = CollectionDock.browse(context, content, bar: bar);
-  final location =
-      restored ??
-      ReaderLocation([
-        'shelf',
-        type.name,
-        id,
-      ], type == GroupType.author ? 'Author' : 'Series');
+  final location = restored ?? ReaderLocation(['shelf', type.name, id]);
   if (d.sidePanels) {
     return showCollectionSheet(context, page, location);
   }

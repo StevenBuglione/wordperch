@@ -37,7 +37,7 @@ class TabSettings extends StatelessWidget {
     void home() => openPreference<void>(
       context,
       const HomeSettings(),
-      location: const ReaderLocation(['settings', 'home'], 'Home'),
+      location: const ReaderLocation(['settings', 'home']),
     );
     return Subpage.flowing(
       words.settingsSectionPersonalize,

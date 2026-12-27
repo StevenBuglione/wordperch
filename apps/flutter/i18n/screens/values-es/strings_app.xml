@@ -564,4 +564,5 @@
         <item quantity="one">Y %1$s más</item>
         <item quantity="other">Y %1$s más</item>
     </plurals>
+    <string name="web_title_shelf">Estante</string>
 </resources>

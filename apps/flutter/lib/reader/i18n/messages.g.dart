@@ -7722,6 +7722,7 @@ class ReaderStrings {
   String get webTitleRemote => _language == 'es' ? "Mando de la TV" : kDebugMode && _language == 'en-XA' ? "⟦ŢṼ ŕéɱöţé ŏñé⟧" : "TV remote";
   String get webTitleSeries => _language == 'es' ? "Series" : kDebugMode && _language == 'en-XA' ? "⟦Šéŕîéš ŏñ⟧" : "Series";
   String get webTitleSetup => _language == 'es' ? "Configura tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Šéţ ûþ ýöûŕ šéŕʋéŕ ŏñé ţ⟧" : "Set up your server";
+  String get webTitleShelf => _language == 'es' ? "Estante" : kDebugMode && _language == 'en-XA' ? "⟦Šĥéļƒ ŏñ⟧" : "Shelf";
   String get webTitleSignIn => _language == 'es' ? "Iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ŏñ⟧" : "Sign in";
   String get webTitleSuggest => _language == 'es' ? "Sugerir cambios" : kDebugMode && _language == 'en-XA' ? "⟦Šûĝĝéšţ çĥåñĝéš ŏñé⟧" : "Suggest changes";
   String get webTitleSuggestions => _language == 'es' ? "Cambios sugeridos" : kDebugMode && _language == 'en-XA' ? "⟦Šûĝĝéšţéđ çĥåñĝéš ŏñé ţ⟧" : "Suggested changes";

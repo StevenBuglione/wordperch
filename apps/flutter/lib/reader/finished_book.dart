@@ -290,9 +290,7 @@ class _FinishedBook extends State<FinishedBook> {
                                       context.words.libraryFinishedYourNotes,
                                       Icons.edit_note,
                                       () => visit(
-                                        const ReaderLocation([
-                                          'notebook',
-                                        ], 'Notebook'),
+                                        const ReaderLocation(['notebook']),
                                         root: true,
                                       ),
                                     ),
