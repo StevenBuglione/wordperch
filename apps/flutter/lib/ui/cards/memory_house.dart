@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
@@ -141,7 +142,7 @@ class _MemoryHouseState extends State<MemoryHouse> {
               ignoring: t < .9,
               child: Opacity(
                 opacity: (t * 4).clamp(0, 1),
-                child: GestureDetector(
+                child: HandDetector(
                   onTap: () => lift(room),
                   onHorizontalDragEnd: (d) {
                     final v = d.velocity.pixelsPerSecond.dx;

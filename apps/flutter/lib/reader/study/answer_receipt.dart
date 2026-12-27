@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/model_usage.dart';
 import '../../kit.dart';
+import '../../ui/hand_speed.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/usage_words.dart';
@@ -135,7 +136,7 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  GestureDetector(
+                  HandDetector(
                     behavior: HitTestBehavior.opaque,
                     onVerticalDragEnd: (event) {
                       if ((event.primaryVelocity ?? 0) > 0) close();

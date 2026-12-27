@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/hand_speed.dart';
 import '../ui/page_blur.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
@@ -428,7 +429,7 @@ class _PlayerPull extends State<PlayerPull> {
         if (pointers.length > 1) cancel();
       },
       onPointerUp: (e) => pointers.remove(e.pointer),
-      child: GestureDetector(
+      child: HandDetector(
         behavior: HitTestBehavior.translucent,
         excludeFromSemantics: true,
         onVerticalDragStart: widget.enabled ? start : null,
@@ -461,6 +462,7 @@ class ReaderPullRegion extends StatelessWidget {
           (gesture) {
             gesture
               ..allowed = canStart
+              ..velocityTrackerBuilder = handSpeed
               ..dragStartBehavior = DragStartBehavior.down
               ..onStart = pull.start
               ..onUpdate = pull.update

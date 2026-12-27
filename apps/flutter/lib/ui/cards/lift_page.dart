@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../glass_surface.dart';
+import '../hand_speed.dart';
 import '../haptics.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
@@ -227,7 +228,7 @@ class _LiftPageState extends State<LiftPage>
   Widget _grip(Widget child) => Ambient(
     seconds: 4,
     child: child,
-    builder: (context, turn, child) => GestureDetector(
+    builder: (context, turn, child) => HandDetector(
       onLongPress: () {
         Haptics.open();
         widget.lift(true);
@@ -292,7 +293,7 @@ class _LiftPageState extends State<LiftPage>
           offset: Offset(0, 90 * (1 - t)),
           child: Transform.scale(
             scale: .9 + .1 * t,
-            child: GestureDetector(
+            child: HandDetector(
               onVerticalDragEnd: (d) {
                 if ((d.primaryVelocity ?? 0) > 300) widget.lift(false);
               },

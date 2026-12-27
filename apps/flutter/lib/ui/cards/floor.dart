@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../hand_speed.dart';
 import '../motion.dart';
 import '../typography.dart';
 import 'floor_plan.dart';
@@ -57,7 +58,7 @@ class _FloorStageState extends State<FloorStage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GestureDetector(
+        HandDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragEnd: (d) {
             final v = d.velocity.pixelsPerSecond.dx;
