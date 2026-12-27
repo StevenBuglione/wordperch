@@ -254,29 +254,54 @@ class NotesPane extends StatelessWidget {
                 bottom: PhoneChrome.clearanceOf(context),
               ),
             ),
-            child: Navigator(
-              key: pages,
-              clipBehavior: Clip.none,
-              observers: [moved],
-              pages: [
-                MaterialPage(
-                  key: const ValueKey('notes beside'),
-                  allowSnapshotting: false,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: PhoneChrome.statusOf(context),
+            child: _Uncovered(
+              (open) => Navigator(
+                requestFocus: open,
+                key: pages,
+                clipBehavior: Clip.none,
+                observers: [moved],
+                pages: [
+                  MaterialPage(
+                    key: const ValueKey('notes beside'),
+                    allowSnapshotting: false,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: PhoneChrome.statusOf(context),
+                      ),
+                      child: page,
                     ),
-                    child: page,
                   ),
-                ),
-              ],
-              onDidRemovePage: (_) {},
+                ],
+                onDidRemovePage: (_) {},
+              ),
             ),
           ),
         );
       },
     ),
   );
+}
+
+class _Uncovered extends StatefulWidget {
+  const _Uncovered(this.pages);
+  final Widget Function(bool open) pages;
+
+  @override
+  State<_Uncovered> createState() => _UncoveredState();
+}
+
+class _UncoveredState extends State<_Uncovered> {
+  bool _covered = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) ?? true) _covered = false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeFocus(excluding: _covered, child: widget.pages(!_covered));
 }
 
 class PagesMoved extends NavigatorObserver {
