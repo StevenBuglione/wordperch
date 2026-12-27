@@ -37,6 +37,8 @@ const AFTER_SNAPSHOT: &[&str] = &[
     "DELETE FROM reader_music WHERE principal_id='alice' AND href='c1.xhtml'",
     "UPDATE reader_music_book SET switched_on=0, updated_at=1700005000 WHERE principal_id='alice'",
     "UPDATE audiobook_place SET at_ms=55000, revision=4, saved_at=1700009000, saved_by='TV' WHERE principal_id='alice'",
+    "UPDATE reading_start SET revision=6, at=1700009000 WHERE principal_id='alice'",
+    "UPDATE audiobook_start SET revision=4, at=1700009000 WHERE principal_id='alice'",
     "UPDATE audiobook_music SET item='a-2', title='Fog', updated_at=1700009000 WHERE principal_id='alice' AND chapter=-1",
     "DELETE FROM audiobook_music WHERE principal_id='alice' AND chapter=0",
     "UPDATE audiobook_music_on SET switched_on=0, updated_at=1700009000 WHERE principal_id='alice'",

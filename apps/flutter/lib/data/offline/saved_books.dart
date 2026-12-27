@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../api.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'book_files.dart';
 import 'left_places.dart';
 import 'saved_copy.dart';
@@ -228,6 +229,7 @@ class SavedBooks {
     required bool waiting,
     bool unnamed = false,
     Checkpoint? replacing,
+    WhichReading reading = anyReading,
   }) => _run((entries) async {
     final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
     if (index < 0) return false;
@@ -242,10 +244,15 @@ class SavedBooks {
         copy.place!.revision > value.revision) {
       return false;
     }
-    final source = jsonEncode(
-      {...copy.data, 'place': encodePlace(value), 'placeUnsent': waiting}
-        ..remove('placeNotice'),
-    );
+    final source = jsonEncode({
+      ...{...copy.data}
+        ..remove('placeNotice')
+        ..remove('placeReading')
+        ..remove('placeBegins'),
+      'place': encodePlace(value),
+      'placeUnsent': waiting,
+      ...reading.kept,
+    });
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,

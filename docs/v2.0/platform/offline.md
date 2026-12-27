@@ -49,6 +49,20 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
   - Covers of books the reader kept carry a small download mark in the corner. Covers too small to hold one (thumbnails under 72 dp) go without.
   - Settings → Library and server → **On this phone / tablet / browser** shows a storage line ("4.7 MB used. 3 books available offline.") with **Remove downloads**, and lists each kept book, the automatic copy and any places waiting to be sent.
 
+### A new reading
+
+**Read Again**, **Listen Again** and **Start over** begin a new reading of a book. A place from the earlier reading must never replace the place in the new one, even if it reaches the server later. The time of a save can't settle this, because a device's clock may be wrong and a place read offline arrives late. So each place belongs to a reading.
+
+- The server keeps the revision each reading began with, per reader, in `reading_start` for a text and `audiobook_start` for a recording. No row means the first reading.
+- Every reply with a place carries `WordPerch-Reading-Began`, the revision the current reading began with, or 0. A client sends back the number it knows with each save. If the reading has begun again since, the server refuses the save the way it refuses one with an old revision, and nothing changes.
+- A save with `WordPerch-New-Reading: true` begins a new reading. Start over begins one as well, for every copy of the text and for its recordings. The connected library's own position stays as it is.
+- The device says that the book was started again and offers the new place. The reader can also take the device's own place into the new reading. Until the reader has chosen, nothing is saved.
+- A place read offline in the earlier reading isn't sent and isn't thrown away. It waits on the device, and the book asks the same question the next time it is opened there.
+- A book or recording that ended offline keeps the time it ended. The device sends it with `WordPerch-Finished-At` when the server answers again. The day counts once, also if the book was started again in between, and it doesn't mark the new reading as finished. A time in the future counts as now.
+- Finish days, highlights, notes and bookmarks belong to the book and not to one reading, so they stay.
+
+**Older versions.** An older server ignores the headers and sends none, and the app then works as it did before. An older app sends no number, and the server then checks only the revision, as before. When an older app goes from the end of a text back to its beginning, the server takes that as a new reading. One case stays open: if an older app first takes over the current revision and then saves its earlier place, the server can't tell that from ordinary reading.
+
 ### When a reader may no longer open a book
 
 A reader can lose a book when its library is taken from them, an age limit changes or a loan ends. The book then leaves everything that shows it, and the reader's own work stays.

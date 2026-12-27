@@ -577,4 +577,11 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             r#"INSERT INTO notebook_pair VALUES('pair-1','alice','page-tide','b1','harbor','{"kind":"passage","book":"harbor","edition":"harbor-e","href":"c1.xhtml","start":11,"end":18}','The tide keeps it.','page-kay','b1','diary','{"kind":"passage","book":"diary","edition":"diary-e","href":"d1.xhtml","start":2,"end":9}','Kay forgets it.','Both are about what is lost.','[{"book":"harbor","edition":"harbor-e","section":0,"offset":40}]',1700008600000,NULL)"#,
         ],
     ),
+    (
+        super::READING_STARTS,
+        &[
+            "INSERT INTO reading_start VALUES('alice','harbor-e',2,1700008700)",
+            "INSERT INTO audiobook_start VALUES('alice','tide-recording',3,1700008800)",
+        ],
+    ),
 ];

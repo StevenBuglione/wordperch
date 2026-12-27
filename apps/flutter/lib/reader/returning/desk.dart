@@ -126,6 +126,7 @@ class ReturnDesk extends ChangeNotifier {
     if (section < 0) return null;
     final place = (section, there.offset), device = there.device;
     void go() => unawaited(_go(context));
+    if (r.journal.begun) return QuietCapsule(words.placeBegunCapsule, tap: go);
     if (chapterHeard(r, place) case final number?) {
       return QuietCapsule(
         device == null

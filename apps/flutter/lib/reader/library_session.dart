@@ -89,6 +89,21 @@ class LibrarySession extends ChangeNotifier {
     if (!_disposed && _filmOnTv.value == film) _filmOnTv.value = null;
   }
 
+  Future<bool> finish(String book, {required bool over}) async {
+    final left = downloads?.finishes;
+    if (!offline) {
+      try {
+        await browse.change(book, 'finished', over);
+        return true;
+      } on ApiFailure catch (failure) {
+        if (left == null || !failure.unavailable) rethrow;
+      }
+    }
+    if (left == null) throw const ApiFailure(0, 'not_saved');
+    await left.keep(book, over: over);
+    return false;
+  }
+
   void Function()? cancelReconnect;
   double _screenPixels() =>
       PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
@@ -512,7 +527,14 @@ class LibrarySession extends ChangeNotifier {
 
   void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, ServerAdding(api, reader.id), arrived: refresh));
+    takeBooks(
+      openAdding(
+        api,
+        reader.id,
+        ServerAdding(api, reader.id),
+        arrived: refresh,
+      ),
+    );
   }
 
   bool _disposed = false;

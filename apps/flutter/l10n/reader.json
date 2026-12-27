@@ -7835,6 +7835,46 @@
     "en": "Keep this place",
     "es": "Conservar este"
   },
+  "placeBegun": {
+    "en": "This book was started again",
+    "es": "Este libro se ha empezado de nuevo"
+  },
+  "placeBegunSaid": {
+    "en": "This book was started again after you stopped here. Your earlier place is still on this device.",
+    "es": "Este libro se ha empezado de nuevo después de que lo dejaras aquí. Tu lugar anterior sigue en este dispositivo."
+  },
+  "placeBegunBody": {
+    "en": "This book was started again and is now at “%1$s”. Here you are at “%2$s”.",
+    "es": "Este libro se ha empezado de nuevo y ahora está en «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeBegunCapsule": {
+    "en": "Started again · Go to the new place",
+    "es": "Empezado de nuevo · Ir al lugar nuevo"
+  },
+  "placeBegunFollowed": {
+    "en": "This book was started again · %1$s",
+    "es": "Este libro se ha empezado de nuevo · %1$s"
+  },
+  "placeBegunGo": {
+    "en": "Go to the new place",
+    "es": "Ir al lugar nuevo"
+  },
+  "libraryFinishedLater": {
+    "en": "Your server can’t be reached right now. The book will be marked as finished, with today’s date, as soon as it can.",
+    "es": "Ahora no se puede conectar con tu servidor. El libro se marcará como terminado, con la fecha de hoy, en cuanto se pueda."
+  },
+  "placeBegunLeft": {
+    "en": "This book was started again, and you are at “%1$s”. This device still has your earlier place, “%2$s”.",
+    "es": "Este libro se ha empezado de nuevo y vas por «%1$s». Este dispositivo aún tiene tu lugar anterior, «%2$s»."
+  },
+  "placeBegunKeep": {
+    "en": "Stay in the new reading",
+    "es": "Seguir con la lectura nueva"
+  },
+  "placeBegunEarlier": {
+    "en": "Go to the earlier place",
+    "es": "Ir al lugar anterior"
+  },
   "tvPlaceAnother": {
     "en": "Another device",
     "es": "Otro dispositivo"

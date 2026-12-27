@@ -55,9 +55,11 @@ class _FinishedBook extends State<FinishedBook> {
     final remote = widget.session.browse;
     message = null;
     try {
-      final values = finish
-          ? await remote.change(widget.id, 'finished', true)
-          : choice != null
+      if (finish && !await widget.session.finish(widget.id, over: true)) {
+        if (mounted) message = context.words.libraryFinishedLater;
+        return;
+      }
+      final values = choice != null
           ? await remote.change(
               widget.id,
               'rating',

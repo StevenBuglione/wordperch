@@ -9,6 +9,7 @@ import 'native_settings.dart'
     as host;
 import 'offline/storage.dart';
 import 'progress.dart';
+import 'which_reading.dart';
 
 typedef WaitingPlace = ({
   String edition,
@@ -16,6 +17,7 @@ typedef WaitingPlace = ({
   int offset,
   int revision,
   int at,
+  WhichReading reading,
 });
 
 class WaitingPlaces {
@@ -44,6 +46,7 @@ class WaitingPlaces {
 
   static bool wins(WaitingPlace waiting, Checkpoint? server) =>
       server == null ||
+      waiting.reading.begins ||
       server.revision == waiting.revision ||
       (server.at ?? 0) <= waiting.at;
 
@@ -67,6 +70,7 @@ class WaitingPlaces {
     offset: row['offset'] as int,
     revision: row['revision'] as int,
     at: row['at'] as int,
+    reading: readingIn(row.cast()),
   );
 
   Future<void> _write() {
@@ -78,6 +82,7 @@ class WaitingPlaces {
           'offset': place.offset,
           'revision': place.revision,
           'at': place.at,
+          ...place.reading.kept,
         },
     });
     return _writing = _writing.then((_) async {
@@ -95,6 +100,7 @@ class WaitingPlaces {
     required String href,
     required int offset,
     required int revision,
+    WhichReading reading = anyReading,
   }) async {
     (await _read())[book] = (
       edition: edition,
@@ -102,6 +108,7 @@ class WaitingPlaces {
       offset: offset,
       revision: revision,
       at: _seconds,
+      reading: reading,
     );
     await _write();
   }
@@ -136,10 +143,15 @@ class WaitingPlaces {
       href: place.href,
       offset: place.offset,
       revision: revision,
+      reading: place.reading,
     );
     try {
       final result = await save(place.revision);
       final there = result.current;
+      if (result.moved &&
+          place.reading.isOver(progress.began, revision: place.revision)) {
+        return;
+      }
       if (result.moved && there != null && wins(place, there)) {
         await save(there.revision);
       }

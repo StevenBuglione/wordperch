@@ -45,7 +45,8 @@ class StoppedPlace {
 
   void follow() {
     if (r.closed) return;
-    if (_further case final there? when !_beyond(there) && !startedAgain) {
+    if (_further case final there?
+        when !_beyond(there) && !startedAgain && !r.journal.begun) {
       _further = null;
     }
     final now = _kept?.turnedTo(_shown);
@@ -110,7 +111,8 @@ class StoppedPlace {
     try {
       final found = await r.journal.elsewhere();
       if (r.closed) return;
-      _further = found != null && (_beyond(found) || startedAgain)
+      _further =
+          found != null && (_beyond(found) || startedAgain || r.journal.begun)
           ? found
           : null;
       r.refresh();

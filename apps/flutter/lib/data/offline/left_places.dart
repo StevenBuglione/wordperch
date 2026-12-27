@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../api.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'notes.dart' show retryNote;
 import 'saved_copy.dart';
 import 'storage.dart';
@@ -42,6 +43,7 @@ class LeftPlaces {
         'href': place.href,
         'offset': place.offset,
         'revision': place.revision,
+        ...copy.reading.kept,
         'order': order,
         if (copy.layout != null && place.href == order.lastOrNull)
           'finished': true,
@@ -61,16 +63,37 @@ class LeftPlaces {
       if (await refused(place['bookId'] as String)) continue;
       if (!await mine()) return sent;
       try {
-        if (await _save(place)) sent++;
+        final arrived = await _save(place);
+        if (arrived == null) continue;
+        if (arrived) sent++;
       } on ApiFailure catch (failure) {
         if (retryNote(failure) || failure.code == 'book_not_found') continue;
       }
-      await _places.update(
-        (places) => places.removeWhere((left) => same.equals(left, place)),
-      );
+      await remove(place);
     }
     return sent;
   }
+
+  Future<({String edition, String href, int offset, int revision, Json row})?>
+  of(String book) async {
+    await _places.refresh();
+    final row = _places.items
+        .where((left) => left['bookId'] == book)
+        .firstOrNull;
+    return row == null
+        ? null
+        : (
+            edition: row['editionId'] as String,
+            href: row['href'] as String,
+            offset: row['offset'] as int,
+            revision: row['revision'] as int,
+            row: row,
+          );
+  }
+
+  Future<void> remove(Json row) => _places.update(
+    (places) => places.removeWhere((left) => same.equals(left, row)),
+  );
 
   static bool _beyond(Json left, Checkpoint remote) {
     final order = (left['order'] as List?) ?? const [];
@@ -81,11 +104,15 @@ class LeftPlaces {
         mine == theirs && (left['offset'] as int) > remote.offset;
   }
 
-  Future<bool> _save(Json place) async {
+  Future<bool?> _save(Json place) async {
     final progress = Progress(api, place['editionId'] as String, reader);
-    final remote = await progress.current();
+    final remote = await progress.current(), reading = readingIn(place);
+    if (reading.isOver(progress.began, revision: place['revision'] as int)) {
+      return null;
+    }
     if (remote != null &&
         remote.revision != place['revision'] &&
+        !reading.begins &&
         !_beyond(place, remote)) {
       return false;
     }
@@ -95,6 +122,7 @@ class LeftPlaces {
       offset: place['offset'] as int,
       revision: remote?.revision ?? 0,
       key: place['operation'] as String,
+      reading: reading,
     );
     if (!result.moved && place['finished'] == true) {
       try {

@@ -91,7 +91,8 @@ const BY_EDITION: [&str; 8] = [
     "reader_note_revision",
 ];
 
-const BY_EDITION_AFTER: [&str; 4] = [
+const BY_EDITION_AFTER: [&str; 5] = [
+    "reading_start",
     "reading_checkpoint_receipt",
     "reading_checkpoint",
     "confirmed_reading_range",
@@ -193,7 +194,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 116] = [
+const PERSONAL: [&str; 118] = [
     "helper_event",
     "helper_waits",
     "helper_run_shelf",
@@ -214,8 +215,10 @@ const PERSONAL: [&str; 116] = [
     "enrichment_curator_grant",
     "reading_checkpoint_receipt",
     "reading_checkpoint",
+    "reading_start",
     "audiobook_place_receipt",
     "audiobook_place",
+    "audiobook_start",
     "audiobook_music",
     "audiobook_music_on",
     "confirmed_reading_range",

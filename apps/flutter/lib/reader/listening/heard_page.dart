@@ -130,8 +130,8 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
     final there = book.elsewhere;
     if (_asking || there == null) return;
     if (there == _unanswered) {
-      if (book.playing) book.stayHere();
-      return;
+      if (!book.playing) return;
+      if (!there.begun) return book.stayHere();
     }
     if (ModalRoute.isCurrentOf(context) == false) return;
     _asking = true;

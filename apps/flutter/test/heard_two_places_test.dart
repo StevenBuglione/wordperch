@@ -48,11 +48,13 @@ void main() {
     Recording book, {
     int? chapter,
     Duration? gone,
+    bool begun = false,
   }) async {
     book.furtherOn(
       'Kitchen iPad',
       chapter: chapter,
       gone: gone,
+      begun: begun,
       at: DateTime.now().subtract(const Duration(minutes: 6, seconds: 5)),
     );
     await sofa.tour.settle(12);
@@ -83,6 +85,25 @@ void main() {
     expect(find.byType(HeardPage), findsOneWidget);
     await back(sofa);
     expect(find.byType(HeardPage), findsNothing);
+  });
+
+  sofa('a book started again is asked about until there is an answer', named, (
+    sofa,
+    book,
+  ) async {
+    await meet(sofa, book, chapter: 0, begun: true);
+    expect(find.text('This book was started again'), findsOneWidget);
+    await sofa.tester.pump(TwoPlaces.patience);
+    await sofa.tour.settle(12);
+    expect(find.byType(TwoPlaces), findsNothing);
+    book.toggle();
+    await sofa.tour.settle(12);
+    expect(find.byType(TwoPlaces), findsOneWidget);
+    expect(book.playing, isFalse);
+    expect(book.asked, isEmpty);
+    await sofa.press(_select);
+    await sofa.tour.settle(12);
+    expect(book.asked, ['there']);
   });
 
   sofa('ten seconds later Back leaves the page', named, (sofa, book) async {

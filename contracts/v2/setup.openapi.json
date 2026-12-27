@@ -1616,7 +1616,16 @@
       },
       "put": {
         "operationId": "readerMarkBook",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Finished-At",
+            "in": "header",
+            "required": false,
+            "description": "With finished: when the book really ended, in seconds, for an end that couldn't be told at the time. If a new reading has begun since, only the day is kept.",
+            "schema": {"type": "integer"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMarksChange"}}}
@@ -3252,7 +3261,21 @@
           {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
           {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
         ],
         "requestBody": {
           "required": true,
@@ -6653,6 +6676,22 @@
       },
       "put": {
         "operationId": "displaySaveAudiobookPlace",
+        "parameters": [
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAudiobookPlaceSave"}}}
@@ -7015,7 +7054,23 @@
     "/api/v2/display/editions/{edition}/progress": {
       "put": {
         "operationId": "putDisplayEditionsEditionProgress",
-        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayProgressSave"}}}
@@ -13234,7 +13289,21 @@
           {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
           {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
         ],
         "requestBody": {
           "required": true,

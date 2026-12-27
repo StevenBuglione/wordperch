@@ -9,9 +9,11 @@ import '../edition.dart';
 import '../network.dart';
 import '../print_pages.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'kept_item.dart';
 import 'kept_recordings.dart';
 import 'kept_shelf.dart';
+import 'left_finishes.dart';
 import 'left_places.dart';
 import 'picture_keeper.dart';
 import 'saved_books.dart';
@@ -48,12 +50,13 @@ class Downloads {
   SoundKeeper? keeper;
   AudiobookShelf get recordings => keeper?.shelf ?? AudiobookShelf(api, reader);
   late final _pictures = PictureKeeper(books, api);
-  late final _left = LeftPlaces(books.store, books.owner, api, reader);
+  late final left = LeftPlaces(books.store, books.owner, api, reader);
+  late final finishes = LeftFinishes(books.store, books.owner);
   final SavedBooks books;
   final Api api;
   final String reader;
   final bool allowed;
-  final _saving = <String>{};
+  final _saving = <String>{}, _earlier = <String>{};
   int _window = 0;
   bool _active = true;
   void Function()? _unwatch;
@@ -109,13 +112,18 @@ class Downloads {
   Future<int> remove([KeptItem? item]) async {
     var stayed = 0;
     final sound = item is KeptRecording || item is StartedRecording;
-    if (!sound) stayed += await books.remove(item?.id);
+    if (!sound) {
+      await _leaveEarlier(item?.id);
+      stayed += await books.remove(item?.id);
+    }
     if (item != null && !sound) return stayed;
     if (keeper case final keeper?) {
       await sendHeard();
       for (final one in await keeper.kept.all()) {
         if (item != null && one.id != item.id) continue;
-        if (one.waiting && !keeper.shelf.refused(one.id)) {
+        if (one.waiting &&
+            !keeper.shelf.refused(one.id) &&
+            !keeper.shelf.isEarlier(one)) {
           stayed++;
         } else {
           await _dropRecording(one);
@@ -123,6 +131,14 @@ class Downloads {
       }
     }
     return stayed;
+  }
+
+  Future<void> _leaveEarlier(String? id) async {
+    for (final entry in await books.list()) {
+      if ((id == null || entry.id == id) && _earlier.remove(entry.id)) {
+        await _drop(entry);
+      }
+    }
   }
 
   Future<Uint8List?> cover(String id) async =>
@@ -159,8 +175,15 @@ class Downloads {
     try {
       final copy = await Editions(api).prepare(book.id, opening: false);
       if (copy.layout == 'pdf-scan') throw const ApiFailure(422, 'scan');
-      final place = await _optional(Progress(api, copy.id, reader).current);
-      final data = await _base(book, copy, place, notice: copy.placeNotice);
+      final there = Progress(api, copy.id, reader);
+      final place = await _optional(there.current);
+      final data = await _base(
+        book,
+        copy,
+        place,
+        reading: (known: there.began, begins: false),
+        notice: copy.placeNotice,
+      );
       final comic = copy.layout == 'comic';
       final kept = comic
           ? await _comic(book, copy, data, pixels, progress)
@@ -190,6 +213,7 @@ class Downloads {
     CatalogBook book,
     Edition edition,
     Checkpoint? place, {
+    required WhichReading reading,
     Future<Json?>? opened,
     String? notice,
   }) async {
@@ -206,6 +230,7 @@ class Downloads {
       'manifest': edition.manifest!,
       'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       if (place != null) 'place': encodePlace(place),
+      ...reading.kept,
       'detail': details,
       'placeNotice': ?notice,
     };
@@ -322,6 +347,7 @@ class Downloads {
     Future<Json?>? details,
     Future<List<Json>?>? markup,
     bool placed = false,
+    WhichReading reading = anyReading,
   }) async {
     await _keepWindow(
       book,
@@ -331,6 +357,7 @@ class Downloads {
       details: details,
       markup: markup,
       placed: placed,
+      reading: reading,
     );
     if (_pixels case final pixels?) unawaited(fillPictures(pixels()));
   }
@@ -343,6 +370,7 @@ class Downloads {
     Future<Json?>? details,
     Future<List<Json>?>? markup,
     bool placed = false,
+    WhichReading reading = anyReading,
   }) async {
     if (!_eligible(book, edition) || _saving.contains(book.id)) return;
     final index = edition.chapters.indexOf(place.href);
@@ -367,6 +395,7 @@ class Downloads {
         book,
         edition,
         place,
+        reading: reading,
         opened: details,
         notice: notice,
       );
@@ -384,6 +413,7 @@ class Downloads {
           if (marks.isNotEmpty) styles[href] = marks;
         }
         if (previous.place == place &&
+            previous.reading == reading &&
             previous.data['placeNotice'] == notice &&
             texts.length == blocks.length &&
             (previous.data['texts'] as Json).length == blocks.length) {
@@ -451,7 +481,7 @@ class Downloads {
   Future<void> _drop(SavedEntry entry) async {
     if (entry.waiting && !entry.unnamed) {
       final copy = await cached(entry.id, edition: entry.edition);
-      if (copy != null && copy.waiting) await _left.keep(copy);
+      if (copy != null && copy.waiting) await left.keep(copy);
     }
     await books.drop(entry.id);
   }
@@ -504,7 +534,10 @@ class Downloads {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
     try {
-      sent += await _left.send(refused: _refused, mine: _signedIn);
+      sent += await left.send(refused: _refused, mine: _signedIn);
+    } on Object catch (_) {}
+    try {
+      await finishes.send(api, refused: _refused, mine: _signedIn);
     } on Object catch (_) {}
     var waiting = const <SavedEntry>[];
     try {
@@ -535,6 +568,10 @@ class Downloads {
     final p = Progress(api, book.edition, reader);
     final remote = await p.current();
     if (!await _signedIn()) return false;
+    if (book.isEarlier(p.began)) {
+      _earlier.add(entry.id);
+      return false;
+    }
     if (book.unnamed && remote != null && book.beyond(remote)) return false;
     final expected = book.expectedRevision(remote);
     var current = remote;
@@ -543,6 +580,7 @@ class Downloads {
         href: mine.href,
         offset: mine.offset,
         revision: expected,
+        reading: book.reading,
       );
       if (result.moved) return false;
       current = result.current;
@@ -553,6 +591,7 @@ class Downloads {
       current!,
       waiting: false,
       replacing: mine,
+      reading: (known: p.began, begins: false),
     );
     if (expected == null) return false;
     final last = (book.layout?['pages'] as List?)?.lastOrNull as Json?;

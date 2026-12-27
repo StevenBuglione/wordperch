@@ -93,6 +93,7 @@ const PATHS: &[&[PathItem]] = &[
     display::lists::PATHS,
     display::book_actions::PATHS,
     display::progress::PATHS,
+    display::chapters::PATHS,
     display::pages::PATHS,
     devices::PATHS,
     diagnostics::PATHS,

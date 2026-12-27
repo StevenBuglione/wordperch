@@ -35,6 +35,7 @@ class SavedReading {
       details: details,
       markup: marks,
       placed: r.journal.saved != null,
+      reading: r.journal.reading,
     );
   }
 
@@ -60,6 +61,7 @@ class SavedReading {
       local,
       waiting: true,
       unnamed: unnamed,
+      reading: r.journal.reading,
     )) {
       return false;
     }
@@ -85,6 +87,7 @@ class SavedReading {
       href: place.href,
       offset: place.offset,
       revision: journal.revision,
+      reading: journal.reading,
     );
     bool ok;
     try {
@@ -108,11 +111,37 @@ class SavedReading {
           r.edition.id,
           checkpoint,
           waiting: false,
+          reading: journal.reading,
         );
         keep(checkpoint);
       } on Object catch (_) {}
     }
     if (ok && place == (href: r.href, offset: r.offset)) r.changed = false;
+    if (!ok && journal.begun && r.editions.saved != null && storage != null) {
+      await _keepUnsent(storage, place);
+      r.changed = true;
+    }
     return ok;
+  }
+
+  Future<void> leave(Checkpoint? there) async {
+    await r.waiting?.sent(r.bookId);
+    final copy = await r.downloads?.cached(r.bookId, edition: r.edition.id);
+    if (copy == null || !copy.waiting) return;
+    await r.downloads!.books.place(
+      r.bookId,
+      r.edition.id,
+      there ??
+          (
+            href: r.edition.chapters.first,
+            offset: 0,
+            revision: 0,
+            device: null,
+            at: null,
+          ),
+      waiting: false,
+      replacing: copy.place,
+      reading: (known: r.journal.progress.began, begins: false),
+    );
   }
 }

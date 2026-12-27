@@ -17,6 +17,19 @@ pub struct CheckpointRequest {
     pub href: String,
     pub offset: i32,
     pub device: Option<String>,
+    pub reading: Reading,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Reading {
+    pub known: Option<i32>,
+    pub begins: bool,
+}
+
+impl Reading {
+    pub fn is_over(self, began: i32) -> bool {
+        self.known.is_some_and(|known| known < began)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

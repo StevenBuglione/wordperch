@@ -27,6 +27,7 @@ Future<void> playBook(
   LibrarySession session,
   CatalogBook book, {
   int? chapter,
+  bool again = false,
 }) async {
   final door = session.playRecording;
   final look = StyleScope.of(context)?.settings;
@@ -43,7 +44,7 @@ Future<void> playBook(
   final playing = heardNow(session, book);
   if (playing != null) {
     door(playing);
-    return _begin(playing, chapter);
+    return _begin(playing, chapter, again: again);
   }
   final RecordedBook opened;
   try {
@@ -55,7 +56,7 @@ Future<void> playBook(
   if (!context.mounted) return opened.dispose();
   desk.furnish(opened);
   door(opened);
-  await _begin(opened, chapter);
+  await _begin(opened, chapter, again: again);
 }
 
 class _Desk {
@@ -117,10 +118,9 @@ class _Desk {
 
   Future<void> _mark(RecordedBook opened, bool over) async {
     final book = opened.shelved;
-    if (book == null || session.offline) return;
+    if (book == null) return;
     try {
-      await session.browse.change(book.id, 'finished', over);
-      session.refresh();
+      if (await session.finish(book.id, over: over)) session.refresh();
     } on Object catch (_) {}
   }
 
@@ -146,8 +146,9 @@ class _Desk {
 
 const _artwork = 600;
 
-Future<void> _begin(HeardBook book, int? chapter) async {
+Future<void> _begin(HeardBook book, int? chapter, {required bool again}) async {
   if (book.refusal != null) return;
+  if (again) await book.startAgain();
   if (chapter != null) await book.goToChapter(chapter);
   if (!book.playing) book.toggle();
 }

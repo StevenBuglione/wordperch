@@ -7,6 +7,7 @@ import '../api.dart';
 import '../api/models.g.dart' as wire;
 import '../catalog.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'book_files.dart';
 import 'kept_item.dart';
 
@@ -65,6 +66,9 @@ class SavedCopy {
       ? null
       : checkpoint(wire.Checkpoint.fromJson(data['place'] as Json));
   bool get waiting => data['placeUnsent'] == true && place != null;
+  WhichReading get reading => readingIn(data);
+  bool isEarlier(int? began) =>
+      waiting && reading.isOver(began, revision: place!.revision);
   Json? get layout => data['pages'] as Json?;
   List<String> get order => {
     for (final part
@@ -93,6 +97,7 @@ class SavedCopy {
 
   int? expectedRevision(Checkpoint? remote) {
     if (remote == null) return 0;
+    if (reading.begins) return remote.revision;
     if (!unnamed && remote.revision == place!.revision) return remote.revision;
     return beyond(remote) ? remote.revision : null;
   }
