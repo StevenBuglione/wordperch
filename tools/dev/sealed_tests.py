@@ -34,4 +34,5 @@ for folder in FOLDERS.values():
 for name in [name for name in os.environ if secret(name)]:
     del os.environ[name]
 os.environ.update({name: str(folder) for name, folder in FOLDERS.items()})
-os.environ.update(WORDPERCH_TEST="1", WORDPERCH_TEST_HOME=str(HOME))
+os.environ.update(WORDPERCH_TEST="1", WORDPERCH_TEST_HOME=str(HOME),
+                  WORDPERCH_CODEX_REVOKE="http://127.0.0.1:9/oauth/revoke")

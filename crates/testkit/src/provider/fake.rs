@@ -352,9 +352,14 @@ impl Accounts for Fake {
 
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         let mut readers = self.0.readers.lock().unwrap_or_else(PoisonError::into_inner);
-        readers.signed_in.remove(reader);
+        let had = readers.signed_in.remove(reader);
         readers.revoked.remove(reader);
-        Box::pin(async { Ok(Disconnection::Removed) })
+        let left = if had {
+            Disconnection::Removed
+        } else {
+            Disconnection::Absent
+        };
+        Box::pin(async move { Ok(left) })
     }
 }
 

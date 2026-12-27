@@ -7,6 +7,7 @@ import '../../ui/pane_stack.dart';
 import '../account_controls.dart' show confirmChange;
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/chats.dart';
 import 'arriving.dart';
 import 'dock_line.dart';
 import 'page.dart';
@@ -36,7 +37,7 @@ class ChatStage extends StatefulWidget {
 
 class ChatStageState extends State<ChatStage> {
   ChatRooms get rooms => widget.rooms;
-  bool moving = false, typing = false;
+  bool moving = false, typing = false, landed = false;
 
   @override
   void initState() {
@@ -95,9 +96,9 @@ class ChatStageState extends State<ChatStage> {
     if (widget.history) widget.toggleHistory(false);
   }
 
-  void _fresh() {
+  void _fresh({bool anew = false}) {
     moving = true;
-    rooms.write();
+    rooms.write(anew: anew);
     moving = false;
     widget.toggleHistory(false);
   }
@@ -165,12 +166,71 @@ class ChatStageState extends State<ChatStage> {
         : null;
   }
 
+  void _land() {
+    final desk = rooms.desk;
+    final first = rooms.chats?.where((chat) => !chat.later).firstOrNull;
+    final lands =
+        !landed &&
+        widget.active &&
+        first != null &&
+        rooms.arriving == null &&
+        rooms.room == null;
+    if (!lands && !widget.history) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.history) widget.toggleHistory(false);
+      if (!lands || landed) return;
+      landed = true;
+      final idle = desk.empty && desk.chat.thread == null && !desk.chat.busy;
+      if (idle && !desk.unsent) _open(first);
+    });
+  }
+
+  Widget _beside(BuildContext context, ChatRoom? room) {
+    _land();
+    return DockLine(
+      rooms.desk,
+      safeBottom: widget.safeBottom,
+      raised: widget.raised,
+      child: WideChats(
+        rooms,
+        open: (chat) {
+          if (rooms.room != null) _leave();
+          unawaited(_choose(chat));
+        },
+        enter: enter,
+        fresh: () {
+          landed = true;
+          if (rooms.room != null) _leave();
+          _fresh(anew: true);
+        },
+        page: room == null
+            ? ChatArrival(
+                chat: rooms.arriving,
+                root: true,
+                child: widget.talk(null),
+              )
+            : RoomPage(
+                rooms,
+                room,
+                key: ValueKey(room.key),
+                open: (chat) {
+                  _leave();
+                  unawaited(_choose(chat));
+                },
+                back: _leave,
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([rooms, rooms.desk]),
     builder: (context, _) {
       _watch();
       final room = rooms.room;
+      if (WideChats.fits(context)) return _beside(context, room);
       return DockLine(
         rooms.desk,
         safeBottom: widget.safeBottom,

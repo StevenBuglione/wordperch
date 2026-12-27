@@ -243,7 +243,7 @@ async fn a_refreshed_sign_in_is_written_back_only_by_the_rules() {
 async fn sign_out_removes_the_volume_only_when_claude_confirms() {
     let world = world().await;
     let provider = world.provider();
-    assert_eq!(provider.disconnect("ann").await, Ok(Disconnection::Removed));
+    assert_eq!(provider.disconnect("ann").await, Ok(Disconnection::Absent));
     world.volume("ann").await;
     world.engine.queue(&world.image, Transcript::new(0));
     world.status(true, "claude.ai");

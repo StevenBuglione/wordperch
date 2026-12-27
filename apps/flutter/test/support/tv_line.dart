@@ -15,6 +15,7 @@ class TvLine {
   final _waiting = <Json>[];
   Completer<void>? _rings;
   bool _met = false;
+  (bool?, bool?)? _said;
   int _count = 0;
 
   Json get state => states.last;
@@ -42,13 +43,14 @@ class TvLine {
   );
 
   Future<http.Response> _commands(http.BaseRequest _) async {
-    if (_waiting.isEmpty && _met) {
+    if (_waiting.isEmpty && _met && _said == (ai, byUse)) {
       await (_rings ??= Completer()).future.timeout(
         const Duration(seconds: 15),
         onTimeout: () {},
       );
     }
     _met = true;
+    _said = (ai, byUse);
     final said = [..._waiting];
     _waiting.clear();
     return _json({

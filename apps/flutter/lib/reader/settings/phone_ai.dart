@@ -162,6 +162,16 @@ class _ModelsState extends State<_Models> {
     await save(from, from.choose(null, id));
   }
 
+  static bool _missing(ModelSettings? state) =>
+      state?.running('ask').reason == ModelReason.choiceUnavailable &&
+      !state!.tasks.containsKey('ask');
+
+  Widget _resets(ReaderStrings w, ModelSettings state) => SettingsItem(
+    w.settingsReset,
+    action: SettingAction.perform,
+    onTap: busy ? null : () => save(state, {'defaultModel': 'auto'}),
+  );
+
   Widget _wide(BuildContext context, ModelSettings? state, bool selectable) {
     final w = context.words;
     final model = state?.effective;
@@ -205,8 +215,11 @@ class _ModelsState extends State<_Models> {
                 state.defaultModel,
                 (id) => unawaited(save(state, state.choose(null, id))),
                 key: const ValueKey(PhoneSetting.model),
-                fallback: w.phoneModelNone,
+                fallback: _missing(state)
+                    ? w.aiChoiceMissing
+                    : w.phoneModelNone,
               ),
+            if (state != null && _missing(state)) _resets(w, state),
             if (state != null && usable && state.tasks.isNotEmpty)
               SettingsItem(
                 w.phoneOneModel,
@@ -277,12 +290,17 @@ class _ModelsState extends State<_Models> {
               ? w.optionsSourcesOnly
               : usable
               ? model!.label
+              : _missing(state)
+              ? model?.service ?? w.optionsUnavailable
               : w.phoneModelNone,
           subtitle: usable && state?.defaultModel == 'auto'
               ? w.phoneModelAuto
+              : _missing(state)
+              ? w.aiChoiceMissing
               : null,
           onTap: selectable ? () => choose(state) : null,
         ),
+      if (state != null && _missing(state)) _resets(w, state),
       if (state != null && usable && state.tasks.isNotEmpty)
         SettingsItem(
           w.phoneOneModel,

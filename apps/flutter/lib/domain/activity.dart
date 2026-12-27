@@ -245,14 +245,14 @@ class ActivityJob {
         JobFix.settings,
       ),
       'intelligence_account_required' => line(
-        'Choose another AI account for this in $settings',
+        'The AI account you chose isn’t connected any more. Nothing was sent. Choose another in $settings',
         JobFix.settings,
       ),
       'provider_grant_required' => line(
         'Your AI settings changed while this was being answered. Send it again',
       ),
       'provider_not_found' => line(
-        'That AI account isn’t connected any more. Connect it in $settings',
+        'The AI account you chose isn’t connected any more. Nothing was sent. Choose another in $settings',
         JobFix.settings,
       ),
       'provider_task_unsupported' => line(

@@ -267,6 +267,7 @@ class _WordState extends State<_Word> {
           widget.session,
           help.undefined(context.words),
           connected: help.again,
+          task: 'word',
         )
       else if (help.failure == null)
         text(
@@ -351,6 +352,7 @@ class _WordState extends State<_Word> {
                     widget.session,
                     help.untranslated(context.words, data),
                     connected: _translateAgain,
+                    task: 'word',
                   )
                 else
                   text(help.untranslated(context.words, data), 15),

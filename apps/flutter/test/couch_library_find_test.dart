@@ -123,6 +123,28 @@ void main() {
     });
   });
 
+  testWidgets('a shelf without a match offers the whole library', (
+    tester,
+  ) async {
+    await _library(tester, (couch, server) async {
+      await couch.along(Remote.arrowDown, 'Finished');
+      await couch.settle(30);
+      await couch.press(Remote.arrowRight);
+      await couch.press(Remote.arrowUp);
+      await couch.press(Remote.select);
+      await couch.settle();
+      final typing = TvTyping()..start();
+      addTearDown(typing.dispose);
+      typing.write(typing.value!.id, 'bell 11');
+      await couch.settle();
+      expect(find.text('Nothing in Finished for “bell 11”.'), findsOneWidget);
+      await couch.along(Remote.arrowRight, '1 in your whole library');
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.text('Bell 11'), findsWidgets);
+    });
+  });
+
   testWidgets('the phone types into it', (tester) async {
     await _library(tester, (couch, server) async {
       await couch.press(Remote.arrowUp);
@@ -136,6 +158,68 @@ void main() {
       expect(_typed(tester), 'bell');
       expect(server.searched, ['all bell']);
     });
+  });
+
+  testWidgets('a screen reader hears the field, the hits and nothing found', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _library(tester, (couch, server) async {
+      await couch.press(Remote.arrowUp);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Search your library')),
+        isSemantics(isTextField: true, isLiveRegion: true, value: ''),
+      );
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Search your library')),
+        isSemantics(isTextField: true, isLiveRegion: true, value: 'a'),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('a')),
+        isSemantics(isButton: true, isFocused: true),
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^Anna Beck, Author')),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^Anchor 2, Book · Mae Linden')),
+        findsOneWidget,
+      );
+    });
+    heard.dispose();
+  });
+
+  testWidgets('a screen reader hears how many are found, and that none is', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _library(tester, (couch, server) async {
+      await couch.along(Remote.arrowDown, 'Finished');
+      await couch.settle(30);
+      await couch.press(Remote.arrowRight);
+      await couch.press(Remote.arrowUp);
+      await couch.press(Remote.select);
+      await couch.settle();
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('10 books')),
+        isSemantics(isLiveRegion: true),
+      );
+      await couch.press(Remote.select, 2);
+      await couch.settle();
+      expect(couch.lit, ['a']);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(RegExp('“aaa”'))),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+    heard.dispose();
   });
 
   testWidgets('it fits the largest text', (tester) async {

@@ -47,6 +47,7 @@ import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
 import 'front/couch/library.dart';
+import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
 import 'front/sideways.dart';
@@ -102,6 +103,7 @@ import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'watch/open.dart' show watchOnTv;
 import 'wide/ask_field.dart';
+import 'wide/chats.dart';
 import 'wide/column.dart';
 import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
@@ -983,7 +985,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      unawaited(showPage<void>(context, page, location: location));
+      final show = size.couch ? showLinkedPage : showPage<void>;
+      unawaited(show(context, page, location: location));
     }
   }
 
@@ -1709,6 +1712,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             account: account,
             escape: stepBack,
             light: WorkspaceLight(session, selected, homeScroll),
+            seat: chats && selected == Destination.ask ? WideChats.seat : null,
             composer: writing && selected == Destination.ask
                 ? ListenableBuilder(
                     listenable: Listenable.merge([rooms, hub.desk, calling]),

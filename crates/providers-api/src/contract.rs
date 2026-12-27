@@ -243,7 +243,7 @@ where
         held("another reader", readers.status(OTHER).await)?,
         AccountStatus::Connected
     );
-    assert!(held("disconnect", readers.disconnect(READER).await)?);
+    assert!(held("disconnect", readers.disconnect(READER).await)?.removed);
     Ok(())
 }
 
