@@ -7,6 +7,7 @@ import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/title_search.dart';
 import '../chapter_name.dart' show chapterSpoken;
 import '../components.dart';
@@ -97,46 +98,49 @@ class _NotesHomeState extends State<NotesHome> {
               book?.book,
               strength: widget.search.open ? .2 : 1,
             ),
-            ReachTop(
-              (context, status) => RefreshIndicator.adaptive(
-                edgeOffset: 60 + status,
-                onRefresh: shelf.refresh,
-                child: CustomScrollView(
-                  controller: scroll,
-                  clipBehavior: Clip.none,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: (displayOf(context).short ? 58 : 74) + status,
-                      ),
+            SpokenTurn(
+              1,
+              child: ReachTop(
+                (context, status) => RefreshIndicator.adaptive(
+                  edgeOffset: 60 + status,
+                  onRefresh: shelf.refresh,
+                  child: CustomScrollView(
+                    controller: scroll,
+                    clipBehavior: Clip.none,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
                     ),
-                    if (searching)
-                      ...WideColumn.slivers(
-                        context,
-                        foundNotes(
-                          context,
-                          widget.search,
-                          page: widget.page,
-                          note: widget.note,
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: (displayOf(context).short ? 58 : 74) + status,
                         ),
-                      )
-                    else if (home == null || !shelf.settled)
-                      _waiting(context)
-                    else if (empty && book == null)
-                      _empty(context)
-                    else
-                      ..._shelves(context, home, books, book, empty: empty),
-                    SliverToBoxAdapter(
-                      child: SizedBox(
-                        height: PhoneChrome.clearanceOf(context) + 34,
                       ),
-                    ),
-                  ],
+                      if (searching)
+                        ...WideColumn.slivers(
+                          context,
+                          foundNotes(
+                            context,
+                            widget.search,
+                            page: widget.page,
+                            note: widget.note,
+                          ),
+                        )
+                      else if (home == null || !shelf.settled)
+                        _waiting(context)
+                      else if (empty && book == null)
+                        _empty(context)
+                      else
+                        ..._shelves(context, home, books, book, empty: empty),
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: PhoneChrome.clearanceOf(context) + 34,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -144,23 +148,26 @@ class _NotesHomeState extends State<NotesHome> {
               top: 6,
               left: WideColumn.side(context),
               right: WideColumn.side(context),
-              child: TitleSearch(
-                title: PhoneTitle(
-                  w.appTabNotes,
-                  landscape: displayOf(context).short,
+              child: SpokenTurn(
+                0,
+                child: TitleSearch(
+                  title: PhoneTitle(
+                    w.appTabNotes,
+                    landscape: displayOf(context).short,
+                  ),
+                  name: w.appTabNotes,
+                  freshLabel: w.pagesNew,
+                  fresh: () => widget.write(null),
+                  label: w.pagesSearch,
+                  hint: w.pagesSearchShort,
+                  close: w.commonClose,
+                  open: widget.search.open,
+                  field: widget.search.field,
+                  focus: widget.search.focus,
+                  start: widget.search.start,
+                  stop: widget.search.stop,
+                  enabled: !empty || widget.search.open,
                 ),
-                name: w.appTabNotes,
-                freshLabel: w.pagesNew,
-                fresh: () => widget.write(null),
-                label: w.pagesSearch,
-                hint: w.pagesSearchShort,
-                close: w.commonClose,
-                open: widget.search.open,
-                field: widget.search.field,
-                focus: widget.search.focus,
-                start: widget.search.start,
-                stop: widget.search.stop,
-                enabled: !empty || widget.search.open,
               ),
             ),
           ],

@@ -24,6 +24,7 @@ import '../../../ui/leave_page.dart';
 import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/settle.dart';
 import '../../../ui/notebook/visuals/spoken_line.dart';
+import '../../../ui/spoken_turn.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../chapter_name.dart' show chapterSpoken;
 import '../../components.dart';
@@ -1548,9 +1549,9 @@ class NotePageViewState extends State<NotePageView>
                   if (now == null)
                     _away(context, look)
                   else
-                    _ordered(
+                    SpokenTurn(
                       2,
-                      GestureDetector(
+                      child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
                         excludeFromSemantics: true,
                         onTap: _below,
@@ -1664,9 +1665,9 @@ class NotePageViewState extends State<NotePageView>
                   Positioned(
                     top: top,
                     left: 16,
-                    child: _ordered(
+                    child: SpokenTurn(
                       0,
-                      GlassSurface(
+                      child: GlassSurface(
                         overArtwork: true,
                         child: circle(
                           w.commonBack,
@@ -1681,9 +1682,9 @@ class NotePageViewState extends State<NotePageView>
                     Positioned(
                       top: top,
                       right: 16,
-                      child: _ordered(
+                      child: SpokenTurn(
                         1,
-                        GlassSurface(
+                        child: GlassSurface(
                           overArtwork: true,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1749,13 +1750,6 @@ class NotePageViewState extends State<NotePageView>
       ),
     );
   }
-
-  Widget _ordered(double order, Widget child) => Semantics(
-    container: true,
-    explicitChildNodes: true,
-    sortKey: OrdinalSortKey(order),
-    child: child,
-  );
 
   Widget _lastSpace(BuildContext context) => SizedBox(
     height: _foot(context),
@@ -1952,9 +1946,9 @@ class NotePageViewState extends State<NotePageView>
           child: FadedGlass.towards(
             shown ? 1 : 0,
             duration: motion(context, 200),
-            child: _ordered(
+            child: SpokenTurn(
               3,
-              TextFieldTapRegion(
+              child: TextFieldTapRegion(
                 child: PageTools(
                   block: block,
                   change: _change,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/faded_glass.dart';
+import '../../ui/spoken_turn.dart';
 import '../i18n/language.dart';
 import 'dock_line.dart';
 import 'rooms.dart';
@@ -41,46 +42,49 @@ class UndoBar extends StatelessWidget {
                     ? Center(
                         key: const ValueKey('undo'),
                         heightFactor: 1,
-                        child: Semantics(
-                          liveRegion: true,
-                          child: GlassSurface(
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                start: 18,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: text(
-                                      rooms.removed?.begun ?? false
-                                          ? w.aiChatsDraftDeleted
-                                          : w.aiChatsDeleted,
-                                      16,
-                                      weight: FontWeight.w500,
-                                      lines: 1,
-                                      phone: PhoneText.body,
-                                    ),
-                                  ),
-                                  Press(
-                                    w.readerUndo,
-                                    rooms.undo,
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 18,
-                                        vertical: 13,
-                                      ),
+                        child: SpokenTurn(
+                          2,
+                          child: Semantics(
+                            liveRegion: true,
+                            child: GlassSurface(
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: 18,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
                                       child: text(
-                                        w.readerUndo,
+                                        rooms.removed?.begun ?? false
+                                            ? w.aiChatsDraftDeleted
+                                            : w.aiChatsDeleted,
                                         16,
-                                        weight: FontWeight.w600,
-                                        color: Tones.of(context).accent,
+                                        weight: FontWeight.w500,
+                                        lines: 1,
                                         phone: PhoneText.body,
                                       ),
                                     ),
-                                    grow: false,
-                                  ),
-                                ],
+                                    Press(
+                                      w.readerUndo,
+                                      rooms.undo,
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                          vertical: 13,
+                                        ),
+                                        child: text(
+                                          w.readerUndo,
+                                          16,
+                                          weight: FontWeight.w600,
+                                          color: Tones.of(context).accent,
+                                          phone: PhoneText.body,
+                                        ),
+                                      ),
+                                      grow: false,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -90,18 +94,21 @@ class UndoBar extends StatelessWidget {
                     ? Center(
                         key: const ValueKey('problem'),
                         heightFactor: 1,
-                        child: GlassSurface(
-                          radius: 24,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 13,
-                            ),
-                            child: text(
-                              notice,
-                              16,
-                              align: TextAlign.center,
-                              phone: PhoneText.body,
+                        child: SpokenTurn(
+                          2,
+                          child: GlassSurface(
+                            radius: 24,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 13,
+                              ),
+                              child: text(
+                                notice,
+                                16,
+                                align: TextAlign.center,
+                                phone: PhoneText.body,
+                              ),
                             ),
                           ),
                         ),

@@ -21,6 +21,7 @@ class Manuscript extends ChangeNotifier {
     projection.addListener(_outsideEdit);
     _project();
   }
+  static const held = Duration(milliseconds: 10);
   final TextEditingController projection;
   final af.EditorState state;
   String? hint;
@@ -31,6 +32,8 @@ class Manuscript extends ChangeNotifier {
   Paper get content => Paper(nodes.map(fromNode));
   int get active => (_remembered?.end.path.firstOrNull ?? nodes.length - 1)
       .clamp(0, nodes.length - 1);
+  Future<void> lettersArrived() => Future<void>.delayed(held);
+
   void _remember() {
     if (state.selection != null) _remembered = state.selection;
   }
