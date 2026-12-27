@@ -18,6 +18,7 @@ import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
 import 'phone_reading_page.dart';
+import 'player_pull.dart';
 import 'quiet_page.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -101,6 +102,12 @@ class _ReadingStill extends State<ReadingStill> {
     ),
     null => null,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    if (reading != null) ReaderRoute.wordsCame(this);
+  }
 
   @override
   void dispose() {
