@@ -68,10 +68,12 @@ class _Review extends State<ProposalPage> {
       );
       await run.apply();
     }
-    if (has(ChangeStatus.waiting))
+    if (has(ChangeStatus.waiting)) {
       return (ReaderStrings w) => w.notesProposalWaiting;
-    if (has(ChangeStatus.conflict))
+    }
+    if (has(ChangeStatus.conflict)) {
       return (ReaderStrings w) => w.notesProposalConflict;
+    }
     final count = applied.length;
     return (ReaderStrings w) => w.notesProposalApplied(count, count);
   });
