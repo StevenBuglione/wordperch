@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use wordperch_contract::types::PluginStatus;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 use super::{
     Bench, GREETER, GREETER_PERMISSIONS, MINIMAL, OTHER, READER, approved, developing, empty, held, some, strings,
@@ -139,7 +140,10 @@ where
     empty("list", &held("list", registries.registries())?.registries);
     let host = developing::<D, H>(bench).await?;
     assert_eq!(
-        refused("a removed registry", registries.listing(&registry.id, &host).await)?,
+        refused(
+            "a removed registry",
+            registries.listing(&registry.id, &host, Language::English).await
+        )?,
         ("registry_not_found", 404)
     );
     host.close().await;
@@ -159,7 +163,10 @@ where
     let host = developing::<D, H>(bench).await?;
     let registries = reaching(Arc::clone(&bench.store));
     let registry = added::<D, R>(bench, &registries)?;
-    let listing = held("listing", registries.listing(&registry.id, &host).await)?;
+    let listing = held(
+        "listing",
+        registries.listing(&registry.id, &host, Language::English).await,
+    )?;
     let entry = greeter_entry(&listing, &registry)?;
     assert_eq!((entry.installed.as_deref(), entry.action.as_str()), (None, "install"));
     installed::<D, H, R>(&registries, &registry.id, &host).await?;
@@ -168,7 +175,10 @@ where
         greet(&*running, &Caller::ServerCode).await?,
         Ok(("Hello, Ada".into(), 1))
     );
-    let again = held("listing again", registries.listing(&registry.id, &host).await)?;
+    let again = held(
+        "listing again",
+        registries.listing(&registry.id, &host, Language::English).await,
+    )?;
     let entry = greeter_entry(&again, &registry)?;
     assert_eq!(
         (entry.installed.as_deref(), entry.action.as_str()),

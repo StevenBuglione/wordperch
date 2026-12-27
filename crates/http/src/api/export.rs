@@ -59,11 +59,12 @@ async fn make_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(0);
-    let options: Options = if length > 0 {
+    let mut options: Options = if length > 0 {
         call.json(2_000, "invalid_export").await?
     } else {
         Options::default()
     };
+    options.language = super::support::language(&call.parts);
     let token = token(api, &call.parts, false).await?;
     S::ReadingExport::options_checked(&options)?;
     let reader = act(api, token, false, false, |_, grant, now| Ok((grant.id.clone(), now))).await?;

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_library::home::calendar::DateDraft;
 use wordperch_library::home::editions::{self, Edition, Row, Settings};
 use wordperch_store::{Error, migrations};
@@ -253,4 +254,28 @@ fn holidays_can_be_turned_off_and_the_seasons_stay() {
     assert_eq!(themes(&holidays(false, Some("halloween"))), ["winter"]);
     let saved: Settings = serde_json::from_str(r#"{"ai":true,"off":["summer"]}"#).unwrap();
     assert!(saved.holidays, "a server that never chose keeps them");
+}
+
+#[test]
+fn a_kept_home_is_said_in_the_language_of_whoever_asks() {
+    let db = library();
+    let words = ["horror".to_owned()];
+    let today = day(OCTOBER);
+    let party = draft("Ada's party", ("2026-10-24", "2026-10-26"), Some(&words), false);
+    editions::add_date(&db, today, party, 0).unwrap();
+    let kept = on(&db, OCTOBER);
+    let said = |language| editions::said(&db, on(&db, OCTOBER), language).unwrap();
+    assert_eq!(said(Language::English), kept);
+
+    let spanish = said(Language::Spanish);
+    let halloween = row(&spanish, "halloween").unwrap();
+    assert_eq!(
+        (halloween.title.as_str(), halloween.why.as_str()),
+        ("Para noches de octubre", "Halloween es el 31 de octubre")
+    );
+    let party = spanish.rows.iter().find(|row| row.title == "Ada's party").unwrap();
+    assert_eq!(party.why, "Hasta el 26 de octubre");
+    let books = |edition: &Edition| -> Vec<Vec<String>> { edition.rows.iter().map(|row| row.books.clone()).collect() };
+    assert_eq!(books(&spanish), books(&kept));
+    assert_eq!(on(&db, OCTOBER), kept, "what is kept doesn't change");
 }

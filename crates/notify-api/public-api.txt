@@ -70,7 +70,7 @@ hooks::trait HooksCalls< D : Db >
 hooks::trait HooksCalls< D : Db >::fn deliver (hooks : & impl Hooks , chosen : bool , record : & Record , event : & Event ,) -> impl :: core :: future :: Future < Output = Outcome > + Send
 hooks::trait HooksCalls< D : Db >::fn record_chosen (db : & D :: Conn , record : & Record) -> Result < bool , D :: Failure >
 hooks::trait HooksCalls< D : Db >::fn targets (db : & D :: Conn , principal : & str , running : & [Hook]) -> Result < Vec < Target > , D :: Failure >
-hooks::trait HooksCalls< D : Db >::fn test (hooks : & impl Hooks , chosen : bool , record : & Record , now : i64 ,) -> impl :: core :: future :: Future < Output = Result < Outcome , D :: Failure > > + Send
+hooks::trait HooksCalls< D : Db >::fn test (hooks : & impl Hooks , chosen : bool , record : & Record , now : i64 , language : wordperch_core :: language :: Language ,) -> impl :: core :: future :: Future < Output = Result < Outcome , D :: Failure > > + Send
 macro notify_contract
 push::# [derive (Debug , Clone , Copy)] pub struct Owner < 'a > { pub principal : & 'a str , pub session : & 'a [u8] , }
 push::# [derive (Debug , Clone , Copy)] pub struct Rules { pub relay_on : bool , pub allow_private : bool , }
@@ -121,8 +121,43 @@ targets::trait Targets< D : Db >::fn markdown_folder (root : Option < & Path > ,
 targets::trait Targets< D : Db >::fn markdown_test (folder : Option < PathBuf >) -> Outcome
 targets::trait Targets< D : Db >::fn readwise (event : & Event , token : impl FnOnce () -> Option < String > + Send , base : & str ,) -> impl :: core :: future :: Future < Output = Outcome > + Send
 targets::trait Targets< D : Db >::fn readwise_test (token : impl FnOnce () -> Option < String > + Send , base : & str ,) -> impl :: core :: future :: Future < Output = Outcome > + Send
-targets::trait Targets< D : Db >::fn sample (kind : & str , now : i64) -> Result < Event , D :: Failure >
+targets::trait Targets< D : Db >::fn sample (kind : & str , now : i64 , language : Language) -> Result < Event , D :: Failure >
 targets::trait Targets< D : Db >::fn webhook (record : & Record , event : & Event , secret : impl FnOnce () -> Option < String > + Send , allow_private : bool , now : i64 ,) -> impl :: core :: future :: Future < Output = Result < Outcome , & 'static str > > + Send
 targets::trait Targets< D : Db >::fn write_markdown (folder : & Path , event : & Event , notes : & [Note] , finished : Option < i64 > , now : i64 ,) -> std :: io :: Result < Outcome >
 vapid::trait Vapid< D : Db >
 vapid::trait Vapid< D : Db >::fn get_or_create (tx : & D :: Conn , aead : & Aead) -> Result < VapidKey , D :: Failure >
+words::fn address_missing (language : Language) -> & 'static str
+words::fn address_refused (language : Language) -> & 'static str
+words::fn answered (who : & str , status : & str , language : Language) -> String
+words::fn book_hidden (language : Language) -> & 'static str
+words::fn book_private (language : Language) -> & 'static str
+words::fn folder_closed (language : Language) -> & 'static str
+words::fn folder_gone (language : Language) -> & 'static str
+words::fn folder_works (language : Language) -> & 'static str
+words::fn highlights_only (language : Language) -> & 'static str
+words::fn keys_closed (language : Language) -> & 'static str
+words::fn markdown_folder (language : Language) -> & 'static str
+words::fn no_folder (language : Language) -> & 'static str
+words::fn no_quote (language : Language) -> & 'static str
+words::fn not_chosen (language : Language) -> & 'static str
+words::fn note_deleted (language : Language) -> & 'static str
+words::fn plugin_failed (language : Language) -> & 'static str
+words::fn plugin_off (language : Language) -> & 'static str
+words::fn plugin_past (language : Language) -> & 'static str
+words::fn plugin_said (message : & str , language : Language) -> String
+words::fn plugin_stopped (language : Language) -> & 'static str
+words::fn plugin_took (language : Language) -> & 'static str
+words::fn redirected (who : & str , language : Language) -> String
+words::fn refused (who : & str , status : & str , language : Language) -> String
+words::fn said (kept : & str , language : Language) -> String
+words::fn signed_webhook (language : Language) -> & 'static str
+words::fn token_locked (language : Language) -> & 'static str
+words::fn token_unreadable (language : Language) -> & 'static str
+words::fn too_slow (language : Language) -> & 'static str
+words::fn unreached (who : & str , language : Language) -> String
+words::fn unsent (language : Language) -> & 'static str
+words::fn unsent_because (code : & str , language : Language) -> String
+words::fn webhook (language : Language) -> & 'static str
+words::fn webhook_locked (language : Language) -> & 'static str
+words::fn wrote (file : & str , language : Language) -> String
+words::pub type Words = fn (Language) -> & 'static str ;

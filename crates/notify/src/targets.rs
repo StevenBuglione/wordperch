@@ -7,17 +7,21 @@ use std::time::Duration;
 use wordperch_core::utf16;
 
 use crate::automations::{Outcome, Record, TEXT_EVENTS};
+use wordperch_core::language::Language;
 use wordperch_net::{self as guard, Policy};
 pub use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS, Note, QUOTE_CHARS, Quiz};
+use wordperch_notify_api::words;
 
-pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_store::Error> {
+const EN: Language = Language::English;
+
+pub fn sample(kind: &str, now: i64, language: Language) -> Result<Event, wordperch_store::Error> {
     Ok(Event {
         id: format!("test-{}", wordperch_store::uuid()?),
         kind: kind.to_owned(),
         at: now,
         book: Book {
             id: "wordperch-test".into(),
-            title: "A test from WordPerch".into(),
+            title: language.pick("A test from WordPerch", "Una prueba de WordPerch").into(),
             authors: vec!["WordPerch".into()],
         },
         chapter: None,
@@ -41,13 +45,11 @@ pub fn answer(status: u16, retry_after: Option<&str>, who: &str) -> Outcome {
         .and_then(utf16::to_long)
         .filter(|s| *s >= 0);
     match status {
-        200..=299 => Outcome::Delivered(Some(format!("{who} answered {status}."))),
-        300..=399 => Outcome::Failed(format!(
-            "{who} answered with a redirect, which automations don't follow."
-        )),
-        408 | 425 | 429 | 500.. => Outcome::Retry(format!("{who} answered {status}."), after),
-        401 | 403 => Outcome::Failed(format!("{who} refused the credentials ({status}).")),
-        _ => Outcome::Failed(format!("{who} answered {status}.")),
+        200..=299 => Outcome::Delivered(Some(words::answered(who, &status.to_string(), EN))),
+        300..=399 => Outcome::Failed(words::redirected(who, EN)),
+        408 | 425 | 429 | 500.. => Outcome::Retry(words::answered(who, &status.to_string(), EN), after),
+        401 | 403 => Outcome::Failed(words::refused(who, &status.to_string(), EN)),
+        _ => Outcome::Failed(words::answered(who, &status.to_string(), EN)),
     }
 }
 
@@ -61,7 +63,7 @@ async fn call(request: reqwest::RequestBuilder, who: &str) -> Outcome {
                 .map(str::to_owned);
             answer(response.status().as_u16(), after.as_deref(), who)
         }
-        Err(_) => Outcome::Retry(format!("{who} couldn't be reached."), None),
+        Err(_) => Outcome::Retry(words::unreached(who, EN), None),
     }
 }
 
@@ -75,7 +77,7 @@ pub async fn webhook(
     now: i64,
 ) -> Result<Outcome, &'static str> {
     let Some(url) = record.config("url") else {
-        return Ok(Outcome::Failed("The webhook has no address.".into()));
+        return Ok(Outcome::Failed(words::address_missing(EN).into()));
     };
     let uri = crate::automations::webhook_form(&url, allow_private).map_err(|_| ADDRESS_REFUSED)?;
     let port = match uri.port.filter(|p| !p.is_empty()) {
@@ -88,13 +90,13 @@ pub async fn webhook(
         .ok_or(ADDRESS_REFUSED)?;
     let target = utf16::trim(&url).to_owned();
     let Some(key) = secret() else {
-        return Ok(Outcome::Retry("The webhook's secret can't be read yet.".into(), None));
+        return Ok(Outcome::Retry(words::webhook_locked(EN).into(), None));
     };
     let body = serde_json::to_string(event).unwrap_or_default();
     let timestamp = now.to_string();
     let signature = wordperch_crypto::tokens::webhook_signature(key.as_bytes(), &timestamp, &body);
     let Some(client) = guard::pinned(&checked, Duration::from_secs(10), Duration::from_secs(30)) else {
-        return Ok(Outcome::Retry("The webhook couldn't be reached.".into(), None));
+        return Ok(Outcome::Retry(words::unreached(words::webhook(EN), EN), None));
     };
     let request = client
         .post(target)
@@ -105,7 +107,7 @@ pub async fn webhook(
         .header("X-WordPerch-Timestamp", &timestamp)
         .header("X-WordPerch-Signature", format!("sha256={signature}"))
         .body(body);
-    Ok(call(request, "The webhook").await)
+    Ok(call(request, words::webhook(EN)).await)
 }
 
 fn readwise_url(base: &str, path: &str) -> Option<reqwest::Url> {
@@ -118,13 +120,13 @@ fn readwise_client() -> Option<reqwest::Client> {
 
 pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(highlight) = &event.highlight else {
-        return Outcome::Skipped("Readwise takes highlights and notes only.".into());
+        return Outcome::Skipped(words::highlights_only(EN).into());
     };
     if utf16::is_blank(&highlight.quote) {
-        return Outcome::Skipped("There is no highlighted text to send.".into());
+        return Outcome::Skipped(words::no_quote(EN).into());
     }
     let Some(key) = token() else {
-        return Outcome::Retry("The Readwise token can't be read yet.".into(), None);
+        return Outcome::Retry(words::token_locked(EN).into(), None);
     };
     let mut one = serde_json::Map::new();
     one.insert("text".into(), highlight.quote.clone().into());
@@ -144,7 +146,7 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
     one.insert("highlighted_at".into(), wordperch_core::java::instant(event.at).into());
     let body = serde_json::json!({ "highlights": [one] }).to_string();
     let (Some(url), Some(client)) = (readwise_url(base, "/api/v2/highlights/"), readwise_client()) else {
-        return Outcome::Retry("Readwise couldn't be reached.".into(), None);
+        return Outcome::Retry(words::unreached("Readwise", EN), None);
     };
     let request = client
         .post(url)
@@ -156,10 +158,10 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
 
 pub async fn readwise_test(token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(key) = token() else {
-        return Outcome::Failed("The Readwise token can't be read.".into());
+        return Outcome::Failed(words::token_unreadable(EN).into());
     };
     let (Some(url), Some(client)) = (readwise_url(base, "/api/v2/auth/"), readwise_client()) else {
-        return Outcome::Retry("Readwise couldn't be reached.".into(), None);
+        return Outcome::Retry(words::unreached("Readwise", EN), None);
     };
     call(
         client.get(url).header("Authorization", format!("Token {key}")),
@@ -324,19 +326,19 @@ pub fn write_markdown(
     }
     written?;
     let name = file.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
-    Ok(Outcome::Delivered(Some(format!("Wrote {name}."))))
+    Ok(Outcome::Delivered(Some(words::wrote(&name, EN))))
 }
 
 pub fn markdown_test(folder: Option<PathBuf>) -> Outcome {
     let Some(folder) = folder else {
-        return Outcome::Failed("The owner hasn't set a folder for exports on this server.".into());
+        return Outcome::Failed(words::no_folder(EN).into());
     };
     let written = std::fs::create_dir_all(&folder)
         .and_then(|()| temp_file(&folder, ".wordperch-test-"))
         .and_then(|(path, _)| std::fs::remove_file(path));
     match written {
-        Ok(()) => Outcome::Delivered(Some("The folder can be written.".into())),
-        Err(_) => Outcome::Failed("The folder can't be written.".into()),
+        Ok(()) => Outcome::Delivered(Some(words::folder_works(EN).into())),
+        Err(_) => Outcome::Failed(words::folder_closed(EN).into()),
     }
 }
 
@@ -345,7 +347,7 @@ mod tests {
     use super::*;
 
     fn event(title: &str) -> Event {
-        let mut event = sample("highlight.created", 1_800_000_000).unwrap();
+        let mut event = sample("highlight.created", 1_800_000_000, Language::English).unwrap();
         event.book.title = title.into();
         event.book.id = "book-1234567890".into();
         event
@@ -438,7 +440,7 @@ mod tests {
         );
         assert_eq!(
             markdown_test(Some(dir.join("x"))),
-            Outcome::Delivered(Some("The folder can be written.".into()))
+            Outcome::Delivered(Some(words::folder_works(EN).into()))
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

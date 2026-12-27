@@ -498,6 +498,7 @@ where
     L: Highlights<D>,
 {
     let request = |format: &str| ExportRequest {
+        language: wordperch_core::language::Language::English,
         format: format.to_owned(),
         filter: Filter::default(),
     };

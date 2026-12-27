@@ -1,3 +1,4 @@
+use wordperch_core::language::Language;
 use wordperch_plugins::registry::{Host, Installed};
 use wordperch_testkit::registry::{Entry, Serving, Signing};
 
@@ -64,7 +65,7 @@ async fn an_install_checks_everything_then_records_where_it_came_from() {
         refused(again),
         ("plugin_installed", 409, "That version is already installed.".into())
     );
-    let listing = w.registries.listing(&w.id, &host).await.unwrap();
+    let listing = w.registries.listing(&w.id, &host, Language::English).await.unwrap();
     assert_eq!(
         (
             listing.plugins[0].action.as_str(),
@@ -213,7 +214,7 @@ async fn updates_go_up_from_the_same_registry_only() {
             package("fixture.greeter", "1.0.0", &["storage", "x"]),
         ),
     ]);
-    let listing = w.registries.listing(&w.id, &host).await.unwrap();
+    let listing = w.registries.listing(&w.id, &host, Language::English).await.unwrap();
     let verdicts: Vec<_> = listing
         .plugins
         .iter()

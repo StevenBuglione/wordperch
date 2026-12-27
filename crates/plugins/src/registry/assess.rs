@@ -1,7 +1,9 @@
 use std::cmp::Ordering;
 
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 
+use super::refused::Refusal;
 use super::wire::{ApiRange, CatalogEntry};
 use super::{API, Installed, ListingFields, Origin};
 
@@ -19,6 +21,7 @@ pub(super) struct Context<'a> {
     pub registry: &'a str,
     pub official: bool,
     pub shipped: bool,
+    pub language: Language,
 }
 
 pub(super) fn assess(
@@ -27,11 +30,17 @@ pub(super) fn assess(
     problems: impl FnOnce(&ListingFields<'_>) -> Vec<String>,
 ) -> Check {
     let compatible = compatible(&entry.plugin_api);
-    let refuse = |code: &'static str, problem: String| Check {
+    let refuse = |refusal: &Refusal<'_>| Check {
         action: "unavailable",
         compatible,
-        code: Some(code),
-        problem: Some(problem),
+        code: Some(refusal.code()),
+        problem: Some(refusal.words(cx.language)),
+    };
+    let ok = |action: &'static str, code: Option<&'static str>| Check {
+        action,
+        compatible: true,
+        code,
+        problem: None,
     };
     let fields = problems(&ListingFields {
         id: &entry.id,
@@ -46,26 +55,14 @@ pub(super) fn assess(
         || !is_digest(&entry.package.digest)
         || entry.package.size <= 0
     {
-        let first = fields
-            .first()
-            .map_or("it needs a publisher, a digest and a size", String::as_str);
-        return refuse("invalid_listing", format!("The listing is incomplete: {first}."));
+        return refuse(&Refusal::Incomplete(fields.first().map(String::as_str)));
     }
     if !compatible {
-        return refuse("plugin_api_mismatch", mismatch(&entry.plugin_api));
+        return refuse(&Refusal::Api(&entry.plugin_api));
     }
-    let ok = |action: &'static str, code: Option<&'static str>| Check {
-        action,
-        compatible: true,
-        code,
-        problem: None,
-    };
     let reserved = crate::shelf::known(&entry.id).is_some();
     if reserved && !cx.official {
-        return refuse(
-            "plugin_id_reserved",
-            "Only the original publisher can supply this bundled plugin.".into(),
-        );
+        return refuse(&Refusal::Reserved);
     }
     let Some(installed) = cx.installed else {
         return ok("install", None);
@@ -74,49 +71,24 @@ pub(super) fn assess(
         return match compare_versions(&entry.version, &installed.version) {
             Ordering::Greater => ok("update", None),
             Ordering::Equal => ok("installed", Some("plugin_installed")),
-            Ordering::Less => refuse("plugin_downgrade", "Older than the installed plugin.".into()),
+            Ordering::Less => refuse(&Refusal::Older(None)),
         };
     }
     let origin = match cx.origin {
         Some(origin) if origin.registry == cx.registry => origin,
-        Some(_) => return refuse("plugin_id_taken", "Installed from another registry.".into()),
-        None => {
-            return refuse(
-                "plugin_id_taken",
-                "A plugin you installed another way already uses this id.".into(),
-            );
-        }
+        Some(_) => return refuse(&Refusal::FromAnotherRegistry),
+        None => return refuse(&Refusal::InstalledAnotherWay),
+    };
+    let changed = || {
+        let kept = origin.digest.as_ref();
+        kept.is_some_and(|digest| *digest != entry.package.digest)
     };
     match compare_versions(&entry.version, &installed.version) {
-        Ordering::Less => refuse(
-            "plugin_downgrade",
-            format!("Older than the installed {}.", installed.version),
-        ),
+        Ordering::Less => refuse(&Refusal::Older(Some(&installed.version))),
         Ordering::Greater => ok("update", None),
-        Ordering::Equal
-            if origin
-                .digest
-                .as_ref()
-                .is_some_and(|digest| *digest != entry.package.digest) =>
-        {
-            refuse(
-                "package_changed",
-                "The registry lists a different package for the installed version.".into(),
-            )
-        }
+        Ordering::Equal if changed() => refuse(&Refusal::Changed),
         Ordering::Equal => ok("installed", Some("plugin_installed")),
     }
-}
-
-fn mismatch(range: &ApiRange) -> String {
-    let upper = range
-        .max
-        .as_ref()
-        .map_or_else(|| " and later".to_owned(), |max| format!(" to {max}"));
-    format!(
-        "Made for plugin API {}{upper}; this server has {}.{}.",
-        range.min, API.0, API.1
-    )
 }
 
 fn is_digest(text: &str) -> bool {
@@ -191,17 +163,5 @@ mod tests {
         assert!(!compatible(&range("2.00000", None)), "five digits");
         assert!(!compatible(&range("+2.0", None)));
         assert!(compatible(&range("0002.0000", None)));
-    }
-
-    #[test]
-    fn the_mismatch_sentence_names_the_range() {
-        assert_eq!(
-            mismatch(&range("1.0", None)),
-            "Made for plugin API 1.0 and later; this server has 2.10."
-        );
-        assert_eq!(
-            mismatch(&range("1.0", Some("1.9"))),
-            "Made for plugin API 1.0 to 1.9; this server has 2.10."
-        );
     }
 }

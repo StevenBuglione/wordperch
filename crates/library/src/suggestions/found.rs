@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 
 use super::{Candidate, Kind, id_of, mentions, tags};
@@ -8,12 +9,43 @@ use crate::notes::{self, Note};
 
 type Passage<'a> = (&'a str, &'a str, &'a str);
 
+fn beside(shared: bool, chapter: Option<i32>, language: Language) -> String {
+    let said = if shared {
+        language.pick(
+            "Both notes are on the same passage",
+            "Las dos notas están en el mismo pasaje",
+        )
+    } else {
+        language.pick(
+            "These notes are on passages that follow each other",
+            "Estas notas están en pasajes seguidos",
+        )
+    };
+    chapter.map_or_else(
+        || format!("{said}."),
+        |chapter| format!("{said} {} {chapter}.", language.pick("in Chapter", "en el capítulo")),
+    )
+}
+
+fn tagged_so(tag: &str, count: usize, language: Language) -> String {
+    let word = tag.replace('-', " ");
+    match language {
+        Language::English => {
+            format!("It mentions \u{201c}{word}\u{201d}, and {count} of your notes are tagged #{tag}.")
+        }
+        Language::Spanish => {
+            format!("Menciona \u{ab}{word}\u{bb}, y {count} de tus notas llevan la etiqueta #{tag}.")
+        }
+    }
+}
+
 pub(super) fn merges(
     db: &Connection,
     principal: &str,
     all: &[(Note, String)],
     used: &mut HashSet<String>,
     out: &mut Vec<Candidate>,
+    language: Language,
 ) -> rusqlite::Result<()> {
     let mut groups: Vec<(Passage<'_>, Vec<&(Note, String)>)> = Vec::new();
     for pair in all {
@@ -43,12 +75,7 @@ pub(super) fn merges(
                 continue;
             }
             let revisions = (a.revision.to_string(), b.revision.to_string());
-            let place = a.chapter.map_or_else(String::new, |c| format!(" in Chapter {c}"));
-            let reason = if b.start < a.end {
-                format!("Both notes are on the same passage{place}.")
-            } else {
-                format!("These notes are on passages that follow each other{place}.")
-            };
+            let reason = beside(b.start < a.end, a.chapter, language);
             out.push(Candidate {
                 id: id_of(principal, &["merge", &a.id, &revisions.0, &b.id, &revisions.1]),
                 kind: Kind::Merge,
@@ -90,7 +117,13 @@ fn touching(
     }))
 }
 
-pub(super) fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out: &mut Vec<Candidate>) {
+pub(super) fn tagging(
+    principal: &str,
+    all: &[(Note, String)],
+    used: &HashSet<String>,
+    out: &mut Vec<Candidate>,
+    language: Language,
+) {
     let mut counts: Vec<(String, usize)> = Vec::new();
     for (n, _) in all {
         for tag in tags(&n.body) {
@@ -116,10 +149,7 @@ pub(super) fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<St
             }
         }
         let Some((tag, count)) = best else { continue };
-        let reason = format!(
-            "It mentions \u{201c}{}\u{201d}, and {count} of your notes are tagged #{tag}.",
-            tag.replace('-', " ")
-        );
+        let reason = tagged_so(tag, *count, language);
         out.push(Candidate {
             id: id_of(principal, &["tag", &n.id, &n.revision.to_string(), tag]),
             kind: Kind::Tag,
@@ -129,5 +159,34 @@ pub(super) fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<St
             value: Some(tag.clone()),
             reason,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_is_said_in_the_readers_language() {
+        assert_eq!(
+            beside(true, Some(4), Language::English),
+            "Both notes are on the same passage in Chapter 4."
+        );
+        assert_eq!(
+            beside(false, None, Language::English),
+            "These notes are on passages that follow each other."
+        );
+        assert_eq!(
+            beside(false, Some(4), Language::Spanish),
+            "Estas notas están en pasajes seguidos en el capítulo 4."
+        );
+        assert_eq!(
+            tagged_so("sea-lore", 3, Language::English),
+            "It mentions \u{201c}sea lore\u{201d}, and 3 of your notes are tagged #sea-lore."
+        );
+        assert_eq!(
+            tagged_so("sea-lore", 3, Language::Spanish),
+            "Menciona \u{ab}sea lore\u{bb}, y 3 de tus notas llevan la etiqueta #sea-lore."
+        );
     }
 }

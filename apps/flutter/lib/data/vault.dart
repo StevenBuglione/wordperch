@@ -14,6 +14,7 @@ class VaultEntry {
   final String _handle, kind, provider, title, state;
   final String? label;
   final int? lastUsed;
+  String get service => title.split(' ').first;
   bool get kavita => kind == 'library' && provider == 'kavita';
 }
 

@@ -354,8 +354,8 @@ impl wordperch_plugins_api::registry::Registries<Sqlite> for Registries {
     }
 
     #[inline]
-    async fn listing(&self, id: &str, host: &Host) -> Result<Listing, Refused> {
-        Self::listing(self, id, host).await.map_err(Into::into)
+    async fn listing(&self, id: &str, host: &Host, language: Language) -> Result<Listing, Refused> {
+        Self::listing(self, id, host, language).await.map_err(Into::into)
     }
 
     #[inline]

@@ -544,7 +544,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     let reader = reader(api, token, false).await?;
     let upstream = combined(api, &reader).await?;
     let view = upstream.view();
-    let (g, c) = (reader.grant, reader.connection);
+    let (g, c, language) = (reader.grant, reader.connection, super::support::language(parts));
     let shown = api
         .db(move |store| {
             store.write(|tx| {
@@ -559,7 +559,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
                     .filter(|id| book.as_ref().is_none_or(|b| b == id))
                     .collect();
                 let every = book.is_none() && books.len() == mine.len();
-                let found = S::LibrarySuggestions::list(tx, &g.id, (!every).then_some(&books), now)?;
+                let found = S::LibrarySuggestions::list(tx, &g.id, (!every).then_some(&books), now, language)?;
                 Ok(found.into_iter().filter(|s| books.contains(&s.book_id)).collect())
             })
         })

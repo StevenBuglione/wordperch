@@ -1,6 +1,8 @@
 """The count of English server texts sees what a person would read, and only ever goes down."""
 import pathlib
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 from unittest import main, TestCase
@@ -37,6 +39,19 @@ class Sentences(TestCase):
         self.assertEqual(found('#[expect(lint, reason = "The lint is wrong here")]'), [])
         self.assertEqual(found('let a = "book_id"; let b = \'"\'; // "Not a text"'), [])
         self.assertEqual(found('#[cfg(test)]\nmod tests {\n    const A: &str = "Only a test";\n}'), [])
+
+
+class Table(TestCase):
+    def test_a_kept_sentence_counts_until_the_table_says_it_in_spanish(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder, "crates/plugins/src/host.rs")
+            source.parent.mkdir(parents=True)
+            source.write_text('fail(format!("Older than the installed {version}."));')
+            self.assertEqual(len(server_texts.read(Path(folder))), 1)
+            words = Path(folder, "crates/plugins-api/src/words.rs")
+            words.parent.mkdir(parents=True)
+            words.write_text('const SAID: &[(&str, &str)] = &[\n    ("Older than the installed {}.", "Más antiguo: {}."),\n];\n')
+            self.assertEqual(server_texts.read(Path(folder)), {})
 
 
 class Numbers(TestCase):

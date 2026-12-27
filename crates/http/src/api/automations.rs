@@ -15,22 +15,27 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_notify_api::automations as store;
 use wordperch_notify_api::automations::{
-    Change, Created, Deliveries, EventRow, HOOK, Input, List, MARKDOWN, Outcome, READWISE, Record, Target, TestResult,
+    Change, Created, Deliveries, EventRow, HOOK, Input, List, MARKDOWN, Outcome, READWISE, Record, Target, View,
     WEBHOOK,
 };
 use wordperch_notify_api::hooks::Hooks as _;
 use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS, Note, QUOTE_CHARS, Quiz};
+use wordperch_notify_api::words;
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untrusted};
 use super::catalog::{available, combined, scheduled};
 use super::mcp::seen_in;
-use super::support::{cookie, failure_after_private, private_json};
+use super::support::{cookie, failure_after_private, language, private_json};
 use super::{Api, diagnostics};
 use crate::Services;
 
+mod trial;
+
+const EN: Language = Language::English;
 const READER_COOKIE: &str = "wordperch-reader";
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -75,7 +80,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Change(id) => change(api, &mut call, id).await,
         Route::Delete(id) => delete(api, &call.parts, id).await,
         Route::Deliveries(id) => deliveries(api, &call.parts, id).await,
-        Route::Test(id) => test(api, &call.parts, id).await,
+        Route::Test(id) => trial::test(api, &call.parts, id).await,
         Route::Retry(id) => retry(api, &call.parts, id).await,
     };
     Ok(finish(Private::After, result))
@@ -108,6 +113,13 @@ fn id(id: &str) -> Result<(), Stop> {
     }
 }
 
+fn told(mut view: View, language: Language) -> View {
+    if let Some(last) = &mut view.last {
+        last.detail = last.detail.as_deref().map(|detail| words::said(detail, language));
+    }
+    view
+}
+
 async fn hook_targets<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<Target>, Stop> {
     let running = api.plugin_host().await.hooks();
     let reader = reader.to_owned();
@@ -124,6 +136,12 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         .db(move |store| store.read(|db| S::NotifyAutomations::list(db, &reader)))
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
+    let language = language(parts);
+    for target in &mut targets {
+        target.label = words::said(&target.label, language);
+        target.reason = target.reason.as_deref().map(|reason| words::said(reason, language));
+    }
+    let automations = automations.into_iter().map(|view| told(view, language)).collect();
     Ok(ok(&List { automations, targets }))
 }
 
@@ -184,7 +202,7 @@ async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, automation: Str
         })
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
-    Ok(ok(&changed))
+    Ok(ok(&told(changed, language(&call.parts))))
 }
 
 async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
@@ -203,10 +221,14 @@ async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: Strin
 async fn deliveries<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     let reader = principal(api, parts).await?;
     id(&automation)?;
-    let deliveries = api
+    let mut deliveries = api
         .db(move |store| store.read(|db| S::NotifyAutomations::deliveries(db, &reader, &automation)))
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
+    let language = language(parts);
+    for delivery in &mut deliveries {
+        delivery.detail = delivery.detail.as_deref().map(|detail| words::said(detail, language));
+    }
     Ok(ok(&Deliveries { deliveries }))
 }
 
@@ -225,60 +247,7 @@ async fn retry<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String
         })
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
-    Ok(ok(&view))
-}
-
-async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    let reader = principal(api, parts).await?;
-    id(&automation)?;
-    let aead = api.aead();
-    let (record, secret) = api
-        .db(move |store| {
-            store.read(|db| {
-                let record = S::NotifyAutomations::own(db, &reader, &automation)?;
-                let secret = match &aead {
-                    Some(aead) if record.target != MARKDOWN && record.target != HOOK => {
-                        S::NotifyAutomations::secret(db, aead, &record)?
-                    }
-                    _ => None,
-                };
-                Ok((record, secret))
-            })
-        })
-        .await
-        .map_err(|e| privately(Stop::Fail(e)))?;
-    let outcome = guarded(try_target(api, &record, secret)).await;
-    Ok(ok(&TestResult {
-        state: outcome.state().into(),
-        detail: outcome.detail().map(str::to_owned),
-    }))
-}
-
-async fn try_target<S: Services>(api: &Arc<Api<S>>, record: &Record, secret: Option<String>) -> Result<Outcome, Stop> {
-    let options = &api.config.automation;
-    match record.target.as_str() {
-        HOOK => {
-            let chosen = hook_chosen(api, record).await?;
-            Ok(S::NotifyHooks::test(&api.plugin_host().await, chosen, record, now()).await?)
-        }
-        WEBHOOK => {
-            let kind = record.events.first().map_or("book.finished", String::as_str);
-            let event = S::NotifyTargets::sample(kind, now())?;
-            webhook::<S>(record, &event, secret, options.allow_private).await
-        }
-        READWISE => Ok(S::NotifyTargets::readwise_test(|| secret, &options.readwise).await),
-        _ => {
-            let folder = S::NotifyTargets::markdown_folder(options.export_root.as_deref(), record);
-            Ok(
-                tokio::task::spawn_blocking(move || S::NotifyTargets::markdown_test(folder))
-                    .await
-                    .unwrap_or_else(|_| Outcome::Retry("It couldn't be sent.".into(), None)),
-            )
-        }
-    }
+    Ok(ok(&told(view, language(parts))))
 }
 
 async fn webhook<S: Services>(
@@ -294,13 +263,11 @@ async fn webhook<S: Services>(
 
 async fn guarded(work: impl Future<Output = Result<Outcome, Stop>>) -> Outcome {
     match tokio::time::timeout(DELIVERY_TIMEOUT, work).await {
-        Err(_) => Outcome::Retry("It took too long to answer.".into(), None),
+        Err(_) => Outcome::Retry(words::too_slow(EN).into(), None),
         Ok(Ok(outcome)) => outcome,
-        Ok(Err(Stop::Fail(Error::Failure("invalid_automation")))) => {
-            Outcome::Failed("The address isn't allowed.".into())
-        }
-        Ok(Err(Stop::Fail(Error::Failure(code)))) => Outcome::Failed(format!("It couldn't be sent: {code}.")),
-        Ok(Err(_)) => Outcome::Retry("It couldn't be sent.".into(), None),
+        Ok(Err(Stop::Fail(Error::Failure("invalid_automation")))) => Outcome::Failed(words::address_refused(EN).into()),
+        Ok(Err(Stop::Fail(Error::Failure(code)))) => Outcome::Failed(words::unsent_because(code, EN)),
+        Ok(Err(_)) => Outcome::Retry(words::unsent(EN).into(), None),
     }
 }
 
@@ -395,9 +362,7 @@ async fn deliver<S: Services>(
 
 async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event) -> Result<Outcome, Stop> {
     let Some(folder) = S::NotifyTargets::markdown_folder(api.config.automation.export_root.as_deref(), record) else {
-        return Ok(Outcome::Failed(
-            "The owner no longer exports to a folder on this server.".into(),
-        ));
+        return Ok(Outcome::Failed(words::folder_gone(EN).into()));
     };
     let (r, b) = (record.clone(), event.book.id.clone());
     let (notes, finished) = api
@@ -452,10 +417,10 @@ async fn build<S: Services>(
     row: &EventRow,
 ) -> Result<Result<Event, &'static str>, Stop> {
     if !record.events.contains(&row.kind) {
-        return Ok(Err("No longer chosen."));
+        return Ok(Err(words::not_chosen(EN)));
     }
     let Some(book) = automation_book(api, &row.principal, &row.book).await? else {
-        return Ok(Err("You can no longer see this book."));
+        return Ok(Err(words::book_hidden(EN)));
     };
     let row = row.clone();
     Ok(api.db(move |store| store.read(|db| event::<S>(db, &row, book))).await?)
@@ -480,12 +445,12 @@ pub(in crate::api) fn event<S: Services>(
     match row.kind.as_str() {
         "highlight.created" | "note.created" => {
             if private {
-                return Ok(Err("This book is private."));
+                return Ok(Err(words::book_private(EN)));
             }
             let Some((note, edition)) =
                 data(row, "note").map_or(Ok(None), |id| S::LibraryNotes::one(db, &row.principal, &id))?
             else {
-                return Ok(Err("The note was deleted."));
+                return Ok(Err(words::note_deleted(EN)));
             };
             let chapter_name = S::ReadingPrinted::chapter_name(db, &edition, &note.href, note.start)?;
             event.highlight = Some(Highlight {

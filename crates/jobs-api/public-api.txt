@@ -31,12 +31,10 @@ backup::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Saved { pub name 
 backup::const KIND: & str
 backup::const NIGHTLY_REST: i64
 backup::const NIGHTLY_SUBJECT: & str
-backup::const NIGHTLY_TITLE: & str
 backup::const RESTORE_BACKUP_FAILED: & str
 backup::const RESTORE_NO_SPACE: & str
 backup::const SUBJECT: & str
-backup::const TITLE: & str
-backup::fn restore_advice (reason : & str) -> & 'static str
+backup::fn restore_advice (reason : & str , language : Language) -> & 'static str
 backup::fn surplus (saved : & [Saved]) -> Vec < String >
 backup::impl Origin::const fn name (self) -> & 'static str
 backup::impl Origin::fn of_subject (subject : & str) -> Self
@@ -48,7 +46,6 @@ contract::fn a_released_job_waits_again < D : Db , Q : Queue < D > > (db : & D :
 contract::fn a_second_submission_joins_the_open_job < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
 impl Action::fn parse (name : & str) -> Option < Self >
 kinds::# [derive (Debug , Clone , Copy)] pub struct Registered { pub library : bool , pub catalog_syncs : bool , }
-kinds::# [derive (Debug)] pub struct Kind { pub id : & 'static str , pub lanes : usize , pub pausable : bool , reasons : & 'static [(& 'static str , & 'static str)] , }
 kinds::const BACKUP: Kind
 kinds::const CATALOG_SYNC: Kind
 kinds::const COVER_CHECK: Kind
@@ -57,13 +54,27 @@ kinds::const NOTEBOOK_TIDY: Kind
 kinds::const NOTEBOOK_WHOLE: Kind
 kinds::const PDF_PAGES: Kind
 kinds::const WHOLE_COVERS: Kind
-kinds::fn advice (reason : & str) -> & 'static str
-kinds::impl Kind::fn advice (& self , reason : & str) -> & 'static str
-kinds::impl Registered::fn advice (self , id : & str , reason : & str) -> & 'static str
+kinds::fn advice (reason : & str , language : Language) -> & 'static str
+kinds::impl Kind : std :: fmt :: Debug
+kinds::impl Kind::fn advice (& self , reason : & str , language : Language) -> & 'static str
+kinds::impl Kind::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+kinds::impl Registered::fn advice (self , id : & str , reason : & str , language : Language) -> & 'static str
 kinds::impl Registered::fn kind (self , id : & str) -> Option < & 'static Kind >
 kinds::impl Registered::fn pausable (self , id : & str) -> bool
+kinds::pub struct Kind { pub id : & 'static str , pub lanes : usize , pub pausable : bool , reasons : & 'static [(& 'static str , Advice)] , }
 macro queue_contract
 pub use kinds :: { Kind , Registered } ;
+titles::fn backup (language : Language) -> & 'static str
+titles::fn check_covers (language : Language) -> & 'static str
+titles::fn draw_pages (language : Language) -> & 'static str
+titles::fn draw_pages_of (book : & str , language : Language) -> String
+titles::fn nightly_backup (language : Language) -> & 'static str
+titles::fn one_page (language : Language) -> & 'static str
+titles::fn said (kept : & str , language : Language) -> String
+titles::fn sync (language : Language) -> & 'static str
+titles::fn tidy_notes (language : Language) -> & 'static str
+titles::fn whole_covers (language : Language) -> & 'static str
+titles::pub type Title = fn (Language) -> & 'static str ;
 trait Backup< D : Db >
 trait Backup< D : Db >::fn adopt (directory : & std :: path :: Path , folder : & std :: path :: Path , made_at : i64) -> std :: io :: Result < String >
 trait Backup< D : Db >::fn due (saved : & [backup :: Saved] , clock : backup :: Clock) -> bool
@@ -77,8 +88,8 @@ trait Queue< D : Db >
 trait Queue< D : Db >::fn claim (db : & D :: Conn , share : Share < '_ > , token : & str , now : i64) -> Result < Option < Run > , D :: Error >
 trait Queue< D : Db >::fn control (db : & D :: Conn , id : & str , action : Action , registered : Registered , now : i64 ,) -> Result < Controlled , D :: Error >
 trait Queue< D : Db >::fn finish (db : & D :: Conn , run : & Run , state : & str , failure : Option < & str > , now : i64) -> Result < () , D :: Error >
-trait Queue< D : Db >::fn for_reader (db : & D :: Conn , principal : & str , registered : Registered , now : i64) -> Result < Vec < ServerJob > , D :: Error >
-trait Queue< D : Db >::fn list (db : & D :: Conn , registered : Registered , now : i64) -> Result < Vec < ServerJob > , D :: Error >
+trait Queue< D : Db >::fn for_reader (db : & D :: Conn , principal : & str , registered : Registered , language : Language , now : i64 ,) -> Result < Vec < ServerJob > , D :: Error >
+trait Queue< D : Db >::fn list (db : & D :: Conn , registered : Registered , language : Language , now : i64) -> Result < Vec < ServerJob > , D :: Error >
 trait Queue< D : Db >::fn open_state (db : & D :: Conn , kind : & str , subject : & str) -> Result < Option < String > , D :: Error >
 trait Queue< D : Db >::fn prune (db : & D :: Conn , now : i64) -> Result < usize , D :: Error >
 trait Queue< D : Db >::fn queued (db : & D :: Conn) -> Result < u32 , D :: Error >

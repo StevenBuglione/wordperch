@@ -80,7 +80,10 @@ impl Why {
         let said = match self {
             Self::NotDownloaded { vendor } => return not_downloaded(vendor.as_deref(), language),
             Self::NotAsPublished { vendor } => return not_as_published(vendor.as_deref(), language),
-            Self::Refused { detail } => detail,
+            Self::Refused { detail } => {
+                let detail = wordperch_agents::words::said(detail, language);
+                return wordperch_plugins_api::words::said(&detail, language);
+            }
             Self::NotPrepared => language.pick(
                 "The program couldn't be prepared on this server. Try again, and check that the disk isn't full.",
                 "El programa no se pudo preparar en este servidor. Vuelve a intentarlo y comprueba que el disco no \

@@ -1,4 +1,5 @@
 use std::fmt::Debug;
+use wordperch_core::language::Language;
 
 use wordperch_core::db::Db;
 
@@ -96,7 +97,7 @@ where
     let controlled = held("cancel", Q::control(db, "j1", Action::Cancel, EVERYTHING, 110))?;
     assert!(matches!(controlled, Controlled::Done { .. }));
     assert!(held("open state", Q::open_state(db, "backup", "server"))?.is_none());
-    assert_eq!(held("list", Q::list(db, EVERYTHING, 120))?.len(), 1);
+    assert_eq!(held("list", Q::list(db, EVERYTHING, Language::English, 120))?.len(), 1);
     assert_eq!(held("prune", Q::prune(db, 120 + 8 * 86_400))?, 1);
     Ok(())
 }

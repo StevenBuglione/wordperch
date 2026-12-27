@@ -6,6 +6,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_jobs::backup::{
     self, Clock, Ended, Origin, Plan, Saved, destination, due, list, missed_nights, next_due, own_second, remove,
     surplus,
@@ -246,7 +247,7 @@ fn a_full_disk_is_refused_before_anything_is_written() {
 
 #[test]
 fn every_way_a_restore_can_end_badly_says_what_to_do() {
-    let unknown = restore_advice("something_new");
+    let unknown = restore_advice("something_new", Language::English);
     for reason in [
         "backup_newer",
         "backup_damaged",
@@ -257,7 +258,7 @@ fn every_way_a_restore_can_end_badly_says_what_to_do() {
         "restore_not_started",
         "restore_interrupted",
     ] {
-        assert_ne!(restore_advice(reason), unknown, "{reason}");
+        assert_ne!(restore_advice(reason, Language::English), unknown, "{reason}");
     }
 }
 

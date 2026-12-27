@@ -7,13 +7,15 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use tokio::sync::Notify;
+use wordperch_core::language::Language;
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{
     Action, Backup as _, Controlled, Queue as _, Registered, Run, ServerJobs, Share, Submission, backup,
 };
 use wordperch_store::{Error, now};
 
 use super::account::{Call, Private, Stop, finish, ok, sent_from_here, token};
-use super::support::error;
+use super::support::{error, language};
 use super::{Api, diagnostics};
 use crate::Services;
 
@@ -52,7 +54,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = match route {
-        Route::Admin => admin(api).await,
+        Route::Admin => admin(api, &call.parts).await,
         Route::Backup => start_backup(api, &call.parts).await,
         Route::Control { id, action } => control(api, &call.parts, id, action).await,
         Route::Reader { display } => mine(api, &call.parts, display).await,
@@ -67,23 +69,23 @@ pub(super) async fn registered<S: Services>(api: &Api<S>) -> Registered {
     }
 }
 
-async fn listed<S: Services>(api: &Arc<Api<S>>, registered: Registered) -> Result<Response, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>, registered: Registered, language: Language) -> Result<Response, Stop> {
     let jobs = api
-        .db(move |store| store.read(|db| Ok(S::Jobs::list(db, registered, now())?)))
+        .db(move |store| store.read(|db| Ok(S::Jobs::list(db, registered, language, now())?)))
         .await?;
     Ok(ok(&ServerJobs { jobs }))
 }
 
-async fn admin<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
+async fn admin<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let registered = registered(api).await;
-    listed(api, registered).await
+    listed(api, registered, language(parts)).await
 }
 
 async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
     let registered = registered(api).await;
     back_up_by_hand(api).await?;
-    listed(api, registered).await
+    listed(api, registered, language(parts)).await
 }
 
 pub(super) async fn back_up_by_hand<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
@@ -96,7 +98,7 @@ pub(super) async fn back_up_by_hand<S: Services>(api: &Arc<Api<S>>) -> wordperch
                     id: &id,
                     kind: backup::KIND,
                     subject: backup::SUBJECT,
-                    title: backup::TITLE,
+                    title: titles::backup(Language::English),
                     principal: None,
                 },
                 now(),
@@ -121,17 +123,18 @@ async fn control<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String, acti
         return Err(Stop::Reply(error(StatusCode::CONFLICT, "job_action_unavailable")));
     }
     WAKE.notify_one();
-    listed(api, registered).await
+    listed(api, registered, language(parts)).await
 }
 
 async fn mine<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
+    let language = language(parts);
     let registered = registered(api).await;
     let jobs = api
         .db(move |store| {
             let now = now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
-            store.read(|db| Ok(S::Jobs::for_reader(db, &grant.id, registered, now)?))
+            store.read(|db| Ok(S::Jobs::for_reader(db, &grant.id, registered, language, now)?))
         })
         .await?;
     Ok(ok(&ServerJobs { jobs }))

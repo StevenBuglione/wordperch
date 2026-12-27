@@ -114,7 +114,7 @@ impl State {
         held(&self.sending).is_some() || matches!(*held(&self.fetching), Some(Fetching::Running(_)))
     }
 
-    pub(super) fn fetching(&self) -> Option<t::CopyFetch> {
+    pub(super) fn fetching(&self, language: Language) -> Option<t::CopyFetch> {
         let fetching = (*held(&self.fetching))?;
         let (moved, problem) = match fetching {
             Fetching::Running(moved) => (moved, None),
@@ -124,7 +124,7 @@ impl State {
             done: signed(moved.done),
             total: signed(moved.total),
             reason: problem.map(|problem| problem.name().to_owned()),
-            advice: problem.map(|problem| problem.advice().to_owned()),
+            advice: problem.map(|problem| problem.advice(language).to_owned()),
         })
     }
 }
@@ -143,7 +143,7 @@ impl Drop for Sends<'_> {
     }
 }
 
-pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>) -> t::BackupStorage {
+pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>, language: Language) -> t::BackupStorage {
     let last = |last: Last| t::SentCopy {
         number: last.number,
         made_at: last.made_at,
@@ -161,7 +161,7 @@ pub(super) fn shown(status: Status, sending: Option<t::CopyProgress>) -> t::Back
         sending: sending.filter(|_| status.on),
         problem: status.trouble.map(|trouble| t::CopyProblem {
             reason: trouble.problem.name().to_owned(),
-            advice: trouble.problem.advice().to_owned(),
+            advice: trouble.problem.advice(language).to_owned(),
             since: trouble.since,
         }),
         gone_at: status.gone_at,

@@ -5,7 +5,8 @@ use std::fmt::Write as _;
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
-use wordperch_core::{java, utf16};
+use wordperch_core::language::Language;
+use wordperch_core::{gone, java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_library_api::notebook::Within;
 use wordperch_library_api::notes::called;
@@ -46,6 +47,7 @@ pub fn export_request_checked(this: &ExportRequest) -> Result<ExportRequest> {
     Ok(ExportRequest {
         format: this.format.clone(),
         filter: filter_checked(&this.filter)?,
+        language: this.language,
     })
 }
 
@@ -134,7 +136,7 @@ pub fn matching(
                 book_id: r.get(1)?,
                 book_title: r
                     .get::<_, Option<String>>(10)?
-                    .unwrap_or_else(|| "A book no longer on the server".into()),
+                    .unwrap_or_else(|| gone::book(Language::English).into()),
                 chapter: r.get(6)?,
                 href: placement.is_none().then(|| format!("{href}#{start}")),
                 quote: r.get(4)?,
@@ -261,32 +263,36 @@ fn one_line(text: &str) -> String {
     utf16::trim(&words(text).join(" ")).to_owned()
 }
 
-pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
-    let mut out = String::from("# Highlights\n\n");
+pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64, language: Language) -> String {
+    let mut out = String::from(language.pick("# Highlights\n\n", "# Resaltados\n\n"));
     let mut about = Vec::new();
     if !filter.q.is_empty() {
-        about.push(format!("matching “{}”", filter.q));
+        about.push(match language {
+            Language::English => format!("matching “{}”", filter.q),
+            Language::Spanish => format!("con «{}»", filter.q),
+        });
     }
     if let Some(tag) = &filter.tag {
-        about.push(format!("tagged #{tag}"));
+        about.push(format!("{} #{tag}", language.pick("tagged", "con la etiqueta")));
     }
     if let Some(from) = filter.from {
-        about.push(format!("from {}", day(from)));
+        about.push(format!("{} {}", language.pick("from", "desde el"), day(from)));
     }
     if let Some(to) = filter.to {
-        about.push(format!("before {}", day(to)));
+        about.push(format!("{} {}", language.pick("before", "antes del"), day(to)));
     }
     let noun = if highlights.len() == 1 {
-        "highlight"
+        language.pick("highlight", "resaltado")
     } else {
-        "highlights"
+        language.pick("highlights", "resaltados")
     };
     let _ = write!(out, "{} {noun}", highlights.len());
     if !about.is_empty() {
         out.push_str(", ");
         out.push_str(&about.join(", "));
     }
-    let _ = writeln!(out, ". Exported from WordPerch on {}.", day(now));
+    let exported = language.pick("Exported from WordPerch on", "Exportado desde WordPerch el");
+    let _ = writeln!(out, ". {exported} {}.", day(now));
     let mut books: Vec<(&str, Vec<&Highlight>)> = Vec::new();
     for h in highlights {
         match books.iter_mut().find(|(id, _)| *id == h.book_id) {
@@ -335,8 +341,11 @@ fn cell(value: &str) -> String {
     }
 }
 
-pub fn csv(highlights: &[Highlight]) -> String {
-    let mut out = String::from("Book,Chapter,Highlight,Note,Tags,Created,Updated\r\n");
+pub fn csv(highlights: &[Highlight], language: Language) -> String {
+    let mut out = String::from(language.pick(
+        "Book,Chapter,Highlight,Note,Tags,Created,Updated\r\n",
+        "Libro,Capítulo,Resaltado,Nota,Etiquetas,Creado,Actualizado\r\n",
+    ));
     for h in highlights {
         let tags = h.tags.iter().map(|t| format!("#{t}")).collect::<Vec<_>>().join(" ");
         let row = [
@@ -371,14 +380,21 @@ pub fn file(
     if active.is_none() {
         return Err(Error::Failure("sign_in_required"));
     }
-    let rows = matching(db, principal, &request.filter, within)?;
-    let today = day(now);
+    let language = request.language;
+    let mut rows = matching(db, principal, &request.filter, within)?;
+    for row in &mut rows {
+        row.book_title = gone::said(std::mem::take(&mut row.book_title), language);
+    }
+    let named = |ending: &str| {
+        let kind = language.pick("WordPerch highlights", "Resaltados de WordPerch");
+        format!("{kind} {}.{ending}", day(now))
+    };
     Ok(if request.format == "csv" {
-        (csv(&rows).into_bytes(), format!("WordPerch highlights {today}.csv"))
+        (csv(&rows, language).into_bytes(), named("csv"))
     } else {
         (
-            markdown(&rows, &request.filter, now).into_bytes(),
-            format!("WordPerch highlights {today}.md"),
+            markdown(&rows, &request.filter, now, language).into_bytes(),
+            named("md"),
         )
     })
 }

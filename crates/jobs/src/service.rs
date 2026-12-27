@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::alerts::{AlertKind, Alerts, Finding, KnownRelease, Round};
 use wordperch_jobs_api::backup::{Clock, Ended, Plan, Saved};
 use wordperch_jobs_api::{Action, Backup, Controlled, Queue, Registered, Run, ServerJob, Share, Submission};
@@ -99,8 +100,8 @@ impl Queue<Sqlite> for Jobs {
     }
 
     #[inline]
-    fn list(db: &Connection, registered: Registered, now: i64) -> rusqlite::Result<Vec<ServerJob>> {
-        crate::list(db, registered, now)
+    fn list(db: &Connection, registered: Registered, language: Language, now: i64) -> rusqlite::Result<Vec<ServerJob>> {
+        crate::list(db, registered, language, now)
     }
 
     #[inline]
@@ -108,9 +109,10 @@ impl Queue<Sqlite> for Jobs {
         db: &Connection,
         principal: &str,
         registered: Registered,
+        language: Language,
         now: i64,
     ) -> rusqlite::Result<Vec<ServerJob>> {
-        crate::for_reader(db, principal, registered, now)
+        crate::for_reader(db, principal, registered, language, now)
     }
 }
 

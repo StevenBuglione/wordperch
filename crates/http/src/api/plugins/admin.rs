@@ -6,12 +6,13 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use wordperch_contract::types::{PluginDeveloperChange, PluginInfo, PluginList, PluginProblem};
+use wordperch_contract::types::{PluginDeveloperChange, PluginInfo, PluginList};
 use wordperch_core::language::Language;
 use wordperch_plugins_api::host::{Host as _, HostError, InvalidPlugin};
 use wordperch_plugins_api::registry::Registries as _;
 use wordperch_store::Error;
 
+use super::refusal::refusal;
 use super::{Plugins, source_request};
 use crate::Services;
 use crate::api::Api;
@@ -90,13 +91,7 @@ pub(super) async fn install<S: Services>(
 }
 
 fn invalid(reason: &str) -> Response {
-    private_json(
-        StatusCode::UNPROCESSABLE_ENTITY,
-        &PluginProblem {
-            code: "invalid_plugin".into(),
-            detail: reason.to_owned(),
-        },
-    )
+    refusal(StatusCode::UNPROCESSABLE_ENTITY, "invalid_plugin", reason)
 }
 
 #[derive(Deserialize)]
@@ -186,12 +181,10 @@ fn admin(result: Result<PluginInfo, HostError<Error>>) -> Result<Response, Stop>
     match result {
         Ok(info) => Ok(private_json(StatusCode::OK, &info)),
         Err(HostError::NotFound) => Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_not_found"))),
-        Err(HostError::Invalid(reason) | HostError::Package(InvalidPlugin(reason))) => Ok(private_json(
+        Err(HostError::Invalid(reason) | HostError::Package(InvalidPlugin(reason))) => Ok(refusal(
             StatusCode::UNPROCESSABLE_ENTITY,
-            &PluginProblem {
-                code: "invalid_plugin_request".into(),
-                detail: reason,
-            },
+            "invalid_plugin_request",
+            &reason,
         )),
         Err(other) => Err(host_failure(other)),
     }

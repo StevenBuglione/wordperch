@@ -107,6 +107,7 @@ async fn nothing_shows_a_number_until_the_contents_were_read() {
 
 fn exported(stocked: &Stocked, format: &str) -> String {
     let request = ExportRequest {
+        language: wordperch_core::language::Language::English,
         format: format.to_owned(),
         filter: Filter::default(),
     };

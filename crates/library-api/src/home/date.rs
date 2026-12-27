@@ -1,4 +1,5 @@
 use wordperch_core::java;
+use wordperch_core::language::Language;
 
 pub const MIN: i64 = -365_243_219_162;
 
@@ -72,14 +73,30 @@ impl Date {
     }
 
     pub fn month_day(self) -> String {
+        self.month_day_in(Language::English)
+    }
+
+    pub fn month_day_in(self, language: Language) -> String {
         let (_, month, day) = java::civil(self.0);
-        format!("{} {day}", month_name(month))
+        match language {
+            Language::English => format!("{} {day}", month_name(month)),
+            Language::Spanish => format!("{day} de {}", mes(month)),
+        }
     }
 
     pub fn short_month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
         let name = month_name(month);
         format!("{} {day}", name.get(..3).unwrap_or(name))
+    }
+
+    pub fn short_month_day_in(self, language: Language) -> String {
+        let (_, month, day) = java::civil(self.0);
+        let name = mes(month);
+        language.pick(
+            self.short_month_day(),
+            format!("{day} {}", name.get(..3).unwrap_or(name)),
+        )
     }
 
     pub fn parse(text: &str) -> Option<Self> {
@@ -132,6 +149,26 @@ fn month_name(month: u32) -> &'static str {
         .unwrap_or_default()
 }
 
+const MESES: [&str; 12] = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+];
+
+fn mes(month: u32) -> &'static str {
+    let index = month.checked_sub(1).and_then(|index| usize::try_from(index).ok());
+    index.and_then(|index| MESES.get(index)).copied().unwrap_or_default()
+}
+
 pub fn days_in_month(year: i64, month: u32) -> u32 {
     match month {
         2 if year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0) => 29,
@@ -180,6 +217,8 @@ mod tests {
         assert_eq!(day.day_of_week(), 4);
         assert_eq!(day.month_day(), "November 26");
         assert_eq!(day.short_month_day(), "Nov 26");
+        assert_eq!(day.month_day_in(Language::Spanish), "26 de noviembre");
+        assert_eq!(day.short_month_day_in(Language::Spanish), "26 nov");
         assert_eq!(Date::of_epoch_day(MAX).and_then(|d| d.plus(1)), None);
         let leap = Date::of(2024, 2, 29);
         assert_eq!(leap.in_year(2027).to_string(), "2027-02-28");

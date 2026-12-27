@@ -46,6 +46,7 @@ pub trait HooksCalls<D: Db> {
         chosen: bool,
         record: &Record,
         now: i64,
+        language: wordperch_core::language::Language,
     ) -> impl ::core::future::Future<Output = Result<Outcome, D::Failure>> + Send;
 }
 
