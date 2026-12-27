@@ -4,13 +4,13 @@ use wordperch_harness_api::{Harnesses, Loaded, Pending};
 
 use super::super::*;
 
-fn asked(reader: &str) -> TaskRequest {
+pub(super) fn asked(reader: &str) -> TaskRequest {
     TaskRequest::new(reader, "explain", vec![PASSAGE.to_owned()])
 }
 
-struct Asking {
-    world: World,
-    provider: ClaudeProvider,
+pub(super) struct Asking {
+    pub(super) world: World,
+    pub(super) provider: ClaudeProvider,
 }
 
 impl Asking {
@@ -29,7 +29,7 @@ impl Asking {
         asking
     }
 
-    fn answers(&self) {
+    pub(super) fn answers(&self) {
         let told = events("claude-haiku-4-5", &grounded());
         let answer = Transcript::new(0).input().stdout(&told);
         self.world.engine.queue(&self.world.image, answer);
@@ -40,7 +40,7 @@ impl Asking {
         self.world.engine.queue(&self.world.image, nothing);
     }
 
-    fn starts(&self) -> Vec<String> {
+    pub(super) fn starts(&self) -> Vec<String> {
         let first = |run: &Value| {
             let words = run["Cmd"].as_array().unwrap();
             let known = |word: &&Value| ["auth", "--print"].iter().any(|known| *word == known);
@@ -53,7 +53,7 @@ impl Asking {
         self.starts().split_off(before)
     }
 
-    async fn is_checked_again_and_finds_another_payer(&self) {
+    pub(super) async fn is_checked_again_and_finds_another_payer(&self) {
         let before = self.starts().len();
         self.world.status(true, "console");
         self.answers();
@@ -116,7 +116,7 @@ async fn a_finished_sign_out_leaves_nothing_to_ask_with() {
     asking.is_checked_again_and_finds_another_payer().await;
 }
 
-fn login() -> Transcript {
+pub(super) fn login() -> Transcript {
     Transcript::new(0).stdout(&format!("visit: {URL}\n")).input()
 }
 

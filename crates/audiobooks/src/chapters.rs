@@ -171,6 +171,47 @@ fn step(correction: Correction<'_>) -> Option<(u32, Step)> {
     }
 }
 
+fn undo(db: &Connection, named: &Named) -> Result<()> {
+    db.execute(
+        "DELETE FROM audiobook_chapter_correction WHERE recording_id=? AND step=?",
+        params![named.recording, named.revision],
+    )?;
+    Ok(())
+}
+
+fn add(db: &Connection, named: &Named, correction: Correction<'_>, now: i64) -> Result<bool> {
+    let Some((chapter, step)) = step(correction) else {
+        return Ok(false);
+    };
+    let mut chapters = read(db, &named.recording)?;
+    let at = usize::try_from(chapter).unwrap_or(usize::MAX);
+    let Some(own) = chapters.get(at).cloned() else {
+        return Ok(false);
+    };
+    if !apply(&mut chapters, at, &step) {
+        return Ok(false);
+    }
+    let (title, start_ms) = match step {
+        Step::Title(title) => (Some(title), None),
+        Step::Start(start_ms) => (None, Some(start_ms)),
+        Step::Remove => (None, None),
+    };
+    db.execute(
+        "INSERT INTO audiobook_chapter_correction(recording_id,step,mark,nth,title,start_ms,corrected_at)
+         VALUES(?,?,?,?,?,?,?)",
+        params![
+            named.recording,
+            named.revision.saturating_add(1),
+            own.mark,
+            own.nth,
+            title,
+            start_ms,
+            now
+        ],
+    )?;
+    Ok(true)
+}
+
 pub(crate) fn correct(db: &Connection, id: &str, edit: Edit<'_>, now: i64) -> Result<Corrected> {
     let Some(named) = named(db, id)? else {
         return Ok(Corrected::NotFound);
@@ -179,40 +220,9 @@ pub(crate) fn correct(db: &Connection, id: &str, edit: Edit<'_>, now: i64) -> Re
         return Ok(Corrected::Changed);
     }
     if edit.correction == Correction::Undo {
-        db.execute(
-            "DELETE FROM audiobook_chapter_correction WHERE recording_id=? AND step=?",
-            params![named.recording, named.revision],
-        )?;
-    } else {
-        let Some((chapter, step)) = step(edit.correction) else {
-            return Ok(Corrected::Refused);
-        };
-        let mut chapters = read(db, &named.recording)?;
-        let at = usize::try_from(chapter).unwrap_or(usize::MAX);
-        let Some(own) = chapters.get(at).cloned() else {
-            return Ok(Corrected::Refused);
-        };
-        if !apply(&mut chapters, at, &step) {
-            return Ok(Corrected::Refused);
-        }
-        let (title, start_ms) = match step {
-            Step::Title(title) => (Some(title), None),
-            Step::Start(start_ms) => (None, Some(start_ms)),
-            Step::Remove => (None, None),
-        };
-        db.execute(
-            "INSERT INTO audiobook_chapter_correction(recording_id,step,mark,nth,title,start_ms,corrected_at)
-             VALUES(?,?,?,?,?,?,?)",
-            params![
-                named.recording,
-                named.revision.saturating_add(1),
-                own.mark,
-                own.nth,
-                title,
-                start_ms,
-                now
-            ],
-        )?;
+        undo(db, &named)?;
+    } else if !add(db, &named, edit.correction, now)? {
+        return Ok(Corrected::Refused);
     }
     Ok(shown(db, id)?.map_or(Corrected::NotFound, Corrected::Done))
 }

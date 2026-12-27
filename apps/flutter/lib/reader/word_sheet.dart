@@ -16,6 +16,7 @@ import 'components.dart';
 import 'composer/book_chat.dart';
 import 'composer/open_book.dart';
 import 'i18n/language.dart';
+import 'intelligence/connect_here.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 import 'word_help.dart';
@@ -124,6 +125,11 @@ class _WordState extends State<_Word> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  void _translateAgain() {
+    help.again();
+    setState(() => translation = help.translate(language!));
   }
 
   void choose(String code) {
@@ -256,6 +262,12 @@ class _WordState extends State<_Word> {
         ),
       ] else if (help.waiting)
         const LinearProgressIndicator()
+      else if (help.failure == null && help.needsAccount)
+        NeedsAccount(
+          widget.session,
+          help.undefined(context.words),
+          connected: help.again,
+        )
       else if (help.failure == null)
         text(
           help.undefined(context.words),
@@ -334,7 +346,13 @@ class _WordState extends State<_Word> {
                     13,
                     color: muted,
                   ),
-                ] else
+                ] else if (help.needsAccount)
+                  NeedsAccount(
+                    widget.session,
+                    help.untranslated(context.words, data),
+                    connected: _translateAgain,
+                  )
+                else
                   text(help.untranslated(context.words, data), 15),
               ],
             ),

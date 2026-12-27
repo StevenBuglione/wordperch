@@ -12,6 +12,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/connect_here.dart';
 import '../library_session.dart';
 import 'answer_receipt.dart';
 import 'comparison.dart';
@@ -68,6 +69,7 @@ class StudyStory extends StatefulWidget {
 class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
   StudyPage get page => widget.page;
   Json get request => widget.request;
+  bool _needsAccount = false;
   late final parts = page.blocks.indexed
       .where(
         (e) =>
@@ -307,6 +309,11 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
           page.mode,
           page.generated ? request['choice'] as String? : 'source',
           (id) => change({...request, 'choice': id}),
+          needsAccount: (now) {
+            if (mounted && now != _needsAccount) {
+              setState(() => _needsAccount = now);
+            }
+          },
           key: const ValueKey('model'),
           original: page.generated ? plan : null,
           highlight:
@@ -429,6 +436,16 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 ],
               ),
               if (!phone) models,
+              if (_needsAccount)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: NeedsAccount(
+                    widget.session,
+                    w.studyAskBookWords,
+                    connected: () => change({...request}..remove('choice')),
+                    size: tv ? 23 : 16,
+                  ),
+                ),
               if (phone)
                 PhoneMoment(audio, _playbackLabel(w, explain), paragraph)
               else ...[

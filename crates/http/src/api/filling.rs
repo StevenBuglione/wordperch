@@ -11,6 +11,7 @@ use serde_json::Value;
 use tokio::io::AsyncWriteExt as _;
 use tokio::sync::oneshot;
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _};
+use wordperch_intelligence_api::gate::Route;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Whose};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::voice::Place;
@@ -47,6 +48,7 @@ pub(super) struct Asking<S: Services> {
     pub(super) choice: Choice<S>,
     pub(super) title: String,
     pub(super) operation: String,
+    pub(super) tv: Option<String>,
 }
 
 struct Reading<'a, S: Services> {
@@ -54,6 +56,7 @@ struct Reading<'a, S: Services> {
     owned: &'a Owned,
     place: &'a Place,
     title: &'a str,
+    tv: Option<&'a str>,
 }
 
 impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sqlite> for Reading<'_, S> {
@@ -65,7 +68,8 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
         Box::pin(async { Ok(self.title.to_owned()) })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
+    fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
+        super::tv::lent::lent::<S>(db, self.tv, route.by_use)?;
         if S::AiReturning::allows::<Ports<S>>(db, self.owned.whose(), self.place)? {
             Ok(())
         } else {
@@ -120,6 +124,7 @@ pub(super) async fn filled<S: Services>(
         owned,
         place,
         title: &asking.title,
+        tv: asking.tv.as_deref(),
     };
     let runner = Runner::<'_, S> {
         gated: Gated::<'_, S> {

@@ -416,7 +416,7 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "Home dates",
         since: 67,
-        sql: Sql::Same("SELECT * FROM home_date ORDER BY id"),
+        sql: Sql::Same("SELECT id, title, starts, ends, words, created_at FROM home_date ORDER BY id"),
     },
     Fact {
         name: "Home settings",

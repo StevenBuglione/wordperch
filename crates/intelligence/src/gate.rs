@@ -94,7 +94,7 @@ impl<C: crate::Config> Gate<'_, C> {
         let route = &call.choice.route;
         let ceiling = self.tasks.store().write(|tx| {
             check(tx, &call.reader, call.book.as_deref(), &call.choice)?;
-            self.library.evidence(tx)?;
+            self.library.evidence(tx, route)?;
             if let Some((_, ticket)) = &call.compares
                 && route.paid
                 && (!ticket.needs_confirmation || !ticket.confirmed)
@@ -483,7 +483,7 @@ async fn dispatch<C: crate::Config, T>(
             .store()
             .read(|db| {
                 check(db, &call.reader, call.book.as_deref(), &call.choice)?;
-                library.evidence(db)
+                library.evidence(db, &call.choice.route)
             })
             .map(|()| reply),
         Err(failure) => Err(failure),

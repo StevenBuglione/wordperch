@@ -30,6 +30,7 @@ home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
 clone=$home/main-gate-clone.out
+browser=$home/main-gate-browser.out
 covered=$home/main-gate-coverage   # touched when the coverage floors last held
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
@@ -82,11 +83,18 @@ has_room() {
 }
 check_commit() {
   # The tests that need this clone's history run here meanwhile; a commit from before tools/dev/test-files has none.
-  local beside= status=0
+  # So do the browser tests that need no built reader, unless the commit is from before they could be run by themselves.
+  local beside= app= opened=--browser status=0
   : >"$clone"
+  : >"$browser"
   if [[ -x $gate/tools/dev/test-files ]]; then
     (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
     beside=$!
+    if grep -q -- --app-browser "$gate/tools/dev/test-files"; then
+      opened=--reader
+      (cd "$gate" && tools/dev/test-files run --app-browser) >"$browser" 2>&1 &
+      app=$!
+    fi
   fi
   # Builders have no browser, so the web reader the builder made comes back and is opened here.
   local reader=apps/flutter/build/reader
@@ -94,10 +102,15 @@ check_commit() {
   mkdir -p "$gate/$reader"
   (cd "$gate" && tools/dev/remote run "$machine" --back "$reader" -- tools/dev/flutter-gate) || status=1
   if [[ $status == 0 && -x $gate/tools/dev/test-files ]] &&
-     ! (cd "$gate" && tools/dev/test-files run --browser); then
+     ! (cd "$gate" && tools/dev/test-files run "$opened"); then
     echo 'main-gate: the web reader failed in a browser'
     status=1
   fi
+  if [[ -n $app ]] && ! wait "$app"; then
+    echo "main-gate: the app's tests failed in a browser" >>"$browser"
+    status=1
+  fi
+  cat "$browser"
   if [[ -n $beside ]] && ! wait "$beside"; then
     echo 'main-gate: the tests in the clone failed' >>"$clone"
     status=1
@@ -129,7 +142,7 @@ while :; do
     fi
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
-    ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
+    ! grep -Eq "^main-gate: the (web reader|app's tests) failed in a browser$" "$out" || failed="${failed:+$failed }browser"
     ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||
       failed="${failed:+$failed, }no space on this computer"

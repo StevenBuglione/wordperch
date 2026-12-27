@@ -154,4 +154,14 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     fn chapter_at(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<Option<i32>> {
         Ok(chapter_at(db, edition, href, offset)?)
     }
+
+    #[inline]
+    fn chapter_name(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<Option<String>> {
+        Ok(crate::called::Called::new(db).at(edition, href, offset)?)
+    }
+
+    #[inline]
+    fn chapter_names(db: &Connection, edition: &str, href: &str) -> Result<Vec<String>> {
+        Ok(crate::called::Called::new(db).within(edition, href)?)
+    }
 }

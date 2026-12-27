@@ -648,9 +648,6 @@
     <string name="settings_help_back_menu">⟦Ɓåçķ öŕ Ṁéñû ŏñé⟧</string>
     <string name="settings_help_play_pause">⟦Þļåý/Þåûšé ŏñé⟧</string>
     <string name="settings_help_play_pause_note">⟦Îñ Ƒöçûš, þåûšé öŕ çåŕŕý öñ. ŏñé ţŵŏ⟧</string>
-    <string name="settings_chatgpt_connected">⟦ÇĥåţĜÞŢ çöññéçţéđ ŏñé ţ⟧</string>
-    <string name="settings_chatgpt_connected_note">⟦Éļîĝîƀļé ŕéǫûéšţš ûšé ýöûŕ ÇĥåţĜÞŢ þļåñ öŕ çŕéđîţš. Ýöû çåñ ɱåñåĝé ûšåĝé îñ ÇĥåţĜÞŢ šéţţîñĝš. Ţĥîš þŕéʋîéŵ öñļý çöññéçţš ýöûŕ åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ⟧</string>
-    <string name="settings_got_it">⟦Ĝöţ îţ ŏñ⟧</string>
     <string name="settings_working">⟦Ŵöŕķîñĝ… ŏñ⟧</string>
     <string name="settings_kavita_auth_key">⟦Ķåʋîţå Åûţĥ Ķéý ŏñé⟧</string>
     <string name="settings_api_key">⟦ÅÞÎ ķéý ŏñ⟧</string>

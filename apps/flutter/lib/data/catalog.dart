@@ -139,7 +139,7 @@ class CatalogBook {
       minutes = null,
       minutesLeft = null,
       words = book.words,
-      wordsLeft = null,
+      wordsLeft = book.wordsLeft,
       coverState = book.coverState?.wire,
       rating = book.rating?.wire,
       finishedAt = book.finishedAt,
@@ -237,7 +237,11 @@ class ShelfPage {
         null => const {},
       },
       syncing = data.syncing?.toJson(),
-      arriving = Arrival.of(data.arriving, data.arrivingFrom),
+      arriving = Arrival.of(
+        data.arriving,
+        data.arrivingFrom,
+        data.silentForAWhile,
+      ),
       letters = switch (data.letters) {
         final marks? => LetterSteps([
           for (final mark in marks) (letter: mark.letter, at: mark.at),

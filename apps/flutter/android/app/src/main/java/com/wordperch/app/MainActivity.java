@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
-import io.flutter.embedding.android.TransparencyMode;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
@@ -25,12 +24,7 @@ public class MainActivity extends FlutterActivity {
     private MusicBridge music;
     private ParagraphBridge paragraphs;
     private FilmBridge film;
-
-    @NonNull
-    @Override
-    public TransparencyMode getTransparencyMode() {
-        return FilmBridge.Companion.wanted(this) ? TransparencyMode.transparent : super.getTransparencyMode();
-    }
+    private WatchBridge watch;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -53,7 +47,6 @@ public class MainActivity extends FlutterActivity {
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
-    private Runnable detachAccounts;
 
     @Override
     protected void onNewIntent(@NonNull Intent intent) {
@@ -87,6 +80,7 @@ public class MainActivity extends FlutterActivity {
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
         if (film != null) film.stopped();
+        if (watch != null) watch.stopped();
         super.onStop();
     }
 
@@ -110,6 +104,8 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (music != null) music.dispose();
         music = null;
+        if (watch != null) watch.dispose();
+        watch = null;
         if (film != null) film.dispose();
         film = null;
         if (paragraphs != null) paragraphs.dispose();
@@ -134,8 +130,6 @@ public class MainActivity extends FlutterActivity {
         alerts = null;
         if (inbox != null) inbox.setMethodCallHandler(null);
         inbox = null;
-        if (detachAccounts != null) detachAccounts.run();
-        detachAccounts = null;
         super.cleanUpFlutterEngine(engine);
     }
 
@@ -167,7 +161,6 @@ public class MainActivity extends FlutterActivity {
         super.configureFlutterEngine(engine);
         DiagnosticsBridge.watch(getApplicationContext());
         diagnostics = new DiagnosticsBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
-        detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
         inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");
@@ -190,6 +183,7 @@ public class MainActivity extends FlutterActivity {
         audio = new AudioBridge(engine.getDartExecutor().getBinaryMessenger());
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
         film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        watch = new WatchBridge(this, engine.getDartExecutor().getBinaryMessenger(), film);
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {

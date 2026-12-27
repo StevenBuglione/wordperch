@@ -12,10 +12,11 @@ class ServerSpeaker {
       destination = value['destination'] as String,
       kept = value['kept'] as String?,
       paidBy = value['paidBy'] as String? ?? '',
-      allowed = value['allowed'] == true;
+      allowed = value['allowed'] == true,
+      notOnThisTv = value['notOnThisTv'] == true;
   final String id, name, destination, paidBy;
   final String? kept;
-  final bool allowed;
+  final bool allowed, notOnThisTv;
 }
 
 class ServerSpeech {

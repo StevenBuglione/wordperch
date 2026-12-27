@@ -91,6 +91,7 @@ pub struct Ahead {
     pub capital_nouns: bool,
     pub runs: Arc<HashSet<u64>>,
     pub writing: Writing,
+    pub size: usize,
     forms: Arc<Forms>,
 }
 
@@ -296,6 +297,7 @@ impl Ahead {
             names,
             capital_nouns: counted >= LEAST_WORDS && capitals * NOUNS_IN >= counted,
             runs: Arc::new(unread),
+            size: ahead.iter().map(|text| text.len()).sum(),
             writing,
             forms: Arc::new(Forms::new(ahead.iter().copied())),
         }

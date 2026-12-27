@@ -7,7 +7,7 @@ enum FilmMoment { shown, ended, failed }
 
 abstract interface class FilmScreen {
   ValueChanged<FilmMoment>? heard;
-  Future<void> want({required bool films});
+  Future<void> seeThrough({required bool on});
   Future<bool> ready();
   Future<void> open(Uri address);
   Future<void> close();
@@ -42,7 +42,7 @@ class HostFilmScreen implements FilmScreen {
   }
 
   @override
-  Future<void> want({required bool films}) => _ask<void>('want', films);
+  Future<void> seeThrough({required bool on}) => _ask<void>('seeThrough', on);
 
   @override
   Future<bool> ready() async => await _ask<bool>('ready') ?? false;

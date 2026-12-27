@@ -21,6 +21,7 @@ import 'library_session.dart';
 import 'remote/bring.dart';
 import 'remote/contents.dart';
 import 'remote/desk.dart';
+import 'remote/film.dart';
 import 'remote/handed.dart';
 import 'remote/look_up.dart';
 import 'remote/note.dart';
@@ -31,6 +32,7 @@ import 'remote/quiet.dart';
 import 'remote/room.dart';
 import 'remote/talk.dart';
 import 'remote/typing.dart';
+import 'watch/open.dart' show watchHere;
 
 void showRemote(
   BuildContext context,
@@ -136,6 +138,15 @@ class _RemoteScreenState extends State<RemoteScreen> {
     open();
   }
 
+  Future<void> _watchHere() async {
+    Haptics.open();
+    final film = await desk.leaveFilm();
+    if (film == null || !mounted) return;
+    final root = Navigator.of(context, rootNavigator: true);
+    Navigator.pop(context);
+    await watchHere(root.context, session, film, session.readBook ?? (_) {});
+  }
+
   Future<void> _contents(RemoteNow now) async {
     final place = await showTvContents(
       context,
@@ -204,7 +215,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
             tv.name,
             Icons.tv,
             checked: tv.id == desk.id,
-            detail: tv.reading ? tv.book.title : null,
+            detail: tv.reading
+                ? tv.book.title
+                : tv.film?.series ?? tv.film?.title,
           ),
       ],
     );
@@ -218,15 +231,21 @@ class _RemoteScreenState extends State<RemoteScreen> {
     listenable: Listenable.merge([desk, session.tvs, session.tvOffer]),
     builder: (context, _) {
       final now = desk.now;
-      final reading = now != null && now.reading;
+      final reading = now != null && now.reading, film = now?.film;
       return Scaffold(
         backgroundColor: Tones.of(context).canvas,
         resizeToAvoidBottomInset: false,
-        body: RemoteLight(
-          session,
-          reading ? now.book : null,
-          Builder(builder: (context) => _page(context, now)),
-        ),
+        body: film != null
+            ? RemoteFilmLight(
+                session,
+                film,
+                Builder(builder: (context) => _page(context, now)),
+              )
+            : RemoteLight(
+                session,
+                reading ? now.book : null,
+                Builder(builder: (context) => _page(context, now)),
+              ),
       );
     },
   );
@@ -242,6 +261,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         newChatOn(context) &&
         now != null &&
         now.live &&
+        now.film == null &&
         field == null;
     final lift = asks
         ? RemoteTalk.foot(context) + RemoteTalk.room(desk) - room.foot
@@ -287,6 +307,14 @@ class _RemoteScreenState extends State<RemoteScreen> {
                   child: Center(
                     child: field != null
                         ? _typing(field)
+                        : now?.film != null
+                        ? RemoteFilm(
+                            session,
+                            desk,
+                            now!,
+                            now.film!,
+                            here: () => unawaited(_watchHere()),
+                          )
                         : reading && _pad
                         ? _keys(context, now)
                         : reading

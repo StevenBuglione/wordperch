@@ -56,6 +56,10 @@ impl Pages {
         part(chapter.size, self.whole)
     }
 
+    pub fn left(&self, ahead: usize) -> f64 {
+        part(ahead, self.whole + ahead)
+    }
+
     pub fn place(&self, scope: &Scope, passage: usize, at: usize) -> Option<(i32, f64)> {
         let chapter = self.chapters.get(&order(scope.passages.get(passage)?.chapter))?;
         let from = (self.starts.get(passage)? + at).saturating_sub(chapter.from);

@@ -394,78 +394,6 @@ On December 13, 2026, Chromium 156 on Linux ran the production web reader bundle
 | A different reader signed in before reconnection | The other notebook was empty. No grade was sent. Each returning session acknowledged only its own grade. Each schedule advanced exactly once. |
 | Two open editors changed the same revision offline | Both drafts stayed visible. The first retry succeeded. The second opened **Compare edits** with both versions. **Keep mine** applied only to the displayed revision. Closing an editor with an unsaved draft can still discard it. |
 
-### Account recovery after restart
-
-*The Linux half of this check ran on the device-side connector, retired in #260. Its scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The Android account preview stays.*
-
-The Android check used the Android SDK command-line tools, emulator, hardware virtualization and `system-images;android-36;default;x86_64`. The Linux check used `dbus-run-session`, `dbus-send`, `gnome-keyring-daemon` and `secret-tool`, with its own login collection, session bus and home directory. Neither needed a provider login.
-
-On December 13, 2026, the same synthetic scenario ran in four successive processes on each platform. Android 0.1.0 Debug build 200 used a disposable Pixel 6 API 36 x86_64 emulator and an Android Keystore key. Linux x86_64 used the packaged connector libraries and Secret Service. All provider responses came from test code.
-
-1. The first process chose a model with a non-ASCII name in a secondary ChatGPT account.
-2. A fresh process read the saved name and exact identifier without listing models. It removed an OpenRouter key and simulated a failed ChatGPT revocation, clearing the preference.
-3. The next process saw both warnings, no usable credentials and an unaffected first account. Neither attempt to reconnect issued another request. Acknowledging one warning left the other in place.
-4. The last process verified both reminders had cleared. Only the ChatGPT client registration remained. Test cleanup removed it. The isolated Linux collection was empty before and after the run.
-
-Connector tests also covered a lost exchange, interrupted refresh, changed key limit, dismissal of a superseded warning and a crash during revocation. A closing record allows only a revocation retry. A subsequent unconfirmed response clears the local token and keeps a reminder. The [web dashboard check](personal-accounts.md#dashboard-checks) exercised navigation with the packaged server over loopback HTTP. The TV summary exposed no accounts. No private books, live provider, paid use or physical device participated. A successful fixture cannot qualify a real provider or a release build.
-
-**Rollback.** Existing normal records still load. Earlier clients may reject a record carrying a recovery marker. Before downgrading, finish sign-out or review provider access in the current preview and dismiss resolved reminders. If storage is unavailable, leave it intact and disable the preview until recovery is possible. Reading and saved study need no vault changes.
-
-### Account review before leaving
-
-In a personal account preview, manual sign-out, server change and profile deletion check supported slots for the current reader. The shared review reads local status in sequence. A three-second limit covers the whole scan. It shows unchecked slots as unknown and leaves the exit available. The original reader, server and client must still match. An empty initial check adds no step. Coming back from a provider always waits for an explicit decision, even if the list is now empty. Changing servers and deleting a profile retain their separate confirmations.
-
-On December 13, 2026, the checks used synthetic accounts on loopback HTTP with outside networking disabled.
-
-- The Android 36 debug phone emulator started with two reminders in its device vault and no provider credentials. It opened the secondary ChatGPT account and the removed OpenRouter key, canceled profile deletion, rotated and signed out of WordPerch. The other session still saw the reader and zero usage. The test APK can seed only empty slots for a loopback reader.
-- The production web reader bundle ran with the simulated personal bridge in Chromium 156 and WebKit 27.2 on Linux at 402 × 874. Thirteen local status reads covered sign-out, key review, Escape, cancellation and the deletion prompt. The reminder survived until separately dismissed. The test checks the visible buttons as well as the accessibility tree. Before the redraw correction, WebKit exposed a button while still showing the preceding screen.
-- Desktop catalog captures covered portrait and landscape phones, tablets in both orientations and wide web. Check both pinned actions at 135% type with reduced motion, including when the account list scrolls. TV, sample-only runtimes and ordinary clients without personal account management skip the scan.
-
-**Limits and rollback.** These checks do not qualify live provider access, a physical iPhone or a forced session expiry. No account schema, credentials or server data change during review. Reverting the UI restores the previous manual workflow. Check **Settings → Intelligence** on the same reader and device before leaving. Reverting cannot restore access that a provider revoked.
-
-### Personal model preferences
-
-The shared picker appears only for an active ChatGPT plan on a personal runtime. Opening it requests the [official model list](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) for the selected account. Viewing Settings and switching accounts make no provider request. Identity-only sessions cannot open the picker. Discovery supplies no generation, voice or spending permission.
-
-The [Android debug account code](../../../apps/flutter/android/app/src/debug/kotlin/wordperch/connector/PersonalModels.kt) and the [native Apple host](../../../apps/flutter/ios) retain the exact provider identifier locally. Only visible names in provider order, selection state and temporary choices reach the picker. Ambiguous, malformed and oversized lists fail closed. Menu choices expire after five minutes or a new list, grant change or successful edit. The saved preference survives a restart until cleared, replaced or signed out. A stale device cannot clear a newer revision. The household default, saved book data and independent trial model stay unchanged.
-
-The [recovery checks](#account-recovery-after-restart), [Apple checks](#native-apple-account-preview) and the packaged trial cover this. The trial's `--trial` and `--webkit-accounts` options of `intelligence_demo.py` used the desktop connector and were removed in #260.
-
-```sh
-screens=$(mktemp -d)
-python3 -I tests/integration/intelligence_demo.py --trial --screens "$screens" --webkit-accounts
-```
-
-The full trial uses Chromium. The optional `--webkit-accounts` pass starts a fresh simulated account manager and writes its own captures to `webkit-accounts/`. Both browsers must open exactly one Claude link without a referring address, query or request body. The test intercepts the handoff before network access. The catalog keys are `account-models`, `account-model-saved`, `account-model-missing`, `account-model-limit` and `tv-intelligence`. Include the portrait tablet keys explicitly when filtering the rendering task.
-
-On December 13, 2026, the production web reader client ran against the packaged test runtime on Linux x86_64 with Chromium 156.0.8078.73 over isolated loopback HTTP. Touch and keyboard checks covered choosing the second model, returning focus to the picker, a missing saved model and clearing locally at a simulated provider limit. Review covered six browser captures and 21 catalog frames across both phone and tablet orientations, web and the shared TV summary. The four-process storage checks above also passed with a saved preference in Android Keystore-backed storage and Linux Secret Service.
-
-The same account interaction checks passed in Playwright WebKit 27.2, including the intercepted Claude handoff. Its headless screenshots sometimes retained a previous frame even after the accessibility tree changed. Treat those captures as diagnostic only. Separate WebKitGTK 2.54.1 runs on an isolated X11 display showed the selected model, missing model, limit and Claude panel on screen. The account fixture used a synthetic session over loopback and dismissed the sign-in notice with Escape. These checks do not certify Safari on iPhone.
-
-On the same date, Xcode 26.6 built the opt-in 0.1.0 Debug reader (build 200) for arm64 iOS Simulator. The separate Swift check app ran on disposable iPhone 17 and iPad Pro 11-inch (M4) simulators running iOS 26.5. Both passed three Keychain launches covering model selection, restoration after restart and removal after sign-out. Run the simulators one at a time on a memory-constrained Mac. The native checks exercised the host and Keychain. The touch and keyboard checks used the browser.
-
-The provider was simulated. No book, credential or model request went to an external service. Live model discovery through the picker and signed physical-device checks are still open.
-
-**Rollback.** Clear the saved preference and finish sign-out before downgrading. Older strict decoders can reject a record with a new preference. Close the personal launcher or use the ordinary client to disable the preview. No server migration is required.
-
-### Account changes during resize
-
-[#27](https://github.com/StevenBuglione/wordperch/issues/27) and [#31](https://github.com/StevenBuglione/wordperch/issues/31) · December 13, 2026. Run the [packaged browser trial](#personal-model-preferences) with both engines and the [Android account walkthrough](#account-review-before-leaving) with screenshots. These tests use disposable accounts and books.
-
-In the earlier build, widening a phone window during sign-in cancelled account 2 and returned to account 1. Pressing Back immediately after Cancel could also send two cancellations. The open provider page now moves between layouts. Leaving that page releases its listener. Only one cancellation can run at a time.
-
-The production web reader bundle and test connector passed on Linux over isolated loopback HTTP in Chromium 156 and Playwright WebKit 27.2. Touch and keyboard checks covered the following.
-
-- Keep the open model list and missing preference at 320, 1194 and 402 pixels wide. No additional status or catalog request should occur. Show the saved name on the dashboard only when it belongs to a single unambiguous plan.
-- Keep account 2 selected and waiting at 402, 1194, 874 and 402 pixels wide. No request should occur during resize. Check Cancel and Back separately.
-- Drop a cancellation, check for recovery guidance, retry deliberately and press Back before delivering the retry. Verify that a single retry reaches the listener and the reply stays off the dashboard.
-
-Android 0.1.0 Debug (200) previously kept the phone layout at tablet width. On a disposable API 36 x86_64 phone with the server over ADB reverse, the new build kept account 3 selected while opening the tablet sidebar at 864 × 1152 dp. At 400 × 869 dp the open list still showed the warning for account 2. Back led to the same Explain context. Phone review, profile exit and sign-out passed. A separate API 36 Android TV emulator passed the [remote walkthrough](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/tests/integration/tv_study.py), including returning to the passage and resuming a quiz. Neither walkthrough used a physical device.
-
-For desktop catalog captures, include `account-switch-large` and `tablet-portrait-account-switch-large`. At 135% text with reduced motion, the selected account must be the one marked **Review access**. A headless WebKit dashboard capture still showed **Checking…** after its accessibility tree reported the saved model. Use Chromium for the visual comparison. Physical screen readers and iPhone Safari remain unverified for this interaction.
-
-These checks cover a running app. They do not restore a sign-in across process death. No credentials or personal data left the fixtures, and no external inference ran. To roll back, close pending sign-in windows, check the account, then return to the ordinary build. No new storage or migration is involved.
-
 ### Unconfirmed plan requests
 
 In **Settings → Intelligence → Recent activity**, check **Manage usage** before repeating an unconfirmed ChatGPT request. WordPerch shows the model and UTC start time. Only the provider can confirm actual plan usage. Opening this page reads receipts from the reading server. The external usage page opens only after selection.
@@ -477,32 +405,6 @@ On December 13, 2026, the [browser trial](../../../tests/integration/intelligenc
 The packaged trial passed in Chromium 156 on Linux. Separate reduced-motion checks exercised the production web activity screen in Chromium 156 and Playwright WebKit 27.2. The desktop catalog checked the phone list against the bottom inset in both orientations and the Translate sheet against all three exposed edges. Android API 36 Debug checks on Pixel 6 and Pixel Tablet emulators covered the navigation area at standard and 145% font scale. The tablet taskbar could draw buttons above its reported bottom inset. Settings keeps an outer margin on expanded layouts and wraps long category names. Installing the updated Debug build over the previous one retained the tablet reader session. Xcode built an unsigned Debug app for the simulator. Physical Apple devices, TalkBack, VoiceOver and live billing still need separate checks.
 
 **Rollback.** Revert the activity view and server query together. No migration, credential change or extra retention is involved. The earlier query can hide an older unconfirmed request once 20 newer entries exist.
-
-### Native Apple account preview
-
-[#20](https://github.com/StevenBuglione/wordperch/issues/20) and [#27](https://github.com/StevenBuglione/wordperch/issues/27) · Development only. The shared account controls ask the native host for account state, notices and model choices. The [iOS host](../../../apps/flutter/ios) owns the browser, loopback listener and Keychain. No provider URL, credential, account name, passage or provider error travels through the result or to the household server.
-
-The adapter follows the [personal ChatGPT sign-in protocol](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and [account and session guidance](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions). It requests an ephemeral system authentication window. Each attempt binds its own IPv4 loopback port, state, nonce, S256 verifier and exact redirect. The token and public-key calls use fixed HTTPS destinations without redirects. The host checks the signed identity and distinguishes plan scopes from identity alone. A server URL, reader and slot identify each private, device-only Keychain record. Status reads are local. Expiry requires sign-out and a fresh sign-in. This preview has no auto-renewal, generation or microphone access.
-
-**Reproduce with synthetic data.** Use an Apple silicon Mac with Xcode and Python 3. From the repository root run the [native checks](../../../tools/dev/verify-ios-accounts). The first command only needs the Mac. For the second, substitute an installed device type and runtime from `xcrun simctl list` if needed.
-
-```sh
-tools/dev/verify-ios-accounts
-tools/dev/verify-ios-accounts com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-26-5
-```
-
-The check app, built from the account sources in the [iOS host](../../../apps/flutter/ios), has a separate bundle ID and local signing keys for test identities. It creates and deletes its own simulator. No live sign-in, provider account, book, private library or usage allowance is involved. Expect three successful Keychain stages in order, `create`, `resume`, then `cleared`.
-
-For an app build, pass `SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG WORDPERCH_ACCOUNT_PREVIEW'` only to a Debug simulator build. Use a separate simulator and a disposable WordPerch installation. Inspect **Settings → Connected accounts**. Choosing **Continue with ChatGPT** in this build starts a real authorization request, so keep it separate from the synthetic checks.
-
-- Mac checks exercised a real loopback socket, malformed and repeated callback fields, locally signed identities, signature and account substitution, expiry, separate slots, storage failures, cancellation during exchange, bounded revocation retries and restart after an unconfirmed result.
-- December 13, 2026, Xcode 26.6 on Apple silicon. The native 0.1.0 Debug simulator app built with both flags. The Swift host also type-checked with each flag alone. The household check accepted the existing signed phone archive and rejected the simulator build and the compiled preview service in a separate negative test. No physical installation changed.
-- On iOS 26.5, disposable iPhone 17 and iPad Pro 11-inch (M4) simulators passed the callback and three Keychain launches. Separately, the native Debug app displayed Connected accounts and Intelligence against a synthetic server over loopback HTTP. ChatGPT offered sign-in. Reading access stayed on sources only. No live provider browser opened.
-- The portrait iPad review exposed Settings cards touching the right edge. The shared split view now reserves 40 dp on both sides and uses a minimum 44 dp sidebar target.
-- Linux desktop catalog review covered 33 distinct views plus the four portrait tablet cases. Phone portrait, phone landscape, tablet and web each exercised `account-chatgpt`, `account-switch`, `account-expired`, `account-uncertain`, `account-dismiss`, `account-signed-in`, `account-revoked` and `intelligence`. The TV showed the read-only Intelligence overview. The recovery checks require the disconnect guide, preserve the selected account and reject a false confirmation after dismissal. Chromium 156 and WebKit 27.2 also passed the production web startup and graphics recovery checks on synthetic HTTPS origins.
-- The host records an unresolved exchange before redeeming a code. During sign-out it marks the session unusable before contacting the provider. A failed remote revocation clears the local session when storage is available and leaves a [recovery warning](personal-accounts.md#if-access-might-still-be-active). Dismissing it cannot confirm remote revocation. A lost connection never triggers a second code exchange.
-- **Still open.** Verify actual system-browser presentation and return, backgrounding, device lock, sign-in, expiry, provider logout and failure recovery on signed, isolated physical iPhone and iPad builds. Review the [current terms](https://openai.com/policies/sign-in-with-chatgpt-terms/), token handling and distribution before any real trial. Keep native account access and inference disabled in household builds.
-- **Rollback.** Revoke each test session from the preview before changing profiles or removing the app. Check any unresolved grant in ChatGPT. Remove the Swift preview flag and rebuild normally. Do not replace an installed reader to test this preview. There is no server migration.
 
 ### Retired device-side checks
 

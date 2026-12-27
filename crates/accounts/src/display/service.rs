@@ -1,4 +1,4 @@
-use super::{Candidate, Code, Connection, Device, Result, Transaction, Turn};
+use super::{Candidate, Code, Connection, Device, Lending, Lent, Result, Transaction, Turn, Wishes};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
@@ -28,8 +28,8 @@ impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<()> {
-        super::approve(db, user, id, code, ask_first, now)
+    fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, wishes: Wishes, now: i64) -> Result<()> {
+        super::approve(db, user, id, code, wishes, now)
     }
 
     #[inline]
@@ -85,6 +85,26 @@ impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     #[inline]
     fn asking_first(db: &Connection, user: &str) -> Result<Vec<String>> {
         super::asking_first(db, user)
+    }
+
+    #[inline]
+    fn lend_ai(db: &Transaction<'_>, user: &str, id: &str, wish: Lending, now: i64) -> Result<Lent> {
+        super::lend_ai(db, user, id, wish, now)
+    }
+
+    #[inline]
+    fn lends_ai(db: &Connection, id: &str) -> Result<Option<Lent>> {
+        super::lends_ai(db, id)
+    }
+
+    #[inline]
+    fn lending_ai(db: &Connection, user: &str) -> Result<Vec<(String, Lent)>> {
+        super::lending_ai(db, user)
+    }
+
+    #[inline]
+    fn pays_by_use(db: &Connection, user: &str) -> Result<bool> {
+        super::pays_by_use(db, user)
     }
 
     #[inline]

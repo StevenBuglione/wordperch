@@ -233,21 +233,6 @@ case "$2" in *Identifier) echo com.wordperch.app ;; *Executable) echo WordPerch 
             self.assertEqual(["packages", "project", "xcode"], self.native())
             self.assertFalse(marker.exists())
 
-    def test_the_account_preview_has_its_own_folder(self):
-        self.native("simulator", WORDPERCH_ACCOUNT_PREVIEW="1")
-        flag = "WORDPERCH_ACCOUNT_PREVIEW"
-        config = self.built("simulator") / "ios/Flutter/Debug.xcconfig"
-        self.assertEqual(1, config.read_text().count(flag))
-        self.native("simulator", WORDPERCH_ACCOUNT_PREVIEW="1")
-        self.assertEqual(1, config.read_text().count(flag))
-        self.native("simulator")
-        self.assertNotIn(flag, config.read_text())
-        self.assertNotIn(flag, (self.built("simulator") / "ios/Flutter/Generated.xcconfig").read_text())
-        self.native("iphone", WORDPERCH_ACCOUNT_PREVIEW="1")
-        self.assertNotIn(flag, (self.built() / "ios/Flutter/Debug.xcconfig").read_text() + self.trace.read_text())
-        self.assertEqual({"iphone", "simulator", "simulator-preview"},
-                         {p.name for p in self.builds.iterdir()} - {"compilation"})
-
     def test_two_builds_never_share_a_folder_at_once(self):
         self.native()
         gate = self.root / "gate"

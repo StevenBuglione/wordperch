@@ -92,7 +92,7 @@ pub(super) fn pair_tv(
         .post(
             reader,
             &format!("/api/v2/pairings/{id}/approve"),
-            &json!({"code": code}),
+            &json!({"code": code, "ai": true}),
         )?
         .expect(204)?;
     let exchanged = cx

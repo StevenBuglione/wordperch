@@ -28,6 +28,8 @@ class _Server {
   final live = <String>{};
   final asked = <String>[], removed = <String>[];
   final carried = <List<Object?>>[];
+  final readied = <Object?>[];
+  bool unready = false;
   final threads = <String, Json>{
     for (final id in ['a', 'b']) id: _thread(id),
   };
@@ -80,6 +82,12 @@ class _Server {
         'favorites': <Json>[],
         'recent': <Json>[],
       });
+    }
+    if (path == 'me/ai/ready') {
+      readied.add(jsonDecode(request.body));
+      return unready
+          ? _reply({'code': 'unavailable'}, 503)
+          : http.Response('', 204);
     }
     if (path == 'me/ai/threads' && request.method == 'GET') {
       return _reply({'threads': threads.values.toList()});
@@ -247,6 +255,56 @@ void main() {
       await rest();
       expect(server.asked, ['a: And then?']);
       expect(desk.queue, isEmpty);
+    });
+  });
+
+  group('getting the account ready', () {
+    const claude = {'account': 'claude', 'model': 'opus'};
+
+    test('waits until a composer is on the screen', () async {
+      final desk = await start();
+      desk.getReady();
+      await rest();
+      expect(server.readied, isEmpty);
+      desk.shown();
+      await rest();
+      expect(server.readied, [claude]);
+      expect(server.asked, isEmpty);
+    });
+
+    test('happens once for screens opened within a minute', () async {
+      final desk = await start();
+      desk
+        ..shown()
+        ..shown()
+        ..hidden();
+      await desk.open('a');
+      desk.getReady();
+      await rest();
+      expect(server.readied, [claude]);
+    });
+
+    test('stops when the last composer is gone', () async {
+      final desk = await start();
+      desk
+        ..shown()
+        ..hidden();
+      await rest();
+      server.readied.clear();
+      desk.getReady();
+      await rest();
+      expect(server.readied, isEmpty);
+    });
+
+    test('that fails leaves the chat as it was', () async {
+      server.unready = true;
+      final desk = await start();
+      desk.shown();
+      await rest();
+      expect(server.readied, hasLength(1));
+      await desk.open('a');
+      await desk.send(words: 'Who is at the gate?');
+      expect(server.asked, ['a: Who is at the gate?']);
     });
   });
 

@@ -13,6 +13,8 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../rereads.dart';
 import '../shelves.dart';
+import '../wide/beside.dart';
+import '../wide/groups.dart';
 import '../wide/parts.dart';
 import 'authors_list.dart';
 import 'group_parts.dart';
@@ -245,6 +247,18 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
     final words = context.words;
     final title = authors ? words.libraryAuthors : words.librarySeries;
     final onTop = widget.tab && displayOf(context).abreast;
+    if (groups case final all?
+        when all.length > 1 && ListBeside.fits(context)) {
+      final beside = WideGroups(
+        widget.session,
+        widget.open,
+        widget.type,
+        rows: rows,
+        sorts: _sorts(),
+        back: !widget.tab,
+      );
+      return widget.tab ? EasedText(beside) : PushedPage(beside);
+    }
     final list = Builder(
       builder: (context) => LetteredList<CollectionRef>(
         heading: onTop

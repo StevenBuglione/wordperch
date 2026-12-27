@@ -25,6 +25,26 @@ class NotesShelf extends ChangeNotifier {
   final lost = <String>{};
 
   NotebookHome? get home => desk.lastHome;
+
+  List<BookNotes> get books {
+    final kept = home?.books ?? const <BookNotes>[];
+    final reading = session.readingSpot.value?.book;
+    if (reading == null) return kept;
+    final own = kept.where((book) => book.book == reading.id).firstOrNull;
+    return [
+      own ??
+          (
+            book: reading.id,
+            title: reading.title,
+            pages: 0,
+            notes: 0,
+            changed: 0,
+          ),
+      for (final book in kept)
+        if (book.book != reading.id) book,
+    ];
+  }
+
   Journal? journal(String book) => desk.lastJournal(book);
   List<Json> due = const [];
   bool settled = false;

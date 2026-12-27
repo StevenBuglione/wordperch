@@ -59,6 +59,7 @@ class _HomeHeroState extends State<HomeHero> {
     skipTraversal: true,
   );
   int _at = 0;
+  bool _here = false;
 
   @override
   void initState() {
@@ -67,11 +68,23 @@ class _HomeHeroState extends State<HomeHero> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final here =
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        TickerMode.valuesOf(context).enabled;
+    final arrived = here && !_here;
+    _here = here;
+    if (arrived) _glow();
+  }
+
+  @override
   void didUpdateWidget(HomeHero old) {
     super.didUpdateWidget(old);
     final shown = old.books[_at].book.id;
     final now = widget.books.indexWhere((one) => one.book.id == shown);
     _at = now < 0 ? 0 : now;
+    if (_here) _glow();
   }
 
   @override
@@ -86,14 +99,16 @@ class _HomeHeroState extends State<HomeHero> {
     }
   }
 
+  void _glow({Duration after = Duration.zero}) => BookGlow.show(
+    context,
+    widget.session,
+    CoverRef.of(widget.books[_at].book),
+    after: after,
+  );
+
   void _turn(int to) {
     setState(() => _at = to);
-    BookGlow.show(
-      context,
-      widget.session,
-      CoverRef.of(widget.books[to].book),
-      after: const Duration(milliseconds: 120),
-    );
+    _glow(after: const Duration(milliseconds: 120));
     _ahead();
   }
 

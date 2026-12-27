@@ -137,6 +137,20 @@ void main() {
     });
   });
 
+  testWidgets('a library silent for a while is said not to answer', (
+    tester,
+  ) async {
+    final server = FrontServer(
+      const [],
+      home: {..._found, ..._north, 'silentForAWhile': true},
+    );
+    await _open(tester, server, 'Home', (tour) async {
+      expect(find.text('North isn’t answering').hitTestable(), findsOneWidget);
+      expect(find.text('North is slow to answer'), findsNothing);
+      expect(find.text('Tide 1').hitTestable(), findsWidgets);
+    });
+  });
+
   testWidgets('Library and Search say they are loading after two seconds', (
     tester,
   ) async {

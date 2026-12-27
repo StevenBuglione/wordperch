@@ -74,6 +74,7 @@ pub trait ReaderProviders<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::D
     fn progress(&self, reader: &str, flow: &str) -> &'static str;
     fn cancel_sign_in(&self, reader: &str, flow: &str);
     fn disconnect(&self, reader: &str) -> impl Future<Output = Result<bool, D::Failure>> + Send;
+    fn stand_by(&self, reader: &str);
     fn cancel(&self, reader: &str);
     fn usage(&self, reader: &str, reference: &str) -> impl Future<Output = Option<Usage>> + Send;
     fn run(

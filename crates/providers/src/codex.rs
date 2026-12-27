@@ -405,6 +405,10 @@ impl AccountProvider for CodexProvider {
         Box::pin(self.0.disconnect(reader))
     }
 
+    fn stand_by(&self, reader: &str) {
+        self.0.stand_by(reader, early::Purpose::Answer);
+    }
+
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
         Box::pin(Arc::clone(&self.0).run(request, self.route_model().to_owned()))
     }

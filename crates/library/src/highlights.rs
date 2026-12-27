@@ -8,6 +8,7 @@ use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_core::{java, utf16};
 pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_library_api::notebook::Within;
+use wordperch_library_api::notes::called;
 use wordperch_store::{Error, Result};
 
 use crate::notebook::listed;
@@ -99,7 +100,9 @@ pub fn matching(
                 AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1), n.created_at, n.updated_at, n.placement,
          (SELECT title FROM catalog_book c WHERE c.book_id = n.book_id
             ORDER BY EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.copy_id) LIMIT 1), n.edition_id,
-         (SELECT s.rowid FROM reading_resource s WHERE s.edition_id=n.edition_id AND s.href=n.href)
+         (SELECT s.rowid FROM reading_resource s WHERE s.edition_id=n.edition_id AND s.href=n.href),
+         (SELECT c.title FROM reading_chapter c WHERE c.edition_id=n.edition_id AND c.href=n.href
+                AND c.utf16_offset<=n.start_offset ORDER BY c.utf16_offset DESC LIMIT 1)
          FROM reader_note n WHERE n.principal_id=?");
     let mut args: Vec<rusqlite::types::Value> = vec![principal.to_owned().into()];
     if let Some(book) = &filter.book {
@@ -140,7 +143,7 @@ pub fn matching(
                 created_at: r.get(7)?,
                 updated_at: r.get(8)?,
                 edition: r.get(11)?,
-                chapter_title: None,
+                chapter_title: r.get(13)?,
                 place: (r.get::<_, Option<i64>>(12)?.unwrap_or(i64::MAX), start),
             })
         })?
@@ -312,7 +315,7 @@ pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
                 out.push('\n');
             }
             let mut said = Vec::new();
-            said.extend(h.chapter.map(|c| format!("Chapter {c}")));
+            said.extend(called(h.chapter, h.chapter_title.as_deref()).map(|name| one_line(&name)));
             said.push(day(h.created_at));
             out.push_str("\n— ");
             out.push_str(&said.join(" · "));
@@ -338,7 +341,7 @@ pub fn csv(highlights: &[Highlight]) -> String {
         let tags = h.tags.iter().map(|t| format!("#{t}")).collect::<Vec<_>>().join(" ");
         let row = [
             h.book_title.clone(),
-            h.chapter.map_or_else(String::new, |c| c.to_string()),
+            called(h.chapter, h.chapter_title.as_deref()).unwrap_or_default(),
             h.quote.clone(),
             h.note.clone(),
             tags,

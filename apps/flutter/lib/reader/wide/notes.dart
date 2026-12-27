@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../notebook/titles.dart';
+import '../notes/placed.dart';
 import 'parts.dart';
 
 class LatestNotes extends StatelessWidget {
@@ -59,7 +60,7 @@ class _NoteCard extends StatelessWidget {
     final own = light ? '' : note.brief.trim();
     final place = [
       if (named && note.book.isNotEmpty) note.book,
-      if (note.location.isNotEmpty) note.location,
+      if (note.location.isNotEmpty) note.placeIn(context.words),
       if (note.time > 0) sayDay(context, note.time * 1000),
     ].join('  ·  ');
     return FrontPanel(

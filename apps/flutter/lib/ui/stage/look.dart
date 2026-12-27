@@ -109,7 +109,7 @@ class StageLook {
     height: size > 26 ? 1.24 : 1.36,
     tracking: size * -.018,
   );
-  TextStyle kept() => spoken(23, first);
+  TextStyle kept([double size = 23]) => spoken(size, first);
   TextStyle spoken(double size, [Color? color]) => type(
     size,
     book: true,

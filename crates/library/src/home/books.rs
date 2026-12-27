@@ -27,14 +27,15 @@ fn int(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<i64> {
 
 type At = (String, String, String);
 
-fn placed(db: &Connection) -> rusqlite::Result<HashMap<At, String>> {
+fn placed(db: &Connection) -> rusqlite::Result<HashMap<At, (String, bool)>> {
     db.prepare_cached(
-        "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, p.connection_id, p.upstream_series
+        "SELECT b.connection_id, b.upstream_series, b.upstream_chapter, p.connection_id, p.upstream_series,
+             EXISTS (SELECT 1 FROM own_detail o WHERE o.copy_id=p.copy_id AND o.field='series')
          FROM shown_series p CROSS JOIN catalog_book b ON b.copy_id=p.copy_id",
     )?
     .query_map([], |row| {
         let shown_in = scoped(row.get_ref(3)?.as_str()?, row.get_ref(4)?.as_str()?);
-        Ok(((row.get(0)?, row.get(1)?, row.get(2)?), shown_in))
+        Ok(((row.get(0)?, row.get(1)?, row.get(2)?), (shown_in, row.get(5)?)))
     })?
     .collect()
 }
@@ -88,6 +89,9 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
         let from: String = r.get(15)?;
         let series: String = r.get(2)?;
         let chapter: String = r.get(3)?;
+        let (shown_in, settled) = shown_in
+            .remove(&(from.clone(), series.clone(), chapter.clone()))
+            .unzip();
         Ok(Book {
             id: r.get(0)?,
             title: r.get(1)?,
@@ -107,7 +111,8 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
             credited: credited
                 .remove(&(from.clone(), series.clone(), chapter.clone()))
                 .unwrap_or_default(),
-            shown_in: shown_in.remove(&(from.clone(), series, chapter)),
+            shown_in,
+            settled: settled.unwrap_or_default(),
             connection: from,
         })
     })?;

@@ -1,3 +1,4 @@
+mod lent;
 mod service;
 mod turn;
 
@@ -6,8 +7,10 @@ use wordperch_crypto::tokens::verifier;
 use wordperch_store::CachedReads as _;
 
 use crate::{Error, Result, secret_token};
+pub(crate) use lent::only_plans;
+pub use lent::{lend_ai, lending_ai, lends_ai, pays_by_use};
 pub use turn::{answer, ask_first, asking_first, leave, take};
-pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS, Turn};
+pub use wordperch_accounts_api::display::{Candidate, Code, Device, Lending, Lent, SESSION_SECONDS, Turn, Wishes};
 
 const PAIRING_SECONDS: i64 = 600;
 const REPLAY_SECONDS: i64 = 120;
@@ -56,6 +59,8 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 expires_at: row.get(2)?,
+                ai: None,
+                ai_by_use: None,
             })
         },
     )
@@ -63,7 +68,7 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
     .ok_or(failure("display_pairing_invalid"))
 }
 
-pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first: bool, now: i64) -> Result<()> {
+pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, wishes: Wishes, now: i64) -> Result<()> {
     if inspect(db, code, now)?.id != id {
         return Err(failure("display_pairing_invalid"));
     }
@@ -71,10 +76,8 @@ pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, ask_first
         "UPDATE display_pairing SET principal_id=? WHERE id=?",
         params![user, id],
     )?;
-    if ask_first {
-        turn::expect(db, user, id)?;
-    }
-    Ok(())
+    let ai = lent::kept(db, user, None, wishes.ai)?;
+    turn::expect(db, user, id, wishes.ask_first, ai)
 }
 
 pub fn record_provider_sign_in(db: &Transaction<'_>, reader_token: &str, pairing: &str) -> Result<()> {

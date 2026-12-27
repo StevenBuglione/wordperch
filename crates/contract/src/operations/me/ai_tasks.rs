@@ -348,6 +348,29 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
         }],
     },
     PathItem {
+        path: "/api/v2/me/ai/ready",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "readyMeAi",
+            summary: None,
+            description: Some(
+                "Says that a chat with this account is open, so the server can start the part of the sandbox that depends on no question and look at the sign-in. Nothing is asked of the account's company and nothing is charged. A reader has at most one of these waiting, and it goes when no question uses it. The reply is the same when there is nothing to prepare: the account is unknown, signed out or not agreed to.",
+            ),
+            needs: Needs::Permission(Permission::UseAi),
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AiModelChoice>(),
+                }],
+            }),
+            responses: &[reply("204", "Heard", &[]), error("400"), error("401"), error("403")],
+            display: Display::No,
+        }],
+    },
+    PathItem {
         path: "/api/v2/me/ai/models/favorites",
         parameters: &[],
         operations: &[Operation {

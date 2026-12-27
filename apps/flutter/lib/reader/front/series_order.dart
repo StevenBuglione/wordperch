@@ -1,5 +1,6 @@
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
+import '../../data/discovery.dart';
 
 class SeriesVolume {
   const SeriesVolume(this.number, this.book);
@@ -74,6 +75,15 @@ class SeriesOrder {
     if (at < 0) return false;
     final target = next;
     return target == null || at <= volumes.indexOf(target);
+  }
+
+  static String? before(Details details) {
+    final book = details.book;
+    if (const {'reading', 'finished'}.contains(book.status)) return null;
+    if (book.percent > 0) return null;
+    final order = SeriesOrder.among(booksIn(details.series, 'books'));
+    final placed = order.ordered.any((v) => v.book?.id == book.id);
+    return placed && !order.reached(book.id) ? order.next?.book?.title : null;
   }
 
   List<CatalogBook> get front {

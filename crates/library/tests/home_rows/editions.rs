@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use rusqlite::Connection;
+use wordperch_library::home::calendar::DateDraft;
 use wordperch_library::home::editions::{self, Edition, Row, Settings};
 use wordperch_store::{Error, migrations};
 
@@ -65,6 +66,16 @@ fn row<'a>(edition: &'a Edition, theme: &str) -> Option<&'a Row> {
     edition.rows.iter().find(|row| row.theme == theme)
 }
 
+fn draft<'a>(title: &'a str, (starts, ends): (&str, &str), words: Option<&'a [String]>, yearly: bool) -> DateDraft<'a> {
+    DateDraft {
+        title,
+        starts: day(starts),
+        ends: day(ends),
+        words,
+        yearly,
+    }
+}
+
 fn set(books: &[String]) -> BTreeSet<&String> {
     books.iter().collect()
 }
@@ -120,8 +131,9 @@ fn a_theme_turned_off_goes_and_a_pinned_one_comes_first() {
     )
     .unwrap();
     let club = ["Mystery".to_owned()];
-    let (from, to) = (day("2026-10-24"), day("2026-10-26"));
-    editions::add_date(&db, day(OCTOBER), ("Mystery club", from, to, &club), 0).unwrap();
+    let (from, to) = ("2026-10-24", "2026-10-26");
+    let meeting = draft("Mystery club", (from, to), Some(&club), false);
+    editions::add_date(&db, day(OCTOBER), meeting, 0).unwrap();
     let edition = on(&db, OCTOBER);
     let titles: Vec<(&str, bool, bool)> = edition
         .rows
@@ -133,7 +145,7 @@ fn a_theme_turned_off_goes_and_a_pinned_one_comes_first() {
         [("For winter evenings", true, false), ("Mystery club", false, true)]
     );
     assert!(matches!(
-        editions::add_date(&db, day(OCTOBER), ("Backwards", to, from, &club), 0),
+        editions::add_date(&db, day(OCTOBER), draft("Backwards", (to, from), Some(&club), false), 0),
         Err(Error::Failure("invalid_home_date"))
     ));
 }
@@ -151,4 +163,94 @@ fn a_frozen_edition_stays_until_the_owner_lets_it_go() {
     assert_eq!(on(&db, "2026-11-03"), kept);
     editions::save_settings(&db, &Settings::default()).unwrap();
     assert!(row(&on(&db, "2026-11-03"), "halloween").is_none());
+}
+
+#[test]
+fn a_date_saved_before_yearly_dates_still_leads_home() {
+    let db = Connection::open_in_memory().unwrap();
+    let saved =
+        "INSERT INTO home_date VALUES('date-0000abcd', 'Mystery club', '2026-10-24', '2026-10-26', '[\"mystery\"]', 0)";
+    for migration in migrations() {
+        if migration.sql.contains("ALTER TABLE home_date ADD COLUMN yearly") {
+            db.execute_batch(saved).unwrap();
+        }
+        db.execute_batch(migration.sql).unwrap();
+    }
+    db.execute_batch(SEED).unwrap();
+    for n in 1..=5 {
+        add(&db, &format!("m{n}"), &["Mystery"]);
+    }
+    let edition = on(&db, OCTOBER);
+    let club = row(&edition, "date-0000abcd").unwrap();
+    assert!(club.lead);
+    assert_eq!(
+        (club.title.as_str(), club.why.as_str(), club.books.len()),
+        ("Mystery club", "Until October 26", 5)
+    );
+    assert!(
+        row(&on(&db, "2027-10-25"), "date-0000abcd").is_none(),
+        "it was for once"
+    );
+}
+
+#[test]
+fn a_date_with_only_a_name_shows_books_that_fit_the_name_or_any_books() {
+    let db = library();
+    let once = ("2026-10-25", "2026-10-25");
+    let today = day(OCTOBER);
+    let club = editions::add_date(&db, today, draft("Mystery club", once, None, false), 0).unwrap();
+    let birthday = editions::add_date(&db, today, draft("Ada's birthday", once, None, true), 0).unwrap();
+    let edition = on(&db, OCTOBER);
+    let mysteries: Vec<String> = (1..=5).map(|n| format!("m{n}")).collect();
+    assert_eq!(set(&row(&edition, &club.id).unwrap().books), set(&mysteries));
+    assert_eq!(row(&edition, &birthday.id).unwrap().books.len(), 32);
+    let next = on(&db, "2027-10-25");
+    assert!(row(&next, &birthday.id).is_some() && row(&next, &club.id).is_none());
+}
+
+#[test]
+fn a_changed_date_moves_keeps_its_words_and_shows_again() {
+    let db = library();
+    let words = ["Mystery".to_owned()];
+    let (today, first, second) = (day(OCTOBER), ("2026-10-25", "2026-10-25"), ("2026-10-26", "2026-10-26"));
+    let date = editions::add_date(&db, today, draft("Mystery club", first, Some(&words), false), 0).unwrap();
+    on(&db, "2026-10-26");
+    let off = Settings {
+        off: vec![date.id.clone()],
+        ..Settings::default()
+    };
+    editions::save_settings(&db, &off).unwrap();
+    editions::change_date(&db, today, &date.id, draft("Crime club", second, None, true)).unwrap();
+    assert!(row(&on(&db, OCTOBER), &date.id).is_none());
+    let edition = on(&db, "2026-10-26");
+    let moved = row(&edition, &date.id).unwrap();
+    assert_eq!((moved.title.as_str(), moved.books.len()), ("Crime club", 5));
+    assert!(matches!(
+        editions::change_date(&db, today, "date-ffffffff", draft("Crime club", second, None, true)),
+        Err(Error::Failure("home_date_not_found"))
+    ));
+}
+
+#[test]
+fn holidays_can_be_turned_off_and_the_seasons_stay() {
+    let db = library();
+    let holidays = |holidays, pinned: Option<&str>| {
+        let settings = Settings {
+            holidays,
+            pinned: pinned.map(Into::into),
+            ..Settings::default()
+        };
+        editions::rules(&db, "c1", day("2026-12-31"), &settings).unwrap()
+    };
+    db.execute(
+        "UPDATE catalog_book SET genres='[\"Motivation\"]' WHERE copy_id LIKE 'm%'",
+        [],
+    )
+    .unwrap();
+    let themes = |edition: &Edition| edition.rows.iter().map(|r| r.theme.clone()).collect::<Vec<_>>();
+    assert_eq!(themes(&holidays(true, None)), ["new-year", "winter"]);
+    assert_eq!(themes(&holidays(false, None)), ["winter"]);
+    assert_eq!(themes(&holidays(false, Some("halloween"))), ["winter"]);
+    let saved: Settings = serde_json::from_str(r#"{"ai":true,"off":["summer"]}"#).unwrap();
+    assert!(saved.holidays, "a server that never chose keeps them");
 }

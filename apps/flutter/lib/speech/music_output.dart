@@ -8,6 +8,7 @@ enum MusicSignal {
   interrupted,
   resumed,
   unplugged,
+  lost,
   play,
   pause,
   toggle,
@@ -39,11 +40,50 @@ abstract interface class MusicSound {
   void close();
 }
 
-abstract interface class MusicOutput {
-  bool get adjusts;
+class LastShown {
+  static const _drift = 2.0;
+  final _since = Stopwatch();
+  MusicShown? _last;
+
+  bool get any => _last != null;
+  void forget() => _last = null;
+
+  bool newCover(MusicShown next) => !identical(_last?.cover, next.cover);
+
+  bool same(MusicShown next) => switch (_last) {
+    null => false,
+    final last =>
+      last.title == next.title &&
+          last.artist == next.artist &&
+          identical(last.cover, next.cover) &&
+          last.playing == next.playing &&
+          last.more == next.more &&
+          last.length == next.length &&
+          (last.seconds +
+                      (last.playing ? _since.elapsedMilliseconds / 1000 : 0) -
+                      next.seconds)
+                  .abs() <
+              _drift,
+  };
+
+  void keep(MusicShown next) {
+    _last = next;
+    _since
+      ..reset()
+      ..start();
+  }
+}
+
+abstract interface class OutsideControls {
   set onSignal(void Function(MusicSignal signal)? heard);
-  set onPlace(void Function(double seconds, double? length)? heard);
   set onSeek(void Function(double seconds)? asked);
+  void show(MusicShown? shown);
+  void dispose();
+}
+
+abstract interface class MusicOutput implements OutsideControls {
+  bool get adjusts;
+  set onPlace(void Function(double seconds, double? length)? heard);
   Future<bool> othersPlaying();
   Future<bool> load(MusicSound sound);
   void play();
@@ -52,6 +92,4 @@ abstract interface class MusicOutput {
   void volume(double level);
   void rate(double times);
   void clear();
-  void show(MusicShown? shown);
-  void dispose();
 }

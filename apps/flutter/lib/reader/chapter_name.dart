@@ -109,6 +109,10 @@ String? chapterLine(
 String chapterTitleOf(ReadingSession r, [(int section, int offset)? place]) =>
     _chapter(r, place).name;
 
+String? chapterSpoken(ReaderStrings words, int? number, String? title) =>
+    namedChapter(words, number, title) ??
+    (number == null ? null : words.liveChapter(number));
+
 String? namedChapter(ReaderStrings words, int? number, String? title) {
   final name = title?.trim() ?? '';
   final heading = chapterHeading(name);

@@ -113,6 +113,7 @@ health
           dates
             (method:POST) *
             {id}
+              (method:PUT) *
               (method:DELETE) *
         marketplace
           (method:GET) *
@@ -526,6 +527,8 @@ health
             (method:GET) *
             favorites
               (method:PUT) *
+          ready
+            (method:POST) *
           (method:GET) *
           {provider}
             sign-in
@@ -733,9 +736,28 @@ health
             retry
               (method:POST) *
         video
+          (method:GET) *
+          continue
+            (method:GET) *
+          history
+            (method:GET) *
+            (method:DELETE) *
           works
             {work}
+              (method:GET) *
+              artwork
+                {picture}
+                  (method:GET) *
               play
+                (method:POST) *
+              watched
+                (method:PUT) *
+              off-tv
+                (method:PUT) *
+          plays
+            {play}
+              (method:DELETE) *
+              report
                 (method:POST) *
       display
         (method:GET) *
@@ -996,11 +1018,25 @@ health
           feedback
             (method:POST) *
           video
+            (method:GET) *
+            continue
+              (method:GET) *
             trailers
               (method:GET) *
             works
               {work}
+                (method:GET) *
+                artwork
+                  {picture}
+                    (method:GET) *
                 play
+                  (method:POST) *
+                watched
+                  (method:PUT) *
+            plays
+              {play}
+                (method:DELETE) *
+                report
                   (method:POST) *
         jobs
           (method:GET) *
@@ -1015,6 +1051,8 @@ health
           turn
             (method:PUT) *
           ask-first
+            (method:PUT) *
+          ai
             (method:PUT) *
           (method:DELETE) *
         (method:GET) *
@@ -1285,6 +1323,8 @@ health
       play
         {part}
           (method:GET) *
+          subtitles
+            (method:GET) *
   (RateLimit reader-sign-in)
     api
       v2

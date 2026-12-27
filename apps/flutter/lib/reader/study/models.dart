@@ -21,6 +21,7 @@ class StudyModels extends StatefulWidget {
     this.task,
     this.choice,
     this.change, {
+    required this.needsAccount,
     super.key,
     this.original,
     this.compare,
@@ -31,6 +32,7 @@ class StudyModels extends StatefulWidget {
   final String task;
   final String? choice;
   final ValueChanged<String> change;
+  final ValueChanged<bool> needsAccount;
   final StudyPlan? original;
   final ValueChanged<ReadingModel>? compare;
   final bool highlight, inComposer;
@@ -42,11 +44,20 @@ class _StudyModelsState extends State<StudyModels> {
   Study get study => widget.study;
   ReadingModels get store => ReadingModels(study.api, study.reader);
   late Future<Json> future = load();
-  Future<Json> load() => study.api.get(
-    Operation.readerIntelligence,
-    reader: study.reader,
-    query: {if (widget.highlight) 'book': study.book},
-  );
+  Future<Json> load() async {
+    final data = await study.api.get(
+      Operation.readerIntelligence,
+      reader: study.reader,
+      query: {if (widget.highlight) 'book': study.book},
+    );
+    if (mounted) widget.needsAccount(_needsAccount(data));
+    return data;
+  }
+
+  bool _needsAccount(Json data) =>
+      data['bookPrivate'] != true &&
+      widget.original?.answeredBy == null &&
+      !ModelSettings(data).connected;
   Future<void> settings() async {
     final privacy = GlobalKey();
     await showPage<void>(
@@ -82,6 +93,9 @@ class _StudyModelsState extends State<StudyModels> {
       final display = study.api.isDisplay || tv;
       final available = state.ranked.where((m) => m.supports(task)).toList();
       final answered = widget.original?.answeredBy;
+      if (_needsAccount(data)) {
+        return const SizedBox.shrink();
+      }
       final current =
           answered ?? widget.choice ?? state.tasks[task] ?? state.defaultModel;
       final resolved = current == 'auto' ? state.autoId ?? 'source' : current;

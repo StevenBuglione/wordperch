@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use wordperch_content::contents::Contents;
 use wordperch_core::reading::shared::is_uuid;
+use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Seen};
 use wordperch_intelligence_api::rules::numbers::Numbers;
 use wordperch_intelligence_api::rules::returning::{Cited, Plain, Told};
@@ -22,6 +23,7 @@ use super::catalog::{Reader, reader};
 use super::filling::{self, Asking, Owned, stream};
 use super::prepare::contents;
 use super::support::{json, private};
+use super::tv::lent;
 use crate::{Ports, Services};
 
 mod making;
@@ -72,11 +74,13 @@ struct Page {
     state: Written,
     plain: Plain,
     #[serde(skip_serializing_if = "Option::is_none")]
+    last_lines_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     told: Option<Told<Cited>>,
 }
 
 impl Page {
-    fn new(visits: Visits, seen: &Seen) -> Self {
+    fn new(visits: Visits, seen: &Seen, contents: Option<&Contents>) -> Self {
         let again = visits.finished || seen.whole;
         let place = seen.stopped.as_ref().map(|stopped| Place {
             href: stopped.place.href.clone(),
@@ -84,6 +88,7 @@ impl Page {
             chapter: stopped.chapter,
         });
         let told = seen.told.clone().filter(|_| !again);
+        let plain = if again { Plain::default() } else { seen.plain.clone() };
         Self {
             last_read_at: visits.last,
             minutes_read: visits.minutes,
@@ -94,7 +99,8 @@ impl Page {
                 None if seen.asks && !again => Written::Unasked,
                 None => Written::None,
             },
-            plain: if again { Plain::default() } else { seen.plain.clone() },
+            last_lines_title: contents.and_then(|contents| title_of(contents, plain.last_lines.as_ref()?)),
+            plain,
             told,
         }
     }
@@ -112,6 +118,11 @@ impl Page {
     fn state(&self, state: Written) -> Self {
         Self { state, ..self.clone() }
     }
+}
+
+fn title_of(contents: &Contents, lines: &Cited) -> Option<String> {
+    let start = usize::try_from(lines.spot.start).ok()?;
+    Some(contents.at(&lines.spot.href, start)?.title.clone())
 }
 
 struct Look {
@@ -170,7 +181,7 @@ async fn look<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> wordp
     };
     let seen = seen.numbered(&Numbers::of(contents.as_deref()));
     Ok(Look {
-        page: Page::new(visits, &seen),
+        page: Page::new(visits, &seen, contents.as_deref()),
         seen,
         owned,
         contents,
@@ -206,8 +217,9 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let Some(choice) = filling::choice(api, &owned, making::TASK).await? else {
         return Ok(stream(&page.state(Written::None), None));
     };
-    let turn = making::turn(api, &owned);
     let operation = asked.operation_id;
+    lent::begin(api, &reader, &operation, choice.gate().route.by_use).await?;
+    let turn = making::turn(api, &owned);
     if matches!(turn, making::Turn::Ours(_)) && filling::known(api, &owned.reader, &operation).await? {
         return Ok(stream(&page.state(Written::Failed), None));
     }
@@ -222,6 +234,7 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
                 choice,
                 title,
                 operation,
+                tv: reader.device,
             },
         );
         let page = match Box::pin(ended).await {

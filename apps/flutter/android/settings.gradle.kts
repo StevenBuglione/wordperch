@@ -24,11 +24,3 @@ plugins {
 }
 
 include(":app")
-
-dependencyResolutionManagement {
-    versionCatalogs {
-        create("wp") {
-            from(files("gradle/libs.versions.toml"))
-        }
-    }
-}

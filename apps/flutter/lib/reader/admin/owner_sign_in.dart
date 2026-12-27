@@ -35,6 +35,14 @@ class _OwnerSignInState extends State<OwnerSignIn> {
   String? problem;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && displayOf(context).roomy) focus.requestFocus();
+    });
+  }
+
+  @override
   void dispose() {
     code.dispose();
     focus.dispose();

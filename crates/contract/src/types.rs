@@ -37,6 +37,7 @@ mod signed_in;
 mod sources;
 mod speech;
 mod tidy;
+mod video;
 mod voice;
 
 pub use admin::{
@@ -112,7 +113,8 @@ pub use books::{
 pub use capabilities::Features;
 pub use common::{Error, PushMessage, PushMessageKind};
 pub use devices::{
-    DisplayDevices, RemoteCommandInput, RemoteField, RemoteHandoff, RemoteNow, RemoteScreen, RemoteScreens,
+    DisplayDevices, RemoteCommandInput, RemoteField, RemoteFilm, RemoteHandoff, RemoteNow, RemoteScreen, RemoteScreens,
+    RemoteTrack,
 };
 pub use diagnostics::{
     DevelopmentMode, DeviceActionKind, DeviceReport, DeviceReportApp, DeviceReportKind, DeviceReports,
@@ -196,12 +198,12 @@ pub use music::{
 };
 pub use note_drafts::NoteDrafts;
 pub use note_pages::{
-    BookJournal, NewerNoteRule, NoteAuthor, NoteBlock, NoteBlockInput, NoteChangeBlock, NoteInsertBlock, NoteMoveBlock,
-    NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin, NotePageChanged, NotePageConflict,
-    NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink, NotePageTouched, NotePageUndone,
-    NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap, NoteSetLayout, NoteSetTitle,
-    NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook, NotebookHome, NotebookInsight,
-    NotebookLayoutInput, NotebookWay, OnePageRequest,
+    BookJournal, NewerNoteRule, NoteAuthor, NoteBlock, NoteBlockChapter, NoteBlockInput, NoteChangeBlock,
+    NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePage, NotePageCard, NotePageChange, NotePageChangeOrigin,
+    NotePageChanged, NotePageConflict, NotePageEdit, NotePageHistory, NotePageInput, NotePageKept, NotePageLink,
+    NotePageTouched, NotePageUndone, NotePages, NoteQuestion, NoteRemoveBlock, NoteRule, NoteRuleInput, NoteScrap,
+    NoteSetLayout, NoteSetTitle, NoteSource, NoteSpan, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookBook,
+    NotebookHome, NotebookInsight, NotebookLayoutInput, NotebookWay, OnePageRequest,
 };
 pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
 pub use notes::{
@@ -209,17 +211,17 @@ pub use notes::{
     NoteSuggestions, ReaderNoteChange, SuggestionsAccepted,
 };
 pub use pairings::{
-    DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest,
-    DisplayTurn, DisplayTurnAnswer,
+    DisplayAi, DisplayApproval, DisplayAskFirst, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange,
+    DisplayRequest, DisplayTurn, DisplayTurnAnswer,
 };
 pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewActionInput, ViewActionInputSlot};
 pub use providers::ProviderDescriptor;
 pub use reader::ReaderCapabilities;
 pub use release::ServerRelease;
 pub use screen::{
-    AdminVideo, AdminVideoSource, BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed,
-    ScreenFilms, ScreenIdentifier, ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange,
-    ScreenLinkNew, ScreenLinks, ScreenRelation, VideoPart, VideoPlay, VideoPlayRequest, VideoReaders,
+    BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenFilm, ScreenFilmNamed, ScreenFilms, ScreenIdentifier,
+    ScreenIdentifierKind, ScreenKind, ScreenLink, ScreenLinkAbout, ScreenLinkChange, ScreenLinkNew, ScreenLinks,
+    ScreenRelation,
 };
 pub use search::{PersonResult, PersonResultKind, SearchResults};
 pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups, SeriesSummaryOf};
@@ -237,6 +239,12 @@ pub use speech::{
 pub use tidy::{
     AdminTidy, TidyAbout, TidyCertainty, TidyChoice, TidyJoin, TidyOutcome, TidyReason, TidyReasonKind, TidySide,
     TidyStep, TidySuggestion,
+};
+pub use video::{
+    AdminVideo, AdminVideoSection, AdminVideoSource, VideoBook, VideoCard, VideoCards, VideoFile, VideoHistory,
+    VideoKind, VideoLine, VideoMark, VideoOffTvChange, VideoPart, VideoPicture, VideoPictureKind, VideoPlace,
+    VideoPlay, VideoPlayRequest, VideoReaders, VideoReport, VideoSeason, VideoShelf, VideoSubtitleTrack,
+    VideoSubtitles, VideoWatched, VideoWatchedChange, VideoWithin, VideoWork,
 };
 pub use voice::agents::{
     OwnerVoice, OwnerVoiceChange, VoiceAgentChange, VoiceAgentInfo, VoiceAgentName, VoiceAgents, VoiceFirstAgent,
@@ -273,6 +281,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     setup::register(registry);
     signed_in::register(registry);
     screen::register(registry);
+    video::register(registry);
     tidy::register(registry);
     admin::register_access(registry);
     voice::agents::register(registry);
@@ -457,7 +466,6 @@ fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<PluginRegistryList>();
     registry.include::<PluginRegistryListing>();
     registry.include::<PluginStatus>();
-    registry.include::<PreparedStudy>();
     registry.include::<ProviderDescriptor>();
     registry.include::<ProviderId>();
     registry.include::<PushConfig>();
@@ -512,12 +520,7 @@ fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<RecapScopes>();
     registry.include::<ReceiptResolution>();
     registry.include::<RemoteCommand>();
-    registry.include::<RemoteCommandInput>();
-    registry.include::<RemoteField>();
-    registry.include::<RemoteHandoff>();
-    registry.include::<RemoteNow>();
-    registry.include::<RemoteScreen>();
-    registry.include::<RemoteScreens>();
+    devices::register(registry);
     registry.include::<SavedParagraph>();
 }
 
@@ -574,15 +577,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
 
 fn register_sr_to_wo(registry: &mut crate::wire::Registry) {
     registry.include::<StatsPeriod>();
-    registry.include::<StudyBlock>();
-    registry.include::<StudyCost>();
     registry.include::<StudyOperation>();
-    registry.include::<StudyPage>();
-    registry.include::<StudyRecord>();
-    registry.include::<StudyRequest>();
-    registry.include::<StudyRun>();
-    registry.include::<StudySave>();
-    registry.include::<StudySource>();
     registry.include::<Suggestion>();
     registry.include::<SuggestionFields>();
     registry.include::<Suggestions>();

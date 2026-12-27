@@ -62,6 +62,31 @@ void main() {
     );
   }
 
+  testWidgets(
+    'a new chat has a box of its own, so a screen reader hears nothing old',
+    variant: const TargetPlatformVariant({TargetPlatform.linux}),
+    (tester) async {
+      await PhoneTour.run(tester, screen: const Size(1194, 834), (tour) async {
+        await tour.visit(['chats']);
+        if (find.byType(Composer).evaluate().isEmpty) {
+          await tour.tap('New chat');
+        }
+        await tour.settle(40);
+        final box = find.byType(EditableText).last;
+        await tester.enterText(box, _question);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tour.settle(40);
+        await tester.enterText(box, 'And the first?');
+        await tour.settle();
+        final before = tester.getSemantics(box).id;
+        await tour.tap('New chat');
+        await tour.settle(40);
+        expect(tester.widget<EditableText>(box).controller.text, isEmpty);
+        expect(tester.getSemantics(box).id, isNot(before));
+      });
+    },
+  );
+
   testWidgets('the book bar steps aside without waiting to be rebuilt', (
     tester,
   ) async {

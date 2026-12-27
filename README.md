@@ -68,8 +68,8 @@ docker compose logs wordperch
 The log shows a setup link and code. They work once, for 15 minutes. Keep them private. Open the link on this computer, or paste it into the phone app if your server has an HTTPS address.
 
 1. **Create a reader account.** Save your recovery code. You can open Notebook without connecting a library.
-2. **Add books.** In **Administration → Libraries**, import files, index a read-only folder or connect [Kavita](docs/v2.0/platform/kavita-component.md) or [Stump](docs/v2.0/platform/stump-component.md). The [account and library guide](docs/v2.0/platform/account-library-review.md) explains permissions, ordering, duplicate review and recovery.
-3. **Invite readers.** Open **Administration → Readers**. Give each reader their own invitation. Existing households can [add WordPerch sign-in](docs/v2.0/platform/independent-accounts.md#existing-household) while keeping their place and notes.
+2. **Add books.** In **Your server → Libraries**, import files, index a read-only folder or connect [Kavita](docs/v2.0/platform/kavita-component.md) or [Stump](docs/v2.0/platform/stump-component.md). The [account and library guide](docs/v2.0/platform/account-library-review.md) explains permissions, ordering, duplicate review and recovery.
+3. **Invite readers.** Open **Your server → People**. Give each reader their own invitation. Existing households can [add WordPerch sign-in](docs/v2.0/platform/independent-accounts.md#existing-household) while keeping their place and notes.
 
 You can skip any step after the first. Server admin shows **Finish setting up** until every step is done. The [setup guide](docs/v2.0/platform/household-setup.md) covers setting up from a phone. A TV that reaches the server before setup is finished shows a QR code that opens setup in a browser.
 

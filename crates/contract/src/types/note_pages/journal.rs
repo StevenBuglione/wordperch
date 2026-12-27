@@ -97,6 +97,9 @@ pub struct NoteQuestion {
         description = "The earliest chapter the question was made from, otherwise its page's. Absent when neither has one."
     )]
     pub chapter: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, description = "That chapter's name, as in NotePageCard.")]
+    pub chapter_title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -116,6 +119,12 @@ pub struct NoteScrap {
         description = "The number the book prints for this chapter. Left out where it prints none."
     )]
     pub chapter: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The chapter's name in the book's own table of contents, with or without a number."
+    )]
+    pub chapter_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub href: Option<String>,

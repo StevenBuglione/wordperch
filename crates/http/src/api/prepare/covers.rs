@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use sha2::{Digest as _, Sha256};
@@ -6,6 +6,7 @@ use wordperch_content::blocks::hex;
 use wordperch_content::book_cover::{RULES, whole};
 use wordperch_content::helper::{Helper, HelperError};
 use wordperch_kavita_api::cover::Cover;
+use wordperch_library_api::cover_checks::Shown;
 use wordperch_library_api::offline::Offline as _;
 
 use super::files::{Dirs, is_file, read, write_atomically};
@@ -15,7 +16,8 @@ use crate::api::Api;
 
 const DRAWN: &str = "image/jpeg";
 
-struct Kept {
+#[derive(Clone)]
+pub(in crate::api) struct Kept {
     picture: PathBuf,
     refused: PathBuf,
 }
@@ -26,14 +28,54 @@ enum Known {
     New,
 }
 
+fn short(digest: &[u8]) -> String {
+    hex(digest.get(..16).unwrap_or_default())
+}
+
 impl Kept {
     fn of(dirs: &Dirs, book: &str, library: &[u8]) -> Self {
         let digest = Sha256::new().chain_update(RULES).chain_update(library).finalize();
-        let name = hex(digest.get(..16).unwrap_or_default());
-        let folder = dirs.whole_covers(book);
+        let (folder, name) = (dirs.whole_covers(book), short(&digest));
         Self {
             picture: folder.join(format!("{name}.jpg")),
             refused: folder.join(format!("{name}.none")),
+        }
+    }
+
+    fn whole_of(dirs: &Dirs, shown: &[u8]) -> PathBuf {
+        let picture = Sha256::new().chain_update(RULES).chain_update(shown).finalize();
+        dirs.fetched_covers().join(format!("{}.jpg", short(&picture)))
+    }
+
+    pub(in crate::api) fn fetched(dirs: &Dirs, shown: &Shown) -> Self {
+        let folder = dirs.fetched_covers();
+        let refused = Sha256::new()
+            .chain_update(RULES)
+            .chain_update(&shown.digest)
+            .chain_update(&shown.copy)
+            .chain_update(&shown.changed)
+            .finalize();
+        Self {
+            picture: Self::whole_of(dirs, &shown.digest),
+            refused: folder.join(format!("{}.none", short(&refused))),
+        }
+    }
+
+    pub(in crate::api) fn decided(&self) -> bool {
+        is_file(&self.picture) || is_file(&self.refused)
+    }
+
+    pub(in crate::api) fn files(&self) -> [&Path; 2] {
+        [&self.picture, &self.refused]
+    }
+
+    pub(in crate::api) fn keep(&self, whole: Option<&[u8]>) -> std::io::Result<()> {
+        if let Some(folder) = self.picture.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        match whole {
+            Some(bytes) => write_atomically(&self.picture, bytes),
+            None => std::fs::write(&self.refused, []),
         }
     }
 
@@ -67,11 +109,7 @@ fn looked_for<S: Services>(
     };
     let _staying = lock(&api.prepare.originals_lock);
     if is_file(&original) {
-        std::fs::create_dir_all(dirs.whole_covers(book))?;
-        match &found {
-            Some(bytes) => write_atomically(&kept.picture, bytes)?,
-            None => std::fs::write(&kept.refused, [])?,
-        }
+        kept.keep(found.as_deref())?;
     }
     Ok(found)
 }
@@ -83,7 +121,10 @@ async fn found<S: Services>(api: &Arc<Api<S>>, work: &str, library: &Cover) -> O
         .db(move |store| store.read(|db| Ok(S::LibraryOffline::copy(db, &work, &originals)?)))
         .await
         .ok()?;
-    let (_, book, _) = copy?;
+    let Some((_, book, _)) = copy else {
+        let picture = Kept::whole_of(&api.prepare.dirs, &Sha256::digest(&library.bytes));
+        return tokio::task::spawn_blocking(move || read(&picture)).await.ok()?;
+    };
     let kept = Kept::of(&api.prepare.dirs, &book, &library.bytes);
     let known = tokio::task::spawn_blocking(move || kept.known()).await.ok()?;
     match known {

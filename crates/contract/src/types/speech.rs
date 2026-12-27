@@ -72,6 +72,12 @@ pub struct SpeechSpeaker {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
+        description = "True for a TV that may not use this reader's own accounts, when they pay for this speaker. It isn't allowed there then."
+    )]
+    pub not_on_this_tv: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
         description = "Whether some of its voices say when each word is spoken; absent from an older server"
     )]
     pub word_times: Option<bool>,

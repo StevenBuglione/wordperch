@@ -132,8 +132,11 @@ fn every_screen_gives_the_percentage_of_the_text_before_the_opening_place() {
     assert_eq!(known.percent, 30, "the library's own share is 40");
     assert_eq!((known.started_in(), known.estimate()), (None, true));
 
+    let counted = known.found.as_ref().unwrap().position.word_count();
+    assert!(counted.is_some_and(|count| count.left < count.whole), "{counted:?}");
     let state = listed(&db, "lantern");
     assert_eq!((state.percent, state.started_in, state.estimate), (30, None, true));
+    assert_eq!(state.words, counted, "a list and Home count the same words left");
     let home = Book::cinema("lantern", "Lantern", "Books", None, String::new()).from_library(known);
     assert_eq!(
         (home.progress_percent, home.section_href.as_deref(), home.estimate),

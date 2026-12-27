@@ -25,6 +25,7 @@ pub type Text = Cow<'static, str>;
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub const READER_PAYS: &str = "program-account";
+pub const PAID_BY_USE: &str = "personal-credits";
 pub const OWNER_PAYS: &str = "program-shared";
 
 pub trait Hosts<D: Db>: Sized + Send + Sync + 'static {
@@ -59,6 +60,7 @@ pub trait AccountProvider: Send + Sync {
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>>;
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>>;
+    fn stand_by(&self, _reader: &str) {}
     fn run(&self, request: task::TaskRequest) -> BoxFuture<'_, Result<task::TaskResult, Failure>>;
     fn usage<'a>(
         &'a self,

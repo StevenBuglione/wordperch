@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/card.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import '../notebook/search.dart' show pageIcon;
 import 'panes.dart';
@@ -175,10 +176,9 @@ class CouchLine extends StatelessWidget {
       case LineKind.divider:
         return const SizedBox(height: 56);
       case LineKind.passage:
-        final chapter = block.chapter;
         return CouchPassage(
           block.text.trim(),
-          chapter == null ? null : words.liveChapter(chapter),
+          chapterSpoken(words, block.chapter, page.chapterTitles[block.id]),
           block.exact ? () => passage(block) : null,
         );
       case LineKind.link || LineKind.character:

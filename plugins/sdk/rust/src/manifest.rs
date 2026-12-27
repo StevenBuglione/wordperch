@@ -31,11 +31,11 @@ pub use protocol::{Guard, Protocol};
 pub use supply::{LibrarySource, ProgramSignIn, Source, Supply, SupplyLimits};
 pub use terminal::{OwnerOnly, Phrases, StatusReport, Terminal};
 pub use thinking::Thinking;
-pub use video::{DRAFT, VideoSpec, VideoWay};
+pub use video::{DRAFT, VideoPart, VideoSpec, VideoWay};
 pub use voice::{ACTIONS, AgentName, MODEL_SETTING, VoiceName, VoiceSpec};
 
 pub const API_MAJOR: i32 = 2;
-pub const API_MINOR: i32 = 9;
+pub const API_MINOR: i32 = 10;
 
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";

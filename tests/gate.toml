@@ -27,12 +27,16 @@ server = [
   "tests/integration/wasm_library.py",
 ]
 
-# Scripts that open the gate's web reader, or run the Flutter tests for a browser, in Chromium, where the gate's Git clone
-# is. A builder has no browser.
+# Scripts that run the Flutter tests for a browser in Chromium, where the gate's Git clone is. A builder has no browser.
+# They need nothing the builder makes, so they start with the gate.
 browser = [
+  "tests/integration/flutter_browser.py",
+]
+
+# Scripts that open the gate's web reader in a browser there, once the builder's copy is back.
+reader = [
   "tests/integration/reader_javascript.py",
   "tests/integration/reader_firefox_canvas.py",
-  "tests/integration/flutter_browser.py",
 ]
 
 # Tests that another part of the gate runs.
@@ -99,6 +103,7 @@ files = [
   "tests/integration/study_fixture.py",
   "tests/integration/tv_study.py",
   "tests/integration/voice_peer.js",
+  "tests/integration/wording.py",
 ]
 
 # Checks a person starts, and why the gate doesn't.
@@ -118,6 +123,7 @@ files = [
   "tests/integration/flutter_dictation.py",
   "tests/integration/flutter_editor.py",
   "tests/integration/flutter_evidence.py",
+  "tests/integration/flutter_films.py",
   "tests/integration/flutter_finish.py",
   "tests/integration/flutter_firefox.py",
   "tests/integration/flutter_focus.py",
@@ -141,11 +147,11 @@ files = [
   "tests/integration/flutter_markup.py",
   "tests/integration/flutter_model_menu.py",
   "tests/integration/flutter_motion.py",
+  "tests/integration/flutter_music_browser.py",
   "tests/integration/flutter_note_way.py",
   "tests/integration/flutter_notebook.py",
   "tests/integration/flutter_notebook_whole.py",
   "tests/integration/flutter_notes_tab.py",
-  "tests/integration/flutter_owner.py",
   "tests/integration/flutter_pages.py",
   "tests/integration/flutter_pair.py",
   "tests/integration/flutter_pane.py",
@@ -177,6 +183,15 @@ files = [
   "tests/integration/typing_handover.py",
 ]
 
+# The gate has a browser only where its clone is, and keeps it for three short checks. These two take many minutes, so
+# they would hold up every commit. Run both after a change to Settings or Your server, and before a release.
+[[by_hand]]
+why = "clicks through every page of Settings and Your server in a real browser, which takes too long for each commit"
+files = [
+  "tests/integration/flutter_owner.py",
+  "tests/integration/flutter_settings_wide.py",
+]
+
 [[by_hand]]
 why = "measures speed and memory with a folder of 20,000 tracks, and checks nothing"
 files = ["tests/integration/music_scan.py"]
@@ -188,8 +203,8 @@ files = ["tests/integration/music_files_upgrade.py"]
 [[by_hand]]
 why = "needs an Android emulator, a simulator, a TV or an iPhone"
 files = [
-  "apps/flutter/ios/AccountsTests/PlanChecks.swift",
   "apps/flutter/ios/RunnerTests/RunnerTests.swift",
+  "apps/flutter/ios/SoundsTests/SoundChecks.swift",
   "apps/flutter/ios/VoiceTests/CallChecks.swift",
   "tests/integration/flutter_android_editor.py",
   "tests/integration/flutter_android_focus.py",

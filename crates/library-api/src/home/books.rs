@@ -20,6 +20,7 @@ pub struct Book {
     pub age_rating: i64,
     pub connection: String,
     pub shown_in: Option<String>,
+    pub settled: bool,
     pub credited: Vec<(String, String)>,
 }
 
@@ -149,6 +150,7 @@ mod tests {
                     connection: String::new(),
                     shown_in: None,
                     credited: Vec::new(),
+                    settled: false,
                 })
                 .into(),
         );

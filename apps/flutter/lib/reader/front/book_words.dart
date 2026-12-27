@@ -7,7 +7,6 @@ import '../../kit.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import 'about_sheet.dart';
-import 'parts.dart';
 
 class BookBlurbs {
   BookBlurbs._(this._session) {
@@ -91,41 +90,31 @@ class _BookWordsState extends State<BookWords> {
   Widget build(BuildContext context) {
     final said = _said, words = context.words, book = widget.book;
     if (said == null) return const SizedBox.shrink();
-    void open() => unawaited(
-      showBlurb(
-        context,
+    if (widget.earlier case final earlier?) {
+      return HiddenBlurb(
         book.title,
         said,
+        earlier: earlier,
         session: widget.session,
         book: book,
-        earlier: widget.earlier,
-      ),
-    );
-    if (widget.earlier == null) {
-      return AboutText(
-        said,
         size: widget.size,
-        lines: widget.lines,
-        heading: widget.heading,
-        name: words.readerAboutTitle(book.title),
-        open: open,
       );
     }
-    return Press(
-      '${words.libraryShowDescription}, ${book.title}',
-      open,
-      Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        alignment: AlignmentDirectional.centerStart,
-        child: text(
-          words.libraryShowDescription,
-          widget.size.size,
-          color: quiet(context),
-          tracking: -.2,
+    return AboutText(
+      said,
+      size: widget.size,
+      lines: widget.lines,
+      heading: widget.heading,
+      name: words.readerAboutTitle(book.title),
+      open: () => unawaited(
+        showBlurb(
+          context,
+          book.title,
+          said,
+          session: widget.session,
+          book: book,
         ),
       ),
-      radius: UiCorner.small,
-      grow: false,
     );
   }
 }

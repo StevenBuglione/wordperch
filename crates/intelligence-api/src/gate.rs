@@ -63,7 +63,7 @@ pub trait Library<D: Db>: Send + Sync {
         reader: &'a str,
         book: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<String, D::Failure>> + Send + 'a>>;
-    fn evidence(&self, db: &D::Conn) -> Result<(), D::Failure>;
+    fn evidence(&self, db: &D::Conn, route: &Route) -> Result<(), D::Failure>;
 }
 
 pub struct Gated<'a, D: Db, I: Hosts<D>> {

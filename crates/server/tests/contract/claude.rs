@@ -192,6 +192,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
     let times = Times {
         status: Duration::from_secs(5),
+        early: Duration::from_secs(3),
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),

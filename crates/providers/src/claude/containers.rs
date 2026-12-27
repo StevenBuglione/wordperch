@@ -71,6 +71,7 @@ pub fn sign_out_arguments() -> Vec<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     Status,
+    EarlyStatus,
     Answer,
     SignIn,
     SignOut,
@@ -81,7 +82,7 @@ pub enum Step {
 impl Step {
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Status => "status",
+            Self::Status | Self::EarlyStatus => "status",
             Self::Answer => "answer",
             Self::SignIn => "sign_in",
             Self::SignOut => "sign_out",
@@ -214,8 +215,10 @@ impl ClaudeContainers {
             run.volume_read_only = true;
         }
         run.volume = Some(volume.to_owned());
-        run.network = Network::internal(&network, &proxy, self.direct.clone())
-            .map_err(|e| ClaudeFailure::with(ClaudeProblem::Sandbox, e.0))?;
+        if step != Step::EarlyStatus {
+            run.network = Network::internal(&network, &proxy, self.direct.clone())
+                .map_err(|e| ClaudeFailure::with(ClaudeProblem::Sandbox, e.0))?;
+        }
         run.memory_mib = 2048;
         run.processes = 256;
         Ok(run)

@@ -1,6 +1,7 @@
 mod collecting;
 mod covers;
 mod facts;
+mod fetched_covers;
 mod filing;
 mod finding;
 mod groups;

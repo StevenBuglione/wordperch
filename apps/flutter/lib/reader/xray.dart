@@ -49,6 +49,7 @@ Future<void> openXray(
       ? await showCouchSide<XrayTarget>(
           context,
           CouchXray(
+            lent: session.tv?.ai,
             reader.lookup(book.id),
             reader,
             name: name,
