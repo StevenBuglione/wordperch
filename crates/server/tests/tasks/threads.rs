@@ -26,7 +26,11 @@ async fn conversations_are_made_listed_changed_and_deleted() {
         (made.title.as_str(), made.preview.as_deref()),
         ("New conversation", Some("Ask"))
     );
-    assert_eq!(made.choice, None, "no account of the reader's answers it");
+    assert_eq!(
+        made.choice,
+        Some(ModelChoice::account("account:openrouter")),
+        "a missing account is never taken for another one or forgotten"
+    );
     assert!(matches!(
         threads.create("ann", &new_thread("chat", None), None, "t2", a),
         Err(Error::Failure("invalid_ai_thread"))

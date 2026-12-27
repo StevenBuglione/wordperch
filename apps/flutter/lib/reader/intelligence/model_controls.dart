@@ -164,14 +164,20 @@ class _ModelControlsState extends State<ModelControls> {
                         for (final task in readingTasks.keys)
                           SettingsItem(
                             readingTasks[task]!,
-                            value: state.tasks.containsKey(task)
-                                ? state.label(state.tasks[task]!)
-                                : context.words.optionsScopeDefault,
+                            value: runningName(context.words, state, task),
+                            detail: runningReason(context.words, state, task),
                             onTap: () => pick(task),
+                          ),
+                        if (state.tasks.isNotEmpty)
+                          SettingsItem(
+                            context.words.settingsReset,
+                            action: SettingAction.destructive,
+                            onTap: () =>
+                                save({'tasks': const <String, String>{}}),
                           ),
                       ],
                       title: context.words.settingsModelOverrides,
-                      note: context.words.settingsModelOverridesNote,
+                      note: context.words.aiChoiceNote,
                     )
                   : widget.account == null && !widget.overview
                   ? const SizedBox.shrink()

@@ -301,4 +301,13 @@
     <string name="ai_book_stale">You’re offline. This is what was here before.</string>
     <string name="ai_book_ai_off">AI is off for this book. WordPerch isn’t using its chats or remembering anything new.</string>
     <string name="ai_book_correct_refused">Write one sentence of 8 to 200 characters.</string>
+    <string name="ai_account_missing">%1$s isn’t connected any more. Nothing was sent.</string>
+    <string name="ai_account_missing_unnamed">The AI account you chose isn’t connected any more. Nothing was sent.</string>
+    <string name="ai_account_missing_on_phone">Choose another one on your phone.</string>
+    <string name="ai_account_choose_another">Choose another</string>
+    <string name="ai_choice_missing">Not connected any more</string>
+    <string name="ai_choice_for_this">You chose it for this</string>
+    <string name="ai_choice_default">Your default</string>
+    <string name="ai_choice_none">No AI account is connected</string>
+    <string name="ai_choice_note">A choice here comes before your default. A book you keep private is never sent to AI, whatever you choose.</string>
 </resources>

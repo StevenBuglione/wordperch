@@ -53,6 +53,7 @@ class ModelOverview extends StatelessWidget {
         source = state.defaultModel == 'source';
     final model = state.effective;
     final available = model?.asDefault == true;
+    final gone = !auto && !source && state.isMissing(state.defaultModel);
     final canChoose =
         !shared && (state.models.any((m) => m.asDefault) || !auto && !source);
     final empty = auto && state.models.isEmpty;
@@ -60,12 +61,16 @@ class ModelOverview extends StatelessWidget {
         ? 'Sources only'
         : available
         ? model!.label
+        : gone && model != null
+        ? model.service
         : 'Model unavailable';
     final place = model?.service;
     final detail = source
         ? 'Read directly from the book'
         : empty
         ? 'No model connected'
+        : gone
+        ? context.words.aiChoiceMissing
         : !available
         ? 'Sources are still available'
         : auto
