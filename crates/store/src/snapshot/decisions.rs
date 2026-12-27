@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 231] = [
+const AS_IN_THE_BACKUP: [&str; 233] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -193,6 +193,7 @@ const AS_IN_THE_BACKUP: [&str; 231] = [
     "plugin_version_choice",
     "reader_account",
     "reader_ai_agreement",
+    "reader_ai_unresolved",
     "reader_book_mark",
     "reader_book_rating",
     "reader_bookmark",
@@ -257,6 +258,7 @@ const AS_IN_THE_BACKUP: [&str; 231] = [
     "video_pictures",
     "video_sections",
     "video_sources",
+    "video_subtitles",
     "video_versions",
     "voice_choice",
     "voice_consent",

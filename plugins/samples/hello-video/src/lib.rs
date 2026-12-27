@@ -1,6 +1,7 @@
 use wordperch_plugin::draft::video::{
     ClipKind, Description, Drawn, FILE, FilePlace, Item, Kind, Listed, Listing, MOST_LISTED, Picture, PictureKind,
-    PicturePlace, Section, Version, Video, VideoArtwork, VideoDetails, VideoFailure, VideoFile,
+    PicturePlace, Section, Spoken, Subtitled, Version, Video, VideoArtwork, VideoDetails, VideoFailure, VideoFile,
+    VideoSubtitles,
 };
 use wordperch_plugin::folders::{self, FolderFailure, Problem, Progress};
 use wordperch_plugin::records::{self, Change, Entry};
@@ -9,6 +10,8 @@ use wordperch_plugin::{Contributions, Plugin, Schedule, sha256};
 const FILES: &str = "files";
 const PICTURES: &str = "pictures";
 const STORIES: &str = "stories";
+const WORDS: &str = "words";
+const VERSION: &str = "file";
 const LONGEST_STORY: usize = 20_000;
 const TRAILER: &str = "-trailer.mp4";
 
@@ -24,6 +27,7 @@ fn kept(folder: &str, path: &str, stamp: &str) -> Change {
     let list = match ending {
         "jpg" => PICTURES,
         "txt" => STORIES,
+        "srt" => WORDS,
         _ => FILES,
     };
     let entry = Entry {
@@ -37,8 +41,8 @@ fn kept(folder: &str, path: &str, stamp: &str) -> Change {
 
 fn read(folder: &str) -> Result<u32, FolderFailure> {
     let write = |changes: &[Change]| records::write(changes).map_err(FolderFailure::Refused);
-    let mut walk = folders::walk(folder, &["mp4", "jpg", "txt"])?;
-    write(&[FILES, PICTURES, STORIES].map(|list| records::clear(list, &format!("{folder}/"))))?;
+    let mut walk = folders::walk(folder, &["mp4", "jpg", "txt", "srt"])?;
+    write(&[FILES, PICTURES, STORIES, WORDS].map(|list| records::clear(list, &format!("{folder}/"))))?;
     let mut ready = 0;
     loop {
         let files = walk.next_files()?;
@@ -93,7 +97,8 @@ fn beside(list: &str, id: &str) -> Option<FilePlace> {
 }
 
 fn revision(entry: &Entry, stamp: &str) -> String {
-    let around = [PICTURES, STORIES].map(|list| beside(list, &entry.id).map_or_else(String::new, |one| one.stamp));
+    let around =
+        [PICTURES, STORIES, WORDS].map(|list| beside(list, &entry.id).map_or_else(String::new, |one| one.stamp));
     sha256::hex(format!("{stamp}\n{}", around.join("\n")).as_bytes())
 }
 
@@ -119,7 +124,7 @@ fn item(entry: &Entry) -> Option<Item> {
         identifiers: Vec::new(),
         minimum_age: None,
         versions: vec![Version {
-            id: "file".to_owned(),
+            id: VERSION.to_owned(),
             name: None,
             way: FILE.to_owned(),
         }],
@@ -203,7 +208,26 @@ impl VideoArtwork for HelloVideo {
     }
 }
 
-wordperch_plugin::export!(HelloVideo, video, file, details, artwork);
+impl VideoSubtitles for HelloVideo {
+    fn subtitles(&self, ids: &[String]) -> Result<Vec<Subtitled>, VideoFailure> {
+        let found = ids.iter().filter_map(|id| {
+            Some(Subtitled {
+                id: id.clone(),
+                files: vec![Spoken {
+                    version: VERSION.to_owned(),
+                    place: beside(WORDS, id)?,
+                    language: Some("en".to_owned()),
+                    name: None,
+                    forced: false,
+                    sounds: false,
+                }],
+            })
+        });
+        Ok(found.collect())
+    }
+}
+
+wordperch_plugin::export!(HelloVideo, video, file, details, artwork, subtitles);
 
 #[cfg(test)]
 mod tests {
@@ -222,13 +246,18 @@ mod tests {
                 "5",
                 "Mystery\nA keeper’s daughter comes back.".as_bytes(),
             )
+            .with_file(
+                "The Lamp Room (2021).srt",
+                "6",
+                b"1\n00:00:01,000 --> 00:00:02,000\nIs that the ferry?\n",
+            )
             .with_file("notes.md", "3", b"not a film");
         let host = TestHost::new(include_str!("../plugin.json")).with_folder(folder);
         host.tick("read").expect("a look at the folder");
         host
     }
 
-    wordperch_plugin::video_contract!(host, file, details, artwork);
+    wordperch_plugin::video_contract!(host, file, details, artwork, subtitles);
 
     #[test]
     fn a_trailer_belongs_to_the_film_beside_it() {

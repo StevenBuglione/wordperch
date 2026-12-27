@@ -3,6 +3,7 @@ use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::LivePlace;
 use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::position::Position as _;
+use wordperch_reading_api::prepared::Elsewhere;
 
 use serde::Serialize;
 use wordperch_core::reading::kavita::ProgressLocator;
@@ -34,6 +35,8 @@ pub(super) struct BookOpen {
     layout: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     place_notice: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    place_elsewhere: Option<Elsewhere>,
 }
 
 async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<(String, ProgressLocator)> {
@@ -120,6 +123,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     revision,
                     layout: copy.layout.clone(),
                     place_notice: copy.place_notice.clone(),
+                    place_elsewhere: copy.place_elsewhere.clone(),
                 })
             })
         })

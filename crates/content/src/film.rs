@@ -42,6 +42,24 @@ pub struct Subtitles {
     pub lines: Vec<Line>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Words {
+    pub file: PathBuf,
+    pub language: Option<String>,
+}
+
+pub fn words(helper: &Helper, files: Vec<Words>) -> Result<Vec<Vec<Line>>, HelperError> {
+    let asked = files.len();
+    match helper.run(Job::FilmWords { files })? {
+        Reply::Done {
+            result: JobResult::FilmWords { files },
+        } if files.len() == asked => Ok(files),
+        Reply::Done { .. } | Reply::Failed { .. } => {
+            Err(std::io::Error::other("the helper did not answer for every file of subtitles").into())
+        }
+    }
+}
+
 pub fn subtitles(helper: &Helper, file: PathBuf) -> Result<Vec<Subtitles>, HelperError> {
     match helper.run(Job::FilmSubtitles { file })? {
         Reply::Done {

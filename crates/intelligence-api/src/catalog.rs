@@ -141,8 +141,8 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
         })
     };
     let has = |id: &str| accounts.iter().any(|a| a.id == id);
-    let fallback = Some(settings.default_model.as_str())
-        .filter(|d| has(d))
+    let picked = Some(settings.default_model.as_str()).filter(|d| d.starts_with(ACCOUNT_PREFIX));
+    let fallback = picked
         .or(inputs.automatic.filter(|a| has(a)))
         .or_else(|| {
             accounts
@@ -159,6 +159,7 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
         .chosen
         .iter()
         .map(|(_, c)| c)
+        .take(if picked.is_some() { 1 } else { usize::MAX })
         .filter(|c| ready(c))
         .find_map(usable);
     let default = last.or(fallback);

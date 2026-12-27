@@ -8,6 +8,7 @@ import '../../../domain/evening.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
+import '../../book_year.dart';
 import '../../corners/icons.dart' show CornerIcons;
 import '../../couch/book_notes.dart';
 import '../../i18n/language.dart';
@@ -204,7 +205,7 @@ class _HomeHeroState extends State<HomeHero> {
                       if (_begun(book, saved))
                         ...HomeOpening.standing(context, book, saved)
                       else ...[
-                        if (tale.year case final year?) '$year',
+                        if (tale.year case final year?) yearName(context, year),
                         if (book.recording case final copy?)
                           ...RecordedLine.facts(context, copy)
                         else

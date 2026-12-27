@@ -3,8 +3,8 @@ use std::os::fd::AsFd;
 
 use wordperch_address_api::program::is_link;
 use wordperch_manager_api::{
-    AgentAccess, Answered, Change, Checkup, Condition, Connection, Entry, Logs, Need, Note, Outcome, PartState,
-    Problem, Release, Service, SetupState, Shelves, Status, Updates,
+    AgentAccess, Answered, Change, Checkup, Condition, Connection, Entry, KeptWrites, Logs, Need, Note, Outcome,
+    PartState, Problem, Release, Service, SetupState, Shelves, Status, Updates,
 };
 
 use crate::picture::Picture;
@@ -69,13 +69,53 @@ fn change(out: &mut dyn Write, change: &Change) -> io::Result<()> {
         writeln!(out, "  {address}")?;
     }
     if let Some(kept) = &change.kept {
-        writeln!(out, "\n{}", saved(kept.writes, since(change.outcome)))?;
-        writeln!(out, "  {}", kept.file.as_ref().unwrap_or(&kept.folder))?;
+        kept_writes(out, kept, since(change.outcome))?;
         if let Some(command) = &kept.add_back {
             writeln!(out, "Add them to this version with:\n  {command}")?;
         }
     }
     notes(out, &change.notes)
+}
+
+fn kept_writes(out: &mut dyn Write, kept: &KeptWrites, since: &str) -> io::Result<()> {
+    let file = kept.file.as_ref().unwrap_or(&kept.folder);
+    let tvs = match kept.tvs_signed_out {
+        0 => String::new(),
+        1 => "\n1 TV was signed out, because this version can't keep it from using your AI. Connect it again if you want to.\n".to_owned(),
+        count => format!(
+            "\n{count} TVs were signed out, because this version can't keep them from using your AI. Connect them again if you want to.\n"
+        ),
+    };
+    write!(out, "{tvs}")?;
+    let Some(brought) = kept.brought else {
+        writeln!(out, "\n{}\n  {file}", saved(kept.writes, since))?;
+        for line in &kept.left_out {
+            writeln!(out, "{line}")?;
+        }
+        return if kept.writes == Some(0) {
+            Ok(())
+        } else {
+            writeln!(
+                out,
+                "The file may leave things out. The newer data beside it has everything."
+            )
+        };
+    };
+    match brought {
+        0 => writeln!(out, "\nNothing readers wrote since {since} had to be added.")?,
+        1 => writeln!(out, "\n1 thing readers wrote since {since} is in this version too.")?,
+        count => writeln!(
+            out,
+            "\n{count} things readers wrote since {since} are in this version too."
+        )?,
+    }
+    if !kept.left_out.is_empty() {
+        writeln!(out, "Not in this version:")?;
+        for line in &kept.left_out {
+            writeln!(out, "  {line}")?;
+        }
+    }
+    writeln!(out, "Everything from that time is saved here:\n  {file}")
 }
 
 fn since(outcome: Outcome) -> &'static str {
@@ -402,12 +442,7 @@ pub(crate) fn problem(out: &mut dyn Write, problem: &Problem) -> io::Result<()> 
         writeln!(out, "  {file}")?;
     }
     if let Some(kept) = &problem.details.kept {
-        writeln!(
-            out,
-            "{}\n  {}",
-            saved(kept.writes, since(Outcome::WentBack)),
-            kept.file.as_ref().unwrap_or(&kept.folder)
-        )?;
+        kept_writes(out, kept, since(Outcome::WentBack))?;
     }
     if let Some(fix) = &problem.fix {
         writeln!(out, "Try:\n  {fix}")?;
@@ -435,6 +470,35 @@ mod tests {
         let mut out = Vec::new();
         connection(&mut out, made, window).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn going_back_says_what_came_along_what_did_not_and_which_tvs_were_signed_out() {
+        let mut kept = KeptWrites {
+            folder: "/kept".to_owned(),
+            file: Some("/kept/writes.json".to_owned()),
+            writes: Some(3),
+            add_back: None,
+            brought: Some(2),
+            left_out: vec!["loans: new ones have to be set up again (1)".to_owned()],
+            tvs_signed_out: 1,
+        };
+        let says = |kept: &KeptWrites| {
+            let mut out = Vec::new();
+            kept_writes(&mut out, kept, "the update").unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        let text = says(&kept);
+        for words in [
+            "1 TV was signed out, because this version can't keep it from using your AI. Connect it again if you want to.",
+            "2 things readers wrote since the update are in this version too.",
+            "Not in this version:\n  loans: new ones have to be set up again (1)",
+            "/kept/writes.json",
+        ] {
+            assert!(text.contains(words), "{words}: {text}");
+        }
+        kept.tvs_signed_out = 0;
+        assert!(!says(&kept).contains("TV"));
     }
 
     #[test]

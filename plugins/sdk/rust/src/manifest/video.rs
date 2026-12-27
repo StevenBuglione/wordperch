@@ -17,6 +17,7 @@ pub enum VideoWay {
 pub enum VideoPart {
     Details,
     Artwork,
+    Subtitles,
     #[serde(other)]
     Unknown,
 }
@@ -55,10 +56,12 @@ impl VideoSpec {
         let file = self.plays(VideoWay::File).then_some("video-file");
         let details = self.tells(VideoPart::Details).then_some("video-details");
         let artwork = self.tells(VideoPart::Artwork).then_some("video-artwork");
+        let subtitles = self.tells(VideoPart::Subtitles).then_some("video-subtitles");
         std::iter::once("video")
             .chain(file)
             .chain(details)
             .chain(artwork)
+            .chain(subtitles)
             .collect()
     }
 

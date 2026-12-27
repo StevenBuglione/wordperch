@@ -128,7 +128,7 @@ fn title(text: &str, fallback: &str) -> String {
     utf16::take(text, 80).into_owned()
 }
 
-fn metadata_title(fields: &str) -> Option<String> {
+pub(crate) fn metadata_title(fields: &str) -> Option<String> {
     let object: HashMap<String, Box<RawValue>> = serde_json::from_str(fields).ok()?;
     let raw = object.get("title")?.get();
     match raw.as_bytes().first()? {

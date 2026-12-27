@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/front/found_row.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
@@ -96,6 +97,63 @@ void main() {
     });
   });
 
+  testWidgets('a screen reader hears the field, the count and nothing found', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _open(tester, _server(), (tour) async {
+      await tour.tapStarting('Unread, ');
+      final field = find.descendant(
+        of: _field.hitTestable(),
+        matching: find.byType(EditableText),
+      );
+      expect(tester.getSemantics(field), isSemantics(isTextField: true));
+      await _type(tour, 'harbour');
+      expect(
+        tester.getSemantics(field),
+        isSemantics(
+          isTextField: true,
+          isFocused: true,
+          label: 'Search these books',
+          value: 'harbour',
+        ),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Clear search')),
+        isSemantics(isButton: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('1 book')),
+        isSemantics(isLiveRegion: true),
+      );
+      await _type(tour, 'zebra');
+      expect(tester.getSemantics(field), isSemantics(isFocused: true));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('No matches for “zebra”')),
+        isSemantics(isLiveRegion: true),
+      );
+    });
+    heard.dispose();
+  });
+
+  testWidgets('the field stays the same one after the first letter', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _open(tester, _server(), (tour) async {
+      final field = find.descendant(
+        of: _field.hitTestable(),
+        matching: find.byType(EditableText),
+      );
+      await tester.tap(field);
+      await tour.settle();
+      final before = tester.getSemantics(field).id;
+      await _type(tour, 'h');
+      expect(tester.getSemantics(field).id, before);
+    });
+    heard.dispose();
+  });
+
   testWidgets('a shelf is searched for its own books', (tester) async {
     final server = _server();
     await _open(tester, server, (tour) async {
@@ -105,6 +163,21 @@ void main() {
       expect(server.searched, ['unread harbour']);
       expect(find.text('Harbour Dawn'), findsWidgets);
       expect(find.text('Harbour Lights').hitTestable(), findsNothing);
+    });
+  });
+
+  testWidgets('a shelf without a match offers the whole library', (
+    tester,
+  ) async {
+    final server = _server();
+    await _open(tester, server, (tour) async {
+      await tour.tapStarting('Unread, ');
+      await _type(tour, 'lights');
+      expect(find.text('Nothing in Unread for “lights”.'), findsOneWidget);
+      await tour.tap('1 in your whole library');
+      expect(server.searched, ['unread lights', 'all lights', 'all lights']);
+      expect(find.text('Harbour Lights').hitTestable(), findsWidgets);
+      expect(find.textContaining('in your whole library'), findsNothing);
     });
   });
 
@@ -123,6 +196,30 @@ void main() {
       expect(asked.controller!.text, 'zebra');
       expect(find.byType(FindField).hitTestable(), findsNothing);
     });
+  });
+
+  testWidgets('a server that is gone is named and read aloud', (tester) async {
+    final server = _server();
+    var gone = false;
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {
+        '*': (http.BaseRequest request) =>
+            gone ? http.Response('', 503) : server.call(request),
+      },
+      (tour) async {
+        await tour.tap('Library');
+        gone = true;
+        await _type(tour, 'dawn');
+        final line = find.semantics.byLabel('Can’t reach your server');
+        expect(line, findsOne);
+        expect(line.evaluate().single.flagsCollection.isLiveRegion, isTrue);
+        gone = false;
+        await tour.tap('Try again');
+        expect(find.text('Harbour Dawn'), findsWidgets);
+      },
+    );
   });
 
   testWidgets('a book from the results comes back to them', (tester) async {

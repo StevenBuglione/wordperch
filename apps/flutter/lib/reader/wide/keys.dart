@@ -175,6 +175,11 @@ class _WideKeysState extends State<WideKeys> {
     }
   }
 
+  KeyEventResult _press(FocusNode node, KeyEvent event) =>
+      FocusManager.instance.primaryFocus == node && ArrowReach.enter(event)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
@@ -184,7 +189,12 @@ class _WideKeysState extends State<WideKeys> {
     },
     child: _KeyList(
       widget.keys.lastOrNull?.run,
-      child: FocusScope(node: _scope, autofocus: true, child: widget.child),
+      child: FocusScope(
+        node: _scope,
+        autofocus: true,
+        onKeyEvent: _press,
+        child: widget.child,
+      ),
     ),
   );
 }

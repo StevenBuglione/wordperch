@@ -199,6 +199,7 @@ impl Install {
             status(&self.state()).unwrap().effects,
             Some(Effects {
                 access_kept: true,
+                tvs_signed_out: 0,
                 passwords: Some(vec!["Ann".to_owned()]),
                 passkeys: Some(Vec::new()),
             })

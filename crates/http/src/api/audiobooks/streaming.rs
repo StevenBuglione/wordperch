@@ -8,7 +8,6 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use futures_util::stream;
 use tokio::io::{AsyncReadExt as _, AsyncSeekExt as _};
-use tokio::sync::OwnedSemaphorePermit;
 use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_store::Error;
 
@@ -17,6 +16,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::catalog::Reader;
+use crate::api::listeners::Place;
 use crate::api::prepare::ranges::{Asked, range};
 use crate::api::reading::signed_in;
 use crate::api::support::{error, private};
@@ -32,7 +32,7 @@ struct Listening<S: Services> {
     file: tokio::fs::File,
     left: u64,
     checked: Instant,
-    _place: OwnedSemaphorePermit,
+    _place: Place,
 }
 
 impl<S: Services> Listening<S> {
@@ -106,7 +106,7 @@ pub(super) async fn part<S: Services>(
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     let part = part.ok_or_else(no_audiobook)?;
-    let place = Arc::clone(&api.audiobooks.listeners).try_acquire_owned().map_err(|_| {
+    let place = api.audiobooks.listeners.place(&reader.grant.id).ok_or_else(|| {
         let mut reply = error(StatusCode::TOO_MANY_REQUESTS, "audiobooks_busy");
         reply
             .headers_mut()

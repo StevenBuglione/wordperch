@@ -10,6 +10,7 @@ import '../../library_session.dart';
 import '../../listening/heard_mark.dart';
 import '../cover_faces.dart';
 import '../covers_once_still.dart';
+import 'linked_cover.dart';
 
 class Poster extends StatelessWidget {
   const Poster(this.session, this.book, this.width, {this.says, super.key});
@@ -45,7 +46,7 @@ class Poster extends StatelessWidget {
         width,
         shown: book.recorded,
         book.drawn || face!.missing
-            ? plain
+            ? LinkedCover(session, book, corner: corner(width), child: plain)
             : WholeCover(
                 session,
                 book,
@@ -90,14 +91,19 @@ class WholeCover extends StatelessWidget {
         if (!fills) Positioned.fill(child: SoftCover(session, book)),
         SizedBox.fromSize(
           size: size,
-          child: CoverImage(
+          child: LinkedCover(
             session,
-            book.id,
-            width: size.width,
-            height: size.height,
-            fit: BoxFit.fill,
-            pending: const SizedBox.expand(),
-            fallback: fallback,
+            book,
+            corner: fills ? Poster.corner(room.width) : 0,
+            child: CoverImage(
+              session,
+              book.id,
+              width: size.width,
+              height: size.height,
+              fit: BoxFit.fill,
+              pending: const SizedBox.expand(),
+              fallback: fallback,
+            ),
           ),
         ),
       ],

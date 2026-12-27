@@ -98,7 +98,11 @@ class SampleAgreement {
       signedIn = false;
       given = false;
       choice = null;
-      return _reply({'provider': 'sample-antigravity', 'removed': true});
+      return _reply({
+        'provider': 'sample-antigravity',
+        'removed': true,
+        'access': 'open',
+      });
     }
     if (method == 'POST' && path.split('/').length == 5) {
       signedIn = true;

@@ -22,6 +22,7 @@ import '../wide/parts.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
 import 'empty_shelf.dart';
+import 'home_sections.dart';
 import 'library_shelf.dart';
 import 'parts.dart';
 import 'seated_cover.dart';
@@ -195,6 +196,15 @@ class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
               for (final (one, cover) in _dressed())
                 _BrowseTile(widget.session, one, cover, () => _group(one)),
             ]),
+          ],
+          if (found != null && !small && displayOf(context).abreast) ...[
+            gap(44),
+            HomeShelf(
+              widget.session,
+              words.libraryRecentlyAddedHeading,
+              found.books,
+              widget.open,
+            ),
           ],
         ],
       ),

@@ -15,8 +15,7 @@ import '../notes/placed.dart';
 import '../search/result_tiles.dart';
 import '../search/results_model.dart';
 import '../shelves.dart';
-import '../wide/column.dart';
-import '../wide/parts.dart';
+import '../wide/found_columns.dart';
 import 'author_page.dart';
 import 'authors_list.dart';
 import 'book_shelf.dart';
@@ -70,13 +69,13 @@ class _SearchFoundState extends State<SearchFound> {
     null => null,
   };
 
-  static Widget _noteRoom(BuildContext context, Widget note) =>
-      displayOf(context).abreast
-      ? ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: WideColumn.words),
-          child: note,
-        )
-      : note;
+  String _notes(ReaderStrings words) =>
+      hits.notes.every((note) => note['kind'] == 'highlight')
+      ? words.libraryInYourHighlights
+      : words.librarySearchInNotes;
+
+  static FoundPart _part(String title, num rows, List<Widget> children) =>
+      (weight: rows + .6, child: _stacked([FrontHeading(title), ...children]));
 
   static Widget _stacked(List<Widget> parts) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: parts);
@@ -170,17 +169,62 @@ class _SearchFoundState extends State<SearchFound> {
           ),
       ],
     ];
+    if (displayOf(context).abreast) {
+      return [
+        FoundColumns(last: _ask, [
+          if (promoted != null) ...[
+            (weight: 2.2, child: lead.first),
+            _part(words.libraryBooks, 6.5, [lead.last]),
+          ] else if (lead.isNotEmpty)
+            (weight: 2.8, child: _stacked(lead)),
+          if (books.isNotEmpty)
+            _part(words.libraryBooks, shown.length, [
+              for (final book in shown)
+                ShelfRow(
+                  widget.session,
+                  book,
+                  widget.open,
+                  linked: true,
+                  last: book == books.last,
+                ),
+              if (shown.length < books.length)
+                MoreFound(
+                  words.studyShowAll(books.length),
+                  () => setState(() => all = true),
+                ),
+            ]),
+          if (authors.isNotEmpty)
+            _part(words.libraryAuthors, authors.length, [
+              for (final one in authors)
+                WriterRow(
+                  widget.session,
+                  one,
+                  () => widget.group(one),
+                  last: one == authors.last,
+                ),
+            ]),
+          if (series.isNotEmpty)
+            _part(words.librarySeries, series.length, [
+              for (final one in series)
+                _SeriesFound(widget.session, one, () => widget.group(one)),
+            ]),
+          if (hits.people.isNotEmpty)
+            _part(words.libraryPeople, hits.people.length, [
+              for (final person in hits.people)
+                _edged(PersonMatch(person, () => widget.person(person))),
+            ]),
+          if (hits.notes.isNotEmpty)
+            _part(_notes(words), hits.notes.length * 1.4, [
+              for (final note in hits.notes)
+                _FoundNote(note, () => widget.note(note)),
+            ]),
+        ]),
+      ];
+    }
     return [
-      if (displayOf(context).abreast)
-        Abreast(gap: 8, [
-          for (final part in [lead, also])
-            if (part.isNotEmpty) _stacked(part),
-        ])
-      else ...[
-        ...lead,
-        if (others) gap(34),
-        ...also,
-      ],
+      ...lead,
+      if (others) gap(34),
+      ...also,
       if (hits.people.isNotEmpty) ...[
         gap(34),
         FrontHeading(words.libraryPeople),
@@ -189,13 +233,9 @@ class _SearchFoundState extends State<SearchFound> {
       ],
       if (hits.notes.isNotEmpty) ...[
         gap(34),
-        FrontHeading(
-          hits.notes.every((note) => note['kind'] == 'highlight')
-              ? words.libraryInYourHighlights
-              : words.librarySearchInNotes,
-        ),
+        FrontHeading(_notes(words)),
         for (final note in hits.notes)
-          _noteRoom(context, _FoundNote(note, () => widget.note(note))),
+          _FoundNote(note, () => widget.note(note)),
       ],
       if (_ask case final ask?) ...[gap(20), ask],
     ];

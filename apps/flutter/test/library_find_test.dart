@@ -13,6 +13,7 @@ import 'package:wordperch_playground/data/offline/kept_item.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
 import 'package:wordperch_playground/data/shelf_repository.dart';
 import 'package:wordperch_playground/domain/search_words.dart';
+import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/search/library_find.dart';
 
@@ -21,6 +22,7 @@ typedef Asked = ({String query, String status, String? cursor});
 class _Catalog extends Fake implements Catalog {
   final asked = <Asked>[];
   final held = <String, Completer<void>>{};
+  final bare = <String>{};
   bool away = false;
 
   @override
@@ -43,7 +45,7 @@ class _Catalog extends Fake implements Catalog {
     return ShelfPage(
       wire.Shelf.fromJson({
         'books': [
-          for (var i = 0; i < 2; i++)
+          for (var i = 0; i < (bare.contains(status) ? 0 : 2); i++)
             {
               'id': '$query-${cursor ?? 'first'}-$i',
               'title': '$query $i',
@@ -51,7 +53,7 @@ class _Catalog extends Fake implements Catalog {
             },
         ],
         'libraries': ['Books'],
-        'total': 4,
+        'total': bare.contains(status) ? 0 : 4,
         if (cursor == null) 'nextCursor': 'second',
       }),
     );
@@ -264,6 +266,30 @@ void main() {
     expect(find.found!.collections, isEmpty);
   });
 
+  testWidgets('a filter without a match counts the whole library', (
+    tester,
+  ) async {
+    final session = _Session()..catalog.bare.add('reading');
+    final find = start(session, const FindIn.shelf('reading'))
+      ..type('tide', now: true);
+    await tester.pump();
+    expect((find.found!.empty, find.found!.elsewhere), (true, 4));
+    find.widen();
+    await tester.pump();
+    expect((find.within.whole, find.found!.books.length), (true, 2));
+    find.clear();
+    expect(find.within, const FindIn.shelf('reading'));
+  });
+
+  testWidgets('the whole library is not counted when the filter has a match', (
+    tester,
+  ) async {
+    final session = _Session();
+    start(session, const FindIn.shelf('reading')).type('tide', now: true);
+    await tester.pump();
+    expect(session.catalog.asked, hasLength(1));
+  });
+
   testWidgets('more books follow until there are none', (tester) async {
     final session = _Session(), find = start(session)..type('t', now: true);
     await tester.pump();
@@ -306,7 +332,11 @@ void main() {
     final session = _Session()..catalog.away = true;
     final find = start(session)..type('harbour', now: true);
     await tester.pump();
-    expect(find.problem, isA<Object>());
+    expect(
+      find.problem,
+      isA<ApiFailure>().having((it) => it.unavailable, 'unavailable', isTrue),
+    );
+    expect(humanError(find.problem!), startsWith('Can’t reach your server.'));
     session.downloads = _Downloads([_kept('Harbour', 'Mae Linden')]);
     find.refresh();
     await tester.pump();

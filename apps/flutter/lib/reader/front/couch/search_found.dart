@@ -51,6 +51,8 @@ class CouchFound extends StatefulWidget {
     this.films = const [],
     this.film,
     this.near,
+    this.nothing,
+    this.wider,
     super.key,
   });
   final LibrarySession session;
@@ -62,7 +64,8 @@ class CouchFound extends StatefulWidget {
   final ValueChanged<Json>? person, note;
   final ValueChanged<String> complete;
   final VoidCallback? ask, near;
-  final String? heading;
+  final String? heading, nothing;
+  final ({String label, VoidCallback run})? wider;
   final List<NamedShelf> shelves;
   final ValueChanged<NamedShelf>? shelf;
   final List<VideoCard> films;
@@ -217,12 +220,17 @@ class CouchFoundState extends State<CouchFound> {
 
   List<Widget> _above(BuildContext context) {
     final completions = _completions, words = context.words;
+    final wider = _empty ? widget.wider : null;
     return [
       SliverToBoxAdapter(
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.only(left: _edge),
-          child: completions.isEmpty
+          child: wider != null
+              ? SearchChips([
+                  SearchCompletion('', '', wider.label),
+                ], (_) => wider.run())
+              : completions.isEmpty
               ? null
               : SearchChips(completions, widget.complete),
         ),
@@ -234,11 +242,14 @@ class CouchFoundState extends State<CouchFound> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(
-                      words.tvSearchNoMatches(widget.term),
-                      CouchSize.heading,
-                      weight: FontWeight.w700,
-                      lines: 1,
+                    Semantics(
+                      liveRegion: true,
+                      child: text(
+                        widget.nothing ?? words.tvSearchNoMatches(widget.term),
+                        CouchSize.heading,
+                        weight: FontWeight.w700,
+                        lines: 1,
+                      ),
                     ),
                     text(
                       words.tvSearchTryShorter,
@@ -256,8 +267,10 @@ class CouchFoundState extends State<CouchFound> {
     ];
   }
 
-  Widget _heading(String heading) =>
-      text(heading, CouchSize.heading, weight: FontWeight.w700, lines: 1);
+  Widget _heading(String heading) => Semantics(
+    liveRegion: true,
+    child: text(heading, CouchSize.heading, weight: FontWeight.w700, lines: 1),
+  );
 
   Widget _tabs(BuildContext context, List<Scope> scopes) => Row(
     children: [

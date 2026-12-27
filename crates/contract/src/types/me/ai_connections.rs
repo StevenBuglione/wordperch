@@ -92,6 +92,10 @@ pub struct AiConnection {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub question: Option<AiQuestion>,
+    #[wire(description = "The provider's page where the reader sees and ends the access. Null when none is known.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub manage: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -217,13 +221,52 @@ pub struct AiConnections {
     pub connections: Vec<AiConnection>,
     #[wire(description = "False on a TV, which shows Connect from your phone instead.")]
     pub sign_in_here: bool,
+    #[wire(
+        description = "Accounts this reader disconnected without a confirmation that the access ended (#195). Each stays until settleAiAccess. Empty on a TV."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub unresolved: Option<Vec<AiUnresolved>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiUnresolved {
+    pub provider: String,
+    pub label: String,
+    #[wire(description = "The provider's page where the reader ends the access.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub page: Option<String>,
+    #[wire(description = "Whether the sign-in may still be on this server, because its program could not sign out.")]
+    pub held: bool,
+    #[wire(format = "int64")]
+    pub since: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiDisconnected {
     pub provider: String,
+    #[wire(description = "Whether the sign-in is gone from this server.")]
     pub removed: bool,
+    #[wire(
+        description = "What became of the access at the provider. revoked: the provider confirmed it ended. open: only this server's copy is gone, because WordPerch can't end it there. unresolved: nobody confirmed it, and listAiConnections shows it until settleAiAccess. Null when nothing was connected."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub access: Option<AiAccess>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiAccess {
+    #[serde(rename = "revoked")]
+    Revoked,
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "unresolved")]
+    Unresolved,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]

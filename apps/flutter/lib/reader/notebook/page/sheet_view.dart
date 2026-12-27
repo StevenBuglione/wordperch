@@ -8,6 +8,7 @@ import '../../../domain/notebook/page_sheet.dart';
 import '../../../domain/notebook_visuals/note_sheet.dart';
 import '../../../kit.dart';
 import '../../../ui/notebook/visuals/note_sheet_view.dart';
+import '../../chapter_name.dart' show SpokenPlaces;
 import '../../i18n/language.dart';
 import '../doors.dart';
 import '../rows.dart';
@@ -76,7 +77,7 @@ class PageSheetView extends StatelessWidget {
 
   List<Widget> _sheet(BuildContext context, NotePage page, PageLook look) {
     final w = context.words;
-    final sheet = pageSheet(page, place: w.liveChapter);
+    final sheet = pageSheet(page, place: w.placeOf);
     return [
       NoteSheetView(
         note: SheetNote(id: sheet.id, title: '', points: sheet.points),

@@ -2,6 +2,7 @@
 # Run on a Mac with a booted simulator: the iPhone app's VoiceBridge against Apple's real audio engine, no account, no
 # microphone and no Flutter. A call that ends just as the engine announces a change must not crash (#247), and a call
 # left alone must settle. Speech must leave in short pieces with nothing missing, and a call sound must be heard whole.
+# An engine that was stopped must outlive its last announcement, and then be let go (#339).
 # The reading voices offered must be the installed ones without Apple's joke voices.
 # The simulator has no microphone, so only the permission question and the listening are replaced.
 set -euo pipefail
@@ -42,6 +43,6 @@ done
 failed=0
 for i in 1 2 3; do
     wait "${runs[$((i - 1))]}" || failed=1
-    grep -E "^Voice checks|^Reading voices|^Speech pieces|^Call sound|terminated with signal" "$work/$i.log" || { echo "Run $i said nothing"; failed=1; }
+    grep -E "^Voice checks|^Reading voices|^Speech pieces|^Call sound|^Stopped engine|terminated with signal" "$work/$i.log" || { echo "Run $i said nothing"; failed=1; }
 done
 exit "$failed"

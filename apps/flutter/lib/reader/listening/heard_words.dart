@@ -4,6 +4,7 @@ import '../i18n/language.dart';
 import '../reading_time.dart';
 import '../tv/two_places.dart' show placeAge;
 import 'heard_book.dart';
+import 'recorded_line.dart';
 
 extension HeardWords on HeardBook {
   int _minutes(Duration time) =>
@@ -76,6 +77,7 @@ extension HeardWords on HeardBook {
   String? refused(ReaderStrings words) => switch (refusal) {
     HeardRefusal.protected => words.listenProtected,
     HeardRefusal.unreadable => words.listenUnreadable,
+    HeardRefusal.format => unheardIn(words, format),
     null => null,
   };
 

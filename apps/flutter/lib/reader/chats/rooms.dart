@@ -123,9 +123,9 @@ class ChatRooms extends ChangeNotifier {
       removed?.id != desk.place &&
       desk.draftOf(desk.place) != null;
 
-  void write() {
+  void write({bool anew = false}) {
     fromList = true;
-    through = unfinished;
+    through = !anew && unfinished;
     if (through) return;
     if (removed?.begun ?? false) unawaited(finish());
     desk.fresh();

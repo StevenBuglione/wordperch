@@ -9,6 +9,7 @@ import '../data/api.dart';
 import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/plays_here.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
 import '../data/tv_people.dart';
@@ -17,6 +18,7 @@ import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
 import '../kit.dart';
+import '../speech/format_check.dart';
 import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
 import 'ask.dart';
@@ -47,6 +49,7 @@ import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
 import 'front/couch/library.dart';
+import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
 import 'front/sideways.dart';
@@ -102,6 +105,7 @@ import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'watch/open.dart' show watchOnTv;
 import 'wide/ask_field.dart';
+import 'wide/chats.dart';
 import 'wide/column.dart';
 import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
@@ -621,6 +625,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.resumePending((message) {
       if (mounted) toast(context, message);
     });
+    unheardFormats.addListener(_heardFormats);
+    unawaited(learnFormats());
     _watch = DownloadWatch.of(session.downloads?.keeper, () => context.words);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -672,6 +678,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
     session
       ..readBook = ((book) => unawaited(read(book)))
+      ..putDown = listening.putDown
       ..showBook = open
       ..searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>
@@ -724,6 +731,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   late final AppLifecycleListener _back;
   DownloadWatch? _watch;
+  void _heardFormats() => setState(() {});
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -733,6 +741,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
     _watch?.dispose();
+    unheardFormats.removeListener(_heardFormats);
     homeScroll.dispose();
     homeShelves.dispose();
     search.dispose();
@@ -982,7 +991,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         ),
       );
     } else {
-      unawaited(showPage<void>(context, page, location: location));
+      final show = size.couch ? showLinkedPage : showPage<void>;
+      unawaited(show(context, page, location: location));
     }
   }
 
@@ -1708,6 +1718,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             account: account,
             escape: stepBack,
             light: WorkspaceLight(session, selected, homeScroll),
+            seat: chats && selected == Destination.ask ? WideChats.seat : null,
             composer: writing && selected == Destination.ask
                 ? ListenableBuilder(
                     listenable: Listenable.merge([rooms, hub.desk, calling]),

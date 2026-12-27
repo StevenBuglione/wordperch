@@ -8,6 +8,7 @@ import 'package:wordperch_playground/ui/tokens.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 
+import 'support/glass_places.dart';
 import 'support/hint_ink.dart';
 import 'support/page_look.dart';
 import 'support/page_measure.dart';
@@ -127,7 +128,7 @@ void main() {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  group('Sizes, corners, reds, edges and hints come from the kit', () {
+  group('Sizes, corners, reds, edges, hints and glass come from the kit', () {
     for (final page in phonePages) {
       testWidgets(page.name, (tester) async {
         var hints = 0;
@@ -153,7 +154,10 @@ void main() {
         );
 
         await visit((tour) async {
-          final strays = {..._strays(PageLook(tester).found)};
+          final strays = {
+            ..._strays(PageLook(tester).found),
+            ...misplacedGlass(tester),
+          };
           final position = PageMeasure(tester).position;
           for (var i = 0; i < 8 && position != null; i++) {
             if (!position.maxScrollExtent.isFinite) break;
@@ -163,6 +167,7 @@ void main() {
             );
             await tour.settle(3);
             strays.addAll(_strays(PageLook(tester).found));
+            strays.addAll(misplacedGlass(tester));
           }
           expect(strays, isEmpty, reason: strays.join('\n'));
         });

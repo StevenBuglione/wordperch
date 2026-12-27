@@ -18,11 +18,12 @@ class AiAccount {
       monogram = v.monogram,
       disclosure = v.disclosure,
       question = v.question,
+      manage = v.manage,
       tasks = v.tasks ?? const [] {
     if (!validProvider(id)) throw const ApiFailure(502, 'invalid_provider');
   }
   final String id, label, domain, state, method;
-  final String? reason, cost, privacy, harness, monogram;
+  final String? reason, cost, privacy, harness, monogram, manage;
   final List<String> tasks;
   final wire.AiDisclosure? disclosure;
   final wire.AiQuestion? question;
@@ -39,11 +40,10 @@ class AiAccount {
       const {'device_code', 'paste_code', 'api_key'}.contains(method);
   bool get asks => question?.state == wire.AiQuestionState.waiting;
   Uri? get manageAt {
-    final page = Uri.tryParse(disclosure?.manage ?? '');
-    return page != null && page.scheme == 'https' && page.host.isNotEmpty
-        ? page
-        : null;
+    return securePage(manage ?? disclosure?.manage);
   }
+
+  Uri get accessPage => manageAt ?? Uri.https(domain);
 
   bool get canStart => available && (state != 'connected' || key);
   String get badge =>
@@ -70,6 +70,13 @@ class AiAccount {
         ? 'Free models may keep and use what you send, including book passages.'
         : 'Zero-retention models only. Sends the passage you choose and your question to OpenRouter.';
   }
+}
+
+Uri? securePage(String? address) {
+  final page = Uri.tryParse(address ?? '');
+  return page != null && page.scheme == 'https' && page.host.isNotEmpty
+      ? page
+      : null;
 }
 
 bool validProvider(String v) => RegExp(r'^[a-z0-9-]{1,40}$').hasMatch(v);

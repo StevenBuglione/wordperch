@@ -96,13 +96,19 @@ class Downloads {
   }
 
   Future<List<KeptItem>> items() async =>
-      [...await books.list(), ...?await keeper?.kept.list()]
-        ..sort((a, b) => b.date.compareTo(a.date));
+      _newestFirst([...await books.list(), ...?await keeper?.kept.list()]);
+
+  Future<List<KeptItem>> stored() async =>
+      _newestFirst([...await items(), ...?await keeper?.kept.started()]);
+
+  static List<KeptItem> _newestFirst(List<KeptItem> items) =>
+      items..sort((a, b) => b.date.compareTo(a.date));
 
   Future<int> remove([KeptItem? item]) async {
     var stayed = 0;
-    if (item is! KeptRecording) stayed += await books.remove(item?.id);
-    if (item != null && item is! KeptRecording) return stayed;
+    final sound = item is KeptRecording || item is StartedRecording;
+    if (!sound) stayed += await books.remove(item?.id);
+    if (item != null && !sound) return stayed;
     if (keeper case final keeper?) {
       await sendHeard();
       for (final one in await keeper.kept.all()) {

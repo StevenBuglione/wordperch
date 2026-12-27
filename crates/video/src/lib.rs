@@ -6,6 +6,7 @@ mod index;
 mod links;
 mod listing;
 mod shown;
+mod subtitles;
 mod trailers;
 mod watching;
 mod works;
@@ -16,7 +17,7 @@ use rusqlite::{Connection, Transaction};
 use wordperch_store::{Result, Sqlite};
 use wordperch_video_api::{
     About, Admitted, Card, Changes, Contents, Failure, File, FilePlace, Found, Kind, Link, Page, PictureKind, Playable,
-    Report, Saved, Shelf, Shown, Source, Subject, Trailer, Viewer, Wanted, Watched, WithTrailer,
+    Report, Saved, Shelf, Shown, Source, Subject, Subtitles, Trailer, Viewer, Wanted, Watched, WithTrailer,
 };
 
 use workspace_hack as _;
@@ -135,6 +136,10 @@ impl wordperch_video_api::Films<Sqlite> for Video {
     #[inline]
     fn playable(db: &Connection, viewer: Viewer<'_>, work: &str) -> Result<Option<Playable>> {
         films::playable(db, viewer, work)
+    }
+    #[inline]
+    fn subtitles(db: &Connection, source: &str, item: &str, version: &str) -> Result<Vec<Subtitles>> {
+        subtitles::of(db, source, item, version)
     }
     #[inline]
     fn picture(

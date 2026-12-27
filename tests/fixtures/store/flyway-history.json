@@ -134,6 +134,8 @@
     {"installed_rank": 132, "version": "148", "description": "yearly dates", "type": "SQL", "script": "V148__yearly_dates.sql", "checksum": 979066096, "success": true},
     {"installed_rank": 133, "version": "149", "description": "watching", "type": "SQL", "script": "V149__watching.sql", "checksum": 1929657826, "success": true},
     {"installed_rank": 134, "version": "150", "description": "helpers", "type": "SQL", "script": "V150__helpers.sql", "checksum": -257700983, "success": true},
-    {"installed_rank": 135, "version": "151", "description": "helper events", "type": "SQL", "script": "V151__helper_events.sql", "checksum": 598011266, "success": true}
+    {"installed_rank": 135, "version": "151", "description": "film subtitles", "type": "SQL", "script": "V151__film_subtitles.sql", "checksum": 517678896, "success": true},
+    {"installed_rank": 136, "version": "152", "description": "ai access left open", "type": "SQL", "script": "V152__ai_access_left_open.sql", "checksum": 985393896, "success": true},
+    {"installed_rank": 137, "version": "153", "description": "helper events", "type": "SQL", "script": "V153__helper_events.sql", "checksum": 598011266, "success": true}
   ]
 }

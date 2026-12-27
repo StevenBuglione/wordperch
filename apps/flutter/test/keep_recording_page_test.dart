@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
-import 'package:wordperch_playground/reader/download_controls.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/offline_home.dart';
 import 'package:wordperch_playground/reader/recording_keep.dart';
+import 'package:wordperch_playground/reader/saved_settings.dart';
 
 import 'queue_fixture.dart';
 import 'support/audiobook.dart';
@@ -78,6 +78,31 @@ void main() {
           expect((phone.sounds as MemorySounds).kept, isEmpty);
         }),
   );
+
+  for (final (choice, left) in [
+    ('Resume saving', 'Available offline. Uses 3 KB here.'),
+    ('Remove download', 'Listen without your server.'),
+    ('Cancel', 'Paused. 33% is saved.'),
+  ]) {
+    testWidgets(
+      'a paused one offers to go on or to be removed: $choice',
+      (tester) => page(tester, AudiobookServer()..breaksAfter = 3, (
+        tour,
+        phone,
+      ) async {
+        await flip(tour);
+        await phone.keeper.pause(_id);
+        await tour.settle();
+        expect(find.text('Paused. 33% is saved.'), findsOne);
+        phone.server.breaksAfter = -1;
+        await flip(tour);
+        expect(find.text('33% of this recording is on this device.'), findsOne);
+        await tour.tester.tap(find.text(choice));
+        await tour.settle();
+        expect(find.text(left), findsOne);
+      }),
+    );
+  }
 
   testWidgets(
     'a large one says its size first',
@@ -153,6 +178,110 @@ void main() {
       expect(find.text('The Night Ferry'), findsOne);
       expect(find.text('Mara Ellison, 3 KB'), findsOne);
       phone.downloads.dispose();
+    }),
+  );
+
+  for (final wide in [false, true]) {
+    Future<void> stored(
+      WidgetTester tester,
+      Future<void> Function(PhoneTour tour, ListeningPhone phone) look,
+    ) => PhoneTour.run(tester, screen: wide ? const Size(1440, 900) : _phone, (
+      tour,
+    ) async {
+      final phone = ListeningPhone(AudiobookServer()..breaksAfter = 3);
+      await phone.keep();
+      await tour.settle();
+      await phone.keeper.pause(_id);
+      phone.server.breaksAfter = -1;
+      await tour.show(SavedSettings(phone.downloads));
+      await tour.settle();
+      await look(tour, phone);
+      phone.downloads.dispose();
+    });
+    const said = 'Paused, 33%';
+    final kind = wide ? 'a wide screen' : 'a phone';
+
+    testWidgets(
+      'on $kind a paused one is counted, and goes on when tapped',
+      (tester) => stored(tester, (tour, phone) async {
+        expect(find.text(said), findsOne);
+        expect(find.text('1 KB'), findsExactly(2));
+        await tour.tester.tap(find.text('The Night Ferry'));
+        await tour.settle();
+        expect(find.textContaining('Paused'), findsNothing);
+        expect(find.text('Mara Ellison, 3 KB'), findsOne);
+        expect(await phone.keeper.kept.whole(_id), isNotNull);
+      }),
+    );
+
+    testWidgets(
+      'on $kind a paused one asks before it goes on over mobile data',
+      (tester) => stored(tester, (tour, phone) async {
+        phone.network.free = false;
+        await tour.tester.tap(find.text('The Night Ferry'));
+        await tour.settle();
+        expect(find.text('Use mobile data?'), findsOne);
+        await tour.tester.tap(find.text('Cancel'));
+        await tour.settle();
+        expect(find.text(said), findsOne);
+      }),
+    );
+
+    testWidgets(
+      'on $kind a paused one can be removed',
+      (tester) => stored(tester, (tour, phone) async {
+        if (wide) {
+          await tour.tester.tap(find.text('Remove'));
+        } else {
+          await tour.tester.drag(
+            find.text('The Night Ferry'),
+            const Offset(-330, 0),
+          );
+        }
+        await tour.settle();
+        expect(find.text('Remove The Night Ferry from this device?'), findsOne);
+        await tour.tester.tap(find.text('Remove').last);
+        await tour.settle();
+        expect(find.text('The Night Ferry'), findsNothing);
+        expect(find.text('0 KB'), findsOne);
+        expect((phone.sounds as MemorySounds).kept, isEmpty);
+      }),
+    );
+  }
+
+  testWidgets(
+    'holding a paused one offers to go on or to remove it',
+    (tester) => PhoneTour.run(tester, screen: _phone, (tour) async {
+      final phone = ListeningPhone(AudiobookServer()..breaksAfter = 3);
+      await phone.keep();
+      await tour.settle();
+      await phone.keeper.pause(_id);
+      phone.server.breaksAfter = -1;
+      await tour.show(SavedSettings(phone.downloads));
+      await tour.settle();
+      await tester.longPress(find.text('The Night Ferry'));
+      await tour.settle();
+      expect(find.text('Remove'), findsOne);
+      await tester.tap(find.text('Resume saving'));
+      await tour.settle();
+      expect(await phone.keeper.kept.whole(_id), isNotNull);
+      phone.downloads.dispose();
+    }),
+  );
+
+  testWidgets(
+    'one still being saved is listed and pauses when tapped',
+    (tester) => PhoneTour.run(tester, screen: _phone, (tour) async {
+      final phone = ListeningPhone(AudiobookServer()..breaksAfter = 3);
+      await phone.keep();
+      await tour.show(SavedSettings(phone.downloads));
+      await tour.settle();
+      expect(find.text('Waiting for your server. 33% is saved.'), findsOne);
+      await tester.tap(find.text('The Night Ferry'));
+      await tour.settle();
+      expect(find.text('Paused, 33%'), findsOne);
+      phone.downloads.dispose();
+      await tester.pump(const Duration(seconds: 5));
     }),
   );
 

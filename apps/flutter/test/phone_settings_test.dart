@@ -6,6 +6,8 @@ import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/home_rows.dart';
 import 'package:wordperch_playground/domain/owner_place.dart';
 import 'package:wordperch_playground/domain/settings_map.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/settings/phone_settings.dart';
 
 import 'support/sources.dart';
 
@@ -100,11 +102,11 @@ const plainFiles = [
   '$settings/version.dart',
   'lib/reader/alert_controls.dart',
   'lib/reader/archive_actions.dart',
-  'lib/reader/download_controls.dart',
   'lib/reader/export_page.dart',
   'lib/reader/forget_book.dart',
   'lib/reader/linked_libraries.dart',
   'lib/reader/passkey_settings.dart',
+  'lib/reader/saved_settings.dart',
   'lib/reader/pending_notes.dart',
   'lib/reader/connections/credentials.dart',
   'lib/reader/intelligence/accounts.dart',
@@ -135,13 +137,14 @@ Iterable<String> readerSources() => Directory('lib/reader')
 
 void main() {
   List<String> rows(ServerStanding standing) => [
-    for (final row in SettingsRow.visible(standing)) row.name,
+    for (final row in SettingsRow.visible(standing, helped: true)) row.name,
   ];
   const everyone = [
     'account',
     'inbox',
     'activity',
     'aiActivity',
+    'helpers',
     'theme',
     'intelligence',
     'devices',
@@ -149,17 +152,35 @@ void main() {
     'library',
     'help',
   ];
-  List<String> joined(String row) => [...everyone]..insert(9, row);
+  List<String> joined(String row) => [...everyone]..insert(10, row);
 
-  test('Settings has eleven rows for an admin and ten for everyone else', () {
+  test('Settings has twelve rows for an admin, eleven for everyone else', () {
     expect(rows(const ServerStanding(linked: true)), joined('server'));
     expect(rows(const ServerStanding()), everyone);
   });
 
+  test('Settings lists only the rows the docs describe, in their order', () {
+    final docs = File('../../docs/v2.0/platform/phone-settings.md');
+    final table = docs.readAsStringSync().split('| Row | What it holds |')[1];
+    final described = table
+        .split('\n')
+        .skip(2)
+        .takeWhile((line) => line.startsWith('|'))
+        .map((line) => line.split('|')[1].trim());
+    const words = ReaderStrings('en');
+    expect(described, [for (final row in SettingsRow.values) row.title(words)]);
+  });
+
   test('AI activity is only for someone who can ask', () {
     const reader = ServerStanding();
-    final rows = SettingsRow.visible(reader, asks: false);
+    final rows = SettingsRow.visible(reader, asks: false, helped: true);
     expect(rows, isNot(contains(SettingsRow.aiActivity)));
+    expect(rows, hasLength(everyone.length - 1));
+  });
+
+  test('Helpers is only for a server that has them, while online', () {
+    final rows = SettingsRow.visible(const ServerStanding());
+    expect(rows, isNot(contains(SettingsRow.helpers)));
     expect(rows, hasLength(everyone.length - 1));
   });
 

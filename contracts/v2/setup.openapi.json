@@ -1830,10 +1830,10 @@
       ],
       "delete": {
         "operationId": "disconnectAiProvider",
-        "description": "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.",
+        "description": "Signs this reader out of the provider, removes the token held on the server and, where the provider lets WordPerch, ends the access there (#195). Readers only; a TV gets 403.",
         "responses": {
           "200": {
-            "description": "Disconnected; removed is false when the provider could not confirm sign-out",
+            "description": "Disconnected; removed is false when the program could not confirm sign-out",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiDisconnected"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
@@ -2031,6 +2031,25 @@
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/{provider}/unresolved": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "delete": {
+        "operationId": "settleAiAccess",
+        "description": "This reader checked an access that nobody confirmed had ended (#195), so it is no longer shown. Nothing is sent to the provider. It works for a provider that has since been removed. Readers only; a TV gets 403.",
+        "responses": {
+          "204": {"description": "Settled"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -8266,6 +8285,12 @@
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {
+            "name": "copy",
+            "in": "query",
+            "description": "One of the book's copies, to read that one from now on. Without it, the copy last read opens, or the first in the order of the libraries.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
             "name": "opening",
             "in": "query",
             "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
@@ -13861,7 +13886,7 @@
       ],
       "get": {
         "operationId": "playSubtitles",
-        "summary": "The subtitles inside what is playing, whole.",
+        "summary": "The subtitles inside what is playing and in files beside it, whole.",
         "parameters": [
           {
             "name": "ticket",
@@ -13875,6 +13900,48 @@
           "200": {
             "description": "Every track whose text can be read",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoSubtitles"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/play/{part}/subtitles/{track}": {
+      "parameters": [
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "track",
+          "in": "path",
+          "required": true,
+          "description": "The file, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "playSubtitleFile",
+        "summary": "One file with subtitles beside what is playing, as WebVTT.",
+        "description": "SubRip files and older text encodings are changed to WebVTT in UTF-8.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtitles",
+            "content": {"text/vtt": {"schema": {"type": "string", "format": "binary"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -17104,6 +17171,10 @@
           "question": {
             "oneOf": [{"$ref": "#/components/schemas/AiQuestion"}, {"type": "null"}],
             "description": "What the program's maker asks this reader the first time they talk with it (#320). Only for the reader who may use its voice. Null when it asks nothing."
+          },
+          "manage": {
+            "type": ["string", "null"],
+            "description": "The provider's page where the reader sees and ends the access. Null when none is known."
           }
         }
       },
@@ -17115,6 +17186,11 @@
           "signInHere": {
             "type": "boolean",
             "description": "False on a TV, which shows Connect from your phone instead."
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiUnresolved"},
+            "description": "Accounts this reader disconnected without a confirmation that the access ended (#195). Each stays until settleAiAccess. Empty on a TV."
           }
         }
       },
@@ -17154,7 +17230,14 @@
       "AiDisconnected": {
         "type": "object",
         "required": ["provider", "removed"],
-        "properties": {"provider": {"type": "string"}, "removed": {"type": "boolean"}}
+        "properties": {
+          "provider": {"type": "string"},
+          "removed": {"type": "boolean", "description": "Whether the sign-in is gone from this server."},
+          "access": {
+            "oneOf": [{"type": "string", "enum": ["revoked", "open", "unresolved"]}, {"type": "null"}],
+            "description": "What became of the access at the provider. revoked: the provider confirmed it ended. open: only this server's copy is gone, because WordPerch can't end it there. unresolved: nobody confirmed it, and listAiConnections shows it until settleAiAccess. Null when nothing was connected."
+          }
+        }
       },
       "AiHandoff": {
         "type": "object",
@@ -17758,6 +17841,20 @@
           "count": {"type": ["integer", "null"]},
           "chars": {"type": ["integer", "null"]},
           "seconds": {"type": ["integer", "null"]}
+        }
+      },
+      "AiUnresolved": {
+        "type": "object",
+        "required": ["provider", "label", "held", "since"],
+        "properties": {
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "page": {"type": ["string", "null"], "description": "The provider's page where the reader ends the access."},
+          "held": {
+            "type": "boolean",
+            "description": "Whether the sign-in may still be on this server, because its program could not sign out."
+          },
+          "since": {"type": "integer", "format": "int64"}
         }
       },
       "ApiKey": {
@@ -18716,6 +18813,21 @@
           }
         }
       },
+      "BookCopy": {
+        "type": "object",
+        "required": ["id", "library"],
+        "properties": {
+          "id": {"type": "string", "description": "Send it as copy when preparing the book, to read this one."},
+          "library": {"type": "string", "description": "The library's name."},
+          "format": {"type": "string", "description": "epub, pdf or comic, when the library says so."},
+          "bytes": {
+            "type": "integer",
+            "description": "The size of the file, known once the server has fetched it.",
+            "minimum": 0,
+            "format": "int64"
+          }
+        }
+      },
       "BookDetail": {
         "type": "object",
         "required": ["book", "canRead", "sections", "enrichments", "notes"],
@@ -18747,6 +18859,15 @@
           "ownCover": {
             "$ref": "#/components/schemas/BookOwnCover",
             "description": "The cover someone chose for the book, and what is beneath it. Absent on a display."
+          },
+          "copies": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookCopy"},
+            "description": "The copies this reader can read, the one Read opens first. Left out when there is no choice."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only someone who read it still finds it, with their notes."
           }
         }
       },
@@ -18834,6 +18955,11 @@
             "description": "Up to 60 highlights, notes and questions no page has used yet, newest first."
           },
           "scrapCount": {"type": "integer"},
+          "unnumbered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteUnnumbered"},
+            "description": "Where the chapters without a number stand that these pages, questions and scraps name. Absent when they name none."
+          },
           "next": {
             "type": "string",
             "description": "Send it back as before for older scraps; absent when these are the last."
@@ -18961,6 +19087,10 @@
             "description": "True when the library has no text of the book, so that it can only be listened to"
           },
           "playable": {"type": "boolean", "description": "False when its files are copy-protected or can't be read"},
+          "format": {
+            "type": "string",
+            "description": "What all its files are: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Missing when they differ. Not every device plays `ogg` and `opus`."
+          },
           "narrator": {"type": "string"},
           "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
           "leftMs": {"type": "integer", "description": "What this reader has yet to hear"},
@@ -19911,7 +20041,8 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "As for ReadingCopy."
-          }
+          },
+          "placeElsewhere": {"$ref": "#/components/schemas/PlaceElsewhere", "description": "As for ReadingCopy."}
         }
       },
       "DisplayCandidate": {"$ref": "#/components/schemas/DisplayDevice"},
@@ -19923,6 +20054,11 @@
           "title": {"type": "string"},
           "bookTitle": {"type": "string"},
           "chapter": {"type": "string"},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "body": {"type": "string"},
           "createdAt": {"type": "integer"},
           "kind": {"type": "string"},
@@ -22946,6 +23082,17 @@
           "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
         }
       },
+      "NoteUnnumbered": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string", "description": "The chapter's name in the book's own table of contents."},
+          "after": {
+            "type": "integer",
+            "description": "The number of the last numbered chapter before it. Absent when it comes before them all."
+          }
+        }
+      },
       "NotebookBook": {
         "type": "object",
         "required": ["book", "title", "pages", "notes", "updatedAt"],
@@ -23265,6 +23412,11 @@
         }
       },
       "PersonRole": {"type": "string", "enum": ["admin", "reader"]},
+      "PlaceElsewhere": {
+        "type": "object",
+        "required": ["href", "offset"],
+        "properties": {"href": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}}
+      },
       "PluginChange": {
         "type": "object",
         "required": ["kind", "id", "name", "icon", "to", "how", "at", "canGoBack"],
@@ -24053,6 +24205,11 @@
           "quote": {"type": "string"},
           "body": {"type": "string"},
           "chapter": {"type": ["integer", "null"]},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"},
           "placement": {"type": ["string", "null"]},
@@ -24319,6 +24476,10 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "The reader's place was in another edition of this book and its text isn't in this one word for word: it opens at the section with the same title, else at the start, and the reader is told \"Your place was in another edition\" (#188)."
+          },
+          "placeElsewhere": {
+            "$ref": "#/components/schemas/PlaceElsewhere",
+            "description": "Where the reader last was, when that was in another copy, its passage isn't in this one and this one has an older place of its own. Ask which of the two they want. This is the start of the section with the same title."
           }
         }
       },
@@ -24676,7 +24837,15 @@
             "description": "Names the track while the film is open: letters, digits and hyphens, 40 at most."
           },
           "name": {"type": ["string", "null"]},
-          "language": {"type": ["string", "null"]}
+          "language": {"type": ["string", "null"]},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
         }
       },
       "RestoreStatus": {
@@ -25078,7 +25247,7 @@
           "since": {"type": "integer", "description": "When this version replaced it, in Unix seconds"},
           "keepsWriting": {
             "type": "boolean",
-            "description": "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is kept in a file on the server."
+            "description": "Whether everything written since stays in place. Otherwise the data returns to the backup from before the update, and what readers wrote since is added to it where the older version can store it. All of it is kept in a file on the server."
           }
         }
       },
@@ -25832,6 +26001,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only Search says so, to someone who read it."
           }
         }
       },
@@ -26993,6 +27166,11 @@
             "minimum": 1
           },
           "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "subtitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoSubtitleFile"},
+            "description": "The files with subtitles beside the film, for a player that finds the ones inside it by itself."
+          },
           "next": {"$ref": "#/components/schemas/VideoCard", "description": "The episode after this one."}
         }
       },
@@ -27050,14 +27228,47 @@
           "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
         }
       },
+      "VideoSubtitleFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "address"],
+        "properties": {
+          "id": {"type": "string", "description": "The id of the same track among all subtitles."},
+          "address": {
+            "type": "string",
+            "description": "Where it is as WebVTT, below the server's address, with the ticket of what plays."
+          },
+          "language": {"type": "string", "description": "A tag such as en or pt-BR."},
+          "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
+        }
+      },
       "VideoSubtitleTrack": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "lines"],
         "properties": {
           "id": {"type": "string"},
-          "language": {"type": "string", "description": "The file's own code, usually three letters."},
+          "language": {
+            "type": "string",
+            "description": "The file's own code, usually three letters, or a tag such as pt-BR."
+          },
           "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          },
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/VideoLine"}}
         }
       },

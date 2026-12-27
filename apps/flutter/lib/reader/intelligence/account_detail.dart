@@ -17,6 +17,7 @@ import '../settings/pane.dart';
 import 'account_question.dart';
 import 'account_words.dart';
 import 'consent.dart';
+import 'left_access.dart';
 import 'model_controls.dart';
 import 'phone_account.dart';
 import 'sign_in.dart';
@@ -78,15 +79,14 @@ class _AccountDetailState extends State<AccountDetail> {
           context,
           '${a.removal(context.words)} · ${a.label}?',
           a.key
-              ? context.words.aiAccountRemoveKeyNote(a.domain)
-              : context.words.aiAccountDisconnectNote(a.domain),
+              ? context.words.aiAccountRemoveKeyNote(a.accessPage.host)
+              : context.words.aiAccountDisconnectNote(a.accessPage.host),
           a.removal(context.words),
         );
         if (!mounted || !confirmed) return;
-        if (!await widget.remote.disconnect(a)) {
-          if (!mounted) return;
-          notice = context.words.aiAccountUnsure(a.domain);
-        }
+        final result = await widget.remote.disconnect(a);
+        if (!mounted) return;
+        notice = a.ended(context.words, result);
       } else {
         final ok = await connectAccount(
           context,
@@ -137,6 +137,7 @@ class _AccountDetailState extends State<AccountDetail> {
         list: list,
         busy: busy,
         notice: notice,
+        refresh: refresh,
         connect: () => change(a),
         scan: () => change(a, qr: true),
         disconnect: () => change(a, remove: true),
@@ -175,6 +176,7 @@ class _AccountDetailState extends State<AccountDetail> {
                     phone: PhoneText.body,
                   ),
                 ),
+              if (!tv) ...leftAccess(widget.remote, list, refresh, only: a.id),
               if (a.available && !tv) ...[
                 if (a.canStart || a.key)
                   ListTile(
@@ -204,9 +206,9 @@ class _AccountDetailState extends State<AccountDetail> {
               if (!tv && a.available)
                 ListTile(
                   title: Text('Open ${a.label}'),
-                  subtitle: Text(a.domain),
+                  subtitle: Text(a.accessPage.host),
                   trailing: const WpGlyph(Icons.open_in_new),
-                  onTap: () => openProvider(context, Uri.https(a.domain)),
+                  onTap: () => openProvider(context, a.accessPage),
                 ),
               if (!tv && a.available)
                 ModelControls(

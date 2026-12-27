@@ -128,9 +128,7 @@ List<Widget> bookEntries(
   List<Widget> stretch(JournalStretch one) => [
     if (one.pages.isNotEmpty || one.questions.isNotEmpty)
       couchLabel(
-        one.chapter == null
-            ? words.pagesNoPlace
-            : chapterSpoken(words, one.chapter, one.title)!,
+        chapterSpoken(words, one.chapter, one.title) ?? words.pagesNoPlace,
       ),
     for (final page in one.pages) row(page),
     for (final question in one.questions)

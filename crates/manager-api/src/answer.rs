@@ -54,6 +54,12 @@ pub struct KeptWrites {
     pub file: Option<String>,
     pub writes: Option<u64>,
     pub add_back: Option<String>,
+    #[serde(default)]
+    pub brought: Option<u64>,
+    #[serde(default)]
+    pub left_out: Vec<String>,
+    #[serde(default)]
+    pub tvs_signed_out: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

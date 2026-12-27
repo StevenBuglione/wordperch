@@ -7,7 +7,13 @@ import 'films.dart';
 
 enum FilmState { opening, playing, paused, waiting, ended, failed }
 
-typedef FilmTrack = ({String id, String? name, String? language});
+typedef FilmTrack = ({
+  String id,
+  String? name,
+  String? language,
+  bool forced,
+  bool sounds,
+});
 
 abstract interface class FilmPlayer implements Listenable {
   FilmState get state;
@@ -18,7 +24,11 @@ abstract interface class FilmPlayer implements Listenable {
   String? get sound;
   String? get subtitle;
   String? get line;
-  Future<void> open(Uri address, {required Duration start});
+  Future<void> open(
+    Uri address, {
+    required Duration start,
+    List<FilmSubtitles> beside = const [],
+  });
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration at);
@@ -123,7 +133,11 @@ class Watching extends ChangeNotifier {
       _reported = from;
       _kept = from;
       _seen = from;
-      await player.open(films.addressOf(play), start: from);
+      await player.open(
+        films.addressOf(play),
+        start: from,
+        beside: films.besideOf(play),
+      );
       if (turn != _turn || _closed) return;
       _reportEvery(play);
       notifyListeners();
@@ -191,7 +205,11 @@ class Watching extends ChangeNotifier {
       _play = play;
       _was = FilmState.opening;
       final from = _seen ?? Duration(milliseconds: play.startMs);
-      await player.open(films.addressOf(play), start: from);
+      await player.open(
+        films.addressOf(play),
+        start: from,
+        beside: films.besideOf(play),
+      );
       final runs = await _runs(turn);
       if (turn != _turn || _closed) return;
       if (runs) {

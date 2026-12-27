@@ -13,8 +13,8 @@ import '../tv/panel.dart';
 import '../tv/pause/cards.dart';
 import '../tv/pause/desk.dart';
 import 'couch_cards.dart';
-import 'film_screen.dart';
 import 'scene_card.dart';
+import 'track_names.dart';
 import 'words.dart';
 
 enum FilmPanel { info, scenes, going }

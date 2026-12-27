@@ -92,12 +92,13 @@ fn a_rollback_finishes_and_keeps_new_writes(recover: Recovery, to: &Build) {
     every_crash(recover, &prepare, &roll_back, &|home, (step, point)| {
         assert_eq!(home.running(), 1, "{step:?} {point}");
         assert_eq!(home.sessions(), 1, "{step:?} {point}");
-        assert_eq!(home.place(), if changed { 40 } else { 900 }, "{step:?} {point}");
+        assert_eq!(home.place(), 900, "{step:?} {point}");
         if changed {
             let mut kept = std::fs::read_dir(home.root().join("kept")).unwrap();
             let folder = kept.next().unwrap().unwrap().path();
             let writes = std::fs::read_to_string(folder.join("writes.json")).unwrap();
             assert!(writes.contains("900"), "{step:?} {point}");
+            assert!(folder.join("older.sqlite3").exists(), "{step:?} {point}");
         }
     });
 }

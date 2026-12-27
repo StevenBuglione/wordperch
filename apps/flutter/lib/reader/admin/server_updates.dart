@@ -74,7 +74,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
       if (back.keepsWriting)
         w.updatesBackKeeps
       else ...[
-        w.updatesBackLoses,
+        w.updatesBackBrings,
         w.updatesBackFile,
         w.updatesBackStays,
       ],

@@ -32,6 +32,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `backup verify <dir>`, `backup restore <dir> <dest>` | Checks a snapshot; restores it into a new folder and says on standard error which plugins come back and which to install |
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `backup before-update <dir>`, `backup return-to <snapshot> <dir>` | For [the server manager](server-manager.md). The first writes a snapshot with links to the originals. The second prepares that snapshot's database to take the live one's place, keeping who is signed in now and access withdrawn since |
+| `backup go-back <snapshot> <dir> <writes.json>` | For `wordperch rollback`. Prepares the same database, saves everything readers wrote since the snapshot and adds what the older version can store. Prints what it left out |
 | `backup hand-back <snapshot> <dir>` | For [going back to a server from before the manager](server-takeover.md#going-back). Prepares the snapshot's database with today's access: what was withdrawn since stays withdrawn, and changed passwords stay changed |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
@@ -299,7 +300,7 @@ The `cover_check` job looks at every cover once and says in `coverState` when th
 - **Filing.** `wordperch_core::names` splits a name of several people, folds accents and finds the surname with its particle. Authors, series and book matching all use it, so "Ruth K. Le Marsh" is filed the same way everywhere. Authors and series arrive in filing order and carry their `letter`, with `#` last.
 - **Covers.** `covers=1` to `covers=3` on authors, series, search, collections and genres adds the book being read, the next one after it and then the rest in order. Without the parameter nothing extra is read.
 - **Last opened.** `sort=opened` takes the newest of the place kept here, the edition last opened and the library's own progress. Books never opened follow, newest in the library first.
-- **First published.** `work_first_published` has a row for each place that gives a year. The owner's wins, then the library's, then a source's. It never falls back to the edition's year. A series shows its years once every book the reader may open has one.
+- **First published.** `work_first_published` has a row for each place that gives a year. The owner's wins, then the library's, then a source's. It never falls back to the edition's year. A series shows its years once every book the reader may open has one. The app shows only this year, and the edition's year as "This edition" in a book's details. The series fields `firstYear` and `lastYear` still carry years of editions. Nothing in the app shows or sorts by them.
 - **An older highlight.** Home picks one a day and keeps the choice in `highlight_day`, so every device shows the same one. It takes only passages the reader has reached, in a book that isn't hidden. When a series is being read again, books after that place are left out.
 
 ## Background services
