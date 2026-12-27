@@ -39,7 +39,9 @@ class WaitingPlaces {
   Map<String, WaitingPlace>? _all;
   Future<void> _writing = Future.value();
   bool _sending = false;
-  int _behind = 0;
+  ApiFailure? _refusal;
+  int _behind = 0, _pause = 0;
+  DateTime? _notBefore;
 
   int get _own => _now().millisecondsSinceEpoch ~/ 1000;
   int get _seconds => _own + _behind;
@@ -147,16 +149,31 @@ class WaitingPlaces {
   }
 
   Future<void> send() async {
-    if (_sending) return;
+    if (_sending || (_notBefore?.isAfter(_now()) ?? false)) return;
     _sending = true;
+    _refusal = null;
     try {
       for (final book in (await _read()).keys.toList()) {
         if (!open.contains(book)) await _send(book);
       }
-    } on ApiFailure catch (_) {
+    } on ApiFailure catch (e) {
+      _refusal = e;
     } finally {
       _sending = false;
     }
+    _rest();
+  }
+
+  void _rest() {
+    final refusal = _refusal;
+    if (refusal == null || refusal.status == 0) {
+      _pause = 0;
+      _notBefore = null;
+      return;
+    }
+    _pause = (_pause * 2).clamp(1, 15);
+    final grown = Duration(minutes: _pause), told = refusal.wait;
+    _notBefore = _now().add(told != null && told > grown ? told : grown);
   }
 
   Future<void> _send(String book) async {
@@ -184,7 +201,10 @@ class WaitingPlaces {
       }
     } on ApiFailure catch (e) {
       if (holdsForAll(e)) rethrow;
-      if (!neverStorable(e)) return;
+      if (!neverStorable(e)) {
+        _refusal = e;
+        return;
+      }
     }
     if (_all![book] == place) await sent(book);
   }

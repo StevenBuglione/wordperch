@@ -338,13 +338,20 @@ class Api {
         return reply;
       }
       String code = 'http_${reply.status}';
+      int status = reply.status;
       try {
-        final value = reply.object['because'] ?? reply.object['code'];
+        final said = reply.object, value = said['because'] ?? said['code'];
+        if (said['refused'] case final int refused) status = refused;
         if (value is String && RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(value)) {
           code = value;
         }
       } on ApiFailure catch (_) {}
-      final failure = ApiFailure(reply.status, code);
+      final seconds = int.tryParse(reply.headers['retry-after'] ?? '');
+      final failure = ApiFailure(
+        status,
+        code,
+        wait: seconds == null ? null : Duration(seconds: seconds),
+      );
       if (failure.signedOut) onUnauthorized?.call();
       throw failure;
     }

@@ -1,4 +1,4 @@
-"""A library key can fail and be replaced without ending a WordPerch session."""
+"""A library key can fail and be replaced without ending a WordPerch session or losing what waits to be sent."""
 
 import sys
 from pathlib import Path
@@ -7,12 +7,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: F401
 
 # isort: split
+import json
 import os
+from time import time
+from uuid import uuid4
+
 from browser import expect, sync_playwright
 from flutter_folder_library import reader
 from flutter_independent_accounts import standalone
 from flutter_reader import accessible, button, click, focus_field
-from unified_library import account, add, upstream
+from unified_library import account, add, books, upstream
 from wording import WORDS
 
 
@@ -29,6 +33,37 @@ def submit(page, path, key, status):
     assert response.value.status == status
     assert key not in response.value.text()
     assert key not in page.url
+
+
+KEPT = "wordperch."
+QUEUES = "queues => queues.map(queue => localStorage.getItem(queue))"
+
+
+def left_behind(wp, session, reader_id, title):
+    """What an app has kept that was away: a note, a finished book and the place in another."""
+    book = books(wp, session, [title])[title]
+    edition = wp.request(f"books/{book}/prepare", body={}, session=session)[0]["editionId"]
+    note = {"id": str(uuid4()), "href": "chapter-1.xhtml", "start": 0, "end": 8, "quote": "A lamp i",
+            "body": "Whose lamp is it?", "chapter": 1}
+    owner = f"{wp.origin}.reader.{reader_id}"
+    return book, edition, note, {
+        KEPT + "notes.waiting." + owner: json.dumps([
+            {"kind": "add", "bookId": book, "id": note["id"], "input": note, "operation": str(uuid4())}]),
+        KEPT + "places.left." + owner: json.dumps([
+            {"bookId": book, "editionId": edition, "operation": str(uuid4()), "href": "chapter-1.xhtml", "offset": 35,
+             "revision": 0, "order": ["chapter-1.xhtml"]}]),
+        KEPT + "places.left.finished." + owner: json.dumps([{"bookId": book, "at": int(time()), "over": True}]),
+    }
+
+
+def arrived(page, wp, session, book, edition, note, queues):
+    page.wait_for_function("queues => queues.every(q => (localStorage.getItem(q) ?? '[]') === '[]')", arg=list(queues))
+    found = wp.request(f"books/{book}/notes", session=session)[0]["notes"]
+    assert [(n["id"], n["body"]) for n in found] == [(note["id"], note["body"])], found
+    place = wp.request(f"editions/{edition}/progress", session=session)[0]
+    assert (place["href"], place["offset"], place["revision"]) == ("chapter-1.xhtml", 35, 1), place
+    finishes = [row for row in wp.request("me/activity", session=session)[0]["books"] if row["bookId"] == book]
+    assert len(finishes) == 1 and len(finishes[0]["finishes"]) == 1, finishes
 
 
 def check(browser, wp, invitation, owner, server):
@@ -54,19 +89,29 @@ def check(browser, wp, invitation, owner, server):
     submit(page, path, "synthetic-reader", 200)
     click(page, WORDS.libraryStart)
     button(page, WORDS.libraryLibrary).wait_for()
+    book, edition, note, queues = left_behind(wp, session, initial, server.name)
     server.keys.remove("synthetic-reader")
-    page.reload()
-    accessible(page)
+    page.evaluate("queues => Object.entries(queues).forEach(([k, v]) => localStorage.setItem(k, v))", queues)
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as refused:
+        page.reload()
+        accessible(page)
+    assert refused.value.status == 503, refused.value.status
+    assert refused.value.json()["because"] in ("upstream_key_rejected", "no_library"), refused.value.json()
+    expect(page.get_by_text(WORDS.waitsForLibrary).first).to_be_attached()
+    if pictures := os.environ.get("PICTURES"):
+        page.screenshot(path=f"{pictures}/waits-{browser.browser_type.name}.png")
     recovery = button(page, WORDS.libraryReconnect).or_(button(page, WORDS.settingsYourLibraries))
     recovery.first.wait_for()
     assert wp.request("me", session=session)[0]["id"] == initial
     assert wp.request("me/libraries", session=session)[0]["libraries"][0]["state"] == "needs_relink"
+    assert all(json.loads(kept) for kept in page.evaluate(QUEUES, list(queues)))
     recovery.first.click()
     click(page, "Reconnect this library")
     server.keys.add("synthetic-reader")
     submit(page, path, "synthetic-reader", 200)
     assert wp.request("me/libraries", session=session)[0]["libraries"][0]["state"] == "linked"
     assert wp.request("me", session=session)[0]["id"] == initial
+    arrived(page, wp, session, book, edition, note, queues)
     assert not errors, errors
     page.close()
 

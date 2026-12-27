@@ -5,7 +5,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 
 use super::routes::{Library, Route};
-use super::support::{Refused, error};
+use super::support::{Refused, private_json};
 use super::{annotations, books, reading};
 
 const NEVER_STORABLE: [&str; 13] = [
@@ -56,7 +56,14 @@ pub(super) fn told(reply: Response) -> Response {
         return reply;
     }
     tracing::info!(code, "what an app sent from its queue was refused for now");
-    let mut later = error(StatusCode::SERVICE_UNAVAILABLE, "reader_unavailable");
+    let mut later = private_json(
+        StatusCode::SERVICE_UNAVAILABLE,
+        &serde_json::json!({
+            "code": "reader_unavailable",
+            "because": code,
+            "refused": reply.status().as_u16(),
+        }),
+    );
     if let Some(wait) = reply.headers().get(header::RETRY_AFTER) {
         later.headers_mut().insert(header::RETRY_AFTER, wait.clone());
     }

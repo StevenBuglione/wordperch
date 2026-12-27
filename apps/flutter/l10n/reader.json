@@ -8907,6 +8907,14 @@
     "en": "Your server couldn’t save this page. Your words are kept on this device.",
     "es": "Tu servidor no pudo guardar esta página. Tus palabras se conservan en este dispositivo."
   },
+  "waitsForLibrary": {
+    "en": "Connect your library again. Until then, your latest notes and places stay on this device.",
+    "es": "Vuelve a conectar tu biblioteca. Hasta entonces, tus últimas notas y tu lugar en los libros se quedan en este dispositivo."
+  },
+  "waitsForServer": {
+    "en": "Your server can’t take your latest notes and places yet. They stay on this device until it does.",
+    "es": "Tu servidor aún no puede recibir tus últimas notas ni tu lugar en los libros. Hasta entonces se quedan en este dispositivo."
+  },
   "widePagesSavedHere": {
     "en": "Saved on this device. It will reach your server when you’re back online.",
     "es": "Guardado en este dispositivo. Llegará a tu servidor cuando vuelvas a tener conexión."

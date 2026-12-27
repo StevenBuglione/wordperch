@@ -19,16 +19,18 @@ const _neverStorable = {
 bool neverStorable(ApiFailure answer) => _neverStorable.contains(answer.code);
 
 bool holdsForAll(ApiFailure answer) =>
-    answer.unavailable ||
-    answer.libraryRejected ||
+    answer.status == 0 ||
     answer.status == 401 ||
     answer.status == 429 ||
+    answer.libraryRejected ||
+    answer.libraryAway ||
     answer.code.startsWith('http_') ||
     const {
       'checkpoint_reader_changed',
       'sign_in_required',
       'reader_session_expired',
-      'upstream_unavailable',
-      'reader_unavailable',
       'no_library',
     }.contains(answer.code);
+
+bool needsLibrary(ApiFailure answer) =>
+    answer.libraryRejected || answer.code == 'no_library';
