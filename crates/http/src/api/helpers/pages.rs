@@ -14,6 +14,7 @@ use wordperch_store::{Connection, Error, Result, now};
 
 use super::library::Own;
 use super::told::{Here, Said, lost};
+use super::unread::{self, FAILED, shown};
 use super::{Opened, diary, opened};
 use crate::Services;
 use crate::api::account::{Call, Stop, ok};
@@ -25,7 +26,6 @@ const SHORT: usize = 60;
 const LARGEST: usize = 16_384;
 const MOST_CHANGES: usize = 40;
 pub(super) const INVALID: &str = "invalid_helper";
-const FAILED: &str = "helper_failed";
 
 #[derive(Debug)]
 pub(super) enum Nobody {}
@@ -247,11 +247,17 @@ impl Opened {
     pub(super) fn page<S: Services>(&self, db: &Connection, id: &str) -> Result<t::Helper> {
         self.check::<S>(db)?;
         let helper = self.one::<S>(db, id)?;
+        let page = shown(self.whole::<S>(db, helper.clone()))?;
+        Ok(page.unwrap_or_else(|| unread::page::<S>(helper, self.language)))
+    }
+
+    fn whole<S: Services>(&self, db: &Connection, helper: Helper) -> Result<t::Helper> {
         let made = Made::of::<S>(&helper)?;
         let said = made.said();
         let zone = zone::<S>(db, &helper.principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let lost = lost(&here.own, said);
+        let id = &helper.id;
         let kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
         let written = diary::writes(said.creation).then(|| diary::shown::<S>(db, &here, &helper, &kept));
@@ -353,7 +359,10 @@ impl Opened {
         let zone = zone::<S>(db, principal)?;
         let here = self.here::<S>(db, &zone, zone.day_of(now()));
         let own = S::Helpers::list(db, principal)?;
-        let rows = own.into_iter().map(|helper| self.row(db, &here, &zone, helper));
+        let rows = own.into_iter().map(|helper| {
+            let row = shown(self.row(db, &here, &zone, helper.clone()))?;
+            Ok(row.unwrap_or_else(|| unread::row::<S>(helper, self.language)))
+        });
         let helpers = rows.collect::<Result<Vec<_>>>()?;
         let books = here.pictured(here.own.some(EXAMPLE_BOOKS)?)?;
         let newest = here.own.highlights(EXAMPLE_BOOKS)?;
@@ -475,6 +484,28 @@ impl Opened {
         Ok(t::HelperHistory { runs, versions })
     }
 
+    fn on_home<S: Services>(
+        &self,
+        db: &Connection,
+        here: &Here<'_, S>,
+        helper: Helper,
+    ) -> Result<Option<t::HomeHelper>> {
+        let made = Made::of::<S>(&helper)?;
+        let said = made.said();
+        if !said.creation.shows.iter().any(|show| show.at == Place::Home) || !lost(&here.own, said).is_empty() {
+            return Ok(None);
+        }
+        let kept = S::Helpers::kept(db, &helper.id)?;
+        let card = here.card(said, &kept, self.screen(helper.on_tv))?;
+        Ok((!bare(&card)).then_some(t::HomeHelper {
+            id: helper.id,
+            example: helper.example,
+            name: helper.name,
+            icon: helper.icon,
+            card,
+        }))
+    }
+
     pub(super) fn cards<S: Services>(&self, db: &Connection, zone: &Zone, day: i64) -> Result<Vec<t::HomeHelper>> {
         let here = self.here::<S>(db, zone, day);
         let tv = self.reader.device.is_some();
@@ -483,22 +514,7 @@ impl Opened {
             if helper.state != State::On || (tv && !helper.on_tv) {
                 continue;
             }
-            let made = Made::of::<S>(&helper)?;
-            let said = made.said();
-            if !said.creation.shows.iter().any(|show| show.at == Place::Home) || !lost(&here.own, said).is_empty() {
-                continue;
-            }
-            let card = here.card(said, &S::Helpers::kept(db, &helper.id)?, self.screen(helper.on_tv))?;
-            if bare(&card) {
-                continue;
-            }
-            cards.push(t::HomeHelper {
-                id: helper.id,
-                example: helper.example,
-                name: helper.name,
-                icon: helper.icon,
-                card,
-            });
+            cards.extend(shown(self.on_home(db, &here, helper))?.flatten());
         }
         Ok(cards)
     }

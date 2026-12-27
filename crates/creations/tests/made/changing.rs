@@ -289,6 +289,11 @@ fn a_diary_says_what_it_adds_and_why_it_paused() {
             "It can see your books, how far you are in them and your highlights. It adds to one page in your notes, its own. It never changes or removes anything you wrote.",
             "Puede ver tus libros, por dónde vas en ellos y tus resaltados. Añade a una sola página de tus notas, la suya. Nunca cambia ni borra nada que hayas escrito.",
         ),
+        (
+            Around::Unread,
+            "WordPerch can’t show this one right now. It may need a newer version.",
+            "WordPerch no puede mostrarlo ahora mismo. Puede que necesite una versión más reciente.",
+        ),
         (Around::Dated(SUNDAY - 1), "26 December 2026", "26 de diciembre de 2026"),
         (added, "Reading diary added Emma", "Reading diary añadió Emma"),
         (

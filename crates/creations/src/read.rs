@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod known;
 mod points;
 mod shows;
 mod steps;

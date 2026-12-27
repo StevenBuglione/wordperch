@@ -5,7 +5,7 @@ use wordperch_creations_api::limits;
 use super::points::{choice, filled, how, maybe, needed, sort, tests};
 use crate::json::{Notes, Object, id};
 
-const SOURCES: [(&str, Source); 8] = [
+pub(super) const SOURCES: [(&str, Source); 8] = [
     ("books", Source::Books),
     ("highlights", Source::Highlights),
     ("notes", Source::Notes),
@@ -113,7 +113,7 @@ fn along(inner: &Object<'_>) -> Vec<i64> {
     steps
 }
 
-const WORKS: [&str; 10] = [
+pub(super) const WORKS: [&str; 10] = [
     "keep", "with", "without", "first", "pick", "group", "count", "compare", "step", "ask",
 ];
 
@@ -244,7 +244,7 @@ fn typed(object: &Object<'_>) -> Vec<(String, String)> {
         .collect()
 }
 
-const DEEDS: [&str; 7] = ["put", "set", "message", "join", "shelve", "write", "send"];
+pub(super) const DEEDS: [&str; 7] = ["put", "set", "message", "join", "shelve", "write", "send"];
 
 fn deed(object: &Object<'_>) -> Option<Deed> {
     let (key, value) = object.one_of(&DEEDS)?;
