@@ -18,10 +18,11 @@ class Annotation {
       start = note['start'] as int,
       end = note['end'] as int,
       chapter = note['chapter'] as int?,
+      chapterTitle = note['chapterTitle'] as String?,
       placement = note['placement'] as String?,
       revision = note['revision'] as int? ?? 1;
   final String id, bookId, href, quote, body;
-  final String? placement;
+  final String? placement, chapterTitle;
   bool get anchoredHere => placement == null;
   final int start, end, revision;
   final int? chapter;

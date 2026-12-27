@@ -17,7 +17,7 @@ use super::super::catalog::Reader;
 use super::super::mcp::visible;
 use super::super::reading::signed_in;
 use super::super::support::query;
-use super::put_back;
+use super::{put_back, unnumbered};
 use crate::{Ports, Services};
 
 const GONE: &str = "notebook_page_not_found";
@@ -142,7 +142,8 @@ async fn journal<S: Services>(
     with_book(api, reader, &book).await?;
     let before = query(&parts.uri, "before");
     let read = move |db: &Connection, grant: &Grant, _: i64| {
-        S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())
+        let journal = S::Notebook::journal::<Ports<S>>(db, &grant.id, &book, before.as_deref())?;
+        unnumbered::placed::<S>(db, &grant.id, journal)
     };
     Ok(ok(&personal(api, parts, true, false, read).await?))
 }

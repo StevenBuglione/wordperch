@@ -18834,6 +18834,11 @@
             "description": "Up to 60 highlights, notes and questions no page has used yet, newest first."
           },
           "scrapCount": {"type": "integer"},
+          "unnumbered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteUnnumbered"},
+            "description": "Where the chapters without a number stand that these pages, questions and scraps name. Absent when they name none."
+          },
           "next": {
             "type": "string",
             "description": "Send it back as before for older scraps; absent when these are the last."
@@ -19923,6 +19928,11 @@
           "title": {"type": "string"},
           "bookTitle": {"type": "string"},
           "chapter": {"type": "string"},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "body": {"type": "string"},
           "createdAt": {"type": "integer"},
           "kind": {"type": "string"},
@@ -22946,6 +22956,17 @@
           "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
         }
       },
+      "NoteUnnumbered": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string", "description": "The chapter's name in the book's own table of contents."},
+          "after": {
+            "type": "integer",
+            "description": "The number of the last numbered chapter before it. Absent when it comes before them all."
+          }
+        }
+      },
       "NotebookBook": {
         "type": "object",
         "required": ["book", "title", "pages", "notes", "updatedAt"],
@@ -24053,6 +24074,11 @@
           "quote": {"type": "string"},
           "body": {"type": "string"},
           "chapter": {"type": ["integer", "null"]},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"},
           "placement": {"type": ["string", "null"]},

@@ -76,12 +76,13 @@ impl Chapters {
         let first = self.stretches.get(..=at)?.iter().rposition(|one| one.starts)?;
         let (begins, after) = self.stretches.get(first..)?.split_first()?;
         let going_on = after.iter().take_while(|one| !one.starts);
-        let parts = std::iter::once(begins).chain(going_on).map(|one| Part {
+        let own: Vec<&Stretch> = std::iter::once(begins).chain(going_on).collect();
+        let parts = own.iter().map(|one| Part {
             href: one.href.clone(),
             start: one.offset,
             end: one.ends,
         });
-        Some((begins.number, parts.collect()))
+        Some((own.last()?.number, parts.collect()))
     }
 
     pub(super) fn at(&self, href: &str, offset: i32) -> Option<Here> {
@@ -189,6 +190,26 @@ mod tests {
         assert_eq!(left("two", 499), Some((2, 1)), "the last letters are still some words");
         assert_eq!(left("two", 500), Some((3, 200)));
         assert_eq!(left("three", 0), None);
+    }
+
+    #[test]
+    fn a_parts_own_page_has_its_name_and_the_words_and_place_of_the_chapter_it_opens() {
+        let part = Stretch {
+            number: None,
+            title: Some("Part One".into()),
+            ..stretch("one", (0, 100), 1, true, 20)
+        };
+        let chapters = Chapters::of(vec![
+            part,
+            stretch("two", (0, 1000), 1, false, 200),
+            stretch("three", (0, 1000), 2, true, 200),
+        ])
+        .unwrap();
+        let here = chapters.at("one", 0).unwrap();
+        assert_eq!((here.number, here.title.as_deref()), (None, Some("Part One")));
+        assert_eq!((here.words_left, chapters.count), (220, 2));
+        let (number, parts) = chapters.around("one", 0).unwrap();
+        assert_eq!((number, parts.len()), (Some(1), 2));
     }
 
     #[test]

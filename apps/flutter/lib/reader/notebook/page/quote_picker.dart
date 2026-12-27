@@ -7,6 +7,7 @@ import '../../../data/notes.dart';
 import '../../../domain/note_facts.dart' show readingCopy;
 import '../../../domain/notebook/block.dart';
 import '../../../kit.dart';
+import '../../chapter_name.dart' show chapterSpoken;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import 'sheet.dart';
@@ -123,12 +124,9 @@ class _QuotePickerState extends State<_QuotePicker> {
                             ).copyWith(fontStyle: FontStyle.italic),
                           ),
                           if (said.isNotEmpty) text(said, 15, lines: 2),
-                          if (note.chapter case final chapter?)
-                            text(
-                              w.liveChapter(chapter),
-                              15,
-                              color: tone.coverCaption,
-                            ),
+                          if (chapterSpoken(w, note.chapter, note.chapterTitle)
+                              case final place?)
+                            text(place, 15, color: tone.coverCaption),
                         ],
                       ),
                     ),

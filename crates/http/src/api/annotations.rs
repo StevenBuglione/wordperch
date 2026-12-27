@@ -33,9 +33,9 @@ use query::{Number, Query};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
-use super::changes;
 use super::key_limit;
 use super::support::private;
+use super::{changes, chapter_names};
 use crate::Services;
 use crate::api::access::Token;
 
@@ -349,7 +349,7 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
             .is_some_and(|a| !(1..=256).contains(&utf16::utf16_len(a)));
     let first = before.is_none();
     let limit = key_limit::of_request(api, parts).await?;
-    let page = super::account::personal(api, parts, display, false, move |db, g, now| {
+    let (mut page, editions) = super::account::personal(api, parts, display, false, move |db, g, now| {
         if refused {
             return Err(Error::Failure("invalid_catalog_query"));
         }
@@ -371,9 +371,11 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
         } else {
             serde_json::json!({})
         };
-        Ok(notebook::Page { notes, more, forms })
+        let editions = chapter_names::editions::<S>(db, &g.id, notes.iter().filter_map(|note| note.book_id.as_ref()))?;
+        Ok((notebook::Page { notes, more, forms }, editions))
     })
     .await?;
+    chapter_names::kept_notes(api, &editions, &mut page.notes).await;
     Ok(ok(&page))
 }
 
@@ -418,7 +420,7 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
         S::LibraryHighlights::page(db, &g.id, &checked?, cursor.as_deref(), kept.books())
     })
     .await?;
-    super::chapter_names::highlights(api, &mut page.highlights).await;
+    chapter_names::highlights(api, &mut page.highlights).await;
     Ok(ok(&page))
 }
 
