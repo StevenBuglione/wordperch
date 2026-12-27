@@ -99,7 +99,7 @@ With the row showing, Left and Right move along it.
 
 ## Playback and place
 
-- **Playback.** Opening a book, resuming it, changing mode, closing a sheet, returning to the app and returning from a chat never start sound. One Play does. The TV's Listen button above is a Play. After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone).
+- **Playback.** Opening a book, resuming it, changing mode, closing a sheet, returning to the app and returning from a chat never start sound. One Play does. The TV's Listen button above is a Play. So are **Listen** and **Resume** with a play triangle on an audiobook and a chapter chosen on its page. The bar's title and a link to an audiobook open it paused. After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone).
 - **Place.** Changing mode keeps the exact word, and going back to Page returns to the same page. Closing a sheet, a note or an answer returns to the same place. Words that were picked stay picked, except where Ask or Explain opened beside the page on a tablet and the page was laid out again.
 
 ## Interaction count

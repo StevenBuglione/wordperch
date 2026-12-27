@@ -187,8 +187,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     context,
     session,
     open,
-    read,
-    hear,
+    (book, [place]) => book.recorded ? openHeard(book) : read(book, place),
+    (book) => book.heard?.playable ?? false ? openHeard(book) : hear(book),
     selectLink,
     askLink,
     settings,
@@ -1026,6 +1026,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
       play: () => unawaited(hear(spot.book)),
+      listen: () => unawaited(openHeard(spot.book)),
       tv: offer?.beside(spot.book.id, withTv),
       ask:
           widget.reader.canAsk &&
@@ -1228,6 +1229,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           false,
           from,
         );
+
+  Future<void> openHeard(CatalogBook book) =>
+      playBook(context, session, book, plays: session.api.isDisplay);
 
   bool _beginning = false;
   Future<void> again(CatalogBook book, [ReadingWay? way]) async {
