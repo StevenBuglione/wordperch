@@ -43,7 +43,7 @@ The rules are in [the lock's domain model](../../../apps/flutter/lib/domain/app_
 - A recording plays on while the app is locked, and a headset's pause and play work.
 - A call that was answered while the app asked, and one after **Cancel**, led to one new question on return and no more.
 
-The Android app has no links or shortcuts that open a page in it. Its two entrances are its icon and its notifications. An iPhone also has Spotlight.
+The Android app has no links or shortcuts that open a page in it. Its two entrances are its icon and its notifications. The iPhone app also has books in Spotlight, which are taken out while the lock is on, and the shortcut **Continue Reading** for Siri and Shortcuts. Neither has been checked with the lock on an iPhone yet.
 
 ## Limits
 

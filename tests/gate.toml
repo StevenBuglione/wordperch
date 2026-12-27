@@ -226,6 +226,7 @@ files = [
   "tests/integration/flutter_android_focus.py",
   "tests/integration/flutter_android_startup.py",
   "tests/integration/flutter_app_lock.py",
+  "tests/integration/flutter_app_lock_apple.py",
   "tests/integration/flutter_apple.py",
   "tests/integration/flutter_bravia.py",
   "tests/integration/flutter_bravia_navigation.py",
