@@ -11,11 +11,18 @@ import '../voice/reader_hands.dart';
 typedef PagePassage = ({String href, ReadRange range, String quote});
 
 class OpenBook {
-  const OpenBook(this.book, this.reader, this.places, {required this.talked});
+  const OpenBook(
+    this.book,
+    this.reader,
+    this.places, {
+    required this.talked,
+    required this.contents,
+  });
   final CatalogBook book;
   final ReadingSession reader;
   final Places places;
   final void Function(VoiceDeeds? deeds) talked;
+  final void Function() contents;
 
   int? get chapter => chapterNumber(reader);
 
@@ -41,6 +48,7 @@ class OpenBook {
         SessionHands(reader, places, place),
         VoiceReceipts(reader.editions.api),
         until: chosen?.end,
+        contents: contents,
       )..onPlaying = plays,
     );
   }

@@ -454,6 +454,9 @@ pub fn explain(reason: &str) -> String {
             "The reader may mean one paragraph back, or where they were before the jump. Nothing was done: ask them which."
         }
         "voice_unclear_chapter" => "It isn't clear which chapter the reader means. Nothing was done: ask them.",
+        "voice_chapters_only_named" => {
+            "This book's chapters have names, not numbers, so no chapter has that number. Nothing was done. Say so in plain words and offer the names from list_chapters. Never count to a chapter or pick one for them."
+        }
         "voice_unclear_passage" => {
             "It isn't clear which passage the reader means, as they have moved since. Nothing was saved: ask them to say it again there."
         }

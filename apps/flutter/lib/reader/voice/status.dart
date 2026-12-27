@@ -91,6 +91,7 @@ extension DeedWords on VoiceDeed {
     DeedState.unclear => switch (reason) {
       'back' => w.voiceUnclearBack,
       'chapter' => w.voiceUnclearChapter,
+      VoiceDeed.onlyNamed => w.voiceChaptersOnlyNamed,
       'passage' => w.voiceUnclearPassage,
       'words' => w.voiceUnclearWords,
       _ => w.voiceUnclearAction,

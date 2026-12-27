@@ -255,7 +255,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return _chat ??= ChatHub(
       context,
       session,
-      page: OpenBook(widget.book, r, places, talked: talked),
+      page: OpenBook(
+        widget.book,
+        r,
+        places,
+        talked: talked,
+        contents: () => _contents(r),
+      ),
     )..live.addListener(_voiced);
   }
 
@@ -370,6 +376,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         widget.book,
         desk,
         places: places,
+        contents: () => _contents(r),
       ),
       _ => null,
     };
@@ -969,6 +976,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.book,
             desk,
             places: places,
+            contents: () => _contents(r),
             selection: range,
           ),
         );

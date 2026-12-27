@@ -7389,6 +7389,7 @@ class ReaderStrings {
   String get voiceBookmarked => _language == 'es' ? "Marcador añadido." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķɱåŕķ åđđéđ. ŏñé⟧" : "Bookmark added.";
   String get voiceBookmarks => _language == 'es' ? "Puede añadir un marcador aquí si se lo pides." : kDebugMode && _language == 'en-XA' ? "⟦Îţ çåñ åđđ å ƀööķɱåŕķ ĥéŕé ŵĥéñ ýöû åšķ. ŏñé ţŵŏ ţĥŕé⟧" : "It can add a bookmark here when you ask.";
   String voiceChapterAsk(Object? v1) => _language == 'es' ? "¿Ir al capítulo $v1?" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţö çĥåþţéŕ $v1? ŏñé⟧" : "Go to chapter $v1?";
+  String get voiceChaptersOnlyNamed => _language == 'es' ? "Los capítulos de este libro tienen nombre, no número." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀööķ’š çĥåþţéŕš ĥåʋé ñåɱéš, ñöţ ñûɱƀéŕš. ŏñé ţŵŏ ţĥŕéé⟧" : "This book’s chapters have names, not numbers.";
   String get voiceCheck => _language == 'es' ? "Comprobar" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ŏñ⟧" : "Check";
   String get voiceForwardAsk => _language == 'es' ? "¿Avanzar?" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ƒöŕŵåŕđ? ŏñé⟧" : "Go forward?";
   String voiceGoes(Object? v1) => _language == 'es' ? "Tu voz y este pasaje se envían a $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ʋöîçé åñđ ţĥîš þåššåĝé ĝö ţö $v1. ŏñé ţŵŏ ţĥ⟧" : "Your voice and this passage go to $v1.";

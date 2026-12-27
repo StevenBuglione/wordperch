@@ -26,6 +26,8 @@ class DeedCard extends StatelessWidget {
           if (deed != null && deed.undoable) _Choice(w.voiceUndo, deeds.undo),
           if (deed?.state == DeedState.unknown)
             _Choice(w.voiceCheck, deeds.checkAgain),
+          if (deeds.chapterList case final open?)
+            _Choice(w.readerContents, open),
           if (deeds.wayBack != null) _Choice(w.voiceBackHere, deeds.goBack),
         ],
       ];

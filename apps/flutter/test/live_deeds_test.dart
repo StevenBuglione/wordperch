@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
 import 'package:wordperch_playground/reader/composer/composer.dart';
+import 'package:wordperch_playground/reader/contents/sheet.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/notes/writing.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -89,6 +91,11 @@ void main() {
       );
       await tour.settle(20);
       expect(shown('Go back').hitTestable(), findsOneWidget);
+      expect(
+        shown('Moved in the book.'),
+        findsOneWidget,
+        reason: 'its chapters have only names',
+      );
       await photograph(tour, 'live-go-back');
       await tester.pump(const Duration(seconds: 9));
       await tour.settle(20);
@@ -100,6 +107,46 @@ void main() {
       expect(shown('Go back'), findsNothing);
     });
   });
+
+  testWidgets(
+    'a chapter asked by number offers the list where only names are',
+    (tester) async {
+      await calling(tester, (tour, deeds) async {
+        final from = deeds.hands.place;
+        deeds.unclear(const VoiceUnclear(reason: 'only_named'));
+        await tour.settle(20);
+        expect(
+          shown('This book’s chapters have names, not numbers.').hitTestable(),
+          findsOneWidget,
+        );
+        for (final said in [
+          'This book’s chapters have names, not numbers.',
+          'Contents',
+        ]) {
+          final line = tester.renderObject<RenderParagraph>(shown(said));
+          expect(line.didExceedMaxLines, isFalse, reason: said);
+        }
+        await photograph(tour, 'live-only-named');
+        deeds.unclear(const VoiceUnclear(reason: 'action'));
+        await tour.settle(20);
+        final asks = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byType(LiveStage),
+            matching: find.textContaining('I’m not sure what to do'),
+          ),
+        );
+        expect(asks.didExceedMaxLines, isFalse);
+        await photograph(tour, 'live-unclear');
+        deeds.unclear(const VoiceUnclear(reason: 'only_named'));
+        await tour.settle(20);
+        await tester.tap(shown('Contents'));
+        await tour.settle(40);
+        expect(find.byType(ContentsSheet).hitTestable(), findsOneWidget);
+        expect(deeds.hands.place, from, reason: 'nothing moved by itself');
+        await photograph(tour, 'live-only-named-list');
+      });
+    },
+  );
 
   testWidgets('a note shows its passage before it is saved', (tester) async {
     await calling(tester, (tour, deeds) async {
