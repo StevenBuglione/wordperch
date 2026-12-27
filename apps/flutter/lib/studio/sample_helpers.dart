@@ -21,6 +21,7 @@ class SampleHelpers {
     'reading-order': 'Read in order',
     'writers-i-like': 'More by writers I like',
     'keep-finished': 'Keep what I finish',
+    'reading-diary': 'Reading diary',
   };
   static Iterable<String> get all => _names.keys;
 
@@ -37,10 +38,17 @@ class SampleHelpers {
   };
   static const _counts = {'1': 'one', '2': 'two', '3': 'three'};
   static const _seen = {'6': 'six', '8': 'eight', '12': 'twelve'};
+  static const _lines = {
+    '0': 'no lines from it',
+    '1': 'the last line you highlighted',
+    '3': 'the last three lines you highlighted',
+  };
   static const quote =
       'She counted the lamps along the harbour until the sea ran out of dark.';
 
   String keep(String example) => _keep(example, const {}).id;
+
+  void deletePage(String id) => _kept[id]!.torn = true;
 
   void show(String id) => _kept[id]!.onTv = true;
 
@@ -50,6 +58,7 @@ class SampleHelpers {
       'time': '16:00',
       'choices.evening': '180',
       'choices.shelf': '',
+      'choices.lines': '1',
       if (example == 'morning-line') 'time': '07:30',
       if (example case 'reading-order' || 'keep-finished')
         'choices.shelf': 'collection-rainy',
@@ -83,7 +92,7 @@ class SampleHelpers {
     'offer': offered && !_closed.contains('offer') && _kept.isEmpty,
     'cards': [
       for (final one in _kept.values)
-        if (one.on)
+        if (one.on && one.example != 'reading-diary')
           {
             'id': one.id,
             'example': one.example,
@@ -159,7 +168,10 @@ class SampleHelpers {
       case ('DELETE', []):
         return _done(() => _kept.remove(one.id));
       case (_, []):
-        if (body['on'] case final bool on) one.on = on;
+        if (body['on'] case final bool on) {
+          one.on = on;
+          if (on) one.torn = false;
+        }
         if (body['onTv'] case final bool onTv) one.onTv = onTv;
         if (body['messages'] case final int most) one.messages = most;
         if (_chosen(body) case final chosen when chosen.isNotEmpty) {
@@ -219,6 +231,7 @@ class SampleHelpers {
       'books': <Json>[],
       'quote': {'text': quote, 'book': _book(1)},
     },
+    'reading-diary' => {'books': <Json>[], 'diary': _diary(one)},
     'reading-order' || 'keep-finished' => {
       'books': [
         if (!_asks(one))
@@ -235,6 +248,35 @@ class SampleHelpers {
       'books': [for (var i = 0; i < 4; i++) _book(i, place: true)],
     },
   };
+
+  static const _days26 = [
+    '26 December 2026',
+    '14 December 2026',
+    '2 December 2026',
+  ];
+
+  Json _diary(_Kept one) {
+    final many = int.parse(one.chosen['choices.lines'] ?? '1');
+    return {
+      if (one.id.isNotEmpty && !one.torn) 'page': 'sample-diary',
+      'title': 'Reading diary',
+      'entries': [
+        for (var i = one.id.isEmpty ? 0 : one.undone.length; i < 3; i++)
+          {
+            'book': _book(i + 2, day: _days26[i]),
+            'lines': [
+              if (i != 1)
+                for (final line in [
+                  quote,
+                  'Nobody had asked the river.',
+                  'It was enough to begin with.',
+                ].take(many))
+                  line,
+            ],
+          },
+      ].take(one.id.isEmpty ? 3 : 1).toList(),
+    };
+  }
 
   bool _waits(_Kept one) => loses && one.example == 'sunday-pick';
 
@@ -298,51 +340,52 @@ class SampleHelpers {
   );
 
   List<Json> _also(_Kept one) => [
-    {
-      'words': switch (one.example) {
-        'sunday-pick' => [
-          _says('On Home, you see the last '),
-          _count(one, 'latest', _seen),
-          _says('.'),
-        ],
-        'morning-line' => [_says('On Home, you see the latest one.')],
-        'writers-i-like' => [
-          _says('On Home, you see the last '),
-          _count(one, 'latest', _seen),
-          _says('.'),
-        ],
-        'reading-order' => [
-          _says('On Home, you see up to '),
-          _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
-          _says(' books from '),
-          _orderShelf(one),
-          _says(' you haven’t finished.'),
-        ],
-        'keep-finished' => [
-          _says('On Home, you see up to '),
-          _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
-          _says(' books from '),
-          _orderShelf(one),
-          _says('.'),
-        ],
-        _ => [
-          _says('On Home, you see up to '),
-          _count(one, 'latest', _seen),
-          _says(' books you’re reading, at least '),
-          _word(
-            '75',
-            'percent',
-            'How far',
-            '75',
-            'one',
-            options: {
-              for (final far in ['50', '75', '90']) far: far,
-            },
-          ),
-          _says('% through.'),
-        ],
+    if (one.example != 'reading-diary')
+      {
+        'words': switch (one.example) {
+          'sunday-pick' => [
+            _says('On Home, you see the last '),
+            _count(one, 'latest', _seen),
+            _says('.'),
+          ],
+          'morning-line' => [_says('On Home, you see the latest one.')],
+          'writers-i-like' => [
+            _says('On Home, you see the last '),
+            _count(one, 'latest', _seen),
+            _says('.'),
+          ],
+          'reading-order' => [
+            _says('On Home, you see up to '),
+            _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
+            _says(' books from '),
+            _orderShelf(one),
+            _says(' you haven’t finished.'),
+          ],
+          'keep-finished' => [
+            _says('On Home, you see up to '),
+            _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
+            _says(' books from '),
+            _orderShelf(one),
+            _says('.'),
+          ],
+          _ => [
+            _says('On Home, you see up to '),
+            _count(one, 'latest', _seen),
+            _says(' books you’re reading, at least '),
+            _word(
+              '75',
+              'percent',
+              'How far',
+              '75',
+              'one',
+              options: {
+                for (final far in ['50', '75', '90']) far: far,
+              },
+            ),
+            _says('% through.'),
+          ],
+        },
       },
-    },
   ];
 
   List<Json> _noticed(_Kept one) => switch (one.example) {
@@ -350,6 +393,18 @@ class SampleHelpers {
       _says(
         'When a book is added by the same author as one you’ve finished, it sends you a message.',
       ),
+    ],
+    'reading-diary' => [
+      _says('When you finish a book, it goes into your reading diary with '),
+      _word(
+        _lines[one.chosen['choices.lines']]!,
+        'choices.lines',
+        'What goes with each book',
+        one.chosen['choices.lines']!,
+        'one',
+        options: _lines,
+      ),
+      _says('.'),
     ],
     'keep-finished' => [
       _says('When you finish a book, it goes into '),
@@ -382,7 +437,11 @@ class SampleHelpers {
   );
 
   List<Json> _sentences(_Kept one) => [
-    if (one.example case 'reading-order' || 'writers-i-like' || 'keep-finished')
+    if (one.example
+        case 'reading-order' ||
+            'writers-i-like' ||
+            'keep-finished' ||
+            'reading-diary')
       {'words': _noticed(one)}
     else if (one.example != 'nearly-done')
       {
@@ -493,12 +552,14 @@ class SampleHelpers {
               ? 'Next one Sunday at 4 pm'
               : switch (one.example) {
                   'reading-order' ||
+                  'reading-diary' ||
                   'keep-finished' => 'When you finish a book',
                   'writers-i-like' => 'This Sunday',
                   _ => 'On your Home',
                 },
           'books': _pictured(one),
-          if (one.example == 'morning-line') 'quote': quote,
+          if (one.example case 'morning-line' || 'reading-diary')
+            'quote': quote,
         },
     ],
     'examples': [
@@ -516,6 +577,7 @@ class SampleHelpers {
   List<Object?> _pictured(_Kept one) => switch (one.example) {
     'sunday-pick' => [for (var i = 0; i < 3; i++) _book(one.picked + 1 + i)],
     'nearly-done' => [_book(0, place: true)],
+    'reading-diary' => [if (one.id.isNotEmpty) _book(2)],
     'reading-order' || 'keep-finished' => [
       if (one.id.isNotEmpty)
         for (var i = 2; i < 5; i++) _book(i),
@@ -529,7 +591,7 @@ class SampleHelpers {
 
   String _state(_Kept one) => _waits(one)
       ? 'waiting'
-      : one.on
+      : one.on && !one.torn
       ? 'on'
       : 'paused';
 
@@ -541,6 +603,8 @@ class SampleHelpers {
       'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.',
     'keep-finished' =>
       'It can see your books and how far you are in them. It can put books in the collection you choose, and you can take that back. It doesn’t ask an AI.',
+    'reading-diary' =>
+      'It can see your books, how far you are in them and your highlights. It adds to one page in your notes, its own. It never changes or removes anything you wrote.',
     _ => _seesBooks,
   };
 
@@ -550,6 +614,7 @@ class SampleHelpers {
       'time': example == 'morning-line' ? '07:30' : '16:00',
       'choices.evening': '180',
       'choices.shelf': '',
+      'choices.lines': '1',
       ...chosen,
     }, 0);
     return {
@@ -562,6 +627,7 @@ class SampleHelpers {
         'sunday-pick' => 'Your first Sunday',
         'morning-line' => 'Your first morning',
         'writers-i-like' => 'It would have found',
+        'reading-diary' => 'Your last few books would look like this',
         _ => 'Right now',
       },
       'card': example == 'sunday-pick'
@@ -597,6 +663,9 @@ class SampleHelpers {
       _ => 'Before',
     },
     if (one.example == 'sunday-pick') 'next': 'Sunday at 4 pm',
+    if (one.torn)
+      'stopped':
+          'Its page isn’t in your notes any more, so it paused. Turn it on again and it starts a new page.',
     'may': _may(one.example),
   };
 
@@ -613,7 +682,7 @@ class SampleHelpers {
             'told': i == 1,
             'undo': one.undone.contains(i) ? 'done' : 'possible',
           },
-      if (one.example == 'keep-finished')
+      if (one.example case 'keep-finished' || 'reading-diary')
         {
           'id': 'run-1',
           'when': _when.first,
@@ -653,4 +722,5 @@ class _Kept {
   int messages = 1;
   bool on = true;
   bool onTv = false;
+  bool torn = false;
 }

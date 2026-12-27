@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/helpers.dart';
 import 'package:wordperch_playground/reader/changes_elsewhere.dart';
+import 'package:wordperch_playground/reader/connections/automations.dart';
 import 'package:wordperch_playground/reader/helpers/list_page.dart';
 import 'package:wordperch_playground/reader/helpers/on_home.dart';
 import 'package:wordperch_playground/reader/helpers/page.dart';
@@ -121,6 +122,120 @@ void main() {
     await tour.tap('Take it back');
     expect(tour.labels, contains('Taken back'));
   });
+
+  _tour('a diary is shown before it is kept, then opened and taken back', (
+    tour,
+    helpers,
+  ) async {
+    final opened = <String>[];
+    tour.session.openNote = (_, id) => opened.add(id);
+    await _list(tour);
+    await tour.tap('Reading diary');
+    expect(
+      find.text('Your last few books would look like this'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('26 December 2026'), findsOneWidget);
+    expect(find.textContaining('She counted the lamps'), findsNWidgets(2));
+    await tour.tap('What goes with each book: the last line you highlighted');
+    await tour.tap('no lines from it');
+    expect(find.textContaining('She counted the lamps'), findsNothing);
+    await tour.tap('Keep');
+    expect(find.textContaining('14 December 2026'), findsNothing);
+    await tour.tap('Open Reading diary');
+    expect(opened, ['sample-diary']);
+    await tour.tap('Changes');
+    await tour.tap('Take it back');
+    expect(tour.labels, contains('Taken back'));
+    await _back(tour);
+    expect(find.textContaining('14 December 2026'), findsOneWidget);
+  });
+
+  _tour('a diary whose page is gone says why and can start a new one', (
+    tour,
+    helpers,
+  ) async {
+    helpers.deletePage(helpers.keep('reading-diary'));
+    await _list(tour);
+    await tour.tapStarting('Reading diary');
+    expect(find.textContaining('Its page isn’t in your notes'), findsOneWidget);
+    expect(tour.labels, isNot(contains('Open Reading diary')));
+    await tour.tapStarting('On');
+    expect(find.textContaining('Its page isn’t in your notes'), findsNothing);
+    expect(tour.labels, contains('Open Reading diary'));
+  });
+
+  _tour(
+    'what is sent elsewhere stands below the helpers and opens its page',
+    (tour, helpers) async {
+      helpers.keep('nearly-done');
+      await _list(tour);
+      expect(find.text('Sent elsewhere'), findsOneWidget);
+      expect(
+        tour.labels,
+        containsAll([
+          'When you highlight something, it goes to Readwise',
+          'Your highlights, notes and finished books go to a folder on your server, Paused',
+          'When you finish a book, it goes to Bird log, The last one didn’t arrive',
+        ]),
+      );
+      await tour.tapStarting('When you highlight something');
+      expect(find.byType(Automations), findsOneWidget);
+      expect(tour.labels, contains('Automations'));
+    },
+    replies: {
+      'me/automations': {
+        'targets': [
+          {
+            'target': 'plugin',
+            'label': 'Bird log',
+            'plugin': 'bird',
+            'hook': 'log',
+            'events': ['book.finished'],
+            'available': true,
+          },
+        ],
+        'automations': [
+          {
+            'id': 'a',
+            'label': 'Readwise',
+            'target': 'readwise',
+            'events': ['highlight.created'],
+            'paused': false,
+            'last': {'state': 'delivered', 'at': 1766000000},
+          },
+          {
+            'id': 'b',
+            'label': 'Reading',
+            'target': 'markdown',
+            'events': ['note.created', 'highlight.created', 'book.finished'],
+            'paused': true,
+          },
+          {
+            'id': 'c',
+            'label': 'My log',
+            'target': 'plugin',
+            'plugin': 'bird',
+            'hook': 'log',
+            'events': ['book.finished'],
+            'paused': false,
+            'last': {'state': 'failed', 'at': 1766000000},
+          },
+        ],
+      },
+    },
+  );
+
+  _tour(
+    'nothing is said about sending when nothing is sent',
+    (tour, helpers) async {
+      await _list(tour);
+      expect(find.text('Sent elsewhere'), findsNothing);
+    },
+    replies: {
+      'me/automations': {'targets': <Object>[], 'automations': <Object>[]},
+    },
+  );
 
   _tour('an open page shows what its helper picked meanwhile', (
     tour,

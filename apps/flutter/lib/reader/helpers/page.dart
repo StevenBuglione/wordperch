@@ -23,6 +23,7 @@ import '../phone_chrome.dart';
 import '../settings/phone_rows.dart';
 import 'changes_page.dart';
 import 'choose.dart';
+import 'diary.dart';
 import 'parts.dart';
 import 'remove_sheet.dart';
 import 'told.dart';
@@ -185,7 +186,10 @@ class _HelperPageState extends State<HelperPage> {
     final lost = helper.state == HelperState.waiting
         ? lostWord(helper.sentences.followedBy(helper.also))
         : null;
-    final book = helper.card.books.firstOrNull ?? helper.card.quote?.book;
+    final book =
+        helper.card.books.firstOrNull ??
+        helper.card.quote?.book ??
+        helper.card.diary?.entries.firstOrNull?.book;
     return GroupLight(
       session,
       book == null ? null : coverOf(book),
@@ -281,6 +285,7 @@ class _HelperPageState extends State<HelperPage> {
 
   List<Widget> _result(BuildContext context, Helper helper) {
     final card = helper.card;
+    if (card.diary case final diary?) return _diary(context, helper, diary);
     if (card.quote case final quote?) {
       final book = quote.book;
       return [
@@ -346,6 +351,29 @@ class _HelperPageState extends State<HelperPage> {
             press.words,
             () => unawaited(_press(press)),
             busy: _pressing,
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _diary(BuildContext context, Helper helper, HelperDiary diary) {
+    final entries = diary.entries;
+    return [
+      _name(helper, helper.name_),
+      gap(entries.isEmpty ? 10 : 20),
+      _page(
+        entries.isEmpty
+            ? const DiaryEmpty()
+            : DiaryPaper(session, entries, open: _book),
+      ),
+      if ((diary.page, session.openNote) case (final id?, final open?)) ...[
+        gap(18),
+        _page(
+          HelperButton(
+            context.words.helpersOpenPage(diary.title),
+            () => open(context, id),
+            icon: Icons.history_edu_outlined,
           ),
         ),
       ],

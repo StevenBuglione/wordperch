@@ -19,6 +19,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../settings/route.dart';
 import 'choose.dart';
+import 'diary.dart';
 import 'page.dart';
 import 'parts.dart';
 import 'told.dart';
@@ -143,7 +144,10 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
   );
 
   Widget _shown(BuildContext context, HelperPreview preview, double status) {
-    final first = preview.card.books.firstOrNull ?? preview.card.quote?.book;
+    final first =
+        preview.card.books.firstOrNull ??
+        preview.card.quote?.book ??
+        preview.card.diary?.entries.firstOrNull?.book;
     final asks = lostWord(preview.sentences.followedBy(preview.also));
     return GroupLight(
       widget.session,
@@ -239,6 +243,29 @@ class _Promise extends StatelessWidget {
       align: TextAlign.center,
       color: quietOnTint(context),
     );
+    if (card.diary case final diary?) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          gap(18),
+          text(
+            diary.title,
+            PhoneText.page.size,
+            weight: FontWeight.w700,
+            tracking: -.9,
+            height: 1.12,
+          ),
+          gap(6),
+          if (diary.entries.isEmpty)
+            const DiaryEmpty()
+          else ...[
+            Align(alignment: AlignmentDirectional.centerStart, child: title),
+            gap(16),
+            DiaryPaper(session, diary.entries),
+          ],
+        ],
+      );
+    }
     if (card.quote case final quote?) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
