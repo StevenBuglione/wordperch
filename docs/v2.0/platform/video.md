@@ -760,6 +760,8 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Watch History** is a page of its own, from the clock on *Films & Series* and, on a wide Library, beside *Collections*
   while the films are shown. It lists what was watched by day, each film once a day. *Clear* empties the list and keeps
   every place. It is only on the reader's own devices, never on a TV, and is read only when it is opened.
+- **Addresses.** In a browser, a film's page, *Films & Series* and Watch History open again after a reload, with
+  Forward, or from a link.
 - **The next episode** starts after ten seconds unless Back stops it, and never more than three in a row without a
   press.
 - **Off the TV.** A reader can keep a film or series off every TV from their phone. TVs can't undo it.

@@ -148,8 +148,18 @@ class _FilmHistoryPageState extends State<FilmHistoryPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: EdgeInsets.only(top: i == 0 ? 0 : 26, bottom: 8),
-                  child: FrontHeading(chatDay(context, day, now)),
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 26, bottom: 6),
+                  child: Semantics(
+                    container: true,
+                    header: true,
+                    child: text(
+                      chatDay(context, day, now),
+                      PhoneText.heading.size,
+                      weight: FontWeight.w700,
+                      tracking: -.55,
+                      height: 1.18,
+                    ),
+                  ),
                 ),
                 for (final one in films) _line(context, one),
               ],
