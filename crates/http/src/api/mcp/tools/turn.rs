@@ -134,7 +134,7 @@ pub(super) async fn turn<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, call
     if grant.live_tools().contains(&call.tool) {
         return match on_stage(api, grant, call).await {
             Ok(told) => {
-                grant.emit(event("done", Some(call.tool.title.to_owned())));
+                grant.emit(event("done", None));
                 S::McpRpc::result(&told)
             }
             Err(stage) if of_the_book(stage.reason) => refused_book(why_no_book(api, grant, call).await),
