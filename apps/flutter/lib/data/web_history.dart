@@ -13,9 +13,10 @@ extension type _Step(web.PopStateEvent event) implements web.PopStateEvent {
 }
 
 class WebHistory implements BrowserHistory {
-  WebHistory() {
+  WebHistory(this.named) {
     ui_web.urlStrategy = null;
   }
+  final String Function(ReaderLocation) named;
   StreamSubscription<web.PopStateEvent>? _changes;
   @override
   void listen(HistoryEvent? change) {
@@ -37,11 +38,7 @@ class WebHistory implements BrowserHistory {
           });
   }
 
-  void _title(ReaderLocation location) {
-    web.document.title = location.title.isEmpty
-        ? 'WordPerch'
-        : '${location.title} · WordPerch';
-  }
+  void _title(ReaderLocation location) => web.document.title = named(location);
 
   @override
   void replace(int depth, ReaderLocation location) {

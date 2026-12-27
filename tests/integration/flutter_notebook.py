@@ -42,7 +42,8 @@ def verify(engine, width, height):
             accessible(page)
             older_notes(page)
             click(page, NOTE)
-            expect(button(page, WORDS.notesUnpin)).to_be_visible()
+            # The pins of this device are read after the page is up, which takes seconds on a busy computer.
+            expect(button(page, WORDS.notesUnpin)).to_be_visible(timeout=20000)
             click(page, WORDS.notesUnpin)
             click(page, WORDS.notesBackToList)
             click(page, WORDS.notesNewNote)
@@ -124,6 +125,14 @@ def verify(engine, width, height):
                 page.keyboard.press("Escape")
                 page.wait_for_timeout(300)
                 click(page, WORDS.clientNotebookTools)
+                expect(button(page, WORDS.notesSelect)).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(button(page, WORDS.notesSelect)).to_have_count(0)
+            # A mouse that rests on the button shows its hint, which must not take the Escape meant for the menu.
+            for _ in range(6 if width > 600 else 0):
+                page.mouse.move(width * .6, height * .9)
+                page.wait_for_timeout(300)
+                button(page, WORDS.clientNotebookTools).click()
                 expect(button(page, WORDS.notesSelect)).to_be_visible()
                 page.keyboard.press("Escape")
                 expect(button(page, WORDS.notesSelect)).to_have_count(0)

@@ -55,6 +55,7 @@ async fn no_model_hears_what_plays_or_which_music_goes_with_a_book() {
         passage: false,
         project: false,
         pages: false,
+        helpers: false,
     });
     assert!(tools.len() > 10, "{tools:?}");
     for book in [Some(BOOK), None] {

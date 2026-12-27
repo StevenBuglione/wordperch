@@ -500,6 +500,7 @@ fn no_ai_tool_offers_what_was_recorded() {
         passage: true,
         project: false,
         pages: true,
+        helpers: true,
     };
     let names = <crate::Tested as crate::Services>::McpTools::turn_names(every);
     assert!(names.len() > 5);

@@ -53,5 +53,6 @@ pub(super) fn page<S: Services>(helper: Helper, language: Language) -> t::Helper
         next: None,
         may: String::new(),
         stopped: Some(S::Creations::around(Around::Unread, language)),
+        fingerprint: None,
     }
 }

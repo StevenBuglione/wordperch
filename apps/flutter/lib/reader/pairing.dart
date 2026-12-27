@@ -58,10 +58,15 @@ class _DevicesPage extends State<DevicesPage> {
     try {
       final target = device ?? await service.review(code);
       if (!mounted) return;
-      final label = device == null ? 'Approve' : 'Disconnect';
+      final words = context.words;
+      final label = device == null
+          ? words.connectApprove
+          : words.settingsDisconnect;
       final accepted = await ownerDecision(
         context,
-        '$label ${target["name"]}?',
+        device == null
+            ? words.connectApproveNamed(target['name'])
+            : words.settingsDisconnectTitle(target['name']),
         device == null
             ? context.words.clientThisTVWillBeAbleToShow
             : context.words.clientThisTVWillNeedANewCode,

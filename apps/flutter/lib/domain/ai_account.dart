@@ -56,22 +56,6 @@ class AiAccount {
         'codex' || 'chatgpt' => 'CG',
         _ => label.trim().characters.take(2).toUpperCase().string,
       };
-  String? chatCost(bool? freeOnly) {
-    if (id != 'openrouter' || freeOnly == null) return cost;
-    return freeOnly
-        ? 'Free models · nothing is charged'
-        : 'Billed to your own OpenRouter key, within the limits you set.';
-  }
-
-  String? chatPrivacy(bool? freeOnly) {
-    if (id == 'codex' || id == 'chatgpt') {
-      return 'Sends the passage you choose and your question to OpenAI.';
-    }
-    if (id != 'openrouter' || freeOnly == null) return privacy;
-    return freeOnly
-        ? 'Free models may keep and use what you send, including book passages.'
-        : 'Zero-retention models only. Sends the passage you choose and your question to OpenRouter.';
-  }
 }
 
 Uri? securePage(String? address) {

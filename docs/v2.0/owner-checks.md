@@ -10,6 +10,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 
 ## iPhone
 
+- #113 (background music): Play music, start Listen, then start and end a call, and let the music go on. Do it twice. Each one is heard at once, the app never stands still, and the music comes back by itself.
 - #312 (Define the shared A2UI card catalog and qualify the Flutter renderer): Listen to the five story pictures with VoiceOver, about five minutes. Use a synthetic or public-domain book. Everything should be said once, in this order, and nothing should be said as just "button" or "image".
   - **In the chat, any one picture (30 seconds).** One button that says the picture's words. Double-tap it: "Close", then the same words, then the chapter as a button, such as "Chapter 2".
   - **In a live conversation, the passage (30 seconds).** The words, then the quote as a button with the hint "What is happening here?".
@@ -41,6 +42,9 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
 - #409 (Watch films from folders on every device): Play a film, move 10 seconds each way, turn on subtitles and lock the phone. Check the lock screen pauses and resumes it, and that Continue Watching returns to the same place.
 - #409 (Watch films from folders on every device): In Library, open Films & Series and tap the clock. Check Watch History lists that film and a tap opens its page.
+- #432 (Search the library from the Library page on every display): With VoiceOver, open Library, double-tap "Search your library" and type part of a title. The number of books is said by itself. Swiping right from the field goes through authors and series, then the books, then "Look for … in books, notes and chats". Words that aren't there give "No matches for …", said once.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): With VoiceOver, open Library, then Authors. Back, the sort button and the title come first. Touch the letters at the right edge and swipe up: each letter is said and the list follows. In a series each book is said once, with its number, and a missing one at its own place.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): On a server with [Robin's big library](../contributing/one-sitting.md#a-big-library-to-scroll-through), flick through All books and Authors and drag down the letters. It never stutters, and `one-sitting frames` gives the numbers.
 
 ## iPad
 

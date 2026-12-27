@@ -9,6 +9,7 @@ use wordperch_agents::images::FileLedger;
 use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types::{MarketplaceState, PluginNeed};
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::settings::{Providers, SettingsCalls as _};
 use wordperch_library_api::members::Members as _;
 use wordperch_plugins_api::host::{KAVITA, S3_STORAGE, VOICE_SERVICE};
@@ -97,18 +98,25 @@ pub fn parts_in_a_backup<S: Services>(db: &Connection) -> Vec<&'static str> {
         .collect()
 }
 
-pub(in crate::api) async fn need<S: Services>(api: &Arc<Api<S>>, id: &str) -> Option<PluginNeed> {
+pub(in crate::api) async fn need<S: Services>(api: &Arc<Api<S>>, id: &str, language: Language) -> Option<PluginNeed> {
     let nothing = || PluginNeed {
         id: id.to_owned(),
         name: id.to_owned(),
         state: MarketplaceState::Failed,
-        problem: Some("The server couldn't start its plugins.".to_owned()),
+        problem: Some(
+            language
+                .pick(
+                    "The server couldn't start its plugins.",
+                    "El servidor no pudo iniciar sus complementos.",
+                )
+                .to_owned(),
+        ),
     };
     let Some(market) = api.plugin_market().await else {
         return Some(nothing());
     };
     let wanted = id.to_owned();
-    blocking(move || market.need(&wanted))
+    blocking(move || market.need(&wanted, language))
         .await
         .unwrap_or_else(|_| Some(nothing()))
 }

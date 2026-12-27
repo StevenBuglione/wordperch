@@ -121,6 +121,11 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT principal_id, hex(wrapped_key), created_at FROM reader_vault_key ORDER BY 1"),
     },
     Fact {
+        name: "vault keys set aside",
+        since: super::VAULT_KEYS_BEFORE,
+        sql: Sql::Same("SELECT principal_id, hex(wrapped_key), created_at FROM reader_vault_key_before ORDER BY 1, 2"),
+    },
+    Fact {
         name: "vault entries",
         since: 54,
         sql: Sql::Same(
@@ -297,7 +302,9 @@ pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "inbox",
         since: 43,
-        sql: Sql::Same("SELECT * FROM reader_inbox_item ORDER BY id"),
+        sql: Sql::Same(
+            "SELECT id, principal_id, kind, title, body, source, book_id, spoiler_chapter, created_at FROM reader_inbox_item ORDER BY id",
+        ),
     },
     Fact {
         name: "push devices",

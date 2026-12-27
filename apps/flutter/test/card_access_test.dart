@@ -443,6 +443,45 @@ void main() {
     expect(opened, greaterThan(cards.length ~/ 2));
   });
 
+  testWidgets('Tab only stops where its frame can be seen, and the frame '
+      'leaves a name some room', (tester) async {
+    final hives = cards.lastWhere((card) => card['card'] == 'Place');
+    final ties = cards.firstWhere((card) => card['card'] == 'Ties');
+    var left = 0;
+    for (final size in [phones.first, const Size(1440, 900)]) {
+      Shown.screen(tester, size);
+      for (final card in [hives, ties]) {
+        final shown = Shown(tester);
+        await shown.show([Spoken(card, [], live: true)], still: true);
+        final view = tester.getRect(find.byType(StageArea));
+        final stops = tester.widgetList<StageKeys>(find.byType(StageKeys));
+        final reached = stops.where((stop) => stop.press != null);
+        left += stops.length - reached.length;
+        expect(reached, isNotEmpty);
+        for (var i = 0; i < reached.length; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await shown.settle();
+          final ring = find.byWidgetPredicate(
+            (each) =>
+                each is DecoratedBox &&
+                each.position == DecorationPosition.foreground &&
+                (each.decoration as BoxDecoration).border != null,
+          );
+          expect(ring, findsOneWidget);
+          final seen = tester.getRect(ring).intersect(view);
+          expect(seen.width, greaterThanOrEqualTo(24), reason: '$size $i');
+          expect(seen.height, greaterThanOrEqualTo(24), reason: '$size $i');
+          if (card == ties) {
+            final box = tester.widget<DecoratedBox>(ring).decoration;
+            final line = (box as BoxDecoration).border! as Border;
+            expect(line.top.strokeInset, lessThanOrEqualTo(-4));
+          }
+        }
+      }
+    }
+    expect(left, isPositive);
+  });
+
   for (final scale in sofaSizes) {
     testWidgets('on a TV every picture opens whole at $scale, and the remote '
         'reads it and goes back', (tester) async {

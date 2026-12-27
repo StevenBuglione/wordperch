@@ -76,7 +76,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 197] = [
+const AS_IN_THE_BACKUP: [&str; 198] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -239,6 +239,7 @@ const AS_IN_THE_BACKUP: [&str; 197] = [
     "reader_shelf_book",
     "reader_study",
     "reader_vault_key",
+    "reader_vault_key_before",
     "reading_app_download",
     "reading_block",
     "reading_chapter",

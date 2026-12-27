@@ -81,7 +81,7 @@ Future<_Open?> _opener(
         return (BuildContext context) => showWriting(
           context,
           AnnotationEditor(session.notes, draft: draft),
-          location: ReaderLocation(['finish-note', draft.id], 'Finish note'),
+          location: ReaderLocation(['finish-note', draft.id]),
         );
       case 'chat':
         return (BuildContext context) async =>

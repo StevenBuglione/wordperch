@@ -35,8 +35,7 @@ class NoteQueue extends Replay with NoteChanges {
   final removed = <String>{};
   final _closed = <String>{};
   @override
-  String get storageMessage =>
-      'Couldn’t save this change. Check device storage and try again.';
+  QueueTrouble get unstored => QueueTrouble.noteUnsaved;
   Set<String> get blocked => waiting
       .where((v) => v['conflict'] == true)
       .map((v) => v['id'] as String)
@@ -120,9 +119,7 @@ class NoteQueue extends Replay with NoteChanges {
 
   void local() {
     if (active) {
-      notice?.call(
-        "Saved on this device. It goes to your server once it's back.",
-      );
+      notice?.call((trouble: QueueTrouble.noteWaiting, count: 1));
     }
   }
 
@@ -211,9 +208,7 @@ class NoteQueue extends Replay with NoteChanges {
       });
       if (!active || !acknowledged) continue;
       if (conflict) {
-        notice?.call(
-          'A note changed elsewhere. Open it in your notebook or its book to compare edits.',
-        );
+        notice?.call((trouble: QueueTrouble.noteChanged, count: 1));
       } else if (rejected) {
         refused++;
       } else if (result != null) {
@@ -226,16 +221,10 @@ class NoteQueue extends Replay with NoteChanges {
       changes();
     }
     if (active && kept > 0) {
-      notice?.call(
-        'Notes on a book you can’t open right now stay on this device. They go to your server once you can open it again.',
-      );
+      notice?.call((trouble: QueueTrouble.notesClosed, count: kept));
     }
     if (active && refused > 0) {
-      notice?.call(
-        refused == 1
-            ? 'Your server turned down a note saved on this device.'
-            : 'Your server turned down $refused notes saved on this device.',
-      );
+      notice?.call((trouble: QueueTrouble.notesRefused, count: refused));
     }
   }
 }

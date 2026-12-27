@@ -111,7 +111,10 @@ class Tests:
         words = app_words(self.root)
         for name in self.all if words is not None else ():
             if name.startswith("tests/integration/") and name.endswith(".py"):
-                used = set(re.findall(r"\bWORDS\.([A-Za-z]\w*)", (self.root / name).read_text()))
+                text = (self.root / name).read_text()
+                if not re.search(r"^from wording import .*\bWORDS\b", text, re.M):
+                    continue
+                used = set(re.findall(r"\bWORDS\.([A-Za-z]\w*)", text))
                 yield from ((name, key) for key in sorted(used - words))
 
     def groups(self, kind, reason):

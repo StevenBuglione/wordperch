@@ -23,9 +23,11 @@ use wordperch_contract::types::{
     DeviceName, HouseholdDevice, HouseholdDevices, PushTestResult, SessionState, SessionStatus, SignOutOthers,
     SignedInDevice, SignedInDeviceKind, SignedInDevices,
 };
+use wordperch_core::language::Language;
 use wordperch_crypto::tokens::verifier;
+use wordperch_library_api::inbox::told::{Machine, Told as News};
 use wordperch_library_api::inbox::{Inbox as _, Post};
-use wordperch_notify_api::push::{Message, Push as _};
+use wordperch_notify_api::push::{Notice as Alert, Push as _};
 use wordperch_reading_api::inbox::Inbox;
 use wordperch_reading_api::remote::Remote as _;
 use wordperch_store::{Error, now};
@@ -508,36 +510,34 @@ pub(super) fn issued<S: Services>(reply: &Response) -> Option<String> {
         .map(|(_, token)| token.to_owned())
 }
 
-pub(super) fn device_words(described: &Described) -> String {
-    described.name.clone().unwrap_or_else(|| {
-        match described.kind {
-            Kind::Phone => "A phone",
-            Kind::Tablet => "A tablet",
-            Kind::Browser => "A browser",
-            Kind::Tv => "A TV",
-            Kind::Unknown => "A device",
-        }
-        .to_owned()
-    })
+pub(super) const fn machine(kind: Kind) -> Machine {
+    match kind {
+        Kind::Phone => Machine::Phone,
+        Kind::Tablet => Machine::Tablet,
+        Kind::Browser => Machine::Browser,
+        Kind::Tv => Machine::Tv,
+        Kind::Unknown => Machine::Unknown,
+    }
 }
 
 pub(super) struct Notice {
     pub(super) principal: String,
     pub(super) about: &'static str,
     pub(super) device: String,
-    pub(super) title: &'static str,
-    pub(super) body: String,
+    pub(super) told: News,
 }
 
 impl Notice {
     pub(super) fn post<S: Services>(&self, db: &Connection, now: i64) -> wordperch_store::Result<()> {
+        let words = self.told.words(Language::English);
         S::LibraryInbox::post(
             db,
             &Post {
                 principal: &self.principal,
                 kind: SECURITY,
-                title: self.title,
-                body: &self.body,
+                title: &words.title,
+                body: &words.body,
+                told: Some(&self.told),
                 source: &format!("{}:{}", self.about, self.device),
                 book: None,
                 spoiler_chapter: None,
@@ -546,13 +546,11 @@ impl Notice {
         )
     }
 
-    pub(super) fn message(&self, now: i64) -> Message {
-        Message {
+    pub(super) fn alert(&self, now: i64) -> Alert {
+        Alert {
             id: format!("{}-{}", self.about, self.device),
             kind: "inbox".to_owned(),
-            title: self.title.to_owned(),
-            body: self.body.clone(),
-            book: None,
+            told: self.told.clone(),
             at: now,
         }
     }
@@ -563,11 +561,10 @@ fn new_sign_in(arrival: &Arrival) -> Notice {
         principal: arrival.principal.clone(),
         about: "sign-in",
         device: arrival.device.clone(),
-        title: "New sign-in to your account",
-        body: format!(
-            "{} just signed in. If it wasn\u{2019}t you, sign it out.",
-            device_words(&arrival.described)
-        ),
+        told: News::SignedIn {
+            machine: machine(arrival.described.kind),
+            name: arrival.described.name.clone(),
+        },
     }
 }
 
@@ -585,12 +582,12 @@ pub(super) async fn welcome<S: Services>(api: &Arc<Api<S>>, told: &Told, token: 
                 let notice = new_sign_in(&arrival);
                 notice.post::<S>(tx, now)?;
                 let elsewhere = S::NotifyPush::elsewhere(tx, &arrival.principal, &session)?;
-                Ok(Some((notice.message(now), elsewhere)))
+                Ok(Some((notice.alert(now), elsewhere)))
             })
         })
         .await;
     match arrived {
-        Ok(Some((message, elsewhere))) => super::push::tell(api, elsewhere, message),
+        Ok(Some((alert, elsewhere))) => super::push::tell(api, elsewhere, alert),
         Ok(None) => {}
         Err(_) => tracing::warn!("a new sign-in could not be announced"),
     }

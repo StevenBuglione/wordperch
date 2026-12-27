@@ -13,7 +13,7 @@ final class BiometricsBridge {
       guard let self else { reply(nil); return }
       let args = call.arguments as? [String: Any]
       if call.method == "available" {
-        reply(Self.kind())
+        self.answer(reply) { Self.kind() }
         return
       }
       if call.method == "confirm" {

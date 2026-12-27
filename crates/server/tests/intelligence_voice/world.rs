@@ -418,6 +418,7 @@ impl World {
             model: None,
             shows: false,
             thinks: false,
+            cards: false,
             pages: Pages::default(),
             purpose: None,
             spoken: true,

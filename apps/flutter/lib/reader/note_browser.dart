@@ -106,7 +106,9 @@ String filterLabel(ReaderStrings w, NoteFilter filter) => switch (filter) {
   NoteFilter.quote => w.notesKindQuotes,
   NoteFilter.question => w.notesKindQuestions,
   NoteFilter.pinned => w.notesPinned,
-  _ => filter.label,
+  NoteFilter.study => w.aiFeatureStudy,
+  NoteFilter.due => w.notesFilterDue,
+  NoteFilter.unplaced => w.notesFilterUnplaced,
 };
 
 class NoteBrowser extends StatelessWidget {

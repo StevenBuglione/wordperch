@@ -235,7 +235,9 @@ class _FeedbackPage extends State<FeedbackPage> {
                 ),
               ),
               text(
-                'Your administrator will see your name and message${widget.book != null ? ' with this book' : ''}. Leave out passwords and keys.',
+                widget.book == null
+                    ? context.words.clientMessageNotice
+                    : context.words.libraryAdminSeesBook,
                 15,
                 color: muted,
               ),

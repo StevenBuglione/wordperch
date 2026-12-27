@@ -169,19 +169,26 @@ void main() {
     });
   });
 
-  for (final name in ['Ask', 'X-Ray']) {
-    testWidgets('$name on a TV leaves the book paused, one press from Play', (
-      tester,
-    ) async {
+  for (final (name, key) in [
+    ('Ask', 'Back'),
+    ('Ask', 'Escape'),
+    ('X-Ray', 'Back'),
+    ('X-Ray', 'Escape'),
+  ]) {
+    testWidgets('$key from $name on a TV leaves the book paused, '
+        'one press from Play', (tester) async {
       await listening(tester, (sofa) async {
         final place = sofa.controls.r.offset;
         await open(sofa, name);
         expect(sofa.controls.playing, isFalse);
         await sofa.tour.settle(80);
-        await sofa.tester.binding.handlePopRoute();
+        expect(find.byType(PauseView).hitTestable(), findsNothing);
+        key == 'Back'
+            ? await sofa.tester.binding.handlePopRoute()
+            : await sofa.tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await sofa.tour.settle(20);
         expect(sofa.controls.playing, isFalse);
-        expect(find.byType(PauseView), findsOneWidget);
+        expect(find.byType(PauseView).hitTestable(), findsOneWidget);
         await sofa.tester.sendKeyEvent(LogicalKeyboardKey.select);
         await sofa.tester.pump();
         expect(sofa.controls.playing, isTrue);

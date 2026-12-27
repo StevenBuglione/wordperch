@@ -48,7 +48,8 @@ class Device:
                 continue
             for node in tree.iter("node"):
                 for value in (node.get("text"), node.get("content-desc"), node.get("hint")):
-                    if value and (value == label if not pattern else re.fullmatch(pattern, value)):
+                    # Android reads a control's hint after its name.
+                    if value and (f"{value}, ".startswith(f"{label}, ") if not pattern else re.fullmatch(pattern, value)):
                         return value, node
         raise AssertionError("Did not reach " + label)
 

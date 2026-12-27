@@ -12210,6 +12210,7 @@ final class Helper {
     this.next,
     required this.may,
     this.stopped,
+    this.fingerprint,
   });
 
   factory Helper.fromJson(Json json) => Helper(
@@ -12227,6 +12228,7 @@ final class Helper {
     next: switch (json['next']) { null => null, final v => v as String },
     may: switch (json['may']) { final v? => v as String, _ => throw const FormatException('may') },
     stopped: switch (json['stopped']) { null => null, final v => v as String },
+    fingerprint: switch (json['fingerprint']) { null => null, final v => v as String },
   );
 
   final String id;
@@ -12243,6 +12245,7 @@ final class Helper {
   final String? next;
   final String may;
   final String? stopped;
+  final String? fingerprint;
 
   Json toJson() => {
     'id': id,
@@ -12259,6 +12262,7 @@ final class Helper {
     if (next != null) 'next': next!,
     'may': may,
     if (stopped != null) 'stopped': stopped!,
+    if (fingerprint != null) 'fingerprint': fingerprint!,
   };
 }
 
@@ -12441,6 +12445,8 @@ final class HelperDiaryEntry {
 final class HelperEdit {
   const HelperEdit({
     this.changes,
+    this.from,
+    this.to,
     this.backTo,
     this.on,
     this.onTv,
@@ -12449,6 +12455,8 @@ final class HelperEdit {
 
   factory HelperEdit.fromJson(Json json) => HelperEdit(
     changes: switch (json['changes']) { null => null, final v => [for (final e in v as List) HelperChange.fromJson(e as Json)] },
+    from: switch (json['from']) { null => null, final v => v as String },
+    to: switch (json['to']) { null => null, final v => v as String },
     backTo: switch (json['backTo']) { null => null, final v => (v as num).toInt() },
     on: switch (json['on']) { null => null, final v => v as bool },
     onTv: switch (json['onTv']) { null => null, final v => v as bool },
@@ -12456,6 +12464,8 @@ final class HelperEdit {
   );
 
   final List<HelperChange>? changes;
+  final String? from;
+  final String? to;
   final int? backTo;
   final bool? on;
   final bool? onTv;
@@ -12463,6 +12473,8 @@ final class HelperEdit {
 
   Json toJson() => {
     if (changes != null) 'changes': [for (final e in changes!) e.toJson()],
+    if (from != null) 'from': from!,
+    if (to != null) 'to': to!,
     if (backTo != null) 'backTo': backTo!,
     if (on != null) 'on': on!,
     if (onTv != null) 'onTv': onTv!,
@@ -27862,6 +27874,26 @@ final class VoiceCancel extends VoiceClientMessage {
   };
 }
 
+final class VoiceCard extends VoiceServerMessage {
+  const VoiceCard({
+    required this.card,
+  });
+
+  factory VoiceCard.fromJson(Json json) => json['type'] != 'card'
+      ? throw const FormatException('type')
+      : VoiceCard(
+    card: switch (json['card']) { final v? => AiPart.fromJson(v as Json), _ => throw const FormatException('card') },
+  );
+
+  final AiPart card;
+
+  @override
+  Json toJson() => {
+    'type': 'card',
+    'card': card.toJson(),
+  };
+}
+
 final class VoiceChooseReplies extends VoiceClientMessage {
   const VoiceChooseReplies({
     this.mode,
@@ -27937,6 +27969,7 @@ final class VoiceConnected extends VoiceServerMessage {
     this.live,
     this.shows,
     this.thinks,
+    this.cards,
     this.saves,
     this.pages,
     this.purpose,
@@ -27951,6 +27984,7 @@ final class VoiceConnected extends VoiceServerMessage {
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
+    cards: switch (json['cards']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     pages: switch (json['pages']) { null => null, final v => v as bool },
     purpose: switch (json['purpose']) { null => null, final v => v as String },
@@ -27962,6 +27996,7 @@ final class VoiceConnected extends VoiceServerMessage {
   final bool? live;
   final bool? shows;
   final bool? thinks;
+  final bool? cards;
   final bool? saves;
   final bool? pages;
   final String? purpose;
@@ -27975,6 +28010,7 @@ final class VoiceConnected extends VoiceServerMessage {
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
     if (thinks != null) 'thinks': thinks!,
+    if (cards != null) 'cards': cards!,
     if (saves != null) 'saves': saves!,
     if (pages != null) 'pages': pages!,
     if (purpose != null) 'purpose': purpose!,
@@ -28231,6 +28267,7 @@ final class VoiceOpen extends VoiceClientMessage {
     this.live,
     this.shows,
     this.thinks,
+    this.cards,
     this.saves,
     this.thread,
     this.pages,
@@ -28255,6 +28292,7 @@ final class VoiceOpen extends VoiceClientMessage {
     live: switch (json['live']) { null => null, final v => v as bool },
     shows: switch (json['shows']) { null => null, final v => v as bool },
     thinks: switch (json['thinks']) { null => null, final v => v as bool },
+    cards: switch (json['cards']) { null => null, final v => v as bool },
     saves: switch (json['saves']) { null => null, final v => v as bool },
     thread: switch (json['thread']) { null => null, final v => v as String },
     pages: switch (json['pages']) { null => null, final v => v as bool },
@@ -28276,6 +28314,7 @@ final class VoiceOpen extends VoiceClientMessage {
   final bool? live;
   final bool? shows;
   final bool? thinks;
+  final bool? cards;
   final bool? saves;
   final String? thread;
   final bool? pages;
@@ -28299,6 +28338,7 @@ final class VoiceOpen extends VoiceClientMessage {
     if (live != null) 'live': live!,
     if (shows != null) 'shows': shows!,
     if (thinks != null) 'thinks': thinks!,
+    if (cards != null) 'cards': cards!,
     if (saves != null) 'saves': saves!,
     if (thread != null) 'thread': thread!,
     if (pages != null) 'pages': pages!,
@@ -28673,6 +28713,7 @@ sealed class VoiceServerMessage {
     'working' => VoiceWorking.fromJson(json),
     'thinking' => VoiceThinking.fromJson(json),
     'step' => VoiceStep.fromJson(json),
+    'card' => VoiceCard.fromJson(json),
     'saved' => VoiceSaved.fromJson(json),
     'wrote' => VoiceWrote.fromJson(json),
     'dropped' => VoiceDropped.fromJson(json),

@@ -316,6 +316,10 @@ pub struct Helper {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub stopped: Option<String>,
+    #[wire(description = "Exactly what it is made of now. Compare it with the ones on a suggestion from a chat.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub fingerprint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -325,6 +329,16 @@ pub struct HelperEdit {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub changes: Option<Vec<HelperChange>>,
+    #[wire(
+        description = "Only with `changes`: what the helper was made of when they were shown. Anything else by now is `helper_changed`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 64)]
+    pub from: Option<String>,
+    #[wire(description = "Only with `changes`: what they were shown to make of it. Sending it again changes nothing.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, max_length = 64)]
+    pub to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 1)]
     pub back_to: Option<i64>,

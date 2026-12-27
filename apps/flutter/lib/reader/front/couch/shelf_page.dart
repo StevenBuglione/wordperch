@@ -7,6 +7,7 @@ import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../domain/shelf_draft.dart';
 import '../../../ui/couch/grid.dart';
+import '../../collections/shelf_words.dart';
 import '../../components.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
@@ -214,7 +215,10 @@ class _CouchShelfPageState extends State<CouchShelfPage> {
                   note: [
                     bookCount(context, _total ?? _books.length),
                     if (info['kind'] == 'smart')
-                      ShelfDraft(true, original: info).summary,
+                      shelfRules(
+                        context.words,
+                        ShelfDraft(true, original: info),
+                      ),
                   ].join('  ·  '),
                   more: info['description'] as String?,
                 ),

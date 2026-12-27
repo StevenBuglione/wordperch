@@ -6,12 +6,12 @@ import '../data/device_picker.dart'
     as picker;
 import '../data/offline/kept_here.dart';
 import '../data/reader_exports.dart';
-import '../domain/import_report.dart';
 import 'account_controls.dart';
 import 'adding/profile_words.dart';
 import 'components.dart';
 import 'export_page.dart';
 import 'i18n/language.dart';
+import 'import_words.dart';
 import 'library_session.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
@@ -48,14 +48,13 @@ class _ArchiveActions extends State<ArchiveActions> {
       if (!mounted || file == null) return;
       final result = await ReaderExports(widget.session.api).restore(file);
       if (!mounted) return;
-      message = importReport(result);
+      message = importReport(shownWords, result);
       widget.session.refresh();
       await widget.onChange?.call();
     } on Object catch (e) {
       message = switch (e) {
-        ApiFailure(code: 'invalid_archive') =>
-          'That isn’t a WordPerch export. Choose wordperch.json or the ZIP you exported.',
-        ApiFailure(status: 413) => 'Choose an export up to 32 MB.',
+        ApiFailure(code: 'invalid_archive') => shownWords.settingsImportInvalid,
+        ApiFailure(status: 413) => shownWords.libraryExportTooLarge,
         _ => humanError(e),
       };
     } finally {
@@ -116,7 +115,7 @@ class _ArchiveActions extends State<ArchiveActions> {
                   : () => openPreference<void>(
                       context,
                       ExportPage(widget.session.api),
-                      location: const ReaderLocation(['export'], 'Export'),
+                      location: const ReaderLocation(['export']),
                     ),
             ),
             w.settingsExportDataNote,

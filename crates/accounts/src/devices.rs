@@ -46,6 +46,11 @@ pub fn arrived(
     )?;
     for old in replaced.iter().filter(|old| **old != session) {
         tx.execute(
+            "UPDATE session_device SET chosen_name=COALESCE(chosen_name,(SELECT d.chosen_name FROM session_device d
+             JOIN reader_session s ON s.verifier=d.verifier WHERE d.verifier=?1 AND s.reader_id=?2)) WHERE verifier=?3",
+            params![old.as_slice(), principal, session.as_slice()],
+        )?;
+        tx.execute(
             "DELETE FROM reader_session WHERE verifier=? AND reader_id=?",
             params![old.as_slice(), principal],
         )?;

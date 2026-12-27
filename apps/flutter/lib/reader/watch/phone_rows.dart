@@ -84,7 +84,7 @@ class PhoneFilms extends StatelessWidget {
           showPage<void>(
             context,
             CollectionDock.browse(context, PhoneFilmShelf(session, book)),
-            location: const ReaderLocation(['films'], 'Films'),
+            location: const ReaderLocation(['films']),
           ),
         ),
         cell: (context, i) => PhonePoster(

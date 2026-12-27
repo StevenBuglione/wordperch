@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart' show Json;
 import '../../data/catalog.dart';
 import '../../data/free_models.dart';
-import '../../domain/ai_problems.dart';
 import '../../domain/answer_source.dart';
 import '../../domain/chat_answer.dart';
 import '../../domain/reader_citation.dart';
@@ -17,6 +16,7 @@ import '../chat/terms.dart';
 import '../components.dart';
 import '../guest/hand_panel.dart';
 import '../i18n/language.dart';
+import '../intelligence/problem_words.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
 import '../thinking/one_line.dart';
@@ -319,6 +319,7 @@ class CouchTalkState extends State<CouchTalk> {
                 )
               else
                 CouchAnswer(
+                  widget.session,
                   message,
                   widget.session.activity?.state.tasks[message['task']],
                   open: _open,

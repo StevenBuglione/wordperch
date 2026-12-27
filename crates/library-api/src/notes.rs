@@ -1,8 +1,10 @@
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 use crate::ReaderEdition;
+use crate::inbox::told::chapter;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,11 +44,16 @@ pub fn only_a_number(title: &str) -> bool {
 
 #[must_use]
 pub fn called(number: Option<i32>, title: Option<&str>) -> Option<String> {
+    called_in(Language::English, number, title)
+}
+
+#[must_use]
+pub fn called_in(language: Language, number: Option<i32>, title: Option<&str>) -> Option<String> {
     let title = title.map(str::trim).filter(|title| !title.is_empty());
     match (number, title) {
-        (Some(number), Some(title)) if only_a_number(title) => Some(format!("Chapter {number}")),
+        (Some(number), Some(title)) if only_a_number(title) => Some(chapter(number, language)),
         (_, Some(title)) => Some(title.to_owned()),
-        (Some(number), None) => Some(format!("Chapter {number}")),
+        (Some(number), None) => Some(chapter(number, language)),
         (None, None) => None,
     }
 }

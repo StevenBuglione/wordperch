@@ -50,7 +50,7 @@ async fn images(state: &Path) -> (FakeEngine, RecipeImages) {
 async fn update(images: &RecipeImages, build: &Build) -> ImageUpdate {
     let passes: SmokeFn = Arc::new(|_| Box::pin(async { Vec::new() }));
     images
-        .update(&build.recipe, &build.source, &layout(build), &passes)
+        .update(&build.recipe, &build.source, &layout("claude", build), &passes)
         .await
 }
 
@@ -74,7 +74,7 @@ async fn nothing_downloads_until_the_owner_approves_the_vendor() {
     let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
     vendor.publish("9.0.0", &sha256(PROGRAM));
     let recipes = open(state.path());
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     assert!(recipes.approval("claude").is_none());
     assert!(placed(&recipes, None).is_none());
     let refused = recipes
@@ -119,14 +119,14 @@ async fn an_approved_download_is_checked_and_built_with_its_libraries() {
     let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
     vendor.publish("9.0.0", &sha256(PROGRAM));
     let recipes = approved(state.path());
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     let (_engine, images) = images(state.path()).await;
     let first = build(&recipes);
     let ImageUpdate::Updated { image, .. } = update(&images, &first).await else {
         panic!("not built");
     };
     assert_eq!(images.verified("claude").await.unwrap(), image);
-    let files = (layout(&first))(PROGRAM).unwrap().files;
+    let files = (layout("claude", &first))(PROGRAM).unwrap().files;
     let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(
         paths,
@@ -141,7 +141,7 @@ async fn an_approved_download_is_checked_and_built_with_its_libraries() {
 
     std::fs::write(folder.join(sha256(&vendor.package)), b"changed on this server").unwrap();
     assert_eq!(
-        (layout(&first))(PROGRAM).unwrap_err(),
+        (layout("claude", &first))(PROGRAM).unwrap_err(),
         "A downloaded file changed on this server"
     );
     assert_eq!(update(&images, &first).await, ImageUpdate::Unchanged { image });
@@ -217,13 +217,13 @@ async fn a_wrong_missing_or_oversized_download_keeps_the_running_image() {
     let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
     vendor.publish("9.0.0", &sha256(PROGRAM));
     let recipes = approved(state.path());
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     let (_engine, images) = images(state.path()).await;
     update(&images, &build(&recipes)).await;
     let running = images.verified("claude").await.unwrap();
 
     vendor.publish("9.1.0", &sha256(b"what the vendor published"));
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     let next = build(&recipes);
     let wrong = reasons(update(&images, &next).await);
     assert_eq!(
@@ -248,7 +248,7 @@ async fn the_owners_own_file_is_used_before_a_download_of_the_same_version() {
     let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
     vendor.publish("9.0.0", &sha256(PROGRAM));
     let recipes = approved(state.path());
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     let own = state.path().join("claude");
     std::fs::write(&own, PROGRAM).unwrap();
     assert!(matches!(placed(&recipes, Some(&own)), Some(Placed::File(_))));
@@ -369,7 +369,7 @@ async fn an_install_cancelled_while_it_is_checked_leaves_no_image() {
     let (state, vendor) = (tempfile::tempdir().unwrap(), Vendor::start());
     vendor.publish("9.0.0", &sha256(PROGRAM));
     let recipes = approved(state.path());
-    vendor.follow(&recipes).await;
+    vendor.follow("claude", &recipes).await;
     let (_engine, images) = images(state.path()).await;
     let build = build(&recipes);
     let installs = Arc::new(Installs::default());
@@ -381,7 +381,13 @@ async fn an_install_cancelled_while_it_is_checked_leaves_no_image() {
     });
     let install = installs.start("claude");
     let ended = images
-        .install(&build.recipe, &build.source, &layout(&build), &smoke, &install)
+        .install(
+            &build.recipe,
+            &build.source,
+            &layout("claude", &build),
+            &smoke,
+            &install,
+        )
         .await;
     assert_eq!(ended, ImageUpdate::Cancelled);
     assert!(images.verified("claude").await.is_err());

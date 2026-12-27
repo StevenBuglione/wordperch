@@ -14,7 +14,7 @@ import '../i18n/language.dart';
 import '../notebook_index.dart';
 
 typedef NoteDeeds = ({
-  VoidCallback pin,
+  ValueChanged<bool>? pin,
   VoidCallback? history,
   VoidCallback? edit,
   VoidCallback? read,
@@ -32,11 +32,12 @@ String readNoteLabel(ReaderStrings w, NoteFacts note) => note.unplaced
 Future<void> pinNote(
   BuildContext context,
   NotebookIndex index,
-  String id,
-) async {
+  String id, {
+  required bool pinned,
+}) async {
   Haptics.set();
   try {
-    await index.togglePin(id);
+    await index.pin(id, pinned: pinned);
   } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
@@ -57,11 +58,12 @@ Future<void> holdNote(
     ground: Tones.of(context).canvas,
     room: const EdgeInsets.symmetric(horizontal: 9),
     items: [
-      GlassMenuItem(
-        deeds.pin,
-        pinned ? w.notesUnpin : w.notesPin,
-        pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
-      ),
+      if (deeds.pin case final pin?)
+        GlassMenuItem(
+          () => pin(!pinned),
+          pinned ? w.notesUnpin : w.notesPin,
+          pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
+        ),
       if (deeds.history case final history?)
         GlassMenuItem(history, w.notesHistory, Icons.history),
       if (deeds.edit case final edit?)

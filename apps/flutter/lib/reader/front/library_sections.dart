@@ -130,11 +130,7 @@ class SeriesPiles extends StatelessWidget {
                           one.name,
                           PhoneText.second.size,
                           room: wide,
-                          lines: giantText(context)
-                              ? 3
-                              : largeText(context)
-                              ? 2
-                              : 1,
+                          lines: largeText(context) ? 3 : 1,
                           tracking: -.2,
                         ),
                         text(

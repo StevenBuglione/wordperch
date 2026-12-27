@@ -275,7 +275,7 @@ class _FrontHomeState extends State<FrontHome> {
     showPage<void>(
       context,
       Arrange(session, upNext: true),
-      location: const ReaderLocation(['shelf', 'upnext'], 'Up next'),
+      location: const ReaderLocation(['shelf', 'upnext']),
     ),
   );
 

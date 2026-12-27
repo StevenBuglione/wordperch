@@ -7,13 +7,26 @@ class NotePins {
   final QueueStore? store;
   final String key;
   Set<String> ids = const {};
-  Future<void> load() => _access(null);
-  Future<void> toggle(String id) => _access(id);
-  Future<void> _access(String? change) async {
+  late bool known = store == null;
+
+  Future<void> load() async {
+    try {
+      await _access(null);
+    } finally {
+      known = true;
+    }
+  }
+
+  Future<void> put(String id, {required bool pinned}) =>
+      _access((id: id, pinned: pinned));
+
+  Future<void> _access(({String id, bool pinned})? change) async {
     final storage = store;
     Set<String> apply(Set<String> current) {
       final next = Set.of(current);
-      if (change != null && !next.remove(change)) next.add(change);
+      if (change case (:final id, :final pinned)) {
+        pinned ? next.add(id) : next.remove(id);
+      }
       return Set.unmodifiable(next);
     }
 

@@ -10,6 +10,7 @@ export 'api/models.g.dart'
         VoiceAnswer,
         VoiceAt,
         VoiceCancel,
+        VoiceCard,
         VoiceChooseReplies,
         VoiceClientMessage,
         VoiceConfirm,

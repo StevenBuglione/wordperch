@@ -17,7 +17,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, no_content, ok, sent_from_here};
 use crate::api::marketplace::need;
-use crate::api::support::error;
+use crate::api::support::{error, language};
 
 const MOST_VOICES: usize = 100;
 
@@ -68,7 +68,7 @@ pub(super) async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
             .map(named)
             .collect(),
         owner_voices,
-        plugin: need(api, VOICE_SERVICE).await,
+        plugin: need(api, VOICE_SERVICE, language(parts)).await,
     }))
 }
 

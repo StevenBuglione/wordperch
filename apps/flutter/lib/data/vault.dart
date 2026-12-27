@@ -15,12 +15,6 @@ class VaultEntry {
   final String? label;
   final int? lastUsed;
   bool get kavita => kind == 'library' && provider == 'kavita';
-  String get status => switch (state) {
-    'expired' => 'Expired',
-    'needs_relink' => 'Needs relinking',
-    'linked' => 'Linked',
-    _ => 'Unavailable',
-  };
 }
 
 class VaultList {

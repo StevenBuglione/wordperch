@@ -612,6 +612,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           voice: listener,
         );
         tvPlaces!.goOn = tv.play;
+        if (!r.original && r.look.ownWay != tv.way) r.look.chooseWay(tv.way);
         final cards = TvCards(context, tv);
         tv.shows = (card) => unawaited(cards.show(card));
         _ends = TvEnds(

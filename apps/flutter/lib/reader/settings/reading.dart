@@ -181,7 +181,7 @@ class ReadingSettingsPage extends StatelessWidget {
             onTap: () => showPage<void>(
               context,
               Typefaces(readerFonts),
-              location: const ReaderLocation(['settings', 'fonts'], 'Fonts'),
+              location: const ReaderLocation(['settings', 'fonts']),
             ),
           ),
         ]),
@@ -194,7 +194,7 @@ class ReadingSettingsPage extends StatelessWidget {
           onTap: () => showPage<void>(
             context,
             const HomeSettings(),
-            location: const ReaderLocation(['settings', 'home'], 'Home'),
+            location: const ReaderLocation(['settings', 'home']),
           ),
         ),
       ]),

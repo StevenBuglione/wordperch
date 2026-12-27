@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use common::Lab;
 use wordperch_contract::types::PluginStatus;
+use wordperch_core::language::Language;
 use wordperch_plugins::registry::wire::{InstallRequest, Listing, RegistryInput};
 use wordperch_plugins::registry::{Error, Registries};
 
@@ -230,7 +231,7 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
     let first = market.get("wikipedia", &wanted, PluginChangeHow::Owner).await.unwrap();
     wordperch_plugins::state::put(&lab.store, "wikipedia", "test", "keep").unwrap();
     let mut offers = market
-        .offers()
+        .offers(Language::English)
         .await
         .unwrap()
         .offers
@@ -315,7 +316,7 @@ async fn channel_marketplace_rechecks_approval_and_accepts_an_overlapping_key_ro
         Shelf::new(None, &[]),
     );
     let offer = market
-        .offers()
+        .offers(Language::English)
         .await
         .unwrap()
         .offers

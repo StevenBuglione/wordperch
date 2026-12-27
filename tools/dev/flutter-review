@@ -44,6 +44,7 @@ check() {
   dart run tool/layers.dart
   dart run tool/glass.dart
   dart run tool/symbols.dart
+  dart run tool/spoken.dart
   dart run tool/haptics.dart
   dart run tool/scrolls.dart
   dart run tool/leaving.dart

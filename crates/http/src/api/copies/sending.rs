@@ -5,6 +5,7 @@ use std::time::Duration;
 use tokio::sync::watch;
 use wordperch_backup_storage_api::{Choices as _, Copier as _, Job, Last, Opened, Problem, Ready, Sent, Status};
 use wordperch_contract::types::MarketplaceState;
+use wordperch_core::language::Language;
 use wordperch_crypto::tink::Keyset;
 use wordperch_jobs_api::Backup as _;
 use wordperch_jobs_api::backup::{Origin, Saved};
@@ -102,7 +103,7 @@ async fn failed<S: Services>(api: &Arc<Api<S>>, problem: Problem) -> wordperch_s
 }
 
 async fn switched_off<S: Services>(api: &Arc<Api<S>>) -> bool {
-    let need = need(api, S3_STORAGE).await;
+    let need = need(api, S3_STORAGE, Language::English).await;
     need.is_some_and(|need| matches!(need.state, MarketplaceState::Get | MarketplaceState::Off))
 }
 

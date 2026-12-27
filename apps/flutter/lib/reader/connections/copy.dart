@@ -12,7 +12,7 @@ class CopyValue extends StatelessWidget {
   Future<void> copy(BuildContext context) async {
     try {
       await Clipboard.setData(ClipboardData(text: value));
-      if (context.mounted) toast(context, '$name copied.');
+      if (context.mounted) toast(context, context.words.connectCopied(name));
     } on Object catch (_) {
       if (context.mounted) {
         toast(context, context.words.clientSelectTheTextToCopyIt);
@@ -30,13 +30,13 @@ class CopyValue extends StatelessWidget {
             child: Text(name, style: Theme.of(context).textTheme.titleMedium),
           ),
           Tooltip(
-            message: 'Copy ${name.toLowerCase()}',
+            message: context.words.connectCopy(_within(name)),
             excludeFromSemantics: true,
             child: IconButton(
               onPressed: () => copy(context),
               icon: WpGlyph(
                 Icons.content_copy,
-                semanticLabel: 'Copy ${name.toLowerCase()}',
+                semanticLabel: context.words.connectCopy(_within(name)),
               ),
             ),
           ),
@@ -48,13 +48,18 @@ class CopyValue extends StatelessWidget {
   );
 }
 
+String _within(String name) =>
+    name.length > 1 && name[1] == name[1].toUpperCase()
+    ? name
+    : name.toLowerCase();
+
 Future<void> revealOnce(
   BuildContext context,
   String title,
   String field,
   String value, {
   String? login,
-  String help = 'Shown only once. Copy it now and keep it private.',
+  String? help,
 }) => showDialog<void>(
   context: context,
   barrierDismissible: false,
@@ -65,7 +70,7 @@ Future<void> revealOnce(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(help),
+        Text(help ?? context.words.connectOnce),
         if (login != null) CopyValue(context.words.settingsUsername, login),
         CopyValue(field, value),
       ],

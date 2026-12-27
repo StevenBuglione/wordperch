@@ -174,6 +174,9 @@ class SampleHelpers {
         }
         if (body['onTv'] case final bool onTv) one.onTv = onTv;
         if (body['messages'] case final int most) one.messages = most;
+        if (body['to'] case final String to when to == madeOf(one.chosen)) {
+          return _page(one);
+        }
         if (_chosen(body) case final chosen when chosen.isNotEmpty) {
           one
             ..versions.add({...one.chosen})
@@ -277,6 +280,10 @@ class SampleHelpers {
       ].take(one.id.isEmpty ? 3 : 1).toList(),
     };
   }
+
+  static String madeOf(Map<String, String> chosen) => [
+    for (final place in chosen.keys.toList()..sort()) '$place=${chosen[place]}',
+  ].join('|');
 
   bool _waits(_Kept one) => loses && one.example == 'sunday-pick';
 
@@ -662,11 +669,13 @@ class SampleHelpers {
       'reading-order' => 'After that',
       _ => 'Before',
     },
-    if (one.example == 'sunday-pick') 'next': 'Sunday at 4 pm',
+    if (one.example == 'sunday-pick')
+      'next': '${_days[one.chosen['day']]} at 4 pm',
     if (one.torn)
       'stopped':
           'Its page isn’t in your notes any more, so it paused. Turn it on again and it starts a new page.',
     'may': _may(one.example),
+    'fingerprint': madeOf(one.chosen),
   };
 
   Json _history(_Kept one) => {

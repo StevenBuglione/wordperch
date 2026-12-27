@@ -81,14 +81,34 @@ class Site:
     def rows(self, sql, *values):
         return self.steps([(sql, values)])[0]
 
+    def sign_in(self, key):
+        account, who = self.told()["accounts"][key], {}
+        self.ask("auth/wordperch", who, dict(username=account["username"], password=account["password"]))
+        return who
+
+    def frames(self, reader):
+        """What this reader's devices told of their frames, as the server keeps it."""
+        asked = "SELECT fields FROM record WHERE kind='device_frames' AND reader=?"
+        return [row[0] for row in self.steps([(asked, (reader,))], "telemetry.sqlite3")[0]]
+
 
 class Box(Site):
     def __init__(self, folder):
         super().__init__(folder / "private/sign-in.json")
         self.folder = folder
+        self.session = folder / "private/session.json"
 
-    def steps(self, steps):
-        with closing(sqlite3.connect(self.folder / "data/state/wordperch.sqlite3", timeout=60)) as db, db:
+    def stay(self, who):
+        """Keeps the administrator's sign-in, since a new one would have to be approved first."""
+        private(self.session, json.dumps(who))
+
+    def signed_in(self):
+        who = json.loads(self.session.read_text())
+        self.ask("me/admin/open", who, dict(password=self.told()["accounts"]["owner"]["password"]))
+        return who
+
+    def steps(self, steps, file="wordperch.sqlite3"):
+        with closing(sqlite3.connect(self.folder / "data/state" / file, timeout=60)) as db, db:
             return [db.execute(sql, values).fetchall() for sql, values in steps]
 
     def put_library(self, source, name):
@@ -117,8 +137,8 @@ class Machine(Site):
         self.ask("me/admin/open", who, dict(password=self.told()["accounts"]["owner"]["password"]))
         return who
 
-    def steps(self, steps):
-        asked = dict(database=f"{self.DATA}/state/wordperch.sqlite3", steps=steps)
+    def steps(self, steps, file="wordperch.sqlite3"):
+        asked = dict(database=f"{self.DATA}/state/{file}", steps=steps)
         return [[tuple(row) for row in rows] for rows in json.loads(self.run("python3", "-c", SQL, given=json.dumps(asked)))]
 
     def put(self, source, target):

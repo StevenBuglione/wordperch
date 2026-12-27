@@ -1,9 +1,13 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_crypto::webpush;
-pub use wordperch_notify_api::push::{Config, Device, DeviceInput, Endpoint, Message, Owner, Rules, TestResult};
+use wordperch_library_api::inbox::told::Told;
+pub use wordperch_notify_api::push::{
+    Config, Device, DeviceInput, Endpoint, Message, Notice, Owner, Rules, TestResult,
+};
 use wordperch_reading_api::inbox::Item;
 use wordperch_store::{Error, Result};
 
@@ -112,10 +116,10 @@ pub fn save(
     }
     db.execute(
         "INSERT INTO push_device(principal_id, device_id, device_name, transport, endpoint, p256dh, auth, form, utc_offset_minutes,
-             pushed_through, failures, created_at, updated_at, session_verifier)
-         VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?,?)
+             pushed_through, failures, created_at, updated_at, session_verifier, language)
+         VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?,?,?)
          ON CONFLICT(principal_id, device_id) DO UPDATE SET device_name=excluded.device_name, transport=excluded.transport,
-             session_verifier=excluded.session_verifier,
+             session_verifier=excluded.session_verifier, language=coalesce(excluded.language, push_device.language),
              endpoint=excluded.endpoint, p256dh=excluded.p256dh, auth=excluded.auth, form=excluded.form,
              utc_offset_minutes=excluded.utc_offset_minutes, updated_at=excluded.updated_at,
              failures=CASE WHEN push_device.endpoint=excluded.endpoint THEN push_device.failures ELSE 0 END",
@@ -132,7 +136,8 @@ pub fn save(
             now,
             now,
             now,
-            session
+            session,
+            input.language.map(Language::code)
         ],
     )?;
     Ok(())
@@ -167,7 +172,7 @@ pub fn principals(db: &Connection, now: i64) -> rusqlite::Result<Vec<String>> {
 
 const COLUMNS: &str =
     "SELECT principal_id, device_id, device_name, transport, endpoint, p256dh, auth, form, utc_offset_minutes,
-     pushed_through, failures FROM push_device";
+     pushed_through, failures, language FROM push_device";
 
 fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Device> {
     Ok(Device {
@@ -182,6 +187,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Device> {
         utc_offset_minutes: r.get(8)?,
         pushed_through: r.get(9)?,
         failures: r.get(10)?,
+        language: Language::of(r.get::<_, Option<String>>(11)?.as_deref()),
     })
 }
 
@@ -304,27 +310,31 @@ pub fn due(
             })
             .collect()
     } else {
-        vec![Message {
+        let told = Told::News {
+            count: fresh.len(),
+            last: fresh.last()?.title.clone(),
+        };
+        let notice = Notice {
             id: format!("inbox-{through}"),
             kind: "inbox".into(),
-            title: format!("{} new things in your Inbox", fresh.len()),
-            body: fresh.last()?.title.clone(),
-            book: None,
+            told,
             at: through,
-        }]
+        };
+        vec![notice.message(device.language)]
     };
     Some((messages, through))
 }
 
 pub fn test_message(device: &Device, now: i64) -> Message {
-    Message {
+    let notice = Notice {
         id: format!("test-{now}"),
         kind: "test".into(),
-        title: format!("Alerts work on {}", device.name),
-        body: "News from your server will arrive here, even while WordPerch is closed.".into(),
-        book: None,
+        told: Told::AlertsWork {
+            device: device.name.clone(),
+        },
         at: now,
-    }
+    };
+    notice.message(device.language)
 }
 
 #[cfg(test)]
@@ -344,6 +354,7 @@ mod tests {
             utc_offset_minutes: offset,
             pushed_through: through,
             failures: 0,
+            language: Language::English,
         }
     }
 
@@ -383,6 +394,7 @@ mod tests {
             auth: None,
             form: "phone".into(),
             utc_offset_minutes: 0,
+            language: None,
         };
         let code = |r: Result<String>| match r {
             Err(Error::Failure(code)) => code,

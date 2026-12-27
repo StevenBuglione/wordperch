@@ -1,14 +1,24 @@
 import 'dart:typed_data';
 import 'dart:ui';
 
-final class SpokenHeadings implements SemanticsUpdateBuilder {
-  SpokenHeadings(this._told);
+final class SpokenNodes implements SemanticsUpdateBuilder {
+  SpokenNodes(this._told, {this.browserButtons});
   final SemanticsUpdateBuilder _told;
+  final Set<int>? browserButtons;
 
   static const usual = 2;
 
   static int level(SemanticsFlags flags, int given) =>
       given == 0 && flags.isHeader ? usual : given;
+
+  static const _nobody = -1;
+
+  int _owner(int id, SemanticsFlags flags, int given) {
+    final buttons = browserButtons;
+    if (buttons == null) return given;
+    flags.isButton ? buttons.add(id) : buttons.remove(id);
+    return buttons.contains(given) ? _nobody : given;
+  }
 
   @override
   SemanticsUpdate build() => _told.build();
@@ -82,7 +92,7 @@ final class SpokenHeadings implements SemanticsUpdateBuilder {
     platformViewId: platformViewId,
     scrollChildren: scrollChildren,
     scrollIndex: scrollIndex,
-    traversalParent: traversalParent,
+    traversalParent: _owner(id, flags, traversalParent),
     scrollPosition: scrollPosition,
     scrollExtentMax: scrollExtentMax,
     scrollExtentMin: scrollExtentMin,
@@ -105,7 +115,9 @@ final class SpokenHeadings implements SemanticsUpdateBuilder {
     childrenInTraversalOrder: childrenInTraversalOrder,
     childrenInHitTestOrder: childrenInHitTestOrder,
     additionalActions: additionalActions,
-    headingLevel: level(flags, headingLevel),
+    headingLevel: browserButtons == null
+        ? level(flags, headingLevel)
+        : headingLevel,
     linkUrl: linkUrl ?? '',
     role: role,
     controlsNodes: controlsNodes,

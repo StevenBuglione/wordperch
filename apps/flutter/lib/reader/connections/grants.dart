@@ -28,23 +28,23 @@ class GrantPage extends StatelessWidget {
       );
     }
     final store = ReaderGrants(api, kind);
-    return AccountPanel<GrantSummary>(kind.title, store.load, (
+    return AccountPanel<GrantSummary>(kind.title(context.words), store.load, (
       context,
       list,
       change,
     ) {
       final (address, help) = switch (kind) {
         ReaderGrant.app => (
-          'OPDS catalog',
-          'Add this catalog to your reading app, then sign in with the username and password made below. Other apps don’t sync your place with WordPerch.',
+          context.words.settingsOpdsCatalog,
+          context.words.connectCatalogNote,
         ),
         ReaderGrant.agent => (
-          'MCP address',
-          'Add this as a remote MCP server in your AI app and send the token made below as a Bearer token.',
+          context.words.settingsMcpAddress,
+          context.words.connectMcpNote,
         ),
         ReaderGrant.script => (
-          'API address',
-          'Send requests here with the key made below as a Bearer token.',
+          context.words.settingsApiAddress,
+          context.words.settingsApiAddressNote,
         ),
       };
       return SingleChildScrollView(
@@ -62,9 +62,9 @@ class GrantPage extends StatelessWidget {
             if (!list.entries.any(GrantSummary.live))
               AccountGroup(
                 switch (kind) {
-                  ReaderGrant.app => 'Your reading apps',
-                  ReaderGrant.agent => 'Your agents',
-                  ReaderGrant.script => 'Your keys',
+                  ReaderGrant.app => context.words.settingsYourReadingApps,
+                  ReaderGrant.agent => context.words.settingsYourAgentsList,
+                  ReaderGrant.script => context.words.settingsYourKeys,
                 },
                 [ListTile(title: Text(context.words.settingsNoneYet))],
               ),
@@ -82,7 +82,7 @@ class GrantPage extends StatelessWidget {
                     ListTile(
                       title: Text(item['label'] as String),
                       subtitle: Text(
-                        '${item['revokedAt'] != null ? 'Revoked' : 'Expired'} · ${_summary(kind, item)}',
+                        '${item['revokedAt'] != null ? context.words.settingsApiKeyRevoked : context.words.settingsApiKeyExpired} · ${_summary(context.words, kind, item)}',
                       ),
                     ),
                 ],
@@ -104,25 +104,36 @@ class GrantPage extends StatelessWidget {
   }
 }
 
-String _summary(ReaderGrant kind, Json item) {
+String _counted(String Function(int, Object?) words, Object? count) {
+  final n = count as int? ?? 0;
+  return words(n, n);
+}
+
+String _summary(ReaderStrings w, ReaderGrant kind, Json item) {
   final latest = items(item, 'recent').firstOrNull;
   return [
-    if (kind == ReaderGrant.app) item['login'] else 'Ending ${item['hint']}',
-    if (item['lastUsedAt'] case final int at)
-      'Last used ${kind == ReaderGrant.script ? activityDate(at) : ago(at)}'
+    if (kind == ReaderGrant.app)
+      item['login']
     else
-      'Not used yet',
+      w.connectEnding(item['hint']),
+    if (item['lastUsedAt'] case final int at)
+      w.settingsLastUsed(
+        kind == ReaderGrant.script ? activityDate(at) : ago(w, at),
+      )
+    else
+      w.settingsNotUsedYet,
     if (kind == ReaderGrant.app) ...[
-      '${item['downloads'] ?? 0} downloads',
+      _counted(w.settingsDownloadsCount, item['downloads']),
       if (latest != null) latest['title'],
     ],
-    if (kind == ReaderGrant.agent) '${item['changes'] ?? 0} changes',
+    if (kind == ReaderGrant.agent)
+      _counted(w.settingsChangesCount, item['changes']),
     if (kind == ReaderGrant.script) ...[
-      '${item['uses'] ?? 0} requests',
+      _counted(w.adminKeyRequests, item['uses']),
       if (item['expiresAt'] case final int expiry)
-        'Expires ${activityDate(expiry)}'
+        w.adminKeyExpiresOn(activityDate(expiry))
       else
-        'No expiry',
+        w.settingsApiKeyNoExpiry,
     ],
   ].join(' · ');
 }
@@ -139,14 +150,12 @@ class _ActiveGrant extends StatelessWidget {
         id = entry['id'] as String,
         label = entry['label'] as String;
     final detail = switch (kind) {
-      ReaderGrant.app =>
-        'That app won’t be able to browse or download your books.',
-      ReaderGrant.agent => 'That agent won’t be able to reach your library.',
-      ReaderGrant.script =>
-        'Scripts using this key will be refused from their next request.',
+      ReaderGrant.app => context.words.connectRevokeAppNote,
+      ReaderGrant.agent => context.words.connectRevokeAgentNote,
+      ReaderGrant.script => context.words.connectRevokeKeyNote,
     };
     return AccountGroup(label, [
-      ListTile(title: Text(_summary(kind, entry))),
+      ListTile(title: Text(_summary(context.words, kind, entry))),
       if (kind == ReaderGrant.agent)
         SwitchListTile.adaptive(
           title: Text(context.words.settingsAllowChanges),
@@ -160,7 +169,7 @@ class _ActiveGrant extends StatelessWidget {
           subtitle: Text(
             [
               for (final scope in entry['scopes'] as List)
-                scopeNames[scope] ?? scope,
+                scopeNames(context.words)[scope] ?? scope,
             ].join(', '),
           ),
         ),
@@ -170,7 +179,8 @@ class _ActiveGrant extends StatelessWidget {
             subtitle: Text(
               [
                 for (final id in ids)
-                  snapshot.libraries[id] ?? 'Library unavailable',
+                  snapshot.libraries[id] ??
+                      context.words.connectLibraryUnavailable,
               ].join(', '),
             ),
           ),
@@ -187,18 +197,18 @@ class _ActiveGrant extends StatelessWidget {
               [
                 if (kind == ReaderGrant.script) recent['status'],
                 kind == ReaderGrant.agent
-                    ? ago(recent['at'] as int)
+                    ? ago(context.words, recent['at'] as int)
                     : activityDate(recent['at'] as int),
               ].join(' · '),
             ),
           ),
       ListTile(
-        title: Text('Revoke ${kind.field}'),
+        title: Text(kind.revocation(context.words)),
         trailing: const WpGlyph(Icons.link_off),
         onTap: () async {
           if (await confirmChange(
             context,
-            'Revoke $label?',
+            context.words.settingsRevokeTitle(label),
             detail,
             context.words.settingsRevoke,
           )) {

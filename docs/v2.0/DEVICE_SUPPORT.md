@@ -19,6 +19,26 @@ A merged commit, a GitHub prerelease and a device update are separate events. Re
 | Android TV | `household ship` or `push-tv`, each time with the owner's separate approval. It checks the app ID, the build is not debuggable, the signing certificate and app UID are unchanged, and the installed APK hash matches. | Android 8.0 (API 26), Android TV or Google TV. | Verified on the paired TV whenever it is updated. TV updates are approved separately, so the TV can be a build behind the server. | About on the TV: "… Ask your server's admin to install it on this TV." The TV has no browser, so it does not offer release notes. |
 | iPhone and iPad | `household update` builds and signs the app on the owner's Mac and installs it on the configured iPhone. Another iPhone or an iPad is installed from Xcode by hand. TestFlight and the App Store are the owner's decision and not part of the beta. The [Home Screen web app](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27) is an alternative that updates like the web reader. | iOS and iPadOS 17.0 for the app; 18.2 for the web reader in Safari. | Verified on the configured iPhone in every update (installed version read back). An iPad is Built. | About: "… Ask your server's admin to install it on this phone" (or tablet). |
 
+## Go back on a phone or TV
+
+A server and its web reader return to the build before with one command. An app doesn't: Android refuses a lower build number, and so does our own iPhone installer. So going back means the older code under a higher build number, installed over the newer app like any update.
+
+1. Check out the commit of the older build and leave its code as it is.
+2. Build it with `WORDPERCH_BUILD_NUMBER` set above every build that was ever installed on the device.
+3. Sign it with the same key and install it in place. Don't uninstall the newer app first: that deletes what is only on the device.
+
+The version line in About then shows the new number, not the older one. Say in the update's record which commit it was built from.
+
+**What stays on the device.** Checked on December 27, 2026 on an Android phone emulator, without a connection when the older code came back. The code of build 290 was updated to 291, went back as 292 and was updated again as 293, with the server of 291.
+
+- The app stayed signed in and kept its settings each time. Android refused the package with the older number.
+- The older code opened the saved book at the page where the newer app had stopped. Its place and a Notebook page written before going back reached the server once there was a connection.
+- A book marked as finished without a connection is the exception. Build 290 doesn't know that list, so the mark waited on the phone until 293 sent it.
+
+Anything a newer build adds can wait like that. Before you go back, open the app with a connection so that it sends what it still holds.
+
+`tests/integration/flutter_android_going_back.py` runs this check ([how to run it](../contributing/flutter-client.md#going-back-to-an-older-android-app)). The packages were profile builds with a temporary key. Going back hasn't been tried on a TV, an iPhone or with the installed signing key.
+
 ## The version line in About
 
 Settings → About → WordPerch shows one quiet line:

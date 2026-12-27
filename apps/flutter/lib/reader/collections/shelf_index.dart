@@ -17,6 +17,7 @@ import '../shelves.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
 import 'shelf_page.dart';
+import 'shelf_words.dart';
 
 void openShelf(
   BuildContext context,
@@ -86,13 +87,19 @@ class ShelfIndex extends StatelessWidget {
       final n = row[lists ? 'count' : 'books'];
       final meta = [
         if (row['kind'] == 'smart')
-          'Smart shelf · ${ShelfDraft(true, original: row).describe(libraries)}',
-        if (n != null) '$n ${n == 1 ? 'book' : 'books'}',
+          context.words.libraryShelfSmartMeta(
+            shelfRules(
+              context.words,
+              ShelfDraft(true, original: row),
+              libraries,
+            ),
+          ),
+        if (n case final int n) context.words.settingsBooks(n, n),
         if (row['owner'] != null)
-          'Shared by ${row['owner']}'
+          context.words.libraryShelfSharedBy(row['owner'])
         else if (row['shared'] == true)
-          'Shared with your household',
-        if (row['home'] == true) 'On Home',
+          context.words.libraryShelfSharedHousehold,
+        if (row['home'] == true) context.words.libraryShelfOnHome,
       ].join(' · ');
       return ListTile(
         title: Text(

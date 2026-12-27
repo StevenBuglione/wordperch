@@ -17,6 +17,7 @@ import '../composer/switch.dart';
 import '../couch/talk_page.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'chat_words.dart';
 import 'pane_motion.dart';
 import 'parked_question.dart';
 import 'passage_deck.dart';
@@ -521,8 +522,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
                         book: widget.book,
                         origin: question,
                         onDraftChanged: (v) => _draft = v,
-                        question: question.first,
-                        askNow: question.first != null,
+                        question: question.first(context.words),
+                        askNow: question.first(context.words) != null,
                         paneHeader: (title) => _PaneHeader(
                           title,
                           close: _full ? dismiss : close,

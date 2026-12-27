@@ -5,17 +5,16 @@ import 'api/calls.g.dart';
 import 'api/models.g.dart' show ClaimRequest;
 import 'catalog.dart';
 import 'offline/signed_out.dart';
-import 'sign_in_result.dart';
 
 class Access {
   Access(this.api, {required this.browser, this.navigate, String? result})
     : _result = result;
   final void Function(Uri)? navigate;
   String? _result;
-  String? takeResult(String provider) {
+  String? takeResult() {
     final code = _result;
     _result = null;
-    return signInResult(code, provider);
+    return code;
   }
 
   final Api api;

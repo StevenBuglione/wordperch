@@ -21,6 +21,7 @@ import 'tv_controls.dart';
 import 'tv_typing.dart';
 import 'watch/film_on_tv.dart';
 
+const _goesOn = 'listen:on';
 const _ways = {
   'pages': ReadingWay.page,
   'focus': ReadingWay.focus,
@@ -47,7 +48,8 @@ extension OnceOnTv on ValueListenable<TvControls?> {
   }
 }
 
-typedef OpenOnTv = Future<void> Function(String id, ReadingWay? way);
+typedef OpenOnTv =
+    Future<void> Function(String id, ReadingWay? way, {required bool plays});
 
 class TvLink {
   TvLink(
@@ -209,6 +211,7 @@ class TvLink {
     final field = typing.value;
     final can = [
       'open',
+      if (_takes.contains('goes-on')) 'goes-on',
       if (field != null) 'text',
       if (_takes.contains('showing')) ...[
         if (shows) 'show',
@@ -482,7 +485,9 @@ class TvLink {
           guest.leave(goOn: false);
           final split = rest.indexOf(':');
           final id = split < 0 ? rest : rest.substring(0, split);
-          await _open(id, split < 0 ? null : _ways[rest.substring(split + 1)]);
+          final way = split < 0 ? null : rest.substring(split + 1);
+          final plays = way == _goesOn;
+          await _open(id, plays ? ReadingWay.listen : _ways[way], plays: plays);
         case 'watch':
           guest.leave(goOn: false);
           await watch?.call(rest);
@@ -505,13 +510,13 @@ class TvLink {
     goHome?.call();
   }
 
-  Future<void> _open(String id, ReadingWay? way) async {
+  Future<void> _open(String id, ReadingWay? way, {required bool plays}) async {
     final here = controls.value;
     if (here == null || here.now.book != id || current == null) {
-      return open(id, way);
+      return open(id, way, plays: plays);
     }
     await _catchUp(here.r);
-    if (way != null) here.turnTo(way);
+    if (way != null) here.opensIn(way, plays: plays);
   }
 
   Future<void> _settle() async {

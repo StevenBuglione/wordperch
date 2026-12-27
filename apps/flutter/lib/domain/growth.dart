@@ -48,16 +48,14 @@ double crowdUnit(double count) {
 
 String spoken(
   double count, {
-  String Function(String)? million,
-  String Function(String)? billion,
+  required String Function(String) million,
+  required String Function(String) billion,
 }) {
   if (count >= 999500000) {
-    final short = _short(count / 1e9);
-    return billion?.call(short) ?? '$short billion';
+    return billion(_short(count / 1e9));
   }
   if (count >= 999500) {
-    final short = _short(count / 1e6);
-    return million?.call(short) ?? '$short million';
+    return million(_short(count / 1e6));
   }
   final whole = count >= 10000 ? (count / 100).round() * 100 : count.round();
   final digits = '$whole';

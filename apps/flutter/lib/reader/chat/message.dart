@@ -10,6 +10,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../notes/writing.dart';
 import 'answer_text.dart';
+import 'chat_words.dart';
 import 'phone_passage.dart';
 
 class ReaderTurn extends StatelessWidget {
@@ -93,20 +94,20 @@ class AssistantTurn extends StatelessWidget {
   final VoidCallback? retry;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
+    final d = displayOf(context), w = context.words;
     final tv = d.couch;
     final phone = d.readerChrome;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
     final steps =
-        lookedUp(message) ??
+        lookedUp(w, message) ??
         (task == null
             ? null
-            : stepsLine(task!, DateTime.now().millisecondsSinceEpoch));
-    final error = problemText(message, task);
+            : stepsLine(w, task!, DateTime.now().millisecondsSinceEpoch));
+    final error = problemText(w, message, task);
     final answered = hasText && (task == null || task?['status'] == 'done');
-    final line = answered ? answerLine(message, task, short: tv) : '';
+    final line = answered ? answerLine(w, message, task, short: tv) : '';
     final grouped =
         phone &&
         cites.length == 1 &&
@@ -186,7 +187,7 @@ class AssistantTurn extends StatelessWidget {
                     : line.isEmpty
                     ? const SizedBox.shrink()
                     : Semantics(
-                        label: answerLine(message, task),
+                        label: answerLine(w, message, task),
                         excludeSemantics: true,
                         child: text(
                           line,

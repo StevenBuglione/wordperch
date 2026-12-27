@@ -383,6 +383,10 @@ The browser keeps the earlier worker’s Inbox target. Sign-out removes the serv
 
 Android restores the existing alarm identities, UnifiedPush keys and registration. The periodic job remains available without a distributor. iOS uses local reminders, background fetch and the existing conditional relay. The OS decides when to wake the client. Neither host requests notification permission during a wake. The background engine reads the protected session and checks the Inbox through the same API. A pending sign-out prevents that check. The foreground reader rereads the delivery cutoff before showing news. Sign-out cancels the local schedule and background work.
 
+**Never wait for a system service on the iPhone's main thread.** iOS answers some calls only when another process has replied. Until then the thread stands still, and on the main thread the whole app stands still with it. On a new iOS 27.2 simulator the notification service never replied to a request to remove reminders, and Home stayed empty for as long as the app ran. The first request for the list of voices took about 100 seconds there. Reminders, the next background check, Face ID's availability and the list of voices are therefore asked for on queues of their own. Each queue is serial, so quick changes keep their order. `tools/dev/verify-ios-alerts`, on the Mac under its lock, checks both with a service that never answers and with iOS's own. `tools/dev/verify-ios-voice` checks the voices.
+
+One such call stays on the main thread on purpose: turning the audio session on and off. Reading aloud, music and calls share that session, and each expects it in the state the one before left it. Moving it means giving all of them one shared order, which only a real iPhone can prove. Until then a stalled audio service can hold up the app.
+
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
 Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
@@ -815,6 +819,18 @@ Baseline after c9aeb2b3 on the Pixel 6 profile with x86-64 SwiftShader, for 0.1.
 | 783 ms | 816 ms | 86.5 MiB | 79,881,710 bytes |
 
 The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download. A second run measured 694 ms median, 736 ms slowest and 87.3 MiB median PSS.
+
+### Going back to an older Android app
+
+`tests/integration/flutter_android_going_back.py` installs the earlier code again under a higher build number, over the newer app, as [going back on a phone or TV](../v2.0/DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) says. It needs four packages, two from each commit, and a JDK:
+
+```bash
+WORDPERCH_BUILD_NUMBER=290 tools/dev/flutter-native emulator-profile   # in the earlier checkout; then again with 292
+WORDPERCH_BUILD_NUMBER=291 tools/dev/flutter-native emulator-profile   # in the later checkout; then again with 293
+python3 tests/integration/flutter_android_going_back.py 290.apk 291.apk 292.apk 293.apk --screens shots
+```
+
+Each build writes to the same `reader.apk`, so copy it away before the next one. The server is the later one. The check signs all four with one temporary key, reads without a connection on the newer app and goes back while there still is none.
 
 ### Architecture-specific Android packages
 

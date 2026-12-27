@@ -82,26 +82,16 @@ class _ExportPage extends State<ExportPage> {
 
   @override
   Widget build(BuildContext context) {
-    final book = widget.title ?? 'This book';
+    final book = widget.title ?? context.words.notesExportThisBook;
     final display = displayOf(context);
     final phone = display.mobile;
     final w = context.words;
     final tone = Tones.of(context);
-    final source =
-        'Everything comes from ${widget.api.server.host}. WordPerch keeps no copy anywhere else.';
-    const formats = {
-      'zip': (
-        'Everything, in one ZIP',
-        'Notes as Markdown, reading as CSV, Ask as JSON, and wordperch.json to put it back.',
-      ),
-      'markdown': (
-        'Markdown files',
-        'A file per note, with its WordPerch id and version, for Obsidian or any editor.',
-      ),
-      'json': (
-        'WordPerch archive',
-        'wordperch.json alone, to import on another WordPerch server.',
-      ),
+    final source = w.notesExportIntro(widget.api.server.host);
+    final formats = {
+      'zip': (w.notesExportZip, w.settingsExportZipNote),
+      'markdown': (w.notesExportMarkdown, w.notesExportMarkdownAbout),
+      'json': (w.notesExportArchive, w.notesExportArchiveAbout),
     };
     final options = [
       for (final entry in formats.entries)
@@ -114,14 +104,14 @@ class _ExportPage extends State<ExportPage> {
     ];
     final scope = [
       choice(
-        widget.title == null ? 'Only this book' : 'Only $book',
-        'Just this book’s notes and reading.',
+        widget.title == null ? w.notesExportOnlyThis : w.notesExportOnly(book),
+        w.settingsExportOnlyNote,
         scoped,
         () => scoped = true,
       ),
       choice(
-        'Every book',
-        'Everything you’ve read and kept.',
+        w.notesExportEveryBook,
+        w.settingsExportEveryNote,
         !scoped,
         () => scoped = false,
       ),
@@ -135,7 +125,7 @@ class _ExportPage extends State<ExportPage> {
           : InputDecoration(labelText: w.notesExportFolderName),
     );
     final summary =
-        '${format.toUpperCase()}  ·  ${scoped ? book : 'Every book'}';
+        '${format.toUpperCase()}  ·  ${scoped ? book : w.notesExportEveryBook}';
     final action = FilledButton.icon(
       onPressed: allowed ? download : null,
       style: phone
@@ -154,8 +144,7 @@ class _ExportPage extends State<ExportPage> {
     final split =
         phone && display.short && display.w - 2 * display.side >= 700 && !large;
     final moveHelp = !split && (display.w < 380 || display.h < 840 || large);
-    const zipHelp =
-        'Includes a backup and your choice of Markdown, CSV and JSON files.';
+    final zipHelp = w.settingsExportZipHelp;
     final selector = phone
         ? PhoneGroup(
             options,

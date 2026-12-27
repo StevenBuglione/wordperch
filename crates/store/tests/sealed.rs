@@ -80,6 +80,7 @@ fn a_new_database_holds_nothing_sealed() {
 fn anything_sealed_is_found() {
     for sealed in [
         "INSERT INTO reader_vault_key VALUES('r',X'01',0)",
+        "INSERT INTO reader_vault_key_before VALUES('r',X'01',0)",
         "INSERT INTO reader_credential(handle,principal_id,kind,provider,method,ciphertext,created_at,updated_at)
          VALUES('h','r','library','kavita','api_key',X'01',0,0)",
         "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active,key_in_vault)

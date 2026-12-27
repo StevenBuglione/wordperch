@@ -6,6 +6,7 @@
 use std::collections::HashSet;
 
 use rusqlite::{Connection, params};
+use wordperch_core::language::Language;
 use wordperch_reading::inbox::{self, Inbox};
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
@@ -112,7 +113,7 @@ fn read(db: &Connection, hidden: &[&str]) -> Inbox {
             .cloned()
             .collect())
     };
-    inbox::inbox::<wordperch_library::Library>(db, "ann", None, NOW, &mut visible).unwrap()
+    inbox::inbox::<wordperch_library::Library>(db, "ann", None, Language::English, NOW, &mut visible).unwrap()
 }
 
 fn seed(db: &Connection) {

@@ -473,4 +473,31 @@
     <string name="reader_hold_read">Leer desde aquí</string>
     <string name="reader_hold_listen">Escuchar desde aquí</string>
     <string name="reader_listen_recording_updated">Recién actualizado. Preparándolo…</string>
+    <string name="reader_words_per_minute">%1$s palabras por minuto</string>
+    <string name="reader_text_size_now">Tamaño del texto · %1$s %</string>
+    <string name="reader_font_too_large">Ese archivo supera los 10 MB. Prueba con WOFF2 o con un subconjunto.</string>
+    <string name="reader_font_collection">Elige una sola tipografía de esta colección, en TTF u OTF.</string>
+    <string name="reader_font_limit">Quita una tipografía antes de añadir otra.</string>
+    <string name="reader_font_unreadable">WordPerch no pudo leer este archivo de tipografía.</string>
+    <string name="reader_font_gone">Esta tipografía se quitó en otro dispositivo.</string>
+    <plurals name="reader_font_styles">
+        <item quantity="one">%1$d estilo</item>
+        <item quantity="other">%1$d estilos</item>
+    </plurals>
+    <string name="reader_font_files">%1$s de %2$s archivos</string>
+    <string name="reader_font_files_room">%1$s de %2$s archivos, %3$s de %4$s MB</string>
+    <string name="reader_font_weight">Grosor %1$s</string>
+    <string name="reader_chapter_position">Posición en el capítulo</string>
+    <string name="reader_footnote_marker">Nota al pie %1$s</string>
+    <string name="reader_read_next_remove">Quitar de Leer después</string>
+    <string name="reader_mark_unfinished">Marcar como no terminado</string>
+    <string name="reader_comic_saved">Guardado para %1$s en este dispositivo.</string>
+    <string name="reader_comic_saved_book">Guardado para este libro en este dispositivo.</string>
+    <string name="reader_missing_issues">Números que faltan · %1$s</string>
+    <string name="reader_decrease">Reducir %1$s</string>
+    <string name="reader_increase">Aumentar %1$s</string>
+    <string name="reader_saved_to_notebook">%1$s se guardó en el cuaderno</string>
+    <string name="reader_stopped">Detenido.</string>
+    <string name="reader_volume_short">Vol. %1$s</string>
+    <string name="reader_no_voice">Este dispositivo no pudo leer en voz alta. Revisa las voces que tiene instaladas.</string>
 </resources>

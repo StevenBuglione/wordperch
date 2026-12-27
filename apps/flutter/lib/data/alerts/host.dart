@@ -26,9 +26,8 @@ class _Host implements AlertDevice {
   @override
   final String form, name;
   @override
-  String get service => Platform.isAndroid
-      ? 'your UnifiedPush app, from your server'
-      : "your server's relay, which wakes WordPerch to check";
+  AlertRoute get route =>
+      Platform.isAndroid ? AlertRoute.push : AlertRoute.relay;
   @override
   bool get localReminders => true;
   @override

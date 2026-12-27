@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use rusqlite::{Connection, OptionalExtension as _};
+use wordperch_core::language::Language;
 use wordperch_store::{CachedReads as _, Store, StoreError};
 
 const BUILDS: &str = include_str!("../../../plugins/fixtures/SHA256SUMS");
@@ -10,8 +11,13 @@ const SETTING: &str = "plugins.developer";
 const ON: &str = "on";
 const KEPT: &str = "kept";
 
-pub const DEVELOPER_OFF: &str =
-    "WordPerch hasn't reviewed this plugin. Turn on developer plugins in Admin, Plugins to use it.";
+pub(crate) fn developer_off(language: Language) -> &'static str {
+    language.pick(
+        "WordPerch hasn't reviewed this plugin. Turn on developer plugins in Admin, Plugins to use it.",
+        "WordPerch no ha revisado este complemento. Para usarlo, activa los complementos de desarrollo en \
+         Administración, Complementos.",
+    )
+}
 
 static SHIPPED: LazyLock<HashSet<&str>> = LazyLock::new(|| {
     BUILDS

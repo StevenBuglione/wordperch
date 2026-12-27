@@ -242,6 +242,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         .unzip();
     let backing = backing(api, &held, &open, &picked, &past).await;
     let reading = reading::<S>(tasks.store(), held, &reader, &open);
+    let cards = shows_cards::<S>(tasks.store(), &reader, &open);
     let talk = Talk::<S> {
         id,
         known: known.flatten(),
@@ -261,6 +262,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         model: past.model,
         shows: open.shows,
         thinks: open.thinks,
+        cards,
         spoken: open.spoken,
         language: open.language,
         voice: picked.voice,
@@ -274,6 +276,17 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         limits: voice::session::Limits::default(),
     };
     begin(api, talk, socket).await;
+}
+
+pub(in crate::api) fn shows_cards<S: Services>(
+    store: &wordperch_store::Store,
+    reader: &str,
+    open: &voice::Open,
+) -> bool {
+    open.cards
+        && store
+            .read(|db| super::helpers::may_be_asked::<S>(db, reader))
+            .unwrap_or(false)
 }
 
 async fn begin<S: Services>(api: &Api<S>, talk: Talk<S>, socket: &mut Socket) {

@@ -57,6 +57,7 @@ extension JsonLines on Api {
       headers['content-type'] = 'application/json; charset=utf-8';
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }
+    if (language case final spoken?) headers['Accept-Language'] = spoken;
     if (reader != null && !isDisplay) headers['X-WordPerch-Reader'] = reader;
     void check() {
       if (timedOut) throw const ApiFailure(0, 'timeout');

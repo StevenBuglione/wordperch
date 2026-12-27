@@ -346,7 +346,7 @@ class _Author extends StatelessWidget {
         TextSpan(
           children: [
             TextSpan(text: name),
-            if (open != null && !giantText(context)) ...[
+            if (open != null && !largeText(context)) ...[
               const WidgetSpan(child: SizedBox(width: 4)),
               WidgetSpan(
                 alignment: PlaceholderAlignment.middle,

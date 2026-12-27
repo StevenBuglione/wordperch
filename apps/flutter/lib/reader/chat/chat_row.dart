@@ -7,6 +7,7 @@ import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'chat_words.dart';
 
 class ChatRow extends StatelessWidget {
   const ChatRow(
@@ -27,7 +28,7 @@ class ChatRow extends StatelessWidget {
     final d = displayOf(context), tv = d.couch;
     final phone = d.mobile && !d.short;
     final book = thread.book;
-    final line = thread.line(task, now);
+    final line = thread.line(context.words, task, now);
     return Row(
       children: [
         Expanded(
@@ -101,7 +102,7 @@ class ChatRow extends StatelessWidget {
         if (!tv)
           Builder(
             builder: (anchor) => circle(
-              'More for ${thread.title}',
+              context.words.aiChatMore(thread.title),
               Icons.more_horiz,
               () => menu(anchor),
               flat: true,

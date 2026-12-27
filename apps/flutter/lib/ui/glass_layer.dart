@@ -393,7 +393,12 @@ class BentGlassLayer extends BackdropShaderLayer {
     final pressed = touch;
     final lit = pressed == null ? Offset.zero : place(pressed.place);
     put(lit.dx, lit.dy, 70, pressed?.strength ?? 0);
-    put(GlassForm.rim, GlassForm.shine, 0, 0);
+    put(
+      GlassForm.rim,
+      GlassForm.shine,
+      pass == GlassPass.detail ? GlassForm.settles : 0,
+      0,
+    );
     final (over, fall) = look.pale
         ? (GlassForm.dayLineOver, GlassForm.dayLineFall)
         : (0.0, 0.0);
