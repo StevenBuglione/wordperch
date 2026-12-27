@@ -17,7 +17,7 @@ Look at it again when either of these happens:
 
 ## What was compared
 
-"Without" is a trial copy in which our own surface (439 lines, against 478 with the packages) draws the same five pictures. It passes the same card tests. It has no Studio prototype, and it isn't meant to be merged.
+"Without" is a trial copy in which our own surface (439 lines, against 478 with the packages) draws the same five pictures. It passes the 15 card tests that existed when it was made. The later tests for the keyboard and the reading order weren't run on it. It has no Studio prototype, and it isn't meant to be merged.
 
 ### Size
 
@@ -38,7 +38,14 @@ Phone is Android arm64 and TV is Android 32-bit, both release builds. The rows w
 
 ### Start-up time
 
-Not measured yet.
+No difference could be measured. Chromium 156 opened the web reader from a local server in 12 pairs, with and without the packages in changing order, three starts each. Other work ran on the same computer, and the pairs disagree in both directions:
+
+| Until "Start reading" shows | With, median | Without, median | Difference within a pair | Pairs slower with the packages |
+|---|---|---|---|---|
+| First visit | 3.5 s | 3.3 s | from 4.7 s faster to 8.1 s slower, median 0.1 s faster | 5 of 12 |
+| Next visit | 3.5 s | 3.0 s | from 6.2 s faster to 4.0 s slower, median 0.3 s slower | 8 of 12 |
+
+This doesn't show that there is no effect, only that it is smaller than the noise. An earlier run of three rounds was just as uneven. The download was the same in every round of it: about 0.1 MB less without the packages, of about 7.3 MB.
 
 ## Checks on the five pictures
 
