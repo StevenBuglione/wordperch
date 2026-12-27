@@ -286,6 +286,7 @@ fn arrange(this: &View, query: &Query, added: &Added, moved: &HashSet<String>, p
     }
     if query.author.is_some() && query.sort == "author-page" && !moved.is_empty() {
         credits::arrange(page, moved);
+        added.placements.arrange_each(&mut page.rows);
     }
 }
 
@@ -315,7 +316,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
     let Lettered { keys, letters } = if query.sort == BY_LETTER {
         lettered(db, &condition, query)?
     } else {
-        let parts = order_of(&query.sort, rank_of(query), query.collection.as_deref());
+        let parts = order_of(query, rank_of(query));
         Lettered {
             keys: page_keys(db, &parts, &condition, query)?,
             letters: Vec::new(),

@@ -268,5 +268,9 @@ files = [
 ]
 
 [[by_hand]]
+why = "needs ffmpeg, which the builders don't have; the tags and the order each have their own Rust tests"
+files = ["tests/integration/series_order.py"]
+
+[[by_hand]]
 why = "asks Safari in an iPhone simulator, which only the Mac has"
 files = ["tests/integration/safari_formats.py"]

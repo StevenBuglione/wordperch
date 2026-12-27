@@ -107,10 +107,7 @@ pub fn view_ids(this: &View, db: &Connection, query: &Query) -> rusqlite::Result
     sql.text.push_str(&condition.text);
     sql.args.extend(condition.args);
     sql.text(" ORDER BY ");
-    for (at, part) in order_of(&query.sort, None, query.collection.as_deref())
-        .iter()
-        .enumerate()
-    {
+    for (at, part) in order_of(query, None).iter().enumerate() {
         if at > 0 {
             sql.text(", ");
         }

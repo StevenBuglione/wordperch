@@ -1,6 +1,7 @@
 mod about;
 mod flac;
 mod mp4;
+mod numbering;
 
 use std::io::Read;
 use std::panic::AssertUnwindSafe;
@@ -13,6 +14,7 @@ use wordperch_content::audio::MOST_FILES;
 use wordperch_content::audiobook::{MOST_MARKS, Mark, Recording};
 use wordperch_content::helper::{JobResult, Reply};
 
+use self::numbering::Numbering;
 use crate::audio;
 
 const LONGEST_MS: u64 = audio::LONGEST_SECONDS * 1000;
@@ -76,12 +78,16 @@ fn labelled<'a>(tag: &'a Tag, label: &str) -> Option<&'a str> {
     clippy::wildcard_enum_match_arm,
     reason = "an audiobook has a few of the hundreds of tags there are"
 )]
-fn note(book: &mut Recording, people: &mut People, tag: &Tag) {
+fn note(book: &mut Recording, people: &mut People, numbering: &mut Numbering, tag: &Tag) {
+    numbering.note(tag);
     if let Some(name) = labelled(tag, "narrator") {
         people.narrator.add(name);
     }
     if let Some(name) = labelled(tag, "series") {
         book.series = audio::text(name).or(book.series.take());
+    }
+    if let Some(name) = labelled(tag, "movementname") {
+        book.series = book.series.take().or(audio::text(name));
     }
     if let Some(isbn) = labelled(tag, "isbn") {
         book.isbn = audio::text(isbn).or(book.isbn.take());
@@ -200,12 +206,14 @@ fn read(path: &Path) -> Option<Recording> {
 
 fn describe(book: &mut Recording, file: &mut dyn FormatReader) {
     let mut people = People::default();
+    let mut numbering = Numbering::default();
     audio::each_revision(file, |tags, pictures| {
         book.cover |= !pictures.is_empty();
         for tag in &tags {
-            note(book, &mut people, tag);
+            note(book, &mut people, &mut numbering, tag);
         }
     });
+    book.series_number = book.series.as_deref().and_then(|series| numbering.within(series));
     let named = [&people.author, &people.album_artist, &people.artist];
     book.author = named.iter().find_map(|names| names.joined());
     let reader = people

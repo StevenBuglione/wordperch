@@ -15,6 +15,7 @@ pub struct Book {
     pub genres: Vec<String>,
     pub title: String,
     pub number: Option<f64>,
+    pub gathered: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

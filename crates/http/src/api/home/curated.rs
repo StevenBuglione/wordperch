@@ -116,6 +116,7 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
             genres: b.genres.iter().chain(&b.tags).cloned().collect(),
             title: b.title.clone(),
             number: b.number,
+            gathered: placements.series(b) != b.upstream_series,
         })
         .collect();
     let set = Arc::new(BookSet {

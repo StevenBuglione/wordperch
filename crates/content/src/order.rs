@@ -49,6 +49,13 @@ pub fn natural_order(left: &str, right: &str) -> Ordering {
     left_runs.len().cmp(&right_runs.len())
 }
 
+pub fn by_number(left: Option<f64>, right: Option<f64>) -> Ordering {
+    match (left, right) {
+        (Some(left), Some(right)) => left.total_cmp(&right),
+        (left, right) => left.is_none().cmp(&right.is_none()),
+    }
+}
+
 pub fn sort_pages(names: &[&str]) -> Result<Vec<usize>, ContractViolation> {
     let mut order: Vec<usize> = (0..names.len()).collect();
     tim_sort(&mut order, |&a, &b| {
