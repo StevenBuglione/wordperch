@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../domain/cover_shape.dart';
 import '../kit.dart';
-import '../ui/adaptive.dart';
 import 'corners/room.dart';
 import 'page_room.dart';
 
@@ -143,45 +142,11 @@ class ListeningMetrics {
         )
       : controls;
 
-  double top(bool question) => landscape
+  double get top => landscape
       ? _corners?.top ?? 20
       : phone
       ? topBand
       : 38;
-}
-
-class ListeningBackdrop extends StatelessWidget {
-  const ListeningBackdrop({
-    required this.opened,
-    required this.child,
-    super.key,
-  });
-
-  final bool opened;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = displayOf(context);
-    return AnimatedContainer(
-      duration: motion(context, 340),
-      curve: curve,
-      decoration: d.splitPlayer
-          ? BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                stops: const [.32, .58],
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: opened ? .35 : 0),
-                ],
-              ),
-            )
-          : null,
-      child: SafeArea(child: child),
-    );
-  }
 }
 
 class ListeningLayout extends StatelessWidget {
@@ -200,24 +165,22 @@ class ListeningLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final split = d.splitPlayer;
     final opened = index != null;
     final duration = motion(context, 340);
     return LayoutBuilder(
       builder: (context, bounds) {
-        final paneWidth = bounds.maxWidth * (split ? .52 : 1);
+        final paneWidth = bounds.maxWidth;
         return Stack(
           children: [
             AnimatedPositionedDirectional(
               duration: duration,
               curve: curve,
               start: 0,
-              end: split && opened ? paneWidth : 0,
+              end: 0,
               bottom: foot,
               top: top,
               child: Visibility(
-                visible: !opened || split,
+                visible: !opened,
                 maintainSize: true,
                 maintainState: true,
                 maintainAnimation: true,
@@ -247,12 +210,10 @@ class ListeningLayout extends StatelessWidget {
                   transitionBuilder: _indexTransition,
                   child: opened
                       ? ColoredBox(
-                          color: split
-                              ? Colors.transparent
-                              : Tones.of(context).raised,
+                          color: Tones.of(context).raised,
                           child: Padding(
-                            padding: EdgeInsetsDirectional.only(
-                              end: split ? 42 : 0,
+                            padding: const EdgeInsetsDirectional.only(
+                              end: 0,
                               top: 14,
                             ),
                             child: index,

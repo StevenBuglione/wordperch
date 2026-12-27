@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/personalization.dart';
 import '../kit.dart';
 import '../ui/faded_glass.dart';
-import '../ui/navigation_mark.dart';
 import '../ui/phone_tabs.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -17,43 +16,30 @@ class PrimaryBar extends StatelessWidget {
     required this.prefs,
     required this.selected,
     required this.select,
-    required this.homeTab,
-    required this.notebookTab,
     required this.chats,
-    this.ask,
     this.search,
     this.searching = false,
-    this.sidebar = false,
     this.nested = false,
-    this.leading,
     this.account,
   });
   final Personalization prefs;
   final Destination? selected;
   final ValueChanged<Destination> select;
-  final FocusNode homeTab, notebookTab;
   final bool chats;
-  final Widget? ask, leading;
   final VoidCallback? search, account;
-  final bool searching, sidebar, nested;
+  final bool searching, nested;
 
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final tabs = Destination.visible(prefs, phone: d.mobile, chats: chats);
+    final tabs = Destination.visible(prefs, phone: true, chats: chats);
     final items = <GlassTabItem>[
       for (final dest in tabs)
         (
           title: dest.title(context.words),
           icon: dest.icon,
           open: () => select(dest),
-          focus: !d.couch || nested
-              ? null
-              : switch (dest) {
-                  Destination.home => homeTab,
-                  Destination.notebook => notebookTab,
-                  _ => null,
-                },
+          focus: null,
         ),
       if (search case final open?)
         (
@@ -70,46 +56,7 @@ class PrimaryBar extends StatelessWidget {
         : tabs.indexOf(
             tabs.contains(selected) ? selected! : Destination.library,
           );
-    if (sidebar) {
-      final tone = Tones.of(context);
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 6,
-        children: [
-          for (final (i, item) in items.indexed)
-            Semantics(
-              selected: i == index,
-              child: Press(
-                item.title,
-                item.open,
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
-                  decoration: i == index
-                      ? pane(fill: tone.surface(context))
-                      : null,
-                  child: Row(
-                    spacing: 14,
-                    children: [
-                      NavigationMark(
-                        item.icon,
-                        i == index ? GlassSurface.selection(context) : tone.ink,
-                        22,
-                      ),
-                      Expanded(
-                        child: text(item.title, 17, bold: i == index, lines: 1),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      );
-    }
-    if (ask == null && d.mobile && !d.short) {
+    if (!d.short) {
       final bar = Material(
         type: MaterialType.transparency,
         child: PhoneTabs(
@@ -144,22 +91,13 @@ class PrimaryBar extends StatelessWidget {
     }
     final bar = GlassTabs(
       tabs: items,
-      leading: leading,
       index: index,
-      phone: d.mobile,
-      tv: d.couch,
+      phone: true,
+      tv: false,
       autofocus: !nested,
       labels: prefs.enabled('labels'),
     );
-    if (ask == null) return bar;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: d.tabletTools ? 8 : 0,
-      children: [
-        Flexible(child: bar),
-        ask!,
-      ],
-    );
+    return bar;
   }
 }
 
@@ -170,13 +108,7 @@ class AccountBadge extends StatelessWidget {
   final ValueListenable<int>? unread;
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final size = d.couch
-        ? 62.0
-        : d.tabletTools
-        ? 48.0
-        : 44.0;
-    final portrait = BesideGlass(AccountPortrait(name, size));
+    final portrait = BesideGlass(AccountPortrait(name, 44));
     Widget badge(int count) => Semantics(
       container: true,
       value: count > 0 ? context.words.accountBadgeNew(count) : null,
@@ -196,7 +128,6 @@ class AccountBadge extends StatelessWidget {
                 ],
               )
             : portrait,
-        beyond: d.couch ? const EdgeInsets.all(8) : EdgeInsets.zero,
       ),
     );
     return unread == null

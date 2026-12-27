@@ -27,16 +27,8 @@ class _PhoneSheet extends StatefulWidget {
   State<_PhoneSheet> createState() => _SheetState();
 }
 
-void showChatDetail(BuildContext context, String label, Widget page) {
-  context.findAncestorStateOfType<_SheetState>()!.open(label, page);
-}
-
 class _SheetState extends State<_PhoneSheet> {
   ({String label, Widget page})? detail;
-  void open(String label, Widget body) {
-    FocusScope.of(context).unfocus();
-    setState(() => detail = (label: label, page: body));
-  }
 
   void back() => setState(() => detail = null);
 

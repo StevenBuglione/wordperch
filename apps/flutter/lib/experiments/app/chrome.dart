@@ -38,13 +38,13 @@ class AppChrome extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (tab == Branch.ask ||
-              (tab == Branch.notes &&
+              tab == Branch.notes &&
                   !const {
                     Destination.books,
                     Destination.editor,
                     Destination.outline,
                     Destination.block,
-                  }.contains(visit.target)))
+                  }.contains(visit.target))
             Light(
               tab == Branch.ask ? visit.id : 0,
               dim: answer
@@ -146,7 +146,7 @@ class _Tabs extends StatelessWidget {
                       active == branch,
                       d.short,
                     )
-                  : TabText(d, branch.label, active == branch),
+                  : TabText(branch.label, active == branch),
             ),
           ),
         ),

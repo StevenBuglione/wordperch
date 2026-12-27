@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../../data/catalog.dart';
-import '../chat/reader_pane.dart';
 import '../components.dart';
+import '../couch/talk_page.dart';
 import '../library_session.dart';
 import 'hub.dart';
 import 'open_book.dart';
@@ -36,7 +36,13 @@ Future<void> askInBook(
 }) async {
   if (!session.reader.canAsk || session.offline) return;
   if (!newChatOn(context)) {
-    return askFromReading(context, session, book, question, chapter);
+    return openCouchTalk(
+      context,
+      session,
+      book: book,
+      question: question,
+      chapter: chapter,
+    );
   }
   if (BookChat.of(context) case final ask?) {
     return ask(question: question, passage: passage);

@@ -33,12 +33,10 @@ class LibraryGround extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => displayOf(context).mobile
-      ? ToneGround(
-          Tones.of(context).navigationCanvas,
-          child: Material(type: MaterialType.transparency, child: child),
-        )
-      : child;
+  Widget build(BuildContext context) => ToneGround(
+    Tones.of(context).navigationCanvas,
+    child: Material(type: MaterialType.transparency, child: child),
+  );
 }
 
 Future<void> showBookGrid(BuildContext context, Worded title, CoverGrid grid) =>
@@ -94,15 +92,9 @@ class CoverGrid extends StatelessWidget {
     }
     final pairs = shown == CoversShown.pairs;
     final spacing = d.spacing;
-    final rowGap = d.wide && !d.couch ? 27.0 : spacing * 1.3;
-    final track = d.couch ? 5.0 : 3.0;
-    final label = MediaQuery.textScalerOf(context).scale(
-      d.couch
-          ? 23
-          : d.panelLayout
-          ? 17
-          : 15,
-    );
+    final rowGap = d.wide ? 27.0 : spacing * 1.3;
+    const track = 3.0;
+    final label = MediaQuery.textScalerOf(context).scale(15);
     double? lastWidth;
     SliverGrid? grid;
     return SliverPadding(
@@ -207,20 +199,18 @@ class _LibraryTile extends StatelessWidget {
             book.title,
             () => open(book),
             CoverLift(
-              displayOf(context).mobile
-                  ? linkedJacket(
-                      context,
-                      BookCover(
-                        session,
-                        book,
-                        height,
-                        lifted: true,
-                        alignment: Alignment.bottomCenter,
-                      ),
-                    )
-                  : BookCover(session, book, height, lifted: true),
+              linkedJacket(
+                context,
+                BookCover(
+                  session,
+                  book,
+                  height,
+                  lifted: true,
+                  alignment: Alignment.bottomCenter,
+                ),
+              ),
             ),
-            radius: displayOf(context).couch ? 10 : 7,
+            radius: 7,
           ),
         ),
         gap(3),
@@ -242,14 +232,8 @@ class _LibraryTile extends StatelessWidget {
         CutAtWord(
           book.title,
           type(
-            displayOf(context).couch
-                ? 23
-                : displayOf(context).panelLayout
-                ? 17
-                : 15,
-            bold:
-                !displayOf(context).panelLayout ||
-                MediaQuery.boldTextOf(context),
+            displayOf(context).couch ? 23 : 15,
+            bold: true,
             optical:
                 displayOf(context).mobile ||
                 Tones.of(context) == Tones.phoneDark,
@@ -261,11 +245,7 @@ class _LibraryTile extends StatelessWidget {
         if (book.author != null)
           text(
             book.author!,
-            displayOf(context).couch
-                ? 21
-                : displayOf(context).panelLayout
-                ? 16
-                : onPhone(context, 13, 14),
+            displayOf(context).couch ? 21 : onPhone(context, 13, 14),
             lines: pairs ? 3 : 1,
             color: muted,
           ),

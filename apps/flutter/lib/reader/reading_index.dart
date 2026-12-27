@@ -10,30 +10,9 @@ import '../ui/wp_glyph.dart';
 import 'chapter_name.dart';
 import 'contents/chapter_rows.dart';
 import 'i18n/language.dart';
-import 'page_toned.dart';
 import 'place_store.dart';
 import 'plugins/views.dart';
 import 'reading_session.dart';
-
-Future<(int, int)?> showReadingIndex(
-  BuildContext context,
-  ReadingSession r,
-  Places places, {
-  required bool offline,
-  required bool saved,
-}) => showReaderSheet<(int, int)>(
-  context: context,
-  backgroundColor: Colors.transparent,
-  barrierColor: const Color(0x52000000),
-  constraints: BoxConstraints(
-    maxWidth: displayOf(context).portraitTablet ? 650 : 760,
-  ),
-
-  builder: (_) => PageToned(
-    r,
-    child: ReadingIndex(r, places, offline: offline, saved: saved),
-  ),
-);
 
 class ReadingIndex extends StatefulWidget {
   const ReadingIndex(
@@ -117,14 +96,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
     final short = d.h < 540;
     final count = r.printed?.all.length ?? r.edition.chapters.length;
     final tall = short || scale > 22 || count > 6;
-    final natural =
-        (180 + rowHeight * count + MediaQuery.paddingOf(context).bottom) / d.h;
-    final portrait = d.portraitTablet && !short;
-    final start = portrait
-        ? natural.clamp(.32, .89)
-        : tall
-        ? .98
-        : .62;
+    final start = tall ? .98 : .62;
     Widget entries(ScrollController scroll) {
       if (!opened) {
         opened = true;
@@ -205,11 +177,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
       expand: false,
       snap: true,
       snapSizes: start < .98 ? [start] : null,
-      minChildSize: portrait
-          ? .24
-          : short
-          ? .72
-          : .42,
+      minChildSize: short ? .72 : .42,
       initialChildSize: start,
       maxChildSize: .98,
       builder: (context, scroll) {
@@ -217,7 +185,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
           words.commonClose,
           Icons.close,
           () => select(null),
-          size: portrait ? 48 : 44,
+          size: 44,
         );
         return Material(
           color: tones.raised,
@@ -257,10 +225,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                           ),
                         ),
                       ),
-                      if (d.mobile)
-                        close
-                      else
-                        SizedBox(width: portrait ? 48 : 44),
+                      if (d.mobile) close else const SizedBox(width: 44),
                     ],
                   ),
                 ),

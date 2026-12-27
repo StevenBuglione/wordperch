@@ -407,10 +407,7 @@ class _JournalPageState extends State<JournalPage> {
             widget.book.title,
             style: type(
               34,
-              book: !displayOf(context).mobile,
-              weight: displayOf(context).mobile
-                  ? FontWeight.w700
-                  : FontWeight.w500,
+              weight: FontWeight.w700,
               height: 1.02,
               tracking: -.8,
               color: tone.ink,

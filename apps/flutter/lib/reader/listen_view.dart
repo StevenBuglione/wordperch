@@ -13,7 +13,6 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_tv.dart';
-import 'listening_layout.dart';
 import 'listening_stage.dart';
 import 'now_playing.dart';
 import 'page_room.dart';
@@ -165,8 +164,7 @@ class _ListenView extends State<ListenView>
             autofocus: true,
             child: _lit(
               context,
-              ListeningBackdrop(
-                opened: widget.index != null,
+              SafeArea(
                 child: ListeningStage(
                   widget.session,
                   widget.book,

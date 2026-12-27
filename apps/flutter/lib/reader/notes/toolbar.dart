@@ -91,7 +91,7 @@ class NotesToolbar extends StatelessWidget {
       );
     }
     if (recent) {
-      if (d.readerChrome) {
+      if (d.mobile) {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: recentWidth),
@@ -150,25 +150,24 @@ class NotesToolbar extends StatelessWidget {
       }
       return Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: tv ? tvWidth : double.infinity),
+          constraints: const BoxConstraints(maxWidth: tvWidth),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             spacing: 8,
             children: [
-              if (tv)
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: text(
-                      w.notesRecentTitle,
-                      36,
-                      bold: true,
-                      tracking: -.65,
-                      lines: 1,
-                      phone: PhoneText.page,
-                    ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    w.notesRecentTitle,
+                    36,
+                    bold: true,
+                    tracking: -.65,
+                    lines: 1,
+                    phone: PhoneText.page,
                   ),
                 ),
+              ),
               if (due > 0)
                 Flexible(
                   child: action(
@@ -179,12 +178,7 @@ class NotesToolbar extends StatelessWidget {
                   ),
                 ),
               if (showBrowser != null)
-                circle(
-                  w.notesSearch,
-                  Icons.search,
-                  showBrowser!,
-                  size: tv ? 66 : 44,
-                ),
+                circle(w.notesSearch, Icons.search, showBrowser!, size: 66),
               if (create != null && index.catalog.entries.any(selectable))
                 circle(w.notesSelect, Icons.check, () => tool('select')),
               _Options(index, tool),
@@ -196,7 +190,7 @@ class NotesToolbar extends StatelessWidget {
       );
     }
     if (chosen case final int count) {
-      if (d.readerChrome) {
+      if (d.mobile) {
         return Row(
           spacing: 6,
           children: [
@@ -315,7 +309,7 @@ class NotesToolbar extends StatelessWidget {
                 : text(
                     total != shown
                         ? w.notesEntriesShown(total, shown, total)
-                        : d.readerChrome
+                        : d.mobile
                         ? w.notesEntriesCount(total, total)
                         : '${w.notesEntriesCount(total, total)}  ·  $order',
                     tv ? 23 : 15,
@@ -358,7 +352,7 @@ class NotesToolbar extends StatelessWidget {
         _Options(index, tool),
         if (create != null && index.catalog.entries.any(selectable))
           circle(w.notesSelect, Icons.check, () => tool('select')),
-        if (create != null && !d.readerChrome)
+        if (create != null && !d.mobile)
           if (split)
             action(w.notesNewNote, Icons.add, create!, primary: true, size: 44)
           else

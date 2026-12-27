@@ -113,7 +113,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (displayOf(context).readerChrome)
+      if (displayOf(context).mobile)
         SettingsHeading(
           context.words.adminPermissions,
           leading: circle(context.words.commonClose, Icons.close_rounded, () {
@@ -196,7 +196,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             ),
         section(context.words.adminPermissionsLimits),
         for (final option in limitOptions.entries)
-          if (displayOf(context).readerChrome)
+          if (displayOf(context).mobile)
             PhoneChoice<String>(
               option.key == 'dailyRequests'
                   ? context.words.adminPermissionsEachDay

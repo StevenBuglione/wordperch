@@ -124,7 +124,6 @@ class ChatLine extends StatelessWidget {
                   : 16.5,
             ),
             lines: lines,
-            book: !displayOf(context).mobile,
           )
         : FoundWords(
             chat.found ??
@@ -229,29 +228,13 @@ class FoundWords extends StatelessWidget {
     final shown = windowed(line, words);
     final spots = foundIn(shown, words);
     if (spots.isEmpty) {
-      return text(
-        shown,
-        size,
-        book: !displayOf(context).mobile,
-        color: muted,
-        height: 1.28,
-        lines: lines,
-      );
+      return text(shown, size, color: muted, height: 1.28, lines: lines);
     }
-    final quiet = type(
-      size,
-      book: !displayOf(context).mobile,
-      color: tone.secondary,
-      height: 1.28,
-    );
+    final quiet = type(size, color: tone.secondary, height: 1.28);
     final loud = quiet.copyWith(
       color: tone.ink,
       fontWeight: FontWeight.w600,
-      fontVariations: type(
-        size,
-        book: !displayOf(context).mobile,
-        weight: FontWeight.w600,
-      ).fontVariations,
+      fontVariations: type(size, weight: FontWeight.w600).fontVariations,
     );
     var at = 0;
     return Text.rich(

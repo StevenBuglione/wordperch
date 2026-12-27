@@ -7,11 +7,8 @@ import 'package:wordperch_playground/studio/book_review.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/chapter_journey.dart';
 import 'package:wordperch_playground/studio/owner_review.dart';
-import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
 import 'package:wordperch_playground/studio/study_review.dart';
-import 'package:wordperch_playground/studio/tablet_review.dart';
-import 'package:wordperch_playground/studio/voice_review.dart';
 import 'package:wordperch_playground/studio/writing_review.dart';
 
 void main() {
@@ -24,20 +21,15 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
-      'reviewLayouts': reviewLayouts,
+      'reviewLayouts': {
+        for (final d in Display.values)
+          if (d.larger)
+            d.name: d.w >= 1000 && d.w > d.h ? 'landscape' : 'portrait',
+      },
       'touchTours': [
         for (final d in Display.values)
-          if (d.touchTools) d.name,
+          if (!d.couch && !const {'web', 'compact'}.contains(d.name)) d.name,
       ],
-      'landscapeNavigation': [
-        for (final step in landscapeNavigation) [step.$1, step.$2, step.$5],
-      ],
-      'tabletReview': {
-        for (final item in tabletReview.entries)
-          item.key: [
-            for (final step in item.value) [step.$1, step.$2, step.$5],
-          ],
-      },
       'appearanceReview': [
         for (final step in appearanceReview) [step.$1, step.$2, step.$5],
       ],
@@ -65,17 +57,11 @@ void main() {
       'accessReview': [
         for (final step in accessReview) [step.$1, step.$2, 'before:signin'],
       ],
-      'voiceReview': [
-        for (final step in voiceReview) [step.$1, step.$2, step.$5],
-      ],
       'writingReview': [
         for (final step in writingReview) [step.$1, step.$2, step.$5],
       ],
       'studyReview': [
         for (final step in studyReview) [step.$1, step.$2, step.$5],
-      ],
-      'questionReview': [
-        for (final step in questionReview) [step.$1, step.$2, step.$5],
       ],
       'passageReview': [
         for (final step in passageReview) [step.$1, step.$2, step.$5],

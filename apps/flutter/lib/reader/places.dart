@@ -11,18 +11,15 @@ import 'contents/chapter_rows.dart';
 import 'contents/sheet.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
-import 'page_icons.dart';
 import 'panel_row.dart';
 import 'place_store.dart';
 import 'plugins/views.dart';
-import 'reading_index.dart';
 import 'reading_session.dart';
 
 export 'place_store.dart';
 
 class BookmarkButton extends StatelessWidget {
-  const BookmarkButton(this.places, this.r, {this.quiet = false, super.key});
-  final bool quiet;
+  const BookmarkButton(this.places, this.r, {super.key});
   final Places places;
   final ReadingSession r;
   @override
@@ -48,14 +45,6 @@ class BookmarkButton extends StatelessWidget {
         }
       }
 
-      if (quiet && !saved) {
-        return pageButton(
-          context.words.clientAddBookmark,
-          PageIcon.bookmark,
-          toggle,
-          tint: pageInk(context, r),
-        );
-      }
       return circle(
         saved
             ? context.words.readerRemoveBookmark
@@ -98,18 +87,10 @@ Future<void> chapters(
     if (way == ReadingWay.page) r.mode(false);
     return;
   }
-  final destination = displayOf(context).readerChrome
-      ? await showReadingIndex(
-          context,
-          r,
-          places,
-          offline: offline,
-          saved: bookmarks,
-        )
-      : await showPanel<_Target>(
-          context,
-          _Contents(r, places, offline, bookmarks),
-        );
+  final destination = await showPanel<_Target>(
+    context,
+    _Contents(r, places, offline, bookmarks),
+  );
   if (destination != null && context.mounted) {
     await load(destination.$1, destination.$2);
   }

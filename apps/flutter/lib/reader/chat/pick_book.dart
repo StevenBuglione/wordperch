@@ -22,7 +22,7 @@ Future<ChatChoice?> chooseChatBook(
   LibrarySession session,
   AskController chat,
 ) {
-  if (!displayOf(context).readerChrome) {
+  if (!displayOf(context).mobile) {
     return showPage<ChatChoice>(context, ChatBookPicker(session));
   }
   return showChatSheet<ChatChoice>(

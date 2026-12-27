@@ -323,56 +323,11 @@ class _Debrief extends State<Debrief> {
                 ),
               ],
             );
-            if (d.sidePanels) {
-              return LayoutBuilder(
-                builder: (context, bounds) => SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: (bounds.maxHeight - 40).clamp(
-                        0,
-                        double.infinity,
-                      ),
-                    ),
-                    child: StudySpread(
-                      StudyBookIntro(
-                        widget.session,
-                        widget.book,
-                        action: footer,
-                      ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ?_waiting(),
-                          text(
-                            context.words.studyChapterComplete,
-                            27,
-                            bold: true,
-                            tracking: -.8,
-                            phone: PhoneText.title,
-                          ),
-                          if (met.isNotEmpty) ...[
-                            gap(8),
-                            text(
-                              context.words.studyDebriefMet(met.join(', ')),
-                              17,
-                              color: muted,
-                            ),
-                          ],
-                          gap(18),
-                          for (final item in moments) moment(item, false),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }
+
             return Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: tv ? 1210 : 840),
+                constraints: const BoxConstraints(maxWidth: 840),
                 child: Column(
                   children: [
                     Expanded(
@@ -394,7 +349,7 @@ class _Debrief extends State<Debrief> {
                           else
                             text(
                               widget.book.title,
-                              tv ? 34 : 22,
+                              22,
                               label: true,
                               lines: 2,
                               phone: PhoneText.lead,
@@ -405,37 +360,26 @@ class _Debrief extends State<Debrief> {
                             Text(
                               context.words.studyDebriefMet(met.join(', ')),
                               style: TextStyle(
-                                fontSize: tv ? 24 : onPhone(context, 17, 16),
+                                fontSize: onPhone(context, 17, 16),
                               ),
                             ),
-                            gap(d.short ? 8 : 14),
+                            gap(8),
                           ],
                           if (moments.isEmpty) ...[
                             text(
                               context.words.studyChapterComplete,
-                              tv ? 40 : 24,
+                              24,
                               label: true,
                               phone: PhoneText.heading,
                             ),
                             gap(20),
                           ],
                           for (final item in moments) moment(item, tv),
-                          if (d.mobile) gap(10),
-                          if (tv || d.mobile) footer,
+                          gap(10),
+                          footer,
                         ],
                       ),
                     ),
-                    if (!tv && !d.mobile)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(context).height * .37,
-                        ),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
-                          child: footer,
-                        ),
-                      ),
                   ],
                 ),
               ),

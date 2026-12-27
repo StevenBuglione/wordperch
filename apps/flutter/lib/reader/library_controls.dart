@@ -160,8 +160,8 @@ class LibraryControls extends StatelessWidget {
                   children: [
                     WpGlyph(icon, size: tv ? 30 : 20),
                     if (value != null && !narrow) ...[
-                      text(value, tv ? 27 : 15),
-                      WpGlyph(Icons.keyboard_arrow_down, size: tv ? 24 : 16),
+                      text(value, 27),
+                      const WpGlyph(Icons.keyboard_arrow_down, size: 24),
                     ],
                   ],
                 ),
@@ -245,7 +245,7 @@ class LibraryControls extends StatelessWidget {
                       )
                     : text(
                         selected == 'all' ? w.libraryLibrary : names[selected]!,
-                        tv ? 44 : 32,
+                        44,
                         tracking: -1,
                         bold: true,
                         phone: PhoneText.title,

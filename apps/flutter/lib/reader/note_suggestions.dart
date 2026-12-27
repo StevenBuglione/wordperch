@@ -15,13 +15,8 @@ import 'i18n/language.dart';
 import 'notes/suggestion_preview.dart';
 
 class NoteSuggestions extends StatefulWidget {
-  const NoteSuggestions(
-    this.repository, {
-    this.fromNotebook = false,
-    super.key,
-  });
+  const NoteSuggestions(this.repository, {super.key});
   final Notebook repository;
-  final bool fromNotebook;
 
   @override
   State<NoteSuggestions> createState() => _NoteSuggestions();
@@ -136,7 +131,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
         ),
       );
     }
-    final back = widget.fromNotebook ? w.appBackNotebook : w.commonBack;
+    final back = w.commonBack;
     return Scaffold(
       body: SafeArea(
         child: Padding(

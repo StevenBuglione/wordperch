@@ -29,9 +29,7 @@ class _AnswerSaveState extends State<AnswerSave> {
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
-    if (session.api.isDisplay ||
-        displayOf(context).couch ||
-        widget.body == null) {
+    if (session.api.isDisplay || widget.body == null) {
       return const SizedBox.shrink();
     }
     final entry = widget.answer.annotation(widget.body!);

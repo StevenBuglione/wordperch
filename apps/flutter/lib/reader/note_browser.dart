@@ -92,7 +92,7 @@ class NoteSearch extends StatelessWidget {
           ),
         ),
         if (!phone && search.text.isNotEmpty)
-          circle(w.notesClearSearch, Icons.close, clear, size: tv ? 64 : 44),
+          circle(w.notesClearSearch, Icons.close, clear, size: 64),
       ],
     );
     return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child: field);
@@ -139,7 +139,7 @@ class NoteBrowser extends StatelessWidget {
 
   Future<void> filters(BuildContext context, bool books) async {
     unawaited(index.load(all: true));
-    final anchored = displayOf(context).readerChrome;
+    final anchored = displayOf(context).mobile;
     final choices = ListenableBuilder(
       listenable: index,
       builder: (c, _) {

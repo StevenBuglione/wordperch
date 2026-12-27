@@ -86,9 +86,7 @@ class _RecentActivityState extends State<RecentActivity> {
     if (mounted) setState(() => busy = null);
   }
 
-  String get title => displayOf(context).mobile
-      ? context.words.phoneAiRequests
-      : context.words.settingsRecentActivity;
+  String get title => context.words.phoneAiRequests;
 
   Widget phone(
     List<ModelReceipt> rows,
@@ -194,7 +192,7 @@ class _RecentActivityState extends State<RecentActivity> {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).couch || widget.store.api.isDisplay) {
+    if (widget.store.api.isDisplay) {
       return const SizedBox.shrink();
     }
     final rows = receipts;

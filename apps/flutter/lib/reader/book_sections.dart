@@ -38,7 +38,7 @@ class BookTabs extends StatelessWidget {
       (w.libraryBookChapters, detail.count),
       if (!detail.book.recorded)
         (
-          d.readerChrome ? w.notesKindNotes : w.libraryBookNotebook,
+          d.mobile ? w.notesKindNotes : w.libraryBookNotebook,
           detail.annotations,
         ),
       if (!tv)
@@ -73,13 +73,13 @@ class BookTabs extends StatelessWidget {
                           tv
                               ? 30
                               : i == tab
-                              ? (d.readerChrome && !d.short)
+                              ? !d.short
                                     ? 22
                                     : 20
-                              : (d.readerChrome && !d.short)
+                              : !d.short
                               ? 17
                               : onPhone(context, 17, 16),
-                          tracking: d.readerChrome && !d.short ? -.5 : 0,
+                          tracking: d.mobile && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),
@@ -90,10 +90,10 @@ class BookTabs extends StatelessWidget {
                             color: muted,
                             phone: PhoneText.second,
                           ),
-                        if (i == tab && !d.mobile && !d.sidePanels)
-                          WpGlyph(
+                        if (i == tab && !d.mobile)
+                          const WpGlyph(
                             Icons.chevron_right,
-                            size: tv ? 28 : 18,
+                            size: 28,
                             color: muted,
                           ),
                       ],

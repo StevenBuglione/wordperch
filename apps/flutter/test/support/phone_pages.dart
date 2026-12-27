@@ -39,10 +39,8 @@ import 'package:wordperch_playground/reader/music/picker.dart';
 import 'package:wordperch_playground/reader/note_comparison.dart';
 import 'package:wordperch_playground/reader/notebook.dart';
 import 'package:wordperch_playground/reader/notes/passage_picker.dart';
-import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
 import 'package:wordperch_playground/reader/past_chapter.dart';
-import 'package:wordperch_playground/reader/tab_settings.dart';
 import 'package:wordperch_playground/reader/test_me/page.dart';
 import 'package:wordperch_playground/studio/music/replies.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
@@ -450,7 +448,6 @@ final phonePages = <PhonePage>[
     (t) => t.show(Membership(t.session, 'test', lists: true)),
   ),
   PhonePage('Arrange', (t) => t.show(Arrange(t.session))),
-  PhonePage('Devices signed in', (t) => t.show(DevicesPage(t.session))),
   PhonePage('Every cover', (t) async {
     t.start(
       showBookGrid(
@@ -805,10 +802,6 @@ final phonePages = <PhonePage>[
     'Library & downloads',
     'Connect Kavita|Connect',
   ]),
-  PhonePage(
-    'Tabs',
-    (t) => t.show(TabSettings(chats: true, account: t.session.account)),
-  ),
   PhonePage(
     'Message about a book',
     (t) => t.prefer(FeedbackPage(t.session.account, book: 'test')),

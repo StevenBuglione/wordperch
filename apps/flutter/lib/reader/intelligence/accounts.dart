@@ -160,14 +160,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       return ListView(
         padding: flowInsets(
           context,
-          EdgeInsets.symmetric(
-            horizontal: tv
-                ? 40
-                : displayOf(context).mobile
-                ? 16
-                : 18,
-            vertical: 16,
-          ),
+          EdgeInsets.symmetric(horizontal: tv ? 40 : 16, vertical: 16),
         ),
         children: [
           if (widget.reason case final reason?)
@@ -285,7 +278,7 @@ class AccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = account;
-    final tv = displayOf(context).couch;
+
     final cost = chatCost(context.words, a, freeOnly),
         handling = chatPrivacy(context.words, a, freeOnly);
     if (displayOf(context).mobile) {
@@ -299,19 +292,19 @@ class AccountRow extends StatelessWidget {
     }
     return PanelRow(
       ListTile(
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: tv ? 20 : 8,
-          vertical: tv ? 18 : 8,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 18,
         ),
-        leading: ProviderTile(a, side: tv ? 56 : 40),
-        title: text(a.label, tv ? 26 : 17, bold: true),
+        leading: ProviderTile(a, side: 56),
+        title: text(a.label, 26, bold: true),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 5,
           children: [
             text(
               a.status(context.words),
-              tv ? 21 : 14,
+              21,
               color: muted,
               phone: PhoneText.second,
             ),
