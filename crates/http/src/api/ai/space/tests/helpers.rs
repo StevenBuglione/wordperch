@@ -6,12 +6,12 @@ use wordperch_mcp_api::desk::PageDesk;
 use super::script::{Step, say};
 use super::world::{ANN, BOOK, OTHER_BOOK, World};
 
-const DAY: &str = "rules.pick.when.0.time.day";
+pub(in crate::api) const DAY: &str = "rules.pick.when.0.time.day";
 const LENGTH: &str = "choices.evening";
-const TOOLS: [&str; 3] = ["list_helpers", "describe_helper", "change_helper"];
-const ASKS: &str = "Can my Sunday book come on Saturday?";
+pub(in crate::api) const TOOLS: [&str; 3] = ["list_helpers", "describe_helper", "change_helper"];
+pub(in crate::api) const ASKS: &str = "Can my Sunday book come on Saturday?";
 
-fn stocked() -> World {
+pub(in crate::api) fn stocked() -> World {
     let world = World::new();
     world
         .db
@@ -44,11 +44,11 @@ fn stocked() -> World {
     world
 }
 
-async fn ask(world: &World, method: Method, path: &str, body: &Value) -> (u16, Value) {
+pub(in crate::api) async fn ask(world: &World, method: Method, path: &str, body: &Value) -> (u16, Value) {
     world.send(ANN, method, path, Some(body)).await
 }
 
-async fn kept(world: &World, nth: u8) -> Value {
+pub(in crate::api) async fn kept(world: &World, nth: u8) -> Value {
     let asked = json!({ "example": "sunday-pick", "changes": [], "zone": "America/New_York" });
     let (status, preview) = ask(world, Method::POST, "me/helpers/preview", &asked).await;
     assert_eq!(status, 200, "{preview}");
@@ -60,11 +60,11 @@ async fn kept(world: &World, nth: u8) -> Value {
     page
 }
 
-fn path(helper: &Value) -> String {
+pub(in crate::api) fn path(helper: &Value) -> String {
     format!("me/helpers/{}", helper["id"].as_str().unwrap())
 }
 
-fn key(helper: &Value) -> String {
+pub(in crate::api) fn key(helper: &Value) -> String {
     PageDesk::default().helper(helper["id"].as_str().unwrap())
 }
 
@@ -88,13 +88,13 @@ fn cards(answer: &Value) -> Vec<Value> {
         .collect()
 }
 
-fn words(sentences: &Value) -> String {
+pub(in crate::api) fn words(sentences: &Value) -> String {
     let sentences = sentences.as_array().unwrap().iter();
     let words = sentences.flat_map(|sentence| sentence.as_array().unwrap());
     words.map(|word| word["text"].as_str().unwrap()).collect()
 }
 
-fn keep(card: &Value) -> Value {
+pub(in crate::api) fn keep(card: &Value) -> Value {
     json!({ "changes": card["changes"], "from": card["from"], "to": card["to"] })
 }
 

@@ -90,6 +90,12 @@ pub struct VoiceOpen {
     #[wire(optional)]
     pub thinks: Option<bool>,
     #[wire(
+        description = "Says the app can show a card that waits for the reader's own press, such as a change to one of their helpers: it gets `card`. Needs `live`. A server that can send one says `cards` in `connected`."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub cards: Option<bool>,
+    #[wire(
         description = "Says the app has told the reader that their words and the answers are saved in their chat. Needs `live`. Audio is never saved. A server that saves them says `saves` in `connected`."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]

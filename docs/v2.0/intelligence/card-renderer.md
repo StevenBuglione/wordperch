@@ -54,7 +54,7 @@ Checked again on December 27, 2026, with ten samples, two for each picture, one 
 | Check | Result |
 |---|---|
 | TV remote | Passed at normal, 1.3 and 2.0 times the text size: the remote stops at each card, OK opens it with the focus on its words, long words scroll to their end, and Back returns to the same card |
-| Keyboard | Passed: Tab, Enter and Escape on every card in tests. In a live conversation, Tab reaches every part that can be pressed and is in view, the arrows turn the book's edge and the dial, and Enter asks |
+| Keyboard | Passed: Tab, Enter and Escape on every card in tests. In a live conversation, Tab reaches every part that can be pressed and is in view, the arrows turn the book's edge and the dial, and Enter asks. Two round buttons beside the picture, seen when a keyboard or a mouse reaches them, go to the earlier and the later one |
 | Large text | Passed after fixes, in the chat, opened and in a conversation, at up to 3.12 times the normal size, the largest on an iPhone. A drawing follows the reader's size up to 1.4 times. Beyond that, the opened card also writes its words out below at full size |
 | Reduced motion | Passed after a fix: every picture stands still at once, and the remote scrolls without gliding |
 | In a browser | Passed for the ten samples as they look in a live conversation, in Chromium 156 at 402 and 1440 wide, at normal and twice the text size set in the browser: the names and buttons are reached with Tab, nothing leaves its picture, and with motion turned off in the browser no picture moves. Firefox and Safari weren't tried |

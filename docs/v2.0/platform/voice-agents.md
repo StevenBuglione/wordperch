@@ -383,6 +383,18 @@ that doesn't ask gets the same messages as before.
 
 On a phone, the call screen shows this as one line under the question. Opening it moves the orb to its corner and the question to the top, and a picture steps aside. It closes when the answer starts. `Conversation.sharesWork` says whether the server agreed to `thinks`. Without it, the call screen looks as it did before.
 
+### A suggested change on the screen
+
+An app that sends `cards` in `open`, together with `live`, can show
+[a suggested change to a helper](creations.md#changing-one-by-talking). The server answers `cards` in `connected` when the reader
+has a helper to change. An app that doesn't ask gets the same messages as before, and its agent has no tools for helpers.
+
+| Message | Meaning |
+| --- | --- |
+| `card` | A card for the reader to answer by hand, in `card`, in the same form as a `card` part of a saved message. A later one takes the place of the one before. |
+
+Nothing the reader says answers a card. The app sends the reader's press to the helper's own address, as from a chat.
+
 ### Turn-taking
 
 There is no setting. Each agent decides when a turn is over, with the most natural mode it says it has:

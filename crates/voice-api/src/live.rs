@@ -61,6 +61,10 @@ pub trait LiveTools: std::fmt::Debug + Send + Sync {
     fn opened(&self, chapter: i64);
     fn thought(&self, _text: &str, _summary: bool) {}
     fn used(&self, _step: &str) {}
+    fn cards(&self) -> bool {
+        false
+    }
+    fn card(&self, _card: &str) {}
     fn question(&self) -> Pending<'static, Option<Asked>> {
         Box::pin(async { None })
     }

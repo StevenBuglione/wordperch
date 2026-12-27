@@ -88,6 +88,10 @@ keys, such as c2 and k1, are only for the tools: never say one. When the reader 
 themselves and this book, or asks you to remember it, keep it with remember. When they ask you to forget something kept, \
 use forget. Say that it is remembered or forgotten only after the tool says so.";
 
+const HELPERS: &str = "The reader has helpers, small things that work by themselves, such as picking a book every Sunday. \
+When they ask for one to work differently, that is work for the agent too. Its proposal waits on their screen until they press \
+Keep there. Only their own press changes it, so never say it is done, not even after they say yes.";
+
 const PLACE: &str = "The reader's place in their book";
 const PASSAGE_CHARS: usize = 4_000;
 
@@ -307,6 +311,7 @@ mod tests {
             shows: false,
             thinks: false,
             saves: false,
+            cards: false,
             thread: None,
             pages: Pages::default(),
             purpose: None,

@@ -2,6 +2,12 @@ use super::*;
 
 const SECOND: usize = 48_000;
 
+pub(super) fn lamps() -> Value {
+    json!({"picture": "bells", "kind": "count", "summary": "the bell rings more each day", "one": "ring", "many": "rings",
+        "start": 1, "every": 1, "unit": "days", "end": 9,
+        "control": {"label": "rings each day", "value": 2, "min": 1, "max": 9, "step": 1}})
+}
+
 #[derive(Default)]
 struct Phone {
     answer: u64,

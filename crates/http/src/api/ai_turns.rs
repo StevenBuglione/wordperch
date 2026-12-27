@@ -195,11 +195,24 @@ fn shown<S: Services>(event: ToolEvent, project: Option<&TurnProject>) -> ToolCa
     }
 }
 
+fn offers_helpers<S: Services>(api: &Api<S>, turn: &Turn) -> bool {
+    let shows = match &turn.live {
+        Some(tools) => tools.cards(),
+        None => !turn.spoken && turn.thread.is_some(),
+    };
+    let asked = || {
+        let store = api.store()?;
+        store.read(|db| may_be_asked::<S>(db, &turn.reader))
+    };
+    !turn.bare && shows && asked().unwrap_or(false)
+}
+
 impl<S: Services> Turns for Desk<S> {
     fn open(&self, turn: Turn, used: ToolFn) -> Opened {
         let Some(api) = self.0.upgrade() else {
             return Opened::default();
         };
+        let helpers = offers_helpers(&api, &turn);
         let live = turn.live.as_ref().map(live);
         let drawing = turn.drawing.as_ref().filter(|_| turn.book.is_some()).map(drawing);
         let may_act = turn.spoken || turn.live.is_none();
@@ -209,12 +222,6 @@ impl<S: Services> Turns for Desk<S> {
         let ledger = api.ledgers.of(&turn.reader, &turn.id);
         let project = ledger.as_ref().and_then(|ledger| project(&open(ledger)));
         let chats = (turn.book.is_some() || project.is_some()) && ledger.is_some();
-        let helpers = !turn.bare && !turn.spoken && turn.thread.is_some() && live.is_none() && {
-            let asked = api
-                .store()
-                .and_then(|store| store.read(|db| may_be_asked::<S>(db, &turn.reader)));
-            asked.unwrap_or(false)
-        };
         let mut names = S::McpTools::turn_names(Offers {
             nothing: turn.bare,
             book: turn.book.is_some(),
@@ -261,6 +268,10 @@ impl<S: Services> Turns for Desk<S> {
                 id: card.id,
                 data: card.data,
             });
+            if let Some((tools, card)) = tools.as_ref().zip(card.as_ref()) {
+                let part = serde_json::json!({ "type": "card", "kind": card.kind, "data": card.data });
+                tools.card(&part.to_string());
+            }
             used(Used {
                 card,
                 call: shown::<S>(event, project.as_ref()),

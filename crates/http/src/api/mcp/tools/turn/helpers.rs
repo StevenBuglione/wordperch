@@ -18,8 +18,9 @@ use super::{Answer, Shown};
 use crate::Services;
 
 const SUGGESTED_AT_ONCE: usize = 3;
-const WAITS: &str = "Nothing has changed yet. The reader sees a card under your answer with what the helper does now, what it \
-would do, and a Keep button. Say in a few words what would be different, and never that it is done.";
+const WAITS: &str = "Nothing has changed yet. The reader sees a card with what the helper does now, what it would do, and a \
+Keep button. Only their own press on it changes the helper, not a yes to you. Say in a few words what would be different, \
+and never that it is done.";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,7 +104,13 @@ fn before(messages: &[Message], role: Role) -> String {
 
 async fn asked_for<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, names: &[String]) -> Result<(), Fail> {
     let not_asked = || failure("helper_not_asked");
-    if grant.spoken || grant.live.is_some() || grant.thread.is_none() {
+    if let Some(live) = &grant.live {
+        let said = live.pages.said().await;
+        let asks = page_talk::asks_to_change_a_helper(&said.now, names)
+            || page_talk::settles_a_helper(&said.before, &said.question, &said.now, names);
+        return (asks && grant.live()).then_some(()).ok_or_else(not_asked);
+    }
+    if grant.spoken || grant.thread.is_none() {
         return Err(not_asked());
     }
     let messages = acts::messages(api, grant).await?;
