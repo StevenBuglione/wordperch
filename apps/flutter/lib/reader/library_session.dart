@@ -52,6 +52,7 @@ import '../data/task_feed.dart';
 import '../data/test_rounds.dart';
 import '../data/tv_covers.dart';
 import '../data/waiting_places.dart';
+import 'alert_words.dart';
 import 'changes_elsewhere.dart';
 import 'focus/profile.dart';
 import 'held_book.dart';
@@ -227,7 +228,7 @@ class LibrarySession extends ChangeNotifier {
   Future<void> closeFilm() async => filmRun.value?.close();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
-  late final alerts = DeviceAlerts(account, reader.id);
+  late final alerts = DeviceAlerts(account, reader.id, wording: reminderWords);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);

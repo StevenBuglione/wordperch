@@ -12,6 +12,8 @@ The catalogs are in [apps/flutter/i18n/screens](../../apps/flutter/i18n/screens)
 
 Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML.
 
+`dart run tool/spoken.dart`, part of the gate, finds English text in the app's code that belongs in the catalogs. `tool/spoken.allow.json` lists what may stay: product names, typefaces, units and text no reader sees, each with its exact words and a reason. Its `left` numbers count the texts in each file that haven't moved yet, and they only go down. Lower a file's number when you move its words. Run it with `--list` to see them. It looks for several words together, a word beside a value and single capitalized words, so a lone lowercase word can slip past. In code without a `BuildContext`, `shownWords` holds the catalog of the language the app shows.
+
 ## Which language a reader sees
 
 The interface follows the device's language. A reader can choose another in **Settings → Personalize → Language**, or **Settings → Theme & text → Language** on a phone. The page says that the Spanish is an unreviewed draft. Take that sentence out of `language_note`, and out of the README, once a native speaker has reviewed it. Their server keeps the choice as the `ui.language` preference, so it follows them to each device, including a paired TV. Development builds also offer the pseudo-locale there.
