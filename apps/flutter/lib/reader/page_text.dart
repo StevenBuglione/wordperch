@@ -35,50 +35,62 @@ Future<void> copyPassage(
   }
 }
 
-class PickedAgain extends StatefulWidget {
-  const PickedAgain(this.selection, {required this.child, super.key});
+class KeptPick extends StatefulWidget {
+  const KeptPick(this.selection, {required this.child, super.key});
   final TextSelection? selection;
   final Widget child;
 
   @override
-  State<PickedAgain> createState() => _PickedAgainState();
+  State<KeptPick> createState() => _KeptPickState();
 }
 
-class _PickedAgainState extends State<PickedAgain> {
+class _KeptPickState extends State<KeptPick> {
   @override
   void initState() {
     super.initState();
-    final selection = widget.selection;
-    if (selection == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _pick(selection);
-    });
+    _keep();
   }
 
-  void _pick(TextSelection selection) {
-    EditableTextState? field;
+  @override
+  void didUpdateWidget(KeptPick old) {
+    super.didUpdateWidget(old);
+    if (old.selection != widget.selection) _keep();
+  }
+
+  void _keep() {
+    if (widget.selection == null) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _pick())
+      ..ensureVisualUpdate();
+  }
+
+  void _pick() {
+    final selection = widget.selection;
+    if (!mounted || selection == null) return;
     void look(Element at) {
-      if (at case StatefulElement(:final EditableTextState state)) {
-        field = state;
+      if (at case StatefulElement(state: final EditableTextState field)) {
+        final held = field.widget.controller;
+        if (held.selection.isCollapsed && selection.end <= held.text.length) {
+          held.selection = selection;
+        }
       } else {
         at.visitChildren(look);
       }
     }
 
     context.visitChildElements(look);
-    final found = field;
-    if (found == null || selection.end > found.textEditingValue.text.length) {
-      return;
-    }
-    found.widget.focusNode.requestFocus();
-    found.userUpdateTextEditingValue(
-      found.textEditingValue.copyWith(selection: selection),
-      SelectionChangedCause.longPress,
-    );
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) {
+      if (!focused) _keep();
+    },
+    child: widget.child,
+  );
 }
 
 class PageWriting {
@@ -90,9 +102,9 @@ class PageWriting {
     required this.selected,
     required this.actions,
     required this.copy,
-    this.again,
+    this.picked,
   });
-  final ReadRange? again;
+  final ReadRange? picked;
   final ReadRange? question;
   final Color ink;
   final bool selecting;
@@ -209,15 +221,15 @@ class PageText extends StatelessWidget {
             baseOffset: visual.sourceIndex(s.baseOffset) + from - base,
             extentOffset: visual.sourceIndex(s.extentOffset) + from - base,
           );
-    final again = switch (held?.again) {
+    final picked = switch (held?.picked) {
       final range? when from <= range.start && range.end <= to => TextSelection(
         baseOffset: visual.visualIndex(range.start - from),
         extentOffset: visual.visualIndex(range.end - from),
       ),
       _ => null,
     };
-    return PickedAgain(
-      again,
+    return KeptPick(
+      picked,
       key: ValueKey((href ?? r.href, from, to)),
       child: SelectableText.rich(
         _span(visual, from, to),

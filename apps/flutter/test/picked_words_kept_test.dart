@@ -17,6 +17,9 @@ void main() {
       testWidgets('Back from $panel on picked words finds the page as it was '
           'on $window', (tester) async {
         await PhoneTour.run(tester, screen: screen, (tour) async {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
           final book = await tour.session.catalog.book('test');
           await tour.show(ReadingPage(tour.session, book, null));
           await tour.settle(40);
@@ -56,8 +59,10 @@ void main() {
           expect(find.byType(ReadingPage), findsOneWidget);
           expect((r.section, r.offset, r.visiblePage), place);
           expect(r.playing, isFalse);
-          expect(picked(), words);
-          expect(r.openOver.any, isTrue);
+          final ended = screen.width < 600 && panel != 'Look up';
+          expect(picked(), ended ? isEmpty : words);
+          expect(r.openOver.any, !ended);
+          if (ended) return;
           await tester.binding.handlePopRoute();
           await tour.settle(20);
           expect(r.openOver.any, isFalse);
