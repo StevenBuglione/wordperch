@@ -27,7 +27,8 @@ enum NoteFilter {
 
 class NotebookIndex extends ChangeNotifier {
   StreamSubscription<void>? _notesEvents, _gradeEvents;
-  NotebookIndex(this.repository) {
+  NotebookIndex(this.repository, {QueueStore? pinned})
+    : _pinStore = pinned ?? platformStore() {
     _gradeEvents = repository.reviews?.events.listen((_) => notifyListeners());
     final queue = repository.notes.queue;
     if (queue == null) return;
@@ -48,8 +49,9 @@ class NotebookIndex extends ChangeNotifier {
       ? shownWords.notesKindHighlight
       : shownWords.notesChapter(chapter);
   final Notebook repository;
+  final QueueStore? _pinStore;
   late final pins = NotePins(
-    platformStore(),
+    _pinStore,
     ownerKey(
       repository.api.server,
       repository.notes.reader,
@@ -63,13 +65,13 @@ class NotebookIndex extends ChangeNotifier {
   Future<void> restorePins() async {
     try {
       await pins.load();
-      if (!_closed) notifyListeners();
     } on Object catch (_) {}
+    if (!_closed) notifyListeners();
   }
 
-  Future<void> togglePin(String id) async {
+  Future<void> pin(String id, {required bool pinned}) async {
     if (!catalog.byId.containsKey(id)) return;
-    await pins.toggle(id);
+    await pins.put(id, pinned: pinned);
     if (!_closed) notifyListeners();
   }
 
