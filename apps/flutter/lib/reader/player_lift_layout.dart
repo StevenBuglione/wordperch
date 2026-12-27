@@ -4,7 +4,6 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/widgets.dart';
 
 import 'held_shape.dart' show HeldLift;
-import 'listening_controls.dart';
 import 'listening_layout.dart';
 import 'player_seat.dart';
 import 'portrait_dock.dart';
@@ -55,7 +54,7 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
       height: opened.height,
     );
     final risen = Rect.lerp(small, seated, lift)!;
-    final kept = (1 - expanded) * ListeningControls.coverRoom;
+    final kept = (1 - expanded) * PlayerSeat.besideOf(heard: seat.heard);
     final left = math.max(
       lerpDouble(5, start + cover + apart + drift, expanded)!,
       risen.right + 12 - kept,
@@ -132,7 +131,9 @@ class PlayerLiftLayout extends MultiChildLayoutDelegate {
     );
     final y =
         small.top + (insets.top + top - small.top) * lift + margin + extra;
-    final growth = layout.largeType ? lift * (.6 + .4 * lift) : lift;
+    final growth =
+        (layout.largeType ? lift * (.6 + .4 * lift) : lift) *
+        Curves.easeInOut.transform((room / 110).clamp(0, 1));
     final height = small.height + (peak - small.height) * growth;
     final own = small.width / small.height, full = opened.aspectRatio;
     final width = height * (own + (full - own) * spread);

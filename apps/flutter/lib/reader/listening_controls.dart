@@ -30,6 +30,7 @@ class ListeningControls extends StatelessWidget {
     this.lift = 1,
     super.key,
   }) : expanded = 1,
+       coverRoom = 0,
        collapse = 0;
 
   const ListeningControls.lifting(
@@ -40,6 +41,7 @@ class ListeningControls extends StatelessWidget {
     required this.expanded,
     required this.lift,
     required this.collapse,
+    required this.coverRoom,
     required bool hasBookmarks,
     this.credit,
     super.key,
@@ -48,7 +50,7 @@ class ListeningControls extends StatelessWidget {
        bookLeft = null,
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
-  static const coverRoom = 42.0;
+  final double coverRoom;
   final double expanded, collapse, lift;
   final HeardBook player;
   final String title;
@@ -125,7 +127,7 @@ class ListeningControls extends StatelessWidget {
       children: [
         text(
           title,
-          onPhone(context, 20, portrait ? 20 : 19) - (2 + collapse) * mini,
+          onPhone(context, 20, portrait ? 20 : 19) - (3 + collapse) * mini,
           weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
           tracking: -.45 + .15 * mini,
           height: 1.26 - .11 * mini,
@@ -135,7 +137,7 @@ class ListeningControls extends StatelessWidget {
           text(
             line,
             onPhone(context, 17, portrait ? 19 : 18) -
-                (onPhone(context, 0, 2) + collapse) * mini,
+                (onPhone(context, 3, portrait ? 5 : 4) + collapse) * mini,
             tracking: -.35,
             height: 1.26 - .11 * mini,
             color: Color.lerp(dim, ink, mini)!,
