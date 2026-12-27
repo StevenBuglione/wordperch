@@ -428,7 +428,7 @@ With `--programs-only` it reads a book on a server whose Podman is missing, sile
 
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 
-With `--trip-only` one server goes to the newer version, back and to it again. After each step it looks at everything two people have: places, notes, highlights, sign-ins, devices, messages and stored keys, and it reads what a made-up push service was sent. It takes about five minutes, needs no browser, and takes any two bundles from build 292 on.
+With `--trip-only` one server goes to the newer version, back and to it again. After each step it looks at everything two people have: places, notes, highlights, sign-ins, devices, messages and stored keys, and it reads what a made-up push service was sent. It takes about five minutes, needs no browser, and takes any two bundles from build 292 on. It runs on Debian and Ubuntu, whose images have what it needs to open the keys.
 
 With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
 

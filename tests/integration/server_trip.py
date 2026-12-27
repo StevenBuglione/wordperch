@@ -16,6 +16,8 @@ from server_journey import FOLDER, Reader, begins
 from server_nights import call, done, opens_book
 from server_setup import PASSWORD
 
+# Their images have the Python package that opens stored keys and notifications. Fedora's doesn't.
+SYSTEMS = "debian", "ubuntu"
 KEY = f"{FOLDER}/data/key.tink"
 ROUTER, AGAIN, LAST = ("sk-or-v1-" + pair * 32 for pair in ("5e", "a7", "3c"))
 OPENAI, BOBS = "sk-made-up-" + "1a" * 20, "sk-made-up-" + "2b" * 20
