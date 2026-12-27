@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::sync::Notify;
 use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_crypto::aad;
 use wordperch_jobs_api::Queue as _;
 use wordperch_library_api::events::Events as _;
@@ -36,7 +37,7 @@ struct Outbox {
     target: Option<Target>,
     waiting: VecDeque<(&'static str, Vec<u8>)>,
     sent_at: Option<i64>,
-    problem: Option<&'static str>,
+    problem: Option<Trouble>,
 }
 
 #[derive(Debug, Default)]
@@ -51,13 +52,13 @@ impl Sending {
         self.outbox.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn told(&self, kept: Collector) -> t::TelemetryCollector {
+    pub(super) fn told(&self, kept: Collector, language: Language) -> t::TelemetryCollector {
         let outbox = self.outbox();
         t::TelemetryCollector {
             address: kept.address,
             has_key: kept.sealed_key.is_some(),
             sent_at: outbox.sent_at,
-            problem: outbox.problem.map(str::to_owned),
+            problem: outbox.problem.map(|trouble| trouble.said(language).to_owned()),
         }
     }
 
@@ -93,7 +94,7 @@ impl Sending {
         Some((target, path, body))
     }
 
-    fn ended(&self, target: &Target, result: Result<(), &'static str>) {
+    fn ended(&self, target: &Target, result: Result<(), Trouble>) {
         let mut outbox = self.outbox();
         if outbox.target.as_ref().map(|t| t.since) != Some(target.since) {
             return;
@@ -105,9 +106,46 @@ impl Sending {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Trouble {
+    Busy,
+    Refused,
+    Key,
+    Outside,
+    Slow,
+    Away,
+}
+
+impl Trouble {
+    const fn said(self, language: Language) -> &'static str {
+        match language {
+            Language::English => match self {
+                Self::Busy => "The collector is busy.",
+                Self::Refused => "The collector refused what the server sent.",
+                Self::Key => "The collector refused the key.",
+                Self::Outside => {
+                    "The collector's address now leads to the internet. Enter one that starts with https://."
+                }
+                Self::Slow => "The collector took too long.",
+                Self::Away => "The collector couldn't be reached.",
+            },
+            Language::Spanish => match self {
+                Self::Busy => "El recopilador está ocupado.",
+                Self::Refused => "El recopilador rechazó lo que envió el servidor.",
+                Self::Key => "El recopilador rechazó la clave.",
+                Self::Outside => {
+                    "La dirección del recopilador lleva ahora a internet. Escribe una que empiece por https://."
+                }
+                Self::Slow => "El recopilador tardó demasiado.",
+                Self::Away => "No se pudo contactar con el recopilador.",
+            },
+        }
+    }
+}
+
 enum Unsent {
-    Again(&'static str, Duration),
-    Never(&'static str),
+    Again(Trouble, Duration),
+    Never(Trouble),
 }
 
 async fn post(service: &Service, path: &'static str, body: Vec<u8>, rest: Duration) -> Result<(), Unsent> {
@@ -122,21 +160,19 @@ async fn post(service: &Service, path: &'static str, body: Vec<u8>, rest: Durati
             200..=299 => Ok(()),
             429 | 502..=504 => {
                 let asked = reply.retry_after().map(|s| Duration::from_secs(s.min(60).into()));
-                Err(Unsent::Again("The collector is busy.", asked.unwrap_or(rest)))
+                Err(Unsent::Again(Trouble::Busy, asked.unwrap_or(rest)))
             }
-            _ => Err(Unsent::Never("The collector refused what the server sent.")),
+            _ => Err(Unsent::Never(Trouble::Refused)),
         },
-        Err(ServiceError::KeyRejected) => Err(Unsent::Never("The collector refused the key.")),
-        Err(ServiceError::Refused(_)) => Err(Unsent::Never(
-            "The collector's address now leads to the internet. Enter one that starts with https://.",
-        )),
-        Err(ServiceError::Timeout) => Err(Unsent::Again("The collector took too long.", rest)),
-        Err(ServiceError::Failed(_)) => Err(Unsent::Again("The collector couldn't be reached.", rest)),
+        Err(ServiceError::KeyRejected) => Err(Unsent::Never(Trouble::Key)),
+        Err(ServiceError::Refused(_)) => Err(Unsent::Never(Trouble::Outside)),
+        Err(ServiceError::Timeout) => Err(Unsent::Again(Trouble::Slow, rest)),
+        Err(ServiceError::Failed(_)) => Err(Unsent::Again(Trouble::Away, rest)),
     }
 }
 
-async fn deliver(service: &Service, path: &'static str, body: &[u8]) -> Result<(), &'static str> {
-    let mut last = "The collector couldn't be reached.";
+async fn deliver(service: &Service, path: &'static str, body: &[u8]) -> Result<(), Trouble> {
+    let mut last = Trouble::Away;
     for attempt in 0..TRIES {
         match post(service, path, body.to_vec(), Duration::from_secs(1 << (2 * attempt))).await {
             Ok(()) => return Ok(()),

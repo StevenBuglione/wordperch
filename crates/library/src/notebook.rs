@@ -9,7 +9,9 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use crate::notes::{self, Note};
-use wordperch_library_api::notebook::{Card, NoteText, Noted, Span, Within};
+use wordperch_library_api::notebook::{
+    Card, IMPORTED, NoteText, Noted, Span, UNKNOWN_BOOK, UNTITLED, UNTITLED_IMPORT, Within,
+};
 pub use wordperch_library_api::notebook::{Entry, Grade, Page, Review};
 
 fn review_read(r: &Row<'_>, now: i64) -> rusqlite::Result<Review> {
@@ -168,8 +170,8 @@ fn study_notes(
         let book = (!fields.is_empty()).then(|| metadata_title(&fields)).flatten();
         Ok(Entry::study(
             r.get(0)?,
-            title(first, "Study note"),
-            book.unwrap_or_else(|| "Saved study note".into()),
+            title(first, UNTITLED),
+            book.unwrap_or_else(|| UNKNOWN_BOOK.into()),
             r.get(1)?,
             self::body(body, full),
             r.get(3)?,
@@ -211,8 +213,8 @@ fn vault_notes(db: &Connection, principal: &str, span: Span<'_>, full: bool) -> 
             );
         Ok(Entry::study(
             r.get(0)?,
-            title(&heading, "Note"),
-            "Vault note".into(),
+            title(&heading, UNTITLED_IMPORT),
+            IMPORTED.into(),
             path,
             body(markdown, full),
             r.get(3)?,

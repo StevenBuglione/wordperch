@@ -9,8 +9,10 @@ use sha2::{Digest as _, Sha256};
 use wordperch_content::book_cover::from_picture;
 use wordperch_content::helper::HelperError;
 use wordperch_content::parts::{Look, Parts, TAIL};
+use wordperch_core::language::Language;
 use wordperch_folders_api::NATIVE;
 use wordperch_jobs_api::kinds::{COVER_CHECK, WHOLE_COVERS};
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Queue as _, Run, Submission};
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::Client as _;
@@ -153,7 +155,7 @@ async fn queued<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &st
             id: &id,
             kind: WHOLE_COVERS.id,
             subject: &subject,
-            title: "Get the whole covers",
+            title: titles::whole_covers(Language::English),
             principal: Some(&principal),
         };
         store.write(|tx| {

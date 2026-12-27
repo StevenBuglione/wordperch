@@ -28,7 +28,8 @@ impl wordperch_notify_api::hooks::HooksCalls<Sqlite> for crate::Notify {
         chosen: bool,
         record: &Record,
         now: i64,
+        language: wordperch_core::language::Language,
     ) -> impl ::core::future::Future<Output = Result<Outcome>> + Send {
-        super::test(hooks, chosen, record, now)
+        super::test(hooks, chosen, record, now, language)
     }
 }

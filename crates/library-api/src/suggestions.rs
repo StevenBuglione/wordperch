@@ -3,6 +3,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use std::collections::HashSet;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,6 +60,7 @@ pub trait Suggestions<D: Db> {
         principal: &str,
         books: Option<&HashSet<String, S>>,
         now: i64,
+        language: Language,
     ) -> Result<Vec<Suggestion>, D::Failure>;
     fn skip(db: &D::Conn, principal: &str, id: &str, now: i64) -> Result<(), D::Failure>;
     fn forget_book_results(db: &D::Conn, principal: &str, book: &str) -> Result<(), D::Failure>;

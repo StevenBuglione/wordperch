@@ -4,6 +4,7 @@ use serde::Serialize;
 use std::path::Path;
 use std::path::PathBuf;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub const QUOTE_CHARS: usize = 1000;
 
@@ -68,7 +69,7 @@ pub struct Note {
 }
 
 pub trait Targets<D: Db> {
-    fn sample(kind: &str, now: i64) -> Result<Event, D::Failure>;
+    fn sample(kind: &str, now: i64, language: Language) -> Result<Event, D::Failure>;
     fn cap(text: &str, limit: usize) -> String;
     fn webhook(
         record: &Record,

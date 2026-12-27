@@ -180,7 +180,8 @@ fn overlay<S: Services>(
     });
     if item.state == MarketplaceState::Get {
         let blocker = if programs.sandboxed() {
-            recipe.unavailable.clone()
+            let kept = recipe.unavailable.as_deref();
+            kept.map(|why| wordperch_agents::words::said(why, language))
         } else {
             Some(no_sandbox(language).to_owned())
         };

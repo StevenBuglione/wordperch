@@ -22,6 +22,7 @@ pub mod status;
 pub mod supervisor;
 pub mod tar;
 pub mod updates;
+pub mod words;
 
 use std::sync::LazyLock;
 

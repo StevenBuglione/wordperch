@@ -1,6 +1,7 @@
 use super::date::Date;
 use std::collections::HashMap;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub const DEFAULT_WPM: i64 = 250;
 
@@ -75,6 +76,7 @@ pub struct Ask<'a> {
     pub history: &'a History,
     pub themes: &'a [Theme],
     pub missing_notes: bool,
+    pub language: Language,
 }
 
 pub trait Shelves<D: Db> {

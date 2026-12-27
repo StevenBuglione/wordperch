@@ -5,6 +5,7 @@ use wordperch_contract::types::{
     SettingSpec as WireSpec, SettingType as WireType,
 };
 use wordperch_core::language::Language;
+use wordperch_plugins_api::words;
 
 use super::package::Package;
 use super::{Entry, voices};
@@ -231,12 +232,13 @@ pub(super) fn info(
     let missing = missing_settings(manifest, record, language);
     let reviewed = reviewed(package, record);
     let refused = (!standing.developer && !reviewed).then(|| developer_off(language).to_owned());
-    let blocked = standing.blocked(package);
+    let blocked = standing.blocked(package).map(|why| words::said(&why, language));
     let problem = blocked
         .clone()
         .or(refused)
         .or(failure)
-        .or_else(|| (!missing.is_empty()).then(|| needs(&missing, language)));
+        .or_else(|| (!missing.is_empty()).then(|| needs(&missing, language)))
+        .map(|problem| words::said(&problem, language));
     let own = if voices::set_elsewhere(manifest, record) {
         Vec::new()
     } else {

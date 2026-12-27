@@ -14,11 +14,12 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::returning::{ReturningCalls as _, Whose};
 use wordperch_library_api::catalog::query::{Shown, View};
 use wordperch_library_api::home::books::Series;
-use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Returning, Stopped, Summary};
+use wordperch_library_api::home::cinema::{Book, Home, Loan, Passage, Returning, Stopped, Summary};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::editions::Edition;
 use wordperch_library_api::offline;
@@ -35,16 +36,16 @@ use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::browse::joined;
 use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
-use super::super::key_limit::{Kept, KeyLimit};
+use super::super::key_limit::KeyLimit;
 use super::super::script_keys::carried;
-use super::super::support::{error, query as param};
+use super::super::support::{error, language, query as param};
 use super::super::{chapter_names, helpers};
 use super::{State, live};
 use crate::{Ports, Services};
 use facts::with_facts;
 use progress::in_progress;
 pub(super) use progress::{Listed, last_read};
-use rows::{catch_up, shelves};
+use rows::{cards_due, catch_up, shelves};
 use when_offline::offline_home;
 
 pub(super) struct Ask {
@@ -59,6 +60,7 @@ pub(super) struct Ask {
     pub(super) edition: Option<Edition>,
     pub(super) day: Date,
     pub(super) wpm: Option<i64>,
+    pub(super) language: Language,
     pub(super) keeps: bool,
     source: Source,
     first: FirstSync,
@@ -117,16 +119,17 @@ struct WithHelpers {
     helpers: Option<wordperch_contract::types::HomeHelpers>,
 }
 
+fn too_long() -> Stop {
+    Stop::Reply(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_catalog_query"))
+}
+
 pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if !display && utf16::utf16_len(&query) > MAX_QUERY {
-        return Err(Stop::Reply(error(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "invalid_catalog_query",
-        )));
+        return Err(too_long());
     }
     let token = early(token(api, parts, display).await)?;
-    let (wpm, offset) = (int(parts, "wpm"), int(parts, "utcOffset"));
+    let (wpm, offset, language) = (int(parts, "wpm"), int(parts, "utcOffset"), language(parts));
     let reader = reader(api, token, display).await?;
     let searching = !query.is_empty();
     let upstream = combined(api, &reader).await;
@@ -170,6 +173,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         edition: None,
         day: Date::of_epoch_day(0).unwrap_or_else(|| Date::of(1970, 1, 1)),
         wpm,
+        language,
         keeps: true,
         source: match (searching, is_ready) {
             (true, ready) => Source::Search { ready },
@@ -179,7 +183,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         reader,
     };
     if snapshot {
-        (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
+        (ask.day, ask.edition) = edition(api, &ask.reader, offset, language).await?;
     }
     let state = Arc::clone(api);
     let (mut home, shows, ask) = api
@@ -308,6 +312,7 @@ async fn edition<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     offset: Option<i64>,
+    language: Language,
 ) -> Result<(Date, Option<Edition>), Stop> {
     let connection = reader.connection.clone();
     let now = now();
@@ -318,9 +323,12 @@ async fn edition<S: Services>(
     let edition = api
         .db(move |store| {
             if let Some(kept) = store.read(|db| S::LibraryHomeEditions::kept(db, day))? {
-                return Ok(kept);
+                return store.read(|db| S::LibraryHomeEditions::said(db, kept, language));
             }
-            store.write(|tx| S::LibraryHomeEditions::for_day(tx, &connection, day, now))
+            store.write(|tx| {
+                let made = S::LibraryHomeEditions::for_day(tx, &connection, day, now)?;
+                S::LibraryHomeEditions::said(tx, made, language)
+            })
         })
         .await
         .ok();
@@ -396,11 +404,11 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         .map(|book| returning::<S>(tx, principal, book, now))
         .transpose()?;
     let mut catch_up = match featured.as_ref().filter(|f| f.edition_id.is_some()) {
-        Some(book) => catch_up::<S>(tx, principal, book)?,
+        Some(book) => catch_up::<S>(tx, principal, book, ask.language)?,
         None => Vec::new(),
     };
     let kept = KeyLimit::of(&ask.view).kept::<S>(tx, principal)?;
-    catch_up.extend(cards_due::<S>(tx, principal, now, &kept)?);
+    catch_up.extend(cards_due::<S>(tx, principal, now, &kept, ask.language)?);
     let rows = shelves::<S>(
         tx,
         ask,
@@ -487,24 +495,6 @@ fn reading_order(
         })
         .filter(|b| !leave_off.contains(&b.id) && !shelved.contains(&b.id))
         .collect()
-}
-
-fn cards_due<S: Services>(
-    tx: &Connection,
-    principal: &str,
-    now: i64,
-    kept: &Kept,
-) -> wordperch_store::Result<Option<CatchUp>> {
-    let due = S::LibraryNotebook::cards_due(tx, principal, now, kept.books())?;
-    Ok((due > 0).then(|| CatchUp {
-        kind: "cards",
-        title: if due == 1 {
-            "1 card due".to_owned()
-        } else {
-            format!("{due} cards due")
-        },
-        body: "Review flashcards".into(),
-    }))
 }
 
 fn borrowed<S: Services>(tx: &Connection, ask: &Ask, now: i64) -> wordperch_store::Result<Vec<(Book, Option<i64>)>> {

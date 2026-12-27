@@ -1,6 +1,7 @@
 use crate::recorded::Recording;
 use serde::Deserialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub fn zip_format() -> String {
     "zip".into()
@@ -29,6 +30,8 @@ pub struct Options {
     pub folder: String,
     #[serde(default)]
     pub book: Option<String>,
+    #[serde(skip)]
+    pub language: Language,
 }
 
 impl Default for Options {
@@ -40,6 +43,7 @@ impl Default for Options {
             ask: true,
             folder: word_perch(),
             book: None,
+            language: Language::English,
         }
     }
 }

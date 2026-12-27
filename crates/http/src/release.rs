@@ -5,6 +5,7 @@ use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use regex::Regex;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone)]
 pub struct Release {
@@ -23,8 +24,8 @@ impl Release {
         answer.to_string()
     }
 
-    pub(crate) fn notes_response(&self) -> Response {
-        let mut response = (StatusCode::OK, Body::from(self.notes())).into_response();
+    pub(crate) fn notes_response(&self, language: Language) -> Response {
+        let mut response = (StatusCode::OK, Body::from(self.notes(language))).into_response();
         let headers = response.headers_mut();
         headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
         headers.insert(
@@ -41,17 +42,28 @@ impl Release {
         response
     }
 
-    pub fn notes(&self) -> String {
+    pub fn notes(&self, language: Language) -> String {
         let label = if self.version.starts_with("0.") {
             format!("{} Beta", self.version)
         } else {
             self.version.clone()
         };
         let running = if self.build > 0 {
-            let local = if self.local_build { ", a local build" } else { "" };
-            format!("WordPerch {label}, build {}{local}", self.build)
+            let local = if self.local_build {
+                language.pick(", a local build", ", una compilación local")
+            } else {
+                ""
+            };
+            format!(
+                "WordPerch {label}, {} {}{local}",
+                language.pick("build", "compilación"),
+                self.build
+            )
         } else {
-            format!("WordPerch {label}, a development build")
+            format!(
+                "WordPerch {label}, {}",
+                language.pick("a development build", "una compilación de desarrollo")
+            )
         };
         let body = self
             .changelog
@@ -59,13 +71,17 @@ impl Release {
             .map(render)
             .filter(|html| !html.trim().is_empty())
             .unwrap_or_else(|| {
-                "<p>No WordPerch release has been published yet. Changes appear here once the first one is.</p>"
+                language
+                    .pick(
+                        "<p>No WordPerch release has been published yet. Changes appear here once the first one is.</p>",
+                        "<p>Todavía no se ha publicado ninguna versión de WordPerch. Los cambios aparecerán aquí con la primera.</p>",
+                    )
                     .to_owned()
             });
         format!(
             r#"<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WordPerch release notes</title>
+<html lang="{code}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
 <style>
 body{{font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem;color:#1d1b18;background:#fbf8f3}}
 h1{{font-size:1.6rem;margin:0 0 .25rem}}h2{{font-size:1.25rem;margin:2.2rem 0 .4rem;border-top:1px solid #e4ddd2;padding-top:1.4rem}}
@@ -73,12 +89,16 @@ h3{{font-size:1rem;margin:1.2rem 0 .3rem;color:#5d554a}}ul{{padding-left:1.2rem;
 p.running{{color:#5d554a;margin:0 0 1.5rem}}a{{color:#7a4b1d}}code{{font-size:.92em}}
 @media (prefers-color-scheme:dark){{body{{color:#eee7dc;background:#191714}}h2{{border-color:#3a352e}}h3,p.running{{color:#b9ae9f}}a{{color:#e0a96d}}}}
 </style></head><body>
-<h1>Release notes</h1>
-<p class="running">This server runs {}.</p>
+<h1>{heading}</h1>
+<p class="running">{runs} {}.</p>
 {body}
 </body></html>
 "#,
-            escape(&running)
+            escape(&running),
+            code = language.code(),
+            title = language.pick("WordPerch release notes", "Notas de la versión de WordPerch"),
+            heading = language.pick("Release notes", "Notas de la versión"),
+            runs = language.pick("This server runs", "Este servidor usa"),
         )
     }
 }
@@ -172,7 +192,7 @@ mod tests {
             changelog: None,
             local_build: false,
         };
-        let page = release.notes();
+        let page = release.notes(Language::English);
         assert!(page.contains("This server runs WordPerch 0.1.0 Beta, a development build."));
         assert!(page.contains("No WordPerch release has been published yet."));
         assert_eq!(release.json(), r#"{"version":"0.1.0","build":0}"#);
@@ -182,6 +202,9 @@ mod tests {
             ..release
         };
         assert_eq!(local.json(), r#"{"version":"0.1.0","build":7,"localBuild":true}"#);
-        assert!(local.notes().contains("build 7, a local build."));
+        assert!(local.notes(Language::English).contains("build 7, a local build."));
+        let spanish = local.notes(Language::Spanish);
+        assert!(spanish.contains(r#"<html lang="es">"#));
+        assert!(spanish.contains("Este servidor usa WordPerch 0.1.0 Beta, compilación 7, una compilación local."));
     }
 }

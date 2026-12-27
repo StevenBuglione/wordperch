@@ -153,7 +153,7 @@ impl Blocks {
     pub fn key(&self, registry: Option<&str>, key: &str) -> Option<String> {
         self.applying(registry).find_map(|(source, list)| {
             let found = list.keys.iter().find(|one| one.id == key)?;
-            Some(said(source, "the key that signed this plugin", &found.reason))
+            Some(said(source, true, &found.reason))
         })
     }
 
@@ -172,7 +172,7 @@ impl Blocks {
                 .iter()
                 .find(|one| one.plugin == subject.id && one.version == subject.version)
                 .map(|one| &one.reason);
-            Some(said(source, "this version", package.or(version)?))
+            Some(said(source, false, package.or(version)?))
         })
     }
 
@@ -192,11 +192,12 @@ impl Blocks {
     }
 }
 
-fn said(source: &str, what: &str, reason: &str) -> String {
-    let who = if source == WORDPERCH {
-        "WordPerch"
-    } else {
-        "The registry it came from"
-    };
-    format!("{who} blocked {what}: {}", reason.trim())
+fn said(source: &str, key: bool, reason: &str) -> String {
+    let reason = reason.trim();
+    match (source == WORDPERCH, key) {
+        (true, true) => format!("WordPerch blocked the key that signed this plugin: {reason}"),
+        (true, false) => format!("WordPerch blocked this version: {reason}"),
+        (false, true) => format!("The registry it came from blocked the key that signed this plugin: {reason}"),
+        (false, false) => format!("The registry it came from blocked this version: {reason}"),
+    }
 }

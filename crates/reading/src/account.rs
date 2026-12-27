@@ -5,6 +5,8 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
+use wordperch_core::gone;
+use wordperch_core::language::Language;
 pub use wordperch_reading_api::account::{AiLog, AiRead, Change, Data, Preferences, Values};
 use wordperch_store::{Error, Result};
 
@@ -155,16 +157,16 @@ pub fn kavita_time(value: &str) -> i64 {
 fn title_of<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     book: Option<&str>,
+    language: Language,
 ) -> rusqlite::Result<String> {
-    match book {
-        Some(book) => L::book_title(db, book),
-        None => Ok("A book no longer on the server".to_owned()),
-    }
+    let title = book.map(|book| L::book_title(db, book)).transpose()?;
+    Ok(title.map_or_else(|| gone::book(language).to_owned(), |title| gone::said(title, language)))
 }
 
 pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
+    language: Language,
 ) -> rusqlite::Result<AiLog> {
     let asks: Vec<(Option<String>, String, Option<i64>, i64)> = db
         .prepare_cached("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT 200")?
@@ -175,10 +177,23 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         entries.push(AiRead {
             at,
             feature: "Ask",
-            title: title_of::<L>(db, book.as_deref())?,
+            title: title_of::<L>(db, book.as_deref(), language)?,
             book_id: book,
-            read: up_to.map_or_else(|| "The pages you had read".to_owned(), |n| format!("Chapters 1 to {n}")),
-            why: format!("You asked: \u{201C}{question}\u{201D}"),
+            read: up_to.map_or_else(
+                || {
+                    language
+                        .pick("The pages you had read", "Las páginas que habías leído")
+                        .to_owned()
+                },
+                |n| match language {
+                    Language::English => format!("Chapters 1 to {n}"),
+                    Language::Spanish => format!("Capítulos 1 a {n}"),
+                },
+            ),
+            why: match language {
+                Language::English => format!("You asked: \u{201C}{question}\u{201D}"),
+                Language::Spanish => format!("Preguntaste: \u{ab}{question}\u{bb}"),
+            },
         });
     }
     let jobs: Vec<(Option<String>, String, i64)> = db
@@ -192,10 +207,17 @@ pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         entries.push(AiRead {
             at,
             feature: "X-Ray",
-            title: title_of::<L>(db, book.as_deref())?,
+            title: title_of::<L>(db, book.as_deref(), language)?,
             book_id: book,
-            read: "The whole book".to_owned(),
-            why: format!("To build its X-Ray guide ({recipe}). Each fact stays hidden until you reach its chapter."),
+            read: language.pick("The whole book", "Todo el libro").to_owned(),
+            why: match language {
+                Language::English => {
+                    format!("To build its X-Ray guide ({recipe}). Each fact stays hidden until you reach its chapter.")
+                }
+                Language::Spanish => format!(
+                    "Para preparar su guía de X-Ray ({recipe}). Cada dato sigue oculto hasta que llegas a su capítulo."
+                ),
+            },
         });
     }
     entries.sort_by_key(|e| std::cmp::Reverse(e.at));

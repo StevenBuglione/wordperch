@@ -5,6 +5,7 @@ mod service;
 use std::collections::HashSet;
 
 use rusqlite::{Connection, params};
+use wordperch_core::language::Language;
 use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
@@ -152,6 +153,7 @@ fn candidates<S: std::hash::BuildHasher>(
     db: &Connection,
     principal: &str,
     books: Option<&HashSet<String, S>>,
+    language: Language,
 ) -> rusqlite::Result<Vec<Candidate>> {
     let all: Vec<(Note, String)> = placed(db, principal)?
         .into_iter()
@@ -159,8 +161,8 @@ fn candidates<S: std::hash::BuildHasher>(
         .collect();
     let mut out = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
-    merges(db, principal, &all, &mut used, &mut out)?;
-    tagging(principal, &all, &used, &mut out);
+    merges(db, principal, &all, &mut used, &mut out, language)?;
+    tagging(principal, &all, &used, &mut out, language);
     out.truncate(MAX);
     Ok(out)
 }
@@ -221,8 +223,9 @@ pub fn list<S: std::hash::BuildHasher>(
     principal: &str,
     books: Option<&HashSet<String, S>>,
     now: i64,
+    language: Language,
 ) -> Result<Vec<Suggestion>> {
-    let found = candidates(db, principal, books)?;
+    let found = candidates(db, principal, books, language)?;
     let decided: HashSet<String> = db
         .prepare_cached("SELECT id FROM note_suggestion WHERE principal_id=? AND status<>'open'")?
         .query_map([principal], |r| r.get(0))?

@@ -60,7 +60,7 @@ where
     )?;
     let after = held("data after", R::data(db, READER))?;
     assert_eq!((after.books, after.asks, after.ask_keep_days), (1, 1, 7));
-    let log = held("ai log", R::ai_log(db, READER))?;
+    let log = held("ai log", R::ai_log(db, READER, Language::English))?;
     assert_eq!(
         log.entries.iter().map(|e| e.why.as_str()).collect::<Vec<_>>(),
         ["You asked: \u{201c}Where is Mara going?\u{201d}"]

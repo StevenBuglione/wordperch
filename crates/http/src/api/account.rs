@@ -370,13 +370,13 @@ async fn mine<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Mine) -> (
         Mine::Marks { display, id } => (Private::Before, book_marks(api, &call.parts, display, id).await),
         Mine::UpNext { display } => (Private::After, up_next(api, call, display).await),
         Mine::InboxSeen { display } => (Private::After, inbox_seen(api, &call.parts, display).await),
-        Mine::AiLog { display } => (
-            Private::Before,
-            read(api, &call.parts, display, |db, g| {
-                Ok(S::ReadingAccount::ai_log(db, &g.id)?)
+        Mine::AiLog { display } => (Private::Before, {
+            let language = super::support::language(&call.parts);
+            read(api, &call.parts, display, move |db, g| {
+                Ok(S::ReadingAccount::ai_log(db, &g.id, language)?)
             })
-            .await,
-        ),
+            .await
+        }),
         Mine::DeviceNow(id) => (Private::After, device_now(api, &call.parts, id).await),
     }
 }
@@ -409,6 +409,7 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
     let now_millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let language = super::support::language(parts);
     let limit = key_limit::of_request(api, parts).await?;
     let stats = act(api, token, display, false, move |db, g, _| {
         let mut stats = S::ReadingStats::stats(db, &g.id, &zone, now_millis)?;
@@ -420,6 +421,9 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
             if let Some(book) = stats.books.iter_mut().find(|book| book.book_id == gone.book) {
                 book.title = gone.title;
             }
+        }
+        for book in &mut stats.books {
+            book.title = wordperch_core::gone::said(std::mem::take(&mut book.title), language);
         }
         Ok(stats)
     })
