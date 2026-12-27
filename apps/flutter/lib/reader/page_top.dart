@@ -11,11 +11,13 @@ class ReachTop extends StatefulWidget {
     this.builder, {
     this.heading,
     this.held,
+    this.light,
     this.fades = true,
     super.key,
   });
   final Widget Function(BuildContext context, double status) builder;
   final Widget? heading, held;
+  final Widget Function(Widget page)? light;
   final bool fades;
 
   static double roomOf(BuildContext context) => SettingsPane.of(context) == null
@@ -37,7 +39,13 @@ class _ReachTopState extends State<ReachTop> {
     final pane = SettingsPane.of(context);
     final status = ReachTop.roomOf(context);
     final page = switch (widget.heading) {
-      final title? => _Headed(status, title, widget.held, _content),
+      final title? => _Headed(
+        status,
+        title,
+        widget.held,
+        _content,
+        widget.light ?? (page) => page,
+      ),
       _ when widget.fades => ClearTop(
         clock: pane?.clock ?? status,
         child: _content(status),
@@ -57,46 +65,49 @@ class _ReachTopState extends State<ReachTop> {
 }
 
 class _Headed extends StatelessWidget {
-  const _Headed(this.status, this.heading, this.held, this.content);
+  const _Headed(this.status, this.heading, this.held, this.content, this.light);
   final double status;
   final Widget heading;
   final Widget? held;
   final Widget Function(double room) content;
+  final Widget Function(Widget page) light;
 
   @override
   Widget build(BuildContext context) {
     final around = MediaQuery.of(context);
     final row = FloatingControls(child: heading);
-    return RidingTitles(
-      child: Scaffold(
-        primary: false,
-        backgroundColor: Colors.transparent,
-        extendBodyBehindAppBar: true,
-        resizeToAvoidBottomInset: false,
-        appBar: PreferredSize(
-          preferredSize: Size.fromHeight(around.size.height / 2),
-          child: Padding(
-            padding: EdgeInsets.only(top: status),
-            child: switch (held) {
-              final controls? => RidingBar(
-                leaving: row,
-                held: FloatingControls(child: controls),
-              ),
-              _ => row,
-            },
-          ),
-        ),
-        body: Builder(
-          builder: (context) {
-            final room = MediaQuery.paddingOf(context).top;
-            return MediaQuery(
-              data: around,
-              child: ClearTop(clock: status, child: content(room)),
-            );
+    final still = StillTop.of(context);
+    final page = Scaffold(
+      primary: false,
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      resizeToAvoidBottomInset: false,
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(around.size.height / 2),
+        child: Padding(
+          padding: EdgeInsets.only(top: status),
+          child: switch (held) {
+            final controls? => RidingBar(
+              leaving: row,
+              held: FloatingControls(child: controls),
+            ),
+            _ => row,
           },
         ),
       ),
+      body: Builder(
+        builder: (context) {
+          final room = MediaQuery.paddingOf(context).top;
+          return MediaQuery(
+            data: around,
+            child: light(
+              ClearTop(clock: status + (still ? 48 : 0), child: content(room)),
+            ),
+          );
+        },
+      ),
     );
+    return still ? page : RidingTitles(child: page);
   }
 }
 
