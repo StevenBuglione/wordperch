@@ -98,6 +98,8 @@ pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
 
     fn next_change(&self, seen: Option<u64>) -> NextChange;
 
+    fn next_films(&self, seen: u64) -> NextChange;
+
     fn close(&self) -> impl Future<Output = ()> + Send;
 
     fn inspect(&self, bytes: Arc<[u8]>) -> impl Future<Output = Result<Inspected, InvalidPlugin>> + Send;

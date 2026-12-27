@@ -114,6 +114,18 @@ pub struct Due {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Happened {
+    pub seq: i64,
+    pub helper: String,
+    pub principal: String,
+    pub rule: String,
+    pub kind: String,
+    pub subject: String,
+    pub book: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct First {
     pub rule: String,
     pub at: i64,
@@ -129,6 +141,7 @@ pub enum Fate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cause {
     Time(Due),
+    Event(Happened),
     Press { rule: String, operation: String },
 }
 
@@ -152,6 +165,18 @@ pub struct Settle<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shelved {
+    pub shelf: String,
+    pub book: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Undone {
+    pub left: Vec<String>,
+    pub shelved: Vec<Shelved>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub title: String,
     pub body: String,
@@ -168,6 +193,7 @@ pub enum Settled {
     Before {
         run: String,
     },
+    Quiet,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,12 +212,19 @@ pub enum Undo {
     Done,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Because {
+    Time,
+    Event,
+    Press,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub id: String,
     pub version: i64,
     pub rule: String,
-    pub pressed: bool,
+    pub because: Because,
     pub day: i64,
     pub at: i64,
     pub ended: Ended,
@@ -238,6 +271,8 @@ pub trait Helpers<D: Db> {
 
     fn server_off(db: &D::Conn) -> Result<bool, D::Failure>;
 
+    fn off(db: &D::Conn, principal: &str) -> Result<bool, D::Failure>;
+
     fn turn_server(db: &D::Conn, off: bool) -> Result<(), D::Failure>;
 
     fn reader(db: &D::Conn, principal: &str) -> Result<Reader, D::Failure>;
@@ -264,6 +299,10 @@ pub trait Helpers<D: Db> {
 
     fn due(db: &D::Conn, now: i64, most: usize) -> Result<Vec<Due>, D::Failure>;
 
+    fn happened(db: &D::Conn, now: i64, most: usize) -> Result<Vec<Happened>, D::Failure>;
+
+    fn heard(db: &D::Conn, happened: &Happened) -> Result<(), D::Failure>;
+
     fn fate(db: &D::Conn, due: &Due, now: i64) -> Result<Fate, D::Failure>;
 
     fn later(db: &D::Conn, principal: &str, look_at: i64) -> Result<(), D::Failure>;
@@ -278,7 +317,7 @@ pub trait Helpers<D: Db> {
 
     fn versions(db: &D::Conn, principal: &str, id: &str) -> Result<Vec<Version>, D::Failure>;
 
-    fn undo(db: &D::Conn, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Vec<String>>, D::Failure>;
+    fn undo(db: &D::Conn, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Undone>, D::Failure>;
 
     fn usage(db: &D::Conn, since: i64) -> Result<Usage, D::Failure>;
 

@@ -81,8 +81,9 @@ impl<H: Host> Installer<H> {
         let release = request.release.clone().unwrap_or_default();
         let kind = match request.asks {
             Asks::Look => {
+                let looked = self.look_again(&self.installed()?);
                 self.tell_all();
-                return Ok(());
+                return looked;
             }
             Asks::Update => Kind::Update,
             Asks::Back => Kind::Back,
@@ -131,12 +132,15 @@ impl<H: Host> Installer<H> {
                 "That version isn't put on again by itself.",
             ));
         }
+        self.look_again(&record)?;
         let found = self.named(&record, &named.release)?.ok_or_else(version_changed)?;
         let bundle = Bundle {
-            file: found.file,
+            file: self.bundle_at(&found.at, record.own_key.as_deref())?,
             trust: Trust::Signed,
             dry_run: false,
         };
-        self.update_for(&bundle, Some(named), &()).map(drop)
+        let updated = self.update_for(&bundle, Some(named), &()).map(drop);
+        self.forget_downloads();
+        updated
     }
 }

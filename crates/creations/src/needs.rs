@@ -25,6 +25,7 @@ pub(crate) fn needs(creation: &Creation) -> Vec<Need> {
         needs.extend(rule.then.iter().filter_map(|then| match then.does {
             Deed::Message { .. } => Some(Need::Message),
             Deed::Join { .. } => Some(Need::ChangeBooks),
+            Deed::Shelve { .. } => Some(Need::Shelve),
             Deed::Send { .. } => Some(Need::Send),
             Deed::Put { .. } | Deed::Set { .. } => None,
         }));

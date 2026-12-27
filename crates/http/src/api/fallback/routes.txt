@@ -1358,6 +1358,8 @@ health
           (method:GET) *
           subtitles
             (method:GET) *
+            {track}
+              (method:GET) *
   (RateLimit reader-sign-in)
     api
       v2

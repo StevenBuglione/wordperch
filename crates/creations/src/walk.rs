@@ -65,6 +65,7 @@ impl<'a> Used<'a> {
             Deed::Put { row, .. } | Deed::Set { row, .. } => self.points(row.iter().map(|(_, value)| value)),
             Deed::Message { text } | Deed::Send { text, .. } => self.point(text),
             Deed::Join { keep, .. } => self.point(keep),
+            Deed::Shelve { book, .. } => self.point(book),
         }
     }
 

@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "name": "Más de autores que me gustan",
+  "icon": "star",
+  "lists": {
+    "found": {
+      "label": "Novedades",
+      "fields": {
+        "book": "book",
+        "day": "date"
+      },
+      "once": [
+        "book"
+      ],
+      "most": 60
+    }
+  },
+  "rules": [
+    {
+      "id": "arrives",
+      "when": [
+        {
+          "event": "book.added"
+        }
+      ],
+      "look": [
+        {
+          "as": "new",
+          "from": "books",
+          "where": [
+            {
+              "field": "book",
+              "is": {
+                "event": "book"
+              }
+            }
+          ]
+        },
+        {
+          "as": "done",
+          "from": "books",
+          "where": [
+            {
+              "field": "state",
+              "is": "finished"
+            }
+          ]
+        }
+      ],
+      "work": [
+        {
+          "as": "known",
+          "with": {
+            "of": "new",
+            "field": "author-key",
+            "in": "done",
+            "match": "author-key"
+          }
+        }
+      ],
+      "then": [
+        {
+          "for": "known",
+          "put": {
+            "list": "found",
+            "row": {
+              "book": {
+                "row": "book"
+              },
+              "day": {
+                "now": "today"
+              }
+            }
+          }
+        },
+        {
+          "for": "known",
+          "message": {
+            "text": "Nuevo de {row.author}: {row.title}."
+          }
+        }
+      ]
+    }
+  ],
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "latest",
+          "from": {
+            "list": "found"
+          },
+          "sort": {
+            "by": "day",
+            "down": true
+          },
+          "most": 6
+        }
+      ],
+      "parts": [
+        {
+          "each": "latest",
+          "book": {
+            "book": {
+              "row": "book"
+            },
+            "note": "{row.day}"
+          }
+        }
+      ],
+      "empty": "Aquí verás el próximo libro nuevo de un autor que hayas terminado."
+    }
+  ]
+}

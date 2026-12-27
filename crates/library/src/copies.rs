@@ -1,7 +1,7 @@
 mod held;
 mod service;
 
-pub use held::{gone, held, last_read};
+pub use held::{gone, held, last_read, several};
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_library_api::copies::Copy;
 use wordperch_store::CachedReads as _;

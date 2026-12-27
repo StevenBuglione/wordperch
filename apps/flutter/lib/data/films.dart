@@ -41,13 +41,18 @@ typedef FilmSubtitles = ({
 });
 
 class Films extends ChangeNotifier {
-  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api);
+  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api) {
+    _open[api] = this;
+  }
   final Api api;
   final bool offline;
   final ApiCalls _calls;
   FilmPlayer Function()? player;
 
   static const _fresh = Duration(minutes: 2);
+  static const _pauses = [3, 5, 8, 15, 30];
+  static final _open = Expando<Films>();
+  static const _patience = Duration(seconds: 1);
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
@@ -55,6 +60,7 @@ class Films extends ChangeNotifier {
   List<VideoCard> _newest = const [], _going = const [];
   Stopwatch? _asked;
   Future<void>? _asking;
+  Timer? _next;
   final _line = CoverLine<MemoryImage?>(most: 4);
   final _kept = <String, Future<MemoryImage?>>{};
   final _weights = <String, int>{};
@@ -62,6 +68,7 @@ class Films extends ChangeNotifier {
   bool get films => _films;
   bool get series => _series;
   bool get any => _films || _series;
+  bool get known => _asked != null;
   List<VideoCard> get newest => _newest;
   List<VideoCard> get going => _going;
 
@@ -108,19 +115,38 @@ class Films extends ChangeNotifier {
     return _asking ??= _look().whenComplete(() => _asking = null);
   }
 
+  static void expectMore(Api api) => _open[api]?._await(_pauses);
+
+  void _await(List<int> pauses) {
+    _next?.cancel();
+    if (_closed || pauses.isEmpty) return;
+    _next = Timer(Duration(seconds: pauses.first), () {
+      unawaited(look(again: true));
+      _await(pauses.sublist(1));
+    });
+  }
+
+  Future<T> together<T>(Future<T> page, {bool again = false}) async {
+    final asked = look(again: again).then((_) {}, onError: (_) {});
+    final found = await page;
+    await asked.timeout(_patience, onTimeout: () {});
+    return found;
+  }
+
   Future<void> _look() async {
     try {
-      final shelf = await this.shelf(order: FilmOrder.added, limit: 20);
-      final there = shelf.films || shelf.series;
-      final going = there ? (await _continue()).works : const <VideoCard>[];
+      final (shelf, going) = await (
+        this.shelf(order: FilmOrder.added, limit: 20),
+        _continue(),
+      ).wait;
       if (_closed) return;
       _asked = Stopwatch()..start();
       _films = shelf.films;
       _series = shelf.series;
       _newest = shelf.works;
-      _going = going;
+      _going = _films || _series ? going.works : const [];
       notifyListeners();
-    } on ApiFailure catch (_) {}
+    } on ParallelWaitError<Object?, Object?> catch (_) {}
   }
 
   Future<void> watched(String work, {required bool watched}) async {
@@ -247,6 +273,7 @@ class Films extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _next?.cancel();
     _kept.clear();
     _weights.clear();
     super.dispose();

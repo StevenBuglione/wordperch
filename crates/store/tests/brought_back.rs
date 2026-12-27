@@ -2,6 +2,8 @@
 
 use workspace_hack as _;
 
+#[path = "brought_back/disconnected.rs"]
+mod disconnected;
 #[path = "brought_back/films.rs"]
 mod films;
 #[path = "brought_back/helpers.rs"]
@@ -96,6 +98,7 @@ const THE_SERVERS_OWN: &[&str] = &[
     "the video plugins that were asked",
     "versions the owner turned down",
     "what each source said about a book",
+    "what a helper still has to be told",
 ];
 
 fn now() -> String {

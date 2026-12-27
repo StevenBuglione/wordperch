@@ -1,11 +1,10 @@
 mod service;
 
 use rusqlite::{Connection, params};
-pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED, Event};
+pub use wordperch_library_api::events::{BOOK_ADDED, BOOK_FINISHED, CHAPTER_COMPLETED, Event};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
-pub const BOOK_ADDED: &str = "book.added";
 pub const HIGHLIGHT_CREATED: &str = "highlight.created";
 pub const NOTE_CREATED: &str = "note.created";
 const TEXT_EVENTS: [&str; 2] = [HIGHLIGHT_CREATED, NOTE_CREATED];
@@ -22,8 +21,11 @@ pub(crate) fn added<'a>(principal: &'a str, work: &'a str) -> Event<'a> {
 
 pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: i64) -> Result<()> {
     let readers: Vec<String> = db
-        .prepare_cached("SELECT DISTINCT principal_id FROM automation WHERE events LIKE ?")?
-        .query_map([format!("%\"{kind}\"%")], |r| r.get(0))?
+        .prepare_cached(
+            "SELECT principal_id FROM automation WHERE events LIKE ?1
+             UNION SELECT principal_id FROM helper_waits WHERE kind=?2",
+        )?
+        .query_map([&format!("%\"{kind}\"%"), kind], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for reader in readers {
         emit(
@@ -41,7 +43,24 @@ pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: 
     Ok(())
 }
 
+fn tell_helpers(db: &Connection, event: &Event<'_>, now: i64) -> Result<()> {
+    db.prepare_cached(
+        "INSERT INTO helper_event(helper_id, principal_id, rule, kind, subject, book_id, at, look_at)
+         SELECT helper_id, principal_id, rule, kind, ?3, ?4, ?5, ?5 FROM helper_waits WHERE kind=?1 AND principal_id=?2
+         ON CONFLICT(helper_id, rule, kind, subject) DO NOTHING",
+    )?
+    .execute(params![
+        event.kind,
+        event.principal,
+        wordperch_core::utf16::take(event.subject, 400),
+        event.book,
+        now
+    ])?;
+    Ok(())
+}
+
 pub fn emit(db: &Connection, event: Event<'_>, now: i64) -> Result<()> {
+    tell_helpers(db, &event, now)?;
     let Event {
         principal,
         kind,

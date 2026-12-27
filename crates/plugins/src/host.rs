@@ -15,6 +15,7 @@ use crate::bindings::folders::wordperch::plugin as kept;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Env, Services, State};
 use crate::manifest::{READING_ALOUD, network_host};
+use crate::moved::Moved;
 use crate::reviewed::{self, Developer};
 use crate::running::{Limits, PlaysMusic, ReadsAloud, Running, Start};
 use crate::service::Access;
@@ -136,6 +137,7 @@ struct Inner {
     shared: Mutex<Shared>,
     changes: tokio::sync::Mutex<()>,
     generation: tokio::sync::watch::Sender<u64>,
+    films: tokio::sync::watch::Sender<u64>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     shelf: OnceLock<HashMap<String, Called>>,
 }
@@ -207,6 +209,7 @@ impl Host {
             shared: Mutex::new(Shared::default()),
             changes: tokio::sync::Mutex::new(()),
             generation: tokio::sync::watch::channel(0).0,
+            films: tokio::sync::watch::channel(0).0,
             tasks: Mutex::new(Vec::new()),
             shelf: OnceLock::new(),
         })))
@@ -256,6 +259,10 @@ impl Host {
 
     pub fn changes(&self) -> tokio::sync::watch::Receiver<u64> {
         self.0.generation.subscribe()
+    }
+
+    pub(crate) fn films(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.0.films.subscribe()
     }
 
     pub async fn inspect(&self, bytes: Arc<[u8]>) -> Result<Package, InvalidPlugin> {
@@ -411,6 +418,7 @@ impl Host {
                     service,
                     room: crate::records::Room::default(),
                     unfinished: AtomicBool::new(false),
+                    films: manifest.video.is_some().then(|| Moved::new(self.0.films.clone())),
                     withheld: sources::withheld(manifest),
                 });
                 Running::start(Start {

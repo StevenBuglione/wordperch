@@ -371,8 +371,9 @@ use. Video files has `folders:read`, a `folders` section, `ways: ["FILE"]` and n
 The server keeps **its own index** of every source, the way it mirrors [Kavita](library-provider.md). Lists, Home and
 Search never wait for a plugin. The [budgets for large libraries](large-libraries.md) apply, tested with 100,000 items.
 
-- **Changes.** At most every 15 minutes, and when an admin asks, the server reads the changes or compares revisions,
-  then fetches only what differs. An item counts as gone only after a complete list without it.
+- **Changes.** As soon as a plugin has written down what changed in its folders, when an admin asks, and otherwise every
+  15 minutes, the server reads the changes or compares revisions, then fetches only what differs. An item counts as gone
+  only after a complete list without it.
 - **Source off or unreachable.** Its items stay, marked "Your Plex server isn't answering". Another copy plays if there
   is one.
 - **One film, many copies.** The server's own record of a film, series, season or episode is a **screen work**. Copies
@@ -688,12 +689,16 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
   *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
   settings exists only while a video plugin is installed.
+- **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
+  to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for
   the books, at the width of a cover, and the search field then looks among them only.
 - **Search on Library** finds films and series by the words of their titles, as rows such as *Film · 2019* after the
   authors, series and collections. The server decides what the reader may watch. Films that can't be reached leave the
   books' answer as it is, and a server without films isn't asked. The TV gives them a tab of their own and puts the
   first two among the top results.
+- **Search** finds them the same way. Web and iPad have a *Films & Series* column beside *Books* and *Authors*, the phone
+  adds the rows to *Also matching*, and the TV has the same tab as on Library.
 - **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
   stands in the line of facts.
 - **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the

@@ -124,6 +124,16 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM notebook_question_settled ORDER BY question_id"),
     },
     Fact {
+        name: "what a helper waits for",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_waits ORDER BY helper_id, rule, kind"),
+    },
+    Fact {
+        name: "what a helper still has to be told",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_event ORDER BY seq"),
+    },
+    Fact {
         name: "lines in the notes on two books that belong together",
         since: super::NOTE_PAIRS,
         sql: Sql::Same("SELECT * FROM notebook_pair ORDER BY id"),
@@ -157,6 +167,11 @@ pub(crate) const FACTS: &[Fact] = &[
         name: "the rows a run changed",
         since: super::HELPERS,
         sql: Sql::Same("SELECT * FROM helper_run_row ORDER BY run_id, position"),
+    },
+    Fact {
+        name: "the books a run put in a collection",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_run_shelf ORDER BY run_id, shelf_id, book_id"),
     },
     Fact {
         name: "where a reader's clock is",

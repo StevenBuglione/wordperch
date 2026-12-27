@@ -392,19 +392,54 @@ pub(crate) const BUILT: &[Allowed] = &[
         "one `DELETE` per table in `CLEARED`, a list in the code",
     ),
     allow(
-        "crates/store/src/writes/import.rs",
+        "crates/store/src/writes/back.rs",
+        "choices_without_a_place",
+        "a table from `KEPT_TODAY`, a list in the code, and the columns only the newer database, attached as `today`, has for it",
+    ),
+    allow(
+        "crates/store/src/writes/back.rs",
+        "defaults",
+        "a column's default as the database's own schema writes it, read from pragma_table_info",
+    ),
+    allow(
+        "crates/store/src/writes/books.rs",
+        "copy",
+        "a table, key and condition from `ADDED`, a list in the code, and the columns both databases have for it",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "Replaying::withdraw",
+        "deletes from the table by the key columns each kind names",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "Replaying::put_unless_closed",
+        "turns off the one switch column its kind names, by that kind's table and key columns",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "Replaying::put_part",
+        "reads and deletes by the table, owner and key columns each part of a kind names",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "Replaying::remove",
+        "deletes from each kind's table, by its key or by every column this database has of the row in the file",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "insert",
+        "a kind's or part's table, and those columns of the row in the file that this database has",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
+        "update",
+        "a kind's or part's table and key, and those columns of the row in the file that this database has",
+    ),
+    allow(
+        "crates/store/src/writes/replay.rs",
         "exists",
-        "checks the parent table and key columns each kind names",
-    ),
-    allow(
-        "crates/store/src/writes/import.rs",
-        "replay",
-        "each kind's table, key and order columns, and the columns the writes file holds for it",
-    ),
-    allow(
-        "crates/store/src/writes/import.rs",
-        "replay_removed",
-        "deletes the row the writes file holds, column by column",
+        "looks in the table and columns a kind, a part or its parent names",
     ),
     allow(
         "crates/store/src/writes/query.rs",
@@ -475,15 +510,27 @@ pub(crate) const UNPREPARED: &[Allowed] = &[
         "the first piece of a statement the catalogue query builder completes",
     ),
     piece(
-        "crates/store/src/writes/export.rs",
-        "read_writes",
-        "PRAGMA snap.",
-        "the snapshot's database, which export-since attaches as `snap`",
+        "crates/store/src/writes/back.rs",
+        "not_understood",
+        "SELECT count(*) FROM today.home_date",
+        "the newer database, which bring_back attaches as `today`",
+    ),
+    piece(
+        "crates/store/src/writes/back.rs",
+        "not_understood",
+        "SELECT count(*) FROM today.home_setting",
+        "the newer database, which bring_back attaches as `today`",
     ),
     piece(
         "crates/store/src/writes/export.rs",
-        "read_writes",
+        "side_by_side",
+        "PRAGMA snap.",
+        "the snapshot's database, which side_by_side attaches as `snap`",
+    ),
+    piece(
+        "crates/store/src/writes/export.rs",
+        "side_by_side",
         "SELECT id FROM snap.",
-        "the snapshot's database, which export-since attaches as `snap`",
+        "the snapshot's database, which side_by_side attaches as `snap`",
     ),
 ];

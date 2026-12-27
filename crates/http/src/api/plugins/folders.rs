@@ -10,9 +10,9 @@ use wordperch_store::Error;
 use super::admin::host_failure;
 use super::{Plugins, source_request};
 use crate::Services;
-use crate::api::Api;
 use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::support::{error, private_json};
+use crate::api::{Api, screen};
 
 #[derive(Debug, Clone)]
 pub(in crate::api) enum Ask {
@@ -93,6 +93,7 @@ pub(super) async fn serve<S: Services>(
         Ask::Remove(folder) => asked(plugins, move |host| host.remove_folder(&plugin, &folder)).await?,
         Ask::Look => {
             asked(plugins, move |host| host.look_again(&plugin)).await?;
+            screen::soon(api);
             return Ok(StatusCode::ACCEPTED.into_response());
         }
     }

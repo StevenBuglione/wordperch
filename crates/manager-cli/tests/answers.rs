@@ -59,7 +59,9 @@ fn the_published_schema_is_the_one_the_program_prints() {
 fn every_failure_has_a_code_and_its_own_exit_status() {
     let home = Home::new();
     for (args, status, code) in [
-        (["--json", "update"].as_slice(), 2, "bad_arguments"),
+        (["--json", "update", "--unsigned"].as_slice(), 2, "bad_arguments"),
+        (&["--json", "update"], 4, "not_installed"),
+        (&["--json", "install"], 4, "no_user_services"),
         (
             &["--json", "install", "--file", "x", "--port", "80"],
             2,

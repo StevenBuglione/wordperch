@@ -13,6 +13,13 @@ import 'package:wordperch_playground/reader/resume_strip.dart';
 import 'support/phone_tour.dart';
 
 const _phone = Size(402, 874);
+const _screens = [
+  _phone,
+  Size(874, 402),
+  Size(834, 1194),
+  Size(1194, 834),
+  Size(1440, 900),
+];
 const _iphone = TargetPlatformVariant({TargetPlatform.iOS});
 
 const _copies = [
@@ -47,9 +54,12 @@ const _loans = {
 Future<void> _visit(
   WidgetTester tester,
   Json Function(Json whole) change,
-  Future<void> Function(PhoneTour tour, List<Uri> prepared) body,
-) async {
-  final replies = <String, Object>{..._around};
+  Future<void> Function(PhoneTour tour, List<Uri> prepared) body, {
+  Size screen = _phone,
+  Map<String, Object>? more,
+}) async {
+  final replies = more ?? <String, Object>{};
+  replies.addAll(_around);
   final prepared = <Uri>[];
   await PhoneTour.run(
     tester,
@@ -74,7 +84,7 @@ Future<void> _visit(
       expect(find.byType(BookDetails), findsOneWidget);
       await body(tour, prepared);
     },
-    screen: _phone,
+    screen: screen,
     replies: replies,
   );
 }
@@ -98,31 +108,32 @@ Future<void> _show(WidgetTester tester, PhoneTour tour, Finder what) async {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  testWidgets('a book tells its copies and reads from the one tapped', (
-    tester,
-  ) async {
-    await _visit(tester, (whole) => {...whole, 'copies': _copies}, (
-      tour,
-      prepared,
-    ) async {
-      await _show(tester, tour, find.text('Attic'));
-      expect(
-        tour.labels,
-        containsAll([
-          'Read from',
-          'Family shelf',
-          'EPUB · 2.1 MB',
-          'PDF · 39 MB',
-          'Read opens this one',
-        ]),
-      );
-      await tester.tap(find.text('Attic'));
-      await tour.settle();
-      expect(prepared.first.queryParameters, {'copy': 'other-copy'});
-      expect(prepared.length, greaterThan(1));
-      expect(prepared.last.queryParameters, isEmpty);
-    });
-  }, variant: _iphone);
+  for (final screen in _screens) {
+    testWidgets('a book tells its copies and reads from the one tapped, on '
+        '${screen.width.round()} by ${screen.height.round()}', (tester) async {
+      await _visit(tester, (whole) => {...whole, 'copies': _copies}, (
+        tour,
+        prepared,
+      ) async {
+        await _show(tester, tour, find.text('Attic'));
+        expect(
+          tour.labels,
+          containsAll([
+            'Read from',
+            'Family shelf',
+            'EPUB · 2.1 MB',
+            'PDF · 39 MB',
+            'Read opens this one',
+          ]),
+        );
+        await tour.tap('Attic');
+        await tour.settle();
+        expect(prepared.first.queryParameters, {'copy': 'other-copy'});
+        expect(prepared.length, greaterThan(1));
+        expect(prepared.last.queryParameters, isEmpty);
+      }, screen: screen);
+    }, variant: _iphone);
+  }
 
   testWidgets('a book with one copy says nothing about copies', (tester) async {
     await _visit(tester, (whole) => whole, (tour, _) async {
@@ -167,6 +178,25 @@ void main() {
       variant: _iphone,
     );
   }
+
+  testWidgets('the address of a book no library has opens its page', (
+    tester,
+  ) async {
+    final missing = <String, Object>{
+      'GET books/test': () => http.Response('{"code":"book_not_found"}', 404),
+    };
+    await _visit(tester, (whole) => whole, (tour, _) async {
+      final whole = await tester.runAsync(
+        () => tour.api.get(Operation.readerBookDetail, path: {'id': 'test'}),
+      );
+      missing['books/test/detail'] = _gone(whole!, noted: true);
+      await tour.visit(['book', 'test']);
+      await tour.settle();
+      final page = tester.widgetList<BookDetails>(find.byType(BookDetails));
+      expect(page.last.book.id, 'test');
+      expect(find.text('Your Notes').hitTestable(), findsOneWidget);
+    }, more: missing);
+  }, variant: _iphone);
 
   testWidgets('the bar at the bottom leaves a book that can’t be opened', (
     tester,

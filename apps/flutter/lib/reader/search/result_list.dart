@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
@@ -6,10 +8,12 @@ import '../../kit.dart';
 import '../artwork.dart';
 import '../collection_page.dart';
 import '../components.dart';
+import '../front/found_row.dart';
 import '../front/reading_length.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../watch/open.dart';
 import 'result_tiles.dart';
 import 'results_model.dart';
 
@@ -119,6 +123,17 @@ class _Results extends State<ResultList> {
         PersonMatch(p, () => widget.person(p)),
     ],
   ];
+  List<Widget> get films => [
+    if (hits.films.isNotEmpty && (top || scope == Scope.films)) ...[
+      heading(label(Scope.films)),
+      for (final one in hits.films.take(top ? 3 : hits.films.length))
+        FoundRow.film(
+          widget.session,
+          one,
+          () => unawaited(openFilm(context, widget.session, one, widget.open)),
+        ),
+    ],
+  ];
   List<Widget> get notes => [
     if (hits.notes.isNotEmpty && (top || scope == Scope.notes)) ...[
       if (!tv) heading(w.librarySearchInNotes),
@@ -157,6 +172,7 @@ class _Results extends State<ResultList> {
     final otherSections =
         hits.people.isNotEmpty ||
         hits.notes.isNotEmpty ||
+        hits.films.isNotEmpty ||
         series.isNotEmpty ||
         authors.isNotEmpty;
     final lead = [
@@ -173,6 +189,7 @@ class _Results extends State<ResultList> {
       if (!paired) ...notes,
       ...groupRows(Scope.series, series),
       ...groupRows(Scope.authors, authors),
+      ...films,
       if ((top || scope == Scope.books) && rest.isNotEmpty) ...[
         if (!phone || (top && otherSections)) heading(w.libraryBooks),
         for (final b in rest.take(top ? 6 : hits.books.length))
@@ -243,6 +260,7 @@ class _Results extends State<ResultList> {
         ...authors,
       ],
       if (people.isNotEmpty) column(people),
+      if (films.isNotEmpty) column(films),
       if (cards.length == 2) pair(cards.first, cards.last) else ...cards,
       if (top && widget.ask != null)
         Align(

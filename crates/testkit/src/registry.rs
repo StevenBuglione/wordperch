@@ -488,7 +488,7 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer, stop_after: i
     drop(stream.read(&mut [0; 1]));
 }
 
-fn digest(bytes: &[u8]) -> String {
+pub fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", hex(&Sha256::digest(bytes)))
 }
 

@@ -4,7 +4,7 @@
   "icon": "list",
   "choices": {
     "shelf": {
-      "label": "Which list",
+      "label": "Which collection",
       "kind": "collection"
     }
   },
@@ -81,7 +81,7 @@
           "if": "ours",
           "for": "next",
           "message": {
-            "text": "Next on your list: {row.title}."
+            "text": "Next in your collection: {row.title}."
           }
         }
       ]
@@ -117,7 +117,7 @@
           }
         }
       ],
-      "empty": "You've read the whole list."
+      "empty": "You’ve read the whole collection."
     }
   ]
 }

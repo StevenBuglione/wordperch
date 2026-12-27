@@ -192,7 +192,16 @@ fn helpers(db: &Connection) -> rusqlite::Result<()> {
             "INSERT INTO helper_due VALUES(?1||'-helper', ?1, 'pick', 0, 1, 1, 1)",
             [who],
         )?;
+        db.execute(
+            "INSERT INTO helper_waits VALUES(?1||'-helper', ?1, 'next', 'book.finished')",
+            [who],
+        )?;
         db.execute("INSERT INTO helper_reader(principal_id, zone) VALUES(?1, 'UTC')", [who])?;
+        db.execute(
+            "INSERT INTO reader_shelf(id, principal_id, kind, name, position, created_at, updated_at)
+             VALUES(?1||'-finished', ?1, 'collection', 'Finished', 9, 1, 1)",
+            [who],
+        )?;
         for (position, book) in [(0, "lantern"), (1, "harbour")] {
             db.execute(
                 "INSERT INTO helper_row VALUES(?1||'-helper', ?1, 'picks', ?2, ?3, '{}')",
@@ -206,6 +215,15 @@ fn helpers(db: &Connection) -> rusqlite::Result<()> {
             )?;
             db.execute(
                 "INSERT INTO helper_run_row VALUES(?1||'-'||?2, ?1, 0, 'picks', ?2, NULL, '{}')",
+                [who, book],
+            )?;
+            db.execute(
+                "INSERT INTO helper_run_shelf SELECT ?1||'-'||?2, ?1, id, ?2 FROM reader_shelf WHERE id=?1||'-finished'",
+                [who, book],
+            )?;
+            db.execute(
+                "INSERT INTO helper_event(helper_id, principal_id, rule, kind, subject, book_id, at, look_at)
+                 VALUES(?1||'-helper', ?1, 'next', 'book.finished', ?2, ?2, 1, 1)",
                 [who, book],
             )?;
         }
@@ -305,7 +323,13 @@ fn count(db: &Connection, sql: &str) -> i64 {
 
 fn helpers_forgot_the_book(db: &Connection) {
     assert_eq!(count(db, "SELECT count(*) FROM helper"), 2);
-    for table in ["helper_row", "helper_run", "helper_run_row"] {
+    for table in [
+        "helper_row",
+        "helper_run",
+        "helper_run_row",
+        "helper_run_shelf",
+        "helper_event",
+    ] {
         let left = |who: &str| format!("SELECT count(*) FROM {table} WHERE principal_id='{who}'");
         assert_eq!((count(db, &left("ann")), count(db, &left("bob"))), (1, 2), "{table}");
     }
@@ -404,9 +428,12 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "helper",
                 "helper_version",
                 "helper_due",
+                "helper_waits",
+                "helper_event",
                 "helper_row",
                 "helper_run",
                 "helper_run_row",
+                "helper_run_shelf",
                 "helper_reader",
                 "watch_places",
                 "watch_history",
