@@ -64,7 +64,7 @@ class AboutText extends StatelessWidget {
         words,
         style: aboutStyle(context, size: size),
         lines: lines ?? (largeText(context) ? 5 : 3),
-        label: '$name, $words',
+        label: heading == null ? '$name, $words' : words,
         more: context.words.libraryMore,
         open: open,
       ),

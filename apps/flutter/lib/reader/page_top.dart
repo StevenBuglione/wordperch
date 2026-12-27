@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/clear_top.dart';
 import '../ui/glass_surface.dart';
 import '../ui/riding_title.dart';
+import '../ui/spoken_turn.dart';
 import 'phone_chrome.dart';
 import 'settings/pane.dart';
 
@@ -84,24 +85,33 @@ class _Headed extends StatelessWidget {
       resizeToAvoidBottomInset: false,
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(around.size.height / 2),
-        child: Padding(
-          padding: EdgeInsets.only(top: status),
-          child: switch (held) {
-            final controls? => RidingBar(
-              leaving: row,
-              held: FloatingControls(child: controls),
-            ),
-            _ => row,
-          },
+        child: SpokenTurn(
+          0,
+          child: Padding(
+            padding: EdgeInsets.only(top: status),
+            child: switch (held) {
+              final controls? => RidingBar(
+                leaving: row,
+                held: FloatingControls(child: controls),
+              ),
+              _ => row,
+            },
+          ),
         ),
       ),
       body: Builder(
         builder: (context) {
           final room = MediaQuery.paddingOf(context).top;
-          return MediaQuery(
-            data: around,
-            child: light(
-              ClearTop(clock: status + (still ? 48 : 0), child: content(room)),
+          return SpokenTurn(
+            1,
+            child: MediaQuery(
+              data: around,
+              child: light(
+                ClearTop(
+                  clock: status + (still ? 48 : 0),
+                  child: content(room),
+                ),
+              ),
             ),
           );
         },
