@@ -104,6 +104,8 @@ def watch(engine, wp, edition, offset, out, *, delay):
             assert {n for n, _ in asked} == set(LATE), asked
         page.reload()
         accessible(page)
+        # The reload cancels letters still held back above, and WebKit calls that an error.
+        errors[:] = [e for e in errors if not (e.endswith("due to access control checks.") and any(n in e for n in LATE))]
         resume(page).click()
         opened = time.monotonic()
         changed = 0
