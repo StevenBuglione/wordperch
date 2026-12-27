@@ -181,11 +181,10 @@ class _UpdateCardState extends State<UpdateCard>
       );
     }
     if (update.latest case final latest?) {
-      final tonight = update.managed && update.automatic == true;
       return (
         said: said(
           w.updatesVersion(latest),
-          tonight ? w.updatesTonight : w.updatesHave(update.current),
+          newerNote(w, update),
           update.managed ? w.updatesNow : null,
         ),
         since: null,
