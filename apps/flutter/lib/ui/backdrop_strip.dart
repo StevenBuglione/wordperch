@@ -133,7 +133,7 @@ abstract class StripLayer extends ContainerLayer {
   }
 
   bool _crossed(List<ContainerLayer> above, Rect shown) {
-    final area = shown.deflate(.01);
+    final area = shown.deflate(.0005);
     final corners = [
       area.topLeft,
       area.topRight,
