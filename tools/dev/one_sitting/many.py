@@ -105,7 +105,9 @@ def summed(records):
     for text in records:
         fields = json.loads(text)
         shown, slow, frozen, longest = (int(fields[f"wordperch.frames{part}"]) for part in ("", ".slow", ".frozen", ".longest.ms"))
-        one = told[fields.get("device.model.identifier", "?"), fields.get("os.version", "?"), fields.get("app.version", "?"), fields.get("app.screen.name", "?")]
+        # A web page doesn't know the phone it is on, so the reader there reports only that it is one.
+        device = fields.get("device.model.identifier") or ("a browser" if fields.get("os.name") == "web" else "?")
+        one = told[device, fields.get("os.version") or "?", fields.get("app.version") or "?", fields.get("app.screen.name") or "?"]
         one[:] = one[0] + shown, one[1] + slow, one[2] + frozen, max(one[3], longest)
     return [f"{model}, system {system}, app {app}, {page}: {slow} of {shown} frames late ({100 * slow / max(shown, 1):.1f} %), {frozen} frozen, longest {longest} ms"
             for (model, system, app, page), (shown, slow, frozen, longest) in sorted(told.items())]
