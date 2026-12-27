@@ -218,7 +218,7 @@ pub struct BookRecording {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
         optional,
-        description = "What its first file is: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Not every device plays `ogg` and `opus`."
+        description = "What all its files are: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Missing when they differ. Not every device plays `ogg` and `opus`."
     )]
     pub format: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
