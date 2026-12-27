@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/ai_accounts.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
+import 'package:wordperch_playground/domain/chat_answer.dart';
 import 'package:wordperch_playground/reader/composer/hub.dart';
 import 'package:wordperch_playground/reader/intelligence/sign_in.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
@@ -72,6 +73,7 @@ void main() {
             .where((m) => m['role'] == 'reader' && m['context'] != null)
             .toList();
         expect(asked, hasLength(1));
+        expect(bodyText(asked.single), 'Explain this in plain words.');
         expect(asked.single['context'], [
           containsPair('book', 'test'),
           allOf(
