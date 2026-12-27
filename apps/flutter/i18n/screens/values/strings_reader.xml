@@ -473,4 +473,31 @@
     <string name="reader_hold_read">Read from here</string>
     <string name="reader_hold_listen">Listen from here</string>
     <string name="reader_listen_recording_updated">Just updated. Getting it ready…</string>
+    <string name="reader_words_per_minute">%1$s words per minute</string>
+    <string name="reader_text_size_now">Text size · %1$s%</string>
+    <string name="reader_font_too_large">That file is over 10 MB. Try WOFF2 or a subset.</string>
+    <string name="reader_font_collection">Choose one font from this collection as TTF or OTF.</string>
+    <string name="reader_font_limit">Remove a font before adding another.</string>
+    <string name="reader_font_unreadable">WordPerch couldn’t read this font file.</string>
+    <string name="reader_font_gone">This font was removed on another device.</string>
+    <plurals name="reader_font_styles">
+        <item quantity="one">%1$d style</item>
+        <item quantity="other">%1$d styles</item>
+    </plurals>
+    <string name="reader_font_files">%1$s of %2$s files</string>
+    <string name="reader_font_files_room">%1$s of %2$s files, %3$s of %4$s MB</string>
+    <string name="reader_font_weight">Weight %1$s</string>
+    <string name="reader_chapter_position">Chapter position</string>
+    <string name="reader_footnote_marker">Footnote %1$s</string>
+    <string name="reader_read_next_remove">Remove from Read next</string>
+    <string name="reader_mark_unfinished">Mark as unfinished</string>
+    <string name="reader_comic_saved">Saved for %1$s on this device.</string>
+    <string name="reader_comic_saved_book">Saved for this book on this device.</string>
+    <string name="reader_missing_issues">Missing issues · %1$s</string>
+    <string name="reader_decrease">Decrease %1$s</string>
+    <string name="reader_increase">Increase %1$s</string>
+    <string name="reader_saved_to_notebook">Saved %1$s to Notebook</string>
+    <string name="reader_stopped">Stopped.</string>
+    <string name="reader_volume_short">Vol. %1$s</string>
+    <string name="reader_no_voice">This device couldn’t read aloud. Check its installed voices.</string>
 </resources>

@@ -112,7 +112,9 @@ class _Reading {
     final words = text.toString();
     final matched = {'==', '!=', 'case'}.contains(asked);
     if (matched || {'=>', '==', '!='}.contains(after)) return;
-    if (after == ':' && calls.isNotEmpty && calls.last == '{') return;
+    if (after == ':' && asked != '?' && calls.isNotEmpty) {
+      if (calls.last == '{') return;
+    }
     if (after == ']' && asked == '[' && calls.length > 1) {
       if (!words.contains(' ')) return;
     }

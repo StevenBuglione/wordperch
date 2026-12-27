@@ -19,8 +19,10 @@ class Welcome extends StatelessWidget {
     final short = MediaQuery.sizeOf(context).height < 540;
     final first = name.trim().split(' ').first;
     final label = first.isEmpty
-        ? 'Welcome to WordPerch'
-        : 'Welcome, ${first.characters.first.toUpperCase()}${first.characters.skip(1).string}';
+        ? context.words.setupWelcomeTitle
+        : context.words.setupWelcomeName(
+            '${first.characters.first.toUpperCase()}${first.characters.skip(1).string}',
+          );
     final style = StyleScope.of(context)!;
     final start = FilledButton(
       style: FilledButton.styleFrom(minimumSize: const Size(56, 50)),
@@ -128,16 +130,17 @@ List<Widget> _choices(BuildContext context, String label, bool short) => [
 
 class ReadingChoices extends StatelessWidget {
   const ReadingChoices({super.key});
-  static final sizes = {
-    .92: 'Small',
-    1.0: 'Medium',
-    1.2: 'Large',
-    1.35: 'Larger',
-  };
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
     final look = style.settings;
+    final w = context.words;
+    final sizes = {
+      .92: w.settingsSizeSmall,
+      1.0: w.settingsSizeMedium,
+      1.2: w.settingsSizeLarge,
+      1.35: w.settingsSizeLarger,
+    };
     final space = MediaQuery.sizeOf(context).height < 540 ? 16.0 : 24.0;
     final scale =
         sizes.keys
@@ -150,7 +153,11 @@ class ReadingChoices extends StatelessWidget {
         ReadingChoice(
           context.words.setupOpenBooksIn,
           context.words.setupOpenBooksInNote,
-          {for (final way in ReadingWay.values) way: way.label},
+          {
+            ReadingWay.focus: w.settingsFocus,
+            ReadingWay.listen: w.settingsListen,
+            ReadingWay.page: w.settingsPage,
+          },
           look.way,
           (v) => style.change((s) => s.chooseWay(v)),
         ),
@@ -159,8 +166,9 @@ class ReadingChoices extends StatelessWidget {
           context.words.readerTheme,
           context.words.setupThemeNote,
           {
-            for (final appearance in Appearance.values)
-              appearance: appearance.label,
+            Appearance.dark: w.settingsModeDark,
+            Appearance.paper: w.settingsModePaper,
+            Appearance.contrast: w.settingsHighContrast,
           },
           look.appearance,
           (v) => style.change((s) => s.chooseAppearance(v)),
