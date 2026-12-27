@@ -10,6 +10,9 @@ from browser import expect, sync_playwright
 from flutter_markup import BOOKS
 from flutter_reader import button, click, open_reader, reading_modes, reading_server, speed
 
+CLICK = "node => node.click()"
+FASTER = "node => { node.value = Number(node.value) + 1; node.dispatchEvent(new Event('change')) }"
+
 
 def numbered_chapters(folder):
     # The short markup samples are below the server's 1,000-character
@@ -43,7 +46,17 @@ def verify(engine):
                     if urlsplit(response.url).path.endswith("/chapters/complete") else None)
             reading_modes(page)
             click(page, "Focus")
+            # Some screen readers click without a touch or a mouse before it.
             speed(page, 350)
+            button(page, "Play").evaluate(CLICK)
+            expect(button(page, "Pause")).to_be_visible()
+            button(page, "Pause").evaluate(CLICK)
+            expect(button(page, "Play")).to_be_visible()
+            speed(page, 350).evaluate(CLICK)
+            page.get_by_role("slider", name="Playback speed").evaluate(FASTER)
+            page.keyboard.press("Escape")
+            expect(button(page, "Playback speed, 350 wpm")).to_have_count(0)
+            expect(page.get_by_role("button", name=re.compile(r"^Playback speed, \d+ wpm$"))).to_be_visible()
             click(page, "Display")
             click(page, "Words at once, 1")
             click(page, "Two")
