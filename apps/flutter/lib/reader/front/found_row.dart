@@ -128,23 +128,14 @@ class FoundRow extends StatelessWidget {
   }
 
   Widget _named() => switch (author) {
-    CollectionRef(:final id, portrait: final version?) =>
-      ValueListenableBuilder(
-        valueListenable: Portraits.of(session).watch(id, version, small: true),
-        builder: (context, picture, _) =>
-            picture.settled && picture.image == null
-            ? _cover()
-            : RoundPortrait(switch (picture.image) {
-                final image? => ResizeImage(
-                  image,
-                  width: (seat.width * MediaQuery.devicePixelRatioOf(context))
-                      .ceil(),
-                  policy: ResizeImagePolicy.fit,
-                ),
-                null => null,
-              }, seat.width),
-      ),
-    _ => _cover(),
+    final author? => PortraitFace(
+      session,
+      author.id,
+      author.portrait,
+      seat.width,
+      otherwise: _cover(),
+    ),
+    null => _cover(),
   };
 
   Widget _cover() => switch (cover) {

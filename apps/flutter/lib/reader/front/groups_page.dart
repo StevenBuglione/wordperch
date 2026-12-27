@@ -195,7 +195,7 @@ class _FrontGroupsState extends State<FrontGroups> with Rereads<FrontGroups> {
 
   bool get _listed {
     final all = groups;
-    if (authors || all == null || !displayOf(context).abreast) return true;
+    if (authors || all == null) return true;
     return _begun(all).length < all.length;
   }
 
