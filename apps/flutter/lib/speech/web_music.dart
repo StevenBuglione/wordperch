@@ -9,6 +9,29 @@ MusicOutput makeMusicOutput() =>
     (Zone.current[MusicOutput] as MusicOutput Function()?)?.call() ??
     WebMusic();
 
+Future<bool> soundOpens(MusicSound sound) async {
+  final element = web.HTMLAudioElement(), said = Completer<bool>();
+  void tell(bool opens) {
+    if (!said.isCompleted) said.complete(opens);
+  }
+
+  element
+    ..preload = 'auto'
+    ..onloadedmetadata = ((web.Event _) => tell(true)).toJS
+    ..onerror = ((JSAny? _) => tell(false)).toJS
+    ..src = sound.address.toString()
+    ..load();
+  final opens = await said.future.timeout(
+    const Duration(seconds: 5),
+    onTimeout: () => true,
+  );
+  element
+    ..onerror = null
+    ..removeAttribute('src')
+    ..load();
+  return opens;
+}
+
 class WebMusic implements MusicOutput {
   WebMusic() {
     _element

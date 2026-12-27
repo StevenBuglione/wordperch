@@ -679,4 +679,6 @@
     <string name="library_chapters_name">Nombre del capítulo</string>
     <string name="library_chapters_start">Empezar donde estoy</string>
     <string name="library_chapters_changed">Los capítulos se cambiaron en otro lugar. Ahora están así.</string>
+    <string name="library_recording_format">Estos archivos están en formato %1$s, que este dispositivo no puede reproducir. Puedes escucharlo en un dispositivo Android o en Chrome en un ordenador.</string>
+    <string name="library_recording_unplayable">Este audiolibro no se puede reproducir porque sus archivos tienen protección anticopia o no se pueden leer.</string>
 </resources>

@@ -9,8 +9,9 @@ from music import picture
 HERE = Path(__file__).resolve().parent / "audiobooks"
 CHAPTERS = [("One", 0, 4000), ("Two \u2014 \u00dcberfahrt", 4000, 9500), ("Three", 9500, 12000)]
 TAGS = {"title": "The Tide Book", "artist": "A. Writer", "album": "The Tide Book", "date": "2024"}
-CODECS = {"m4b": ["-c:a", "aac", "-b:a", "24k", "-f", "ipod"], "mp3": ["-c:a", "libmp3lame", "-b:a", "24k"],
-          "flac": ["-c:a", "flac"], "opus": ["-c:a", "libopus", "-b:a", "16k"]}
+CODECS = {"m4b": ["-c:a", "aac", "-b:a", "24k", "-f", "ipod"], "m4a": ["-c:a", "aac", "-b:a", "24k", "-f", "ipod"], "mp3": ["-c:a", "libmp3lame", "-b:a", "24k"],
+          "flac": ["-c:a", "flac"], "opus": ["-c:a", "libopus", "-b:a", "16k"],
+          "ogg": ["-c:a", "libvorbis", "-q:a", "0"]}
 
 
 def described():
@@ -40,7 +41,7 @@ def main():
         for name, codec in CODECS.items():
             command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=12:sample_rate=8000",
                        "-f", "ffmetadata", "-i", str(chapters)]
-            if name in ("m4b", "mp3"):
+            if name in ("m4b", "m4a", "mp3"):
                 command += ["-i", str(cover), "-map", "0:a", "-map", "2:v", "-c:v", "copy", "-disposition:v", "attached_pic",
                             "-map_metadata", "1", "-map_chapters", "1", "-metadata", "composer=N. Reader"]
             else:

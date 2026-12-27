@@ -213,7 +213,8 @@ private final class MusicVoice: NSObject, AVAssetResourceLoaderDelegate {
     guard let address = URL(string: "wordperch-music://\(id)/\(turn)") else { reply(false); return }
     self.turn = turn
     self.length = length
-    self.type = UTType(mimeType: type)?.identifier ?? AVFileType.mp3.rawValue
+    let plain = type.prefix { $0 != ";" }.trimmingCharacters(in: .whitespaces)
+    self.type = UTType(mimeType: plain)?.identifier ?? AVFileType.mp3.rawValue
     loading = reply
     let asset = AVURLAsset(url: address)
     asset.resourceLoader.setDelegate(self, queue: .main)

@@ -95,6 +95,23 @@ An admin has "Correct chapters…" in the More menu of a recording, in the book'
 - `GET` and `POST /api/v2/admin/audiobooks/{audiobook}/chapters` read and correct them. A correction names the `version` and `revision` it was made for. If another one came first, the answer is `audiobook_changed` and nothing is corrected.
 - The music a reader chose stays with its chapter when another one is removed.
 
+## Which device plays which format
+
+Files are sent as they are, so the device has to know the format. `python3 tests/integration/flutter_two_sounds.py formats` plays a generated 12-second book in each format through the reader's own player. It waits three seconds, jumps to two chapters and listens for the end. On 26 December 2026:
+
+| | M4B, M4A | MP3 | FLAC | Ogg Vorbis | Opus |
+| --- | --- | --- | --- | --- | --- |
+| Chromium 156 | plays | plays | plays | plays | plays |
+| WebKit 27.2 on Linux, with GStreamer | plays | plays | plays | plays | plays |
+| Android 16 phone emulator | plays | plays | plays | plays | plays |
+| Android 16 TV emulator | plays | plays | plays | plays | plays |
+| iPhone simulator, iOS 27.2 | plays | plays | plays | **no** | plays |
+| Safari in that simulator | opens | opens | opens | **no** | opens |
+
+WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tests/integration/safari_formats.py` therefore asks Safari itself. Nothing can touch its page, so it shows that a file opens and moves to a chapter, and not that it is heard. No real phone, tablet or TV has been tried, and WAV isn't in this check.
+
+A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names its first file. If later files have another format, the reader is told only when a chapter fails.
+
 ## Music under an audiobook
 
 The music button and its choices are the ones in Listen. `ReadingMusic` plays under a `ScoredBook`, which is either a text being read or a recording. Music gets quieter while the voice speaks. One notification answers for both: pausing there quiets the music, and playing brings back what was on.
@@ -153,7 +170,7 @@ On 26 December 2026 the Android 16 phone emulator saved on over a slow connectio
 
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
-- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart` in `apps/flutter`.
+- `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart test/format_check_test.dart` in `apps/flutter`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.

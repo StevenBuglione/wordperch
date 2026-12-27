@@ -196,7 +196,7 @@ class CatalogBook {
   final RecordedCopy? recording;
   bool get recorded => recording?.alone ?? false;
   RecordedCopy? get heard => switch (recording) {
-    final copy? when copy.alone || copy.latest => copy,
+    final copy? when copy.alone || copy.latest && copy.playable => copy,
     _ => null,
   };
   final String id, title, library, status;

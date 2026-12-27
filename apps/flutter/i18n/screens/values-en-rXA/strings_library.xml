@@ -647,4 +647,6 @@
     <string name="library_chapters_name">⟦Çĥåþţéŕ ñåɱé ŏñé⟧</string>
     <string name="library_chapters_start">⟦Šţåŕţ ŵĥéŕé Î åɱ ŏñé ţ⟧</string>
     <string name="library_chapters_changed">⟦Ţĥé çĥåþţéŕš ŵéŕé çĥåñĝéđ šöɱéŵĥéŕé éļšé. Ţĥîš îš ĥöŵ ţĥéý åŕé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="library_recording_format">⟦Ţĥéšé ƒîļéš åŕé îñ ţĥé %1$s ƒöŕɱåţ, ŵĥîçĥ ţĥîš đéʋîçé çåñ’ţ þļåý. Ýöû çåñ ļîšţéñ öñ åñ Åñđŕöîđ đéʋîçé, öŕ îñ Çĥŕöɱé öñ å çöɱþûţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
+    <string name="library_recording_unplayable">⟦Ţĥîš åûđîöƀööķ çåñ’ţ ƀé þļåýéđ ƀéçåûšé îţš ƒîļéš åŕé çöþý-þŕöţéçţéđ öŕ çåñ’ţ ƀé ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
 </resources>

@@ -686,4 +686,6 @@
     <string name="library_chapters_name">Chapter name</string>
     <string name="library_chapters_start">Start where I am</string>
     <string name="library_chapters_changed">The chapters were changed somewhere else. This is how they are now.</string>
+    <string name="library_recording_format">These files are in the %1$s format, which this device can’t play. You can listen on an Android device, or in Chrome on a computer.</string>
+    <string name="library_recording_unplayable">This audiobook can’t be played because its files are copy-protected or can’t be read.</string>
 </resources>

@@ -162,10 +162,17 @@ async fn an_audiobook_stands_among_the_books() {
         (
             &recording["alone"],
             &recording["playable"],
+            &recording["format"],
             &recording["narrator"],
             &recording["lengthMs"]
         ),
-        (&json!(true), &json!(true), &json!("N. Reader"), &json!(120_000))
+        (
+            &json!(true),
+            &json!(true),
+            &json!("mp3"),
+            &json!("N. Reader"),
+            &json!(120_000)
+        )
     );
     assert_eq!(
         (&recording["percent"], &recording["latest"]),

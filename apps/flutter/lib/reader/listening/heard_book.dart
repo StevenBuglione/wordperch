@@ -22,7 +22,7 @@ typedef HeardElsewhere = ({
 
 enum HeardMoves { sentences, seconds }
 
-enum HeardRefusal { protected, unreadable }
+enum HeardRefusal { protected, unreadable, format }
 
 mixin HeardBook implements Listenable {
   String get id;
@@ -55,6 +55,7 @@ mixin HeardBook implements Listenable {
   bool get renewing => false;
   String? get error;
   HeardRefusal? get refusal => null;
+  String? get format => null;
   int get leftOut => 0;
 
   void toggle();

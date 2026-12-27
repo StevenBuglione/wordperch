@@ -209,8 +209,7 @@ class BookHeading extends StatelessWidget {
                   color: muted,
                   align: centered ? TextAlign.center : TextAlign.start,
                 ),
-              if (book.recording case final copy? when copy.playable)
-                RecordedLine(book, copy),
+              if (book.recording case final copy?) RecordedLine(book, copy),
               if (book.loan case final loan?) LoanLine(loan),
             ],
           ),

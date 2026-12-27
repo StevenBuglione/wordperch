@@ -54,6 +54,7 @@ class PhoneBookActions extends StatelessWidget {
         ],
       );
     }
+    if (book.recorded) return const SizedBox.shrink();
     return FutureBuilder<ReadingWay>(
       key: ValueKey(book.id),
       future: session.openingWay(book.id),

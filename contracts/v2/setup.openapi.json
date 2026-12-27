@@ -17803,6 +17803,10 @@
             "description": "True when the library has no text of the book, so that it can only be listened to"
           },
           "playable": {"type": "boolean", "description": "False when its files are copy-protected or can't be read"},
+          "format": {
+            "type": "string",
+            "description": "What its first file is: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Not every device plays `ogg` and `opus`."
+          },
           "narrator": {"type": "string"},
           "lengthMs": {"type": "integer", "description": "Left out while the length of a part isn't known"},
           "leftMs": {"type": "integer", "description": "What this reader has yet to hear"},

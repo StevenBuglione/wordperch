@@ -138,7 +138,7 @@ class WideBookPage extends StatelessWidget {
     final known = detail.book;
     final author = known.author ?? detail.writers.firstOrNull;
     final saved = session.readingSpot.value;
-    final heard = known.recording?.playable ?? false ? known.recording : null;
+    final heard = known.recording;
     final said = known.recorded && known.percent <= 0
         ? ''
         : HomeOpening.standing(

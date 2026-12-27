@@ -216,6 +216,12 @@ pub struct BookRecording {
     #[wire(description = "False when its files are copy-protected or can't be read")]
     pub playable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "What its first file is: `mp3`, `m4a`, `flac`, `wav`, `ogg` or `opus`. Not every device plays `ogg` and `opus`."
+    )]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub narrator: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

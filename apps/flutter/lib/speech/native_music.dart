@@ -8,6 +8,17 @@ MusicOutput makeMusicOutput() =>
     (Zone.current[MusicOutput] as MusicOutput Function()?)?.call() ??
     NativeMusic();
 
+Future<bool> soundOpens(MusicSound sound) async {
+  final player = NativeMusic();
+  try {
+    return await player
+        .load(sound)
+        .timeout(const Duration(seconds: 5), onTimeout: () => true);
+  } finally {
+    player.dispose();
+  }
+}
+
 class NativeMusic implements MusicOutput {
   NativeMusic() {
     _open[_id] = this;

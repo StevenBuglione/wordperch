@@ -6,6 +6,7 @@ import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../data/plays_here.dart';
 import '../data/recorded_details.dart';
 import '../data/remote.dart';
 import '../domain/reader_citation.dart';
@@ -175,17 +176,20 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
+    unheardFormats.addListener(_heardFormats);
     if (widget.book.recording != null) {
       unawaited(correctsChapters(widget.session).then((may) => admin = may));
     }
   }
 
+  void _heardFormats() => setState(() {});
   void refresh() => setState(() {
     view = orKept(load(), view);
   });
   @override
   void dispose() {
     chapterTimer?.cancel();
+    unheardFormats.removeListener(_heardFormats);
     answers.dispose();
     scroll.dispose();
     super.dispose();
