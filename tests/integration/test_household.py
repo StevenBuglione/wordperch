@@ -1795,6 +1795,38 @@ print({str(store)!r})
             with self.assertRaisesRegex(RuntimeError, "archive link"):
                 helper["main"]("check", "fixture", 202, "0.1.0", {})
 
+    def test_an_archive_whose_signing_ran_out_is_signed_again_and_never_installed(self):
+        import plistlib
+        from datetime import datetime
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        archive = self.root / "WordPerchReleases/fixture-201"
+        app = archive / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
+        app.mkdir(parents=True)
+        (archive / "build.exit").write_text("0")
+        (app / "WordPerch").write_bytes(b"synthetic")
+        (app / "Info.plist").write_bytes(plistlib.dumps(dict(
+            CFBundleIdentifier="com.wordperch.app", CFBundleVersion="201", CFBundleShortVersionString="0.1.0",
+            CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="WordPerch")))
+        profile = dict(TeamIdentifier=["TEAM"], ProvisionedDevices=["phone"])
+        def answer(command, **_):
+            return plistlib.dumps(profile if command[0] == "security" else {
+                "com.apple.developer.team-identifier": "TEAM", "application-identifier": "TEAM.com.wordperch.app"})
+        config = dict(team="TEAM", udid="phone")
+        with patch.object(Path, "home", return_value=self.root), patch("subprocess.check_output", side_effect=answer), \
+                patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)), \
+                patch.dict(helper["main"].__globals__, install=lambda *_: self.fail("installed")):
+            profile["ExpirationDate"] = datetime(2999, 1, 1)
+            helper["main"]("check", "fixture", 201, "0.1.0", config)
+            profile["ExpirationDate"] = datetime(2020, 1, 1)
+            with self.assertRaisesRegex(RuntimeError, "Expired iPhone provisioning profile"):
+                helper["main"]("install", "fixture", 201, "0.1.0", config)
+            self.assertTrue(archive.exists())
+            with self.assertRaises(SystemExit) as again:
+                helper["main"]("check", "fixture", 201, "0.1.0", config)
+        self.assertEqual(42, again.exception.code)
+        self.assertFalse(archive.exists())
+        self.assertEqual(1, len(list(archive.parent.glob("fixture-201.expired-*/build.exit"))))
+
     def test_running_signing_job_is_rejoined_and_failed_build_is_preserved(self):
         import plistlib
         from subprocess import CompletedProcess
