@@ -25,6 +25,7 @@ pub(super) enum Edge {
 pub(super) enum Target {
     Found(Place),
     Edge(Edge),
+    OnlyNamed,
     Unknown,
 }
 
@@ -176,7 +177,12 @@ pub(super) fn chapter<C: crate::Config>(
         return Ok(found);
     }
     Ok(match (chapter, current) {
-        (Chapter::Numbered(number), _) => numbered(db, edition, &sections, number)?.map_or(Target::Unknown, start),
+        (Chapter::Numbered(number), _) => match numbered(db, edition, &sections, number)? {
+            Headed::At(href) => start(href),
+            Headed::Elsewhere => Target::Unknown,
+            Headed::Never if !C::Printed::chapters(db, edition)?.is_empty() => Target::OnlyNamed,
+            Headed::Never => listed::<C>(db, edition, &sections, number)?.map_or(Target::Unknown, start),
+        },
         (Chapter::Listed(number), _) => listed::<C>(db, edition, &sections, number)?.map_or(Target::Unknown, start),
         (_, None) => Target::Unknown,
         (Chapter::Next, Some(at)) => beside(at.checked_add(1), Edge::Last),
@@ -216,7 +222,13 @@ fn listed<'a, C: crate::Config>(
     Ok(None)
 }
 
-fn numbered<'a>(db: &Connection, edition: &str, sections: &'a [String], number: u32) -> Result<Option<&'a String>> {
+enum Headed<'a> {
+    At(&'a String),
+    Elsewhere,
+    Never,
+}
+
+fn numbered<'a>(db: &Connection, edition: &str, sections: &'a [String], number: u32) -> Result<Headed<'a>> {
     let openings: Vec<(String, String)> = db
         .prepare_cached("SELECT href, SUBSTR(text,1,400) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([edition], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -230,13 +242,12 @@ fn numbered<'a>(db: &Connection, edition: &str, sections: &'a [String], number: 
         })
         .collect();
     if named.is_empty() {
-        let at = usize::try_from(number).ok().and_then(|number| number.checked_sub(1));
-        return Ok(at.and_then(|at| sections.get(at)));
+        return Ok(Headed::Never);
     }
     let mut matching = named.iter().filter(|(said, _)| *said == number);
     Ok(match (matching.next(), matching.next()) {
-        (Some((_, href)), None) => Some(*href),
-        _ => None,
+        (Some((_, href)), None) => Headed::At(href),
+        _ => Headed::Elsewhere,
     })
 }
 

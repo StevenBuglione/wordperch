@@ -1827,6 +1827,10 @@
     "en": "Which chapter? Say its number, or “next chapter”.",
     "es": "¿Qué capítulo? Di su número o «siguiente capítulo»."
   },
+  "voiceChaptersOnlyNamed": {
+    "en": "This book’s chapters have names, not numbers.",
+    "es": "Los capítulos de este libro tienen nombre, no número."
+  },
   "voiceUnclearPassage": {
     "en": "It isn’t clear which passage you mean, so nothing was saved. Try again.",
     "es": "No está claro a qué pasaje te refieres, así que no se guardó nada. Inténtalo de nuevo."

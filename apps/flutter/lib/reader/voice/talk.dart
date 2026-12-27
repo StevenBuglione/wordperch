@@ -48,6 +48,7 @@ Future<void> talkHere(
   CatalogBook book,
   VoiceDesk desk, {
   required Places places,
+  required VoidCallback contents,
   ReadRange? selection,
 }) async {
   assert(!newChatOn(context), 'Phones open the new chat and live voice');
@@ -75,6 +76,7 @@ Future<void> talkHere(
     SessionHands(reader, places, (href: href, offset: offset)),
     VoiceReceipts(session.api),
     until: selected?.end,
+    contents: contents,
   );
   final talk = _Talk(
     deeds: deeds,

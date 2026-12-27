@@ -670,6 +670,13 @@ class LiveTalk extends ChangeNotifier
     notifyListeners();
   }
 
+  void readContents() {
+    final open = deeds?.chapterList;
+    if (open == null) return;
+    minimise();
+    open();
+  }
+
   Future<void> readSource(StageEvent source) async {
     final (open, place) = (book, source.place);
     if (open == null || place == null) return;
