@@ -223,7 +223,8 @@ class DisplayOptions extends StatelessWidget {
             max: 2,
             divisions: 30,
             value: look.scale,
-            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+            semanticFormatterCallback: (v) =>
+                context.words.readerPercent((v * 100).round()),
             onChanged: (v) => r.adjust('textScale', v.toStringAsFixed(2)),
           ),
           if (r.focus)

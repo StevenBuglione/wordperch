@@ -48,7 +48,7 @@ class _BookCopies extends State<BookCopies> {
     };
     return [
       ?format,
-      if (copy.bytes case final bytes?) fileSize(bytes),
+      if (copy.bytes case final bytes?) w.figures(fileSize(bytes)),
     ].join(' · ');
   }
 

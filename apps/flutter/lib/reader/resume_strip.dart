@@ -107,7 +107,9 @@ class ResumeStrip extends ShelfPlayer {
             if (spot.wpm case final speed?)
               w.readerWpm(speed)
             else if (spot.percent > 0 || chapter == null)
-              spot.here ? '${spot.percent}%' : w.readSoFarShort(book),
+              spot.here
+                  ? w.readerPercent(spot.percent)
+                  : w.readSoFarShort(book),
           ].join();
     final description = on != null
         ? [on.name, ?on.chapter].join(' · ')

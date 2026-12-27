@@ -48,14 +48,14 @@ class UsageSection extends StatelessWidget {
         ? PhoneRow(
             label,
             value: limit == null
-                ? groupedCount(used)
+                ? w.figures(groupedCount(used))
                 : w.notesReviewProgress(used, limit),
           )
         : ListTile(
             title: Text(label),
             trailing: Text(
               limit == null
-                  ? groupedCount(used)
+                  ? w.figures(groupedCount(used))
                   : w.notesReviewProgress(used, limit),
             ),
             subtitle: limit != null && limit > 0

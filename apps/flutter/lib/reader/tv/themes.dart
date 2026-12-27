@@ -94,7 +94,7 @@ class _TvThemesState extends State<TvThemes> {
     return TvLine(
       w.tvReaderTextSize,
       first: true,
-      value: '${(now * 100).round()}%',
+      value: w.readerPercent((now * 100).round()),
       less: () => edit.resize(smaller ?? now),
       more: () => edit.resize(larger ?? now),
       ends: (smaller == null, larger == null),
@@ -193,7 +193,7 @@ class _TvThemesState extends State<TvThemes> {
           edit.space(key, next.clamp(low, high), low: low, high: high);
       return TvLine(
         name,
-        value: '${(now * 100).round()}%',
+        value: w.readerPercent((now * 100).round()),
         less: () => to(now - step),
         more: () => to(now + step),
         ends: (now <= low, now >= high),

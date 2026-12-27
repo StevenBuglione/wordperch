@@ -119,6 +119,7 @@ class WideNotebook extends StatelessWidget {
             ListLine(
               book.title,
               detail: _kept(context, book),
+              detailLines: 2,
               leading: PageCover(shelf.session, book.book, book.title, 34),
               chosen:
                   !older &&
@@ -148,6 +149,7 @@ class WideNotebook extends StatelessWidget {
   Widget _all(BuildContext context) => ListLine(
     context.words.pagesAll,
     detail: context.words.pagesAllDetail,
+    detailLines: 2,
     leading: _sign(context, Icons.highlight_outlined),
     chosen: older,
     run: showOlder,
@@ -161,6 +163,7 @@ class WideNotebook extends StatelessWidget {
         ListLine(
           w.pagesWorth,
           detail: due == 1 ? w.pagesWorthOne : w.pagesWorthMany(due),
+          detailLines: 2,
           leading: _sign(context, Icons.history),
           run: () => unawaited(
             showPage<void>(
@@ -173,6 +176,7 @@ class WideNotebook extends StatelessWidget {
         ListLine(
           w.notebookLookWay,
           detail: w.pagesWayDetail,
+          detailLines: 2,
           leading: _sign(context, Icons.tune),
           run: () => unawaited(
             showPage<void>(

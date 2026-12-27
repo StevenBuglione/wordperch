@@ -79,7 +79,7 @@
     <string name="adding_remove_stays">El archivo compartido desaparece para todos. El libro se queda, porque también está en otra biblioteca.</string>
     <string name="adding_shared_by">Lo compartió %1$s.</string>
     <string name="adding_remove_reason">Quitar un libro compartido</string>
-    <string name="adding_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus TV vinculadas. Se cierra tu sesión en todas partes. Tu cuenta de Kavita se queda como está. Los libros que solo tú puedes ver se eliminan.</string>
+    <string name="adding_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus televisores vinculados. Se cierra tu sesión en todas partes. Tu cuenta de Kavita se queda como está. Los libros que solo tú puedes ver se eliminan.</string>
     <string name="adding_profile_shared">Los libros que compartiste se quedan en la biblioteca.</string>
     <string name="adding_ask_book">¿Es uno de estos?</string>
     <string name="adding_ask_one_book">¿Es este?</string>

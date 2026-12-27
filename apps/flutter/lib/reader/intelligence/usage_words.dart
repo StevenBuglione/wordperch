@@ -6,8 +6,8 @@ import '../i18n/language.dart';
 String receiptCost(ReaderStrings w, int amount, String unit) {
   final least = leastMoney(amount, unit);
   return least == null
-      ? receiptMoney(amount, unit)
-      : w.optionsMoneyLessThan(least);
+      ? w.figures(receiptMoney(amount, unit))
+      : w.optionsMoneyLessThan(w.figures(least));
 }
 
 extension ReceiptWords on ModelReceipt {
@@ -54,11 +54,11 @@ extension ReceiptWords on ModelReceipt {
 
   String? tokens(ReaderStrings w) => switch ((input, output)) {
     (null, null) => null,
-    (final int sent, null) => w.optionsTokensIn(groupedCount(sent)),
-    (null, final int got) => w.optionsTokensOut(groupedCount(got)),
+    (final int sent, null) => w.optionsTokensIn(w.figures(groupedCount(sent))),
+    (null, final int got) => w.optionsTokensOut(w.figures(groupedCount(got))),
     (final int sent, final int got) => w.optionsTokensBoth(
-      groupedCount(sent),
-      groupedCount(got),
+      w.figures(groupedCount(sent)),
+      w.figures(groupedCount(got)),
     ),
   };
 

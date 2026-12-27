@@ -172,7 +172,7 @@
     <string name="options_ai_key_field">Pega tu clave de API</string>
     <string name="options_ai_save_key">Guardar la clave</string>
     <string name="options_ai_key_failed">No se pudo guardar la clave. Revísala e inténtalo de nuevo.</string>
-    <string name="options_ai_qr_tv">Escanea con la cámara de tu teléfono e inicia sesión en %1$s allí. Esta TV lo mostrará cuando termines.</string>
+    <string name="options_ai_qr_tv">Escanea con la cámara de tu teléfono e inicia sesión en %1$s allí. Este televisor lo mostrará cuando termines.</string>
     <string name="options_ai_qr_other">Escanea con otro teléfono o tableta e inicia sesión en %1$s allí. Se conecta en todos tus dispositivos.</string>
     <string name="options_ai_qr_description">Código para escanear con la cámara de tu teléfono</string>
     <string name="options_ai_waiting_phone">Esperando a que termines en tu teléfono…</string>
@@ -277,7 +277,7 @@
     <string name="options_version_up_to_date">%1$d · Actualizada</string>
     <string name="options_version_newer">Hay una versión más reciente en tu servidor (compilación %1$d). %2$s</string>
     <string name="options_update_web">Vuelve a cargar esta página para obtenerla.</string>
-    <string name="options_update_tv">Pide al administrador de tu servidor que la instale en esta TV.</string>
+    <string name="options_update_tv">Pide al administrador de tu servidor que la instale en este televisor.</string>
     <string name="options_update_phone">Pide al administrador de tu servidor que la instale en este teléfono.</string>
     <string name="options_update_tablet">Pide al administrador de tu servidor que la instale en esta tableta.</string>
 

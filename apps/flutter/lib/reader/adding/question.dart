@@ -228,7 +228,7 @@ class _Offer extends StatelessWidget {
         ? null
         : choice.number;
     if (about == QuestionAbout.series && number != null) {
-      return context.words.addingAsBook(volume(number));
+      return context.words.addingAsBook(context.words.figures(volume(number)));
     }
     if (about == QuestionAbout.book || choice.books == null) {
       return choice.authors.join(', ');

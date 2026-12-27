@@ -19,7 +19,7 @@ String pageProgressLabel(
   final percent = readPercent(preview ?? r.chapterShare);
   final left = r.remaining.chapter;
   return left == null || preview != null
-      ? '$percent%'
+      ? context.words.readerPercent(percent)
       : context.words.readerChapterBriefMinutesLeft(percent, left);
 }
 
@@ -134,9 +134,9 @@ class _PageTimeline extends State<PageTimeline> {
             Semantics(
               container: true,
               slider: true,
-              value: clock && showLabel ? label : '$percent%',
-              increasedValue: '${(percent + 5).clamp(0, 100)}%',
-              decreasedValue: '${(percent - 5).clamp(0, 100)}%',
+              value: clock && showLabel ? label : words.readerPercent(percent),
+              increasedValue: words.readerPercent((percent + 5).clamp(0, 100)),
+              decreasedValue: words.readerPercent((percent - 5).clamp(0, 100)),
               label: r.focus
                   ? words.readerGesturesReadingPosition
                   : words.clientChapterProgress,
@@ -207,7 +207,9 @@ class _PageTimeline extends State<PageTimeline> {
       },
     );
     if (!widget.docked) return slider;
-    final resting = showLabel ? pageProgressLabel(context, r) : '100%';
+    final resting = showLabel
+        ? pageProgressLabel(context, r)
+        : context.words.readerPercent(100);
     Widget figure(String value) => Text(
       value,
       maxLines: 1,
@@ -232,7 +234,11 @@ class _PageTimeline extends State<PageTimeline> {
                   alignment: AlignmentDirectional.centerEnd,
                   children: [
                     Visibility.maintain(visible: false, child: figure(resting)),
-                    figure(showLabel || preview != null ? label : '$percent%'),
+                    figure(
+                      showLabel || preview != null
+                          ? label
+                          : words.readerPercent(percent),
+                    ),
                   ],
                 ),
               ),

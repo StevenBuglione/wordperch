@@ -120,7 +120,7 @@ class ListeningControls extends StatelessWidget {
           );
     final back = skipKey(w, p.moves, ahead: false);
     final ahead = skipKey(w, p.moves, ahead: true);
-    final rate = '${p.rate.toStringAsFixed(1)}×';
+    final rate = w.figures('${p.rate.toStringAsFixed(1)}×');
     Widget surface(Widget child) =>
         d.readerChrome ? GlassSurface(overArtwork: true, child: child) : child;
     final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
