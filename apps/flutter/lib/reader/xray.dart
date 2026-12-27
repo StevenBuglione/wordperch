@@ -6,6 +6,7 @@ import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
 import '../ui/expand_mark.dart';
+import '../ui/reader_sheet.dart';
 import '../ui/sheet_pull.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
@@ -18,8 +19,6 @@ import 'first_met.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
-import 'page_toned.dart';
-import 'phone_book_panel.dart';
 import 'phone_listening_guide.dart';
 import 'phone_xray_list.dart';
 import 'phone_xray_panel.dart';
@@ -58,9 +57,12 @@ Future<void> openXray(
           ),
         )
       : listening == null
-      ? await showBookPanel<XrayTarget>(
-          context,
-          PageToned(reader, child: guide),
+      ? await showReaderSheet<XrayTarget>(
+          context: context,
+          backgroundColor: Colors.transparent,
+          barrierColor: const Color(0x52000000),
+          constraints: const BoxConstraints(maxWidth: 540),
+          builder: (_) => guide,
         )
       : await Navigator.of(context).push(
           PageRouteBuilder<XrayTarget>(
@@ -241,6 +243,7 @@ class _GuideState extends State<_Guide> {
           SheetPull.away(context) ? Navigator.pop(context) : select(null);
         },
         child: PhoneXrayPanel(
+          widget.reader,
           title: widget.book.title,
           scope: scope,
           name: name,
