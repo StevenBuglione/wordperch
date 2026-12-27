@@ -41,6 +41,7 @@ import 'look.dart';
 import 'page_picker.dart';
 import 'pairs.dart';
 import 'quote_picker.dart';
+import 'reach.dart';
 import 'sheet_view.dart';
 import 'talk.dart';
 import 'tools.dart';
@@ -1347,12 +1348,17 @@ class NotePageViewState extends State<NotePageView>
         CustomSemanticsAction(label: w.pagesDeleteLine): () =>
             _do(_Move.delete, held.id),
       },
-      child: Settle(
-        places,
-        held.id,
-        child: _landing.containsKey(held.id) && _landing[held.id] == null
-            ? _Appear(key: ValueKey(held.text), child: dressed)
-            : dressed,
+      child: LineReach(
+        write: writing && held.typed
+            ? null
+            : () => _tapped(look, held, held.text.length, null),
+        child: Settle(
+          places,
+          held.id,
+          child: _landing.containsKey(held.id) && _landing[held.id] == null
+              ? _Appear(key: ValueKey(held.text), child: dressed)
+              : dressed,
+        ),
       ),
     );
     return KeyedSubtree(
@@ -1786,15 +1792,18 @@ class NotePageViewState extends State<NotePageView>
             ? _pen(look, null)
             : Semantics(
                 header: true,
-                child: StillWords(
-                  now.title,
-                  const [],
-                  look.titlePen,
-                  link: look.accent,
-                  tap: (offset, _) {
-                    Haptics.selection();
-                    _writeTitle(offset);
-                  },
+                child: LineReach(
+                  write: () => _writeTitle(now.title.length),
+                  child: StillWords(
+                    now.title,
+                    const [],
+                    look.titlePen,
+                    link: look.accent,
+                    tap: (offset, _) {
+                      Haptics.selection();
+                      _writeTitle(offset);
+                    },
+                  ),
                 ),
               ),
       ),
@@ -1806,12 +1815,15 @@ class NotePageViewState extends State<NotePageView>
     child: AnimatedOpacity(
       opacity: typing ? .3 : 1,
       duration: motion(context, 300),
-      child: StillWords(
-        '',
-        const [],
-        look.pen(null),
-        link: look.accent,
-        tap: (_, _) => _begin(),
+      child: LineReach(
+        write: _begin,
+        child: StillWords(
+          '',
+          const [],
+          look.pen(null),
+          link: look.accent,
+          tap: (_, _) => _begin(),
+        ),
       ),
     ),
   );
@@ -2039,23 +2051,26 @@ class _Grip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextFieldTapRegion(
-    child: Semantics(
-      button: true,
-      label: label,
-      onTap: () => menu(context),
-      excludeSemantics: true,
-      child: ReorderableDragStartListener(
-        index: index,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => menu(context),
-          child: SizedBox.square(
-            dimension: 44,
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: _edge),
-                child: CustomPaint(size: _bars, painter: _GripPainter(ink)),
+    child: LineReach(
+      write: () => menu(context),
+      child: Semantics(
+        button: true,
+        label: label,
+        onTap: () => menu(context),
+        excludeSemantics: true,
+        child: ReorderableDragStartListener(
+          index: index,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => menu(context),
+            child: SizedBox.square(
+              dimension: 44,
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: _edge),
+                  child: CustomPaint(size: _bars, painter: _GripPainter(ink)),
+                ),
               ),
             ),
           ),

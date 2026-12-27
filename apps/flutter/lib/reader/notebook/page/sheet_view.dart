@@ -18,6 +18,7 @@ import 'frame.dart';
 import 'line.dart';
 import 'look.dart';
 import 'pairs.dart';
+import 'reach.dart';
 
 class PageSheetView extends StatelessWidget {
   const PageSheetView(
@@ -76,6 +77,11 @@ class PageSheetView extends StatelessWidget {
     },
   );
 
+  void _line(NotePage page, int at) => switch (page.blocks[at].linked) {
+    final to? => open(to),
+    null => edit(),
+  };
+
   List<Widget> _sheet(BuildContext context, NotePage page, PageLook look) {
     final w = context.words;
     final sheet = pageSheet(page, place: w.placeOf);
@@ -89,18 +95,18 @@ class PageSheetView extends StatelessWidget {
       for (final at in besideSheet(page))
         Padding(
           padding: const EdgeInsets.only(top: 20),
-          child: PageLine(
-            session: doors.session,
-            page: page,
-            index: at,
-            look: look,
-            link: look.accent,
-            check: edit,
-            answer: edit,
-            tap: (_, _) => switch (page.blocks[at].linked) {
-              final to? => open(to),
-              null => edit(),
-            },
+          child: LineReach(
+            write: () => _line(page, at),
+            child: PageLine(
+              session: doors.session,
+              page: page,
+              index: at,
+              look: look,
+              link: look.accent,
+              check: edit,
+              answer: edit,
+              tap: (_, _) => _line(page, at),
+            ),
           ),
         ),
       if (linkedBeside(page) case final links when links.isNotEmpty) ...[
