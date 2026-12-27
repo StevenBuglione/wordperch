@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../data/catalog.dart';
 import '../data/tv_people.dart';
 
+typedef ServerChange = void Function({bool unreached});
+
 class SessionHost extends InheritedWidget {
   const SessionHost(
     this.reset, {
@@ -12,11 +14,11 @@ class SessionHost extends InheritedWidget {
     super.key,
   });
   final ValueChanged<ReaderIdentity?> reset;
-  final VoidCallback? changeServer;
+  final ServerChange? changeServer;
   final TvPeople? people;
   static TvPeople? peopleOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SessionHost>()?.people;
-  static VoidCallback? serverChange(BuildContext context) =>
+  static ServerChange? serverChange(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SessionHost>()?.changeServer;
 
   static void finish(BuildContext context, [ReaderIdentity? reader]) {

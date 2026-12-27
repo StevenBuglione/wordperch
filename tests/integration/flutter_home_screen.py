@@ -159,7 +159,7 @@ BOOK = 443
 def opens(browser, origin):
     """The opening and recovery pages, in each look, before Flutter has started."""
     for mode, back, colour in (("DARK", "rgb(21, 21, 24)", "#151518"), ("PAPER", "rgb(244, 241, 234)", "#f4f1ea"),
-                               ("CONTRAST", "rgb(21, 21, 24)", "#151518")):
+                               ("CONTRAST", "rgb(0, 0, 0)", "#000000")):
         context = browser.new_context(viewport=UPRIGHT, service_workers="block")
         context.add_init_script("Object.defineProperty(navigator, 'standalone', {value: true});"
                                 f"localStorage.setItem('wordperch.mode', '{mode}');")

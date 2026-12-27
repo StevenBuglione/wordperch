@@ -8,6 +8,7 @@ mod tests {
         TurnFor {
             reader: "r".into(),
             book: Some("b".into()),
+            project: None,
             thread: None,
             turn: "t".into(),
             live: None,

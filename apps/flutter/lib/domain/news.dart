@@ -12,9 +12,7 @@ class News {
       device = item.deviceId,
       helper = item.helperId,
       unread = item.unread,
-      body = item.waitsFor == null
-          ? item.body
-          : 'Available after chapter ${item.waitsFor}';
+      body = item.body;
   final String id, title, body, kind;
   final int at;
   final String? book, device, helper;

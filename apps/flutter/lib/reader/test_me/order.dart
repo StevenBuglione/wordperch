@@ -72,9 +72,7 @@ class _OrderSceneState extends State<OrderScene>
 
   void _up() {
     if (!widget.reading.hasClients || widget.reading.offset == 0) return;
-    final time = motion(context, 380);
-    if (time == Duration.zero) return widget.reading.jumpTo(0);
-    unawaited(widget.reading.animateTo(0, duration: time, curve: curve));
+    unawaited(widget.reading.glide(0, motion(context, 380)));
   }
 
   void _take(String id) {

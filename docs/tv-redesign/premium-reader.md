@@ -13,39 +13,21 @@ Use these checks when reviewing a change.
 
 ## Try the player
 
-In the Playground, start at **Focus reader** and change device without changing the scene. **Focus and Listen always open paused**, including when you resume a book, switch modes or follow a shortcut. The saved word appears immediately. Press Play to begin. In Focus the chapter, title and controls fade away, leaving the word, alignment ticks and a thin progress line. Pausing brings the controls back without shifting the word. The cover and paused sentence are optional under Personalize. The position of the highlighted letter is measured in the selected typeface.
+In the Playground, start at **Focus reader** and change device without changing the scene. **Focus and Listen always open paused**, including when you resume a book, switch modes or follow a shortcut. The saved word appears immediately. Press Play to begin. In Focus the chapter, title and controls fade away, leaving the word, alignment ticks and a thin progress line. Pausing brings the controls back without shifting the word. The position of the highlighted letter is measured in the selected typeface.
 
 | Input | What to try |
 | --- | --- |
 | Phone | Tap to play or pause, swipe to skip a sentence, drag vertically on the right edge to change speed. Try the same actions in landscape. |
-| Tablet and desktop | Use the centered transport, the speed control, More and Display. In a browser use Space to toggle playback and Left or Right to move by sentence. Page keeps keyboard scrolling. |
-| TV | Press Select to start or pause. Left and Right step back or ahead in every mode. Down brings the bar, pausing Focus. From Play, three steps right reach More and four reach Display. Back closes a submenu before the whole menu and returns focus to its trigger. In the Playground use arrows, Enter and Escape. |
+| Tablet and desktop | The same four corner buttons as on a phone. Use Space to start or pause, and Left or Right to move by sentence. In Page, the same keys turn the page. |
+| TV | In Focus and Listen, Select starts and pauses. Left and Right step back or ahead in every mode. Menu brings the row of buttons. Back closes a panel first, then hides the row, then leaves. In the Playground use arrows, Enter and Escape. |
 
-Back leaves the reader in one step and returns to the screen that opened it, from every mode and with the bar showing ([one player](player-consistency.md)). An open menu or a seek preview gets the first Back. A fresh reader starts in **Page** unless they chose a different default. An explicit book preference takes priority. Change from Focus to Page and back without scrolling. The exact word should survive, even in the middle of a paragraph. Changing mode records the preference for this book and reader on the device. Direct links to passages open Page. After you start playback, Focus and Listen offer a ten-second continuation at chapter boundaries. The Playground times a silent voice. Native narration depends on the installed voice and browser support.
+Back leaves the reader in one step and returns to the screen that opened it, from every mode ([one player](player-consistency.md)). An open menu or sheet gets the first Back. A fresh reader starts in **Page** unless they chose a different default. An explicit book preference takes priority. Change from Focus to Page and back without scrolling. The exact word should survive, even in the middle of a paragraph. Changing mode records the preference for this book and reader on the device. Direct links to passages open Page. After you start playback, Focus and Listen offer a ten-second continuation at chapter boundaries. The Playground times a silent voice. Native narration depends on the installed voice and browser support.
 
 ### Steps between modes
 
-These are the action counts in the production web build:
+[One player](player-consistency.md#interaction-count) has the current counts, the keys and the differences on a TV. A test counts the steps on every run.
 
-| Transition | Actions |
-| --- | --- |
-| Home to the book, in its chosen mode | 1 |
-| Page to Focus or Listen (show the controls, pick the mode) | 2 |
-| Focus to Listen, or either to Page | 1 |
-| Play, and pause | 1 each |
-| Focus or Listen to Home (Back, or Escape on desktop) | 1 |
-| Open and dismiss Display over a paused player | 1 each, and playback stays paused |
-
-Opening a book, resuming it from Home, reloading the browser, switching modes and closing a menu never start playback. A browser reload or saved link to a book opens the mode chosen for it, still paused. Only links to a passage open Page. While Focus or Listen is up, the page underneath is hidden from screen readers.
-
-The mode switch grows with the system text size, up to a third of the space between Back and More. Past that the labels stop growing, so they never truncate. Back, Play, the three modes, More and Display stay inside the safe area without overlapping, on a phone in both orientations, a tablet, the web and TV.
-
-Device differences:
-
-- **TV.** The TV draws on a fixed 1920-unit canvas, so the system text size doesn't change the player. A remote moves between controls instead of tapping, and Select plays or pauses.
-- **TV mode changes.** Page to Focus starts at the top paragraph on screen, not a word inside it. A round trip without scrolling keeps the exact word.
-- **Phone.** Page opens with its toolbar. Scrolling down or turning a page hides it, and a tap brings it back. Desktop and tablet show it all the time.
-- **Large-text footer.** At 2× text on a portrait phone, Listen's "time left" footer can still shorten with an ellipsis. The essential controls don't.
+A browser reload or saved link to a book opens the mode chosen for it, still paused. Only links to a passage open Page. While Focus or Listen is up, the page underneath is hidden from screen readers. On a TV, Page to Focus starts at the top paragraph on the screen, not at a word inside it.
 
 Physical checks stay with #4 (phones), #5 (Android TV remote) and #6 (iPhone Safari).
 
@@ -53,7 +35,7 @@ On Home, open the featured cover, return, then open Library. Check the cover tra
 
 ## Navigation, Notes and Ask
 
-Open **Settings → Personalize** in the reader. Pick Home, Library or Notes as the opening screen. Choose **Arrange tabs** and drag a tab across the preview or use the arrows. Check that the navigation and order list agree after a reload. Turn labels off, try compact player controls or hide the paused sentence, cover or ambient color. The switches vary with the device. A portrait phone uses one floating bar for tabs and the optional resume row. A short landscape phone moves the tabs to the side and leaves the bottom edge clear. Book actions, feedback and full-screen editing hide the app bar. On TV, directional focus stays visible without a pointer. The touch player puts Back and More at the edges, with the reading modes between them, and Display at the end of the bar below ([one player](player-consistency.md)). The title and transport sit directly on a soft fade above a thin timeline. On TV the book title and playback actions share a row above the track. The mode choices sit below it.
+Open **Settings → Personalize** in the reader. Pick Home, Library or Notes as the opening screen. Choose **Arrange tabs** and drag a tab across the preview or use the arrows. Check that the navigation and order list agree after a reload. Turn labels off, try compact player controls or hide the paused sentence, cover or ambient color. The switches vary with the device. A portrait phone uses one floating bar for tabs and the optional resume row. A short landscape phone moves the tabs to the side and leaves the bottom edge clear. Book actions, feedback and full-screen editing hide the app bar. On TV, directional focus stays visible without a pointer. The reader has the same four corner buttons in every mode ([one player](player-consistency.md)).
 
 Layout preferences live on the device. The Playground keeps them across screen changes for each preview device until it reloads. Note pins and pinned Ask views are scoped by server, account or paired display, and book where appropriate. Old book-only Ask pins are left untouched and are not silently attributed to a user.
 
@@ -108,15 +90,13 @@ The [motion standard](motion-standard.md) sets the rules for this transition and
 
 In the reader, open Display or Contents from Page on a phone. The phone drawer extends to the bottom edge, with its controls above the safe inset. On a landscape phone with enough width, it sits at the trailing edge and leaves the page visible beside it. Tap outside, choose Close, use Back or Escape, or swipe down. The first tap must never open More, switch modes or move the page. Both touch entry points open the same drawer with **Text** and **Layout**. TV keeps its remote menu with **More display settings**.
 
-In Display, change a theme or text size, switch to Layout and scroll to the last control if needed. Drag down on the title while the list is scrolled. In Contents, switch between Chapters and Bookmarks without moving the tabs. Open a chapter and use **Back to Chapter** above the progress bar to return to the previous paragraph. The [sample library](../contributing/README.md#run-a-sample-library) supports bookmark changes.
+In Themes & Settings, change a theme or the text size, open Customize and scroll to the last control. In Contents, switch between Contents, Bookmarks and Highlights without moving the tabs. Open a chapter and use the way back that appears to return to the previous paragraph. The [sample library](../contributing/README.md#run-a-sample-library) supports bookmark changes.
 
 Check each drawer with the phone in both orientations: a tap outside closes it, the page controls are hidden while it is open, and Page returns on dismissal.
 
 ### Swipe down to dismiss
 
-Pull the Display handle or pull down from the top of its list. Scroll a long list back to the beginning first. A short pull settles back, and a deliberate swipe or downward flick closes the panel. The same gesture works on Contents, book and settings sheets, the menu over the player, voice and sleep controls, the Ask panel and the resume row above phone navigation. Dismissing the resume row leaves the tabs accessible. A pull on the playback controls hides them without changing playback. Tap to reveal them again.
-
-A vertical start on the progress line dismisses the controls. A horizontal start owns the seek until release, and a tap shows the chapter's and the book's progress for a moment ([One player](player-consistency.md#progress)). Swipe vertically on the speed value to adjust speed. The directional remote uses Back, and keyboard users can use Escape.
+Pull a sheet down from its heading, or from anywhere in its list once the list is at the top. A short pull settles back, and a longer one or a flick closes the sheet. Every sheet works this way ([Sheets](ux-lockdown-handoff.md#sheets)). A remote uses Back and a keyboard Escape.
 
 ## Run the Playground
 

@@ -384,7 +384,7 @@ class _BackupsPageState extends State<BackupsPage>
                 ),
               ),
             ],
-            rides: _watch == null && displayOf(context).mobile,
+            pictured: _watch == null && displayOf(context).mobile,
           ),
         );
 }

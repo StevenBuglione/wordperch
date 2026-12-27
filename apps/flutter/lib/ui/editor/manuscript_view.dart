@@ -78,40 +78,73 @@ class ManuscriptView extends StatelessWidget {
           TextStyle(color: quiet),
       textStyle: (node, {TextSpan? textSpan}) => styles.text,
     );
-    return af.AppFlowyEditor(
-      editorState: buffer.state,
-      autoFocus: autoFocus,
-      characterShortcutEvents: plainHint == null ? null : [af.insertNewLine],
-      commandShortcutEvents: plainHint == null ? null : _textCommands,
-      editorStyle: style,
-      focusNode: focus,
-      editorScrollController: scroll,
-      blockComponentBuilders: {
-        ...af.standardBlockComponentBuilderMap,
-        if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
-        af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
-          configuration: paragraph,
-          showPlaceholder: (editor, node) {
-            if (editor.document.root.children.length == 1) return true;
-            final selection = editor.selection;
-            return selection != null &&
-                selection.isSingle &&
-                editor.getNodeAtPath(selection.start.path) == node;
-          },
-        ),
-        af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
-          configuration: af.BlockComponentConfiguration(
-            textStyle: (node, {TextSpan? textSpan}) => type(25, book: true),
-            placeholderText: (_) => 'Heading',
-            padding: (_) => const EdgeInsets.only(top: 19, bottom: 7),
+    return FocusTraversalGroup(
+      policy: _WordsLast(focus),
+      child: af.AppFlowyEditor(
+        editorState: buffer.state,
+        autoFocus: autoFocus,
+        characterShortcutEvents: plainHint == null ? null : [af.insertNewLine],
+        commandShortcutEvents: plainHint == null ? null : _textCommands,
+        editorStyle: style,
+        focusNode: focus,
+        editorScrollController: scroll,
+        blockComponentBuilders: {
+          ...af.standardBlockComponentBuilderMap,
+          if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
+          af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
+            configuration: paragraph,
+            showPlaceholder: (editor, node) {
+              if (editor.document.root.children.length == 1) return true;
+              final selection = editor.selection;
+              return selection != null &&
+                  selection.isSingle &&
+                  editor.getNodeAtPath(selection.start.path) == node;
+            },
           ),
-        ),
-        ...blocks,
-      },
-      editable: editable,
-      header: header,
-      footer: footer,
+          af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
+            configuration: af.BlockComponentConfiguration(
+              textStyle: (node, {TextSpan? textSpan}) => type(25, book: true),
+              placeholderText: (_) => 'Heading',
+              padding: (_) => const EdgeInsets.only(top: 19, bottom: 7),
+            ),
+          ),
+          ...blocks,
+        },
+        editable: editable,
+        header: _OpenToTab(child: header ?? const SizedBox.shrink()),
+        footer: footer,
+      ),
     );
+  }
+}
+
+class _WordsLast extends ReadingOrderTraversalPolicy {
+  _WordsLast(this.words);
+  final FocusNode? words;
+
+  @override
+  Iterable<FocusNode> sortDescendants(
+    Iterable<FocusNode> descendants,
+    FocusNode currentNode,
+  ) {
+    final sorted = super.sortDescendants(descendants, currentNode).toList();
+    return [
+      for (final node in sorted)
+        if (node != words) node,
+      if (sorted.contains(words)) words!,
+    ];
+  }
+}
+
+class _OpenToTab extends StatelessWidget {
+  const _OpenToTab({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    FocusScope.of(context).traversalEdgeBehavior =
+        TraversalEdgeBehavior.parentScope;
+    return child;
   }
 }
 
@@ -129,7 +162,6 @@ final _textCommands = [
   ...af.arrowDownKeys,
   af.homeCommand,
   af.endCommand,
-  af.exitEditingCommand,
   af.pageUpCommand,
   af.pageDownCommand,
   af.selectAllCommand,

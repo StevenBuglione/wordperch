@@ -21,7 +21,7 @@ pub struct Answer {
     pub parts: Vec<Part>,
     pub scope: Option<Scope>,
     pub line: Option<String>,
-    pub depends: Option<crate::spaces::Mark>,
+    pub depends: Vec<crate::spaces::Mark>,
     pub drew_on: Vec<String>,
 }
 
@@ -31,6 +31,8 @@ pub struct NewThread {
     pub mode: String,
     #[serde(default)]
     pub book: Option<String>,
+    #[serde(default)]
+    pub project: Option<String>,
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -48,6 +50,8 @@ pub struct ThreadChange {
     pub archived: Option<bool>,
     #[serde(default)]
     pub choice: Option<ModelChoice>,
+    #[serde(default)]
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,6 +68,7 @@ pub struct Outgoing {
 #[derive(Debug, Clone, Default)]
 pub struct Filter {
     pub book: Option<String>,
+    pub project: Option<String>,
     pub mode: Option<String>,
     pub q: Option<String>,
     pub archived: bool,
@@ -88,7 +93,7 @@ pub struct Spoken {
     pub choice: Option<ModelChoice>,
     pub message: Message,
     pub answers: Option<String>,
-    pub depends: Option<crate::spaces::Mark>,
+    pub depends: Vec<crate::spaces::Mark>,
 }
 
 pub use wordperch_providers_api::routes::ACCOUNT_PREFIX;

@@ -195,7 +195,7 @@ class MiniPlayer extends ShelfPlayer {
                                     1.35)
                                   Flexible(
                                     child: NamedLine(
-                                      p.shortIn(w) ?? p.bookLeft(w) ?? '',
+                                      p.chapterIn(w) ?? p.bookLeft(w) ?? '',
                                       tv
                                           ? 19
                                           : d.short

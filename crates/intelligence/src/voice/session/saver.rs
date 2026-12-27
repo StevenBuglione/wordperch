@@ -333,17 +333,26 @@ impl<'a> Saver<'a> {
         }
     }
 
-    fn depends<C: crate::Config>(&self) -> Option<Mark> {
-        let book = self.talk.book.as_deref()?;
-        let furthest = |db: &rusqlite::Connection| spaces::furthest::<C>(db, &self.talk.reader, book);
-        self.talk.tasks.store().read(furthest).ok().flatten()
+    fn books(&self) -> Vec<String> {
+        let Some(book) = self.talk.book.clone() else {
+            return Vec::new();
+        };
+        let Some(thread) = &self.thread else {
+            return vec![book];
+        };
+        let books = |db: &rusqlite::Connection| spaces::books_of_chat(db, &self.talk.reader, thread);
+        self.talk.tasks.store().read(books).unwrap_or_else(|_| vec![book])
+    }
+
+    fn depends<C: crate::Config>(&self) -> Vec<Mark> {
+        let books = self.books();
+        let furthest = |db: &rusqlite::Connection| spaces::furthest::<C>(db, &self.talk.reader, &books);
+        self.talk.tasks.store().read(furthest).unwrap_or_default()
     }
 
     fn place<C: crate::Config>(&self) {
-        let Some(book) = self.talk.book.as_deref() else {
-            return;
-        };
-        if spaces::place_new::<C>(self.talk.tasks.store(), &self.talk.reader, book).is_err() {
+        let books = self.books();
+        if spaces::place_new::<C>(self.talk.tasks.store(), &self.talk.reader, &books).is_err() {
             tracing::warn!("words from a live talk have no place in the book yet");
         }
     }
@@ -380,7 +389,7 @@ impl<'a> Saver<'a> {
             choice: saves.choice.clone(),
             message,
             answers: self.asked.clone().filter(|_| voice),
-            depends: self.depends::<C>().filter(|_| voice),
+            depends: if voice { self.depends::<C>() } else { Vec::new() },
         };
         let (first, id) = (self.thread.is_none(), said.message.id.clone());
         let words = told::words(&said.message.parts, self.talk.agent.abilities().thinking.has_words());

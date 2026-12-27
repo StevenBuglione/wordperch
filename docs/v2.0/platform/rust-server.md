@@ -33,6 +33,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `backup export-since <snapshot> <writes.json>`, `backup import-writes <writes.json>` | Carries a reader's writes made after a snapshot onto a restored database |
 | `backup before-update <dir>`, `backup return-to <snapshot> <dir>` | For [the server manager](server-manager.md). The first writes a snapshot with links to the originals. The second prepares that snapshot's database to take the live one's place, keeping who is signed in now and access withdrawn since |
 | `backup go-back <snapshot> <dir> <writes.json>` | For `wordperch rollback`. Prepares the same database, saves everything readers wrote since the snapshot and adds what the older version can store. Prints what it left out |
+| `backup return-left-out <dir>` | For `wordperch update`. Adds what the version before had no place for, from the folder kept when the server went back. Prints how many things are back and whether some still wait |
 | `backup hand-back <snapshot> <dir>` | For [going back to a server from before the manager](server-takeover.md#going-back). Prepares the snapshot's database with today's access: what was withdrawn since stays withdrawn, and changed passwords stay changed |
 | `plugins install FILE --grant P,Q` | Installs a plugin package into a stopped server and approves exactly those permissions |
 | `plugins shelf` | Fails unless every plugin that ships with this build is beside it, complete and reviewed. The Nix build runs it |
@@ -40,7 +41,7 @@ This page describes how the server behaves and why. For how to build and check i
 | `diagnostics export <file.jsonl.gz>`, `diagnostics delete` | Writes the server's [records of its own errors and timings](diagnostics.md) to a new file, without reading content; deletes them all |
 | `relay` | Runs the push relay for Apple devices (see [Push](#push)) |
 
-Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `appoint`, `password`, `backup now`, `backup create*`, `import-writes` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
+Commands read only what they need: the state and assets folders (`WORDPERCH_STATE_DIR`, `WORDPERCH_ASSETS_DIR`), and `WORDPERCH_KEY_FILE` for `init-key`. Each failure prints "WordPerch could not start or run the command: …" and exits 1. `claim`, `recover`, `appoint`, `password`, `backup now`, `backup create*`, `import-writes`, `return-left-out` and `plugins install` migrate the database first. `verify`, `restore` and `export-since` never open the live database for writing.
 
 ### Settings
 

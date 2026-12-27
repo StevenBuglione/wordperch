@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/catch_up.dart';
 import '../../domain/catch_up_words.dart';
+import '../motion.dart';
 import '../press.dart';
 import '../tokens.dart';
 import '../typography.dart';
@@ -19,12 +22,19 @@ class CatchUpLeaf extends StatefulWidget {
     this.talk,
     this.held,
     this.test,
+    this.people = const [],
+    this.ask,
+    this.asking = false,
+    this.failed = false,
     super.key,
   });
   final CatchUp catchUp;
   final String heading;
   final CatchUpWords words;
   final ValueChanged<BookLine> go;
+  final List<CatchUpItem> people;
+  final VoidCallback? ask;
+  final bool asking, failed;
   final VoidCallback? talk;
   final ValueChanged<BuildContext>? held;
   final VoidCallback? test;
@@ -36,6 +46,34 @@ class CatchUpLeaf extends StatefulWidget {
 class _CatchUpLeafState extends State<CatchUpLeaf> {
   Object? opened;
   bool path = false;
+  final _text = GlobalKey(), _button = GlobalKey();
+  final _scroll = ScrollController();
+  double _least = 0, _freed = 0;
+
+  static double _tall(GlobalKey part) => part.currentContext?.size?.height ?? 0;
+
+  @override
+  void didUpdateWidget(CatchUpLeaf old) {
+    super.didUpdateWidget(old);
+    if (_least > 0 && old.ask != null && widget.ask == null) {
+      _least += _freed;
+      _freed = 0;
+    }
+    if (old.catchUp.now == null && widget.catchUp.now != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _toTop());
+    }
+  }
+
+  void _toTop() {
+    if (!mounted || !_scroll.hasClients || _scroll.offset == 0) return;
+    unawaited(_scroll.glide(0, motion(context, 260)));
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   void _toggle(Object thing) =>
       setState(() => opened = opened == thing ? null : thing);
@@ -79,26 +117,81 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
           ),
         ),
       ],
+      if (_least > 0) ..._own(first: false),
     ];
   }
 
-  List<Widget> get _plain {
+  List<Widget> _own({required bool first}) {
     final c = widget.catchUp, words = widget.words, go = widget.go;
     return [
       if (c.lastLines case final lines?) ...[
-        LeafLabel(words.lastRead, first: true),
-        LeafQuote(lines, words: words, go: go, large: true),
+        LeafLabel(words.lastRead, first: first),
+        LeafQuote(
+          lines,
+          words: words,
+          go: go,
+          large: first,
+          marks: [for (final line in c.lastMarks) line.words],
+        ),
       ],
-      if (c.marked.isNotEmpty) LeafLabel(words.marked),
-      for (final line in c.marked)
-        LeafQuote(line, words: words, go: go, marked: true),
+      if (first && widget.people.isNotEmpty) LeafLabel(words.people),
+      if (first)
+        for (final one in widget.people) LeafPerson(one, words: words, go: go),
+      if (c.otherMarks.isNotEmpty) LeafLabel(words.marked),
+      for (final line in c.otherMarks)
+        LeafQuote(line, words: words, go: go, marks: [line.words]),
       if (c.notes.isNotEmpty) LeafLabel(words.noted),
       for (final note in c.notes) LeafNote(note, words: words, go: go),
-      if (c.chapters.isNotEmpty) ...[
-        LeafLabel(words.behind),
-        LeafChapters(c.chapters),
-      ],
     ];
+  }
+
+  List<Widget> get _plain => [
+    ..._own(first: true),
+    if (widget.catchUp.chapters.isNotEmpty) ...[
+      LeafLabel(widget.words.behind),
+      LeafChapters(widget.catchUp.chapters),
+    ],
+  ];
+
+  Widget _asks(CatchUpWords words) {
+    final ask = widget.ask;
+    if (ask == null) return const SizedBox(width: double.infinity);
+    final last = widget.talk == null && widget.test == null;
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          if (widget.failed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                words.failed,
+                textAlign: TextAlign.center,
+                style: type(
+                  14,
+                  weight: FontWeight.w500,
+                  color: LeafLook.of(context).quiet,
+                  tracking: -.1,
+                ),
+              ),
+            ),
+          LeafButton(
+            key: _button,
+            widget.asking ? words.asking : words.ask,
+            null,
+            () {
+              _least = _tall(_text);
+              _freed = _tall(_button) + (last ? 0 : 8);
+              ask();
+            },
+            main: true,
+            busy: widget.asking,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -113,37 +206,47 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
-            child: RunsOn(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
-                child: Arrive(
-                  child: Column(
-                    key: ValueKey(now != null),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        widget.heading,
-                        style: type(
-                          14,
-                          weight: FontWeight.w500,
-                          color: LeafLook.of(context).quiet,
-                          tracking: -.1,
+            child: AnimatedContainer(
+              key: _text,
+              duration: motion(context, 260),
+              curve: curve,
+              constraints: BoxConstraints(minHeight: _least),
+              child: RunsOn(
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
+                  child: Arrive(
+                    child: Column(
+                      key: ValueKey(now != null),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          widget.heading,
+                          style: type(
+                            14,
+                            weight: FontWeight.w500,
+                            color: LeafLook.of(context).quiet,
+                            tracking: -.1,
+                          ),
                         ),
-                      ),
-                      ...now == null ? _plain : _written(now),
-                    ],
+                        ...now == null ? _plain : _written(now),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          if (widget.talk != null || widget.test != null)
+          if (widget.ask != null ||
+              widget.talk != null ||
+              widget.test != null ||
+              _least > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
                 children: [
+                  Grow(260, child: _asks(widget.words)),
                   if (widget.talk case final talk?)
                     Builder(
                       builder: (anchor) => LeafButton(
@@ -159,7 +262,12 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
                   Grow(
                     260,
                     child: switch (widget.test) {
-                      final test? => LeafButton(widget.words.test, null, test),
+                      final test? => Padding(
+                        padding: EdgeInsets.only(
+                          top: widget.talk == null ? 0 : 8,
+                        ),
+                        child: LeafButton(widget.words.test, null, test),
+                      ),
                       null => const SizedBox(width: double.infinity),
                     },
                   ),

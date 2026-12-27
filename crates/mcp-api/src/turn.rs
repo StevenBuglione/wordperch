@@ -138,10 +138,29 @@ impl std::fmt::Debug for Drawing {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnBook {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnProject {
+    pub id: String,
+    pub books: Vec<TurnBook>,
+}
+
+impl TurnProject {
+    pub fn holds(&self, book: &str) -> bool {
+        self.books.iter().any(|known| known.id == book)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TurnFor {
     pub reader: String,
     pub book: Option<String>,
+    pub project: Option<TurnProject>,
     pub thread: Option<String>,
     pub turn: String,
     pub live: Option<Live>,
@@ -156,6 +175,7 @@ pub struct TurnFor {
 pub struct TurnGrant {
     pub reader: String,
     pub book: Option<String>,
+    pub project: Option<TurnProject>,
     pub thread: Option<String>,
     pub turn: String,
     pub live: Option<Live>,
@@ -268,6 +288,7 @@ impl TurnTokens {
         let TurnFor {
             reader,
             book,
+            project,
             thread,
             turn,
             live,
@@ -283,6 +304,7 @@ impl TurnTokens {
         let grant = TurnGrant {
             reader,
             book,
+            project,
             thread,
             turn,
             live,

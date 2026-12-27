@@ -1,10 +1,12 @@
 use rusqlite::types::{Value, ValueRef};
-use wordperch_library_api::catalog::query::Key;
+use wordperch_library_api::catalog::query::{Key, Query};
 
 pub(super) const COPY: &str = "b.copy_id";
-pub(super) const ON_AN_AUTHORS_PAGE: [&str; 5] = [
+pub(super) const ON_AN_AUTHORS_PAGE: [&str; 7] = [
     "(s.book_count <= 1)",
     "CASE WHEN s.book_count > 1 THEN s.sort_name ELSE '' END",
+    "(s.book_count > 1 AND b.number IS NULL)",
+    "CASE WHEN s.book_count > 1 THEN COALESCE(b.number, 0) ELSE 0 END",
     "CASE WHEN s.book_count > 1 THEN b.position ELSE 0 END",
     "b.sort_title",
     "b.book_id",
@@ -112,7 +114,7 @@ fn down(sql: &str) -> Part {
     }
 }
 
-pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Part> {
+pub(super) fn order_of(query: &Query, rank: Option<Part>) -> Vec<Part> {
     let place = || {
         vec![
             part("length(b.upstream_series)"),
@@ -121,7 +123,7 @@ pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>)
             part("b.connection_id"),
         ]
     };
-    let parts = match sort {
+    let parts = match query.sort.as_str() {
         "title" => [vec![part("b.sort_title")], place()].concat(),
         "author" => [
             vec![
@@ -132,6 +134,13 @@ pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>)
             place(),
         ]
         .concat(),
+        "series" if query.series.is_some() => vec![
+            part("(b.number IS NULL)"),
+            part("COALESCE(b.number, 0)"),
+            part(PLACE),
+            part("b.connection_id"),
+            part("b.upstream_series"),
+        ],
         "series" => vec![
             part(PLACE),
             part("COALESCE(b.number, 0)"),
@@ -152,7 +161,7 @@ pub(super) fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>)
             Part {
                 sql: "COALESCE((SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=? AND k.book_id=b.book_id), 2147483647)".into(),
                 direction: Direction::Up,
-                args: vec![Key::Text(collection.unwrap_or_default().to_owned())],
+                args: vec![Key::Text(query.collection.clone().unwrap_or_default())],
             },
             part("b.book_id"),
             part("b.connection_id"),

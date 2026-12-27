@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/unbroken.dart';
 import '../../ui/wp_glyph.dart';
 import '../market/parts.dart' show largeText;
 
@@ -26,7 +27,7 @@ class NotesRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final large = largeText(context);
-    final lines = large ? 4 : 2;
+    final lines = large ? null : 2;
     final more = detail?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
     return Press(
       [name, if (more.isNotEmpty) more, ?trailing].join('. '),
@@ -55,23 +56,26 @@ class NotesRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 2,
                     children: [
-                      Text(
-                        name,
-                        maxLines: lines,
-                        overflow: TextOverflow.ellipsis,
-                        style: italic
-                            ? type(
-                                17,
-                                book: true,
-                                color: tone.ink,
-                              ).copyWith(fontStyle: FontStyle.italic)
-                            : type(
-                                17,
-                                weight: FontWeight.w600,
-                                tracking: -.2,
-                                height: 1.25,
-                                color: tone.ink,
-                              ),
+                      Unbroken.of(
+                        context,
+                        Text(
+                          name,
+                          maxLines: lines,
+                          overflow: large ? null : TextOverflow.ellipsis,
+                          style: italic
+                              ? type(
+                                  17,
+                                  book: true,
+                                  color: tone.ink,
+                                ).copyWith(fontStyle: FontStyle.italic)
+                              : type(
+                                  17,
+                                  weight: FontWeight.w600,
+                                  tracking: -.2,
+                                  height: 1.25,
+                                  color: tone.ink,
+                                ),
+                        ),
                       ),
                       if (more.isNotEmpty)
                         text(

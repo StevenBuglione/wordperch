@@ -97,7 +97,9 @@ fn collect(root: &std::path::Path, manifest: &str, targets: &[&str], counts: &mu
             span.get("line_start").and_then(Value::as_u64),
             span.get("column_start").and_then(Value::as_u64),
         );
+        let place = format!("{}:{}: {code}", key.1, key.2.unwrap_or_default());
         if seen.insert(key) {
+            writeln!(std::io::stderr(), "lints: {place}")?;
             *counts.entry(package).or_default().entry(code.to_owned()).or_default() += 1;
         }
     }

@@ -16,6 +16,7 @@ import 'package:wordperch_playground/reader/tv/pause/view.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_rows.dart';
 import 'package:wordperch_playground/reader/watch/picture.dart';
+import 'package:wordperch_playground/reader/watch/seek_line.dart';
 import 'package:wordperch_playground/speech/music_output.dart';
 import 'package:wordperch_playground/speech/native_music.dart';
 import 'package:wordperch_playground/studio/library.dart'
@@ -498,15 +499,65 @@ void main() {
     _visit(
       'says so when the TV cannot play it',
       tv: true,
-      made: () => FilmServer()..refuses = 'video_cannot_play',
+      made: () => FilmServer()
+        ..refuses = 'video_cannot_play'
+        ..mediaType = 'video/x-matroska'
+        ..picture = 'hevc'
+        ..sounds = const ['dts'],
       (scene) async {
         await scene.play('lamp');
         expect(find.text('This device can’t play this film.'), findsOneWidget);
+        expect(
+          find.text(
+            'The file is MKV with HEVC video and DTS sound. '
+            'Not every device plays that.',
+          ),
+          findsOneWidget,
+        );
         await scene.press(LogicalKeyboardKey.escape);
         expect(find.text('Continue Watching'), findsOneWidget);
       },
     );
   });
+
+  const silent = 'This device can’t play the sound of this film (DTS).';
+  _visit(
+    'the TV says once that it can’t play the sound',
+    tv: true,
+    made: () => FilmServer()..sounds = const ['dts'],
+    plays: () => PretendPlayer()..silent = true,
+    (scene) async {
+      await scene.play('lamp');
+      expect(find.text(silent), findsOneWidget);
+      await scene.tester.pump(const Duration(seconds: 20));
+      await scene.tour.settle(20);
+      expect(find.text(silent), findsNothing);
+      scene.player.becomes(FilmState.paused);
+      await scene.tour.settle();
+      scene.player.becomes(FilmState.playing);
+      await scene.tour.settle();
+      expect(find.text(silent), findsNothing);
+    },
+  );
+
+  for (final large in [1.0, 2.0]) {
+    _visit(
+      'the phone says beside the name that it can’t play the sound at $large',
+      textScale: large,
+      made: () => FilmServer()..sounds = const ['dts'],
+      plays: () => PretendPlayer()..silent = true,
+      (scene) async {
+        await scene.play('lamp');
+        scene.player.becomes(FilmState.paused);
+        await scene.tour.settle();
+        final said = scene.tester.getRect(find.text(silent));
+        expect(
+          said.bottom,
+          lessThan(scene.tester.getRect(find.byType(SeekLine)).top + 1),
+        );
+      },
+    );
+  }
 
   group('the phone', () {
     _visit(

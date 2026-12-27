@@ -348,6 +348,40 @@ fn what_came_in_the_same_second_reads_newest_first() {
 }
 
 #[test]
+fn a_reply_never_says_a_number_the_book_doesnt_print() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db);
+            db.execute(
+                "UPDATE reading_chapter SET number=NULL, title='The Far Quay' WHERE edition_id='e-wide'",
+                [],
+            )?;
+            let inbox = read(db, &["hidden"]);
+            let told = |id: &str| inbox.items.iter().find(|item| item.id == id).unwrap();
+            let waits = told("kept-waits");
+            assert_eq!(waits.title, "A reply waits for a later chapter");
+            assert_eq!(waits.waits_for, Some(3));
+            assert_eq!(
+                waits.body,
+                "It talks about Wide up to a later chapter, so it opens when you get there."
+            );
+            db.execute("DELETE FROM confirmed_reading_range WHERE edition_id='e-wide'", [])?;
+            db.execute("UPDATE reader_inbox_item SET spoiler_chapter=2 WHERE id='waits'", [])?;
+            let inbox = read(db, &["hidden"]);
+            let past = inbox.items.iter().find(|item| item.id == "kept-waits").unwrap();
+            assert_eq!(past.title, "A reply waits for a later chapter");
+            assert!(
+                past.body.starts_with("Your place is past that chapter, but WordPerch"),
+                "{}",
+                past.body
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn a_reply_waits_for_the_printed_chapter() {
     let (_dir, store) = store();
     store

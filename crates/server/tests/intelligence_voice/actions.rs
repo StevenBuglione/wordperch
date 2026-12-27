@@ -469,7 +469,7 @@ async fn a_signed_out_reader_a_newer_talk_or_another_edition_stops_every_action(
 async fn changed(feed: &mut Subscription) -> String {
     loop {
         let event = tokio::time::timeout(Duration::from_secs(5), feed.next()).await;
-        if let Some(Event::Space(book)) = event.unwrap() {
+        if let Some(Event::Space(wordperch_intelligence_api::spaces::Space::Book(book))) = event.unwrap() {
             return book;
         }
     }

@@ -14,6 +14,19 @@ MUSIC, FILMS = "wordperch-music-files", "wordperch-video-files"
 ALMANAC, HIDDEN, LOW = almanac.TITLE, "The Orchard Clock", "Low Water"
 # Home shows "Catch me up" for the book read last, after three weeks away and an hour of reading. So Alex has read nothing since.
 AWAY = 23
+# Due at once. The owner's list answers three on the iPhone, one each in Safari and on the Home Screen, and three on an Android phone.
+CARDS = (
+    ("pale as straw", "What was odd about the spare rope?", "It was new, and tied by someone who didn’t know the harbour."),
+    ("two books", "How many books does the harbour master keep?", "Two. One is open to everyone."),
+    ("thirty-one of them", "How many steps go down to the water?", "Thirty-one. When Mara was a child there were thirty."),
+    ("flour on his sleeves", "What does Jory do for a living?", "He bakes."),
+    ("eleven years", "How long had the lock on the gate been shut?", "Eleven years."),
+    ("nine names in the book", "What stands beside each name in the second book?", "A date. The last one is tomorrow’s."),
+    ("full of maps", "What do all the maps in the kitchen show?", "The same short piece of river."),
+    ("They did this forty times", "How often did they measure the river?", "Forty times, and Mara wrote each number down."),
+)
+# What Explain would have said about a sentence of the first chapter, on the words of a card. Written by hand.
+EXPLAINED = ("thirty-one of them", "There is one step more than Mara remembers. She counted them as a child, holding someone’s sleeve, and there had been thirty.")
 
 
 def password():
@@ -57,7 +70,7 @@ class Desk:
     """One reader at the server, and the books by title."""
 
     def __init__(self, site, who):
-        self.site, self.who, self.books = site, who, {}
+        self.site, self.who, self.books, self.numbers = site, who, {}, {}
         self.id = self.ask("me")["id"]
 
     def ask(self, path, body=None, **more):
@@ -71,6 +84,7 @@ class Desk:
                 rows += page["books"]
                 cursor = f"&cursor={page['nextCursor']}" if page.get("nextCursor") else None
             self.books = {one["title"]: one["id"] for one in rows}
+            self.numbers = {one["title"]: one.get("number") for one in rows}
             return wanted <= set(self.books)
         self.site.until("listed every book", look)
 
@@ -130,16 +144,15 @@ def finished(desk):
 
 
 def gate(desk):
-    """The book with music, cards, a quiz and a page with a table."""
+    """The book with music, cards, a saved explanation and a page with a table."""
     desk.read(LANTERN, 4, days=AWAY + 3)
     first = words.chapters_of_night(1)[0][1]
     desk.note(LANTERN, "found one more than there should have been", "She counts to feel safe. Who tied it?", 1)
     desk.note(LANTERN, first[2].split("”")[0].split("“")[1], chapter=1)
     desk.note(LANTERN, words.chapters_of_night(2)[1][1][0].split(".")[0], chapter=2)
-    for quote, front, back in (("pale as straw", "What was odd about the spare rope?", "It was new, and tied by someone who didn’t know the harbour."),
-                               ("two books", "How many books does the harbour master keep?", "Two. One is open to everyone."),
-                               ("thirty-one of them", "How many steps go down to the water?", "Thirty-one. When Mara was a child there were thirty.")):
+    for quote, front, back in CARDS:
         desk.note(LANTERN, quote, f"{front}\n\n{back}\n\n#flashcard")
+    desk.note(LANTERN, EXPLAINED[0], f"{EXPLAINED[1]}\n\n#explanation")
     desk.page("The river gate", [
         dict(kind="heading", text="What I know so far"),
         dict(kind="paragraph", text="Somebody oils the gate at night. The harbour master knows, and he won’t say who it is."),
@@ -226,10 +239,10 @@ def joined(site, admin, desk):
 
 
 def numbered(desk):
-    """Gives the recordings their numbers in the series, as the Details page does. A recording's file can't say it (287, 288),
-    and without a number nothing says which recording follows which."""
+    """Gives the recordings their numbers in the series, as the Details page does. Their files say them too, but builds before
+    290 don't read that."""
     for title, book in desk.books.items():
-        if title.startswith(SERIES):
+        if title.startswith(SERIES) and desk.numbers[title] is None:
             desk.ask(f"books/{book}/details/number", dict(value=int(title[-1])), method="PUT")
 
 

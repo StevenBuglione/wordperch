@@ -90,7 +90,7 @@ Once a day, `tools/dev/cargo` also trims forge's store to its cap and drops entr
 1. `cargo fmt --check`
 2. `xtask comments` and `tools/dev/ratchet`: no comments, no baseline grows and no coverage floor falls
 3. `xtask contract --check`, `xtask dart --check` and `xtask cards --check`
-4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database. In accounts, library and reading, which almost every request uses, it also refuses a statement SQLite would plan again on each call: a plain `prepare` or `query_row`, or a bound `LIMIT ?`. Write the limit into the statement. In every crate it runs each statement with and without the partial indexes, and refuses one that an index on a fixed value (`WHERE connection_id = 'native-folders'`) makes SQLite plan again because the same column is bound there: put that column in the index instead of a condition. A statement built at run time isn't seen by this. An exception needs a reason in `xtask/src/sql/allowed.rs`
+4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database. In accounts, library and reading, which almost every request uses, it also refuses a statement SQLite would plan again on each call: a plain `prepare` or `query_row`, or a bound `LIMIT ?`. Write the limit into the statement. In every crate it runs each statement with and without the partial indexes, and refuses one that an index on a fixed value (`WHERE connection_id = 'native-folders'`) makes SQLite plan again because the same column is bound there: put that column in the index instead of a condition. A piece chosen by a function is checked in every form, if the function is one `match` between written texts. A statement built at run time isn't seen by this. An exception needs a reason in `xtask/src/sql/allowed.rs`
 5. `clippy -D warnings`
 6. nextest, including the [architecture tests](rust-architecture.md)
 7. doctests
@@ -130,6 +130,18 @@ tools/dev/cargo nextest run -p wordperch-crypto --run-ignored only write_rust_ve
 ```
 
 Then run `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. It must pass.
+
+## Counting the people X-Ray finds in real novels
+
+X-Ray names people without AI, so its rules are checked against whole novels. `tests/fixtures/main-people.json` lists the main people of five public-domain novels, each with the names the book uses for them. The lists were written from the books' stories, not from what the rules find. The novels aren't in the repository, and the full check doesn't need them.
+
+To count, put the Project Gutenberg EPUBs in a folder under their own names, such as `pg1342.epub`, and run:
+
+```sh
+WORDPERCH_NOVELS=/path/to/novels tools/dev/cargo nextest run -p wordperch-intelligence-api --test main_people --run-ignored all
+```
+
+It fails if a novel is missing or fewer than 9 of 10 of its main people are found. It writes `main-people.txt` into the folder: who was missed, every other name on the list and how often each is counted. Read the other names against the book. The program can't tell whether they are people in the story or two entries for one person.
 
 ## The contract and the Dart client
 

@@ -103,7 +103,7 @@ class ReaderApplication extends StatefulWidget {
   final ValueChanged<Uri>? navigate;
   final ValueChanged<Color>? wearPage;
   final bool systemBlur, browser, setupBegun;
-  final VoidCallback? changeServer;
+  final ServerChange? changeServer;
   final bool Function()? signInLost;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
@@ -443,6 +443,7 @@ class _ReaderApplication extends State<ReaderApplication>
 
   Widget _screen(double safeBottom, EdgeInsets? phoneInsets) {
     final phone = phoneInsets != null;
+    final sides = MediaQuery.paddingOf(context).horizontal;
     Widget inside(Widget page, {required bool kept}) => SafeArea(
       left: kept,
       top: kept,
@@ -453,7 +454,7 @@ class _ReaderApplication extends State<ReaderApplication>
         builder: (context) => MediaQuery.removePadding(
           context: context,
           removeBottom: kept && phone,
-          child: page,
+          child: kept ? BetweenSides(sides, child: page) : page,
         ),
       ),
     );

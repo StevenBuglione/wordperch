@@ -163,6 +163,8 @@ void main() {
       await sofa.press(right);
       await t.binding.handlePopRoute();
       await sofa.tour.settle(10);
+      expect(Couch(t).lit, ['Display']);
+      await sofa.press(back);
       await sofa.press(right);
       expect(pages(t), [1]);
     });

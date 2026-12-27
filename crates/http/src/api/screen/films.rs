@@ -21,6 +21,7 @@ use crate::api::reading::signed_in;
 use crate::api::support::query;
 
 const A_PAGE: u32 = 50;
+const MOST_SEEN: usize = 50;
 const MOST_A_PAGE: u32 = 100;
 const MOST_CONTINUED: usize = 20;
 const LONGEST_AFTER: usize = 1_000;
@@ -252,7 +253,7 @@ pub(super) async fn history<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
         .map_err(|_| invalid())?;
     let watcher = Watcher::of(api, &reader, false).await?;
     let found = api
-        .db(move |store| store.read(|db| S::Video::history(db, watcher.viewer(), before, A_PAGE)))
+        .db(move |store| store.read(|db| S::Video::history(db, watcher.viewer(), before, MOST_SEEN)))
         .await?;
     let seen = found.into_iter().map(|one| VideoWatched {
         card: wire::card(one.card),

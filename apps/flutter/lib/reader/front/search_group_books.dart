@@ -82,6 +82,7 @@ class _FoundGroupBooksState extends State<FoundGroupBooks> {
               widget.session,
               book,
               widget.open,
+              linked: true,
               last: !more && book == shown.last,
             ),
           if (more)

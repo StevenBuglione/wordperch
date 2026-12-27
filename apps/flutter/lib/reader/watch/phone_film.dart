@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
 import '../../ui/top_row.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../front/parts.dart';
@@ -291,6 +292,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
     );
     final season = found.seasons[at], episodes = season.episodes;
     final next = episodes.indexWhere((one) => one.work == desk.plays?.work);
+    final width = StillCard.roomy(context, _episode);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -317,14 +319,14 @@ class _PhoneFilmState extends State<PhoneFilm> {
         PhoneLane(
           key: ValueKey(season.work),
           found.seasons.length > 1 ? null : seasonName(words, season),
-          width: _episode,
+          width: width,
           count: episodes.length,
           start: math.max(0, next),
           cell: (context, i) => filmStill(
             context,
             films,
             episodes[i],
-            width: _episode,
+            width: width,
             within: true,
             open: () => _play(episodes[i]),
             hold: (cell) => unawaited(
@@ -345,15 +347,18 @@ class _PhoneFilmState extends State<PhoneFilm> {
 
   Widget _scenes(BuildContext context, VideoWork found) {
     final words = context.words, scenes = Scenes.of(found);
+    final width = StillCard.roomy(context, _scene), below = stacksRows(context);
     return PhoneLane(
       words.watchScenes,
-      width: _scene,
+      width: width,
       count: scenes.count,
       start: scenes.here,
       cell: (context, i) => StillCard(
         name: scenes.spoken(words, i),
         open: () => _play(found.card, from: scenes.at(i)),
-        width: _scene,
+        width: width,
+        title: below ? scenes.name(words, i) : null,
+        note: below ? scenes.time(words, i) : null,
         child: SceneFace(
           films,
           found.card,
@@ -364,6 +369,7 @@ class _PhoneFilmState extends State<PhoneFilm> {
           title: PhoneText.second.size,
           note: PhoneText.note.size,
           edge: 12,
+          named: !below,
         ),
       ),
     );

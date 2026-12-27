@@ -77,7 +77,7 @@ class _PhoneLibraryPageState extends State<PhoneLibraryPage> {
     }
   }
 
-  Widget _wide(BuildContext context, VoidCallback? change) {
+  Widget _wide(BuildContext context, ServerChange? change) {
     final w = context.words, api = session.api, online = !session.offline;
     return PhoneSettingsPage(w.phoneLibraryDownloads, [
       PaneColumns(

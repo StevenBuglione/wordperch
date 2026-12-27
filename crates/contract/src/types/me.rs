@@ -4,6 +4,7 @@ pub(super) use fitting::include as include_fitted_books;
 mod agent_tokens;
 mod ai_connections;
 mod ai_models;
+mod ai_projects;
 mod ai_spaces;
 mod ai_tasks;
 mod ai_threads;
@@ -34,6 +35,9 @@ pub use ai_models::{
     AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, ConsentChange, ConsentTerms,
     IntelligenceChange, IntelligencePreferences, IntelligenceState, ModelReceipt, ModelReceiptCharge, ModelReview,
     ReceiptResolution, SpendBounds, SpendConsent,
+};
+pub use ai_projects::{
+    AiMovedChats, AiProject, AiProjectBook, AiProjectChange, AiProjectSpace, AiProjects, NewAiProject,
 };
 pub use ai_spaces::{AiBookSpace, AiKnown, AiKnownChange, AiKnownSource, AiSpaceNote, AiSpaceNotes};
 pub use ai_tasks::{
@@ -104,7 +108,13 @@ pub(super) fn register_ai(registry: &mut crate::wire::Registry) {
     registry.include::<AiModelChoice>();
     registry.include::<AiModelFavorites>();
     registry.include::<AiModels>();
+    registry.include::<AiMovedChats>();
     registry.include::<AiPart>();
+    registry.include::<AiProject>();
+    registry.include::<AiProjectBook>();
+    registry.include::<AiProjectChange>();
+    registry.include::<AiProjectSpace>();
+    registry.include::<AiProjects>();
     registry.include::<AiQueue>();
     registry.include::<AiReadEntry>();
     registry.include::<AiReadLog>();

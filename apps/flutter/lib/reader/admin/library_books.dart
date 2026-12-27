@@ -86,13 +86,14 @@ class _LibraryBooksState extends State<LibraryBooks> {
 
   @override
   Widget build(BuildContext context) => PhoneOwnerStyle(
-    child: PhoneSettingsPage(context.words.ownerLibraryCorrect, rides: true, [
-      if (_failure case final failure?) Notice(failure, retry: _load),
-      if (_books case final books?)
-        ..._list(context, books)
-      else if (_failure == null)
-        const Center(child: CircularProgressIndicator.adaptive()),
-    ]),
+    child:
+        PhoneSettingsPage(context.words.ownerLibraryCorrect, pictured: true, [
+          if (_failure case final failure?) Notice(failure, retry: _load),
+          if (_books case final books?)
+            ..._list(context, books)
+          else if (_failure == null)
+            const Center(child: CircularProgressIndicator.adaptive()),
+        ]),
   );
 
   List<Widget> _list(BuildContext context, List<FolderEntry> books) {

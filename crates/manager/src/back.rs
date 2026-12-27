@@ -111,6 +111,12 @@ impl<H: Host> Installer<H> {
         record.previous = None;
         record.set_aside(&newer);
         record.went_back_from = Some(newer);
+        let kept = operation.kept.as_ref();
+        if kept.is_some_and(|kept| kept.brought.is_some() && !kept.left_out.is_empty())
+            && !record.waiting.contains(&operation.id)
+        {
+            record.waiting.push(operation.id.clone());
+        }
         self.save(record)?;
         self.host.passed(Step::Keep, "saved");
         self.settle_running(operation, record)

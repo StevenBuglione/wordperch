@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../domain/book_answer.dart';
 import '../../kit.dart';
 import '../../ui/reader_segments.dart';
+import '../../ui/whole_label.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
@@ -94,9 +95,11 @@ class _BookEvidenceState extends State<BookEvidence> {
             children: [
               for (final (i, item) in entries.indexed)
                 ChoiceChip(
-                  label: Text(
-                    name(item['chapter'] as int),
-                    style: TextStyle(fontSize: size),
+                  label: FitLine(
+                    Text(
+                      name(item['chapter'] as int),
+                      style: TextStyle(fontSize: size),
+                    ),
                   ),
                   selected: i == cursor,
                   onSelected: (_) => setState(() => cursor = i),

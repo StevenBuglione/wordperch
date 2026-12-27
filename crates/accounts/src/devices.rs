@@ -29,7 +29,7 @@ const fn unseen(c: char) -> bool {
 pub fn arrived(
     tx: &Transaction<'_>,
     token: &str,
-    replaced: Option<&str>,
+    replaced: &[[u8; 32]],
     described: &Described,
     now: i64,
 ) -> Result<Option<Arrival>> {
@@ -44,10 +44,10 @@ pub fn arrived(
         "UPDATE session_device SET kind=?,reported_name=?,signed_in_at=?,last_active_at=? WHERE verifier=?",
         params![described.kind.as_str(), described.name, now, now, session.as_slice()],
     )?;
-    if let Some(old) = replaced.filter(|old| *old != token && token_shaped(old)) {
+    for old in replaced.iter().filter(|old| **old != session) {
         tx.execute(
             "DELETE FROM reader_session WHERE verifier=? AND reader_id=?",
-            params![verifier(old).as_slice(), principal],
+            params![old.as_slice(), principal],
         )?;
     }
     let others = tx.query_row_cached(

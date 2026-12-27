@@ -343,6 +343,8 @@ impl<H: Host> Installer<H> {
         record.failed.retain(|name| *name != operation.to.name);
         self.save(record)?;
         self.host.passed(Step::Keep, "saved");
+        self.return_left_out(operation, record)?;
+        self.host.passed(Step::Keep, "returned");
         if !self.adopt_manager(record, &operation.to)? {
             operation.notes.push(note(
                 "The new version's manager can't read this installation, so the one before stays.",

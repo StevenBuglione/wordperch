@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use wordperch_agents::discovery::EngineStatus;
+use wordperch_agents::getting;
 use wordperch_agents::host::Env;
 use wordperch_agents::image_rules::{self, ImageRules};
 use wordperch_agents::service::Engines;
@@ -64,7 +65,14 @@ async fn sandbox() -> Finding {
                 .and_then(|rules| held_up(&rules))
                 .map_or_else(ready, |problem| Finding::notice(Check::Sandbox, problem))
         }
-        EngineStatus::Unavailable(why) => Finding::notice(Check::Sandbox, not_ready(&why)),
+        EngineStatus::Unavailable(why) => {
+            let getting = getting::here(&why);
+            let problem = match getting.as_ref().and_then(|getting| getting.command.clone()) {
+                Some(command) => not_ready(&why).fixed_by(command),
+                None => not_ready(&getting::with(&why, getting.as_ref())),
+            };
+            Finding::notice(Check::Sandbox, problem)
+        }
     }
 }
 

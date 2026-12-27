@@ -33,7 +33,7 @@ class LibraryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PhoneOwnerStyle(
-    child: PhoneSettingsPage(name, rides: true, [
+    child: PhoneSettingsPage(name, pictured: true, [
       QuietLibraries(
         api,
         (context, quiet, again) =>

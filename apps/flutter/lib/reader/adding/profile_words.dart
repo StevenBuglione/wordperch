@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../data/offline/kept_here.dart';
 import '../../domain/arrival.dart';
 import '../../domain/wire_values.dart' show ApiFailure;
 import '../i18n/language.dart';
@@ -19,8 +20,16 @@ Future<String> deleteProfileWords(
 ) async {
   final words = context.words;
   final added = await _added(session);
+  final kept = await KeptHere(
+    session.api,
+    session.reader.id,
+    session.downloads,
+  ).chosen;
   if (added != null && !added.any((item) => item.private)) {
-    return words.settingsDeleteProfileBody;
+    return [
+      words.settingsDeleteProfileBody,
+      if (kept) words.signOutKeptHere,
+    ].join(' ');
   }
   final shared =
       added == null ||
@@ -28,5 +37,6 @@ Future<String> deleteProfileWords(
   return [
     words.addingProfileBody,
     if (shared) words.addingProfileShared,
+    if (kept) words.signOutKeptHere,
   ].join(' ');
 }

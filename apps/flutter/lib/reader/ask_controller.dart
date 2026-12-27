@@ -158,6 +158,7 @@ class AskController extends ChangeNotifier {
   Json? thread;
   String? error;
   CatalogBook? book;
+  String? project;
   List<Json> messages = [];
   bool busy = false;
   bool get responding => thread?['liveTask'] != null;
@@ -424,6 +425,7 @@ class AskController extends ChangeNotifier {
         includeBook ? book?.id : null,
         model,
         mode: mode,
+        project: project,
       );
       _catalog?.use(model.id);
       if (_closed) return;
@@ -470,6 +472,8 @@ class AskController extends ChangeNotifier {
       if (!_closed) _apply(page, before);
     } on Object catch (e) {
       error = switch (e is ApiFailure ? e.code : '') {
+        'ai_project_not_found' =>
+          'That project is gone. Start a new chat to ask this.',
         'permission_denied' => aiTurnedOff,
         'ai_model_required' =>
           'Connect an AI account to ask. Nothing was sent.',

@@ -311,10 +311,22 @@ class PhoneTour {
         await settle();
         return;
       }
-    } while (await _further(scroll));
+    } while (await _further(scroll) || await _beside(scroll));
     throw StateError(
       'Nothing called "$name" can be tapped among ${labels.join(' | ')}',
     );
+  }
+
+  Future<bool> _beside(ScrollPosition? page) async {
+    for (final list in tester.stateList<ScrollableState>(
+      find.byType(Scrollable).hitTestable(),
+    )) {
+      if (list.position == page || list.position.axis != Axis.vertical) {
+        continue;
+      }
+      if (await _further(list.position)) return true;
+    }
+    return false;
   }
 
   Future<bool> _further(ScrollPosition? scroll) async {

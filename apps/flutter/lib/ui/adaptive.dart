@@ -26,6 +26,22 @@ class DisplayScope extends InheritedWidget {
       old.tv != tv || old.phoneScreen != phoneScreen;
 }
 
+class BetweenSides extends StatelessWidget {
+  const BetweenSides(this.taken, {required this.child, super.key});
+  final double taken;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final around = MediaQuery.of(context);
+    final width = around.size.width - taken;
+    return MediaQuery(
+      data: around.copyWith(size: Size(width, around.size.height)),
+      child: child,
+    );
+  }
+}
+
 Display displayOf(BuildContext context) {
   final scope = context.dependOnInheritedWidgetOfExactType<DisplayScope>();
   return windowDisplay(

@@ -4,8 +4,12 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import time
 from uuid import uuid4
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "tools/dev"))
+import silent  # noqa: E402,F401  Nothing started here can make a sound.
 
 ROOT = Path(__file__).resolve().parents[2]
 

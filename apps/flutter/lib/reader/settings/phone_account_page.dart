@@ -118,6 +118,7 @@ class PhoneAccountPage extends StatelessWidget implements BroadSettings {
               tracking: -.5,
               align: TextAlign.center,
               phone: PhoneText.title,
+              heading: true,
             ),
             text(
               kind,

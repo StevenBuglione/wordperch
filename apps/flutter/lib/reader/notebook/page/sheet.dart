@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../kit.dart';
 import '../../../ui/hint_ink.dart';
 import '../../../ui/reader_sheet.dart';
+import '../../../ui/whole_label.dart';
+import '../../../ui/worded_end.dart';
 import '../../../ui/wp_glyph.dart';
 
 Future<T?> showNotesSheet<T>(
@@ -37,7 +39,9 @@ class NotesSheet extends StatelessWidget {
     final keys = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height;
     return SizedBox(
-      height: math.min(height * .84, height - 80),
+      height: keys > 0 && height < 520
+          ? height
+          : math.min(height * .84, height - 80),
       child: Column(
         children: [
           const Padding(
@@ -77,18 +81,25 @@ class NotesSheet extends StatelessWidget {
           ),
           ?top,
           Expanded(
-            child: CustomScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                ...slivers,
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height:
-                        math.max(keys, MediaQuery.paddingOf(context).bottom) +
-                        28,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: keys),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  ...slivers,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          math.max(
+                            0,
+                            MediaQuery.paddingOf(context).bottom - keys,
+                          ) +
+                          28,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -119,6 +130,10 @@ class SheetField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final faint = type(17, height: 1.35, color: hintInk(context));
+    final (plain, whole) = hint == null
+        ? (null, null)
+        : WholeLabel.of(context, hint!, faint);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -152,7 +167,12 @@ class SheetField extends StatelessWidget {
                       focusNode: focus,
                       autofocus: first,
                       onChanged: changed,
-                      maxLines: search ? 1 : null,
+                      maxLines: !search
+                          ? null
+                          : stacksRows(context)
+                          ? 3
+                          : 1,
+                      keyboardType: search ? TextInputType.text : null,
                       maxLength: most,
                       buildCounter:
                           (
@@ -168,13 +188,9 @@ class SheetField extends StatelessWidget {
                       cursorColor: tone.accent,
                       style: type(17, height: 1.35, color: tone.ink),
                       decoration: InputDecoration.collapsed(
-                        hintText: hint,
-                        hintStyle: type(
-                          17,
-                          height: 1.35,
-                          color: hintInk(context),
-                        ),
-                      ),
+                        hintText: search ? plain : hint,
+                        hintStyle: faint,
+                      ).copyWith(hint: search ? whole : null),
                     ),
                   ),
                 ),

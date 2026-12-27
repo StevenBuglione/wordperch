@@ -7,6 +7,7 @@ import '../../data/music_shelf.dart';
 import '../../domain/music.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -325,7 +326,7 @@ class _Track extends StatelessWidget {
             child: text(
               track.title,
               17,
-              lines: 2,
+              lines: stacksRows(context) ? null : 2,
               tracking: -.2,
               weight: hearing ? FontWeight.w600 : FontWeight.w400,
             ),

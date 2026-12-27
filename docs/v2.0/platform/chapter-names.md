@@ -60,7 +60,7 @@ Three kinds of name are left out because they say nothing: a name without a lett
 
 All of these fields are optional, so an older app or plugin ignores them. The name of a chapter the reader hasn't reached can give the story away, so it is never sent to a model or shown in an answer. What WordPerch Intelligence is told about a book's sections, and a notebook page it reads, have the [printed number](#printed-numbers) only. The headings it knows are those in the text the reader has read.
 
-A live voice says the printed number of a chapter it moved to. Where the book prints none, it says the name if the reader has reached the chapter, and otherwise "a later chapter" (`called` in `crates/intelligence/src/voice/places.rs`). The picture of the book's edge needs numbers, so a book without them shows the passage instead.
+A live voice says the printed number of a chapter it moved to. Where the book prints none, it says the name if the reader has reached the chapter, and otherwise "a later chapter" (`called` in `crates/intelligence/src/voice/places.rs`). The picture of the book's edge needs numbers, so a book without them shows the passage instead. A reply that waits in the Inbox follows the same rule. It says "Chapter 5" only where the book prints that number, and otherwise "a later chapter", never the name (`held` in `crates/reading/src/inbox.rs`).
 
 ## Printed numbers
 

@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../data/films.dart';
 import '../../data/watching.dart';
 import '../../kit.dart';
 import '../../ui/couch/film_window.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'inline_player.dart';
+import 'words.dart';
 
 class FilmScreen extends StatelessWidget {
   const FilmScreen(this.player, {super.key});
@@ -83,8 +85,9 @@ class FilmWaits extends StatelessWidget {
 }
 
 class FilmStops extends StatelessWidget {
-  const FilmStops(this.trouble, this.size, {this.again, super.key});
+  const FilmStops(this.trouble, this.size, {this.file, this.again, super.key});
   final FilmTrouble? trouble;
+  final VideoFile? file;
   final double size;
   final Widget? again;
 
@@ -115,6 +118,19 @@ class FilmStops extends StatelessWidget {
                 color: Colors.white,
               ),
             ),
+            if (file case final file? when trouble == FilmTrouble.cannot)
+              Padding(
+                padding: EdgeInsets.fromLTRB(24, size * .5, 24, 0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: size * 26),
+                  child: text(
+                    filmFault(words, file),
+                    size * .84,
+                    align: TextAlign.center,
+                    color: Colors.white70,
+                  ),
+                ),
+              ),
             if (again case final button? when trouble == FilmTrouble.away) ...[
               SizedBox(height: size * 1.2),
               button,

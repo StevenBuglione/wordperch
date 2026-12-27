@@ -135,6 +135,18 @@ impl Vendor {
         Ok(())
     }
 
+    pub(crate) async fn says(&self, event: &str, within: Duration) -> bool {
+        let Some(service) = lock(&self.current).clone() else {
+            return false;
+        };
+        let said = async {
+            while !lock(&service.lines).iter().any(|line| line["event"] == event) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::time::timeout(within, said).await.is_ok()
+    }
+
     pub(crate) async fn close(&self) -> Vec<Value> {
         let service = lock(&self.current).take();
         let Some(service) = service else {

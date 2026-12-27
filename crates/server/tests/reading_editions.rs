@@ -6,13 +6,16 @@
 use rusqlite::{Connection, params};
 use serde_json::Value;
 use wordperch_content::blocks::reading_blocks;
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_library::Library;
 use wordperch_library::notes::{self, Input, Note, Place};
 use wordperch_reading::position::{self, Saved};
 use wordperch_reading::prepared::{self, Carried, Contents, Section};
 use wordperch_reading::{evidence, marks};
 use wordperch_store::{DATABASE_FILE, Error, Store, migrations};
+
+#[path = "reading_editions/again.rs"]
+mod again;
 
 const NOW: i64 = 1_772_625_600;
 
@@ -102,6 +105,7 @@ fn read_to(db: &Connection, edition: &str, href: &str, offset: i32) {
         href: href.into(),
         offset,
         device: None,
+        reading: Reading::default(),
     };
     let operation = format!("operation-{edition}-{href}-{offset}-{known}");
     let saved = position::save(db, "ann", edition, &operation, known, &request).unwrap();

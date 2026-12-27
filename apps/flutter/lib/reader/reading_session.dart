@@ -594,7 +594,10 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     if (await saving.save()) return true;
     if (editions.api.isDisplay) return false;
     final there = journal.remote;
-    if (there != null && (ahead(there) || stopped.startedAgain)) {
+    if (there != null &&
+        (journal.begun ||
+            !journal.reading.begins &&
+                (ahead(there) || stopped.startedAgain))) {
       await stopped.lookElsewhere();
       return false;
     }
@@ -607,9 +610,11 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     final place = journal.remote;
     final chapter = place == null ? 0 : edition.chapters.indexOf(place.href);
     if (chapter < 0) throw const ApiFailure(409, 'edition_changed');
+    final begun = journal.begun;
     await load(chapter, place?.offset ?? 0);
     journal.acceptRevision();
     changed = false;
+    if (begun) await saving.leave(place);
     await waiting?.sent(bookId);
   }
 

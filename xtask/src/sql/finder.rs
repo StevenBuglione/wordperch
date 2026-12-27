@@ -9,7 +9,7 @@ use syn::{Attribute, Expr, ExprLit, ExprMacro, ExprMethodCall, Lit, Macro, Token
 
 use super::scan::{Cost, Dynamic, Part, Pending, Replanned, Site, Statement, is_test};
 use super::template::{self, Piece};
-use values::{Local, bound, concat, lazily_formatted, looped, placeholders, text, unwrapped, variant};
+use values::{Local, bound, choices, concat, lazily_formatted, looped, placeholders, text, unwrapped, variant};
 
 const CALLS: &[(&str, usize)] = &[
     ("prepare", 1),
@@ -344,6 +344,12 @@ impl<'ast> Visit<'ast> for Finder {
     }
 
     fn visit_item_fn(&mut self, node: &'ast syn::ItemFn) {
+        if !is_test(&node.attrs)
+            && let Some(texts) = choices(&node.block)
+        {
+            let named = self.part.choices.entry(node.sig.ident.to_string()).or_default();
+            named.push((self.file.clone(), texts));
+        }
         let outer = self.owner.take();
         self.function(&node.attrs, node.sig.ident.to_string(), |me| {
             visit::visit_item_fn(me, node);
@@ -520,6 +526,35 @@ fn read(db: &Connection, most: i64) {
                 (10, Cost::BoundLimit)
             ]
         );
+    }
+
+    #[test]
+    fn a_function_that_chooses_between_written_pieces_is_followed_everywhere_alike() {
+        let source = r#"
+const fn inside(team: bool) -> &'static str {
+    match team {
+        true => "team=1",
+        false => "book=1",
+    }
+}
+fn read(db: &Connection, team: bool) {
+    db.prepare_cached(&format!("SELECT 1 FROM a WHERE {inside} OR {inside}", inside = inside(team)));
+    db.prepare_cached(&format!("SELECT 2 FROM {}", elsewhere(team)));
+}
+"#;
+        let mut finder = Finder::new("crates/x/src/lib.rs".into());
+        finder.visit_file(&syn::parse_file(source).unwrap());
+        let mut part = finder.part;
+        part.resolve();
+        let sql: Vec<&str> = part.found.statements.iter().map(|s| s.sql.as_str()).collect();
+        assert_eq!(
+            sql,
+            [
+                "SELECT 1 FROM a WHERE book=1 OR book=1",
+                "SELECT 1 FROM a WHERE team=1 OR team=1"
+            ]
+        );
+        assert_eq!(part.found.dynamic.len(), 1, "nothing is known about elsewhere()");
     }
 
     #[test]

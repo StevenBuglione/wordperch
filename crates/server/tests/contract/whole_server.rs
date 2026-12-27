@@ -400,7 +400,11 @@ async fn a_book_is_read_without(podman: Podman, reason: &str) {
     server.send("POST", &format!("books/{book}/notes"), &reader, &note);
 
     let told = || server.json("GET", "admin/agent-runtime", &owner, &Value::Null);
-    server.until("the server knows why", || told()["unavailable"] == reason);
+    server.until("the server knows why", || {
+        told()["unavailable"]
+            .as_str()
+            .is_some_and(|why| why.starts_with(reason))
+    });
     let told = told();
     assert_eq!(told["engine"], Value::Null, "{told}");
     assert_eq!(server.engine.created(), Vec::<Value>::new(), "nothing was started");

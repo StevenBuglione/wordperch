@@ -19,8 +19,8 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
-const ADDED_BOOKS: u64 = 128;
-const FITTED_BOOKS: u64 = 132;
+pub(crate) const ADDED_BOOKS: u64 = 128;
+pub(crate) const FITTED_BOOKS: u64 = 132;
 const CAUGHT_UP: u64 = 133;
 const TIDIED_UP: u64 = 138;
 const CHAPTER_QUESTION: u64 = 140;
@@ -32,7 +32,9 @@ pub(crate) const HELPERS: u64 = 150;
 const FILM_SUBTITLES: u64 = 151;
 const AI_ACCESS_LEFT_OPEN: u64 = 152;
 const HELPER_EVENTS: u64 = 153;
-const NOTE_PAIRS: u64 = 154;
+pub(crate) const NOTE_PAIRS: u64 = 154;
+const PROJECTS: u64 = 157;
+const READING_STARTS: u64 = 158;
 
 pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
     history::HISTORY.iter().chain(films::FILM_HISTORY).chain(helped::HELPED)

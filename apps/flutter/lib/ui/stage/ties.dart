@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/ties.dart';
 import '../adaptive.dart';
 import '../haptics.dart';
+import 'keys.dart';
 import 'look.dart';
 import 'ties_layout.dart';
 import 'ties_painter.dart';
@@ -120,12 +121,14 @@ class _TiesPictureState extends State<TiesPicture>
       setState(_turn);
     }
     if (!scope.asks) return;
-    scope.touch(
-      node.id,
-      null,
-      widget.ring ? scope.copy.what(node.name) : scope.copy.who(node.name),
-    );
+    scope.touch(node.id, null, _question(node, scope));
   }
+
+  String _question(TieNode node, StageScope scope) => hidden.contains(node.id)
+      ? scope.copy.missing
+      : widget.ring
+      ? scope.copy.what(node.name)
+      : scope.copy.who(node.name);
 
   void _remember(TieScene scene) {
     final head = scene.head;
@@ -141,7 +144,12 @@ class _TiesPictureState extends State<TiesPicture>
       Interval(start, end, curve: Curves.easeOut).transform(change.value);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: StageLook.largest,
+    child: Builder(builder: _laid),
+  );
+
+  Widget _laid(BuildContext context) {
     final scope = StageScope.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
@@ -398,56 +406,61 @@ class _TiesPictureState extends State<TiesPicture>
       child: Semantics(
         button: taken != null,
         sortKey: OrdinalSortKey(rank.toDouble()),
-        label: veiled
-            ? ''
-            : [
-                node.name,
-                for (final phrase in layout.phrases)
-                  if (phrase.of == node.id) phrase.words,
-              ].join('. '),
-        excludeSemantics: true,
+        label: [
+          veiled ? scope.copy.unnamed : node.name,
+          for (final phrase in layout.phrases)
+            if (phrase.of == node.id) phrase.words,
+        ].join('. '),
+        hint: scope.asks ? _question(node, scope) : null,
         onTap: taken,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: taken,
-          child: AnimatedOpacity(
-            opacity: scope.hearing && waits ? 0 : 1,
-            duration: Duration(milliseconds: scope.still ? 0 : 240),
-            child: Padding(
-              padding: EdgeInsets.all(reach),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  if (named < 1)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: seat.box.height * .2,
-                      child: Opacity(
-                        opacity: (1 - named) * shown,
-                        child: SizedBox(
-                          height: 2,
-                          child: ColoredBox(color: scope.look.quiet),
+        child: StageKeys(
+          press: taken,
+          child: ExcludeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: taken,
+              child: AnimatedOpacity(
+                opacity: scope.hearing && waits ? 0 : 1,
+                duration: Duration(milliseconds: scope.still ? 0 : 240),
+                child: Padding(
+                  padding: EdgeInsets.all(reach),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (named < 1)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: seat.box.height * .2,
+                          child: Opacity(
+                            opacity: (1 - named) * shown,
+                            child: SizedBox(
+                              height: 2,
+                              child: ColoredBox(color: scope.look.quiet),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: Transform.scale(
+                          alignment: Alignment.topLeft,
+                          scale: seat.size / base,
+                          child: Opacity(
+                            opacity: scope.carried == node.id
+                                ? 0
+                                : shown * named,
+                            child: Text(
+                              node.name,
+                              softWrap: false,
+                              style: scope.look.title(seat.color, base),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: Transform.scale(
-                      alignment: Alignment.topLeft,
-                      scale: seat.size / base,
-                      child: Opacity(
-                        opacity: scope.carried == node.id ? 0 : shown * named,
-                        child: Text(
-                          node.name,
-                          softWrap: false,
-                          style: scope.look.title(seat.color, base),
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

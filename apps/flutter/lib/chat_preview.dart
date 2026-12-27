@@ -8,6 +8,7 @@ import 'data/catalog.dart';
 import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'domain/chat_attachment.dart';
+import 'domain/chat_projects.dart';
 import 'reader/application.dart';
 import 'reader/chats/page.dart';
 import 'reader/chats/room_page.dart';
@@ -32,7 +33,7 @@ import 'speech/speech_input.dart';
 import 'studio/chat_preview/chats.dart';
 import 'studio/chat_preview/frame.dart';
 import 'studio/chat_preview/live.dart';
-import 'studio/chat_preview/project.dart';
+import 'studio/chat_preview/projects.dart';
 import 'studio/chat_preview/server.dart';
 import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
@@ -75,6 +76,7 @@ Future<void> _start() async {
     final server = ChatPreviewState()
       ..change(slow: query['state'] == 'loading')
       ..lateCovers = query.containsKey('late')
+      ..projects = true
       ..history =
           SampleHistory.values.asNameMap()[query['history']] ??
           SampleHistory.many;
@@ -650,7 +652,7 @@ class PreviewSteps {
           (element) => (element as StatefulElement).state as RoomPageState,
         )?.showWhatIsKnown();
       case 'project':
-        _enter(const SampleProject());
+        _enter(ProjectRoom(ChatProject(client.project(SampleProjects.water))));
       case 'talk':
         chat.fresh();
         talk();

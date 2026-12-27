@@ -296,7 +296,11 @@ class _XrayPerson extends State<XrayPerson> {
                 child: SizedBox.square(
                   dimension: UiSize.action,
                   child: Center(
-                    child: WpGlyph(Icons.bookmark, color: tone.accent),
+                    child: WpGlyph(
+                      Icons.bookmark,
+                      size: 20,
+                      color: tone.accent,
+                    ),
                   ),
                 ),
               ),
@@ -310,6 +314,7 @@ class _XrayPerson extends State<XrayPerson> {
                     saving ? Icons.more_horiz : Icons.bookmark_outline,
                     () => save(moments.first),
                     size: UiSize.action,
+                    inRow: true,
                   ),
                 )
               else

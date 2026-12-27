@@ -43,6 +43,7 @@ class BackupDetails extends StatelessWidget {
           footer: [
             if (backup.origin == BackupOrigin.beforeRestore)
               w.backupsOriginRestoreNote,
+            if (backup.origin == BackupOrigin.manual) w.backupsManualNote,
             w.backupsKeyWhere,
           ].join(' '),
         ),

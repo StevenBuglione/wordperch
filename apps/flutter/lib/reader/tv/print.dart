@@ -118,11 +118,11 @@ class _TvPrintState extends State<TvPrint> {
     if (p.zoom > 1) p.scale(1);
   }
 
-  void _reveal() {
+  void _reveal([int at = 0]) {
     setState(() {
       _shown = true;
       _tells = false;
-      _at = 0;
+      _at = at;
     });
     _wait();
   }
@@ -276,15 +276,23 @@ class _TvPrintState extends State<TvPrint> {
     }
   }
 
-  Future<void> _pages() async {
+  Future<T?> _over<T>(Future<T?> Function() open) async {
+    final from = _at;
     _hide();
-    final page = await showTvPrintPages(context, p, widget.places);
+    final chosen = await open();
+    if (chosen == null && mounted) _reveal(from);
+    return chosen;
+  }
+
+  Future<void> _pages() async {
+    final page = await _over(() => showTvPrintPages(context, p, widget.places));
     if (page != null && mounted) p.to(page);
   }
 
   Future<void> _contents() async {
-    _hide();
-    final place = await showTvContents(context, r, widget.places, ways: false);
+    final place = await _over(
+      () => showTvContents(context, r, widget.places, ways: false),
+    );
     if (place == null || !mounted) return;
     p.to(p.layout.pageOf(r.edition.chapters[place.section], place.offset));
   }
@@ -328,10 +336,11 @@ class _TvPrintState extends State<TvPrint> {
         _hide();
         _zoom();
       }, icon: near ? Icons.zoom_out : Icons.zoom_in),
-      mark(w.readerComicDisplay, () {
-        _hide();
-        unawaited(showTvPrintDisplay(context, r));
-      }, icon: Icons.tune),
+      mark(
+        w.readerComicDisplay,
+        () => unawaited(_over(() => showTvPrintDisplay(context, r))),
+        icon: Icons.tune,
+      ),
       if (p.layout.hasText)
         mark(
           w.clientTextView,
@@ -339,10 +348,11 @@ class _TvPrintState extends State<TvPrint> {
           icon: Icons.text_fields,
         ),
       if (music != null && music.offered)
-        mark(w.musicTitle, () {
-          _hide();
-          unawaited(openCouchMusic(context, music));
-        }, icon: CornerIcons.music),
+        mark(
+          w.musicTitle,
+          () => unawaited(_over(() => openCouchMusic(context, music))),
+          icon: CornerIcons.music,
+        ),
     ];
   }
 

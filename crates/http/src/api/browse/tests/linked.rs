@@ -5,6 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use wordperch_accounts_api::upstream::{Binding, Upstream as _};
 use wordperch_content::helper::Helper;
+use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_store::now;
 use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{Account, OWNER};
@@ -165,6 +166,41 @@ async fn the_only_linked_library_shows_its_books_before_its_first_sync() {
         assert_eq!(ada.titles(path).await, ["Old Ledger"], "{path}");
     }
     assert_eq!(ada.synced(), 0, "the books came from the library itself");
+}
+
+#[tokio::test]
+async fn an_empty_library_shows_its_first_books_while_they_are_stored() {
+    type Syncing = <Tested as Services>::LibraryCatalogSync;
+    let ada = Linked::new().await;
+    let ada_id: String = ada
+        .house
+        .db
+        .query_row("SELECT principal_id FROM reader_account", [], |row| row.get(0))
+        .unwrap();
+    let store = ada.house.server.store().unwrap();
+    let now = now();
+    store
+        .write(|tx| -> wordperch_store::Result<()> { Ok(Syncing::begin(tx, &ada_id, LIBRARY, now)?) })
+        .unwrap();
+    ada.house
+        .db
+        .execute("UPDATE catalog_sync SET finished_at=started_at", [])
+        .unwrap();
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            Syncing::begin(tx, &ada_id, LIBRARY, now)?;
+            Ok(Syncing::totals(tx, &ada_id, LIBRARY, 3, 0)?)
+        })
+        .unwrap();
+    for path in ["home", "books"] {
+        assert_eq!(
+            ada.titles(path).await,
+            ["Old Ledger", "Riverside Tales", "The Lantern"],
+            "{path}"
+        );
+        assert_eq!(ada.ask(path).await["arriving"], "loading", "{path}");
+    }
+    assert_eq!(ada.synced(), 0);
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../server/settings_list.dart';
 
 bool keyFocused(BuildContext context) =>
@@ -124,14 +125,30 @@ class PillLine extends StatelessWidget {
   final VoidCallback open;
   final bool danger;
 
+  static const _least = 260.0;
+
   @override
-  Widget build(BuildContext context) => SettingsLine(
-    title,
-    detail: detail,
-    leading: leading,
-    trailing: ExcludeSemantics(child: PillLook(words, danger: danger)),
-    open: open,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      final pill = ExcludeSemantics(child: PillLook(words, danger: danger));
+      final least = MediaQuery.textScalerOf(context).scale(17) / 17 * _least;
+      return SettingsLine(
+        title,
+        detail: detail,
+        leading: leading,
+        trailing: room.maxWidth < least ? _PillBelow(pill) : pill,
+        open: open,
+      );
+    },
   );
+}
+
+class _PillBelow extends StatelessWidget implements WordedEnd {
+  const _PillBelow(this.pill);
+  final Widget pill;
+
+  @override
+  Widget build(BuildContext context) => pill;
 }
 
 class PillsBeside extends StatelessWidget {

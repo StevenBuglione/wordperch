@@ -25,9 +25,11 @@ class WaitingFiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FreshScope(
     child: PhoneOwnerStyle(
-      child: PhoneSettingsPage(context.words.ownerLibraryWaiting, rides: true, [
-        _Waiting(api, libraries),
-      ]),
+      child: PhoneSettingsPage(
+        context.words.ownerLibraryWaiting,
+        pictured: true,
+        [_Waiting(api, libraries)],
+      ),
     ),
   );
 }

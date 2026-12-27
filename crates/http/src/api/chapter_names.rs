@@ -390,6 +390,7 @@ mod tests {
             message_id: None,
             page: None,
             block: None,
+            book: None,
         }
     }
 

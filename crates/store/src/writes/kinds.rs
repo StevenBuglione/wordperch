@@ -1,3 +1,9 @@
+use rusqlite::{Connection, OptionalExtension as _};
+use serde_json::Value as Json;
+
+use super::query::columns_of;
+use super::{Row, WritesError};
+
 mod chats;
 mod choices;
 #[cfg(test)]
@@ -9,6 +15,7 @@ mod reading;
 
 pub(super) const FULL: &str = "1";
 pub(super) const PART: char = '@';
+pub(super) const OF_A_SOURCE: (&str, &str) = ("source", "source_state");
 pub(super) const BEFORE: &str = "@before";
 
 pub(super) struct Kind {
@@ -25,8 +32,15 @@ pub(super) struct Kind {
     pub(super) uncompared: &'static [&'static str],
     pub(super) follows: &'static [&'static str],
     pub(super) closes: Option<&'static str>,
+    pub(super) out_of_sight: Option<OutOfSight>,
     pub(super) only: &'static str,
     pub(super) parts: &'static [Part],
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum OutOfSight {
+    OnceSet(&'static str),
+    Unless(&'static str, &'static str),
 }
 
 #[derive(Clone, Copy)]
@@ -60,6 +74,19 @@ impl Kind {
         READER.iter().chain(book).chain(self.requires)
     }
 
+    pub(super) fn source_missing_in(&self, db: &Connection, row: &Row) -> Result<Option<String>, WritesError> {
+        let source = row.get("source").and_then(Json::as_str);
+        let Some(source) = source.filter(|_| self.requires.contains(&OF_A_SOURCE)) else {
+            return Ok(None);
+        };
+        let there = !columns_of(db, "main", "source_state")?.is_empty()
+            && db
+                .query_row("SELECT 1 FROM source_state WHERE source=?", [source], |_| Ok(()))
+                .optional()?
+                .is_some();
+        Ok((!there).then(|| source.to_owned()))
+    }
+
     pub(super) fn order(&self) -> String {
         if self.newer.is_empty() {
             return "1".to_owned();
@@ -69,6 +96,15 @@ impl Kind {
             .map(|c| format!("CAST(coalesce({c}, 0) AS INTEGER)"))
             .collect::<Vec<_>>()
             .join(", ")
+    }
+
+    pub(super) fn is_seen(&self, row: &Row) -> bool {
+        let held = |column: &str| row.get(column).filter(|value| !value.is_null());
+        match self.out_of_sight {
+            None => true,
+            Some(OutOfSight::OnceSet(column)) => held(column).is_none(),
+            Some(OutOfSight::Unless(column, shown)) => held(column).and_then(Json::as_str) == Some(shown),
+        }
     }
 
     pub(super) fn is_whole(&self) -> bool {
@@ -109,6 +145,7 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
         uncompared: &[],
         follows: &[],
         closes: None,
+        out_of_sight: None,
         only: FULL,
         parts: &[],
     }
@@ -147,9 +184,11 @@ pub(super) fn thing(table: &str) -> &'static str {
         "notebook_page" => "page",
         "notebook_rule" => "rule",
         "ai_thread" => "chat",
+        "ai_project" => "project",
         "reader_shelf" => "shelf",
         "screen_works" => "film",
         "helper" => "helper",
+        "source_state" => "source",
         _ => "study note",
     }
 }

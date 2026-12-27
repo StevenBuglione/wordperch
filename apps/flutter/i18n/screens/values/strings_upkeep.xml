@@ -11,10 +11,11 @@
     <string name="backups_waiting">Backup is about to start</string>
     <string name="backups_running">Backing up</string>
     <string name="backups_running_note">Everyone can keep reading. You can leave this page.</string>
-    <string name="backups_nightly_note">Your server backs itself up every night. It keeps a week of nightly backups and one from each of the four weeks before. Backups you make stay until you delete them.</string>
+    <string name="backups_nightly_note">Your server backs up every night. It keeps the last week, and one from each of the four weeks before.</string>
     <string name="backups_no_nightly_note">Nightly backups are turned off on this server.</string>
-    <string name="backups_key_note">Backups leave out your server’s key. Keep a copy of it somewhere else, or accounts connected to your server have to be connected again after a restore on another computer.</string>
-    <string name="backups_key_where">The key isn’t in here. It’s the file that ends in .tink in your server’s data folder.</string>
+    <string name="backups_elsewhere_note">Keep a copy elsewhere too.</string>
+    <string name="backups_manual_note">Backups you make stay until you delete them.</string>
+    <string name="backups_key_where">Your server’s key isn’t in here. Keep a copy of it too: without it, connected accounts have to be connected again after a restore on another computer. It’s the file that ends in .tink in your server’s data folder.</string>
     <string name="backups_saved">Saved backups</string>
     <string name="backups_origin_manual">Made by you</string>
     <string name="backups_origin_nightly">Nightly</string>
@@ -24,7 +25,7 @@
     <string name="backups_size">Size</string>
     <string name="backups_restore">Restore this backup</string>
     <string name="backups_restore_title">Restore this backup?</string>
-    <string name="backups_restore_body">%1$s\n\nYour server goes back to how it was then. Notes, highlights, reading places and settings changed since then are replaced for every reader. Keys you’ve revoked and passkeys that were removed don’t come back, and nobody regains access that was taken away. What someone has made private, stopped sharing or no longer allows since then stays that way.\n\nThe server backs up what you have now first, so you can undo this. Something shared or allowed after this backup may then need sharing or allowing again. It’s away for a minute or two, and everyone stays signed in.</string>
+    <string name="backups_restore_body">%1$s\n\nYour server goes back to how it was then. Notes, highlights, reading places and settings changed since then are replaced for every reader. Keys you’ve revoked and passkeys that were removed don’t come back, and nobody regains access that was taken away. What someone has made private, stopped sharing, closed to others or no longer allows since then stays that way.\n\nThe server backs up what you have now first, so you can undo this. Something shared or allowed after this backup may then need sharing or allowing again. It’s away for a minute or two, and everyone stays signed in.</string>
     <string name="backups_restore_confirm">Restore</string>
     <string name="backups_people_more">%1$s and %2$d more</string>
     <string name="backups_passwords_before">The password in this backup is different for: %1$s. They’ll sign in the way they did then, and the password and recovery code they have now will stop working.</string>
@@ -127,6 +128,10 @@
     <string name="updates_tonight">Your server updates by itself tonight, or you can update now.</string>
     <string name="updates_news">What’s new</string>
     <string name="updates_news_here">New in this version</string>
+    <plurals name="updates_brought_back">
+        <item quantity="one">%1$d thing the version before had no place for is back.</item>
+        <item quantity="other">%1$d things the version before had no place for are back.</item>
+    </plurals>
     <string name="updates_more">Read more</string>
     <string name="updates_now">Update now</string>
     <string name="updates_automatic">Update automatically</string>

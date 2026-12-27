@@ -21,6 +21,7 @@ import 'film_outside.dart';
 import 'film_panels.dart';
 import 'film_screen.dart';
 import 'next_card.dart';
+import 'silent_film.dart';
 import 'words.dart';
 
 class CouchPlayer extends StatefulWidget {
@@ -132,8 +133,11 @@ class _CouchPlayerState extends State<CouchPlayer>
     if (widget.session.sounding.on) unawaited(watching.pause());
   }
 
+  final _silent = SilentFilm();
+
   void _changed() {
     if (!mounted) return;
+    _silent.look(context, watching);
     if (watching.over && watching.next == null) return _leave();
     final offers = _nextShown || watching.trouble == FilmTrouble.away;
     if (_offers != offers) {
@@ -298,6 +302,7 @@ class _CouchPlayerState extends State<CouchPlayer>
         child: FilmStops(
           watching.trouble,
           34,
+          file: watching.file,
           again: FocusScope(
             node: _nextNode,
             child: CouchButton(

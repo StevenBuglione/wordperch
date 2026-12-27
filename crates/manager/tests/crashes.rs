@@ -103,6 +103,23 @@ fn a_rollback_finishes_and_keeps_new_writes(recover: Recovery, to: &Build) {
     });
 }
 
+fn an_update_after_going_back_brings_back_what_was_left_out(recover: Recovery) {
+    let to = build(2).upgrading();
+    for point in ["saved", "added", "returned"] {
+        let home = Home::went_back_from_yearly_dates(&to);
+        home.crash_at(&(Step::Keep, point.to_owned()));
+        update(&home, &to);
+        assert_eq!(home.yearly_dates().is_empty(), point == "saved", "{point}");
+        recover(&home);
+        assert!(home.manager().status().unwrap().operation.unwrap().finished, "{point}");
+        assert_eq!(
+            (home.running(), home.yearly_dates()),
+            (2, vec!["fair".to_owned()]),
+            "{point}"
+        );
+    }
+}
+
 fn a_failed_rollback_returns_to_the_newer_version(recover: Recovery) {
     let prepare = || {
         let home = started();
@@ -130,6 +147,11 @@ macro_rules! at_every_step {
             #[test]
             fn an_update_that_changes_the_database() {
                 an_update_leaves_a_working_server_and_all_data($recover, &build(2).upgrading());
+            }
+
+            #[test]
+            fn an_update_after_going_back() {
+                an_update_after_going_back_brings_back_what_was_left_out($recover);
             }
 
             #[test]

@@ -1,15 +1,19 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/reader/watch/inline_player.dart';
 
 class _Film extends VideoPlayerController {
-  _Film(super.address) : super.networkUrl();
+  _Film(super.address, this.size) : super.networkUrl();
+  final Size size;
 
   void now({bool? playing, bool? buffering}) => value = value.copyWith(
     isPlaying: playing,
     isBuffering: buffering,
     isInitialized: true,
+    size: size,
     duration: const Duration(minutes: 8),
   );
 
@@ -24,11 +28,13 @@ class _Film extends VideoPlayerController {
 }
 
 void main() {
-  Future<(InlineFilmPlayer, _Film, List<FilmState>)> open() async {
+  Future<(InlineFilmPlayer, _Film, List<FilmState>)> open([
+    Size size = const Size(1920, 1080),
+  ]) async {
     late final _Film film;
     final player = InlineFilmPlayer(
       (_) async => const [],
-      make: (address) => film = _Film(address),
+      make: (address) => film = _Film(address, size),
     );
     final seen = <FilmState>[];
     player.addListener(() {
@@ -55,6 +61,15 @@ void main() {
     expect(seen, [FilmState.waiting, FilmState.playing]);
     await t.pump(const Duration(seconds: 5));
     expect(player.state, FilmState.playing);
+    player.dispose();
+  });
+
+  testWidgets('A film with sound but no picture it can show has failed', (
+    t,
+  ) async {
+    final (player, film, _) = await open(Size.zero);
+    expect(player.state, FilmState.failed);
+    expect(film.value.isPlaying, isFalse);
     player.dispose();
   });
 

@@ -230,20 +230,26 @@ class _PhonePlayerState extends State<PhonePlayer> {
     final wide = size.width > size.height;
     final side = wide ? edge.left + 20 : 16.0;
     final top = edge.top + (wide ? 14 : 4);
-    final close = Positioned(
+    final right = wide ? edge.right + 20 : 16.0;
+    Widget head({bool sends = false}) => Positioned(
       top: top,
       left: side,
-      child: Row(
-        spacing: 10,
-        children: [
-          if (!widget.trailer && FilmRoute.of(context) != null)
-            RoundKey(
-              context.words.watchMinimize,
-              Icons.keyboard_arrow_down,
-              _minimize,
-            ),
-          RoundKey(context.words.commonClose, Icons.close, _leave),
-        ],
+      right: right,
+      child: GlassGroup(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            if (!widget.trailer && FilmRoute.of(context) != null)
+              RoundKey(
+                context.words.watchMinimize,
+                Icons.keyboard_arrow_down,
+                _minimize,
+              ),
+            RoundKey(context.words.commonClose, Icons.close, _leave),
+            if (sends) ...[const Spacer(), PlayOnTvKey(widget.session, _onTv)],
+          ],
+        ),
       ),
     );
     if (state == FilmState.failed) {
@@ -251,12 +257,13 @@ class _PhonePlayerState extends State<PhonePlayer> {
         FilmStops(
           watching.trouble,
           17,
+          file: watching.file,
           again: FrontButton(
             context.words.commonTryAgain,
             () => _does(watching.again),
           ),
         ),
-        close,
+        head(),
       ];
     }
     if (watching.over && next != null) {
@@ -284,7 +291,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
             ),
           ),
         ),
-        close,
+        head(),
       ];
     }
     final low = edge.bottom + (wide ? 10.0 : 22.0);
@@ -304,17 +311,13 @@ class _PhonePlayerState extends State<PhonePlayer> {
                 const IgnorePointer(
                   child: BesideGlass(ColoredBox(color: Color(0x66000000))),
                 ),
-                Center(child: _transport(context, state, wide)),
-                close,
-                if (!watching.trailer)
-                  Positioned(
-                    top: top,
-                    right: wide ? edge.right + 20 : 16,
-                    child: PlayOnTvKey(widget.session, _onTv),
-                  ),
+                Center(
+                  child: GlassGroup(child: _transport(context, state, wide)),
+                ),
+                head(sends: !watching.trailer),
                 Positioned(
                   left: side,
-                  right: wide ? edge.right + 20 : 16,
+                  right: right,
                   bottom: low,
                   child: Measured(_footHeight, child: _foot(context)),
                 ),
@@ -408,24 +411,42 @@ class _PhonePlayerState extends State<PhonePlayer> {
                       tracking: -.6,
                       lines: 2,
                     ),
+                    if (watching.silent)
+                      Semantics(
+                        liveRegion: true,
+                        child: text(
+                          filmSilent(words, watching.file),
+                          PhoneText.second.size,
+                          color: _soft,
+                        ),
+                      ),
                   ],
                 ),
               ),
             ),
-            if (subtitles.isNotEmpty)
-              Builder(
-                builder: (anchor) => RoundKey(
-                  words.watchSubtitles,
-                  Icons.subtitles_outlined,
-                  () => unawaited(_subtitles(anchor)),
-                ),
-              ),
-            if (sounds.length > 1)
-              Builder(
-                builder: (anchor) => RoundKey(
-                  words.watchSound,
-                  Icons.volume_up_outlined,
-                  () => unawaited(_sound(anchor)),
+            if (subtitles.isNotEmpty || sounds.length > 1)
+              GlassGroup(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
+                  children: [
+                    if (subtitles.isNotEmpty)
+                      Builder(
+                        builder: (anchor) => RoundKey(
+                          words.watchSubtitles,
+                          Icons.subtitles_outlined,
+                          () => unawaited(_subtitles(anchor)),
+                        ),
+                      ),
+                    if (sounds.length > 1)
+                      Builder(
+                        builder: (anchor) => RoundKey(
+                          words.watchSound,
+                          Icons.volume_up_outlined,
+                          () => unawaited(_sound(anchor)),
+                        ),
+                      ),
+                  ],
                 ),
               ),
           ],

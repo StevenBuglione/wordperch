@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -80,10 +81,12 @@ class _JournalCoversState extends State<JournalCovers> {
 
   void _tap(int i) {
     if (i == widget.chosen) return widget.open(widget.books[i]);
-    pages?.animateToPage(
-      i,
-      duration: motion(context, 420),
-      curve: const Cubic(.3, .9, .25, 1),
+    unawaited(
+      pages?.glideToPage(
+        i,
+        motion(context, 420),
+        along: const Cubic(.3, .9, .25, 1),
+      ),
     );
   }
 

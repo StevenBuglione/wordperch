@@ -132,21 +132,49 @@ class LeafQuote extends StatelessWidget {
     required this.words,
     required this.go,
     this.large = false,
-    this.marked = false,
+    this.marks = const [],
     super.key,
   });
   final BookLine line;
   final CatchUpWords words;
   final ValueChanged<BookLine> go;
-  final bool large, marked;
+  final bool large;
+  final List<String> marks;
+
+  static String _tidy(String words) => words
+      .trim()
+      .replaceAll(RegExp(r'\s*\n\s*'), '\n')
+      .replaceFirst(RegExp(r'[,;]$'), '…');
+
+  List<bool> _marked(String said) {
+    final lit = List.filled(said.length, false);
+    for (final mark in marks) {
+      final part = _tidy(mark), at = said.indexOf(part);
+      at < 0
+          ? lit.fillRange(0, said.length, true)
+          : lit.fillRange(at, at + part.length, true);
+    }
+    return lit;
+  }
+
+  List<TextSpan> _spans(String said, Color marker) {
+    final lit = _marked(said), spans = <TextSpan>[];
+    for (var from = 0, to = 1; to <= said.length; to++) {
+      if (to < said.length && lit[to] == lit[from]) continue;
+      spans.add(
+        TextSpan(
+          text: said.substring(from, to),
+          style: lit[from] ? TextStyle(backgroundColor: marker) : null,
+        ),
+      );
+      from = to;
+    }
+    return spans;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final look = LeafLook.of(context);
-    final said = line.words
-        .trim()
-        .replaceAll(RegExp(r'\s*\n\s*'), '\n')
-        .replaceFirst(RegExp(r'[,;]$'), '…');
+    final look = LeafLook.of(context), said = _tidy(line.words);
     return _Opens(
       line,
       said: said,
@@ -155,14 +183,14 @@ class LeafQuote extends StatelessWidget {
       named: !large,
       child: Text.rich(
         TextSpan(
-          text: said,
+          children: _spans(said, look.marker),
           style: type(
             large ? 20 : 17,
             book: true,
             optical: true,
-            color: large || marked ? look.ink : look.quiet,
+            color: large || marks.isNotEmpty ? look.ink : look.quiet,
             height: 1.4,
-          ).copyWith(backgroundColor: marked ? look.marker : null),
+          ),
         ),
       ),
     );
@@ -191,6 +219,56 @@ class LeafNote extends StatelessWidget {
       ),
     ),
   );
+}
+
+class LeafPerson extends StatelessWidget {
+  const LeafPerson(
+    this.met, {
+    required this.words,
+    required this.go,
+    super.key,
+  });
+  final CatchUpItem met;
+  final CatchUpWords words;
+  final ValueChanged<BookLine> go;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = LeafLook.of(context);
+    return _Opens(
+      met.from,
+      said: '${met.name}. ${met.words}',
+      words: words,
+      go: go,
+      named: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 1,
+        children: [
+          Text(
+            met.name,
+            style: type(
+              17,
+              weight: FontWeight.w600,
+              color: look.ink,
+              tracking: -.3,
+              height: 1.3,
+            ),
+          ),
+          Text(
+            met.words,
+            style: type(
+              17,
+              book: true,
+              optical: true,
+              color: look.quiet,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Opens extends StatelessWidget {
