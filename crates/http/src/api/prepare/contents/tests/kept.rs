@@ -100,6 +100,27 @@ async fn books_with_notes_or_a_place_are_looked_at_once_and_only_those() {
 }
 
 #[tokio::test]
+async fn a_parts_own_page_is_told_by_the_part_to_plugins_and_has_no_number() {
+    let book = Prepared::earlier("harbour-nav.epub").unwrap();
+    let (first, _) = marked(
+        &book,
+        &[(0, 5), (0, 10), (1, 5)],
+        &["Part One", "Chapter 7", "Chapter 8"],
+    );
+    of_edition(&book.server, &book.edition).await.unwrap();
+    let at = |offset| {
+        let name = Printed::chapter_name(&book.db, &book.edition, &first, offset).unwrap();
+        (
+            Printed::chapter_at(&book.db, &book.edition, &first, offset).unwrap(),
+            name,
+        )
+    };
+    assert_eq!(at(4), (None, None), "nothing in the contents is before it");
+    assert_eq!(at(5), (None, Some("Part One".to_owned())));
+    assert_eq!(at(10), (Some(7), Some("Chapter 7".to_owned())));
+}
+
+#[tokio::test]
 async fn a_missing_book_is_tried_once_and_read_when_it_is_back() {
     let book = Prepared::earlier("harbour-nav.epub").unwrap();
     let (originals, away) = (book.server.prepare.dirs.originals(), book.state.path().join("away"));

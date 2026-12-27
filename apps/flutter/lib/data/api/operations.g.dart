@@ -630,6 +630,7 @@ enum Operation {
   forgetVideoHistory('DELETE', '/api/v2/me/video/history'),
   playPart('GET', '/api/v2/play/{part}'),
   playSubtitles('GET', '/api/v2/play/{part}/subtitles'),
+  playSubtitleFile('GET', '/api/v2/play/{part}/subtitles/{track}'),
   displayVideo('GET', '/api/v2/display/me/video'),
   displayVideoContinue('GET', '/api/v2/display/me/video/continue'),
   displayVideoWork('GET', '/api/v2/display/me/video/works/{work}'),

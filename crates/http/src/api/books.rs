@@ -176,10 +176,13 @@ async fn book_notes<S: Services>(
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
-    let listed = in_book(api, &reader, false, move |db, g, _| {
-        Ok(S::LibraryNotes::for_book(db, &g.id, &book)?)
+    let (listed, editions) = in_book(api, &reader, false, move |db, g, _| {
+        let listed = S::LibraryNotes::for_book(db, &g.id, &book)?;
+        let editions = chapter_names::editions::<S>(db, &g.id, listed.iter().map(|note| &note.book_id))?;
+        Ok((listed, editions))
     })
     .await?;
+    let listed = chapter_names::notes(api, &editions, listed).await;
     Ok(ok(&json!({ "notes": listed, "forms": S::LibraryNotebook::forms() })))
 }
 

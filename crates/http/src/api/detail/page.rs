@@ -1,6 +1,7 @@
 use wordperch_library_api::notebook::Notebook as _;
 use wordperch_study_api::notes::Notes as _;
 mod about;
+mod gone;
 mod notes;
 
 use std::collections::{HashMap, HashSet};
@@ -40,6 +41,7 @@ use super::super::prepare;
 use super::names;
 use crate::Services;
 pub(in crate::api) use about::About;
+pub(super) use gone::gone_page;
 use notes::{note_card, study_notes};
 
 const FINISHED_PERCENT: i32 = 99;

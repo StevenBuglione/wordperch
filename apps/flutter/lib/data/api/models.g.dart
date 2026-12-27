@@ -1518,7 +1518,7 @@ final class AdminHome {
     required this.aiAvailable,
     this.frozen,
     this.pinned,
-    required this.holidays,
+    this.holidays,
     required this.themes,
     required this.dates,
     required this.today,
@@ -1530,7 +1530,7 @@ final class AdminHome {
     aiAvailable: switch (json['aiAvailable']) { final v? => v as bool, _ => throw const FormatException('aiAvailable') },
     frozen: switch (json['frozen']) { null => null, final v => v as String },
     pinned: switch (json['pinned']) { null => null, final v => v as String },
-    holidays: switch (json['holidays']) { final v? => v as bool, _ => throw const FormatException('holidays') },
+    holidays: switch (json['holidays']) { null => null, final v => v as bool },
     themes: switch (json['themes']) { final v? => [for (final e in v as List) AdminHomeTheme.fromJson(e as Json)], _ => throw const FormatException('themes') },
     dates: switch (json['dates']) { final v? => [for (final e in v as List) AdminHomeDate.fromJson(e as Json)], _ => throw const FormatException('dates') },
     today: switch (json['today']) { final v? => AdminHomeEdition.fromJson(v as Json), _ => throw const FormatException('today') },
@@ -1541,7 +1541,7 @@ final class AdminHome {
   final bool aiAvailable;
   final String? frozen;
   final String? pinned;
-  final bool holidays;
+  final bool? holidays;
   final List<AdminHomeTheme> themes;
   final List<AdminHomeDate> dates;
   final AdminHomeEdition today;
@@ -1552,7 +1552,7 @@ final class AdminHome {
     'aiAvailable': aiAvailable,
     if (frozen != null) 'frozen': frozen!,
     if (pinned != null) 'pinned': pinned!,
-    'holidays': holidays,
+    if (holidays != null) 'holidays': holidays!,
     'themes': [for (final e in themes) e.toJson()],
     'dates': [for (final e in dates) e.toJson()],
     'today': today.toJson(),
@@ -1603,7 +1603,7 @@ final class AdminHomeDate {
     required this.starts,
     required this.ends,
     required this.words,
-    required this.yearly,
+    this.yearly,
     required this.off,
   });
 
@@ -1613,7 +1613,7 @@ final class AdminHomeDate {
     starts: switch (json['starts']) { final v? => v as String, _ => throw const FormatException('starts') },
     ends: switch (json['ends']) { final v? => v as String, _ => throw const FormatException('ends') },
     words: switch (json['words']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('words') },
-    yearly: switch (json['yearly']) { final v? => v as bool, _ => throw const FormatException('yearly') },
+    yearly: switch (json['yearly']) { null => null, final v => v as bool },
     off: switch (json['off']) { final v? => v as bool, _ => throw const FormatException('off') },
   );
 
@@ -1622,7 +1622,7 @@ final class AdminHomeDate {
   final String starts;
   final String ends;
   final List<String> words;
-  final bool yearly;
+  final bool? yearly;
   final bool off;
 
   Json toJson() => {
@@ -1631,7 +1631,7 @@ final class AdminHomeDate {
     'starts': starts,
     'ends': ends,
     'words': words,
-    'yearly': yearly,
+    if (yearly != null) 'yearly': yearly!,
     'off': off,
   };
 }
@@ -7226,6 +7226,34 @@ final class BookCatchUp {
   };
 }
 
+final class BookCopy {
+  const BookCopy({
+    required this.id,
+    required this.library,
+    this.format,
+    this.bytes,
+  });
+
+  factory BookCopy.fromJson(Json json) => BookCopy(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    library: switch (json['library']) { final v? => v as String, _ => throw const FormatException('library') },
+    format: switch (json['format']) { null => null, final v => v as String },
+    bytes: switch (json['bytes']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String id;
+  final String library;
+  final String? format;
+  final int? bytes;
+
+  Json toJson() => {
+    'id': id,
+    'library': library,
+    if (format != null) 'format': format!,
+    if (bytes != null) 'bytes': bytes!,
+  };
+}
+
 final class BookDetail {
   const BookDetail({
     required this.book,
@@ -7239,6 +7267,8 @@ final class BookDetail {
     this.series,
     this.shared,
     this.ownCover,
+    this.copies,
+    this.unavailable,
   });
 
   factory BookDetail.fromJson(Json json) => BookDetail(
@@ -7253,6 +7283,8 @@ final class BookDetail {
     series: switch (json['series']) { null => null, final v => BookSeries.fromJson(v as Json) },
     shared: switch (json['shared']) { null => null, final v => v as bool },
     ownCover: switch (json['ownCover']) { null => null, final v => BookOwnCover.fromJson(v as Json) },
+    copies: switch (json['copies']) { null => null, final v => [for (final e in v as List) BookCopy.fromJson(e as Json)] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final HomeBook book;
@@ -7266,6 +7298,8 @@ final class BookDetail {
   final BookSeries? series;
   final bool? shared;
   final BookOwnCover? ownCover;
+  final List<BookCopy>? copies;
+  final bool? unavailable;
 
   Json toJson() => {
     'book': book.toJson(),
@@ -7279,6 +7313,8 @@ final class BookDetail {
     if (series != null) 'series': series!.toJson(),
     if (shared != null) 'shared': shared!,
     if (ownCover != null) 'ownCover': ownCover!.toJson(),
+    if (copies != null) 'copies': [for (final e in copies!) e.toJson()],
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 
@@ -7456,6 +7492,7 @@ final class BookJournal {
     required this.questions,
     required this.scraps,
     required this.scrapCount,
+    this.unnumbered,
     this.next,
     this.canMakeOnePage,
   });
@@ -7468,6 +7505,7 @@ final class BookJournal {
     questions: switch (json['questions']) { final v? => [for (final e in v as List) NoteQuestion.fromJson(e as Json)], _ => throw const FormatException('questions') },
     scraps: switch (json['scraps']) { final v? => [for (final e in v as List) NoteScrap.fromJson(e as Json)], _ => throw const FormatException('scraps') },
     scrapCount: switch (json['scrapCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('scrapCount') },
+    unnumbered: switch (json['unnumbered']) { null => null, final v => [for (final e in v as List) NoteUnnumbered.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => v as String },
     canMakeOnePage: switch (json['canMakeOnePage']) { null => null, final v => v as bool },
   );
@@ -7479,6 +7517,7 @@ final class BookJournal {
   final List<NoteQuestion> questions;
   final List<NoteScrap> scraps;
   final int scrapCount;
+  final List<NoteUnnumbered>? unnumbered;
   final String? next;
   final bool? canMakeOnePage;
 
@@ -7490,6 +7529,7 @@ final class BookJournal {
     'questions': [for (final e in questions) e.toJson()],
     'scraps': [for (final e in scraps) e.toJson()],
     'scrapCount': scrapCount,
+    if (unnumbered != null) 'unnumbered': [for (final e in unnumbered!) e.toJson()],
     if (next != null) 'next': next!,
     if (canMakeOnePage != null) 'canMakeOnePage': canMakeOnePage!,
   };
@@ -9955,6 +9995,7 @@ final class DisplayBookOpen {
     this.revision,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory DisplayBookOpen.fromJson(Json json) => DisplayBookOpen(
@@ -9969,6 +10010,7 @@ final class DisplayBookOpen {
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     layout: switch (json['layout']) { null => null, final v => DisplayBookOpenLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => DisplayBookOpenPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -9982,6 +10024,7 @@ final class DisplayBookOpen {
   final int? revision;
   final DisplayBookOpenLayout? layout;
   final DisplayBookOpenPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -9995,6 +10038,7 @@ final class DisplayBookOpen {
     if (revision != null) 'revision': revision!,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -10021,6 +10065,7 @@ final class DisplayCinemaNote {
     required this.title,
     required this.bookTitle,
     required this.chapter,
+    this.chapterTitle,
     required this.body,
     required this.createdAt,
     this.kind,
@@ -10038,6 +10083,7 @@ final class DisplayCinemaNote {
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
     chapter: switch (json['chapter']) { final v? => v as String, _ => throw const FormatException('chapter') },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     kind: switch (json['kind']) { null => null, final v => v as String },
@@ -10054,6 +10100,7 @@ final class DisplayCinemaNote {
   final String title;
   final String bookTitle;
   final String chapter;
+  final String? chapterTitle;
   final String body;
   final int createdAt;
   final String? kind;
@@ -10070,6 +10117,7 @@ final class DisplayCinemaNote {
     'title': title,
     'bookTitle': bookTitle,
     'chapter': chapter,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'body': body,
     'createdAt': createdAt,
     if (kind != null) 'kind': kind!,
@@ -17111,6 +17159,26 @@ final class NoteTrialRequest {
   };
 }
 
+final class NoteUnnumbered {
+  const NoteUnnumbered({
+    required this.title,
+    this.after,
+  });
+
+  factory NoteUnnumbered.fromJson(Json json) => NoteUnnumbered(
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    after: switch (json['after']) { null => null, final v => (v as num).toInt() },
+  );
+
+  final String title;
+  final int? after;
+
+  Json toJson() => {
+    'title': title,
+    if (after != null) 'after': after!,
+  };
+}
+
 final class NotebookBook {
   const NotebookBook({
     required this.book,
@@ -17786,6 +17854,26 @@ enum PersonRole {
   );
 
   String toJson() => wire;
+}
+
+final class PlaceElsewhere {
+  const PlaceElsewhere({
+    required this.href,
+    required this.offset,
+  });
+
+  factory PlaceElsewhere.fromJson(Json json) => PlaceElsewhere(
+    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
+    offset: switch (json['offset']) { final v? => (v as num).toInt(), _ => throw const FormatException('offset') },
+  );
+
+  final String href;
+  final int offset;
+
+  Json toJson() => {
+    'href': href,
+    'offset': offset,
+  };
 }
 
 final class PluginChange {
@@ -19677,6 +19765,7 @@ final class ReaderNote {
     required this.quote,
     required this.body,
     this.chapter,
+    this.chapterTitle,
     required this.createdAt,
     required this.updatedAt,
     this.placement,
@@ -19693,6 +19782,7 @@ final class ReaderNote {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
     placement: switch (json['placement']) { null => null, final v => v as String },
@@ -19708,6 +19798,7 @@ final class ReaderNote {
   final String quote;
   final String body;
   final int? chapter;
+  final String? chapterTitle;
   final int createdAt;
   final int updatedAt;
   final String? placement;
@@ -19723,6 +19814,7 @@ final class ReaderNote {
     'quote': quote,
     'body': body,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
     if (placement != null) 'placement': placement!,
@@ -20452,6 +20544,7 @@ final class ReadingCopy {
     required this.textVersion,
     this.layout,
     this.placeNotice,
+    this.placeElsewhere,
   });
 
   factory ReadingCopy.fromJson(Json json) => ReadingCopy(
@@ -20461,6 +20554,7 @@ final class ReadingCopy {
     textVersion: switch (json['textVersion']) { final v? => v as String, _ => throw const FormatException('textVersion') },
     layout: switch (json['layout']) { null => null, final v => ReadingCopyLayout.fromJson(v) },
     placeNotice: switch (json['placeNotice']) { null => null, final v => ReadingCopyPlaceNotice.fromJson(v) },
+    placeElsewhere: switch (json['placeElsewhere']) { null => null, final v => PlaceElsewhere.fromJson(v as Json) },
   );
 
   final String editionId;
@@ -20469,6 +20563,7 @@ final class ReadingCopy {
   final String textVersion;
   final ReadingCopyLayout? layout;
   final ReadingCopyPlaceNotice? placeNotice;
+  final PlaceElsewhere? placeElsewhere;
 
   Json toJson() => {
     'editionId': editionId,
@@ -20477,6 +20572,7 @@ final class ReadingCopy {
     'textVersion': textVersion,
     if (layout != null) 'layout': layout!.toJson(),
     if (placeNotice != null) 'placeNotice': placeNotice!.toJson(),
+    if (placeElsewhere != null) 'placeElsewhere': placeElsewhere!.toJson(),
   };
 }
 
@@ -21376,22 +21472,30 @@ final class RemoteTrack {
     required this.id,
     this.name_,
     this.language,
+    this.forced,
+    this.sounds,
   });
 
   factory RemoteTrack.fromJson(Json json) => RemoteTrack(
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     name_: switch (json['name']) { null => null, final v => v as String },
     language: switch (json['language']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
   );
 
   final String id;
   final String? name_;
   final String? language;
+  final bool? forced;
+  final bool? sounds;
 
   Json toJson() => {
     'id': id,
     if (name_ != null) 'name': name_!,
     if (language != null) 'language': language!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
   };
 }
 
@@ -23704,6 +23808,7 @@ final class ShelfBook {
     this.estimate,
     this.summary,
     this.genres,
+    this.unavailable,
   });
 
   factory ShelfBook.fromJson(Json json) => ShelfBook(
@@ -23729,6 +23834,7 @@ final class ShelfBook {
     estimate: switch (json['estimate']) { null => null, final v => v as bool },
     summary: switch (json['summary']) { null => null, final v => v as String },
     genres: switch (json['genres']) { null => null, final v => [for (final e in v as List) e as String] },
+    unavailable: switch (json['unavailable']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -23753,6 +23859,7 @@ final class ShelfBook {
   final bool? estimate;
   final String? summary;
   final List<String>? genres;
+  final bool? unavailable;
 
   Json toJson() => {
     'id': id,
@@ -23777,6 +23884,7 @@ final class ShelfBook {
     if (estimate != null) 'estimate': estimate!,
     if (summary != null) 'summary': summary!,
     if (genres != null) 'genres': genres!,
+    if (unavailable != null) 'unavailable': unavailable!,
   };
 }
 
@@ -26495,6 +26603,7 @@ final class VideoPlay {
     this.durationMs,
     required this.reportEverySeconds,
     required this.marks,
+    this.subtitles,
     this.next,
   });
 
@@ -26506,6 +26615,7 @@ final class VideoPlay {
     durationMs: switch (json['durationMs']) { null => null, final v => (v as num).toInt() },
     reportEverySeconds: switch (json['reportEverySeconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('reportEverySeconds') },
     marks: switch (json['marks']) { final v? => [for (final e in v as List) VideoMark.fromJson(e as Json)], _ => throw const FormatException('marks') },
+    subtitles: switch (json['subtitles']) { null => null, final v => [for (final e in v as List) VideoSubtitleFile.fromJson(e as Json)] },
     next: switch (json['next']) { null => null, final v => VideoCard.fromJson(v as Json) },
   );
 
@@ -26516,6 +26626,7 @@ final class VideoPlay {
   final int? durationMs;
   final int reportEverySeconds;
   final List<VideoMark> marks;
+  final List<VideoSubtitleFile>? subtitles;
   final VideoCard? next;
 
   Json toJson() => {
@@ -26526,6 +26637,7 @@ final class VideoPlay {
     if (durationMs != null) 'durationMs': durationMs!,
     'reportEverySeconds': reportEverySeconds,
     'marks': [for (final e in marks) e.toJson()],
+    if (subtitles != null) 'subtitles': [for (final e in subtitles!) e.toJson()],
     if (next != null) 'next': next!.toJson(),
   };
 }
@@ -26642,11 +26754,49 @@ final class VideoShelf {
   };
 }
 
+final class VideoSubtitleFile {
+  const VideoSubtitleFile({
+    required this.id,
+    required this.address,
+    this.language,
+    this.name_,
+    this.forced,
+    this.sounds,
+  });
+
+  factory VideoSubtitleFile.fromJson(Json json) => VideoSubtitleFile(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    address: switch (json['address']) { final v? => v as String, _ => throw const FormatException('address') },
+    language: switch (json['language']) { null => null, final v => v as String },
+    name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
+  );
+
+  final String id;
+  final String address;
+  final String? language;
+  final String? name_;
+  final bool? forced;
+  final bool? sounds;
+
+  Json toJson() => {
+    'id': id,
+    'address': address,
+    if (language != null) 'language': language!,
+    if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
+  };
+}
+
 final class VideoSubtitleTrack {
   const VideoSubtitleTrack({
     required this.id,
     this.language,
     this.name_,
+    this.forced,
+    this.sounds,
     required this.lines,
   });
 
@@ -26654,18 +26804,24 @@ final class VideoSubtitleTrack {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     language: switch (json['language']) { null => null, final v => v as String },
     name_: switch (json['name']) { null => null, final v => v as String },
+    forced: switch (json['forced']) { null => null, final v => v as bool },
+    sounds: switch (json['sounds']) { null => null, final v => v as bool },
     lines: switch (json['lines']) { final v? => [for (final e in v as List) VideoLine.fromJson(e as Json)], _ => throw const FormatException('lines') },
   );
 
   final String id;
   final String? language;
   final String? name_;
+  final bool? forced;
+  final bool? sounds;
   final List<VideoLine> lines;
 
   Json toJson() => {
     'id': id,
     if (language != null) 'language': language!,
     if (name_ != null) 'name': name_!,
+    if (forced != null) 'forced': forced!,
+    if (sounds != null) 'sounds': sounds!,
     'lines': [for (final e in lines) e.toJson()],
   };
 }

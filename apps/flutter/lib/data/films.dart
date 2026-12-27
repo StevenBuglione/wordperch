@@ -31,6 +31,15 @@ enum FilmOrder { title, added }
 
 enum Told { saved, forgotten, lost }
 
+typedef FilmSubtitles = ({
+  String id,
+  Uri address,
+  String? name,
+  String? language,
+  bool forced,
+  bool sounds,
+});
+
 class Films extends ChangeNotifier {
   Films(this.api, {this.offline = false}) : _calls = ApiCalls(api);
   final Api api;
@@ -138,6 +147,18 @@ class Films extends ChangeNotifier {
   }
 
   Uri addressOf(VideoPlay play) => api.server.resolve(play.address);
+
+  List<FilmSubtitles> besideOf(VideoPlay play) => [
+    for (final one in play.subtitles ?? const <VideoSubtitleFile>[])
+      (
+        id: one.id,
+        address: api.server.resolve(one.address),
+        name: one.name_,
+        language: one.language,
+        forced: one.forced ?? false,
+        sounds: one.sounds ?? false,
+      ),
+  ];
 
   Future<List<VideoSubtitleTrack>> subtitlesOf(Uri film) async {
     try {

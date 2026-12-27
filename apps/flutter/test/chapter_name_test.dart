@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/book_outline.dart';
+import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/reader/chapter_name.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/notes/placed.dart';
 
 import 'support/phone_tour.dart';
 
@@ -103,6 +105,37 @@ void main() {
       ]) {
         expect(namedChapter(words, number, title), said, reason: title);
       }
+    });
+  });
+
+  testWidgets('A kept note says the name of its chapter in the same words', (
+    tester,
+  ) async {
+    await PhoneTour.run(tester, screen: const Size(390, 844), (tour) async {
+      final words = tour.context.words;
+      String place(Object? chapter, String? title, {String? placement}) =>
+          NoteFacts({
+            'id': 'n',
+            'chapter': ?chapter,
+            'chapterTitle': ?title,
+            'placement': ?placement,
+          }).placeIn(words);
+      expect(place('Chapter 7', 'The Oiled Gate'), 'Chapter 7, The Oiled Gate');
+      expect(place('Chapter 7', null), 'Chapter 7');
+      expect(place('text/part-2.xhtml', 'Part Two'), 'Part Two');
+      expect(place('text/part-2.xhtml', null), isEmpty);
+      for (final file in [
+        'part-2.xhtml',
+        'part-2.html',
+        'PART-2.HTM',
+        'part-2.xml',
+        'part-2.xhtml#7',
+      ]) {
+        expect(place(file, 'Part Two'), 'Part Two', reason: file);
+        expect(place(file, null), isEmpty, reason: file);
+      }
+      expect(place('The .html Years', null), 'The .html Years');
+      expect(place('Chapter 7', 'The Oiled Gate', placement: 'left'), isEmpty);
     });
   });
 }

@@ -674,6 +674,11 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   simulated TV, one Wi-Fi network marked as metered kept the book's still card, and unmarked it played the trailer.
 - **The plugin** is on the Plugins page like every other one: get, turn off, remove. Removing it keeps the files, the
   links and who may watch.
+- **Which subtitle file belongs to which film.** *Video files* takes a file that starts with the film's name, such as
+  `Tide (2020).en.forced.srt`, in the film's folder or a folder called `Subs` or `Subtitles` there, also in a folder of
+  the film's name inside it. A film alone in its folder has every such file there, and an episode those with its number.
+  What stands after the name tells the language (a code or a name), `forced`, and `sdh` or `cc`. Files that could belong
+  to two films are left out. A film has at most 40.
 - **Who may use the contract.** `plugins/draft/video.wit` is offered only to builds listed in
   `plugins/draft/allowed.sha256`. A new version of Video files needs its digest
   there, on the [shelf](plugin-collection.md) and in the review ledger.
@@ -693,10 +698,20 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   stands in the line of facts.
 - **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the
   trailers, so our own controls lie over it on every device. The phone offers a choice of sound where its system does.
-- **Subtitles.** The TV shows those Media3 finds in the file. For phone, iPad and web the server reads the text tracks
-  of an MP4 or MOV file (`tx3g` and `text`) in its isolated helper, and `GET /api/v2/play/{part}/subtitles` sends them
-  for the ticket of the film that plays, never longer than it plays. Other kinds, and Matroska and WebM files, have no
-  subtitles there yet. They are off until chosen, for each film and episode.
+- **Subtitles inside a film.** The TV shows those Media3 finds in the file. For phone, iPad and web the server reads the
+  text tracks of an MP4 or MOV file (`tx3g` and `text`) in its isolated helper, and `GET
+  /api/v2/play/{part}/subtitles` sends them for the ticket of the film that plays, never longer than it plays. Other
+  kinds, and tracks inside Matroska and WebM files, are not read there yet.
+- **Subtitle files beside a film** (`.srt` and `.vtt`) work on every device and with every kind of film. The plugin says
+  which files there are, for which copy, in which language, and whether they are only for other languages (*forced*) or
+  also tell the sounds. The answer to starting a film names them, and `GET /api/v2/play/{part}/subtitles/{track}` sends
+  one as WebVTT, for the TV. Phone, iPad and web get them after the inner ones in the list above. Both ask for the film's
+  own ticket, so who may watch and up to which age is checked as for the film. A file that has gone since is sent empty,
+  so the film doesn't stop. Trailers have none.
+- **Older text encodings.** The helper turns every file into UTF-8. It looks for a byte order mark, then for UTF-8 and
+  UTF-16, and then takes the encoding its language was usually written in, such as Windows-1251 for Russian. Without a
+  language it guesses from the letters. Styles, positions and fonts are dropped.
+- **Subtitles are off until chosen**, for each film and episode.
 - **The pause view** has *Info*, *Scenes* and *Continue Watching*. Scenes are the chapters in the file. One the reader
   hasn't reached shows its number and time, without a picture or a name.
 - **No spoilers from a film.** On the page of an unfinished book, its film shows a picture and title only. The film's

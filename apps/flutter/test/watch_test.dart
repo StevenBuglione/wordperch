@@ -244,9 +244,7 @@ void main() {
     _visit(
       'asks which subtitles',
       tv: true,
-      plays: () => PretendPlayer(
-        subtitles: const [(id: '0', name: null, language: 'eng')],
-      ),
+      plays: () => PretendPlayer(subtitles: [track('0', null, 'eng')]),
       (scene) async {
         await scene.play('lamp');
         await scene.press(LogicalKeyboardKey.select);
@@ -261,9 +259,7 @@ void main() {
     _visit(
       'keeps the buttons after a long look at the subtitles',
       tv: true,
-      plays: () => PretendPlayer(
-        subtitles: const [(id: '0', name: null, language: 'eng')],
-      ),
+      plays: () => PretendPlayer(subtitles: [track('0', null, 'eng')]),
       (scene) async {
         await scene.play('lamp');
         await scene.press(LogicalKeyboardKey.select);
@@ -482,10 +478,7 @@ void main() {
     _visit(
       'shows the subtitles of a film above its buttons',
       plays: () => PretendPlayer(
-        subtitles: const [
-          (id: '0', name: null, language: 'eng'),
-          (id: '1', name: 'Para el mar', language: 'spa'),
-        ],
+        subtitles: [track('0', null, 'eng'), track('1', 'Para el mar', 'spa')],
       ),
       (scene) async {
         await scene.play('lamp');
@@ -916,11 +909,8 @@ void main() {
       appearance: appearance,
       made: made ?? drawn,
       plays: () => PretendPlayer(
-        sounds: const [
-          (id: '0', name: null, language: 'eng'),
-          (id: '1', name: null, language: 'spa'),
-        ],
-        subtitles: const [(id: '0', name: null, language: 'eng')],
+        sounds: [track('0', null, 'eng'), track('1', null, 'spa')],
+        subtitles: [track('0', null, 'eng')],
       )..sound = '0',
       (scene) async {
         await scene.tour.loadPictures();

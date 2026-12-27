@@ -26,6 +26,7 @@ class WideBook extends StatelessWidget {
     required this.beside,
     required this.read,
     required this.listen,
+    required this.notes,
     required this.retry,
     required this.whole,
     required this.showWhole,
@@ -44,7 +45,7 @@ class WideBook extends StatelessWidget {
   final List<Widget> Function(Details detail) beside;
   final ValueChanged<CatalogBook> read, listen;
   final ValueChanged<String>? writer;
-  final VoidCallback retry, showWhole;
+  final VoidCallback retry, showWhole, notes;
   final bool whole;
   final Key? jacketKey;
 
@@ -88,6 +89,7 @@ class WideBook extends StatelessWidget {
               beside: beside,
               read: read,
               listen: listen,
+              notes: notes,
               whole: whole,
               showWhole: showWhole,
               writer: writer,

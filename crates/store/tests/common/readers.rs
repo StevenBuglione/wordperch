@@ -2,6 +2,8 @@
 mod editions;
 #[path = "readers/facts.rs"]
 mod facts;
+#[path = "readers/films.rs"]
+mod films;
 #[path = "readers/helped.rs"]
 mod helped;
 #[path = "readers/history.rs"]
@@ -26,10 +28,11 @@ const FILMS: u64 = 141;
 const AUDIOBOOKS: u64 = 142;
 const CORRECTED_CHAPTERS: u64 = 145;
 pub(crate) const WATCHING: u64 = 149;
-const HELPERS: u64 = 150;
+pub(crate) const HELPERS: u64 = 150;
+const FILM_SUBTITLES: u64 = 151;
 
 pub(crate) fn history() -> impl Iterator<Item = &'static (u64, &'static [&'static str])> {
-    history::HISTORY.iter().chain(helped::HELPED)
+    history::HISTORY.iter().chain(films::FILM_HISTORY).chain(helped::HELPED)
 }
 
 pub(crate) fn facts() -> impl Iterator<Item = &'static Fact> {

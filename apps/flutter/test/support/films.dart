@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/domain/search_words.dart';
 
@@ -394,10 +395,19 @@ class FilmServer {
   }
 }
 
+FilmTrack track(
+  String id,
+  String? name,
+  String? language, {
+  bool forced = false,
+  bool sounds = false,
+}) => (id: id, name: name, language: language, forced: forced, sounds: sounds);
+
 class PretendPlayer extends ChangeNotifier implements FilmPlayer {
   PretendPlayer({this.sounds = const [], this.subtitles = const []});
   final opened = <Uri>[];
   final heard = <String>[];
+  List<FilmSubtitles> beside = const [];
   @override
   final List<FilmTrack> sounds, subtitles;
   @override
@@ -418,7 +428,12 @@ class PretendPlayer extends ChangeNotifier implements FilmPlayer {
   }
 
   @override
-  Future<void> open(Uri address, {required Duration start}) async {
+  Future<void> open(
+    Uri address, {
+    required Duration start,
+    List<FilmSubtitles> beside = const [],
+  }) async {
+    this.beside = beside;
     opened.add(address);
     closed = false;
     becomes(FilmState.playing, at: start);

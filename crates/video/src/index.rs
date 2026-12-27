@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_store::{CachedReads as _, Error, Result};
 use wordperch_video_api::{Changes, Entry, IDENTIFIERS, Identifier, Identity, Item, Kind, Section};
 
-use crate::{access, episodes, works};
+use crate::{access, episodes, subtitles, works};
 
 pub(crate) fn begin(tx: &Transaction<'_>, source: &str, readers: &[String], now: i64) -> Result<()> {
     let new = tx.execute(
@@ -167,6 +167,7 @@ fn keep(tx: &Transaction<'_>, source: &str, entry: &Entry, now: i64) -> Result<(
             ],
         )?;
     }
+    subtitles::keep(tx, source, &item.id, &entry.subtitles)?;
     told(tx, source, entry)?;
     match item.kind {
         Kind::Film | Kind::Series => place(tx, source, item, now)?,

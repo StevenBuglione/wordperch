@@ -140,6 +140,7 @@ const EXCEPTIONS: &[Exception] = &[
             "video_pictures",
             "video_sections",
             "video_sources",
+            "video_subtitles",
             "video_versions",
             "work_alias",
             "work_first_published",

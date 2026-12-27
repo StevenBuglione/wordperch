@@ -74,19 +74,21 @@ class BookActions extends StatefulWidget {
 }
 
 class _Places {
-  _Places(BookMenuAnswers answers)
+  _Places(BookMenuAnswers answers, {required bool readable})
     : screens = [
         for (final screen in answers.screens)
-          if (answers.waitsFor(screen) || answers.on(screen) != null) screen,
+          if (readable &&
+              (answers.waitsFor(screen) || answers.on(screen) != null))
+            screen,
       ],
-      lends = !answers.loansKnown || answers.lends,
+      lends = readable && (!answers.loansKnown || answers.lends),
       keeps = switch (answers.keep) {
-        final keep? when _here(answers) =>
+        final keep? when readable && _here(answers) =>
           keep.known ? keep.offered : keep.downloads.allowed,
         _ => false,
       },
       keepsHeard = switch (answers.heard) {
-        final keep? when _here(answers) =>
+        final keep? when readable && _here(answers) =>
           keep.known ? keep.offered : keep.downloads.allowed,
         _ => false,
       };
@@ -106,7 +108,10 @@ class _BookActions extends State<BookActions> {
   BookMenuAnswers? _own;
   late final BookMenuAnswers answers =
       widget.answers ?? (_own = BookMenuAnswers(widget.session, widget.book));
-  late final _Places places = _Places(answers);
+  late final _Places places = _Places(
+    answers,
+    readable: !widget.book.unavailable,
+  );
   late final String lending = loanLabel(context, answers.loans);
 
   @override
