@@ -55,7 +55,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use wordperch_intelligence::voice::session::Limits;
 use wordperch_intelligence::voice::{self, Incoming, Outgoing};
+use wordperch_intelligence_api::voice::NO_SUCH_AGENT;
 use wordperch_providers::codex;
+use wordperch_providers::{AccountProvider as _, Disconnection};
 use wordperch_server::Domains;
 use wordperch_voice_api::checks;
 
@@ -322,7 +324,7 @@ async fn turning_the_voice_or_the_account_off_ends_the_call_that_is_running() {
         let mut device = world.talk("ann", Limits::default()).await;
         assert_eq!(device.json().await, json!({"type": "connected"}));
         run(&world.store, switch);
-        assert_eq!(device.json().await["code"], "codex_voice_dropped", "{switch}");
+        assert_eq!(device.json().await["code"], "voice_agent_not_found", "{switch}");
         device.ended("dropped").await;
         let sent = world.sent().len();
         let mut again = world.talk("ann", Limits::default()).await;
@@ -330,6 +332,46 @@ async fn turning_the_voice_or_the_account_off_ends_the_call_that_is_running() {
         assert_eq!(world.sent().len(), sent, "nothing more went to ChatGPT: {switch}");
         early::until("its container is gone", || world.engine.containers() == 0).await;
     }
+}
+
+#[tokio::test]
+async fn turning_chatgpts_plugin_off_ends_the_call_that_is_running() {
+    let world = world().await;
+    world.link().await;
+    let stops_when_asked = opened("chatgpt").input().stdout(&reply(5, &json!({}))).input();
+    world.engine.queue(&world.image, stops_when_asked);
+    let mut device = world.talk("ann", Limits::default()).await;
+    assert_eq!(device.json().await, json!({"type": "connected"}));
+    world.plugins.on.lock().unwrap().clear();
+    assert_eq!(
+        device.json().await,
+        json!({"type": "dropped", "code": "voice_agent_not_found", "reason": NO_SUCH_AGENT})
+    );
+    device.ended("dropped").await;
+    early::until("its container is gone", || world.engine.containers() == 0).await;
+}
+
+#[tokio::test]
+async fn signing_out_of_chatgpt_on_another_device_ends_the_call_and_the_sign_in() {
+    let world = world().await;
+    world.link().await;
+    let stops_when_asked = opened("chatgpt").input().stdout(&reply(5, &json!({}))).input();
+    world.engine.queue(&world.image, stops_when_asked);
+    let mut device = world.talk("ann", Limits::default()).await;
+    assert_eq!(device.json().await, json!({"type": "connected"}));
+    let leaving = world.provider.disconnect("ann");
+    let told = async {
+        assert_eq!(
+            device.json().await,
+            json!({"type": "dropped", "code": "signed_out", "reason": codex::SIGNED_OUT})
+        );
+        device.ended("dropped").await;
+    };
+    let (left, ()) = tokio::join!(leaving, told);
+    assert_eq!(left.unwrap(), Disconnection::Removed);
+    early::until("its container is gone", || world.engine.containers() == 0).await;
+    let mut again = world.talk("ann", Limits::default()).await;
+    assert_eq!(again.json().await["code"], "signed_out");
 }
 
 #[tokio::test]

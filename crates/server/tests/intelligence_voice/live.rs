@@ -360,16 +360,14 @@ async fn a_call_ends_when_its_voice_is_gone() {
         lost: Arc::new(move || (!held.load(Ordering::SeqCst)).then_some(Lost::Voice)),
         ..unmoved()
     };
-    let limits = Limits {
-        recheck: 1,
-        ..Limits::default()
-    };
     let agent = endpoint(&server, Some(KEY)).await;
-    let mut device = began(world.live_within(agent, limits, reading)).await;
+    let mut device = began(world.live_reading(agent, reading)).await;
     device.say(json!({"type": "listen"})).await;
     there.store(false, Ordering::SeqCst);
+    let gone = std::time::Instant::now();
     let frames = until(&mut device, "dropped").await;
     assert_eq!(frames.last().unwrap()["code"], "voice_agent_not_found");
+    assert!(gone.elapsed().as_secs() < 5, "{:?}", gone.elapsed());
     device.ended("dropped").await;
 }
 

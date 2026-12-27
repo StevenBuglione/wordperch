@@ -8,13 +8,13 @@ use wordperch_kavita_api::client::Adapt as _;
 use wordperch_library_api::catalog::query::{QueryCalls as _, Scope, View};
 use wordperch_library_api::catalog::sync::{Finish, Sync as _};
 use wordperch_library_provider_api::LibrarySection;
-use wordperch_store::{Error, Result, Store, now, now_millis};
+use wordperch_store::{Result, Store, now, now_millis};
 use zeroize::Zeroizing;
 
 use super::{Api, Reader, Services, Stop, Upstream};
 use crate::api::access::{Asking, granted};
 use crate::api::audiobooks::scanning;
-use crate::api::prepare::still;
+use crate::api::prepare::require_current;
 
 const EVERY: Duration = Duration::from_secs(60);
 const SOON: Duration = Duration::from_secs(2);
@@ -57,9 +57,7 @@ pub(super) async fn open<S: Services>(
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let p = &asked.grant.id;
             let (sections, can_download) = store.read(|db| -> Result<_> {
-                if !still::<S>(db, &asked)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                require_current::<S>(db, &asked)?;
                 allowed::<S>(db, p, asked.asking.as_deref())
             })?;
             let (snapshot, projected) = listed(&state, store, &mut held, p, &sections)?;

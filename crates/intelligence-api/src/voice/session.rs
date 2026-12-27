@@ -49,7 +49,7 @@ impl Default for Limits {
             max: 15 * 60,
             idle: 3 * 60,
             listen: 30,
-            recheck: 10,
+            recheck: 1,
             quiet: 10,
         }
     }

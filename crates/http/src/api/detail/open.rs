@@ -83,9 +83,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
     let mut opened = api
         .db(move |store| {
             store.read(|db| {
-                if !prepare::still::<S>(db, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                prepare::require_current::<S>(db, &reader)?;
                 let edition = copy.edition_id.as_str();
                 let lengths = S::ReadingEdition::resource_lengths(db, edition)?;
                 let live = live.as_ref().map(|(connection, place)| LivePlace { connection, place });

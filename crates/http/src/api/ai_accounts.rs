@@ -10,7 +10,7 @@ use wordperch_agents::host::AgentHost;
 use wordperch_contract::types::{
     AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiSignInEvent, AiUnresolved,
 };
-use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup, Unresolved};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, MayUseAi, Setup, Unresolved};
 use wordperch_providers_api::readers::{Access, Agreement, Disclosure, ReaderProviders as _};
 
 use axum::http::request::Parts;
@@ -21,10 +21,11 @@ use wordperch_providers_api::AccountStatus;
 use wordperch_providers_api::Surface;
 use wordperch_providers_api::code;
 
-use wordperch_permissions_api::Permission;
+use wordperch_permissions_api::{Permission, Through};
 use wordperch_store::{Error, now};
 
 use super::Api;
+use super::access::person_may;
 use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::agents::HostStart;
 use super::support::{cookie, error};
@@ -144,6 +145,18 @@ async fn after<S: Services>(api: &Arc<Api<S>>, start: HostStart) -> Result<Arc<A
     }
 }
 
+pub(in crate::api) fn may_use_ai<S: Services>(api: &Weak<Api<S>>) -> MayUseAi {
+    let api = Weak::clone(api);
+    Arc::new(move |reader: &str| {
+        let Some(store) = api.upgrade().and_then(|api| api.store().ok()) else {
+            return false;
+        };
+        store
+            .read(|db| person_may::<S>(db, reader, Through::App, Permission::UseAi))
+            .unwrap_or(false)
+    })
+}
+
 async fn assemble<S: Services>(
     api: &Arc<Api<S>>,
     host: Option<&Arc<AgentHost>>,
@@ -152,6 +165,7 @@ async fn assemble<S: Services>(
     let store = api.store()?;
     let harnesses = S::harnesses(api.plugin_host().await);
     let weak: Weak<Api<S>> = Arc::downgrade(api);
+    let aead = Weak::clone(&weak);
     let openrouter_api = api
         .config
         .ai
@@ -160,13 +174,14 @@ async fn assemble<S: Services>(
         .unwrap_or_else(|| OPENROUTER_API.to_owned());
     Ok(Arc::new(S::ai_accounts(
         store,
-        Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
+        Arc::new(move || aead.upgrade().and_then(|api| api.aead())),
         host,
         harnesses,
         Setup {
             openrouter_api,
             turns: Arc::new(super::ai_turns::Desk(Arc::downgrade(api))),
             earlier,
+            may_use_ai: may_use_ai(&weak),
         },
     )))
 }

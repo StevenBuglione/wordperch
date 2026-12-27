@@ -21,10 +21,11 @@ use crate::settings;
 pub use begun::Begun;
 use begun::{Flow, Handoff, Open};
 use noting::NotedFn;
-pub use offered::{GLANCE, NOT_OFFERED, OfferedFn};
+pub use offered::{GLANCE, NOT_OFFERED, NOT_PERMITTED, OfferedFn};
 use settling::Settling;
 use wordperch_accounts_api::vault::Noted;
 use wordperch_intelligence_api::tasks::problems::EMPTY;
+use wordperch_providers_api::accounts::MayUseAi;
 use wordperch_providers_api::gate::{Outcome, Receipt, Usage};
 pub use wordperch_providers_api::readers::Pending;
 pub use wordperch_providers_api::readers::QrReference;
@@ -42,6 +43,7 @@ pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
     operator: Option<OperatorFn>,
     offered: OfferedFn,
+    permitted: MayUseAi,
     precheck: PrecheckFn,
     explain: ExplainFn,
     now: ClockFn,
@@ -70,6 +72,7 @@ impl ReaderProviders {
             provider,
             operator: None,
             offered: Arc::new(|| true),
+            permitted: Arc::new(|_| true),
             precheck: Arc::new(|_| None),
             explain: Arc::new(|_, reason| reason),
             now: Arc::new(super::now),
@@ -426,14 +429,14 @@ impl ReaderProviders {
         running: &Running,
         settling: &mut Settling<'_>,
     ) -> Result<TaskResult> {
-        let cancelled = self.code("cancelled");
-        if !self.offered(reader) {
-            return Err(Error::Failure(NOT_OFFERED));
+        let ended = |running: &Running| self.code(if running.has_left() { "signed_out" } else { "cancelled" });
+        if let Some(why) = self.withheld(reader) {
+            return Err(Error::Failure(why));
         }
         settling.receipt.sending().await?;
         settling.recorded = true;
         if running.is_stopped() {
-            return Err(cancelled);
+            return Err(ended(running));
         }
         settling.called = true;
         let trace = wordperch_signals::current();
@@ -449,8 +452,8 @@ impl ReaderProviders {
             tokio::select! {
                 ran = &mut run => break ran,
                 Some(id) = names.recv() => settling.receipt.reference(&id),
-                () = running.stopped() => return Err(cancelled),
-                () = &mut withdrawn => return Err(Error::Failure(NOT_OFFERED)),
+                () = running.stopped() => return Err(ended(running)),
+                why = &mut withdrawn => return Err(Error::Failure(why)),
             }
         };
         while let Ok(id) = names.try_recv() {
@@ -470,7 +473,8 @@ impl ReaderProviders {
                 if let Some(trace) = &trace {
                     crate::harness::supply(trace, failure.detail.as_deref());
                 }
-                return Err(Error::Failure((self.explain)(reader, self.reason(failure.problem))));
+                let told = || (self.explain)(reader, self.reason(failure.problem));
+                return Err(Error::Failure(self.withheld(reader).unwrap_or_else(told)));
             }
         };
         match task::check(&request, result.draft) {

@@ -48,6 +48,10 @@ where
                 "current",
                 <A as Upstream<D>>::still_current(db, &linked, &library)
             )?);
+            held(
+                "ends linked",
+                <A as Upstream<D>>::require_current(db, &linked, &library),
+            )?;
         }
         refused(
             "folders the server doesn't have",
@@ -87,6 +91,10 @@ where
         "current",
         <A as Reader<D>>::still_current(db, &grant, SOURCE, NOW)
     )?);
+    held(
+        "ends as it began",
+        <A as Reader<D>>::require_current(db, &grant, SOURCE, NOW),
+    )?;
     refused(
         "grant on another connection",
         <A as Reader<D>>::grant(db, Some(&token), ELSEWHERE, NOW),
@@ -127,6 +135,8 @@ where
         "current after sign-out",
         <A as Reader<D>>::still_current(db, &grant, SOURCE, NOW)
     )?);
+    let ended = <A as Reader<D>>::require_current(db, &grant, SOURCE, NOW);
+    refused("ends after sign-out", ended, "sign_in_required")?;
     Ok(())
 }
 

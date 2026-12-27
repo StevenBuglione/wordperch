@@ -57,6 +57,7 @@ pub trait Upstream<D: Db> {
     fn sources_of(db: &D::Conn, reader: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn scheduled(db: &D::Conn, reader: &str, connection: &str) -> Result<Linked, D::Failure>;
     fn still_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
+    fn require_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<(), D::Failure>;
     fn key(
         store: &D::Store,
         aead: &Aead,
@@ -75,5 +76,4 @@ pub trait Upstream<D: Db> {
         now: i64,
     ) -> Result<(), D::Failure>;
     fn key_rejected(tx: &D::Tx<'_>, linked: &Linked, now: i64) -> Result<(), D::Failure>;
-    fn was_refused(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
 }

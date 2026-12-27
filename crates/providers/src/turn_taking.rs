@@ -10,6 +10,7 @@ const PATIENCE: Duration = Duration::from_mins(2);
 #[derive(Default)]
 pub(super) struct Running {
     stopped: AtomicBool,
+    left: AtomicBool,
     wake: Notify,
     over: watch::Sender<bool>,
 }
@@ -19,6 +20,15 @@ impl Running {
         self.stopped.store(true, Ordering::SeqCst);
         self.wake.notify_waiters();
         self.wake.notify_one();
+    }
+
+    fn leave(&self) {
+        self.left.store(true, Ordering::SeqCst);
+        self.stop();
+    }
+
+    pub(super) fn has_left(&self) -> bool {
+        self.left.load(Ordering::SeqCst)
     }
 
     pub(super) fn is_stopped(&self) -> bool {
@@ -67,6 +77,12 @@ impl TurnTaking {
     pub(super) fn stop(&self, reader: &str) {
         if let Some(running) = self.all().get(reader) {
             running.stop();
+        }
+    }
+
+    pub(super) fn leave(&self, reader: &str) {
+        if let Some(running) = self.all().get(reader) {
+            running.leave();
         }
     }
 

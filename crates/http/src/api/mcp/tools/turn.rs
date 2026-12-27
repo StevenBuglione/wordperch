@@ -387,9 +387,7 @@ async fn in_book<S: Services>(
     let told = api
         .db(move |store| {
             store.read(|db| {
-                if !super::super::super::prepare::still::<S>(db, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                super::super::super::prepare::require_current::<S>(db, &reader)?;
                 allowed::<S>(db, &id, Some(&book))?;
                 let edition =
                     S::LibraryNotes::edition_for(db, &id, &book)?.ok_or(Error::Failure("passage_not_read"))?;

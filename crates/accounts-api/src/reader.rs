@@ -56,6 +56,7 @@ pub trait Reader<D: Db> {
     fn grant(db: &D::Conn, token: Option<&str>, connection: &str, now: i64) -> Result<Grant, D::Failure>;
     fn for_digest(db: &D::Conn, digest: &[u8], connection: &str, now: i64) -> Result<Grant, D::Failure>;
     fn still_current(db: &D::Conn, grant: &Grant, connection: &str, now: i64) -> Result<bool, D::Failure>;
+    fn require_current(db: &D::Conn, grant: &Grant, connection: &str, now: i64) -> Result<(), D::Failure>;
     fn signed_in(store: &D::Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant, D::Failure>;
     fn reading<T>(
         store: &D::Store,

@@ -13,7 +13,9 @@ use calls::Asked;
 use catching::Catching;
 use helper::{Helper, Told};
 use microphone::Microphone;
-use opening::{NOT_ALLOWED, board, conversation, end_task, offered, receipt, refused, settle, start_task, unguarded};
+use opening::{
+    NOT_ALLOWED, board, conversation, end_task, offered, receipt, refused, settle, start_task, turned_off, unguarded,
+};
 use opens::Opens;
 use order::Order;
 use saver::Saver;
@@ -540,13 +542,17 @@ impl Live<'_> {
         self.show(socket).await;
     }
 
-    async fn over(&self, socket: &impl Wire, outcome: &Outcome) -> Option<&'static str> {
+    async fn over(&mut self, socket: &impl Wire, outcome: &Outcome) -> Option<&'static str> {
         let Outcome::Failed(failure) = outcome else {
             return self.dropped(socket).await;
         };
         self.task.signal.trace().because(why(failure));
         match self.about.sign_in.as_deref() {
             Some(words) if failure.problem == Problem::SignedOut => dropped(socket, "signed_out", words).await,
+            _ if turned_off(failure) => {
+                self.lost = Some(Lost::Voice);
+                dropped(socket, Lost::Voice.code(), Lost::Voice.words()).await
+            }
             _ if unguarded(failure) => dropped(socket, NOT_ALLOWED, &self.about.not_allowed()).await,
             _ => self.dropped(socket).await,
         }

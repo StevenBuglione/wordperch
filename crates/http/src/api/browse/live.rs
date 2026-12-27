@@ -287,9 +287,7 @@ fn cards<S: Services>(
     libraries: &[(String, String)],
     writers: &HashMap<String, Option<String>>,
 ) -> wordperch_store::Result<Vec<ShelfBook>> {
-    if !super::super::prepare::still::<S>(db, reader)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    super::super::prepare::require_current::<S>(db, reader)?;
     let ids = rows
         .iter()
         .map(|row| series_id::<S>(db, &reader.connection, &row.id))

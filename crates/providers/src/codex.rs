@@ -21,6 +21,7 @@ mod catalog;
 mod containers;
 mod early;
 mod image;
+mod leaving;
 mod revoke;
 mod run;
 mod sign_in;
@@ -172,6 +173,7 @@ struct Inner {
     declaration: Declaration,
     steps: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     early: early::Early,
+    leaving: leaving::Leaving,
     listed: Mutex<HashMap<String, Vec<Model>>>,
     bundled: catalog::Bundled,
     revoke: Option<String>,
@@ -206,6 +208,7 @@ impl CodexProvider {
             declaration: declaration(),
             steps: Mutex::default(),
             early: early::Early::default(),
+            leaving: leaving::Leaving::default(),
             listed: Mutex::default(),
             bundled: catalog::Bundled::default(),
             revoke,

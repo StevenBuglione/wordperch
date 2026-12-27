@@ -12,7 +12,7 @@ use wordperch_testkit::library::FakeKavita;
 use wordperch_testkit::library::data::{OWNER, READER};
 
 use super::super::super::super::Api;
-use super::super::super::super::ai_accounts::Held;
+use super::super::super::super::ai_accounts::{Held, may_use_ai};
 use super::super::super::super::ai_turns::Desk;
 use super::super::super::super::helpers;
 use super::super::super::super::note_pages;
@@ -96,6 +96,7 @@ pub(in crate::api) fn scripted(mut server: Api<Tested>, script: &Arc<Script>) ->
                 openrouter_api: String::new(),
                 turns: desk,
                 earlier: None,
+                may_use_ai: may_use_ai(weak),
             },
         )
         .adding(entry("small", true, script, Weak::clone(weak)))

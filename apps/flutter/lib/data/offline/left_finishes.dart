@@ -1,5 +1,5 @@
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
-import 'notes.dart' show retryNote;
 import 'storage.dart';
 
 bool _validFinish(Json left) =>
@@ -35,8 +35,8 @@ class LeftFinishes {
           body: {'finished': over},
         );
       } on ApiFailure catch (failure) {
-        if (retryNote(failure)) return;
-        if (failure.code == 'book_not_found') continue;
+        if (holdsForAll(failure)) return;
+        if (!neverStorable(failure)) continue;
       }
       await _queue.update(
         (all) => all.removeAt(all.indexWhere((one) => same.equals(one, left))),

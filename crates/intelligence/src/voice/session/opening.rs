@@ -6,7 +6,7 @@ use wordperch_signals::event::Outcome as Ending;
 use wordperch_signals::turn::{Begun, Ended, Turn};
 use wordperch_signals::{Trace, clean};
 use wordperch_store::Error;
-use wordperch_voice_api::{About, LiveTool, Payer};
+use wordperch_voice_api::{About, LiveTool, Payer, TURNED_OFF};
 
 use super::{Talk, deny, helper};
 use crate::gate::{self, Record, Usage};
@@ -216,6 +216,10 @@ fn unopened(talk: &Talk, (failure, trace): (&Failure, Trace), signed_out: bool) 
         passages: 0,
         notes: 0,
     });
+}
+
+pub(super) fn turned_off(failure: &Failure) -> bool {
+    failure.problem == Problem::NotAllowed && failure.detail.as_deref() == Some(TURNED_OFF)
 }
 
 pub(super) fn unguarded(failure: &Failure) -> bool {
