@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../domain/address_lines.dart';
 import 'worded_end.dart';
 
 const smallestWords = 11.0;
@@ -47,7 +48,22 @@ class _RenderUnbroken extends RenderProxyBox {
 
   double _widest(RenderParagraph words, TextScaler scaler) {
     invokeLayoutCallback<BoxConstraints>((_) => words.textScaler = scaler);
-    return words.getMinIntrinsicWidth(double.infinity);
+    return _betweenBreaks(words) ?? words.getMinIntrinsicWidth(double.infinity);
+  }
+
+  double? _betweenBreaks(RenderParagraph words) {
+    final span = words.text;
+    if (span is! TextSpan || span.children != null) return null;
+    final said = span.text ?? '';
+    if (!said.contains(lineBreak)) return null;
+    final painter = TextPainter(
+      text: TextSpan(text: said.replaceAll(lineBreak, ' '), style: span.style),
+      textDirection: words.textDirection,
+      textScaler: words.textScaler,
+    )..layout();
+    final widest = painter.minIntrinsicWidth;
+    painter.dispose();
+    return widest;
   }
 
   void _say(RenderParagraph words, InlineSpan said) =>
