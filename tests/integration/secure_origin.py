@@ -72,11 +72,12 @@ class SecureDoor:
 
 
 @contextmanager
-def secure_study():
+def secure_study(more=()):
     """Yields the client, the book, its reader's session and the door. The book has a saved explanation, a saved
-    recap and one card that is due. A second person, robin, has an account of their own."""
+    recap and one card that is due. A second person, robin, has an account of their own.
+    `more` adds paragraphs to the end of the book."""
     with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
-        books.epub = sample_publication(CHAPTER)
+        books.epub = sample_publication((*CHAPTER, *more))
         books.inferences = []
         authority, tls = kavita_contract.create_private_ca(tmp)
         door = SecureDoor(tls, int(env["WORDPERCH_PORT"]))

@@ -686,6 +686,8 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 - with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
 - the next person in the same browser sees nothing of the one before, online or offline
 
+`flutter_closed_app.py` kills WebKit with the reader open, as iOS does with an app that waits in the background, and starts it again with the same profile. It serves the same made-up library over HTTPS under `/private`, at iPhone size. It checks that the reader is still signed in and at the same place, that a page turned without a connection in a kept book is sent afterwards, and that a note whose saving was cut off is sent once with all its words. Chromium goes through the same steps but is closed, not killed. It writes `localStorage` to the disk late: 35 seconds after a book was kept, a kill still lost the list of kept books. WebKit on Linux isn't Safari, so an iPhone still has to be tried ([#6](https://github.com/StevenBuglione/wordperch/issues/6)).
+
 Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
 
 ### Typing with a screen reader on

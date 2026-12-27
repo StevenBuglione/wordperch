@@ -1,0 +1,219 @@
+"""The web reader when a phone ends it: the whole browser is killed, as iOS does with an app that waits in the background.
+
+    WORDPERCH_RUST_SERVER=target/gate/wordperch python3 tests/integration/flutter_closed_app.py [--engine chromium|webkit]
+
+Served over HTTPS under a base path, at iPhone size, with one browser profile that stays on the disk. The book, the notes and
+the reader are made up. WebKit on Linux is Safari's engine and not Safari, so a real iPhone still has to be tried (#6).
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import sys
+from tempfile import TemporaryDirectory
+import time
+
+from browser import BrowserTimeout, ENGINE, PROGRAMS, expect, sync_playwright
+from flutter_reader import NOTE, accessible, button, click, older_notes
+from flutter_study_apart import PHONE, WELCOMED, keep_book, sign_in, tree
+from secure_origin import secure_study
+from silent import silenced
+
+FURTHER = tuple(f"On the {day}. day of the walk Mara wrote down the weather, counted the boats in the bay and slept in a barn."
+                for day in range(1, 121))
+ADDED = "Written just before the phone closed me. "
+WAITING = """() => Object.entries(localStorage).filter(([key]) => key.includes('notes.waiting'))
+  .flatMap(([, value]) => JSON.parse(value))"""
+UNSENT = "() => JSON.parse(localStorage.getItem('wordperch.saved.books') || '[]')[0]?.placeUnsent"
+
+
+def below(pid):
+    """This process and everything it started."""
+    parents = {}
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            parents.setdefault(int(stat.read_text().rpartition(")")[2].split()[1]), []).append(int(stat.parent.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    found = [pid]
+    for one in found:
+        found += parents.get(one, [])
+    return found
+
+
+class App:
+    """The reader in a browser that can be killed and started again with the same profile."""
+
+    def __init__(self, engine, name, profile, wp):
+        self.engine, self.name, self.profile, self.wp = engine, name, profile, wp
+
+    def start(self):
+        flags = ["--mute-audio", "--ignore-certificate-errors"] if self.name == "chromium" else []
+        self.context = self.engine.launch_persistent_context(
+            str(self.profile), executable_path=os.environ.get(PROGRAMS[self.name]) or None, env=silenced(None), args=flags,
+            viewport=PHONE, ignore_https_errors=True, reduced_motion="reduce")
+        self.context.set_default_timeout(30000)
+        self.context.add_init_script(WELCOMED)
+        page = self.context.new_page()
+        answered = page.evaluate(ENGINE)
+        assert answered == self.name, f"asked for {self.name}, but {answered} answered"
+        page.goto(f"{self.wp.origin}/reader/")
+        accessible(page)
+        return page
+
+    def end(self):
+        """WebKit is killed with the page open, as iOS does it. Chromium is closed: it writes a page's storage to the disk
+        minutes later, so a kill would only measure that."""
+        if self.name == "chromium":
+            self.context.close()
+            return
+        time.sleep(5)
+        held = [int(one.parent.name) for one in Path("/proc").glob("[0-9]*/cmdline") if self._ours(one)]
+        assert held, "the browser wasn't found"
+        for pid in {each for one in held for each in below(one)}:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        ends = time.monotonic() + 20
+        while any(self._ours(one) for one in Path("/proc").glob("[0-9]*/cmdline")):
+            assert time.monotonic() < ends, "the browser is still there"
+            time.sleep(.1)
+        try:
+            self.context.close()
+        except Exception:
+            pass
+
+    def _ours(self, cmdline):
+        try:
+            return int(cmdline.parent.name) != os.getpid() and str(self.profile).encode() in cmdline.read_bytes()
+        except OSError:
+            return False
+
+
+def until(what, look, seconds=20):
+    ends = time.monotonic() + seconds
+    while time.monotonic() < ends:
+        if found := look():
+            return found
+        time.sleep(.2)
+    raise AssertionError(f"never {what}")
+
+
+def still_signed_in(page):
+    try:
+        button(page, "Notebook").wait_for()
+    except BrowserTimeout:
+        raise AssertionError("the reader didn't open:\n" + tree(page)[:1500]) from None
+    assert not page.get_by_role("textbox", name="Username").count()
+
+
+def opened(page):
+    """Opens the book from Home. One that was begun may open at its place without its own page in between."""
+    click(page, "The Lantern")
+    begin = page.get_by_role("button", name=re.compile("^(Start|Resume|Continue)")).first
+    reading = page.get_by_role("button", name=re.compile("^Reading mode")).first
+    try:
+        begin.or_(reading).first.wait_for()
+        if not reading.count():
+            begin.click()
+        reading.wait_for()
+    except BrowserTimeout:
+        raise AssertionError("the book didn't open:\n" + tree(page)[:2500]) from None
+
+
+def turned(page):
+    page.keyboard.press("PageDown")
+    page.wait_for_timeout(700)
+
+
+def run(engines):
+    with sync_playwright() as pw:
+        for name in engines:
+            with secure_study(FURTHER) as (wp, book, reader, door), TemporaryDirectory() as profile:
+                ended = "closed" if name == "chromium" else "killed"
+                app = App(getattr(pw, name), name, Path(profile), wp)
+
+                def say(text):
+                    print(name, app.context.browser.version if app.context.browser else "", text, "passed", flush=True)
+
+                edition = wp.request(f"books/{book}/prepare", method="POST", session=reader)[0]["editionId"]
+
+                def place():
+                    found = wp.request(f"editions/{edition}/progress", session=reader, status=(200, 204))[0]
+                    return (found["href"], found["offset"]) if found else None
+
+                before = place()
+                page = app.start()
+                sign_in(page, "reader")
+                still_signed_in(page)
+                keep_book(page)
+                page.goto(f"{wp.origin}/reader/")
+                accessible(page)
+                opened(page)
+                turned(page)
+                here = until("saved the place", lambda: place() != before and place())
+                page.wait_for_timeout(1500)
+                here = place()
+                app.end()
+
+                page = app.start()
+                still_signed_in(page)
+                assert place() == here, (place(), here)
+                opened(page)
+                page.wait_for_timeout(2500)
+                assert place() == here, (place(), here)
+                say(f"signed in and at the same place after the browser was {ended}")
+
+                door.shut()
+                turned(page)
+                until("kept the place", lambda: page.evaluate(UNSENT))
+                app.end()
+                door.unlock()
+                assert place() == here
+                page = app.start()
+                still_signed_in(page)
+                until("sent the place", lambda: place() != here)
+                further = place()
+                assert further > here, (further, here)
+                say(f"a place turned to without a connection is sent after the browser was {ended}")
+
+                page.goto(f"{wp.origin}/reader/#/notebook")
+                page.wait_for_timeout(1500)
+                older_notes(page)
+                click(page, NOTE)
+                click(page, "Edit note")
+                field = page.get_by_role("textbox", name="Answer")
+                field.click()
+                expect(field).to_have_value(re.compile("Jory promised"))
+                page.keyboard.press("Control+Home")
+                page.keyboard.type(ADDED, delay=30)
+                expect(field).to_have_value(re.compile("closed me"))
+                door.shut()
+                click(page, "Save")
+                kept, = until("kept the note", lambda: page.evaluate(WAITING))
+                assert ADDED in kept["body"], json.dumps(kept)
+                app.end()
+                door.unlock()
+                page = app.start()
+                still_signed_in(page)
+
+                def written():
+                    notes = wp.request("notebook", session=reader)[0]["notes"]
+                    return [note["body"] for note in notes if ADDED.strip() in note["body"]]
+
+                until("sent the note", written)
+                page.wait_for_timeout(2000)
+                body, = written()
+                assert body.count(ADDED.strip()) == 1 and "Jory promised" in body, body
+                assert page.evaluate(WAITING) == [] and place() == further
+                say(f"a note whose saving was cut off is sent once after the browser was {ended}")
+                app.end()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--engine", choices=("chromium", "webkit"), action="append")
+    run(parser.parse_args().engine or ("chromium", "webkit"))
