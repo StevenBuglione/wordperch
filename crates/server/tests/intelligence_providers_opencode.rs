@@ -14,6 +14,7 @@ mod opencode_harness {
     mod image;
     mod refusals;
     mod relay;
+    mod spending;
     mod thinking;
 }
 
