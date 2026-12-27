@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
@@ -7,7 +8,16 @@ import '../wp_glyph.dart';
 import 'look.dart';
 
 class LeafButton extends StatelessWidget {
-  const LeafButton(this.label, this.icon, this.run, {this.held, super.key});
+  const LeafButton(
+    this.label,
+    this.icon,
+    this.run, {
+    this.held,
+    this.main = false,
+    this.busy = false,
+    super.key,
+  });
+  final bool main, busy;
   final String label;
   final IconData? icon;
   final VoidCallback run;
@@ -15,10 +25,11 @@ class LeafButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final look = LeafLook.of(context);
+    final look = LeafLook.of(context), solid = main && !busy;
+    final ink = solid ? look.card : look.ink;
     return Press(
       label,
-      run,
+      busy ? () {} : run,
       onLongPress: held,
       feel: true,
       Container(
@@ -26,14 +37,15 @@ class LeafButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: look.raised,
+          color: solid ? look.ink : look.raised,
           borderRadius: BorderRadius.circular(30),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            if (icon case final mark?) WpGlyph(mark, size: 20, color: look.ink),
+            if (busy) CupertinoActivityIndicator(color: ink, radius: 9),
+            if (icon case final mark?) WpGlyph(mark, size: 20, color: ink),
             Flexible(
               child: Text(
                 label,
@@ -44,7 +56,7 @@ class LeafButton extends StatelessWidget {
                 style: type(
                   17,
                   weight: FontWeight.w600,
-                  color: look.ink,
+                  color: ink,
                   tracking: -.3,
                   height: 1.2,
                 ),

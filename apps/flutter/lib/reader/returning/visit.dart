@@ -13,12 +13,14 @@ class ReturnVisit extends ChangeNotifier {
     this.book,
     this.source, {
     required this.resumed,
+    this.prepared,
     DateTime Function() clock = DateTime.now,
   }) : _clock = clock;
   final ReadingSession r;
   final String book;
   final CatchUps source;
   final bool resumed;
+  final Future<void> Function()? prepared;
   final DateTime Function() _clock;
 
   static const _prompt = Duration(milliseconds: 500), _near = 3000;
@@ -28,7 +30,7 @@ class ReturnVisit extends ChangeNotifier {
   Duration _away = Duration.zero;
   BookSpot? _about;
   bool _leaf = false, _arrives = false, _held = false;
-  bool _asking = false, _closed = false;
+  bool _asking = false, _asked = false, _closed = false;
 
   BookReturn? get found => _found;
   Duration get away => _away;
@@ -38,6 +40,10 @@ class ReturnVisit extends ChangeNotifier {
     null => false,
     final found => !found.again && !found.story.empty,
   };
+  bool get asking => _asking;
+  bool get failed =>
+      _asked && !_asking && _found?.answer == CatchUpAnswer.failed;
+  bool get askable => _asking || (_found?.askable ?? false);
   bool get told => _size != CatchUpSize.nothing && _fresh;
 
   bool get _fresh => switch (_about) {
@@ -50,10 +56,15 @@ class ReturnVisit extends ChangeNotifier {
   Future<void> begin() async {
     final from = (chapter: r.section, offset: r.offset);
     final waited = Stopwatch()..start();
+    final preparing = prepared?.call();
     if (!await _look() || !resumed) return;
     final now = _clock();
     _away = _found!.awayAt(now);
     _size = offered ? _found!.sizeAt(now) : CatchUpSize.nothing;
+    if (_size == CatchUpSize.leaf) {
+      await preparing;
+      if (_closed) return;
+    }
     final still = from == (chapter: r.section, offset: r.offset);
     if (_size == CatchUpSize.leaf && still && !r.playing && !r.listening) {
       _show(arrives: waited.elapsed > _prompt);
@@ -70,9 +81,13 @@ class ReturnVisit extends ChangeNotifier {
   Future<void> open() async {
     if (!offered) return;
     _show(arrives: true);
-    if (_fresh) return;
-    if (await _saved()) await _look();
-    if (_leaf) unawaited(_ask());
+    await ask();
+  }
+
+  Future<void> ask() async {
+    if (!_leaf || _asking) return;
+    if (!_fresh && await _saved()) await _look();
+    if (_leaf) await _ask();
   }
 
   void close() {
@@ -85,7 +100,6 @@ class ReturnVisit extends ChangeNotifier {
     _leaf = true;
     _arrives = arrives;
     notifyListeners();
-    if (_fresh) unawaited(_ask());
   }
 
   Future<bool> _saved() async {
@@ -113,7 +127,8 @@ class ReturnVisit extends ChangeNotifier {
 
   Future<void> _ask() async {
     if (_asking || _closed || !(_found?.askable ?? false)) return;
-    _asking = true;
+    _asking = _asked = true;
+    notifyListeners();
     try {
       await for (final next in source.ask(book)) {
         if (_closed) return;
@@ -121,17 +136,16 @@ class ReturnVisit extends ChangeNotifier {
         notifyListeners();
       }
     } on Object catch (_) {
+      if (!_closed) _found = _found!.unanswered;
     } finally {
       _asking = false;
       _settle();
+      if (!_closed) notifyListeners();
     }
   }
 
   void _settle() {
-    final found = _found;
-    if (_closed || found?.answer != CatchUpAnswer.making) return;
-    _found = found!.unanswered;
-    notifyListeners();
+    if (_found?.answer == CatchUpAnswer.making) _found = _found!.unanswered;
   }
 
   @override
