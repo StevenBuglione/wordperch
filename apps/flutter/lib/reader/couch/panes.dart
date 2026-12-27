@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,11 +150,13 @@ class CouchPanesState extends State<CouchPanes> {
     }
     final left = down ? scroll.extentAfter : scroll.extentBefore;
     if (left < 1) return down ? KeyEventResult.handled : KeyEventResult.ignored;
-    scroll.glide(
-      down
-          ? scroll.pixels + left.clamp(0, scroll.viewportDimension * .6)
-          : scroll.minScrollExtent,
-      motion(context, 220),
+    unawaited(
+      scroll.glide(
+        down
+            ? scroll.pixels + left.clamp(0, scroll.viewportDimension * .6)
+            : scroll.minScrollExtent,
+        motion(context, 220),
+      ),
     );
     return down ? KeyEventResult.handled : KeyEventResult.ignored;
   }
@@ -315,12 +318,14 @@ class _ReadStepState extends State<ReadStep> {
     if (rest == null || rest < 8) return KeyEventResult.ignored;
     final position = Scrollable.of(context).position;
     final step = rest.clamp(0.0, position.viewportDimension * .6);
-    position.glide(
-      (position.pixels + (down ? step : -step)).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
+    unawaited(
+      position.glide(
+        (position.pixels + (down ? step : -step)).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+        motion(context, 220),
       ),
-      motion(context, 220),
     );
     return KeyEventResult.handled;
   }

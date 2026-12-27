@@ -154,18 +154,12 @@ class _VoicePickerState extends State<VoicePicker> {
 
   void go(int next) {
     if (next < 0 || next >= voices.length || next == page) return;
-    final motionless = MediaQuery.disableAnimationsOf(context);
-    if (motionless || (next - page).abs() > 3) {
-      pages?.jumpToPage(next);
-    } else {
-      unawaited(
-        pages?.animateToPage(
-          next,
-          duration: motion(context, 280),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
+    unawaited(
+      pages?.glideToPage(
+        next,
+        (next - page).abs() > 3 ? Duration.zero : motion(context, 280),
+      ),
+    );
   }
 
   void arrived(int next) {

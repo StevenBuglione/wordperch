@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -55,10 +56,13 @@ class _TheoryBoardState extends State<TheoryBoard>
       turn.forward();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        Scrollable.maybeOf(context)?.position.animateTo(
-          0,
-          duration: const Duration(milliseconds: 620),
-          curve: Curves.easeInOutCubic,
+        final page = Scrollable.maybeOf(context)?.position;
+        unawaited(
+          page?.glide(
+            0,
+            unlessStill(context, const Duration(milliseconds: 620)),
+            along: Curves.easeInOutCubic,
+          ),
         );
       });
     }

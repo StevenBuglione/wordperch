@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -81,11 +82,7 @@ class _CouchTestPageState extends State<CouchTestPage> {
     final page = _scroll.position;
     final to = (page.pixels + by).clamp(0.0, page.maxScrollExtent);
     if (to != page.pixels) {
-      page.animateTo(
-        to,
-        duration: motion(context, 260) + const Duration(milliseconds: 1),
-        curve: curve,
-      );
+      unawaited(page.glide(to, motion(context, 260)));
     }
     return KeyEventResult.handled;
   }

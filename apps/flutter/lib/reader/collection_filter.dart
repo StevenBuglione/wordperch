@@ -75,15 +75,7 @@ class ReturnToFilter extends StatelessWidget {
     final duration = motion(context, 300);
     Future<void> reveal() async {
       if (!scroll.hasClients) return;
-      if (duration == Duration.zero) {
-        scroll.jumpTo(0);
-      } else {
-        await scroll.animateTo(
-          0,
-          duration: duration,
-          curve: Curves.easeOutCubic,
-        );
-      }
+      await scroll.glide(0, duration);
       await WidgetsBinding.instance.endOfFrame;
       if (context.mounted &&
           ModalRoute.isCurrentOf(context) == true &&

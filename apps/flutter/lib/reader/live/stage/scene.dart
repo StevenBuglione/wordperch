@@ -157,6 +157,7 @@ class _LiveSceneState extends State<LiveScene>
               still: still,
               carried: carried,
               leaving: leaving,
+              live: !leaving,
               settled: widget.run.kept == picture,
               asking: widget.run.asking && show.looking == null,
               hearing: widget.run.hearing && show.looking == null,

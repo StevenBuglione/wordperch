@@ -34,14 +34,7 @@ bool climb(BuildContext root) {
       ? position.maxScrollExtent
       : position.minScrollExtent;
   if ((position.pixels - top).abs() < 1) return false;
-  final time = motion(root, 480);
-  if (time == Duration.zero) {
-    position.jumpTo(top);
-  } else {
-    unawaited(
-      position.animateTo(top, duration: time, curve: Curves.easeOutQuart),
-    );
-  }
+  unawaited(position.glide(top, motion(root, 480), along: Curves.easeOutQuart));
   return true;
 }
 

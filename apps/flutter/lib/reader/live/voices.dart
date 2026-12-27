@@ -140,9 +140,7 @@ class LiveVoicesState extends State<LiveVoices> {
   void _go(int to) {
     if (to == page) return sampler.active ? sampler.stop() : _hear();
     if (to < 0 || to >= voices.length) return;
-    unawaited(
-      pages.animateToPage(to, duration: motion(context, 320), curve: curve),
-    );
+    unawaited(pages.glideToPage(to, motion(context, 320)));
   }
 
   void _switch(VoiceAgentInfo next) {

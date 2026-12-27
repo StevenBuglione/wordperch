@@ -170,8 +170,9 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     if (reduced) {
       _interactive = false;
     } else {
+      final AnimationController lift = controller!;
       unawaited(
-        controller!
+        lift
             .animateTo(
               1,
               duration: const Duration(milliseconds: 205),
