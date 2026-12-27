@@ -38,6 +38,21 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) =>
       !mobile && super.canTransitionFrom(previousRoute);
 
+  bool _worded = false;
+
+  static void wordsCame(State page) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!page.mounted) return;
+        if (ModalRoute.of(page.context) case final ReaderRoute<Object?> route) {
+          route._worded = true;
+        }
+      });
+
+  @override
+  bool get allowSnapshotting =>
+      super.allowSnapshotting &&
+      (_worded || animation?.status != AnimationStatus.forward);
+
   final Rect? dockBounds, lifted;
   final ReadingLaunch? reading;
   bool get timedDock =>

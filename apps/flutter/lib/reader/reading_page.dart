@@ -652,6 +652,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.resume == null &&
             widget.href == null;
       });
+      ReaderRoute.wordsCame(this);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && reader == r) findVoice(r);
       });
