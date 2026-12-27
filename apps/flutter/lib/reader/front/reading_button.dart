@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../ui/glass_menu.dart';
+import '../again.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
@@ -68,11 +69,16 @@ class ReadingButton extends StatelessWidget {
   final double? width, room;
   final double height;
 
-  void _read() => (session.readBook ?? open)(book);
+  bool get _over => book.over && label == null && session.readAgain != null;
+
+  void _read([ReadingWay? way]) => _over
+      ? session.readAgain!(book, way: way)
+      : (session.readBook ?? open)(book);
 
   Future<void> _choose(BuildContext context, ReadingWay now) async {
     final chosen = await chooseReadingWay(context, now);
     if (chosen == null) return;
+    if (_over) return _read(chosen);
     await readIn(session, book, chosen, () {
       if (context.mounted) _read();
     });
@@ -84,7 +90,9 @@ class ReadingButton extends StatelessWidget {
     if (book.recorded) {
       return FrontButton(
         label ??
-            (book.status == 'reading'
+            (_over
+                ? words.libraryListenAgain
+                : book.status == 'reading'
                 ? words.libraryBookResume
                 : words.libraryListen),
         _read,
@@ -105,11 +113,12 @@ class ReadingButton extends StatelessWidget {
           child: FrontButton(
             label ??
                 switch (book.status) {
+                  _ when _over => words.libraryReadAgain,
                   'finished' => words.notesOpenBook,
                   'reading' => words.libraryBookResume,
                   _ => words.libraryStartReading,
                 },
-            _read,
+            () => _read(way),
             icon: readingMarks[way],
             width: width,
             room: room,

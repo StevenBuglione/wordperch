@@ -8099,6 +8099,10 @@
     "en": "%1$sh %2$sm",
     "es": "%1$s h %2$s min"
   },
+  "libraryListenAgain": {
+    "en": "Listen Again",
+    "es": "Volver a escuchar"
+  },
   "couchStart": {
     "en": "Start",
     "es": "Empezar"

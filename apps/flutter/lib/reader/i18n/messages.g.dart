@@ -2709,6 +2709,7 @@ class ReaderStrings {
   String get libraryListEmpty => _language == 'es' ? "No hay nada en esta lista" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îñ ţĥîš ļîšţ ŏñé ţŵ⟧" : "Nothing in this list";
   String get libraryListEmptyNote => _language == 'es' ? "Añade libros desde el menú de un libro, aquí o en Kavita." : kDebugMode && _language == 'en-XA' ? "⟦Åđđ ƀööķš ţö îţ ƒŕöɱ å ƀööķ'š ɱéñû, ĥéŕé öŕ îñ Ķåʋîţå. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Add books to it from a book's menu, here or in Kavita.";
   String get libraryListen => _language == 'es' ? "Escuchar" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñ ŏñ⟧" : "Listen";
+  String get libraryListenAgain => _language == 'es' ? "Volver a escuchar" : kDebugMode && _language == 'en-XA' ? "⟦Ļîšţéñ Åĝåîñ ŏñé⟧" : "Listen Again";
   String get libraryLived => _language == 'es' ? "Vida" : kDebugMode && _language == 'en-XA' ? "⟦Ļîʋéđ ŏñ⟧" : "Lived";
   String get libraryLoadMoreFailed => _language == 'es' ? "No se pudieron cargar más libros. Vuelve a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ļöåđ ɱöŕé ƀööķš. Ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕ⟧" : "Couldn’t load more books. Try again.";
   String get libraryLoadingBooks => _language == 'es' ? "Cargando tus libros" : kDebugMode && _language == 'en-XA' ? "⟦Ļöåđîñĝ ýöûŕ ƀööķš ŏñé ţ⟧" : "Loading your books";
@@ -2805,7 +2806,7 @@ class ReaderStrings {
   String libraryPictureOf(Object? v1) => _language == 'es' ? "Imagen de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þîçţûŕé öƒ $v1 ŏñé⟧" : "Picture of $v1";
   String get libraryPictureRefused => _language == 'es' ? "Esa imagen no sirve. Elige otra." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ þîçţûŕé çåñ’ţ ƀé ûšéđ. Çĥööšé åñöţĥéŕ öñé. ŏñé ţŵŏ ţĥŕéé⟧" : "That picture can’t be used. Choose another one.";
   String get libraryPluginNote => _language == 'es' ? "Sus libros no se abrirán hasta que vuelva, salvo las copias ya guardadas en este servidor. Se conservan el progreso, las notas y las cuentas." : kDebugMode && _language == 'en-XA' ? "⟦Îţš ƀööķš ŵöñ’ţ öþéñ ûñţîļ îţ’š ƀåçķ, éхçéþţ çöþîéš åļŕéåđý šåʋéđ öñ ţĥîš šéŕʋéŕ. Ŕéåđîñĝ þŕöĝŕéšš, ñöţéš åñđ åççöûñţš åŕé ķéþţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧" : "Its books won’t open until it’s back, except copies already saved on this server. Reading progress, notes and accounts are kept.";
-  String get libraryReadAgain => _language == 'es' ? "Volver a leer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åĝåîñ ŏñé⟧" : "Read again";
+  String get libraryReadAgain => _language == 'es' ? "Volver a leer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ Åĝåîñ ŏñé⟧" : "Read Again";
   String libraryReadAgainTitle(Object? v1) => _language == 'es' ? "Volver a leer $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ åĝåîñ $v1 ŏñé⟧" : "Read again $v1";
   String get libraryReadNow => _language == 'es' ? "Leer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ŏ⟧" : "Read";
   String get libraryReadThisWeek => _language == 'es' ? "de lectura esta semana" : kDebugMode && _language == 'en-XA' ? "⟦ŕéåđ ţĥîš ŵééķ ŏñé⟧" : "read this week";

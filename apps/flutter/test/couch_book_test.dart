@@ -14,6 +14,7 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/ui/couch/panel.dart';
 
 import 'support/couch.dart';
+import 'support/pictures.dart';
 
 Json _chapter(int number, {String? title}) => {
   'href': 'c$number',
@@ -51,6 +52,7 @@ void main() {
     WidgetTester tester,
     Json json, {
     bool doors = true,
+    bool again = false,
   }) async {
     final did = <String>[];
     final session = LibrarySession(
@@ -63,6 +65,9 @@ void main() {
       ),
       ReaderIdentity.fromJson({'id': 'r', 'name': 'Reader', 'role': 'reader'}),
     );
+    if (again) {
+      session.readAgain = (book, {way}) => did.add('again ${way?.name}');
+    }
     final details = Details.fromJson(json);
     final couch = await Couch.page(
       tester,
@@ -113,6 +118,26 @@ void main() {
     await couch.press(Remote.arrowUp);
     expect(couch.lit, hasLength(1));
     expect(couch.focused, isNot(startsWith('Chapter')));
+  });
+
+  testWidgets('a finished book says when, and offers a new reading', (
+    tester,
+  ) async {
+    final json = _book(percent: 100);
+    final ended = DateTime(DateTime.now().year, 1, 2, 12);
+    json['book'] = {
+      ...json['book'] as Json,
+      'finishedAt': ended.millisecondsSinceEpoch ~/ 1000,
+    };
+    final (couch, did) = await open(tester, json, again: true);
+    await takePicture(tester, 'tv');
+    expect(find.textContaining('Finished Jan 2'), findsOneWidget);
+    expect(couch.focused, 'Listen Again');
+    await couch.press(Remote.select);
+    await couch.press(Remote.arrowRight);
+    expect(couch.focused, 'Read Again');
+    await couch.press(Remote.select);
+    expect(did, ['again listen', 'again focus']);
   });
 
   testWidgets('a chapter of a recording plays', (tester) async {
