@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/picture_words.dart';
 import '../../../domain/stage_event.dart';
 import '../../../ui/a2ui/stage_show.dart';
+import '../../../ui/adaptive.dart' show displayOf;
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart' show StageArea;
 import '../../../ui/stage/look.dart';
@@ -68,6 +71,13 @@ class _PagePictureState extends State<PagePicture>
     _ => 420,
   };
 
+  static double _wide(BuildContext context, double column) {
+    final screen = MediaQuery.sizeOf(context).width;
+    return displayOf(context).roomy
+        ? math.min(screen, column + 2 * StageLook.margin)
+        : screen;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -89,17 +99,19 @@ class _PagePictureState extends State<PagePicture>
           child: RepaintBoundary(
             child: SizedBox(
               height: tall,
-              child: OverflowBox(
-                maxWidth: MediaQuery.sizeOf(context).width,
-                child: StageScope(
-                  look: StageLook.from(look.tone, look.tint),
-                  anchors: anchors,
-                  copy: ReaderStageCopy(context.words),
-                  still: true,
-                  settled: true,
-                  asking: true,
-                  touch: (_, _, _) {},
-                  child: StageArea(live.view),
+              child: LayoutBuilder(
+                builder: (context, room) => OverflowBox(
+                  maxWidth: _wide(context, room.maxWidth),
+                  child: StageScope(
+                    look: StageLook.from(look.tone, look.tint),
+                    anchors: anchors,
+                    copy: ReaderStageCopy(context.words),
+                    still: true,
+                    settled: true,
+                    asking: true,
+                    touch: (_, _, _) {},
+                    child: StageArea(live.view),
+                  ),
                 ),
               ),
             ),

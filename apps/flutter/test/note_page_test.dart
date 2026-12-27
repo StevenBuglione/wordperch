@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/notebook/page_desk.dart';
 import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/note_page.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
@@ -327,6 +328,23 @@ void main() {
       await tour.tap('Undo');
       await tour.settle();
       expect(blocks()[4].id, moved);
+    });
+  });
+
+  testWidgets('the reader says who or what a page is about', (tester) async {
+    await open(tester, 'trust', (tour, desk) async {
+      final before = writer().page!.card.kind;
+      expect(before, isNot(PageKind.person));
+      await tour.tap('More');
+      await tour.tap('What it’s about');
+      await tour.tap('Person');
+      expect(writer().page!.card.kind, PageKind.person);
+      await tour.settle(40);
+      final kept = await desk.remote.read('trust');
+      expect(kept.card.kind, PageKind.person);
+      await tour.tap('Undo');
+      await tour.settle(40);
+      expect(writer().page!.card.kind, before);
     });
   });
 

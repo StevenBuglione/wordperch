@@ -97,6 +97,8 @@ class FakePages implements PagesRemote {
           ];
         case 'title':
           card = card.having({'title': op['title']});
+        case 'kind':
+          card = card.having({'kind': op['kind']});
       }
     }
     final next = pages[id] = page.copy(card: card, blocks: blocks);

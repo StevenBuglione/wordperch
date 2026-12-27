@@ -459,6 +459,7 @@ class PageWriter extends ChangeNotifier {
     _draft = PageDraft(NotePage(card: card), freshId)
       ..act([
         if (now.title.isNotEmpty) TitlePage(now.title),
+        if (now.card.kind != card.kind) KindPage(now.card.kind),
         for (final (i, block) in blocks.indexed)
           InsertBlock(block, (
             after: i == 0 ? null : blocks[i - 1].id,

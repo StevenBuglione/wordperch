@@ -50,7 +50,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     });
 }
 
-async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<()> {
+pub(super) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> Result<()> {
     api.db(move |store| offer::<S>(store, now)).await?;
     Box::pin(worked(api, SHARE, now)).await?;
     api.db(move |store| whole::offer::<S>(store, now)).await?;

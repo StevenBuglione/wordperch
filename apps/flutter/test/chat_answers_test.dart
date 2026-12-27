@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/notebook/block.dart';
+import 'package:wordperch_playground/domain/notebook/picture_words.dart';
 import 'package:wordperch_playground/reader/answers/answer.dart';
 import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/answers/keep.dart';
@@ -205,6 +207,50 @@ void main() {
         find.textContaining('The tide had turned', findRichText: true),
         findsWidgets,
       );
+    });
+  });
+
+  testWidgets('a drawn picture is kept on a page by hand and taken back', (
+    tester,
+  ) async {
+    await answered(tester, 'card', (tour, desk) async {
+      final pages = desk.session.pages.remote;
+      Future<List<PageBlock>> pictures(String title) async {
+        final found = await pages.find(words: title);
+        final id = found.pages.firstWhere((page) => page.title == title).id;
+        final page = await pages.read(id);
+        return [
+          for (final block in page.blocks)
+            if (block.kind == LineKind.picture) block,
+        ];
+      }
+
+      final before = await pictures('The ferryman');
+      final drawn = tester.widget<PictureCard>(find.byType(PictureCard)).moment;
+      await tester.tap(find.byType(PictureCard));
+      await tour.settle();
+      await tour.tap('Keep in notebook');
+      await tour.settle(20);
+      await tour.tap('The ferryman');
+      await tour.settle(40);
+      expect(find.text('In your notebook'), findsOneWidget);
+      final kept = await pictures('The ferryman');
+      expect(kept, hasLength(before.length + 1));
+      expect(kept.last.text, drawn['plain']);
+      expect(kept.last.byAgent, isFalse);
+      expect(kept.last.sources.single['book'], desk.chat.thread!['book']);
+      expect(pictureOf(kept.last)!['messages'], drawn['messages']);
+      await tour.tap('Undo');
+      await tour.settle(40);
+      expect(await pictures('The ferryman'), hasLength(before.length));
+
+      await tour.tap('Keep in notebook');
+      await tour.settle(20);
+      await tester.enterText(find.byType(EditableText).last, 'Lamps');
+      await tour.settle(20);
+      await tour.tapStarting('New page');
+      await tour.settle(40);
+      expect(await pictures('Lamps'), hasLength(1));
     });
   });
 
