@@ -167,7 +167,7 @@ class SettledTitle extends StatelessWidget {
 
 class LargeTitles {
   final here = <BuildContext>{};
-  bool metBefore = false;
+  bool metBefore = false, passed = false;
 
   void arrive(BuildContext title) {
     here.add(title);
@@ -250,13 +250,21 @@ class ArrivingTitle extends StatelessWidget {
   final Widget child;
   final double under;
 
+  static bool _placed(RenderObject box) {
+    for (var above = box.parent; above != null; above = above.parent) {
+      if (above is RenderBox && !above.hasSize) return false;
+    }
+    return true;
+  }
+
   bool _passed(_Ride ride) {
     if (ride.offset.value <= 0) return false;
     for (final title in ride.large.here) {
       final box = title.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      if (!_placed(box)) return ride.large.passed;
       final bottom = box.localToGlobal(Offset(0, box.size.height)).dy;
-      return bottom < under;
+      return ride.large.passed = bottom < under;
     }
     return ride.large.metBefore;
   }

@@ -100,9 +100,9 @@ import 'settings/heading.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
 import 'sound_host.dart';
-import 'sound_room.dart';
 import 'step_aside.dart';
 import 'still_heard.dart';
+import 'tab_places.dart';
 import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
 import 'tv/heard_dock.dart';
@@ -251,7 +251,75 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     tab(Destination.ask, reopen: true);
   }
 
-  void selectTab(Destination next, {bool climbs = true}) {
+  final places = TabPlaces();
+
+  String placeOf(Destination tab) =>
+      tab == Destination.library && search.searching ? 'search' : tab.id;
+
+  void returnTo(String tab, VoidCallback go) {
+    final pages = places.take(tab);
+    go();
+    if (pages != null) TabPlaces.back(Navigator.of(context), pages);
+  }
+
+  void _forget(List<Route<dynamic>> gone) {
+    for (final route in gone) {
+      if (route.settings.arguments case final ReaderLocation place
+          when place.key == 'book') {
+        return setState(() => removedBook = place);
+      }
+    }
+  }
+
+  void leavePages({required bool keeps}) {
+    session.filmRun.value?.hands.stow();
+    final nav = Navigator.of(context), above = routes?.above ?? const [];
+    if (routes case final routes?
+        when keeps && !routes.covered.value && !displayOf(context).couch) {
+      if (places.leave(nav, placeOf(selected), routes)) {
+        if (displayOf(context).mobile) _forget(above);
+        return;
+      }
+    }
+    nav.popUntil((route) => route.isFirst);
+  }
+
+  void climbOut() {
+    session.filmRun.value?.hands.stow();
+    final nav = Navigator.of(context), above = routes?.above ?? const [];
+    if (above.length > 1 && above.last.isCurrent) {
+      final between = above.sublist(0, above.length - 1);
+      if (displayOf(context).mobile) _forget(between);
+      between.forEach(nav.removeRoute);
+    }
+    nav.popUntil((route) => route.isFirst);
+  }
+
+  void selectAbove(Destination next) {
+    if (displayOf(context).couch) {
+      leavePages(keeps: false);
+      return tab(next);
+    }
+    final again =
+        selected == next && !(next == Destination.library && search.searching);
+    if (!again) {
+      leavePages(keeps: true);
+      return selectTab(next);
+    }
+    climbOut();
+    if (next == Destination.notebook) notebookFront();
+    announce(context, next.title(context.words));
+  }
+
+  void selectTab(Destination next) {
+    final again = selected == next && !session.api.isDisplay;
+    final leaves = next == Destination.library && search.searching;
+    if (again && !leaves) return _turnTo(next);
+    final waits = next == Destination.ask && places.holds(next.id);
+    returnTo(next.id, () => waits ? tab(next) : _turnTo(next));
+  }
+
+  void _turnTo(Destination next) {
     final again = selected == next && !session.api.isDisplay;
     if (next == Destination.ask &&
         displayOf(context).mobile &&
@@ -264,7 +332,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       return;
     }
     if (again && !search.searching) {
-      final front = next == Destination.notebook && notebookFront() || !climbs;
+      final front = next == Destination.notebook && notebookFront();
       if (!front) {
         climb(context);
         if (next == Destination.home) homeShelves.startAgain();
@@ -287,11 +355,17 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     return notebookStage.currentState?.front() == true || deep;
   }
 
-  void showNavigation(BuildContext source, {VoidCallback? leave}) {
+  void searchAbove() {
+    final here = selected == Destination.library && search.searching;
+    here ? climbOut() : leavePages(keeps: true);
+    findBooks();
+  }
+
+  void showNavigation(BuildContext source, {bool above = false}) {
     final d = displayOf(source);
-    if (!d.panelLayout || d.sidePanels && leave == null) {
-      leave?.call();
-      setState(() => sidebar = leave != null || !sidebar);
+    if (!d.panelLayout || d.sidePanels && !above) {
+      if (above) leavePages(keeps: false);
+      setState(() => sidebar = above || !sidebar);
       return;
     }
     unawaited(
@@ -302,16 +376,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         chats: widget.reader.canAsk,
         selected: selected,
         searching: selected == Destination.library && search.searching,
-        select: (next) {
-          leave?.call();
-          selectTab(next);
-        },
-        search: () {
-          leave?.call();
-          findBooks();
-        },
+        select: above ? selectAbove : selectTab,
+        search: above ? searchAbove : findBooks,
         account: () {
-          leave?.call();
+          if (above) leavePages(keeps: false);
           unawaited(profile());
         },
       ),
@@ -320,10 +388,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   void findBooks() {
     if (search.searching) {
-      if (selected != Destination.library) tab(Destination.library);
+      if (selected != Destination.library) {
+        returnTo('search', () => tab(Destination.library));
+      }
       return;
     }
-    selectLink(const ReaderLocation(['search']));
+    returnTo('search', () => selectLink(const ReaderLocation(['search'])));
   }
 
   bool highlights = false;
@@ -795,6 +865,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ..removeListener(heardBook)
       ..leave();
     calling.dispose();
+    places.dispose();
     _tvDock?.dispose();
     dropTvSign();
     if (_sharing?.leaving == _leaveTv) _sharing?.leaving = null;
@@ -808,41 +879,21 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   PrimaryBar nestedNavigation(BuildContext c) {
     final size = displayOf(c);
-    void returnToShelf() {
-      session.filmRun.value?.hands.stow();
-      final nav = Navigator.of(c);
-      final book = ModalRoute.of(c);
-      if (size.mobile && book != null && book.isCurrent && !book.isFirst) {
-        if (book.settings.arguments case final ReaderLocation location
-            when location.key == 'book') {
-          setState(() => removedBook = location);
-        }
-        nav.removeRoute(book);
-      }
-      nav.popUntil((r) => r.isFirst);
-    }
-
     return PrimaryBar(
       nested: true,
       leading: !size.mobile && !size.couch
           ? circle(
               c.words.settingsNavigation,
               Icons.view_sidebar_outlined,
-              () => showNavigation(c, leave: returnToShelf),
+              () => showNavigation(c, above: true),
               flat: true,
             )
           : null,
       prefs: StyleScope.of(c)?.settings.chrome ?? Personalization.defaults,
       selected: selected,
-      select: (next) {
-        returnToShelf();
-        selectTab(next, climbs: false);
-      },
+      select: selectAbove,
       searching: selected == Destination.library && search.searching,
-      search: () {
-        returnToShelf();
-        findBooks();
-      },
+      search: searchAbove,
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: widget.reader.canAsk,
@@ -1088,13 +1139,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           );
     final location = ReaderLocation(['book', book.id], book.title);
     if (size.mobile) {
+      final staying = StayingPage(page);
       unawaited(
         Navigator.of(context).push(
           BookRoute(
             settings: RouteSettings(arguments: location),
             reduced: MediaQuery.disableAnimationsOf(context),
             from: over?.from,
-            builder: (_) => SoundRoom(page),
+            builder: (_) => staying,
           ),
         ),
       );
@@ -1412,6 +1464,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (next == Destination.library) search.visitLibrary();
       selected = next;
       used.add(next);
+      places.take(placeOf(next));
       heardInChats.watching = next == Destination.ask;
     });
     session.elsewhere.turned();

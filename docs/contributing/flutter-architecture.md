@@ -190,6 +190,18 @@ The bar follows the one iPhone apps get from the system: a capsule with Home, Li
 - On a chat, the Search circle grows into the message box and the tabs tuck into a 50 point circle, on the same glass.
 - With Reduce Motion the pieces change places at once. The labels keep their size at large text, as the system's do, and the page's text grows around them.
 
+## Tabs, their pages and Back
+
+Each tab keeps the pages opened above it, on phones, tablets and in browsers. Open a series and a book in Library, look at Home, and Library shows that book again where it was scrolled. Search has a place of its own, apart from Library. `TabPlaces` in [`tab_places.dart`](../../apps/flutter/lib/reader/tab_places.dart) moves the pages themselves out of the way, still alive, so nothing is loaded again and nothing typed is lost.
+
+- **The open tab** closes every page above it with one Back animation and shows the tab as it was. A second tap goes to its top. A screen reader hears "Library", then "Library, top".
+- **Back**, the swipe from the edge and the browser's Back first close the pages above the tab, one at a time. From the first page of any other tab, Back goes to Home, and from Home it leaves the app. It never goes to a third tab, so the way out is always short. An iPhone has no Back on a tab's first page.
+- **Home by Back and a tab by a link** show the tab's first page, not the pages that waited there. A link asks for one place, and Back should close pages, never open them.
+- **An open book** covers the tabs, so nothing can switch away from it without closing it. The Notebook keeps an open note in its tab. Settings isn't part of a tab and doesn't wait.
+- **The TV** has its own tabs and keeps none of this.
+
+Open a page above a tab with `showPage`, or wrap it in `StayingPage` in a route of your own. A page opened any other way is closed when the reader picks another tab. A page that waits is laid out but not drawn, its animations stop, and `ModalRoute.isCurrent` is false, as under any other page. `test/tab_places_test.dart` checks this at five sizes, and `tests/integration/flutter_history.py` checks it in Chromium and WebKit.
+
 ## Sizes, corners and springs
 
 The kit's numbers live in `lib/ui/tokens.dart`. Colors live in `lib/ui/tones.dart`, and the glass in `lib/ui/glass_look.dart`. On a phone every page uses this one short list:
