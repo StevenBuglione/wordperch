@@ -1139,6 +1139,8 @@ class ReaderStrings {
   String aiHistoryRefused(Object? v1) => _language == 'es' ? "$v1 pidió iniciar sesión de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åšķéđ ƒöŕ å ñéŵ šîĝñ-îñ ŏñé ţŵŏ⟧" : "$v1 asked for a new sign-in";
   String get aiHistoryTitle => _language == 'es' ? "Inicios de sesión recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ šîĝñ-îñš ŏñé⟧" : "Recent sign-ins";
   String get aiIndicatorDone => _language == 'es' ? "Listo" : kDebugMode && _language == 'en-XA' ? "⟦Đöñé ŏ⟧" : "Done";
+  String aiMessageLength(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 çĥåŕåçţéŕš ŏñé⟧" : "$v1 of $v2 characters";
+  String aiMessageTooLong(Object? v1, Object? v2) => _language == 'es' ? "Demasiado largo: $v1 de $v2 caracteres" : kDebugMode && _language == 'en-XA' ? "⟦Ţöö ļöñĝ: $v1 öƒ $v2 çĥåŕåçţéŕš ŏñé ţŵŏ⟧" : "Too long: $v1 of $v2 characters";
   String aiModelChipDescription(Object? v1) => _language == 'es' ? "Modelo: $v1. Cambiar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöđéļ: $v1. Çĥåñĝé ŏñé⟧" : "Model: $v1. Change";
   String aiModelContext(Object? v1) => _language == 'es' ? "Contexto de $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çöñţéхţ ŏñ⟧" : "$v1 context";
   String get aiModelFavorites => _language == 'es' ? "Favoritos" : kDebugMode && _language == 'en-XA' ? "⟦Ƒåʋöŕîţéš ŏñé⟧" : "Favorites";

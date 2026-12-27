@@ -158,7 +158,7 @@ A chat answer from a model without tool use goes through the reading planner ([`
 
 Without a model's words, the answer gives the cited sentences chapter by chapter rather than nothing. Search matches the common forms of a word ("vote" finds "voted" and "voting"). It is not semantic: the server has no embedding index. `chapterPassages`, `readChapters` and `searchRead` are the planner's building blocks for the agent's book tools, and all of them stop at the reader's place.
 
-The chat quality cases (`chat-quality-v1`) were written for both the agent and this fallback. They score an answer by what the reader saw: words that aren't the question again, chapters cited within what the case allows, the facts it must mention, and nothing from past the reader's place.
+The chat quality cases (`chat-quality-v1`) were written for both the agent and this fallback. They score an answer by what the reader saw: words that aren't the question again, chapters cited within what the case allows, the facts it must mention, and nothing from past the reader's place. The fallback's nine cases run in the gate (`tests/fixtures/assistant/ask-quality.json`, read by `a_model_without_tools_reads_the_right_chapters_and_answers_in_words`), without a model: they check which chapters it reads and that it answers in words. How well a model with tools answers can only be judged with a real one.
 
 ### What the reader can see of the work (#218)
 
