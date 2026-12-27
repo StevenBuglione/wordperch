@@ -23,9 +23,11 @@ The page remembers this in the browser under `wordperch.opening`, apart for a fi
 
 The page starts in the colour of the app's own page: dark, paper, or black in high contrast. As a Home Screen app the dark colour is a little lighter than in a tab, because the browser fills what the page can't reach with it.
 
+A screen reader hears "WordPerch is opening" once: just after the app has taken the focus, or two seconds after the page has loaded if the app isn't there yet. After a failed start it hears the recovery page instead. Orca 50 with Chromium 156 showed why. Words that are on the page before it has loaded are never spoken. Words added shortly before the app takes the focus are dropped, up to 0.4 seconds before on a busy computer. Orca also takes `role="status"` for the browser's own status bar and says nothing, so the words have `aria-live` alone. They stay for a second after the opening, so they are heard on a short visit too.
+
 After a graphics error, "Try again" lets the app draw without the graphics chip. Every moving picture then takes time from the reader, so the opening and the bird on the sign-in page keep still, and nothing is warmed up.
 
-The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text. [opening_page.py](../../../tests/integration/opening_page.py) checks this, the place of the book, the still picture and the colours in both engines.
+The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text. [opening_page.py](../../../tests/integration/opening_page.py) checks this, the words, the place of the book, the still picture and the colours in both engines.
 
 ## The scenes
 

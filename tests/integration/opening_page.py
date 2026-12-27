@@ -2,7 +2,7 @@
 
     python3 tests/integration/opening_page.py [--chromium]
 
-Reduced motion gets one still picture. Every look starts in the
+A screen reader hears once that WordPerch is opening. Reduced motion gets one still picture. Every look starts in the
 colour of the app's own page. The page may reach its own server only. It needs no build, no server and no graphics chip.
 """
 import argparse
@@ -54,6 +54,34 @@ def opened(browser, saved=(), installed=False, change=written, **options):
     context.route("**/*", answer)
     page.goto(START)
     return context, page, asked
+
+
+def heard_once(browser):
+    """Words on the page before it has loaded, or just before the app takes the focus, are never spoken."""
+    app = "document.body.append(Object.assign(document.createElement('button'), {id: 'app'})); document.getElementById('app').focus();"
+    for name, start, after, soonest in (
+            ("the app is ready at once", app + "taken = performance.now(); wordperchOpening.finish(false)", "taken", 140),
+            ("the app is ready before the page has loaded", None, "loadedAt", 140),
+            ("the app takes long", "", "loadedAt", 1990)):
+        def early(html):
+            return written(html).replace("  <dialog id=", f"  <script>{app}</script>\n  <dialog id=", 1)
+        context, page, _ = opened(browser, change=early if start is None else written)
+        page.evaluate(start or "")
+        page.wait_for_function("heard.some(one => one.text)")
+        page.evaluate("wordperchOpening.finish(false)")
+        page.wait_for_function("!document.querySelector('[aria-live]')")
+        heard, since = page.evaluate(f"[heard, {after}]")
+        said = [one for one in heard if one["text"]]
+        assert [one["text"] for one in said] == ["WordPerch is opening"], (name, heard)
+        assert said[0]["loaded"] and said[0]["at"] - since >= soonest, (name, heard, since)
+        assert heard[0]["text"] == "", (name, heard)
+        context.close()
+    context, page, _ = opened(browser)
+    page.evaluate("document.getElementById('recovery').showModal()")
+    page.wait_for_timeout(2300)
+    assert page.locator("#words").text_content() == "", "A failed start still says that WordPerch is opening"
+    context.close()
+    print("Spoken once, after the app has the focus or after two seconds, and not after a failed start")
 
 
 def appears_in_its_place(browser):
@@ -123,6 +151,7 @@ if __name__ == "__main__":
     options = args.parse_args()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME_BIN")) if options.chromium else p.webkit.launch()
+        heard_once(browser)
         appears_in_its_place(browser)
         keeps_still(browser)
         starts_in_its_colour(browser)
