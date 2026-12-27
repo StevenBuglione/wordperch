@@ -12,6 +12,8 @@ import 'heard_book.dart';
 import 'heard_jacket.dart';
 import 'heard_page.dart';
 
+typedef HeardWayOn = ({CatalogBook book, bool page});
+
 class HeardDoor {
   HeardDoor(
     this.session,
@@ -77,7 +79,7 @@ class HeardDoor {
     return true;
   }
 
-  Future<CatalogBook?> show(
+  Future<HeardWayOn?> show(
     BuildContext context,
     HeardBook book, {
     Rect? from,
@@ -93,7 +95,7 @@ class HeardDoor {
     final display = displayOf(context);
     final navigator = Navigator.of(context);
     var closing = false;
-    CatalogBook? instead;
+    HeardWayOn? onward;
     late final ReaderRoute<void> route;
     void close() {
       if (closing || !route.isCurrent) return;
@@ -126,9 +128,15 @@ class HeardDoor {
           contents: contents && identical(item.player, first.player),
           close: close,
           instead: (written) {
-            instead = written;
+            onward = (book: written, page: false);
             close();
           },
+          about: docks
+              ? (shelved) {
+                  onward = (book: shelved, page: true);
+                  close();
+                }
+              : null,
           minimize: docks
               ? () {
                   if (closing || !route.isCurrent) return;
@@ -156,7 +164,7 @@ class HeardDoor {
     } else {
       _park(item);
     }
-    return instead;
+    return onward;
   }
 
   void _park(ListeningItem item) {
