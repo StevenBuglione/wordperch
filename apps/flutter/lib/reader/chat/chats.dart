@@ -139,12 +139,11 @@ class _ChatsState extends State<Chats> {
         case ThreadAction.pin:
           await widget.remote.change(thread.id, pinned: !thread.pinned);
         case ThreadAction.delete:
-          final w = context.words;
           final confirmed = await confirmChange(
             context,
-            w.aiDeleteChat,
-            thread.title,
-            w.adminDelete,
+            (w) => w.aiDeleteChat,
+            (_) => thread.title,
+            (w) => w.adminDelete,
           );
           if (mounted && confirmed) await widget.remote.remove(thread.id);
       }

@@ -155,9 +155,9 @@ class _AgentsState extends State<AgentChoices> {
     final w = context.words;
     final agreed = await reviewProvider(
       context,
-      w.adminOwnerVoiceTitle(voice.name_),
+      (w) => w.adminOwnerVoiceTitle(voice.name_),
       voice.points,
-      w.connectTermsAgree,
+      (w) => w.connectTermsAgree,
     );
     if (!agreed || !mounted) return;
     var on = false;

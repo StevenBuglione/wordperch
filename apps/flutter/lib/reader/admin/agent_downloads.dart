@@ -54,20 +54,21 @@ class AgentRegistry extends StatelessWidget {
 
   Future<void> choose(BuildContext context) async {
     final w = context.words;
-    final entered = await ownerForm(context, w.adminAgentRegistryChoose, [
-      OwnerField(
-        'address',
-        w.adminSpeechAddress,
-        value: registry?['address'] as String? ?? '',
-        hint: w.adminAgentRegistryAddressHint,
-      ),
-      OwnerField(
-        'keys',
-        w.clientPublicSigningKey,
-        multiline: true,
-        hint: w.adminAgentRegistryKeysHint,
-      ),
-    ]);
+    final entered =
+        await ownerForm(context, (w) => w.adminAgentRegistryChoose, [
+          OwnerField(
+            'address',
+            (w) => w.adminSpeechAddress,
+            value: registry?['address'] as String? ?? '',
+            hint: (w) => w.adminAgentRegistryAddressHint,
+          ),
+          OwnerField(
+            'keys',
+            (w) => w.clientPublicSigningKey,
+            multiline: true,
+            hint: (w) => w.adminAgentRegistryKeysHint,
+          ),
+        ]);
     if (entered == null || !page.mounted) return;
     final keys = publicKeys(entered['keys'] ?? '');
     if (keys.isEmpty) {
@@ -81,12 +82,11 @@ class AgentRegistry extends StatelessWidget {
   }
 
   Future<void> forget(BuildContext context) async {
-    final w = context.words;
     if (await confirm(
       context,
-      w.adminAgentRegistryForget,
-      w.adminAgentRegistryForgetHelp,
-      w.commonRemove,
+      (w) => w.adminAgentRegistryForget,
+      (w) => w.adminAgentRegistryForgetHelp,
+      (w) => w.commonRemove,
       destructive: true,
     )) {
       await send(Operation.adminForgetAgentRecipeRegistry);

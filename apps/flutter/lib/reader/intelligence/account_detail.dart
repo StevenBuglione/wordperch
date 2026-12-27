@@ -78,11 +78,11 @@ class _AccountDetailState extends State<AccountDetail> {
       if (remove) {
         final confirmed = await confirmChange(
           context,
-          '${a.removal(context.words)} · ${a.label}?',
-          a.key
-              ? context.words.aiAccountRemoveKeyNote(a.accessPage.host)
-              : context.words.aiAccountDisconnectNote(a.accessPage.host),
-          a.removal(context.words),
+          (w) => '${a.removal(w)} · ${a.label}?',
+          (w) => a.key
+              ? w.aiAccountRemoveKeyNote(a.accessPage.host)
+              : w.aiAccountDisconnectNote(a.accessPage.host),
+          (w) => a.removal(w),
         );
         if (!mounted || !confirmed) return;
         final result = await widget.remote.disconnect(a);
@@ -127,7 +127,7 @@ class _AccountDetailState extends State<AccountDetail> {
     final a = list.find(widget.id);
     if (a == null) {
       return Subpage(
-        context.words.settingsAccount,
+        (w) => w.settingsAccount,
         Notice(context.words.clientThisAccountIsNoLongerOffered),
       );
     }
@@ -150,7 +150,7 @@ class _AccountDetailState extends State<AccountDetail> {
     }
     final tv = displayOf(context).couch || !list.personal;
     return Subpage(
-      a.label,
+      (_) => a.label,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

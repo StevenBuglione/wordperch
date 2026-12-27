@@ -110,9 +110,9 @@ class LibraryAccounts extends StatelessWidget {
                     onTap: () async {
                       if (await confirmChange(
                         context,
-                        context.words.settingsDisconnectTitle(row.name),
-                        context.words.clientItsBooksWillLeaveYourShelvesUntil,
-                        context.words.settingsDisconnect,
+                        (w) => w.settingsDisconnectTitle(row.name),
+                        (w) => w.clientItsBooksWillLeaveYourShelvesUntil,
+                        (w) => w.settingsDisconnect,
                       )) {
                         await update(() async {
                           final next = await account.unlink(row.id);

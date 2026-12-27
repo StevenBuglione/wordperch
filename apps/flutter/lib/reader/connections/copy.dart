@@ -70,15 +70,15 @@ Future<void> revealOnce(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(help ?? context.words.connectOnce),
-        if (login != null) CopyValue(context.words.settingsUsername, login),
+        Text(help ?? c.words.connectOnce),
+        if (login != null) CopyValue(c.words.settingsUsername, login),
         CopyValue(field, value),
       ],
     ),
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(c),
-        child: Text(context.words.commonDone),
+        child: Text(c.words.commonDone),
       ),
     ],
   ),

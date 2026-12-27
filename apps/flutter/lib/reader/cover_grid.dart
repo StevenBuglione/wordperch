@@ -16,6 +16,7 @@ import 'cover_stage.dart';
 import 'front/book_shelf.dart' show ShelfRow;
 import 'front/parts.dart' show CoversShown, coversShown, readingGold;
 import 'front/reading_length.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
@@ -40,7 +41,7 @@ class LibraryGround extends StatelessWidget {
       : child;
 }
 
-Future<void> showBookGrid(BuildContext context, String title, CoverGrid grid) =>
+Future<void> showBookGrid(BuildContext context, Worded title, CoverGrid grid) =>
     showPage<void>(
       context,
       CollectionDock.browse(

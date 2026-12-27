@@ -456,7 +456,7 @@ class _CollectionPage extends State<CollectionPage>
             : .32,
       );
     }, retry: refresh);
-    if (!touch) return Subpage(title, page);
+    if (!touch) return Subpage((_) => title, page);
     return RidingTitles(
       child: Scaffold(
         backgroundColor: portrait ? Tones.of(context).canvas : null,

@@ -7,12 +7,12 @@ import 'common.dart';
 
 Future<bool> reviewProvider(
   BuildContext context,
-  String title,
+  Worded title,
   List<String> terms,
-  String accept,
+  Worded accept,
 ) async {
   if (!displayOf(context).readerChrome) {
-    return confirm(context, title, terms.join('\n\n'), accept);
+    return confirm(context, title, (_) => terms.join('\n\n'), accept);
   }
   final approved = await showReaderSheet<bool>(
     context: context,
@@ -46,7 +46,12 @@ Future<bool> reviewProvider(
               children: [
                 Semantics(
                   header: true,
-                  child: text(title, 23, bold: true, phone: PhoneText.heading),
+                  child: text(
+                    title(c.words),
+                    23,
+                    bold: true,
+                    phone: PhoneText.heading,
+                  ),
                 ),
                 for (final term in terms) ...[
                   gap(18),
@@ -64,7 +69,7 @@ Future<bool> reviewProvider(
                   ),
                   onPressed: () => Navigator.pop(c, true),
                   child: Text(
-                    accept,
+                    accept(c.words),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 17, height: 1.23),
                   ),

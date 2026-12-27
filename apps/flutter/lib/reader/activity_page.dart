@@ -55,9 +55,9 @@ class _ActivityPage extends State<ActivityPage> {
         if (remove) {
           if (!await confirmChange(
             context,
-            context.words.clientRemoveFinishConfirm,
-            context.words.clientThisRemovesAFinishFromYourReading,
-            context.words.commonRemove,
+            (w) => w.clientRemoveFinishConfirm,
+            (w) => w.clientThisRemovesAFinishFromYourReading,
+            (w) => w.commonRemove,
           )) {
             return;
           }

@@ -450,7 +450,7 @@ final phonePages = <PhonePage>[
     t.start(
       showBookGrid(
         t.context,
-        'Recently added',
+        (w) => w.libraryRecentlyAdded,
         CoverGrid(t.session, [
           for (final book in t.library.books) CatalogBook.fromJson(book),
         ], (_) {}),
@@ -579,7 +579,7 @@ final phonePages = <PhonePage>[
     t.start(
       showChatSheet<ChatChoice>(
         t.context,
-        'Choose a book',
+        (w) => w.notesChooseBook,
         (scroll) => ChatBookPicker(t.session, scroll: scroll),
       ),
     );
@@ -640,10 +640,10 @@ final phonePages = <PhonePage>[
     await t.settle();
   }),
   PhonePage('Terms to review', (t) async {
-    reviewProvider(t.context, 'Sample provider', [
+    reviewProvider(t.context, (_) => 'Sample provider', [
       'It receives the passage you choose.',
       'It keeps nothing.',
-    ], 'Agree').ignore();
+    ], (_) => 'Agree').ignore();
     await t.settle();
   }),
   _link('Inbox', ['inbox']),

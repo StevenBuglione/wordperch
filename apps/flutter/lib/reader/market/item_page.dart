@@ -90,26 +90,23 @@ class _PluginItemPageState extends State<PluginItemPage> {
     MarketplaceItem item,
     LiveState<MarketplaceItem> live,
   ) async {
-    final w = context.words;
     final keeps = item.isAi || item.keeps == true;
     final choice = await showRemoval(
       context,
-      w.marketRemoveTitle(item.name_),
-      [
+      (w) => w.marketRemoveTitle(item.name_),
+      (w) => [
         ?item.stops,
         if (!item.isAi) w.marketRemoveTakes,
         if (keeps) item.isAi ? w.marketRemoveAi : w.marketRemovePlain,
       ],
-      keep: !keeps
+      keep: (w) => !keeps
           ? w.commonRemove
           : item.isAi
           ? w.marketRemoveKeep
           : w.marketRemoveKeepData,
       everything: !keeps
           ? null
-          : item.isAi
-          ? w.marketRemoveDelete
-          : w.marketRemoveDeleteData,
+          : (w) => item.isAi ? w.marketRemoveDelete : w.marketRemoveDeleteData,
     );
     if (choice == null || !mounted) return;
     final removed = await live.change(() async {
@@ -117,7 +114,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
       return null;
     });
     if (!removed || !mounted) return;
-    toastUnseen(context, w.marketRemoved(item.name_));
+    toastUnseen(context, context.words.marketRemoved(item.name_));
     if (!shop.powers.browse) {
       leavePage(context);
       return;
@@ -137,12 +134,11 @@ class _PluginItemPageState extends State<PluginItemPage> {
     final off = item.state == MarketplaceState.off;
     final stops = item.stops;
     if (!off && stops != null) {
-      final w = context.words;
       final agreed = await showDecision(
         context,
-        w.marketTurnOffTitle(item.name_),
-        [stops, w.marketTurnOffKeeps],
-        w.marketTurnOff,
+        (w) => w.marketTurnOffTitle(item.name_),
+        (w) => [stops, w.marketTurnOffKeeps],
+        (w) => w.marketTurnOff,
       );
       if (!agreed || !mounted) return;
     }
@@ -205,7 +201,7 @@ class _PluginItemPageState extends State<PluginItemPage> {
                 program: program == null
                     ? null
                     : '${program.name_} ${program.version} · ${program.vendor}',
-                confirm: action == MarketplaceAction.update
+                confirm: (w) => action == MarketplaceAction.update
                     ? w.marketUpdate
                     : action == MarketplaceAction.approve
                     ? w.marketAllow

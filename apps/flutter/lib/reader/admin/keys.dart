@@ -169,9 +169,9 @@ class _OwnerKeysState extends State<OwnerKeys> {
                       onPressed: () async {
                         if (await confirm(
                           c,
-                          context.words.settingsRevokeTitle(key['label']),
-                          context.words.clientScriptsUsingThisKeyWillLoseAccess,
-                          context.words.adminRevoke,
+                          (w) => w.settingsRevokeTitle(key['label']),
+                          (w) => w.clientScriptsUsingThisKeyWillLoseAccess,
+                          (w) => w.adminRevoke,
                           destructive: true,
                         )) {
                           await page.send(

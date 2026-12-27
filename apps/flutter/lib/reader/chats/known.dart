@@ -74,7 +74,7 @@ Future<void> showKnown(
   required ValueChanged<KnownSource> open,
 }) => showChatSheet<void>(
   context,
-  context.words.aiBookKnown,
+  (w) => w.aiBookKnown,
   (scroll) => ListenableBuilder(
     listenable: memory,
     builder: (_, _) => _Known(memory, scroll, place, fixed, name, open),
@@ -86,14 +86,13 @@ Future<void> forgetBook(
   BookMemory memory,
   String place,
 ) async {
-  final w = context.words;
   final sure = await confirmChange(
     context,
-    projectOf(place) == null
+    (w) => projectOf(place) == null
         ? w.aiBookForgetAllTitle
         : w.aiProjectForgetAllTitle,
-    w.aiBookForgetAllBody,
-    w.aiBookForgetAllAction,
+    (w) => w.aiBookForgetAllBody,
+    (w) => w.aiBookForgetAllAction,
   );
   if (!sure || !context.mounted) return;
   await _try(context, () => memory.forgetAll(place));
@@ -169,12 +168,11 @@ class _KnownState extends State<_Known> {
 
   Future<void> forget(KnownLine line) async {
     final place = widget.place;
-    final w = context.words;
     final sure = await confirmChange(
       context,
-      w.aiBookForgetTitle,
-      w.aiBookForgetBody,
-      w.aiBookForget,
+      (w) => w.aiBookForgetTitle,
+      (w) => w.aiBookForgetBody,
+      (w) => w.aiBookForget,
     );
     if (place == null || !sure || !mounted) return;
     await _try(context, () => widget.memory.forget(place, line.id));

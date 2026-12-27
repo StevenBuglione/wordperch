@@ -29,22 +29,21 @@ class OwnerField {
     this.wraps = false,
     this.hint,
   });
-  final String key, label, value;
-  final String? hint;
+  final String key, value;
+  final Worded label;
+  final Worded? hint;
   final bool secret, optional, multiline, date, exact, wraps;
 }
 
 Future<Map<String, String>?> ownerForm(
   BuildContext context,
-  String title,
+  Worded title,
   List<OwnerField> fields, {
-  String? ok,
-  String? detail,
+  Worded? ok,
+  Worded? detail,
   Future<String?> Function(Map<String, String> values)? send,
 }) {
   final values = {for (final field in fields) field.key: field.value};
-  final save = ok ?? context.words.commonSave;
-  final cancel = context.words.commonCancel;
   final phone = displayOf(context).readerChrome;
   final shown = <String>{};
   String? expanded, problem;
@@ -61,6 +60,9 @@ Future<Map<String, String>?> ownerForm(
 
   Widget form(BuildContext context) => StatefulBuilder(
     builder: (c, rebuild) {
+      final w = c.words;
+      final save = ok?.call(w) ?? w.commonSave, cancel = w.commonCancel;
+      final note = detail?.call(w);
       bool ready() =>
           fields.every((f) => f.optional || values[f.key]!.trim().isNotEmpty);
       Future<void> finish() async {
@@ -85,7 +87,7 @@ Future<Map<String, String>?> ownerForm(
             Column(
               children: [
                 PhoneRow(
-                  f.label,
+                  f.label(w),
                   value: values[f.key]!.isEmpty ? '—' : values[f.key]!,
                   disclosure: false,
                   trailing: WpGlyph(
@@ -157,9 +159,9 @@ Future<Map<String, String>?> ownerForm(
                             : TextInputAction.done
                       : TextInputAction.next,
                   decoration: InputDecoration(
-                    labelText: WholeLabel.of(c, f.label).$1,
-                    label: WholeLabel.of(c, f.label).$2,
-                    helperText: f.hint,
+                    labelText: WholeLabel.of(c, f.label(w)).$1,
+                    label: WholeLabel.of(c, f.label(w)).$2,
+                    helperText: f.hint?.call(w),
                     helperMaxLines: phone ? 12 : 4,
                     helperStyle: phone
                         ? type(
@@ -193,14 +195,14 @@ Future<Map<String, String>?> ownerForm(
       if (!phone) {
         return AlertDialog(
           scrollable: true,
-          title: Text(title),
+          title: Text(title(w)),
           content: SizedBox(
             width: 440,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (detail != null) Text(detail),
+                if (note != null) Text(note),
                 ...controls,
                 if (problem case final said?) ...[gap(16), SheetProblem(said)],
               ],
@@ -224,10 +226,10 @@ Future<Map<String, String>?> ownerForm(
         );
       }
       return FixedSheet(
-        title,
+        title(w),
         [
           gap(18),
-          PhoneGroup(controls, elevated: true, footer: detail),
+          PhoneGroup(controls, elevated: true, footer: note),
           if (problem case final said?) SheetProblem(said),
         ],
         busy: busy,

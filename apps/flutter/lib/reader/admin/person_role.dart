@@ -26,20 +26,19 @@ class _PersonRoleChoiceState extends State<PersonRoleChoice> {
   Future<void> change(bool toAdmin) async {
     final change = roleChange(isAdmin: isAdmin, toAdmin: toAdmin);
     if (busy || change == null) return;
-    final w = context.words;
     final sure = await switch (change) {
       RoleChange.give => ownerDecision(
         context,
-        w.personRoleGiveAsk(name),
-        '${w.readerTold(name)}\n\n${w.personRoleGiveNote}',
-        w.personRoleGive,
+        (w) => w.personRoleGiveAsk(name),
+        (w) => '${w.readerTold(name)}\n\n${w.personRoleGiveNote}',
+        (w) => w.personRoleGive,
         destructive: false,
       ),
       RoleChange.take => ownerDecision(
         context,
-        w.personRoleTakeAsk(name),
-        '${w.readerTold(name)}\n\n${w.personRoleTakeNote}',
-        w.personRoleTake,
+        (w) => w.personRoleTakeAsk(name),
+        (w) => '${w.readerTold(name)}\n\n${w.personRoleTakeNote}',
+        (w) => w.personRoleTake,
         destructive: true,
       ),
     };
@@ -68,30 +67,32 @@ class _PersonRoleChoiceState extends State<PersonRoleChoice> {
     };
   }
 
-  Future<void> choose(BuildContext context, Map<bool, String> roles) async {
-    final w = context.words;
+  Future<void> choose(BuildContext context) async {
     final next = await pickPreference(
       context,
-      w.personRole,
-      roles,
+      (w) => (title: w.personRole, values: _roles(w), help: w.personRoleHelp),
       isAdmin,
-      help: w.personRoleHelp,
       local: true,
     );
     if (mounted && next != null) await change(next);
   }
 
+  static Map<bool, String> _roles(ReaderStrings w) => {
+    false: w.personRoleReader,
+    true: w.personRoleAdmin,
+  };
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final roles = {false: w.personRoleReader, true: w.personRoleAdmin};
+    final roles = _roles(w);
     return Builder(
       builder: (row) => SettingsLine(
         w.personRole,
         value: roles[isAdmin],
         leading: const LiveTile(ServerPlace.person),
         menu: true,
-        open: () => choose(row, roles),
+        open: () => choose(row),
       ),
     );
   }

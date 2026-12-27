@@ -30,7 +30,7 @@ class AlbumPage extends StatefulWidget {
   final MusicDesk desk;
   final MusicSource source;
   final MusicItem item;
-  final String purpose;
+  final Worded purpose;
   final Future<void> Function() choose;
   final bool chosen;
 
@@ -212,7 +212,7 @@ class _AlbumPageState extends State<AlbumPage> {
                         children: [
                           Flexible(
                             child: action(
-                              widget.chosen ? w.musicInBook : widget.purpose,
+                              widget.chosen ? w.musicInBook : widget.purpose(w),
                               widget.chosen ? Icons.check : null,
                               use,
                               primary: true,

@@ -65,9 +65,9 @@ class _SendsState extends State<_Sends> {
   Future<void> remove(String id, String label) async {
     if (await confirmChange(
           context,
-          context.words.settingsDeleteNamedTitle(label),
-          context.words.settingsDeleteAutomationBody,
-          context.words.settingsDelete,
+          (w) => w.settingsDeleteNamedTitle(label),
+          (w) => w.settingsDeleteAutomationBody,
+          (w) => w.settingsDelete,
         ) &&
         mounted) {
       await widget.change(() => widget.store.remove(id));

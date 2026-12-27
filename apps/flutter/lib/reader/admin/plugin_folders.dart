@@ -105,9 +105,9 @@ class PluginFolderGroup extends StatelessWidget {
     }
     if (await confirm(
           page.context,
-          w.foldersRemoveQuestion(_name(w, folder.directory)),
-          w.foldersRemoveNote,
-          w.commonRemove,
+          (w) => w.foldersRemoveQuestion(_name(w, folder.directory)),
+          (w) => w.foldersRemoveNote,
+          (w) => w.commonRemove,
         ) &&
         page.mounted) {
       await page.send(

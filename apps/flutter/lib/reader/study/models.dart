@@ -64,7 +64,7 @@ class _StudyModelsState extends State<StudyModels> {
     await showPage<void>(
       context,
       Subpage.flowing(
-        context.words.settingsIntelligenceSummary,
+        (w) => w.settingsIntelligenceSummary,
         (context) => ListView(
           padding: flowInsets(context, const EdgeInsets.all(20)),
           children: [
@@ -119,8 +119,8 @@ class _StudyModelsState extends State<StudyModels> {
                 children: [
                   text(
                     compare
-                        ? context.words.clientCompareWith
-                        : context.words.settingsChooseModel,
+                        ? ctx.words.clientCompareWith
+                        : ctx.words.settingsChooseModel,
                     tv ? 30 : 19,
                     bold: true,
                     phone: PhoneText.body,
@@ -135,11 +135,11 @@ class _StudyModelsState extends State<StudyModels> {
                       (available.isNotEmpty || state.tasks.containsKey(task)))
                     Options(
                       {
-                        'once': context.words.optionsScopeOnce,
-                        'feature': context.words.optionsScopeTask(
-                          taskName(context.words, task),
+                        'once': ctx.words.optionsScopeOnce,
+                        'feature': ctx.words.optionsScopeTask(
+                          taskName(ctx.words, task),
                         ),
-                        'default': context.words.optionsScopeDefault,
+                        'default': ctx.words.optionsScopeDefault,
                       },
                       scope,
                       (v) => refresh(() => scope = v),
@@ -147,8 +147,8 @@ class _StudyModelsState extends State<StudyModels> {
                   if (choices.isEmpty)
                     text(
                       tv
-                          ? context.words.clientConnectAnAIAccountOnYourPhone
-                          : context.words.clientNoAIAccountIsConnected,
+                          ? ctx.words.clientConnectAnAIAccountOnYourPhone
+                          : ctx.words.clientNoAIAccountIsConnected,
                       tv ? 23 : 16,
                       color: muted,
                       phone: PhoneText.second,
@@ -166,7 +166,7 @@ class _StudyModelsState extends State<StudyModels> {
                   if (!compare) ...[
                     if (!all || !state.connected)
                       ListTile(
-                        title: Text(context.words.settingsSourcesOnly),
+                        title: Text(ctx.words.settingsSourcesOnly),
                         selected: resolved == 'source',
                         onTap: () => Navigator.pop(ctx, 'source'),
                       ),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/adding/queue.dart';
 import 'package:wordperch_playground/data/adding/shown.dart';
 import 'package:wordperch_playground/reader/adding/profile_words.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 
 import 'support/adding_door.dart';
 import 'support/phone_tour.dart';
@@ -18,10 +19,10 @@ void main() {
       final queue = AddingQueue(door, PaperFiles(), ShownArrivals(null, 'ada'));
       tour.session.takeBooks(queue);
       await tour.settle();
-      Future<String> words() => deleteProfileWords(
+      Future<String> words() async => (await deleteProfileWords(
         tester.element(find.byType(Scaffold).first),
         tour.session,
-      );
+      ))(const ReaderStrings('en'));
       expect(await words(), endsWith('every book stay as they are.'));
       await queue.add([PaperFile('river.epub'), PaperFile('hill.epub')]);
       await tester.pump(const Duration(seconds: 2));

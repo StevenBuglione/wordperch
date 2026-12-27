@@ -24,7 +24,7 @@ void main() {
               textScaler: TextScaler.linear(scale),
             ),
             child: Subpage.flowing(
-              'Models and privacy',
+              (_) => 'Models and privacy',
               (context) => ListView(
                 padding: flowInsets(context, const EdgeInsets.all(20)),
                 children: [

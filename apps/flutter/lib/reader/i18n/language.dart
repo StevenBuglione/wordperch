@@ -29,6 +29,8 @@ class ReaderStringsDelegate extends LocalizationsDelegate<ReaderStrings> {
   bool shouldReload(ReaderStringsDelegate old) => false;
 }
 
+typedef Worded = String Function(ReaderStrings w);
+
 extension SourceLanguage on ReaderStrings {
   bool get asWritten => _language == 'en';
 }
@@ -37,4 +39,6 @@ extension ReaderCopy on BuildContext {
   ReaderStrings get words =>
       Localizations.of<ReaderStrings>(this, ReaderStrings) ??
       const ReaderStrings('en');
+
+  void followLanguage() => Localizations.localeOf(this);
 }

@@ -302,7 +302,6 @@ class _TvContentsState extends State<TvContents> {
     Bookmark mark,
     String chapter,
   ) async {
-    final w = context.words;
     final gone = await showTvPanel<bool>(
       context,
       (context) => TvPanel(
@@ -312,13 +311,13 @@ class _TvContentsState extends State<TvContents> {
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
           children: [
             TvLine(
-              w.readerRemoveBookmark,
+              context.words.readerRemoveBookmark,
               icon: Icons.delete_outline,
               first: true,
               run: () => Navigator.pop(context, true),
             ),
             TvLine(
-              w.commonCancel,
+              context.words.commonCancel,
               icon: Icons.close_rounded,
               run: () => Navigator.pop(context),
             ),

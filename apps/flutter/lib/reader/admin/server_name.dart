@@ -36,9 +36,8 @@ class _ServerNameRowState extends State<ServerNameRow>
   }
 
   Future<void> _rename() async {
-    final w = context.words;
-    final input = await ownerForm(context, w.clientServerName, [
-      OwnerField('name', w.adminName, value: name ?? ''),
+    final input = await ownerForm(context, (w) => w.clientServerName, [
+      OwnerField('name', (w) => w.adminName, value: name ?? ''),
     ]);
     if (input == null || input['name'] == name || !mounted) return;
     try {

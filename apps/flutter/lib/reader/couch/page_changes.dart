@@ -58,42 +58,46 @@ class _CouchPageChangesState extends State<CouchPageChanges> {
   }
 
   Future<void> _ask(PastChange change) async {
-    final words = context.words;
     final sure = await showCouchSide<bool>(
       context,
       Builder(
-        builder: (context) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: CouchRow.inset),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    text(words.couchUndoAsk, CouchText.head, bold: true),
-                    text(_said(words, change), CouchText.body),
-                    text(words.couchUndoNote, CouchText.body, color: muted),
-                  ],
+        builder: (context) {
+          final words = context.words;
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: CouchRow.inset,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 16,
+                    children: [
+                      text(words.couchUndoAsk, CouchText.head, bold: true),
+                      text(_said(words, change), CouchText.body),
+                      text(words.couchUndoNote, CouchText.body, color: muted),
+                    ],
+                  ),
                 ),
-              ),
-              gap(32),
-              CouchRow(
-                words.notebookLookUndo,
-                () => Navigator.pop(context, true),
-                icon: Icons.undo,
-              ),
-              CouchRow(
-                words.couchKeepChange,
-                () => Navigator.pop(context, false),
-                icon: Icons.check,
-                first: true,
-              ),
-            ],
-          ),
-        ),
+                gap(32),
+                CouchRow(
+                  words.notebookLookUndo,
+                  () => Navigator.pop(context, true),
+                  icon: Icons.undo,
+                ),
+                CouchRow(
+                  words.couchKeepChange,
+                  () => Navigator.pop(context, false),
+                  icon: Icons.check,
+                  first: true,
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
     if (sure == true && mounted) await _undo(change);

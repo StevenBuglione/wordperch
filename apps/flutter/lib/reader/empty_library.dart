@@ -295,7 +295,10 @@ class _EmptyLibraryState extends State<EmptyLibrary> {
                             ? _OwnNotebook(session)
                             : Scaffold(
                                 appBar: AppBar(
-                                  title: Text(context.words.webTitleNotebook),
+                                  title: Builder(
+                                    builder: (context) =>
+                                        Text(context.words.webTitleNotebook),
+                                  ),
                                 ),
                                 body: SafeArea(child: NotebookPage(session)),
                               ),

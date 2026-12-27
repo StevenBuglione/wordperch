@@ -139,6 +139,7 @@ class Pending<T> extends StatelessWidget {
     future: future,
     initialData: initial,
     builder: (c, s) {
+      c.followLanguage();
       if (!s.hasData && s.connectionState != ConnectionState.done) {
         return waiting ??
             const Center(child: CircularProgressIndicator.adaptive());
@@ -366,7 +367,7 @@ class Subpage extends StatelessWidget {
        child = Builder(builder: content);
 
   final bool flows;
-  final String title;
+  final Worded title;
   final Widget child;
   final List<Widget> actions;
   @override
@@ -410,7 +411,7 @@ class Subpage extends StatelessWidget {
     }
     if (displayOf(context).mobile) {
       return PreferencePage(
-        title,
+        title(context.words),
         flows ? child : SafeArea(top: false, child: child),
         actions: actions,
         underHeader: flows,
@@ -430,7 +431,7 @@ class Subpage extends StatelessWidget {
                 ),
               )
             : null,
-        title: Text(title),
+        title: Text(title(context.words)),
         actions: actions,
       ),
       body: SafeArea(child: child),

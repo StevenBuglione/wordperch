@@ -38,28 +38,28 @@ Future<bool?> showWriting(
 
 Future<bool> writingDecision(
   BuildContext context, {
-  required String title,
-  required String accept,
-  required String cancel,
-  String? message,
+  required Worded title,
+  required Worded accept,
+  required Worded cancel,
+  Worded? message,
   bool destructive = false,
 }) async {
   final result = await showCupertinoDialog<bool>(
     context: context,
     builder: (c) => CupertinoAlertDialog(
-      title: Text(title),
-      content: message == null ? null : Text(message),
+      title: Text(title(c.words)),
+      content: message == null ? null : Text(message(c.words)),
       actions: [
         DialogChoice(
           isDefaultAction: destructive,
           onPressed: () => Navigator.pop(c, false),
-          child: Text(cancel),
+          child: Text(cancel(c.words)),
         ),
         DialogChoice(
           isDestructiveAction: destructive,
           isDefaultAction: !destructive,
           onPressed: () => Navigator.pop(c, true),
-          child: Text(accept),
+          child: Text(accept(c.words)),
         ),
       ],
     ),
@@ -113,7 +113,7 @@ class WritingHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = context.words.clientVersionHistory;
-    if (!phoneWriting(context)) return Subpage(title, child);
+    if (!phoneWriting(context)) return Subpage((_) => title, child);
     return BesideGround(
       Scaffold(
         backgroundColor: BesideList.of(context) == null

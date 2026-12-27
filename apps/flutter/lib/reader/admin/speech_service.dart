@@ -26,42 +26,42 @@ class SpeechServicePanel extends StatelessWidget {
   ) async {
     final w = context.words;
     final address = service['address'] as String? ?? '';
-    final entered = await ownerForm(context, w.adminSpeechConnect, [
+    final entered = await ownerForm(context, (w) => w.adminSpeechConnect, [
       OwnerField(
         'address',
-        w.adminSpeechAddress,
+        (w) => w.adminSpeechAddress,
         value: address,
-        hint: w.adminSpeechAddressHint,
+        hint: (w) => w.adminSpeechAddressHint,
       ),
       OwnerField(
         'key',
-        w.adminSpeechKey,
+        (w) => w.adminSpeechKey,
         secret: true,
         optional: true,
-        hint: service['hasKey'] == true
+        hint: (w) => service['hasKey'] == true
             ? w.adminSpeechKeySaved
             : w.adminSpeechKeyHint,
       ),
       OwnerField(
         'model',
-        w.adminSpeechModel,
+        (w) => w.adminSpeechModel,
         value: service['model'] as String? ?? '',
         optional: true,
-        hint: w.adminSpeechModelHint,
+        hint: (w) => w.adminSpeechModelHint,
       ),
       OwnerField(
         'voices',
-        w.adminSpeechVoices,
+        (w) => w.adminSpeechVoices,
         value: listText(service['voices']),
         optional: true,
-        hint: w.adminSpeechVoicesHint,
+        hint: (w) => w.adminSpeechVoicesHint,
       ),
       OwnerField(
         'certificate',
-        w.adminSpeechCertificate,
+        (w) => w.adminSpeechCertificate,
         optional: true,
         multiline: true,
-        hint: service['hasCertificate'] == true
+        hint: (w) => service['hasCertificate'] == true
             ? w.adminSpeechCertificateSaved
             : w.adminSpeechCertificateHint,
       ),
@@ -119,9 +119,9 @@ class SpeechServicePanel extends StatelessWidget {
                 onPressed: () async {
                   if (await confirm(
                     c,
-                    w.adminSpeechRemove,
-                    w.adminSpeechRemoveHelp,
-                    w.commonRemove,
+                    (w) => w.adminSpeechRemove,
+                    (w) => w.adminSpeechRemoveHelp,
+                    (w) => w.commonRemove,
                     destructive: true,
                   )) {
                     await page.send(Operation.deleteAdminSpeech);

@@ -8,7 +8,7 @@ import '../i18n/language.dart';
 
 Future<T?> showChatSheet<T>(
   BuildContext context,
-  String title,
+  Worded title,
   Widget Function(ScrollController scroll) content,
 ) => showReaderSheet<T>(
   context: context,
@@ -20,7 +20,7 @@ Future<T?> showChatSheet<T>(
 
 class _PhoneSheet extends StatefulWidget {
   const _PhoneSheet(this.title, this.content);
-  final String title;
+  final Worded title;
   final Widget Function(ScrollController scroll) content;
 
   @override
@@ -89,7 +89,7 @@ class _SheetState extends State<_PhoneSheet> {
                             Expanded(
                               child: BarTitle(
                                 text(
-                                  detail?.label ?? widget.title,
+                                  detail?.label ?? widget.title(context.words),
                                   18,
                                   bold: true,
                                   lines: 2,

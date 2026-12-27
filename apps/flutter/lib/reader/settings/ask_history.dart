@@ -17,13 +17,12 @@ Future<bool> confirmAskHistory(
       next != '0' &&
       (current == '0' ||
           int.parse(next) < (int.tryParse(current ?? '') ?? 365));
-  final w = context.words;
   return !shorter ||
       await confirmChange(
         context,
-        w.clientShortenAskHistory,
-        w.clientOlderEntriesMayBePermanentlyRemovedAcross,
-        w.clientChangeRetention,
+        (w) => w.clientShortenAskHistory,
+        (w) => w.clientOlderEntriesMayBePermanentlyRemovedAcross,
+        (w) => w.clientChangeRetention,
       );
 }
 
