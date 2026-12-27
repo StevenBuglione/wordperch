@@ -867,6 +867,14 @@ The first build on a Mac takes about a minute and a half. Later ones reuse what 
 
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
+### Writing on an iPad simulator
+
+`tools/dev/lock mac -- python3 tests/integration/flutter_ipad.py PICTURES` types into a note with iOS's own keyboard, turns the iPad while the note is open and uses a connected keyboard's shortcuts. It then visits the main pages with large text and reduced motion. It hasn't passed yet: so far only typing the server's address has worked.
+
+The server runs on this computer and the Mac reaches it over SSH at the same loopback address. An interface test with no steps of its own does what the Python script asks, so changing the steps needs no new Swift. The script deletes its simulator in the same run and refuses to start while one from an earlier run is left.
+
+A simulator is not an iPad. VoiceOver, touch and speed still need the real one.
+
 ### Local Apple archive rehearsal
 
 The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output. An archive reuses only downloaded packages and compiled Swift and Objective-C code, and [never anything from a development build](ios-builds.md#releases-stay-separate).
