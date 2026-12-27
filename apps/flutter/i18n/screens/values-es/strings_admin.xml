@@ -242,8 +242,6 @@
     <string name="admin_column_for">Para</string>
     <string name="admin_column_progress">Progreso</string>
     <string name="admin_column_started">Inicio</string>
-    <string name="admin_jobs_empty">Aún no hay tareas. Elige libros abajo para preparar sus resúmenes.</string>
-    <string name="admin_job_all_readers">Todos los lectores</string>
     <string name="admin_job_queued">En cola</string>
     <string name="admin_cancelling">Cancelando…</string>
     <string name="admin_retrying">Reintentando…</string>
@@ -727,7 +725,6 @@
     <string name="admin_plugin_may_service">Conectarse a la dirección que indiques</string>
     <string name="admin_registry_key_note">Usa la clave pública verificada del editor.</string>
     <string name="admin_folder_choose">Elige una carpeta montada</string>
-    <string name="admin_prepare_counts">%1$s en curso · %2$s en cola · %3$s con error</string>
     <string name="admin_image_verified">Verificada</string>
     <string name="admin_image_not_verified">Sin verificar</string>
     <string name="admin_sandbox_rootless">Sin privilegios de administrador</string>

@@ -229,8 +229,6 @@
     <string name="admin_column_for">⟦Ƒöŕ ŏ⟧</string>
     <string name="admin_column_progress">⟦Þŕöĝŕéšš ŏñ⟧</string>
     <string name="admin_column_started">⟦Šţåŕţéđ ŏñ⟧</string>
-    <string name="admin_jobs_empty">⟦Ñö ĵöƀš ýéţ. Çĥööšé ƀööķš ƀéļöŵ ţö þŕéþåŕé ţĥéîŕ ŕéçåþš. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
-    <string name="admin_job_all_readers">⟦Åļļ ŕéåđéŕš ŏñé⟧</string>
     <string name="admin_job_queued">⟦Ǫûéûéđ ŏñ⟧</string>
     <string name="admin_cancelling">⟦Çåñçéļļîñĝ… ŏñé⟧</string>
     <string name="admin_retrying">⟦Ŕéţŕýîñĝ… ŏñé⟧</string>
@@ -686,7 +684,6 @@
     <string name="admin_plugin_may_service">⟦Çöññéçţ ţö ţĥé åđđŕéšš ýöû éñţéŕ ŏñé ţŵŏ ţĥ⟧</string>
     <string name="admin_registry_key_note">⟦Ûšé ţĥé þûƀļîšĥéŕ’š ʋéŕîƒîéđ þûƀļîç ķéý. ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="admin_folder_choose">⟦Çĥööšé å ɱöûñţéđ ƒöļđéŕ ŏñé ţŵŏ⟧</string>
-    <string name="admin_prepare_counts">⟦%1$s ŕûññîñĝ · %2$s ǫûéûéđ · %3$s ƒåîļéđ ŏñé ţŵŏ⟧</string>
     <string name="admin_image_verified">⟦Ṽéŕîƒîéđ ŏñ⟧</string>
     <string name="admin_image_not_verified">⟦Ûñʋéŕîƒîéđ ŏñé⟧</string>
     <string name="admin_sandbox_rootless">⟦Ŕööţļéšš ŏñ⟧</string>

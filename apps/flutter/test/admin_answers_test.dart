@@ -157,6 +157,7 @@ void main() {
               ),
               title: 'Stump',
               version: '1.0.0',
+              maker: 'WordPerch',
               confirm: (w) => w.marketInstall,
               permissions: const ['library:provide', 'folders:read', 'storage'],
               additions: const ['network:service'],
@@ -171,6 +172,7 @@ void main() {
         find.textContaining('Show the books of another library here'),
         findsOneWidget,
       );
+      expect(find.textContaining('WordPerch'), findsOneWidget);
       expect(find.textContaining('library:provide'), findsNothing);
       expect(find.textContaining('network:'), findsNothing);
       expect(find.text('sha256:73'), technical ? findsOneWidget : findsNothing);

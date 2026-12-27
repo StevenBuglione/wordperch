@@ -83,7 +83,6 @@ const placeFiles = {
   OwnerPlace.identity: ['$admin/identity.dart'],
   OwnerPlace.keys: ['$admin/keys.dart'],
   OwnerPlace.intelligence: ['$admin/intelligence.dart'],
-  OwnerPlace.automations: ['$admin/metadata.dart'],
   OwnerPlace.customPlugins: [
     '$market/custom_plugins_page.dart',
     '$admin/plugins.dart',

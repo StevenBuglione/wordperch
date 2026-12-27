@@ -515,7 +515,6 @@ class ReaderStrings {
   String get adminInviteTooMany => _language == 'es' ? "Hay demasiadas invitaciones activas. Inténtalo de nuevo cuando caduque alguna." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé åŕé ţöö ɱåñý åçţîʋé îñʋîţåţîöñš. Ţŕý åĝåîñ ŵĥéñ öñé éхþîŕéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "There are too many active invitations. Try again when one expires.";
   String get adminIssuer => _language == 'es' ? "Emisor" : kDebugMode && _language == 'en-XA' ? "⟦Îššûéŕ ŏñ⟧" : "Issuer";
   String get adminIssuerUrl => _language == 'es' ? "URL del emisor" : kDebugMode && _language == 'en-XA' ? "⟦Îššûéŕ ÛŔĻ ŏñé⟧" : "Issuer URL";
-  String get adminJobAllReaders => _language == 'es' ? "Todos los lectores" : kDebugMode && _language == 'en-XA' ? "⟦Åļļ ŕéåđéŕš ŏñé⟧" : "All readers";
   String adminJobAmount(Object? v1, Object? v2) => _language == 'es' ? "$v1 de $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öƒ $v2 ŏ⟧" : "$v1 of $v2";
   String get adminJobCancelled => _language == 'es' ? "Cancelada" : kDebugMode && _language == 'en-XA' ? "⟦Çåñçéļļéđ ŏñé⟧" : "Cancelled";
   String get adminJobDone => _language == 'es' ? "Hecha" : kDebugMode && _language == 'en-XA' ? "⟦Đöñé ŏ⟧" : "Done";
@@ -545,7 +544,6 @@ class ReaderStrings {
   String get adminJobUnderAMinute => _language == 'es' ? "Queda menos de un minuto" : kDebugMode && _language == 'en-XA' ? "⟦Ļéšš ţĥåñ å ɱîñûţé ļéƒţ ŏñé ţŵŏ⟧" : "Less than a minute left";
   String get adminJobWaiting => _language == 'es' ? "En espera" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ŏñ⟧" : "Waiting";
   String get adminJobs => _language == 'es' ? "Tareas" : kDebugMode && _language == 'en-XA' ? "⟦Ĵöƀš ŏ⟧" : "Jobs";
-  String get adminJobsEmpty => _language == 'es' ? "Aún no hay tareas. Elige libros abajo para preparar sus resúmenes." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ĵöƀš ýéţ. Çĥööšé ƀööķš ƀéļöŵ ţö þŕéþåŕé ţĥéîŕ ŕéçåþš. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "No jobs yet. Choose books below to prepare their recaps.";
   String get adminJobsFinished => _language == 'es' ? "Terminadas esta semana" : kDebugMode && _language == 'en-XA' ? "⟦Ƒîñîšĥéđ ţĥîš ŵééķ ŏñé ţ⟧" : "Finished this week";
   String get adminJobsOpen => _language == 'es' ? "En curso y en espera" : kDebugMode && _language == 'en-XA' ? "⟦Ŕûññîñĝ åñđ ŵåîţîñĝ ŏñé ţŵ⟧" : "Running and waiting";
   String get adminJobsOpenEmpty => _language == 'es' ? "No hay nada en marcha. Las sincronizaciones empiezan cuando los lectores abren WordPerch, y las páginas de un PDF se preparan cuando un lector lo abre." : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ îš ŕûññîñĝ. Šýñçš šţåŕţ ŵĥéñ ŕéåđéŕš öþéñ ŴöŕđÞéŕçĥ, åñđ å ÞĐƑ'š þåĝéš åŕé đŕåŵñ ŵĥéñ å ŕéåđéŕ öþéñš îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧" : "Nothing is running. Syncs start when readers open WordPerch, and a PDF's pages are drawn when a reader opens it.";
@@ -758,7 +756,6 @@ class ReaderStrings {
   String get adminPluginsSubtitle => _language == 'es' ? "Los complementos añaden funciones a las aplicaciones de tus lectores. Cada uno pide lo que necesita y se ejecuta cuando lo permites. Uno de un registro solo llega a los lectores que lo activan." : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñš åđđ ƒéåţûŕéš ţö ýöûŕ ŕéåđéŕš' åþþš. Éåçĥ åšķš ƒöŕ ŵĥåţ îţ ñééđš åñđ ŕûñš öñçé ýöû åļļöŵ îţ. Öñé ƒŕöɱ å ŕéĝîšţŕý ŕéåçĥéš öñļý ţĥé ŕéåđéŕš ŵĥö ţûŕñ îţ öñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ⟧" : "Plugins add features to your readers' apps. Each asks for what it needs and runs once you allow it. One from a registry reaches only the readers who turn it on.";
   String get adminPrepareBooks => _language == 'es' ? "Preparar libros" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕé ƀööķš ŏñé⟧" : "Prepare books";
   String adminPrepareCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "Preparar $v1 libro" : "Preparar $v1 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦Þŕéþåŕé $v1 ƀööķ ŏñé⟧" : "⟦Þŕéþåŕé $v1 ƀööķš ŏñé⟧") : (count == 1 ? "Prepare $v1 book" : "Prepare $v1 books");
-  String adminPrepareCounts(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 en curso · $v2 en cola · $v3 con error" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŕûññîñĝ · $v2 ǫûéûéđ · $v3 ƒåîļéđ ŏñé ţŵŏ⟧" : "$v1 running · $v2 queued · $v3 failed";
   String get adminPreparePrivacy => _language == 'es' ? "Al elegir libros, su texto se envía al modelo de tu propio servidor. Nada sale de tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Çĥööšîñĝ ƀööķš šéñđš ţĥéîŕ ţéхţ ţö ýöûŕ šéŕʋéŕ'š öŵñ ɱöđéļ. Ñöţĥîñĝ ļéåʋéš ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "Choosing books sends their text to your server's own model. Nothing leaves your server.";
   String adminPrepareScheduled(Object? v1) => _language == 'es' ? "Programado. Se ejecuta a las $v1, en tu hora local." : kDebugMode && _language == 'en-XA' ? "⟦Šçĥéđûļéđ. Îţ ŕûñš åţ $v1, ýöûŕ ţîɱé. ŏñé ţŵŏ ţĥ⟧" : "Scheduled. It runs at $v1, your time.";
   String get adminPrepareSignIn => _language == 'es' ? "Inicia sesión para leer en este navegador y poder elegir libros. Las tareas se ejecutan como el lector que las pide, dentro de lo que permitas abajo." : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñ îñ ţö ŕéåđ öñ ţĥîš ƀŕöŵšéŕ ţö çĥööšé ƀööķš. Ĵöƀš ŕûñ åš ţĥé ŕéåđéŕ ŵĥö åšķš, ŵîţĥîñ ŵĥåţ ýöû åļļöŵ ƀéļöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧" : "Sign in to read on this browser to choose books. Jobs run as the reader who asks, within what you allow below.";
@@ -1917,7 +1914,6 @@ class ReaderStrings {
   String get clientNoActiveKeys => _language == 'es' ? "No hay claves activas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö åçţîʋé ķéýš. ŏñé⟧" : "No active keys.";
   String get clientNoBookmarksYet => _language == 'es' ? "Aún no hay marcadores." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƀööķɱåŕķš ýéţ. ŏñé ţ⟧" : "No bookmarks yet.";
   String get clientNoFeedbackYet => _language == 'es' ? "Aún no hay comentarios." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ƒééđƀåçķ ýéţ. ŏñé ţ⟧" : "No feedback yet.";
-  String get clientNoJobsYet => _language == 'es' ? "Aún no hay tareas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ĵöƀš ýéţ. ŏñé⟧" : "No jobs yet.";
   String get clientNoMatches => _language == 'es' ? "Sin coincidencias." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥéš. ŏñé⟧" : "No matches.";
   String get clientNoMatchingLanguages => _language == 'es' ? "No hay idiomas que coincidan" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥîñĝ ļåñĝûåĝéš ŏñé ţŵ⟧" : "No matching languages";
   String get clientNoMatchingNotes => _language == 'es' ? "No hay notas que coincidan." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ɱåţçĥîñĝ ñöţéš. ŏñé ţ⟧" : "No matching notes.";
@@ -1956,7 +1952,6 @@ class ReaderStrings {
   String get clientPluginPackagesCanBeUpTo64MB => _language == 'es' ? "Los paquetes de complementos pueden ocupar hasta 64 MB." : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ þåçķåĝéš çåñ ƀé ûþ ţö 64 ṀƁ. ŏñé ţŵŏ ţĥ⟧" : "Plugin packages can be up to 64 MB.";
   String get clientPluginRegistries => _language == 'es' ? "Registros de complementos" : kDebugMode && _language == 'en-XA' ? "⟦Þļûĝîñ ŕéĝîšţŕîéš ŏñé ţ⟧" : "Plugin registries";
   String get clientPreferences => _language == 'es' ? "Preferencias" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéƒéŕéñçéš ŏñé⟧" : "Preferences";
-  String get clientPreparationJobs => _language == 'es' ? "Tareas de preparación" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ ĵöƀš ŏñé ţ⟧" : "Preparation jobs";
   String get clientPreparationScheduled => _language == 'es' ? "Preparación programada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šçĥéđûļéđ ŏñé ţŵ⟧" : "Preparation scheduled";
   String get clientPreparationStarted => _language == 'es' ? "Preparación iniciada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šţåŕţéđ ŏñé ţŵ⟧" : "Preparation started";
   String get clientPreviousSentence => _language == 'es' ? "Frase anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš šéñţéñçé ŏñé ţ⟧" : "Previous sentence";
@@ -5651,7 +5646,6 @@ class ReaderStrings {
   String get serverAiPrograms => _language == 'es' ? "Programas y servicios de IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ þŕöĝŕåɱš åñđ šéŕʋîçéš ŏñé ţŵŏ⟧" : "AI programs and services";
   String get serverAllowAi => _language == 'es' ? "IA" : kDebugMode && _language == 'en-XA' ? "⟦ÅÎ ŏ⟧" : "AI";
   String get serverAllowAiNote => _language == 'es' ? "Preguntas, estudio, resúmenes y X-Ray" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ, šţûđý, ŕéçåþš åñđ Х-Ŕåý ŏñé ţŵŏ⟧" : "Ask, study, recaps and X-Ray";
-  String get serverAutomaticTasks => _language == 'es' ? "Tareas automáticas" : kDebugMode && _language == 'en-XA' ? "⟦Åûţöɱåţîç ţåšķš ŏñé⟧" : "Automatic tasks";
   String serverBackedUpLastNight(Object? v1) => _language == 'es' ? "Última copia: anoche, $v1." : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķéđ ûþ ļåšţ ñîĝĥţ åţ $v1. ŏñé ţŵŏ⟧" : "Backed up last night at $v1.";
   String serverBackupAt(Object? v1) => _language == 'es' ? "A esta hora: $v1." : kDebugMode && _language == 'en-XA' ? "⟦Åţ $v1. ŏ⟧" : "At $v1.";
   String get serverBackupLastNight => _language == 'es' ? "Copia hecha anoche" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķéđ ûþ ļåšţ ñîĝĥţ ŏñé ţŵ⟧" : "Backed up last night";
