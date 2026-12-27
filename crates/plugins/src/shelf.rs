@@ -4,12 +4,15 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use wordperch_contract::types::MarketplaceCategory;
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::ShelfSource;
 use wordperch_plugins_api::registry::Failure;
 
 use crate::host::Called;
 use crate::manifest::Manifest;
 use crate::{package, reviewed};
+
+mod spanish;
 
 pub const FOLDER_ENV: &str = "WORDPERCH_SHELF_DIR";
 pub const TURNED_ON_ENV: &str = "WORDPERCH_SHELF_ENABLED";
@@ -34,6 +37,21 @@ pub struct Entry {
     pub sees: Vec<String>,
     #[serde(default)]
     pub off_by_default: bool,
+}
+
+impl Entry {
+    #[must_use]
+    pub fn in_language(mut self, language: Language) -> Self {
+        if language == Language::Spanish {
+            let lists = [&mut self.gets, &mut self.know, &mut self.sees];
+            for text in lists.into_iter().flatten().chain([&mut self.summary]) {
+                if let Some(said) = spanish::said(text) {
+                    said.clone_into(text);
+                }
+            }
+        }
+        self
+    }
 }
 
 #[derive(Debug, Deserialize)]
