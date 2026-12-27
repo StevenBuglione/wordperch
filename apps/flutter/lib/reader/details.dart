@@ -20,6 +20,7 @@ import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/space_above.dart';
+import '../ui/spoken_turn.dart';
 import '../ui/top_row.dart';
 import 'admin/correct_chapters.dart';
 import 'admin/recorded_match.dart';
@@ -421,55 +422,59 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                                 : 84
                           : 0,
                     ),
-                    child: DockScroll.content(
-                      Pending(
-                        view,
-                        (v) => d.short
-                            ? sideways(v, clearance)
-                            : ClearTop(
-                                enabled: portrait,
-                                clock: status,
-                                child: portrait
-                                    ? onePage(v, status, clearance)
-                                    : content(v, clearance),
-                              ),
-                        waiting: d.short
-                            ? Measured(
-                                WideBookWaiting(
-                                  widget.session,
-                                  widget.book,
-                                  above: kToolbarHeight,
-                                  jacketKey: jacketKey,
+                    child: SpokenTurn(
+                      1,
+                      child: DockScroll.content(
+                        Pending(
+                          view,
+                          (v) => d.short
+                              ? sideways(v, clearance)
+                              : ClearTop(
+                                  enabled: portrait,
+                                  clock: status,
+                                  child: portrait
+                                      ? onePage(v, status, clearance)
+                                      : content(v, clearance),
                                 ),
-                              )
-                            : phone
-                            ? SingleChildScrollView(
-                                physics: const NeverScrollableScrollPhysics(),
-                                padding: EdgeInsets.only(top: status),
-                                child: CoverStage(
-                                  detail: true,
-                                  art: linkedJacket(
-                                    context,
-                                    BookCover(
-                                      widget.session,
-                                      widget.book,
-                                      d.coverHeight(context, detail: true),
-                                      cut: CoverCut.whole,
-                                      lifted: true,
-                                      marked: false,
+                          waiting: d.short
+                              ? Measured(
+                                  WideBookWaiting(
+                                    widget.session,
+                                    widget.book,
+                                    above: kToolbarHeight,
+                                    jacketKey: jacketKey,
+                                  ),
+                                )
+                              : phone
+                              ? SingleChildScrollView(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  padding: EdgeInsets.only(top: status),
+                                  child: CoverStage(
+                                    detail: true,
+                                    art: linkedJacket(
+                                      context,
+                                      BookCover(
+                                        widget.session,
+                                        widget.book,
+                                        d.coverHeight(context, detail: true),
+                                        cut: CoverCut.whole,
+                                        lifted: true,
+                                        marked: false,
+                                      ),
+                                      key: jacketKey,
                                     ),
-                                    key: jacketKey,
+                                    introduction: PhoneCoverTitle(
+                                      widget.book.title,
+                                    ),
+                                    actions: const Center(
+                                      child:
+                                          CircularProgressIndicator.adaptive(),
+                                    ),
                                   ),
-                                  introduction: PhoneCoverTitle(
-                                    widget.book.title,
-                                  ),
-                                  actions: const Center(
-                                    child: CircularProgressIndicator.adaptive(),
-                                  ),
-                                ),
-                              )
-                            : null,
-                        retry: refresh,
+                                )
+                              : null,
+                          retry: refresh,
+                        ),
                       ),
                     ),
                   ),
@@ -479,33 +484,37 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       left: 16,
                       right: 16,
                       height: kToolbarHeight,
-                      child: BarRow(
-                        height: kToolbarHeight,
-                        gap: 12,
-                        leading: BookRoute.tools(
-                          context,
-                          GlassSurface(
-                            overArtwork: true,
-                            child: circle(
-                              context.words.commonBack,
-                              Icons.arrow_back_ios_new,
-                              () => Navigator.pop(context),
-                              flat: true,
+                      child: SpokenTurn(
+                        0,
+                        child: BarRow(
+                          height: kToolbarHeight,
+                          gap: 12,
+                          leading: BookRoute.tools(
+                            context,
+                            GlassSurface(
+                              overArtwork: true,
+                              child: circle(
+                                context.words.commonBack,
+                                Icons.arrow_back_ios_new,
+                                () => Navigator.pop(context),
+                                flat: true,
+                              ),
                             ),
                           ),
-                        ),
-                        title: BookRoute.tools(
-                          context,
-                          BesideGlass(
-                            ArrivingTitle(
-                              under: ClearTop.status(context) + kToolbarHeight,
-                              SmallTitle(now.title),
+                          title: BookRoute.tools(
+                            context,
+                            BesideGlass(
+                              ArrivingTitle(
+                                under:
+                                    ClearTop.status(context) + kToolbarHeight,
+                                SmallTitle(now.title),
+                              ),
                             ),
                           ),
-                        ),
-                        trailing: BookRoute.tools(
-                          context,
-                          PhoneBookTools(menu, () => select(2)),
+                          trailing: BookRoute.tools(
+                            context,
+                            PhoneBookTools(menu, () => select(2)),
+                          ),
                         ),
                       ),
                     ),
@@ -514,8 +523,11 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       top: d.browserTools ? (d.browserBarHeight - 52) / 2 : 4,
                       left: 72,
                       right: 72,
-                      child: Center(
-                        child: Builder(builder: widget.navigation!),
+                      child: SpokenTurn(
+                        .1,
+                        child: Center(
+                          child: Builder(builder: widget.navigation!),
+                        ),
                       ),
                     ),
                   if (topNavigation &&
@@ -528,7 +540,10 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       child: Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 690),
-                          child: BookRoute.bar(context, widget.dock!),
+                          child: SpokenTurn(
+                            2,
+                            child: BookRoute.bar(context, widget.dock!),
+                          ),
                         ),
                       ),
                     ),
@@ -536,13 +551,16 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                     Positioned(
                       left: 16,
                       top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
-                      child: BookRoute.tools(
-                        context,
-                        BesideGlass(
-                          circle(
-                            context.words.commonBack,
-                            Icons.arrow_back_ios_new,
-                            () => Navigator.pop(context),
+                      child: SpokenTurn(
+                        0,
+                        child: BookRoute.tools(
+                          context,
+                          BesideGlass(
+                            circle(
+                              context.words.commonBack,
+                              Icons.arrow_back_ios_new,
+                              () => Navigator.pop(context),
+                            ),
                           ),
                         ),
                       ),
@@ -550,7 +568,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                     Positioned(
                       top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                       right: 16,
-                      child: moreButton(),
+                      child: SpokenTurn(.2, child: moreButton()),
                     ),
                   ],
                   if (phoneBar)
@@ -558,13 +576,16 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                       left: d.short ? UiEdge.page : PortraitDock.edge(d.w),
                       right: d.short ? UiEdge.page : PortraitDock.edge(d.w),
                       bottom: gapBelowBar,
-                      child: Builder(
-                        builder: (c) => BookRoute.bar(
-                          c,
-                          NestedPhoneBar(
-                            widget.session,
-                            widget.navigation!(c),
-                            widget.dock,
+                      child: SpokenTurn(
+                        2,
+                        child: Builder(
+                          builder: (c) => BookRoute.bar(
+                            c,
+                            NestedPhoneBar(
+                              widget.session,
+                              widget.navigation!(c),
+                              widget.dock,
+                            ),
                           ),
                         ),
                       ),

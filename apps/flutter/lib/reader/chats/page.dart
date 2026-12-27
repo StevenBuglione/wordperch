@@ -7,6 +7,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/pane_stack.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../wide/column.dart';
@@ -87,54 +88,57 @@ class ChatsPageState extends State<ChatsPage> {
               ?session.readingSpot.value?.book.id,
             ]),
             if (empty)
-              FirstChat(rooms, scroll, ask: widget.ask)
+              SpokenTurn(1, child: FirstChat(rooms, scroll, ask: widget.ask))
             else
-              NotificationListener<ScrollStartNotification>(
-                onNotification: (_) {
-                  opened.value = null;
-                  return false;
-                },
-                child: ReachTop(
-                  (context, status) => RefreshIndicator.adaptive(
-                    edgeOffset: 60 + status,
-                    onRefresh: rooms.load,
-                    child: CustomScrollView(
-                      controller: scroll,
-                      clipBehavior: Clip.none,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      slivers: WideColumn.slivers(context, [
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: 76 + status),
+              SpokenTurn(
+                1,
+                child: NotificationListener<ScrollStartNotification>(
+                  onNotification: (_) {
+                    opened.value = null;
+                    return false;
+                  },
+                  child: ReachTop(
+                    (context, status) => RefreshIndicator.adaptive(
+                      edgeOffset: 60 + status,
+                      onRefresh: rooms.load,
+                      child: CustomScrollView(
+                        controller: scroll,
+                        clipBehavior: Clip.none,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
                         ),
-                        if (chats == null)
-                          rooms.problem == null
-                              ? const WaitingChats()
-                              : _problem(context)
-                        else if (search.open && search.words.isNotEmpty)
-                          FoundChats(
-                            rooms,
-                            search,
-                            now: now,
-                            opened: opened,
-                            open: widget.open,
-                          )
-                        else ...[
-                          if (rooms.offline) _offline(context),
+                        slivers: WideColumn.slivers(context, [
                           SliverToBoxAdapter(
-                            child: ProjectsRow(rooms, widget.enter),
+                            child: SizedBox(height: 76 + status),
                           ),
-                          ..._shelves(context, groups, now),
-                        ],
-                        SliverToBoxAdapter(
-                          child: DockRoom(
-                            (_, top) => SizedBox(height: top + DockRoom.rest),
+                          if (chats == null)
+                            rooms.problem == null
+                                ? const WaitingChats()
+                                : _problem(context)
+                          else if (search.open && search.words.isNotEmpty)
+                            FoundChats(
+                              rooms,
+                              search,
+                              now: now,
+                              opened: opened,
+                              open: widget.open,
+                            )
+                          else ...[
+                            if (rooms.offline) _offline(context),
+                            SliverToBoxAdapter(
+                              child: ProjectsRow(rooms, widget.enter),
+                            ),
+                            ..._shelves(context, groups, now),
+                          ],
+                          SliverToBoxAdapter(
+                            child: DockRoom(
+                              (_, top) => SizedBox(height: top + DockRoom.rest),
+                            ),
                           ),
-                        ),
-                      ], most: WideColumn.whole),
+                        ], most: WideColumn.whole),
+                      ),
                     ),
                   ),
                 ),
@@ -143,27 +147,30 @@ class ChatsPageState extends State<ChatsPage> {
               top: 6,
               left: WideColumn.side(context),
               right: WideColumn.side(context),
-              child: ChatSearchBar(
-                search,
-                enabled: !empty,
-                fresh: widget.ask,
-                title: SharedPiece(
-                  'chats',
-                  size: 36,
-                  flight: (context, t, _, _) => FittedBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    fit: BoxFit.scaleDown,
-                    child: Opacity(
-                      opacity: (1 - t * 1.5).clamp(0.0, 1.0),
-                      child: PhoneTitle(
-                        context.words.appTabChats,
-                        landscape: false,
+              child: SpokenTurn(
+                0,
+                child: ChatSearchBar(
+                  search,
+                  enabled: !empty,
+                  fresh: widget.ask,
+                  title: SharedPiece(
+                    'chats',
+                    size: 36,
+                    flight: (context, t, _, _) => FittedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      fit: BoxFit.scaleDown,
+                      child: Opacity(
+                        opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+                        child: PhoneTitle(
+                          context.words.appTabChats,
+                          landscape: false,
+                        ),
                       ),
                     ),
-                  ),
-                  child: PhoneTitle(
-                    context.words.appTabChats,
-                    landscape: false,
+                    child: PhoneTitle(
+                      context.words.appTabChats,
+                      landscape: false,
+                    ),
                   ),
                 ),
               ),

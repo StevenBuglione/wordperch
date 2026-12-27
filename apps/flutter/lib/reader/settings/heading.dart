@@ -9,6 +9,7 @@ import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/top_row.dart';
 import '../components.dart';
@@ -104,20 +105,28 @@ class UnderHeading extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            _Room(
-              status + header.room(context),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeLeft: true,
-                removeRight: true,
-                child: ClearTop(
-                  clock: SettingsPane.of(context)?.clock ?? status,
-                  child: child,
+            SpokenTurn(
+              1,
+              child: _Room(
+                status + header.room(context),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: ClearTop(
+                    clock: SettingsPane.of(context)?.clock ?? status,
+                    child: child,
+                  ),
                 ),
               ),
             ),
-            Positioned(top: status, left: 0, right: 0, child: header),
+            Positioned(
+              top: status,
+              left: 0,
+              right: 0,
+              child: SpokenTurn(0, child: header),
+            ),
           ],
         ),
       ),
@@ -163,15 +172,18 @@ class _UnderFloatingState extends State<UnderFloating> {
           preferredSize: Size.fromHeight(
             MediaQuery.sizeOf(context).height * 2 / 3,
           ),
-          child: widget.header,
+          child: SpokenTurn(0, child: widget.header),
         ),
         body: Builder(
-          builder: (context) => _Room(
-            MediaQuery.paddingOf(context).top,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: ClearTop(clock: status, child: child),
+          builder: (context) => SpokenTurn(
+            1,
+            child: _Room(
+              MediaQuery.paddingOf(context).top,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: ClearTop(clock: status, child: child),
+              ),
             ),
           ),
         ),

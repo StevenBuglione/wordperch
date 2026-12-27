@@ -10,6 +10,7 @@ import '../domain/reading_pace.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../ui/clear_top.dart';
+import '../ui/spoken_turn.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -155,170 +156,180 @@ class _FinishedBook extends State<FinishedBook> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: ClearTop(
-                    enabled: d.mobile,
-                    clock: MediaQuery.paddingOf(context).top,
-                    child: SingleChildScrollView(
-                      padding:
-                          EdgeInsets.symmetric(
-                            horizontal: d.mobile ? 20 : 40,
-                            vertical: 52,
-                          ) +
-                          (d.mobile
-                              ? MediaQuery.paddingOf(
-                                  context,
-                                ).copyWith(left: 0, right: 0)
-                              : EdgeInsets.zero),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 700),
-                          child: Column(
-                            children: [
-                              if (!d.short) ...[
-                                BookCover(
-                                  widget.session,
-                                  book,
-                                  d.mobile ? 115 : 146,
-                                  cut: CoverCut.whole,
+                  child: SpokenTurn(
+                    1,
+                    child: ClearTop(
+                      enabled: d.mobile,
+                      clock: MediaQuery.paddingOf(context).top,
+                      child: SingleChildScrollView(
+                        padding:
+                            EdgeInsets.symmetric(
+                              horizontal: d.mobile ? 20 : 40,
+                              vertical: 52,
+                            ) +
+                            (d.mobile
+                                ? MediaQuery.paddingOf(
+                                    context,
+                                  ).copyWith(left: 0, right: 0)
+                                : EdgeInsets.zero),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 700),
+                            child: Column(
+                              children: [
+                                if (!d.short) ...[
+                                  BookCover(
+                                    widget.session,
+                                    book,
+                                    d.mobile ? 115 : 146,
+                                    cut: CoverCut.whole,
+                                  ),
+                                  gap(20),
+                                ],
+                                Semantics(
+                                  header: true,
+                                  child: text(
+                                    context.words.settingsFinished,
+                                    20,
+                                    bold: true,
+                                  ),
                                 ),
-                                gap(20),
-                              ],
-                              Semantics(
-                                header: true,
-                                child: text(
-                                  context.words.settingsFinished,
-                                  20,
-                                  bold: true,
-                                ),
-                              ),
-                              gap(8),
-                              text(
-                                book.title,
-                                d.mobile ? 28 : 38,
-                                book: !d.mobile,
-                                weight: d.mobile ? FontWeight.w700 : null,
-                                tracking: d.mobile ? -.85 : 0,
-                                lines: 3,
-                                align: TextAlign.center,
-                                heading: true,
-                              ),
-                              if (book.author != null)
-                                text(
-                                  book.author!,
-                                  bodySize,
-                                  lines: 2,
-                                  align: TextAlign.center,
-                                ),
-                              if (stats.isNotEmpty) ...[
                                 gap(8),
                                 text(
-                                  stats,
-                                  bodySize,
+                                  book.title,
+                                  d.mobile ? 28 : 38,
+                                  book: !d.mobile,
+                                  weight: d.mobile ? FontWeight.w700 : null,
+                                  tracking: d.mobile ? -.85 : 0,
                                   lines: 3,
                                   align: TextAlign.center,
-                                  color: muted,
+                                  heading: true,
                                 ),
-                              ],
-                              if (kept.isNotEmpty && !d.short)
-                                _Kept(kept.first),
-                              gap(22),
-                              text(
-                                context.words.libraryFinishedHowWasIt,
-                                bodySize,
-                                align: TextAlign.center,
-                              ),
-                              gap(8),
-                              RatingChoices(
-                                rating,
-                                (choice) {
-                                  setState(() => busy = true);
-                                  unawaited(marks(choice: choice));
-                                },
-                                size: bodySize,
-                                busy: busy,
-                              ),
-                              if (message != null)
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    message!,
-                                    textAlign: TextAlign.center,
+                                if (book.author != null)
+                                  text(
+                                    book.author!,
+                                    bodySize,
+                                    lines: 2,
+                                    align: TextAlign.center,
                                   ),
-                                ),
-                              if (next != null) ...[
-                                gap(18),
-                                ListTile(
-                                  leading: BookCover(widget.session, next, 54),
-                                  title: Text(
-                                    next.title,
-                                    style: TextStyle(
-                                      fontSize: bodySize,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                if (stats.isNotEmpty) ...[
+                                  gap(8),
+                                  text(
+                                    stats,
+                                    bodySize,
+                                    lines: 3,
+                                    align: TextAlign.center,
+                                    color: muted,
                                   ),
-                                  subtitle: Text(switch (details
-                                      .series['name']) {
-                                    final String name =>
-                                      context.words.libraryFinishedNextIn(name),
-                                    _ =>
-                                      context
-                                          .words
-                                          .libraryFinishedNextInTheSeries,
-                                  }),
-                                  onTap: () => visit(
-                                    ReaderLocation([
-                                      'book',
-                                      next.id,
-                                    ], next.title),
-                                  ),
-                                ),
-                              ],
-                              gap(18),
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 12,
-                                runSpacing: 10,
-                                children: [
-                                  if (next == null)
-                                    FinishedStep(
-                                      context.words.libraryFinishedBackHome,
-                                      null,
-                                      () => visit(
-                                        ReaderLocation.home,
-                                        root: true,
-                                      ),
-                                      primary: true,
-                                    )
-                                  else
-                                    FinishedStep(
-                                      d.short
-                                          ? context
-                                                .words
-                                                .libraryFinishedStartNext
-                                          : context.words.libraryStartTitle(
-                                              next.title,
-                                            ),
-                                      Icons.play_arrow,
-                                      () => visit(
-                                        ReaderLocation([
-                                          'reader',
-                                          next.id,
-                                        ], next.title),
-                                      ),
-                                      primary: true,
-                                    ),
-                                  if (next == null || !d.mobile || d.short)
-                                    FinishedStep(
-                                      context.words.libraryFinishedYourNotes,
-                                      Icons.edit_note,
-                                      () => visit(
-                                        const ReaderLocation(['notebook']),
-                                        root: true,
-                                      ),
-                                    ),
                                 ],
-                              ),
-                            ],
+                                if (kept.isNotEmpty && !d.short)
+                                  _Kept(kept.first),
+                                gap(22),
+                                text(
+                                  context.words.libraryFinishedHowWasIt,
+                                  bodySize,
+                                  align: TextAlign.center,
+                                ),
+                                gap(8),
+                                RatingChoices(
+                                  rating,
+                                  (choice) {
+                                    setState(() => busy = true);
+                                    unawaited(marks(choice: choice));
+                                  },
+                                  size: bodySize,
+                                  busy: busy,
+                                ),
+                                if (message != null)
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      message!,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                if (next != null) ...[
+                                  gap(18),
+                                  ListTile(
+                                    leading: BookCover(
+                                      widget.session,
+                                      next,
+                                      54,
+                                    ),
+                                    title: Text(
+                                      next.title,
+                                      style: TextStyle(
+                                        fontSize: bodySize,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      switch (details.series['name']) {
+                                        final String name =>
+                                          context.words.libraryFinishedNextIn(
+                                            name,
+                                          ),
+                                        _ =>
+                                          context
+                                              .words
+                                              .libraryFinishedNextInTheSeries,
+                                      },
+                                    ),
+                                    onTap: () => visit(
+                                      ReaderLocation([
+                                        'book',
+                                        next.id,
+                                      ], next.title),
+                                    ),
+                                  ),
+                                ],
+                                gap(18),
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 12,
+                                  runSpacing: 10,
+                                  children: [
+                                    if (next == null)
+                                      FinishedStep(
+                                        context.words.libraryFinishedBackHome,
+                                        null,
+                                        () => visit(
+                                          ReaderLocation.home,
+                                          root: true,
+                                        ),
+                                        primary: true,
+                                      )
+                                    else
+                                      FinishedStep(
+                                        d.short
+                                            ? context
+                                                  .words
+                                                  .libraryFinishedStartNext
+                                            : context.words.libraryStartTitle(
+                                                next.title,
+                                              ),
+                                        Icons.play_arrow,
+                                        () => visit(
+                                          ReaderLocation([
+                                            'reader',
+                                            next.id,
+                                          ], next.title),
+                                        ),
+                                        primary: true,
+                                      ),
+                                    if (next == null || !d.mobile || d.short)
+                                      FinishedStep(
+                                        context.words.libraryFinishedYourNotes,
+                                        Icons.edit_note,
+                                        () => visit(
+                                          const ReaderLocation(['notebook']),
+                                          root: true,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -328,10 +339,13 @@ class _FinishedBook extends State<FinishedBook> {
                 Positioned(
                   left: 14,
                   top: 6 + (d.mobile ? MediaQuery.paddingOf(context).top : 0),
-                  child: circle(
-                    context.words.commonClose,
-                    Icons.close,
-                    () => Navigator.maybePop(context),
+                  child: SpokenTurn(
+                    0,
+                    child: circle(
+                      context.words.commonClose,
+                      Icons.close,
+                      () => Navigator.maybePop(context),
+                    ),
                   ),
                 ),
               ],

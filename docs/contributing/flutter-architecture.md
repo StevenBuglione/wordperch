@@ -311,6 +311,12 @@ The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tab
 
 `test/page_turn_test.dart`, `test/page_taps_test.dart`, `test/book_scroll_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
 
+## The order a page is read aloud
+
+A screen reader says the way back first, then the title, then the content. Floating controls are drawn last, so without help they would also be heard last, after every book on the page. Wrap each part of a page's `Stack` or `Scaffold` in `SpokenTurn` (`lib/ui/spoken_turn.dart`): 0 for the bar at the top, 1 for the content, 2 for what floats at the bottom. Give every part a turn, because Flutter doesn't sort parts with a turn against parts without one. `SpokenTurn` goes inside a `Positioned`, never around it. `UnderHeading`, `UnderFloating`, `PageTop` and `WideFrame` already do this.
+
+`test/heard_order_test.dart` opens every page in `phone_pages.dart` on a phone, and `test/keyboard_reach_test.dart` does so in a wide window. They fail if anything lower in the same pane is heard before the way back or the title. The reading pages are the exception: there the words of the book come first.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
