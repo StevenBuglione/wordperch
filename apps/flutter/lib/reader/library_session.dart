@@ -373,7 +373,7 @@ class LibrarySession extends ChangeNotifier {
     if (book == null) return false;
     try {
       return await waiting?.of(book) != null ||
-          (await downloads?.books.open(book))?.waiting == true;
+          await downloads?.waits(book) == true;
     } on Object catch (_) {
       return true;
     }
@@ -512,7 +512,14 @@ class LibrarySession extends ChangeNotifier {
 
   void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, ServerAdding(api, reader.id), arrived: refresh));
+    takeBooks(
+      openAdding(
+        api,
+        reader.id,
+        ServerAdding(api, reader.id),
+        arrived: refresh,
+      ),
+    );
   }
 
   bool _disposed = false;

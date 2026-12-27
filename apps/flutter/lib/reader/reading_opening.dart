@@ -43,6 +43,7 @@ Future<ReadingSession> openReading(
     throw const ApiFailure(409, 'edition_changed');
   }
   final progress = Progress(api, edition.id, reader);
+  if (saved == null) await downloads?.sendLeft(id);
   final place = saved == null
       ? await progress.current()
       : _first(saved.place, unnamed: saved.unnamed);

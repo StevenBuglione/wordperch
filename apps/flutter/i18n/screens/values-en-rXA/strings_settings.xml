@@ -179,7 +179,8 @@
     <string name="settings_use_other_server">⟦Ûšé å đîƒƒéŕéñţ šéŕʋéŕ ŏñé ţŵŏ⟧</string>
     <string name="settings_change">⟦Çĥåñĝé ŏñ⟧</string>
     <string name="settings_change_server_title">⟦Çĥåñĝé šéŕʋéŕ? ŏñé⟧</string>
-    <string name="settings_change_server_body">⟦Ţĥîš šîĝñš ýöû öûţ öƒ %1$s öñ ţĥîš đéʋîçé. Ýöûŕ ļîƀŕåŕý šţåýš öñ ţĥåţ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="settings_change_server_body">⟦Ţĥîš šîĝñš ýöû öûţ öƒ %1$s öñ ţĥîš đéʋîçé åñđ ŕéɱöʋéš ţĥé ƀööķš åñđ ŕéçöŕđîñĝš ķéþţ ĥéŕé. Ýöûŕ ļîƀŕåŕý šţåýš öñ ţĥåţ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧</string>
+    <string name="settings_change_server_unreached">⟦Çöûļđñ’ţ ŕéåçĥ %1$s ţö šîĝñ öûţ, šö ţĥîš đéʋîçé ɱåý šţåý öñ îţš ļîšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
     <string name="settings_use_other_server_note">⟦Šîĝñš ţĥîš đéʋîçé öûţ öƒ ţĥé çûŕŕéñţ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_privacy_summary">⟦Ŵĥåţ ţĥé ÅÎ ŕéåđ ŏñé ţ⟧</string>
     <string name="settings_account">⟦Åççöûñţ ŏñ⟧</string>
