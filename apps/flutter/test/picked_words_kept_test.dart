@@ -66,6 +66,7 @@ void main() {
           await tester.binding.handlePopRoute();
           await tour.settle(20);
           expect(r.openOver.any, isFalse);
+          expect(picked(), isEmpty);
           expect(find.byType(ReadingPage), findsOneWidget);
         });
       });

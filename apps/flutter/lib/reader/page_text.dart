@@ -48,29 +48,33 @@ class _KeptPickState extends State<KeptPick> {
   @override
   void initState() {
     super.initState();
-    _keep();
+    if (widget.selection != null) _follow();
   }
 
   @override
   void didUpdateWidget(KeptPick old) {
     super.didUpdateWidget(old);
-    if (old.selection != widget.selection) _keep();
+    if (old.selection != widget.selection) _follow();
   }
 
-  void _keep() {
-    if (widget.selection == null) return;
+  void _follow() {
     WidgetsBinding.instance
-      ..addPostFrameCallback((_) => _pick())
+      ..addPostFrameCallback((_) => _match())
       ..ensureVisualUpdate();
   }
 
-  void _pick() {
+  void _match() {
+    if (!mounted) return;
     final selection = widget.selection;
-    if (!mounted || selection == null) return;
     void look(Element at) {
       if (at case StatefulElement(state: final EditableTextState field)) {
         final held = field.widget.controller;
-        if (held.selection.isCollapsed && selection.end <= held.text.length) {
+        if (selection == null) {
+          if (!held.selection.isCollapsed) {
+            held.value = TextEditingValue(text: held.text);
+          }
+        } else if (held.selection.isCollapsed &&
+            selection.end <= held.text.length) {
           held.selection = selection;
         }
       } else {
@@ -87,7 +91,7 @@ class _KeptPickState extends State<KeptPick> {
     skipTraversal: true,
     includeSemantics: false,
     onFocusChange: (focused) {
-      if (!focused) _keep();
+      if (!focused && widget.selection != null) _follow();
     },
     child: widget.child,
   );
