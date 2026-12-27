@@ -183,10 +183,12 @@ class _PluginState extends State<_Plugin> {
     final settings = items(plugin, 'settings');
     final heading = CardHeading(plugin['name'] as String, [
       [
-        plugin['author'] as String?,
+        if (plugin['author'] case final String author
+            when author.trim().isNotEmpty)
+          author,
         if (plugin['version'] case final String version)
           context.words.notesHistoryVersion(version),
-      ].nonNulls.join(' · '),
+      ].join(' · '),
       pluginState(context.words, plugin['status'] as String),
     ]);
     return OwnerCard(
