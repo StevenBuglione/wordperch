@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart' show AdminVideo, VideoReaders;
+import '../../data/films.dart' show Films;
 import '../../domain/owner_place.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
@@ -63,6 +64,9 @@ class _OwnerVideoState extends State<OwnerVideo> {
           ),
         ], footer: w.screenNoPlugin);
       }
+      if (video.sources.any((one) => PluginFolderGroup.reading(one.folders))) {
+        Films.expectMore(widget.api);
+      }
       final only = video.sources.length == 1;
       return FutureBuilder<People>(
         future: people,
@@ -76,6 +80,7 @@ class _OwnerVideoState extends State<OwnerVideo> {
                   folders,
                   page,
                   title: only ? null : source.name_,
+                  changed: () => Films.expectMore(widget.api),
                 ),
               if (found.data case final people?)
                 if (source.sections.length > 1)

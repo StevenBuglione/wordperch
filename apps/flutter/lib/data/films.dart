@@ -41,13 +41,17 @@ typedef FilmSubtitles = ({
 });
 
 class Films extends ChangeNotifier {
-  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api);
+  Films(this.api, {this.offline = false}) : _calls = ApiCalls(api) {
+    _open[api] = this;
+  }
   final Api api;
   final bool offline;
   final ApiCalls _calls;
   FilmPlayer Function()? player;
 
   static const _fresh = Duration(minutes: 2);
+  static const _pauses = [3, 5, 8, 15, 30];
+  static final _open = Expando<Films>();
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
@@ -55,6 +59,7 @@ class Films extends ChangeNotifier {
   List<VideoCard> _newest = const [], _going = const [];
   Stopwatch? _asked;
   Future<void>? _asking;
+  Timer? _next;
   final _line = CoverLine<MemoryImage?>(most: 4);
   final _kept = <String, Future<MemoryImage?>>{};
   final _weights = <String, int>{};
@@ -106,6 +111,17 @@ class Films extends ChangeNotifier {
       return Future.value();
     }
     return _asking ??= _look().whenComplete(() => _asking = null);
+  }
+
+  static void expectMore(Api api) => _open[api]?._await(_pauses);
+
+  void _await(List<int> pauses) {
+    _next?.cancel();
+    if (_closed || pauses.isEmpty) return;
+    _next = Timer(Duration(seconds: pauses.first), () {
+      unawaited(look(again: true));
+      _await(pauses.sublist(1));
+    });
   }
 
   Future<void> _look() async {
@@ -247,6 +263,7 @@ class Films extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _next?.cancel();
     _kept.clear();
     _weights.clear();
     super.dispose();

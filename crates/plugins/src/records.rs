@@ -236,7 +236,14 @@ impl wit::Host for State {
     async fn write(&mut self, changes: Vec<wit::Change>) -> wasmtime::Result<Result<(), String>> {
         self.require(STORAGE)?;
         let env = Arc::clone(&self.env);
-        away(env, move |store, env| write(store, &env.id, &env.room, &changes)).await
+        away(env, move |store, env| {
+            let kept = write(store, &env.id, &env.room, &changes)?;
+            if let (Ok(()), Some(films)) = (&kept, &env.films) {
+                films.written();
+            }
+            Ok(kept)
+        })
+        .await
     }
 
     fn get(&mut self, list: String, ids: Vec<String>) -> wasmtime::Result<Vec<wit::Entry>> {

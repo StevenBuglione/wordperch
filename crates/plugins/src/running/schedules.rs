@@ -51,7 +51,11 @@ async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut wakes: W
         if running.closing() {
             return;
         }
-        if let Err(error) = running.tick(&name).await {
+        let ticked = running.tick(&name).await;
+        if let Some(films) = &running.env.films {
+            films.tell();
+        }
+        if let Err(error) = ticked {
             (running.env.services.log)(&format!(
                 "plugin {} warning: scheduled task '{name}' failed ({error})",
                 running.env.id
