@@ -168,6 +168,7 @@ pub(super) fn thing(table: &str) -> &'static str {
         "notebook_page" => "page",
         "notebook_rule" => "rule",
         "ai_thread" => "chat",
+        "ai_project" => "project",
         "reader_shelf" => "shelf",
         "screen_works" => "film",
         "helper" => "helper",

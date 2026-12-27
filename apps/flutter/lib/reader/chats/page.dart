@@ -16,6 +16,7 @@ import 'first_chat.dart';
 import 'group.dart';
 import 'heading.dart';
 import 'light.dart';
+import 'projects.dart';
 import 'rooms.dart';
 import 'search.dart';
 import 'undo.dart';
@@ -74,7 +75,8 @@ class ChatsPageState extends State<ChatsPage> {
           ? const <ChatGroup>[]
           : chatGroupsByBook(chats);
       final session = rooms.desk.session;
-      final empty = chats != null && chats.isEmpty;
+      final empty =
+          chats != null && chats.isEmpty && (rooms.projects?.isEmpty ?? true);
       return RidingTitles(
         child: Stack(
           fit: StackFit.expand,
@@ -122,6 +124,9 @@ class ChatsPageState extends State<ChatsPage> {
                           )
                         else ...[
                           if (rooms.offline) _offline(context),
+                          SliverToBoxAdapter(
+                            child: ProjectsRow(rooms, widget.enter),
+                          ),
                           ..._shelves(context, groups, now),
                         ],
                         SliverToBoxAdapter(

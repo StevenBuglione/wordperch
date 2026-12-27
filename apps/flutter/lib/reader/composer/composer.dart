@@ -13,6 +13,7 @@ import '../../ui/haptics.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/level_bars.dart';
 import '../../ui/morph_mark.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../chat/message_length.dart';
 import '../i18n/language.dart';
@@ -457,13 +458,15 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
                 child: Row(
                   children: [
                     Expanded(
-                      child: text(
-                        context.words.composerConnect,
-                        17,
-                        weight: FontWeight.w500,
-                        tracking: -.2,
-                        color: Tones.of(context).ink,
-                        lines: 1,
+                      child: FitLine(
+                        text(
+                          context.words.composerConnect,
+                          17,
+                          weight: FontWeight.w500,
+                          tracking: -.2,
+                          color: Tones.of(context).ink,
+                          lines: 1,
+                        ),
                       ),
                     ),
                     if (talk == null)
@@ -638,6 +641,8 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   Widget _field(BuildContext context) {
     final tone = Tones.of(context);
     final style = _style(context);
+    final faint = style.copyWith(color: hintInk(context));
+    final (hint, whole) = WholeLabel.of(context, _hint, faint);
     return Semantics(
       key: ValueKey(desk.moved.value),
       container: true,
@@ -681,9 +686,10 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
-            hintText: _hint,
+            hintText: hint,
+            hint: whole,
             hintMaxLines: 1,
-            hintStyle: style.copyWith(color: hintInk(context)),
+            hintStyle: faint,
           ),
         ),
       ),

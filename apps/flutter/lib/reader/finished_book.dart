@@ -200,7 +200,6 @@ class _FinishedBook extends State<FinishedBook> {
                               text(
                                 context.words.libraryFinishedHowWasIt,
                                 bodySize,
-                                lines: 2,
                                 align: TextAlign.center,
                               ),
                               gap(8),

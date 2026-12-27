@@ -467,7 +467,10 @@ impl World {
                 )
                 .unwrap();
             self.db
-                .execute("INSERT INTO ai_place VALUES('item','item-'||?1,'e1',0,1,1)", [n])
+                .execute(
+                    "INSERT INTO ai_place VALUES('item','item-'||?1,'e1',0,1,1,?2)",
+                    params![n, BOOK],
+                )
                 .unwrap();
         }
         self.db.execute_batch("COMMIT").unwrap();

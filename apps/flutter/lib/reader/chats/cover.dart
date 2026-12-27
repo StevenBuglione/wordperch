@@ -11,7 +11,14 @@ import '../library_session.dart';
 const jacket = 1 / .704;
 
 class ChatCover extends StatelessWidget {
-  const ChatCover(this.session, this.book, this.width, {super.key});
+  const ChatCover(
+    this.session,
+    this.book,
+    this.width, {
+    this.flat = false,
+    super.key,
+  });
+  final bool flat;
   final LibrarySession session;
   final ChatVolume book;
   final double width;
@@ -56,11 +63,12 @@ class ChatCover extends StatelessWidget {
             color: glass,
             borderRadius: corner,
             boxShadow: [
-              BoxShadow(
-                color: const Color(0x55000000),
-                offset: Offset(0, width * .05),
-                blurRadius: width * .12,
-              ),
+              if (!flat)
+                BoxShadow(
+                  color: const Color(0x55000000),
+                  offset: Offset(0, width * .05),
+                  blurRadius: width * .12,
+                ),
             ],
           ),
           child: book.id == null
@@ -80,7 +88,14 @@ class ChatCover extends StatelessWidget {
 }
 
 class CoverFan extends StatelessWidget {
-  const CoverFan(this.session, this.books, this.width, {super.key});
+  const CoverFan(
+    this.session,
+    this.books,
+    this.width, {
+    this.flat = false,
+    super.key,
+  });
+  final bool flat;
   final LibrarySession session;
   final List<ChatVolume> books;
   final double width;
@@ -89,7 +104,9 @@ class CoverFan extends StatelessWidget {
   Widget build(BuildContext context) {
     final shown = books.take(3).toList();
     final count = shown.length;
-    if (count == 1) return ChatCover(session, shown.first, width);
+    if (count == 1) {
+      return ChatCover(session, shown.first, width, flat: flat);
+    }
     final each = width * (count == 2 ? .8 : .72);
     final height = width * jacket;
     return SizedBox(
@@ -104,7 +121,7 @@ class CoverFan extends StatelessWidget {
               top:
                   (height - each * jacket) / 2 -
                   (width * .04) * (i - (count - 1) / 2),
-              child: ChatCover(session, book, each),
+              child: ChatCover(session, book, each, flat: flat),
             ),
         ],
       ),

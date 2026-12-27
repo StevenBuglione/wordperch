@@ -1,11 +1,13 @@
 use std::sync::{Arc, Weak};
 
 use wordperch_core::utf16;
+use wordperch_intelligence_api::spaces::{Ledger, open};
 use wordperch_intelligence_api::tasks::model::{ToolCall, ToolState};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::tools::{Offers, Tool, Tools as _};
 use wordperch_mcp_api::turn::{
-    self, Asked, Drawing, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBudget, TurnFor, Unmet, Wrote,
+    self, Asked, Drawing, Live, LivePages, OpenPage, Said, Sight, Soon, ToolEvent, TurnBook, TurnBudget, TurnFor,
+    TurnProject, Unmet, Wrote,
 };
 use wordperch_providers_api::BoxFuture;
 use wordperch_providers_api::turns::{Limit, Opened, TURN_SECONDS, ToolFn, Turn, Turns, Used};
@@ -129,6 +131,18 @@ fn live(tools: &Arc<dyn LiveTools>) -> Live {
 
 pub(super) struct Desk<S: Services>(pub(super) Weak<Api<S>>);
 
+fn project(ledger: &Ledger) -> Option<TurnProject> {
+    let team = ledger.team.as_ref()?;
+    let books = team.books.iter().map(|book| TurnBook {
+        id: book.id.clone(),
+        title: book.title.clone(),
+    });
+    Some(TurnProject {
+        id: team.project.clone(),
+        books: books.collect(),
+    })
+}
+
 fn given(event: &ToolEvent, name: &str) -> Option<String> {
     let (_, value) = event.args.iter().find(|(known, _)| known == name)?;
     plain(value).filter(|text| !utf16::is_blank(text))
@@ -150,8 +164,9 @@ fn chapter(event: &ToolEvent) -> Option<i64> {
         .filter(|chapter| *chapter > 0)
 }
 
-fn shown<S: Services>(event: ToolEvent) -> ToolCall {
+fn shown<S: Services>(event: ToolEvent, project: Option<&TurnProject>) -> ToolCall {
     let told = |name: &str| match event.tool.as_str() {
+        _ if name == "book_id" => false,
         "remember" => name == "text" && event.state == "done",
         "list_chats" | "read_chat" | "forget" | "read_page" | "change_page" | "link_pages" | "undo_page_change"
         | "change_note_rules" | "try_note_rules" | "keep_note_trial" => false,
@@ -162,7 +177,7 @@ fn shown<S: Services>(event: ToolEvent) -> ToolCall {
     let args = event.args.iter().filter(|(name, _)| told(name));
     let input: Vec<String> = args.filter_map(|(_, value)| plain(value)).collect();
     ToolCall {
-        label: labels::label::<S>(&event),
+        label: labels::label::<S>(&event, project),
         call_id: event.call_id,
         tool: event.tool,
         input: input.join(", "),
@@ -190,13 +205,16 @@ impl<S: Services> Turns for Desk<S> {
         let tools = turn.live;
         let reaches = |book: &str| api.floor.reaches(&turn.reader, book);
         let acts = may_act && turn.book.as_deref().is_some_and(reaches);
-        let chats = turn.book.is_some() && api.ledgers.of(&turn.reader, &turn.id).is_some();
+        let ledger = api.ledgers.of(&turn.reader, &turn.id);
+        let project = ledger.as_ref().and_then(|ledger| project(&open(ledger)));
+        let chats = (turn.book.is_some() || project.is_some()) && ledger.is_some();
         let mut names = S::McpTools::turn_names(Offers {
             nothing: turn.bare,
             book: turn.book.is_some(),
             acts,
             chats,
             passage: turn.passage.is_some(),
+            project: project.is_some(),
             pages: turn.thread.is_some() || live.is_some(),
         });
         let extra = live.iter().map(|live| &live.tools);
@@ -210,6 +228,7 @@ impl<S: Services> Turns for Desk<S> {
         let asked = TurnFor {
             reader: turn.reader,
             book: turn.book,
+            project: project.clone(),
             thread: turn.thread,
             turn: turn.id,
             live,
@@ -229,7 +248,7 @@ impl<S: Services> Turns for Desk<S> {
                 turn::Limit::Text => Limit::Text,
             });
             used(Used {
-                call: shown::<S>(event),
+                call: shown::<S>(event, project.as_ref()),
                 spent,
             });
         });

@@ -7,6 +7,7 @@ import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/whole_label.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
@@ -127,17 +128,16 @@ class _ShelfEditor extends State<ShelfEditor> {
                     TextFormField(
                       initialValue: draft.name,
                       onChanged: (v) => draft.name = v,
-                      decoration: InputDecoration(
-                        labelText: context.words.settingsName,
-                      ),
+                      decoration: labelled(context, context.words.settingsName),
                     ),
                     gap(16),
                     TextFormField(
                       initialValue: draft.description,
                       onChanged: (v) => draft.description = v,
                       maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: context.words.libraryShelfDescription,
+                      decoration: labelled(
+                        context,
+                        context.words.libraryShelfDescription,
                       ),
                     ),
                     if (widget.smart) ...[
@@ -171,7 +171,7 @@ class _ShelfEditor extends State<ShelfEditor> {
                       children: [
                         for (final e in sorts.entries)
                           ChoiceChip(
-                            label: Text(e.value),
+                            label: FitLine(Text(e.value)),
                             selected: draft.sort == e.key,
                             onSelected: (_) =>
                                 setState(() => draft.sort = e.key),

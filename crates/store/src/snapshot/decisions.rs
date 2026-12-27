@@ -6,7 +6,7 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 48] = [
+const CHANGED_BY_A_RESTORE: [&str; 54] = [
     "added_book",
     "added_library",
     "ai_book_hidden",
@@ -26,6 +26,12 @@ const CHANGED_BY_A_RESTORE: [&str; 48] = [
     "enrichment_curator_grant",
     "folder_entry",
     "folder_source",
+    "helper",
+    "helper_due",
+    "helper_event",
+    "helper_reader",
+    "helper_server",
+    "helper_waits",
     "installation",
     "installation_audit",
     "library_connection",
@@ -64,7 +70,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 204] = [
+const AS_IN_THE_BACKUP: [&str; 201] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -72,8 +78,11 @@ const AS_IN_THE_BACKUP: [&str; 204] = [
     "ai_message_search_data",
     "ai_message_search_docsize",
     "ai_message_search_idx",
+    "ai_project",
+    "ai_project_book",
     "ai_task",
     "ai_thread",
+    "ai_chat_book",
     "api_key_use",
     "ask_history",
     "assistant_turn",
@@ -118,17 +127,11 @@ const AS_IN_THE_BACKUP: [&str; 204] = [
     "flyway_schema_history",
     "folder_pending",
     "found_detail",
-    "helper",
-    "helper_due",
-    "helper_event",
-    "helper_reader",
     "helper_row",
     "helper_run",
     "helper_run_row",
     "helper_run_shelf",
-    "helper_server",
     "helper_version",
-    "helper_waits",
     "highlight_day",
     "home_book_tags",
     "home_date",

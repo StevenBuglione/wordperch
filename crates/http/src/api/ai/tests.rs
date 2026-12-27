@@ -56,7 +56,12 @@ fn routes_are_matched_by_path_and_method() {
         route(&Method::POST, "admin/ai/tasks/a%20b/cancel"),
         Some(Route::AdminCancel { id }) if id == "a b"
     ));
+    assert!(matches!(
+        route(&Method::POST, "me/ai/projects"),
+        Some(Route::Space(SpaceRoute::Project(_)))
+    ));
     for (method, path) in [
+        (&Method::POST, "display/me/ai/projects"),
         (get, "me/ai/tasks/"),
         (get, "me/ai/openrouter"),
         (get, "me/ai/tasks/a/b"),

@@ -21,7 +21,12 @@ Set<String> brokenWords(WidgetTester tester, {required int upTo}) {
     if (!(ModalRoute.of(element)?.isCurrent ?? true)) return;
     final at = madeAt(element);
     if (at.startsWith(_drawings)) return;
-    if (drawn.didExceedMaxLines) found.add('"$words" is cut off at $at');
+    final faded =
+        !drawn.softWrap &&
+        drawn.getMaxIntrinsicWidth(double.infinity) > drawn.size.width + 1;
+    if (drawn.didExceedMaxLines || faded) {
+      found.add('"$words" is cut off at $at');
+    }
     final lane =
         Scrollable.maybeOf(element, axis: Axis.horizontal) != null &&
         place.width <= right;

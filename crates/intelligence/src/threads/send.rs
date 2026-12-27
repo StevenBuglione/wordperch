@@ -233,7 +233,7 @@ impl Threads {
                 without_note_words(&mut kept.parts);
                 insert(tx, reader, &kept)?;
                 spaces::copy_places(tx, operation, &answer.id)?;
-                spaces::raise(tx, &answer.id, reply.depends.as_ref())?;
+                spaces::raise(tx, &answer.id, &reply.depends)?;
                 spaces::name_sources(tx, reader, None, std::slice::from_mut(&mut answer))?;
                 tx.execute(
                     "UPDATE ai_thread SET updated_at=?, last_line=? WHERE id=?",
@@ -270,7 +270,7 @@ fn problem_answer(failure: &Error) -> Answer {
         }],
         scope: None,
         line: None,
-        depends: None,
+        depends: Vec::new(),
         drew_on: Vec::new(),
     }
 }

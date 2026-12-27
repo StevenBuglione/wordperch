@@ -43,6 +43,7 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - A consent they withdrew stays withdrawn: to an AI service, to a reading voice, to talking with an assistant and to spending with their own key. So does one whose terms have changed since. The lower spending limit counts. An admin's agreement to ask an outside source follows the same rule.
 - AI settings that limit what may be used, and "Keep notes" when it's off, stay as strict as the stricter side.
 - An automation that was paused, deleted or pointed elsewhere since comes back paused, and one that sends less today sends no more afterwards. A plugin a reader turned off stays off.
+- A helper that was paused or deleted since comes back paused, one taken off the TV stays off it, and one that may send fewer messages today sends no more afterwards. Helpers an admin turned off, for one reader or for everybody, stay off.
 - A link between two books that a reader removed from their Notebook stays removed, and WordPerch doesn't make it again. If it was made after the backup, that is still remembered as long as both pages are in the backup.
 
 A book, unlike a collection, that was deleted since comes back the way it was shared in the backup.
@@ -203,7 +204,7 @@ On December 26 and 27, 2026, updates were tried there and back on throwaway virt
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
-**A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
+**A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn. When the server is silent, for example because its computer sleeps, the app waits three seconds more and then keeps the place on the phone. The book closes at once from then on, and the place is sent when the server answers.
 
 **What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
 

@@ -21,6 +21,7 @@ fn asked(turn: &str) -> TurnFor {
     TurnFor {
         reader: READER.to_owned(),
         book: Some(BOOK.to_owned()),
+        project: None,
         thread: Some(THREAD.to_owned()),
         turn: turn.to_owned(),
         live: None,
@@ -85,6 +86,7 @@ where
     let lapsed = Arc::new(TurnGrant {
         reader: READER.to_owned(),
         book: Some(BOOK.to_owned()),
+        project: None,
         thread: None,
         turn: "turn-lapsed".to_owned(),
         live: None,

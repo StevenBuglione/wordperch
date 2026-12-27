@@ -17,18 +17,25 @@ pub const ITEMS_PER_ANSWER: usize = 2;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Space {
     Book(String),
+    Project(String),
 }
 
 impl Space {
+    pub fn of(thread: &crate::tasks::model::Thread) -> Option<Self> {
+        let project = thread.project.clone().map(Self::Project);
+        project.or_else(|| thread.book.clone().map(Self::Book))
+    }
+
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Book(_) => "book",
+            Self::Project(_) => "project",
         }
     }
 
     pub fn id(&self) -> &str {
         match self {
-            Self::Book(id) => id,
+            Self::Book(id) | Self::Project(id) => id,
         }
     }
 }
@@ -72,6 +79,18 @@ pub struct Fence {
     pub offset: i32,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shut {
+    pub book: String,
+    pub since: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Sight {
+    pub fences: Vec<Fence>,
+    pub shut: Vec<Shut>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Subject {
     Message,
@@ -93,6 +112,7 @@ impl Subject {
 pub struct Mark {
     pub subject: Subject,
     pub id: String,
+    pub book: String,
     pub edition: String,
     pub place: Option<(i32, i32)>,
     pub own: bool,
@@ -173,8 +193,23 @@ pub struct Used {
     pub n: Option<i32>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TeamBook {
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Team {
+    pub project: String,
+    pub books: Vec<TeamBook>,
+    pub shut: Vec<Shut>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Ledger {
+    pub team: Option<Team>,
+    pub opened: Vec<TeamBook>,
     pub reader: String,
     pub thread: String,
     pub question: String,
@@ -188,6 +223,21 @@ pub struct Ledger {
 }
 
 impl Ledger {
+    pub fn opens(&mut self, book: &str) {
+        let known = |books: &[TeamBook]| books.iter().find(|known| known.id == book).cloned();
+        let team = self.team.as_ref().and_then(|team| known(&team.books));
+        if let Some(opened) = team.filter(|_| known(&self.opened).is_none()) {
+            self.draws_on(book);
+            self.opened.push(opened);
+        }
+    }
+
+    pub fn draws_on(&mut self, book: &str) {
+        if !self.drew_on.iter().any(|known| known == book) {
+            self.drew_on.push(book.to_owned());
+        }
+    }
+
     pub fn cite(&mut self, thread: &str, message: &str) -> String {
         let at = self.cites.iter().position(|c| c.message == message).unwrap_or_else(|| {
             self.cites.push(Cite {
@@ -327,39 +377,41 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
         renamed: Option<&str>,
     ) -> Result<Vec<Mark>, D::Failure>;
     fn put_places(db: &D::Conn, marks: &[Mark]) -> Result<(), D::Failure>;
-    fn furthest<C: Config<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Option<Mark>, D::Failure>;
+    fn furthest<C: Config<D>>(db: &D::Conn, reader: &str, books: &[String]) -> Result<Vec<Mark>, D::Failure>;
     fn fence<C: Config<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Option<Fence>, D::Failure>;
+    fn sight<C: Config<D>>(db: &D::Conn, reader: &str, books: &[String]) -> Result<Sight, D::Failure>;
     fn chat_books(db: &D::Conn, reader: &str) -> Result<Vec<String>, D::Failure>;
-    fn book_of_chat(db: &D::Conn, reader: &str, thread: &str) -> Result<Option<String>, D::Failure>;
+    fn books_of(db: &D::Conn, reader: &str, space: &Space) -> Result<Vec<String>, D::Failure>;
+    fn books_of_chat(db: &D::Conn, reader: &str, thread: &str) -> Result<Vec<String>, D::Failure>;
     fn places<C: Config<D>>(db: &D::Conn, fence: &Fence, spots: &[(String, i32)]) -> Result<Vec<bool>, D::Failure>;
     fn carried<C: Config<D>>(db: &D::Conn, from: &Fence, edition: &str) -> Result<Option<(i32, i32)>, D::Failure>;
     fn asked(db: &D::Conn, reader: &str, book: &str, fence: Option<&Fence>) -> Result<Vec<Asked>, D::Failure>;
-    fn shelf(db: &D::Conn, reader: &str, space: &Space, fence: Option<&Fence>) -> Result<Shelf, D::Failure>;
+    fn shelf(db: &D::Conn, reader: &str, space: &Space, sight: &Sight) -> Result<Shelf, D::Failure>;
     fn brief(
         db: &D::Conn,
         space: &Space,
-        fence: Option<&Fence>,
+        sight: &Sight,
         ledger: &mut Ledger,
         now: i64,
     ) -> Result<Option<String>, D::Failure>;
     fn list_chats(
         db: &D::Conn,
         space: &Space,
-        fence: &Fence,
+        sight: &Sight,
         ledger: &mut Ledger,
         before: Option<&str>,
     ) -> Result<Told, D::Failure>;
     fn search_chats(
         db: &D::Conn,
         space: &Space,
-        fence: &Fence,
+        sight: &Sight,
         ledger: &mut Ledger,
         query: &str,
     ) -> Result<Told, D::Failure>;
     fn read_chat(
         db: &D::Conn,
         space: &Space,
-        fence: &Fence,
+        sight: &Sight,
         ledger: &mut Ledger,
         reading: Reading<'_>,
     ) -> Result<Told, D::Failure>;
@@ -376,13 +428,14 @@ pub trait SpacesCalls<D: Db, I: Hosts<D>> {
     fn forget(db: &D::Conn, reader: &str, item: &str, now: i64) -> Result<(), D::Failure>;
     fn forget_asked(db: &D::Conn, ledger: &Ledger, key: &str, now: i64) -> Result<Told, D::Failure>;
     fn kept_out(db: &D::Conn, thread: &str) -> Result<HashSet<String>, D::Failure>;
-    fn answers_ahead(db: &D::Conn, thread: &str, fence: &Fence) -> Result<HashSet<String>, D::Failure>;
+    fn told_of(db: &D::Conn, thread: &str, shut: &[Shut]) -> Result<HashSet<String>, D::Failure>;
+    fn answers_ahead(db: &D::Conn, thread: &str, sight: &Sight) -> Result<HashSet<String>, D::Failure>;
     fn private_since(db: &D::Conn, reader: &str) -> Result<Option<i64>, D::Failure>;
     fn forget_all(db: &D::Conn, reader: &str, space: &Space, now: i64) -> Result<(), D::Failure>;
     fn name_sources(
         db: &D::Conn,
         reader: &str,
-        fence: Option<&Fence>,
+        sight: Option<&Sight>,
         messages: &mut [Message],
     ) -> Result<(), D::Failure>;
 }

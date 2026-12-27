@@ -166,6 +166,7 @@ fn parts() -> Vec<Part> {
         message_id: None,
         page: None,
         block: None,
+        book: None,
     };
     let drawn = |program: &str, components: &[&str]| Part::OpenUi {
         program: program.into(),
@@ -228,6 +229,8 @@ fn thread(full: bool) -> Thread {
         mode: if full { "explain" } else { "ask" }.into(),
         book: full.then(|| "b1".into()),
         book_title: full.then(|| "The River Book".into()),
+        project: None,
+        project_name: None,
         pinned: full,
         archived: full,
         choice: full.then(|| ModelChoice {

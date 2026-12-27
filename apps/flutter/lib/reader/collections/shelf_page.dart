@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
+import '../../domain/chat_projects.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/leave_page.dart';
 import '../account_controls.dart';
 import '../collection_chrome.dart';
@@ -47,7 +49,7 @@ class _ShelfPageView extends State<ShelfPageView> {
   final books = <CatalogBook>[];
   Json? shelf;
   Object? failure;
-  bool busy = false;
+  bool busy = false, projects = false;
   int? total;
   int wpm = 0;
   String? cursor;
@@ -65,6 +67,7 @@ class _ShelfPageView extends State<ShelfPageView> {
   void initState() {
     super.initState();
     find.addListener(_found);
+    unawaited(_ask());
   }
 
   @override
@@ -147,6 +150,72 @@ class _ShelfPageView extends State<ShelfPageView> {
     }
   }
 
+  Future<void> _start() async {
+    if (busy) return;
+    if (cursor != null && books.length < ChatProject.mostBooks) {
+      await load(more: true);
+    }
+    if (!mounted) return;
+    widget.session.startProject?.call(
+      shelf?['name'] as String? ?? widget.title,
+      books.take(ChatProject.mostBooks).toList(),
+    );
+  }
+
+  Future<void> _more(
+    BuildContext context, {
+    required bool starts,
+    required bool deletes,
+  }) async {
+    final w = context.words;
+    final start = await showGlassMenu<bool>(
+      context,
+      dismiss: w.commonClose,
+      items: [
+        if (starts)
+          GlassMenuItem(true, w.aiProjectStart, Icons.chat_bubble_outline),
+        if (deletes)
+          GlassMenuItem(
+            false,
+            w.settingsDelete,
+            Icons.delete_outline,
+            destructive: true,
+          ),
+      ],
+    );
+    if (start == null || !mounted) return;
+    await (start ? _start() : delete());
+  }
+
+  List<Widget> _actions(BuildContext context) {
+    final starts = projects && books.isNotEmpty;
+    final deletes = !busy && _mine;
+    if (!starts && !deletes) return const [];
+    return [
+      GlassSurface(
+        child: Builder(
+          builder: (anchor) => circle(
+            context.words.libraryMore,
+            Icons.more_horiz,
+            () => unawaited(_more(anchor, starts: starts, deletes: deletes)),
+            flat: true,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  bool get _mine =>
+      shelf != null &&
+      !widget.list &&
+      !widget.session.api.isDisplay &&
+      shelf!['mine'] != false;
+
+  Future<void> _ask() async {
+    final keeps = await widget.session.keepsProjects();
+    if (mounted && keeps) setState(() => projects = true);
+  }
+
   Future<void> edit() async {
     final saved = await showPage<Json>(
       context,
@@ -180,8 +249,7 @@ class _ShelfPageView extends State<ShelfPageView> {
   Widget _facts(BuildContext context, Json info, {Widget? field}) {
     final d = displayOf(context);
     final words = context.words;
-    final canEdit =
-        !widget.list && !widget.session.api.isDisplay && info['mine'] != false;
+    final canEdit = _mine;
     return SliverPadding(
       padding: EdgeInsets.symmetric(
         horizontal: d.abreast ? WideColumn.side(context) : d.inset,
@@ -217,7 +285,6 @@ class _ShelfPageView extends State<ShelfPageView> {
                   action(words.libraryHomeEdit, Icons.edit_outlined, edit),
                   if ((info['books'] as int? ?? 0) > 1)
                     action(words.libraryShelfArrange, Icons.swap_vert, arrange),
-                  action(words.settingsDelete, Icons.delete_outline, delete),
                 ],
               ),
             ],
@@ -292,6 +359,7 @@ class _ShelfPageView extends State<ShelfPageView> {
         : findHint(context.words, find.within);
     return Subpage.flowing(
       (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
+      actions: _actions(context),
       (context) => d.couch || d.abreast
           ? _wide(context, hint)
           : FindPage(

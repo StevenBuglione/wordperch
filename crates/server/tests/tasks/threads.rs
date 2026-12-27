@@ -8,6 +8,7 @@ fn new_thread(mode: &str, choice: Option<&str>) -> NewThread {
     NewThread {
         mode: mode.into(),
         book: None,
+        project: None,
         title: None,
         choice: choice.map(ModelChoice::account),
     }
@@ -162,7 +163,7 @@ async fn a_message_is_answered_once_at_a_time() {
                 }],
                 scope: None,
                 line: None,
-                depends: None,
+                depends: Vec::new(),
                 drew_on: Vec::new(),
             })
         })
@@ -232,7 +233,7 @@ async fn a_message_past_the_longest_is_refused_and_one_at_it_is_kept_whole() {
                 parts: vec![Part::Text { text: "Read.".into() }],
                 scope: None,
                 line: None,
-                depends: None,
+                depends: Vec::new(),
                 drew_on: Vec::new(),
             })
         })

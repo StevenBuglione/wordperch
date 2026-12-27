@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/readable_text.dart';
+import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../settings/phone_choice.dart';
 import 'agent_access.dart';
@@ -100,7 +101,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
             actions([
               for (final x in lifetimes.entries)
                 ChoiceChip(
-                  label: Text(x.value),
+                  label: FitLine(Text(x.value)),
                   selected: x.key == (lifetime ?? 0),
                   onSelected: (_) =>
                       setState(() => lifetime = x.key == 0 ? null : x.key),
