@@ -72,7 +72,7 @@ Only the current book has a warm chapter. A fresh checkpoint selects the positio
 | Page Up, Page Down | Previous or next page | — |
 | Escape | Close what is open, then leave | The same |
 
-In a scrolling page the arrows and Space scroll. With a corner button in use, Space presses it. While a menu, the mode choice or the pill is open, the keys belong to it. Closing a sheet with Escape gives the focus back to the button that opened it.
+In a scrolling page the arrows and Space scroll. With a corner button in use, Space presses it, and the arrows and Escape do what the table says. While a menu, the mode choice or the pill is open, the keys belong to it. Closing a sheet with Escape gives the focus back to the button that opened it.
 
 ## TV
 

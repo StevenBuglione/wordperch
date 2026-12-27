@@ -244,6 +244,33 @@ void main() {
     });
   });
 
+  for (final (name, screen, edges, scale) in _windows) {
+    if (scale != 1) continue;
+    for (final way in ReadingWay.values) {
+      testWidgets('Right goes on and Escape leaves ${way.name} on $name with '
+          'a corner button in use', (tester) async {
+        await openPlayer(tester, screen: screen, edges: edges, (player) async {
+          if (way != ReadingWay.page) await player.choose(way);
+          for (var i = 0; i < 24; i++) {
+            if (_focused().contains('More')) break;
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await player.tour.settle(2);
+          }
+          expect(_focused(), contains('More'));
+          final r = player.r, at = r.offset;
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await player.tour.settle(10);
+          expect(r.offset, greaterThan(at));
+          expect(r.playing, isFalse);
+          expect(_focused(), contains('More'));
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await player.tour.settle(40);
+          expect(find.byType(ReadingPage), findsNothing);
+        });
+      });
+    }
+  }
+
   for (final way in ReadingWay.values) {
     testWidgets('a remote closes each panel over ${way.name} in one step and '
         '${way == ReadingWay.page ? 'is back on its button' : 'Play waits'}', (

@@ -1317,6 +1317,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ),
         CornerKeys(
           r,
+          leave: back,
+          step: listener?.skip,
           child: CornersHost(
             widget.session,
             widget.book,
