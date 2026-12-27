@@ -696,6 +696,8 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   authors, series and collections. The server decides what the reader may watch. Films that can't be reached leave the
   books' answer as it is, and a server without films isn't asked. The TV gives them a tab of their own and puts the
   first two among the top results.
+- **Search** finds them the same way. Web and iPad have a *Films & Series* column beside *Books* and *Authors*, the phone
+  adds the rows to *Also matching*, and the TV has the same tab as on Library.
 - **Progress** is white for films. Gold stays for the place in a book. A poster shows a thin bar, and the time left
   stands in the line of facts.
 - **Players.** Phone, iPad and web play inside the app. The TV uses Media3 on the same surface beneath the app as the

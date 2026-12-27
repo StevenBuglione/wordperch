@@ -79,6 +79,7 @@ class _LibrarySearch extends State<LibrarySearch> with Rereads<LibrarySearch> {
             platformStore(),
             ownerKey(session.api.server, session.reader.id, display: false),
           ),
+    films: session.films.find,
   );
   late final finds = RecentFinds(
     session.api.isDisplay ? null : platformStore(),

@@ -22,6 +22,7 @@ import '../../search/results_model.dart';
 import '../../search/search_route.dart';
 import '../../shelves.dart';
 import '../../tv_typing.dart';
+import '../../watch/open.dart';
 import 'search_field.dart';
 import 'search_found.dart';
 import 'search_start.dart';
@@ -71,6 +72,7 @@ class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
       ownerKey(session.api.server, session.reader.id, display: true),
     ),
     keeps: true,
+    films: session.films.find,
   );
   final _keypad = GlobalKey<CouchKeypadState>();
   final _editor = GlobalKey<EditableTextState>();
@@ -200,6 +202,8 @@ class _CouchSearchState extends State<CouchSearch> with Rereads<CouchSearch> {
         group: _group,
         person: (item) => _visit(item, person: true),
         note: _visit,
+        films: result.films,
+        film: (one) => unawaited(openFilm(context, session, one, widget.open)),
         complete: _complete,
         ask: session.reader.canAsk
             ? () => widget.ask(words.librarySearchAskQuestion(_model.shown))
