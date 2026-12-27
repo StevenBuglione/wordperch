@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/book_line.dart';
@@ -135,10 +134,7 @@ class _ChapterTurnState extends State<ChapterTurn>
     arrive.duration = still
         ? const Duration(milliseconds: 220)
         : const Duration(milliseconds: 2050);
-    final calm =
-        next.waits ||
-        next.ending ||
-        !kIsWeb && MediaQuery.accessibleNavigationOf(context);
+    final calm = next.waits || next.ending;
     await arrive.forward(from: 0).orCancel.catchError((Object _) {});
     if (!mounted || turn != next || leaving) return;
     if (calm || held) {
