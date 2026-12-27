@@ -81,14 +81,6 @@ class _PhoneChoiceState<T> extends State<PhoneChoice<T>> {
   );
 }
 
-class _Unchanging extends Listenable {
-  const _Unchanging();
-  @override
-  void addListener(VoidCallback listener) {}
-  @override
-  void removeListener(VoidCallback listener) {}
-}
-
 Future<T?> pickPreference<T>(
   BuildContext context,
   ChoiceWords<T> Function(ReaderStrings words) said,
@@ -154,4 +146,12 @@ Future<T?> pickPreference<T>(
       sheet: parent is SettingsDetail && parent.sheet,
     ),
   );
+}
+
+class _Unchanging extends Listenable {
+  const _Unchanging();
+  @override
+  void addListener(VoidCallback listener) {}
+  @override
+  void removeListener(VoidCallback listener) {}
 }
