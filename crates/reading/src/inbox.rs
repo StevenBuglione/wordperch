@@ -394,15 +394,25 @@ fn held<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     if chapters.is_some_and(|(read, _)| read >= boundary) {
         return Ok(None);
     }
+    let unnumbered = match edition(news.db, news.principal, book)? {
+        Some(edition) => crate::printed::only_named(news.db, &edition)?,
+        None => false,
+    };
+    let numbered = format!("Chapter {boundary}");
+    let (past, later) = if unnumbered {
+        ("that chapter", "a later chapter")
+    } else {
+        (numbered.as_str(), numbered.as_str())
+    };
     let why = if chapters.is_some_and(|(_, place)| place >= boundary) {
         format!(
-            "Your place is past Chapter {boundary}, but WordPerch hasn't seen you read that far here. In the book's X-Ray, Count up to my place opens it."
+            "Your place is past {past}, but WordPerch hasn't seen you read that far here. In the book's X-Ray, Count up to my place opens it."
         )
     } else {
         let name = L::book_title(news.db, book)?;
-        format!("It talks about {name} up to Chapter {boundary}, so it opens when you get there.")
+        format!("It talks about {name} up to {later}, so it opens when you get there.")
     };
-    Ok(Some((format!("A reply waits for Chapter {boundary}"), why, boundary)))
+    Ok(Some((format!("A reply waits for {later}"), why, boundary)))
 }
 
 fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(news: &mut News<'_, '_>) -> Result<()> {
@@ -439,8 +449,8 @@ fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(n
     Ok(())
 }
 
-pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(i32, i32)>> {
-    let edition: Option<String> = db
+fn edition(db: &Connection, principal: &str, book: &str) -> Result<Option<String>> {
+    Ok(db
         .query_row_cached(
             "SELECT e.id FROM reading_edition e
              LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
@@ -448,8 +458,11 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
             [principal, book],
             |r| r.get(0),
         )
-        .optional()?;
-    let Some(edition) = edition else {
+        .optional()?)
+}
+
+pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(i32, i32)>> {
+    let Some(edition) = edition(db, principal, book)? else {
         return Ok(None);
     };
     let reach = reach(db, principal, &edition)?;
