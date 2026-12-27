@@ -116,7 +116,7 @@ Future<CatalogBook?> openCitedPassage(
     covered?.call();
     return showPage<CatalogBook>(context, page, location: location);
   }
-  return Navigator.of(context).push(
+  return Navigator.of(context, rootNavigator: true).push(
     ReaderRoute<CatalogBook>(
       builder: (_) => page,
       settings: RouteSettings(arguments: location),

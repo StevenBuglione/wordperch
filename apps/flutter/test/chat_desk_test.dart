@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -30,6 +31,7 @@ class _Server {
   final carried = <List<Object?>>[];
   final readied = <Object?>[];
   bool unready = false;
+  Completer<void>? held;
   final threads = <String, Json>{
     for (final id in ['a', 'b']) id: _thread(id),
   };
@@ -115,6 +117,7 @@ class _Server {
           'thread': _shown(id),
         });
       }
+      await held?.future;
       return _reply({
         'thread': _shown(id),
         'messages': [_message(id, 0, 'Hello')],
@@ -411,6 +414,34 @@ void main() {
       expect(again.draft.text, 'Still thinking');
       expect(again.draft.selection.baseOffset, 5);
     });
+
+    test(
+      'a chat asked for while the last one loads is the one shown',
+      () async {
+        final first = await start();
+        await first.open('a');
+        type(first, 'Still thinking');
+        await rest();
+
+        server.held = Completer<void>();
+        final again = await start();
+        expect(again.opens, isTrue);
+        final chosen = again.open('b');
+        server.held!.complete();
+        await chosen;
+        expect(again.chat.thread?['id'], 'b');
+        expect(again.draftOf('a')?.line, 'Still thinking');
+
+        server.held = Completer<void>();
+        final book = await start();
+        final free = book.opened.then((_) => book.startIn(_book('x')));
+        server.held!.complete();
+        await free;
+        await rest();
+        expect(book.chat.thread, isNull);
+        expect(book.book?.id, 'x');
+      },
+    );
 
     test('reopening offline waits for the chat and loses nothing', () async {
       final first = await start();

@@ -253,6 +253,7 @@ class ChatHub {
     bool askNow = false,
   }) async {
     if (id != null) return desk.open(id);
+    if (desk.opens) await desk.opened;
     if (question != null && askNow) {
       desk.begin(book);
     } else if (book != null) {
