@@ -39,6 +39,10 @@ impl Texts {
         texts
     }
 
+    pub fn length_of(&self, href: &str) -> Option<i32> {
+        self.get(href).map(length)
+    }
+
     fn get(&self, href: &str) -> Option<&[u16]> {
         self.sections
             .iter()

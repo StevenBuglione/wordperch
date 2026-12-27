@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'films.dart';
 import 'watching.dart';
 
 class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
@@ -55,6 +56,8 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
         id: (one as Map)['id'] as String,
         name: one['name'] as String?,
         language: one['language'] as String?,
+        forced: one['forced'] == true,
+        sounds: one['sounds'] == true,
       ),
   ];
 
@@ -106,7 +109,11 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
   }
 
   @override
-  Future<void> open(Uri address, {required Duration start}) {
+  Future<void> open(
+    Uri address, {
+    required Duration start,
+    List<FilmSubtitles> beside = const [],
+  }) {
     _turn++;
     _state = FilmState.opening;
     _at = start;
@@ -119,6 +126,17 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
     return _tell('open', {
       'address': '$address',
       'start': start.inMilliseconds,
+      'subtitles': [
+        for (final one in beside)
+          {
+            'id': one.id,
+            'address': '${one.address}',
+            'name': one.name,
+            'language': one.language,
+            'forced': one.forced,
+            'sounds': one.sounds,
+          },
+      ],
     });
   }
 

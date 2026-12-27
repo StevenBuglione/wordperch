@@ -673,6 +673,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
     session
       ..readBook = ((book) => unawaited(read(book)))
+      ..putDown = listening.putDown
       ..showBook = open
       ..searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>

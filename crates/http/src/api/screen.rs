@@ -51,6 +51,7 @@ pub(super) enum Route {
     Watch(Watch),
     Part(String),
     Subtitles(String),
+    SubtitleFile { part: String, track: String },
 }
 
 fn administered(method: &Method, rest: &str) -> Option<Route> {
@@ -101,6 +102,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         return administered(method, rest);
     }
     if let Some(part) = local.strip_prefix("play/") {
+        if let Some((part, track)) = part.split_once("/subtitles/") {
+            let (part, track) = (super::segment(part)?, super::segment(track)?);
+            return (*method == Method::GET).then_some(Route::SubtitleFile { part, track });
+        }
         if let Some(part) = part.strip_suffix("/subtitles") {
             let part = super::segment(part)?;
             return (*method == Method::GET).then_some(Route::Subtitles(part));
@@ -131,6 +136,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Watch(route) => watching::serve(api, &mut call, route).await,
         Route::Part(part) => streaming::part(api, &call.parts, &part).await,
         Route::Subtitles(part) => subtitles::whole(api, &call.parts, &part).await,
+        Route::SubtitleFile { part, track } => subtitles::file(api, &call.parts, &part, &track).await,
     };
     Ok(finish(Private::Before, result))
 }

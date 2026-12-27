@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'offline/saved_copy.dart';
+import 'progress.dart';
 
 typedef Block = ({
   String id,
@@ -24,13 +25,25 @@ Block _block(Json v) => (
   digest: v['sha256'] as String,
 );
 
+Checkpoint? _elsewhere(Json copy) => switch (copy['placeElsewhere']) {
+  {'href': final String href, 'offset': final int offset} => (
+    href: href,
+    offset: offset,
+    revision: 0,
+    device: null,
+    at: null,
+  ),
+  _ => null,
+};
+
 class Edition {
   Edition.fromJson(Json copy, Json manifest)
     : manifest = manifest,
       id = copy['editionId'] as String,
       title = copy['title'] as String,
       layout = copy['layout'] as String?,
-      placeNotice = copy['placeNotice'] as String? {
+      placeNotice = copy['placeNotice'] as String?,
+      placeElsewhere = _elsewhere(copy) {
     for (final key in ['editionId', 'sourceSha256', 'textVersion']) {
       if (copy[key] == null || copy[key] != manifest[key]) {
         throw const ApiFailure(409, 'edition_changed');
@@ -64,7 +77,8 @@ class Edition {
       id = data['editionId'] as String,
       title = data['title'] as String,
       layout = data['layout'] as String?,
-      placeNotice = data['placeNotice'] as String? {
+      placeNotice = data['placeNotice'] as String?,
+      placeElsewhere = _elsewhere(data) {
     chapters = List.unmodifiable(
       (data['sections'] as List).cast<Json>().map((s) => s['href'] as String),
     );
@@ -84,6 +98,7 @@ class Edition {
   final Json? manifest;
   final String id, title;
   final String? layout, placeNotice;
+  final Checkpoint? placeElsewhere;
   final _sections = <String, List<Block>>{};
   final _displayLengths = <String, int>{};
   int? lengthOf(String href) =>

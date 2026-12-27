@@ -5,12 +5,14 @@ use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::search::Search as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::notes::Notes as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
+use wordperch_core::names::fold;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::xray::PersonResult;
 use wordperch_intelligence_api::rules::xray::people_matching;
@@ -26,12 +28,14 @@ use super::browse::{
     series_groups, shelf_book, view,
 };
 use super::catalog::{Reader, reader};
+use super::detail::may_know_of_gone;
 use super::support::{error, failure, query as param};
 use crate::Ports;
 use crate::Services;
 
 const MAX_QUERY: usize = 100;
 const STARTED: usize = 6;
+const MOST_GONE: usize = 10;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +103,7 @@ pub(super) async fn search_for<S: Services>(
         q.clone(),
         view.clone(),
     );
+    let asking = reader.clone();
     let (mut found, started) = api
         .db(move |store| {
             store.read(|db| {
@@ -107,12 +112,38 @@ pub(super) async fn search_for<S: Services>(
                     connection: &c,
                     covers,
                 };
-                Ok(catalog_results::<S>(db, who, &seen, &libraries, text)?)
+                let (mut found, started) = catalog_results::<S>(db, who, &seen, &libraries, text)?;
+                if may_know_of_gone::<S>(db, &asking, &seen)? {
+                    add_gone::<S>(db, &p, &mut found)?;
+                }
+                Ok((found, started))
             })
         })
         .await?;
     found.people = people_named(api, reader, &q, started, &view).await?;
     Ok(found)
+}
+
+fn add_gone<S: Services>(db: &rusqlite::Connection, principal: &str, found: &mut Results) -> rusqlite::Result<()> {
+    let words = fold(&found.query);
+    let words = words.split_whitespace().collect::<Vec<_>>();
+    let matching = S::LibraryCopies::gone(db, principal)?.into_iter().filter(|gone| {
+        let told = fold(&format!(
+            "{} {}",
+            gone.title,
+            gone.author.as_deref().unwrap_or_default()
+        ));
+        words
+            .iter()
+            .all(|word| told.split_whitespace().any(|part| part.starts_with(word)))
+    });
+    for gone in matching.take(MOST_GONE) {
+        let read = S::LibraryCatalogStates::summaries(db, principal, std::slice::from_ref(&gone.book))?;
+        let percent = read.get(&gone.book).map_or(0, |summary| summary.percent);
+        found.books.push(ShelfBook::gone(gone, percent));
+        found.suggestion = None;
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy)]

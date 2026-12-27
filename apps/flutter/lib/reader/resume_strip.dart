@@ -118,6 +118,16 @@ class ResumeStrip extends ShelfPlayer {
       color: GlassSurface.quiet(context, Tones.of(context).coverCaption),
       phone: PhoneText.note,
     );
+    bool both(BuildContext context, double room) =>
+        spot.chapterTitle != null ||
+        nameWithin(
+              context,
+              description,
+              displayOf(context).mobile ? PhoneText.note.size : 14,
+              room: room,
+              lines: 1,
+            ) ==
+            description;
     final plays = on != null && on.mode != 'pages' && on.can('back');
     final roomy = MediaQuery.textScalerOf(context).scale(1) < 1.35;
     Widget onTv(double size) => WpGlyph(
@@ -220,7 +230,11 @@ class ResumeStrip extends ShelfPlayer {
                                                       phone: PhoneText.note,
                                                     ),
                                                   ),
-                                                  if (pace.isNotEmpty)
+                                                  if (pace.isNotEmpty &&
+                                                      both(
+                                                        context,
+                                                        box.maxWidth,
+                                                      ))
                                                     quiet(' · $pace'),
                                                 ],
                                               ),
@@ -246,7 +260,7 @@ class ResumeStrip extends ShelfPlayer {
                                     ),
                                     child: ConstrainedBox(
                                       constraints: const BoxConstraints(
-                                        maxWidth: 64,
+                                        maxWidth: 96,
                                       ),
                                       child: text(
                                         mode,

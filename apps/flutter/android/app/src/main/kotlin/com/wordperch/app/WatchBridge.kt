@@ -1,6 +1,7 @@
 package com.wordperch.app
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.SurfaceView
@@ -9,6 +10,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -49,7 +51,9 @@ class WatchBridge(
         val asked = call.argument<Int>("turn") ?: 0
         if (call.method == "open") {
             val film = call.argument<Map<String, Any>>("value").orEmpty()
-            open(asked, film["address"] as? String ?: "", (film["start"] as? Number)?.toLong() ?: 0)
+            val beside = (film["subtitles"] as? List<*>).orEmpty().mapNotNull { spoken(it as? Map<*, *>) }
+            val item = MediaItem.Builder().setUri(film["address"] as? String ?: "").setSubtitleConfigurations(beside).build()
+            open(asked, item, (film["start"] as? Number)?.toLong() ?: 0)
             return reply.success(null)
         }
         val film = player.takeIf { asked == turn } ?: return reply.success(null)
@@ -65,7 +69,19 @@ class WatchBridge(
         reply.success(null)
     }
 
-    private fun open(turn: Int, address: String, start: Long) {
+    private fun spoken(file: Map<*, *>?): MediaItem.SubtitleConfiguration? {
+        val address = file?.get("address") as? String ?: return null
+        return MediaItem.SubtitleConfiguration.Builder(Uri.parse(address))
+            .setMimeType(MimeTypes.TEXT_VTT)
+            .setId(file["id"] as? String)
+            .setLabel(file["name"] as? String)
+            .setLanguage(file["language"] as? String)
+            .setSelectionFlags(if (file["forced"] == true) C.SELECTION_FLAG_FORCED else 0)
+            .setRoleFlags(if (file["sounds"] == true) C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0)
+            .build()
+    }
+
+    private fun open(turn: Int, film: MediaItem, start: Long) {
         close()
         this.turn = turn
         failed = false
@@ -81,7 +97,7 @@ class WatchBridge(
                 .build()
             it.addListener(this)
             it.setVideoSurfaceView(shown)
-            it.setMediaItem(MediaItem.fromUri(address), start)
+            it.setMediaItem(film, start)
             it.prepare()
             it.play()
         }
@@ -130,7 +146,13 @@ class WatchBridge(
 
     private fun tracks(film: ExoPlayer, type: Int) = groups(film, type).mapIndexed { index, group ->
         val format = group.getTrackFormat(0)
-        mapOf("id" to "$index", "name" to format.label, "language" to format.language)
+        mapOf(
+            "id" to "$index",
+            "name" to format.label,
+            "language" to format.language,
+            "forced" to (format.selectionFlags and C.SELECTION_FLAG_FORCED != 0),
+            "sounds" to (format.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0),
+        )
     }
 
     private fun chosen(film: ExoPlayer, type: Int) =

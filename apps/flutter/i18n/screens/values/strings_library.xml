@@ -174,6 +174,12 @@
     <string name="library_book_borrowed_until">Borrowed from %1$s until %2$s</string>
     <string name="library_book_original_file">Original file</string>
     <string name="library_book_original_note">The file as your library keeps it, with its own layout, to open in another app.</string>
+    <string name="library_copies_title">Read from</string>
+    <string name="library_copy_unavailable">Unavailable</string>
+    <string name="library_copy_comic">Comic</string>
+    <string name="library_copy_chosen">Read opens this one</string>
+    <string name="library_book_your_notes">Your Notes</string>
+    <string name="library_book_unavailable_why">None of your libraries has this book now. Your place and your notes are kept.</string>
     <string name="library_book_download_original">Download original</string>
     <string name="library_book_original_downloading">The original file is downloading.</string>
     <string name="library_book_download_failed">Couldn't download it. %1$s</string>
