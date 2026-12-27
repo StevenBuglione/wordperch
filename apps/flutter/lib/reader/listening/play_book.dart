@@ -57,7 +57,7 @@ Future<void> playBook(
   }
   if (!context.mounted) return opened.dispose();
   desk.furnish(opened);
-  door(opened);
+  if (!door(opened)) return opened.dispose();
   if (plays) await _begin(opened, chapter, again: again);
 }
 
