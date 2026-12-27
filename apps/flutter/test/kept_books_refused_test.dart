@@ -7,6 +7,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/data/offline/saved_copy.dart';
+import 'package:wordperch_playground/domain/app_lock.dart';
 
 import 'queue_fixture.dart';
 import 'support/two_readers.dart';
@@ -22,13 +23,22 @@ http.Response _json(Object value, [int status = 200]) => http.Response(
 http.Response _refusal() => _json({'code': 'book_not_found'}, 404);
 
 class _Phone {
-  _Phone(this.answers, {this.signedIn = 'bob'});
+  _Phone(
+    this.answers, {
+    this.signedIn = 'bob',
+    this.owner = 'bob',
+    MemoryStore? store,
+  }) : store = store ?? MemoryStore();
   final Map<String, http.Response Function()> answers;
-  final String signedIn;
-  final store = MemoryStore();
+  final String signedIn, owner;
+  final MemoryStore store;
+  int revision = 3;
+  Map<String, String> get stored => {
+    for (final MapEntry(:key, :value) in store.data.entries) key: ?value,
+  };
   final files = ShelfFiles();
   final written = <String>[];
-  late final books = SavedBooks(store, files, 'bob');
+  late final books = SavedBooks(store, files, owner);
   late final api = Api(
     Uri.parse('https://books.example'),
     client: MockClient((request) async {
@@ -43,13 +53,16 @@ class _Phone {
       }
       if (path.endsWith('/progress')) {
         if (request.method != 'GET') written.add('$path ${request.body}');
-        return _json({..._place, 'revision': request.method == 'GET' ? 3 : 4});
+        return _json({
+          ..._place,
+          'revision': request.method == 'GET' ? revision : revision + 1,
+        });
       }
       final answer = answers[path.split('/').last];
       return answer == null ? _json({'id': 'any'}) : answer();
     }),
   );
-  late final downloads = Downloads(books, api, 'bob', allowed: true);
+  late final downloads = Downloads(books, api, owner, allowed: true);
 
   Future<void> keep(String id, {bool waiting = false}) async {
     await books.keep({
@@ -148,14 +161,58 @@ void main() {
     expect(await phone.listed(), unorderedEquals(['harbor', 'quay']));
   });
 
-  test('a place not sent yet goes with a refused book and is never sent, and '
-      'the next place still is', () async {
-    final phone = await _shared(_refusal, waiting: true);
+  test('a place not sent yet waits without the book, and goes to the server '
+      'once when the book opens again', () async {
+    var open = false;
+    final phone = await _shared(
+      () => open ? _json({'id': 'harbor'}) : _refusal(),
+      waiting: true,
+    );
     await phone.keep('pier', waiting: true);
     await phone.downloads.reached();
     expect(await phone.listed(), unorderedEquals(['pier', 'quay']));
     expect(phone.written, hasLength(1));
     expect(phone.written.single, contains('edition-pier'));
     expect((await phone.books.open('pier'))!.waiting, isFalse);
+    final left = phone.store.data.values.join();
+    expect(left, isNot(contains('Text of harbor')));
+    expect(left, isNot(contains('Title of harbor')));
+    expect(UnsentWork.count(phone.stored).places, 1);
+
+    await phone.downloads.reached();
+    expect(phone.written, hasLength(1));
+
+    open = true;
+    await phone.downloads.reached();
+    await phone.downloads.reached();
+    expect(phone.written, hasLength(2));
+    expect(phone.written.last, contains('edition-harbor'));
+    expect(phone.written.last, contains('"offset":4'));
+    expect(UnsentWork.count(phone.stored).places, 0);
+  });
+
+  test('a place read further elsewhere since then stays', () async {
+    var open = false;
+    final phone = await _shared(
+      () => open ? _json({'id': 'harbor'}) : _refusal(),
+      waiting: true,
+    );
+    await phone.downloads.reached();
+    open = true;
+    phone.revision = 7;
+    await phone.downloads.reached();
+    expect(phone.written, isEmpty);
+    expect(UnsentWork.count(phone.stored).places, 0);
+  });
+
+  test('another reader on the same device never sends it', () async {
+    final phone = await _shared(_refusal, waiting: true);
+    await phone.downloads.reached();
+    final next = _Phone({}, signedIn: 'ann', owner: 'ann', store: phone.store);
+    phone.store.data['notes.lastReader'] = 'ann';
+    await next.books.connect();
+    await next.downloads.reached();
+    expect(next.written, isEmpty);
+    expect(UnsentWork.count(phone.stored).places, 1);
   });
 }

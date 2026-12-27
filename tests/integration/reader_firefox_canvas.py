@@ -4,8 +4,9 @@
 
 Glass copies the page out of the canvas to blur it. On NVIDIA under Linux, Firefox took 650 ms a copy until
 web_reader/flutter_bootstrap.js asked for an antialiased canvas. That relies on how Flutter opens its canvas, so an
-update could lose it without an error. The gate has no Firefox: Chromium says it is Firefox on NVIDIA here, Flutter
-then takes the same path, and the page reports the canvas the reader really draws on. It measures no speed.
+update could lose it without an error. Chromium says it is Firefox on NVIDIA here, so
+any computer can check it: Flutter then takes the same path, and the page reports the canvas the reader really draws
+on. It measures no speed; reader_firefox.py does, in the real Firefox.
 """
 import json
 import os

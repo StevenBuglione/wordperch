@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/named_line.dart';
+import 'again.dart';
 import 'book_labels.dart';
 import 'book_year.dart';
 import 'chapter_name.dart';
@@ -158,23 +160,43 @@ BoxDecoration factsPane(BuildContext context) => pane(
       : Tones.of(context).ink.withValues(alpha: .06),
 );
 
+class FinishedLine extends StatelessWidget {
+  const FinishedLine(this.book, {this.centred, super.key});
+  final CatalogBook book;
+  final bool? centred;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    return text(
+      finishedOn(context, book.finishedAt),
+      d.couch
+          ? 24
+          : d.mobile
+          ? 16
+          : 17,
+      color: Tones.of(context).coverCaption,
+      align: centred ?? !d.sidePanels ? TextAlign.center : TextAlign.start,
+      lines: 2,
+      phone: PhoneText.body,
+    );
+  }
+}
+
 class BookProgress extends StatelessWidget {
   const BookProgress(this.detail, {super.key});
   final Details detail;
   @override
   Widget build(BuildContext context) {
     final book = detail.book;
+    if (book.over) return FinishedLine(book);
     final d = displayOf(context);
     final w = context.words;
-    final ended = book.finishedAt;
     final time =
         (book.chapter ?? book.chapterTitle) == null ||
-            ended != null ||
             book.heard?.percent != null
         ? null
         : StyleScope.pace(context).minutes(book.wordsLeft, book.minutesLeft);
     final label = [
-      if (ended != null) finishedOn(context, ended),
       soFar(context, book),
       if (time != null) keptTogether(context, bookTimeLeft(w, time), 15),
     ].join(', ');

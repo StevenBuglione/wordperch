@@ -29,6 +29,7 @@ void _again(RenderObject object) {
 typedef Set = ({PhoneTour tour, FilmServer server, List<PretendPlayer> plays});
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
   final folder = _out;
   if (folder == null) return;

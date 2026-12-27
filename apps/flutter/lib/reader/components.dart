@@ -238,7 +238,8 @@ Future<T?> showPage<T>(
   Widget page, {
   ReaderLocation? location,
   bool allowSnapshotting = true,
-}) => Navigator.of(context).push<T>(
+  bool overAll = false,
+}) => Navigator.of(context, rootNavigator: overAll).push<T>(
   MaterialPageRoute(
     allowSnapshotting: allowSnapshotting,
     settings: RouteSettings(arguments: location),

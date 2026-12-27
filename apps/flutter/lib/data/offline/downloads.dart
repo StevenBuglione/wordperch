@@ -12,6 +12,7 @@ import '../progress.dart';
 import 'kept_item.dart';
 import 'kept_recordings.dart';
 import 'kept_shelf.dart';
+import 'left_places.dart';
 import 'picture_keeper.dart';
 import 'saved_books.dart';
 import 'saved_copy.dart';
@@ -47,6 +48,7 @@ class Downloads {
   SoundKeeper? keeper;
   AudiobookShelf get recordings => keeper?.shelf ?? AudiobookShelf(api, reader);
   late final _pictures = PictureKeeper(books, api);
+  late final _left = LeftPlaces(books.store, books.owner, api, reader);
   final SavedBooks books;
   final Api api;
   final String reader;
@@ -445,8 +447,19 @@ class Downloads {
         return false;
       }
     }
-    return _active && (await Accounts(api).me()).id == reader && _active;
+    return _signedIn();
   }
+
+  Future<void> _drop(SavedEntry entry) async {
+    if (entry.waiting && !entry.unnamed) {
+      final copy = await cached(entry.id, edition: entry.edition);
+      if (copy != null && copy.waiting) await _left.keep(copy);
+    }
+    await books.drop(entry.id);
+  }
+
+  Future<bool> _signedIn() async =>
+      _active && (await Accounts(api).me()).id == reader && _active;
 
   Future<void> dropRefused() async {
     if (api.isDisplay || !_active || _checking) return;
@@ -455,7 +468,7 @@ class Downloads {
       for (final entry in await books.list()) {
         if (!_active) return;
         if (_saving.contains(entry.id)) continue;
-        if (await _refused(entry.id)) await books.drop(entry.id);
+        if (await _refused(entry.id)) await _drop(entry);
       }
       for (final one in await keeper?.kept.all() ?? const <KeptRecording>[]) {
         if (!_active) return;
@@ -486,10 +499,11 @@ class Downloads {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
     try {
+      sent += await _left.send(refused: _refused, mine: _signedIn);
       for (final entry in (await books.list()).where((e) => e.waiting)) {
         if (!_active) return sent;
         if (await _refused(entry.id)) {
-          await books.drop(entry.id);
+          await _drop(entry);
           continue;
         }
         final book = await books.open(entry.id);
@@ -497,9 +511,7 @@ class Downloads {
         final mine = book.place!;
         final p = Progress(api, book.edition, reader);
         final remote = await p.current();
-        if (!_active || (await Accounts(api).me()).id != reader || !_active) {
-          return sent;
-        }
+        if (!await _signedIn()) return sent;
         if (book.unnamed && remote != null && book.beyond(remote)) continue;
         final expected = book.expectedRevision(remote);
         var current = remote;

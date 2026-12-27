@@ -26,6 +26,7 @@ impl Undoing<'_> {
         }
         let text = match (what, block) {
             ("layout", _) => self.page.layout.clone(),
+            ("kind", _) => self.page.kind.clone(),
             (_, None) => self.page.title.clone(),
             (_, Some(id)) => self
                 .blocks
@@ -64,8 +65,12 @@ impl Undoing<'_> {
                 .all(|block| block.content_change == self.change && block.order_change == self.change)
     }
 
-    fn unmake(&mut self, now: i64) -> bool {
-        if !self.untouched() {
+    fn still(&self, before: &Before) -> bool {
+        before.kind.as_ref().is_none_or(|was| was.became == self.page.kind)
+    }
+
+    fn unmake(&mut self, before: &Before, now: i64) -> bool {
+        if !self.untouched() || !self.still(before) {
             self.keep("page", None);
             return false;
         }
@@ -101,6 +106,14 @@ impl Undoing<'_> {
                 self.turned = true;
             } else {
                 self.keep("layout", None);
+            }
+        }
+        if let Some(was) = before.kind.as_ref().and_then(|was| was.kind.as_ref()) {
+            if self.still(before) {
+                self.page.kind.clone_from(was);
+                self.turned = true;
+            } else {
+                self.keep("kind", None);
             }
         }
     }
@@ -193,7 +206,7 @@ impl Undoing<'_> {
             }
             return Ok(());
         }
-        if before.made && self.unmake(now) {
+        if before.made && self.unmake(before, now) {
             return Ok(());
         }
         self.page_parts(before);

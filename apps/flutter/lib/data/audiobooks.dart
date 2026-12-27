@@ -135,12 +135,15 @@ class AudiobookFile implements MusicSound {
 
 class AudiobookJournal {
   AudiobookJournal(this.shelf, this.id, this.version, AudiobookPlace? saved)
-    : revision = saved?.revision ?? 0;
+    : revision = saved?.revision ?? 0,
+      base = saved == null ? null : at(saved);
   final AudiobookShelf shelf;
   final String id;
   String version;
   int revision;
   AudiobookPlace? ahead;
+  RecordedPlace? base;
+  bool Function(RecordedPlace place)? finishes;
   ({RecordedPlace place, String key})? _attempt;
   Future<void> _queue = Future.value();
   static const _tries = 5;
@@ -176,6 +179,7 @@ class AudiobookJournal {
       final arrived = kept.saved || there != null && at(there) == attempt.place;
       if (!arrived && meet(there, place)) return false;
       revision = there?.revision ?? 0;
+      if (arrived) base = attempt.place;
       if (arrived && attempt.place == place) return true;
     }
     throw const ApiFailure(412, 'checkpoint_changed');
@@ -184,15 +188,21 @@ class AudiobookJournal {
   bool meet(AudiobookPlace? there, RecordedPlace here) {
     if (there == null ||
         there.revision <= revision ||
-        !Recording.beyond(at(there), here)) {
+        !Recording.beyond(at(there), here) && !_startedAgain) {
       return false;
     }
     ahead = there;
     return true;
   }
 
+  bool get _startedAgain => switch (base) {
+    final last? => finishes?.call(last) ?? false,
+    null => false,
+  };
+
   void settle({int? at}) {
     revision = at ?? ahead?.revision ?? revision;
+    base = null;
     ahead = null;
     _attempt = null;
   }

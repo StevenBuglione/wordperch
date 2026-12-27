@@ -253,7 +253,7 @@ pub(crate) fn save_page(db: &Connection, reader: &str, page: &Page) -> Result<()
          VALUES(:id, :reader, :book, :kind, :author, :title, :title_by, :title_places, :title_revision, :title_change,
             :layout, :layout_by, :layout_change, :chapter, :revision, :created_at, :updated_at, :deleted_at,
             :state_change)
-         ON CONFLICT(id) DO UPDATE SET title=excluded.title, title_by=excluded.title_by,
+         ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, title_by=excluded.title_by,
             title_places=excluded.title_places, title_revision=excluded.title_revision,
             title_change=excluded.title_change, layout=excluded.layout, layout_by=excluded.layout_by,
             layout_change=excluded.layout_change, chapter=excluded.chapter, revision=excluded.revision,

@@ -11,6 +11,8 @@ class FakePages implements PagesRemote {
   final seen = <String>[];
   bool offline = false, dropReply = false, merges = false;
   Future<void>? slowSend, slowReply;
+  final closedBooks = <String>{};
+  int tried = 0;
   int? refuse;
   String refusal = 'refused';
   bool expired = false;
@@ -39,6 +41,10 @@ class FakePages implements PagesRemote {
   @override
   Future<Edited> create(PageCard card, String operation) async {
     _reach();
+    tried++;
+    if (closedBooks.contains(card.book)) {
+      throw const ApiFailure(404, 'book_not_found');
+    }
     final page = pages[card.id] ??= NotePage(
       card: card.having(const {'revision': 1}),
     );
@@ -97,6 +103,8 @@ class FakePages implements PagesRemote {
           ];
         case 'title':
           card = card.having({'title': op['title']});
+        case 'kind':
+          card = card.having({'kind': op['kind']});
       }
     }
     final next = pages[id] = page.copy(card: card, blocks: blocks);

@@ -240,6 +240,8 @@ class UnsentWork {
             .length;
       } else if (key == 'saved.recordings') {
         places += items.where((v) => v is! Map || v['unsent'] == true).length;
+      } else if (key.startsWith('places.left')) {
+        places += items.length;
       } else if (key.startsWith('cards.waiting')) {
         cards += items.length;
       } else if (key.startsWith('notes.waiting')) {

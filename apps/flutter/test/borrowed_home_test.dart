@@ -22,7 +22,7 @@ const _borrowed = {
   'loan': {
     'id': 'loan',
     'lender': 'Nora',
-    'dueAt': 1800156976,
+    'dueAt': 1800093600,
     'canRenew': true,
   },
 };

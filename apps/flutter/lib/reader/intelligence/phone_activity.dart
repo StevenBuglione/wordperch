@@ -91,6 +91,7 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
     context,
     savedChatPage(context, widget.session, thread),
     location: ReaderLocation(['chats', thread], 'Chats'),
+    overAll: true,
   );
 
   Widget row(ActivityJob job, int now, {bool asks = false}) {

@@ -112,6 +112,18 @@ pub struct NoteSetLayout {
     pub layout: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NoteSetKind {
+    #[wire(pattern = "^kind$")]
+    pub r#type: String,
+    #[wire(
+        description = "What the page is about.",
+        pattern = "^(page|idea|person|question|story)$"
+    )]
+    pub kind: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum NoteOperation {
@@ -121,6 +133,7 @@ pub enum NoteOperation {
     Remove(NoteRemoveBlock),
     Title(NoteSetTitle),
     Layout(NoteSetLayout),
+    Kind(NoteSetKind),
 }
 
 impl Wire for NoteOperation {
@@ -137,6 +150,7 @@ impl Wire for NoteOperation {
                     ("remove", NoteRemoveBlock::reference),
                     ("title", NoteSetTitle::reference),
                     ("layout", NoteSetLayout::reference),
+                    ("kind", NoteSetKind::reference),
                 ],
             )
         })
@@ -153,6 +167,7 @@ impl<'de> Deserialize<'de> for NoteOperation {
             Some("remove") => serde_json::from_value(value).map(Self::Remove),
             Some("title") => serde_json::from_value(value).map(Self::Title),
             Some("layout") => serde_json::from_value(value).map(Self::Layout),
+            Some("kind") => serde_json::from_value(value).map(Self::Kind),
             other => return Err(D::Error::custom(format!("unknown operation {other:?}"))),
         }
         .map_err(D::Error::custom)

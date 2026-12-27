@@ -135,6 +135,7 @@ class ChatDesk extends ChangeNotifier {
   List<Outgoing> queue = const [];
   Outgoing? outgoing;
   String? _wanted;
+  Completer<void>? _opening;
   bool _unreachable = false, _closed = false, _declined = false;
   bool _wasAnswering = false;
   bool _chose = false, _moving = false, _recalled = false;
@@ -669,8 +670,16 @@ class ChatDesk extends ChangeNotifier {
     _recalled = true;
   }
 
+  bool get opens => _opening != null;
+  Future<void> get opened async {
+    while (_opening != null) {
+      await _opening!.future;
+    }
+  }
+
   Future<void> open(String id, {bool writing = true}) async {
-    if (chat.busy) return;
+    if (opens) await opened;
+    if (_closed || chat.busy) return;
     panel.value = ComposerPanel.none;
     if (writing) this.writing.value = true;
     _wanted = null;
@@ -689,10 +698,16 @@ class ChatDesk extends ChangeNotifier {
     }
     _blank(id);
     _moving = true;
-    final loading = chat.load(id, keepDraft: true);
-    await _restore();
-    await loading;
-    _moving = false;
+    final opening = _opening = Completer<void>();
+    try {
+      final loading = chat.load(id, keepDraft: true);
+      await _restore();
+      await loading;
+    } finally {
+      _moving = false;
+      _opening = null;
+      opening.complete();
+    }
     if (_closed) return false;
     if (chat.thread?['id'] == id) {
       _keep();

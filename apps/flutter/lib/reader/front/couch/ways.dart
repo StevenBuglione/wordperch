@@ -7,6 +7,7 @@ import '../../../data/reading_settings.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/glass_menu.dart';
+import '../../again.dart';
 import '../../first_words.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -41,8 +42,12 @@ class CouchWays extends StatelessWidget {
   final VoidCallback? about;
   final List<Widget> evening;
 
-  void _go(ReadingWay way) =>
-      unawaited(readIn(session, book, way, () => read!(book)));
+  void _go(ReadingWay way) {
+    if (book.over && session.readAgain != null) {
+      return session.readAgain!(book, way: way);
+    }
+    unawaited(readIn(session, book, way, () => read!(book)));
+  }
 
   Future<void> _choose(BuildContext context) async {
     final words = context.words;
@@ -69,6 +74,7 @@ class CouchWays extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final again = book.over ? session.readAgain : null;
     final run = book.recorded ? null : read, aloud = listen;
     final copy = book.recording;
     final silent = book.recorded && !copy!.playable;
@@ -93,14 +99,17 @@ class CouchWays extends StatelessWidget {
                 session,
                 book,
                 here: here,
-                open: () => aloud(book),
+                again: again != null,
+                open: again == null
+                    ? () => aloud(book)
+                    : () => again(book, way: ReadingWay.listen),
                 hold: (button) =>
                     run == null ? more(button) : unawaited(_choose(button)),
               ),
             if (run != null)
               Builder(
                 builder: (button) => CouchButton(
-                  words.settingsFocus,
+                  again == null ? words.settingsFocus : words.libraryReadAgain,
                   null,
                   () => _go(ReadingWay.focus),
                   hold: () => unawaited(_choose(button)),
