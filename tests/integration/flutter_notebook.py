@@ -76,8 +76,8 @@ def verify(engine, width, height):
             assert payload["body"] == text
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
-            # A wide window keeps the list's own field beside this one, so ask for the page's field by its name.
-            search = page.get_by_role("textbox", name=re.compile("^" + re.escape(WORDS.notesSearch)))
+            # The page's own field keeps its name while it is filled. A wide window has the list's field before it.
+            search = page.locator("flt-semantics-host").get_by_role("textbox", name=WORDS.clientSearchNotes).last
             expect(search).to_be_visible()
             focus_field(page, search)
             expect(search).to_have_value("#return")
