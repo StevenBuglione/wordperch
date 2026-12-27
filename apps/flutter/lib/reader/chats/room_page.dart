@@ -10,6 +10,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/small_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../../ui/wp_glyph.dart';
 import '../book_standing.dart';
@@ -113,87 +114,94 @@ class RoomPageState extends State<RoomPage> {
           clipBehavior: Clip.none,
           children: [
             RoomLight(session, books.firstOrNull?.id, reach: .62),
-            NotificationListener<ScrollStartNotification>(
-              onNotification: (_) {
-                opened.value = null;
-                return false;
-              },
-              child: ReachTop(
-                (context, status) => CustomScrollView(
-                  controller: scroll,
-                  clipBehavior: Clip.none,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  slivers: WideColumn.slivers(context, [
-                    SliverToBoxAdapter(child: SizedBox(height: status)),
-                    SliverToBoxAdapter(child: _subject(context)),
-                    if (widget.room is BookRoom && !_abreast(context))
-                      SliverToBoxAdapter(child: _tools(context)),
-                    SliverToBoxAdapter(child: _state(context)),
-                    if (_notes(context) case final lines when lines.isNotEmpty)
-                      SliverToBoxAdapter(child: _told(context, lines)),
-                    SliverToBoxAdapter(
-                      child: AnimatedSize(
-                        duration: motion(context, 260),
-                        curve: curve,
-                        alignment: Alignment.topCenter,
-                        child: KnownPassage(
-                          known,
-                          showWhatIsKnown,
-                          later: ai && (space?.knownLater ?? false),
-                          shared: shared,
+            SpokenTurn(
+              1,
+              child: NotificationListener<ScrollStartNotification>(
+                onNotification: (_) {
+                  opened.value = null;
+                  return false;
+                },
+                child: ReachTop(
+                  (context, status) => CustomScrollView(
+                    controller: scroll,
+                    clipBehavior: Clip.none,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    slivers: WideColumn.slivers(context, [
+                      SliverToBoxAdapter(child: SizedBox(height: status)),
+                      SliverToBoxAdapter(child: _subject(context)),
+                      if (widget.room is BookRoom && !_abreast(context))
+                        SliverToBoxAdapter(child: _tools(context)),
+                      SliverToBoxAdapter(child: _state(context)),
+                      if (_notes(context) case final lines
+                          when lines.isNotEmpty)
+                        SliverToBoxAdapter(child: _told(context, lines)),
+                      SliverToBoxAdapter(
+                        child: AnimatedSize(
+                          duration: motion(context, 260),
+                          curve: curve,
+                          alignment: Alignment.topCenter,
+                          child: KnownPassage(
+                            known,
+                            showWhatIsKnown,
+                            later: ai && (space?.knownLater ?? false),
+                            shared: shared,
+                          ),
                         ),
                       ),
-                    ),
-                    if (!ai || rooms.chats == null && rooms.problem != null)
-                      const SliverToBoxAdapter()
-                    else if (rooms.chats == null)
-                      const SliverPadding(
-                        padding: EdgeInsets.only(top: 34),
-                        sliver: WaitingChats(),
-                      )
-                    else if (chats.isEmpty)
-                      SliverToBoxAdapter(child: _none(context))
-                    else
-                      ..._list(context, chats, now),
-                    if (widget.room case ProjectRoom(:final project))
-                      SliverToBoxAdapter(child: ProjectShelf(rooms, project)),
-                    for (final moved in space?.moved ?? const <MovedChats>[])
-                      SliverToBoxAdapter(child: _moved(context, moved)),
-                    if (space case final found? when found.kept.isNotEmpty)
-                      SliverToBoxAdapter(child: _marks(context, found)),
-                    SliverToBoxAdapter(
-                      child: DockRoom(
-                        (_, top) => SizedBox(height: top + DockRoom.rest),
+                      if (!ai || rooms.chats == null && rooms.problem != null)
+                        const SliverToBoxAdapter()
+                      else if (rooms.chats == null)
+                        const SliverPadding(
+                          padding: EdgeInsets.only(top: 34),
+                          sliver: WaitingChats(),
+                        )
+                      else if (chats.isEmpty)
+                        SliverToBoxAdapter(child: _none(context))
+                      else
+                        ..._list(context, chats, now),
+                      if (widget.room case ProjectRoom(:final project))
+                        SliverToBoxAdapter(child: ProjectShelf(rooms, project)),
+                      for (final moved in space?.moved ?? const <MovedChats>[])
+                        SliverToBoxAdapter(child: _moved(context, moved)),
+                      if (space case final found? when found.kept.isNotEmpty)
+                        SliverToBoxAdapter(child: _marks(context, found)),
+                      SliverToBoxAdapter(
+                        child: DockRoom(
+                          (_, top) => SizedBox(height: top + DockRoom.rest),
+                        ),
                       ),
-                    ),
-                  ]),
+                    ]),
+                  ),
                 ),
               ),
             ),
             PositionedDirectional(
               top: 6,
               start: WideColumn.side(context),
-              child: _back(context),
+              child: SpokenTurn(0, child: _back(context)),
             ),
             if (widget.room case ProjectRoom(:final project))
               PositionedDirectional(
                 top: 6,
                 end: WideColumn.side(context),
-                child: ProjectMenu(rooms, project),
+                child: SpokenTurn(.2, child: ProjectMenu(rooms, project)),
               ),
             Positioned(
               top: 6,
               left: WideColumn.side(context) + 56,
               right: WideColumn.side(context) + 56,
               height: 46,
-              child: ClearOfMiddle(
-                ArrivingTitle(
-                  under: PhoneChrome.statusOf(context) + 52,
-                  SmallTitle(widget.room.name),
+              child: SpokenTurn(
+                0.1,
+                child: ClearOfMiddle(
+                  ArrivingTitle(
+                    under: PhoneChrome.statusOf(context) + 52,
+                    SmallTitle(widget.room.name),
+                  ),
                 ),
               ),
             ),
