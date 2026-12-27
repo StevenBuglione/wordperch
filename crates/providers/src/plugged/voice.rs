@@ -15,7 +15,7 @@ use super::sandbox::{Sandbox, Started};
 use super::{PluggedProvider, shared, unavailable};
 use crate::agreements::{self, Agreement, Disclosure};
 use crate::desk::{Connected, sharing};
-use crate::harness::Talk;
+use crate::harness::{Opening, Settling, Talk};
 use crate::questions::{self, Answer};
 use crate::settings;
 use crate::{AccountStatus, valid_reader};
@@ -303,20 +303,24 @@ impl PluggedVoice {
         let tools = tools.map_err(|refused| shared(unavailable(refused.message())))?;
         sandbox.reach(&tools.address);
         let answer = self.answer(reader).ok().flatten().map(|(choice, _)| choice);
-        let started = Self::start(&sandbox, &tools, &talk, answer).await;
-        let run = match started {
-            Ok(run) => run,
-            Err(refused) => {
-                drop(sandbox.configure().await);
-                return Err(refused);
-            }
+        let settling = Settling::first();
+        let first = self
+            .attempt(reader, (&sandbox, &tools), (&talk, answer), &settling)
+            .await;
+        let wanted = || self.still_allowed(reader) && matches!(alone.leave.has_changed(), Ok(false));
+        let begun = if first.is_err() && settling.was_too_early() && wanted() {
+            tracing::info!(
+                program = name,
+                "live voice was not there yet, so the program starts once more"
+            );
+            self.attempt(reader, (&sandbox, &tools), (&talk, answer), &Settling::again())
+                .await
+        } else {
+            first
         };
-        let settled = |passed| self.settle(reader, passed);
-        let talk = match Talk::answering(&sandbox.loaded, run.driven(), talk, REPLY, &settled).await {
-            Ok(talk) => talk,
+        let (talk, run) = match begun {
+            Ok(begun) => begun,
             Err(refused) => {
-                tracing::warn!(program = name, problem = ?refused.problem, detail = ?refused.detail, "voice did not start");
-                run.close().await;
                 drop(sandbox.configure().await);
                 return Err(refused);
             }
@@ -335,6 +339,31 @@ impl PluggedVoice {
             questions: Questions::default(),
             over: false,
         })
+    }
+
+    async fn attempt(
+        &self,
+        reader: &str,
+        (sandbox, tools): (&Sandbox, &Connected),
+        (talk, answer): (&Conversation, Option<bool>),
+        settling: &Arc<Settling>,
+    ) -> Result<(Talk, Started), Failure> {
+        let run = Self::start(sandbox, tools, talk, answer).await?;
+        let settled = |passed| self.settle(reader, passed);
+        let opening = Opening {
+            patience: REPLY,
+            question: &settled,
+            settling: Arc::clone(settling),
+        };
+        match Talk::answering(&sandbox.loaded, run.driven(), talk.clone(), opening).await {
+            Ok(talk) => Ok((talk, run)),
+            Err(refused) => {
+                let name = self.supplied().supply.name.as_str();
+                tracing::warn!(program = name, problem = ?refused.problem, detail = ?refused.detail, "voice did not start");
+                run.close().await;
+                Err(refused)
+            }
+        }
     }
 
     async fn start(
