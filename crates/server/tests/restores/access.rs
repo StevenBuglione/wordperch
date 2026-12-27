@@ -1,4 +1,5 @@
 use wordperch_jobs::backup;
+use wordperch_store::{Migrator, migrations};
 
 use super::*;
 
@@ -64,18 +65,26 @@ fn a_restore_keeps_keys_revoked_and_names_whose_password_went_back() {
 
 impl Server {
     fn has_a_backup_from_before_readers_limited_tvs(&self) -> String {
-        let before = self.root.join("before.sqlite3");
-        self.sql(&format!("VACUUM INTO '{}'", before.display()));
+        let (before, assets) = (self.root.join("before"), self.root.join("assets"));
+        fs::create_dir(&before).unwrap();
+        let known = migrations()
+            .iter()
+            .find(|migration| migration.version.as_str() == "145")
+            .unwrap();
+        Migrator::new(&before, &assets).target(&known.version).run().unwrap();
+        let before = before.join(DATABASE_FILE);
         Connection::open(&before)
             .unwrap()
             .execute_batch(
-                "ALTER TABLE display_device DROP COLUMN own_ai;
-                 DELETE FROM flyway_schema_history WHERE CAST(version AS INTEGER)>=146;",
+                "INSERT INTO library_connection(id,generation,base_url) VALUES('c1',1,'http://127.0.0.1:1');
+                 INSERT INTO library_active_source(singleton,connection_id) VALUES(1,'c1');
+                 INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+                   VALUES('ann','c1','1','Ann',x'01',1);",
             )
             .unwrap();
         let plan = backup::Plan {
             directory: &self.backups(),
-            assets: &self.root.join("assets"),
+            assets: &assets,
             origin: backup::Origin::Manual,
             keep: None,
         };
