@@ -325,6 +325,8 @@ With `--nights-only` it moves the clock of each machine instead. A server update
 
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
 
+With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
+
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 
 The library installs from a file on this computer. Releases from GitHub ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) will fetch that file first, and everything after it is the same.
