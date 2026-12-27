@@ -36,10 +36,17 @@ class SampleReturns implements CatchUps {
     href: 'g',
     end: 88,
   );
+  static const _mark = BookLine(
+    'The two maps did not match.',
+    7,
+    href: 'g',
+    start: 120,
+    end: 147,
+  );
   static const plain = CatchUp(
     chapter: 8,
     lastLines: _line,
-    marked: [_line],
+    marked: [_line, _mark],
     chapters: [
       (number: 6, title: 'Jory'),
       (number: 7, title: 'The Second Map'),

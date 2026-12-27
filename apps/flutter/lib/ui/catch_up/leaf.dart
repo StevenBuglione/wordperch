@@ -128,14 +128,20 @@ class _CatchUpLeafState extends State<CatchUpLeaf> {
     return [
       if (c.lastLines case final lines?) ...[
         LeafLabel(words.lastRead, first: first),
-        LeafQuote(lines, words: words, go: go, large: first),
+        LeafQuote(
+          lines,
+          words: words,
+          go: go,
+          large: first,
+          marks: [for (final line in c.lastMarks) line.words],
+        ),
       ],
       if (first && widget.people.isNotEmpty) LeafLabel(words.people),
       if (first)
         for (final one in widget.people) LeafPerson(one, words: words, go: go),
-      if (c.marked.isNotEmpty) LeafLabel(words.marked),
-      for (final line in c.marked)
-        LeafQuote(line, words: words, go: go, marked: true),
+      if (c.otherMarks.isNotEmpty) LeafLabel(words.marked),
+      for (final line in c.otherMarks)
+        LeafQuote(line, words: words, go: go, marks: [line.words]),
       if (c.notes.isNotEmpty) LeafLabel(words.noted),
       for (final note in c.notes) LeafNote(note, words: words, go: go),
     ];
