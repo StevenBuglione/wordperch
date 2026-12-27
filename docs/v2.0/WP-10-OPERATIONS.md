@@ -190,7 +190,7 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Rehearsal with two versions
 
-On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, from build 287 to a later build of that round (0e68d905e), from the released build 288 (ec5520066) to the 289 round (aeba49570), and in a shorter run from 288 to the 290 round, all on Debian 12. No data was lost in any of them.
+On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, from build 287 to a later build of that round (0e68d905e), from the released build 288 (ec5520066) to the 289 round (aeba49570), in a shorter run from 288 to the 290 round, and from the released build 290 (faeb7f0af) to the released build 291 (7c62f132d), all on Debian 12. No data was lost in any of them.
 
 | What was tried | What happened |
 | --- | --- |
@@ -203,15 +203,36 @@ On December 26 and 27, 2026, updates were tried there and back on throwaway virt
 | Going back from the 289 round to 288 | 35 of the 37 things written since came back, among them a finished book and the notes on two books. The answer named the other two: a link between lines on two books, and one the reader had removed. 288 has no place for them. They stay in the kept file. |
 | Updating to 289 again after that | The two links weren't there by themselves. `wordperch backup import-writes` with the kept file brought both back, and the removed one stayed removed. |
 | The same from 288 to a build of the 290 round (78e4e4fe9), back, and to it again | The second update brought them back by itself, and its answer said "2 things the version before had no place for are back: notes on two books that belong together." The removed link stayed removed. It was the second of the two things, although nobody sees it again, so later builds count only what can be seen. Adding the kept file after that changed nothing. |
+| From 289 (af78cf2d7) to 290 (faeb7f0af), back, and to it again | No data was lost, but three things went wrong on 289 after going back. The Helpers page failed as a whole, because 289 didn't know what a diary does. A book first opened in 290 didn't open. The details somebody had chosen from a source 289 didn't have were left out, and the next update didn't return them. 291 fixes all three. |
+| From 290 to 291 (aca1ce8d6), back, and to it again | The diary, a paused helper, a finished book and the places in a book and a recording were whole. An EPUB, a PDF and a recording first opened in 291 opened in 290 with the same text and sound, and search found them. The answer named four things: a project, its chat, the start of a new reading and the chosen details. All four came back by themselves with the second update. |
+| From 289 to 291, back, and to it again | The same. The chapter names of the EPUB, the PDF and the recording and the EPUB's cover were compared too. The answer also named the diary, which 289 can't read, and the Helpers page showed the other helper. The second update returned the diary with what it had done, and it was on. |
+| The whole run from 290 to 291 (7c62f132d), with both apps, no network and a full disk | It passed in all parts. The update finished without a network. The 290 app went on with the 291 server, and the 291 app with the 290 server after going back, each already open and opened again. All 49 changes that 290 has a place for came back, and the second update brought the other four. The 291 app hides projects on 290, which doesn't have them. |
 | Adding the same writes again | Nothing changed. |
 | Too little room for the update | It was refused at once, and nothing changed. |
 | The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened, and not always the same in each run. |
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
+**The web reader's saved files** followed an update and the way back. `flutter_shell_update.py` uses two copies of 291's reader, the second with one visible change. After the first start, after the update and after going back, the browser showed the right copy and had saved only its files. The next start took the program from there without downloading it. The reader stayed signed in, and a setting kept in the browser was still there. It passed on December 27, 2026, in Chromium 156 and WebKit 27.2.
+
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn. When the server is silent, for example because its computer sleeps, the app waits three seconds more and then keeps the place on the phone. The book closes at once from then on, and the place is sent when the server answers.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. The chosen details came from a made-up source, which the server clears away at its next look-up. In the shorter trips to aca1ce8d6 no app took part. Only Debian was tried this way. The next part has the television.
+
+### Rehearsal with a television
+
+On December 27, 2026, a paired television and its server were updated separately, with builds 290 and 291. `server_manager.py --television OLD.apk NEW.apk` repeats it. The television was an Android TV emulator with the household app, and the server ran on a throwaway Debian 12 machine. Both apps were signed with one key made for the run. In each state the television showed Home without a new code, opened a book, and turned a page there and back.
+
+| What was tried | What happened |
+| --- | --- |
+| The server moved to 291, the television stayed on 290 | It went on without a restart, and after one. |
+| An app with another signature | The television refused it and kept its own. |
+| The television moved to 291 | It kept its identity and its pairing. |
+| The older app over the newer one | The television refused it. |
+| The server went back to 290, the television stayed on 291 | It went on without a restart, and after one. |
+| The server moved to 291 again | Still the same pairing. |
+
+**The household's own television** was updated the same morning with the regular signed update. It still ran 287 while the server ran 291 for about 50 minutes and then 292 for five. It then went from 287 to 292 in place and kept its app identity and first installation date. Two minutes later it opened on Home, signed in, without asking for anything. It was asleep before the update, so nobody used 287 with the newer server by hand. Tailscale was switched off on it, so the first start said "Tailscale isn't connected". Opening the Tailscale app connected it.
 
 ### Rehearsal of the household updater
 
@@ -231,7 +252,7 @@ On December 27, 2026, `tools/release/household` updated a server on a throwaway 
 
 The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Since then `status` and a dry run say so in the last 14 days before the signing runs out. That was tried with a stand-in for the Mac only.
 
-**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Signed TV updates weren't part of it.
+**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Ordinary updates do reach the real iPhone: build 290 was installed on it directly on December 27. An iPhone that is away, an interruption and a failed check were tried with the stand-ins only. The television has [its own part](#rehearsal-with-a-television).
 
 **A broken update.** The complete run of `server_manager.py` from 286 to the early build of the 288 round passed on Debian 12 as well. The updater was killed, and the power cut, at each of nine steps of an update. Each time the update was finished or undone. Versions that couldn't start went back by themselves, and what was written on a version with a newer database was kept when going back.
 

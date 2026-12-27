@@ -104,9 +104,9 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | Cold start | About 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The new opening hasn't been timed on a quiet computer ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
 | Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
-| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back. Web reader only |
+| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone. Web reader only |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
-| A signed TV update | Real once, on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807). Not rehearsed with mixed versions |
+| A signed TV update | Real on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807) and [December 27](WP-10-OPERATIONS.md#rehearsal-with-a-television). With mixed versions on an emulator |
 | Restore on another computer | [Tested](https://github.com/StevenBuglione/wordperch/issues/10#issuecomment-7685241886) on December 13 with the retired Kotlin server. Not repeated from end to end with this one |
 | Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). One gap in restoring is fixed and not on `main` yet: [#433](https://github.com/StevenBuglione/wordperch/issues/433) |
 

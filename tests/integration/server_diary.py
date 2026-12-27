@@ -40,8 +40,8 @@ def shelved(machine):
 
 
 def printed(server):
-    """The first book that isn't a recording."""
-    return next(book["id"] for book in done(server.machine, "jar", "GET", "books")["books"] if book["title"] not in RECORDINGS)
+    """The book that gets finished. The apps go on reading The Lantern, and a finished book has no Resume."""
+    return next(book["id"] for book in done(server.machine, "jar", "GET", "books")["books"] if book["title"] == "The Quiet Orchard")
 
 
 def knows_numbers(server):

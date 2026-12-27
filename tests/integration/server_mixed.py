@@ -31,8 +31,9 @@ SETTLED = ("home", "library", "notebook", "chats", "authors", "series", "highlig
            "settings/home", "settings/devices", "settings/intelligence", "settings/fonts", "admin")
 # What a signed-out page and a reader who isn't the admin are always told.
 USUAL = {("GET", "me", 401), ("GET", "admin/overview", 403), ("GET", "plugin-views", 401)}
-# What an older server doesn't have yet: the app then shows no question (before 285) and no helpers (before 287).
-NOT_YET = r"^(GET books/[^/]+/question|GET me/helpers|PUT me/helpers/clock) 404$"
+# What an older server doesn't have yet: the app then shows no question (before 285), no helpers (before 287) and no
+# projects (before 291).
+NOT_YET = r"^(GET books/[^/]+/question|GET me/helpers|PUT me/helpers/clock|GET me/ai/projects) 404$"
 NO_COVER = r"^GET books/[^/]+/cover 404$"
 LANTERN = ["The lantern by the quay glowed steadily. " * 120] * 12
 # The steps of an update after which the disk is filled. The earlier ones need the room themselves.
@@ -164,6 +165,7 @@ class App:
         lantern.click()
         self.page.wait_for_timeout(1500)
         start = self.page.get_by_role("button", name=re.compile("^(Start|Resume)$")).first
+        until(start.count, lambda: f"{self.name}: The Lantern can't be opened: {self.shows()}")
         start.click()
         self.page.wait_for_timeout(2500)
 
@@ -414,7 +416,7 @@ def links_two_books(server):
     database by hand. The person then removes one of the two."""
     ask = lambda method, path, body=None: done(server.machine, "jar", method, path, body)
     read = server.wp.sql("SELECT DISTINCT e.id, e.series_id FROM reading_checkpoint p JOIN reading_edition e ON e.id=p.edition_id "
-                         "ORDER BY 1")
+                         "ORDER BY 1 LIMIT 2")
     assert len(read) == 2, read
     for page, title, (_, book) in zip(("first-page", "second-page"), LINKED_PAGES, read):
         ask("POST", "me/notebook/pages", {"operationId": "make-" + page, "id": page, "title": title, "book": book, "blocks": [
