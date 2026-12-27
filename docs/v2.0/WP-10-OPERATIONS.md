@@ -168,6 +168,27 @@ Before it applies a migration, the server copies its database to `wordperch.befo
 
 If an upgrade fails with an error rather than an interruption, the copy stays and the database keeps its earlier schema. The earlier build can still start on it. The household updater stops before it switches builds if the disk lacks room for three copies of the data: a trial snapshot, its rehearsal copy and the snapshot taken while the service is stopped. A restore checks for room for two copies first. A disk that fills during a copy leaves the live data in place and publishes no snapshot. If the build was already switched, the service restarts on the earlier build.
 
+### Rehearsal with two versions
+
+On December 26, 2026, an update was tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, and from the released build 286 to a build of the 288 round, both on Debian 12. No data was lost in either.
+
+| What was tried | What happened |
+| --- | --- |
+| An old app on the updated server, already open and opened again | It worked, and sent what somebody wrote while the server was away. |
+| A new app on the server that had gone back | It worked, already open and opened again. |
+| The computer lost its network for 30 seconds during the update | The update finished. |
+| Going back from the 285 round to 273 | All 17 things written since came back. Nothing was left out. |
+| Going back from the 288 round to 286 | All 24 things that 286 has a place for came back: a reading place, the open copy of a book, Notebook pages, an inbox message, a film's place and marks, and dates on the home page. The answer named the helper, its history and its reader's settings as left out. They stay in the kept file. |
+| Adding the same writes again | Nothing changed. |
+| Too little room for the update | It was refused at once, and nothing changed. |
+| The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened. |
+
+While the disk was full, the server didn't answer in some steps. It answered again once there was room.
+
+**A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
+
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. Only Debian was tried this way. The household updater, signed TV updates and expired signing weren't part of it.
+
 ### Roll back and keep later writes
 
 An installation made with the [`wordperch` command](../../deploy/server-manager.md) does all of this by itself: a version that doesn't become ready goes back, and `wordperch rollback` brings later writes along, including the Notebook and chats. [Going back](platform/server-manager.md#going-back) lists what it leaves out. The steps below are for the household and for installs without it.
