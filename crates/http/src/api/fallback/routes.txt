@@ -113,6 +113,7 @@ health
           dates
             (method:POST) *
             {id}
+              (method:PUT) *
               (method:DELETE) *
         marketplace
           (method:GET) *
