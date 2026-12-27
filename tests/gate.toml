@@ -202,7 +202,7 @@ why = "needs the Video Files package as its argument, which the project doesn't 
 files = ["tests/integration/flutter_films.py"]
 
 [[by_hand]]
-why = "looks through the throwaway server of tools/dev/one-sitting in a real browser, and that server has to be up"
+why = "needs the throwaway server of tools/dev/one-sitting, which it looks through in a real browser"
 files = ["tests/integration/one_sitting.py"]
 
 [[by_hand]]
