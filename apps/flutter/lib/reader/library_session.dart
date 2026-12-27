@@ -22,6 +22,7 @@ import '../data/cover_size.dart';
 import '../data/discovery.dart';
 import '../data/films.dart';
 import '../data/helpers.dart';
+import '../data/home_rest.dart';
 import '../data/kept_answers.dart';
 import '../data/last_film.dart';
 import '../data/music_shelf.dart';
@@ -242,9 +243,7 @@ class LibrarySession extends ChangeNotifier {
     keptCovers(ownerKey(api.server, reader.id, display: true)),
   );
   static const _coversOnTv = 40 << 20;
-  final _personal = <int, Future<Map<String, BookRow>>>{};
-  Future<Map<String, BookRow>> personal(int wpm) =>
-      _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
+  late final homeRest = HomeRest(api, offline: offline);
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
@@ -349,7 +348,7 @@ class LibrarySession extends ChangeNotifier {
     if (_home case final existing?) return existing;
     _asking = true;
     return _show(
-      films.together(
+      _whole(
         Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
           _arriving = Arrival.slow;
           return _filled!;
@@ -359,8 +358,21 @@ class LibrarySession extends ChangeNotifier {
     );
   }
 
+  static const _patience = Duration(seconds: 1);
+
+  Future<Discovery> _whole(Future<Discovery> page, {bool again = false}) async {
+    final rest = Future.wait([
+      for (final asked in [films.look(again: again), homeRest.look()])
+        asked.then((_) {}, onError: (_) {}),
+    ]);
+    final found = await page;
+    await rest.timeout(_patience, onTimeout: () => const []);
+    return found;
+  }
+
   void speak(String language, int wpm) {
     helpers.speak(language, wpm);
+    homeRest.pace(wpm);
     final before = _language;
     _language = language;
     if (before != null && before != language && _home != null) {
@@ -410,7 +422,7 @@ class LibrarySession extends ChangeNotifier {
     final before = _home;
     final Discovery found;
     try {
-      found = await films.together(Discovery.load(api, language: _language));
+      found = await _whole(Discovery.load(api, language: _language));
     } on Object catch (_) {
       return;
     }
@@ -419,7 +431,6 @@ class LibrarySession extends ChangeNotifier {
     if (still && (found.offline || !found.hasBooks)) return;
     await _show(Future.value(found));
     if (_disposed) return;
-    _personal.clear();
     _quietly = true;
     notifyListeners();
     _quietly = false;
@@ -590,7 +601,6 @@ class LibrarySession extends ChangeNotifier {
     _ways.clear();
     _home = null;
     _readingOrder = const [];
-    _personal.clear();
     notifyListeners();
   }
 
@@ -607,6 +617,7 @@ class LibrarySession extends ChangeNotifier {
     lastFilm.dispose();
     filmSeats.dispose();
     films.dispose();
+    homeRest.dispose();
     sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();

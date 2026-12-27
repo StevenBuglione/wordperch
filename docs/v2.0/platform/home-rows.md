@@ -98,15 +98,47 @@ Freezing Home, pinning a row, turning off a single theme and tomorrow's preview 
 
 ## Clients
 
-Each curated row is a Home row like the others. Settings > Reading > Home turns it on or off and sets its order on that device. All themed rows share **Seasonal and themed**. A themed row that leads today comes right after Continue reading, which is Catch up and Also reading. A row the server didn't send today stays out of the way.
+Phones, tablets and the web show horizontal shelves, and a TV shows focusable rails. Each display uses the design system's own rows for them. Every display lists the rows in the same order. A wide window also places some of them beside the opening, and a TV starts with large pictures of the first books.
 
-Phones, tablets and the web show horizontal shelves, and a TV shows focusable rails. Under each title is the "Why this row" line, after a dot in the theme's accent. The accents are design tokens (`color.accent.*`: ember, amber, pine, frost, rose, bloom, tide and ink), with values for each colour mode.
+| On Home | In this order |
+| --- | --- |
+| The book being read | Continue reading: the opening, with Resume and Listen |
+| What comes next | Next in your series (at most four), Up next, the reader's own shelves, Borrowed |
+| For tonight | Finish one tonight, a line the reader marked |
+| More to read | Also open, unread by authors you finish, Because you read, seasonal and themed, Recently added, Back on your shelf |
+| At the end | The week's reading |
+
+- **The reason** shows under a seasonal or themed row's title, on every display but the TV. The other rows' titles say it themselves.
+- **A small library isn't guessed about.** With fewer than eight books, Home lists them once and leaves out short reads, authors, Because you read, Recently added and Back on your shelf.
+- **No setting.** Home's rows have no switches and no order to arrange. A choice saved by an earlier version still applies, and Theme & text shows **Use the usual layout** for it. See [what left Settings](phone-settings.md#what-left-settings).
+- **Nothing moves after Home is shown.** The reader's own shelves, the week and the films come from other requests than Home. They start together with it, and Home waits up to a second for them. A shelf or week that takes longer goes in only below the screen, where nobody is reading, or comes with the next Home. `HomeRest` holds the answers and `LateRow` finds the place.
 
 ## Verification
 
 - The unit tests in `wordperch_library::home` cover holiday windows and peaks, seasons across the year and whole-word matching.
 - The conformance suite (`crates/conformance/src/suite/home.rs`) covers Home for a reader and their TV, the owner's controls (a theme turned off, one pinned, the layout frozen) and the owner's dates.
 - `crates/library/tests/home_rows/editions.rs` covers dates saved before yearly dates, yearly dates, dates with only a name and holidays turned off. `apps/flutter/test/special_days_page_test.dart` covers the page, and a saved date on Home on a phone, an iPad, a wide window and a TV.
-- `apps/flutter/test/reader_shelves_test.dart` covers the device's row settings and their order.
+- `apps/flutter/test/domain/home_rows_test.dart` covers the order, and a saved order or hidden row.
+- `apps/flutter/test/home_stays_test.dart` covers rows that come late, on a phone, a tablet, a wide window and a TV. `home_films_test.dart` does the same for films.
+- `apps/flutter/test/home_every_display_test.dart` walks through a full Home on six screens, with the book being read first and a hidden row left out.
 
 The Playground's sample server sends three curated rows, the holiday one leading.
+
+## Decisions
+
+**Decision record · December 14 to 27, 2026 · [#99](https://github.com/StevenBuglione/wordperch/issues/99).** Home was first planned around a model that curates it. What ships is plain rules. These are the questions the plan asked, what was decided and what it was chosen over.
+
+| Question | Decided | Instead of |
+| --- | --- | --- |
+| Who writes and orders the rows? | Rules on the server. The same day gives the same Home, and nothing is sent anywhere. | **A model that tags books and writes titles.** The first server had it, off unless the owner turned it on, with a check on every answer. The Rust server never took it over. |
+| Which words describe a book's mood? | The library's own genres and tags, matched as whole words against a short list for each theme. | **A fixed list of tags that a model fills in.** It needs a model, and no results on sample books were ever recorded. |
+| What does the server send? | Data: each row's kind, title, reason, accent and books. The app draws them with rows it already has. | **Letting a model or the server design the page.** A row type then has to work on every display before anyone has seen it. |
+| Where do holidays come from? | US holidays and seasons, worked out in the server, plus [special days](#special-days) the admin adds. | **An outside calendar.** It would need a connection and an account for a handful of dates. |
+| One Home or one for each reader? | One edition a day for the household, narrowed to what each reader may open and hasn't read, and rows from their own reading. | **The same rows for everyone.** A child's Home would name books they may not open. |
+| What about books only someone else can open? | They stay off Home. [Lending](lending.md) has its own place, and a borrowed book gets its own row. | **Showing them with an offer to borrow,** as first planned. |
+| How is freshness measured? | It isn't. A book that was featured waits 14 days, and rows change from one day to the next. The tests check both. | **Counting what readers open.** WordPerch doesn't track readers. |
+| Can readers arrange Home? | No. One order, chosen for the moment. | **Switches and an order for each device.** They shipped first and left with the [simpler settings](phone-settings.md#what-left-settings). |
+| Can the admin steer it? | Special days and one switch for holidays. | **Preview, pin, freeze and one switch for each theme.** They left the app; the API still has them. |
+| Which pictures? | Covers and colours from the design system. | **Generated pictures.** |
+
+Home doesn't wait for other work. Lending ([#100](https://github.com/StevenBuglione/wordperch/issues/100)) is done, and AI providers ([#96](https://github.com/StevenBuglione/wordperch/issues/96)) aren't needed.

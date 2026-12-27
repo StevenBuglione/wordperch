@@ -189,31 +189,22 @@ class DiscoveryView extends StatelessWidget {
                   key: ValueKey(('catchup', book.id)),
                 )
               else if (group == 'personal' && !session.offline)
-                FutureBuilder(
-                  key: const ValueKey('personal'),
-                  future: session.personal(StyleScope.pace(context).wpm),
-                  builder: (context, snapshot) => Column(
-                    children: [
-                      if (snapshot.hasData)
-                        for (final item in snapshot.data!.entries)
-                          BookShelf(
+                for (final item in (session.homeRest.own ?? const {}).entries)
+                  BookShelf(
+                    session,
+                    item.value,
+                    details,
+                    key: ValueKey(item.key),
+                    seeAll: d.couch
+                        ? null
+                        : () => openShelf(
+                            context,
                             session,
-                            item.value,
                             details,
-                            key: ValueKey(item.key),
-                            seeAll: d.couch
-                                ? null
-                                : () => openShelf(
-                                    context,
-                                    session,
-                                    details,
-                                    item.key,
-                                    item.value.title,
-                                  ),
+                            item.key,
+                            item.value.title,
                           ),
-                    ],
-                  ),
-                )
+                  )
               else
                 for (final (index, row)
                     in (home.groups[group] ?? const <BookRow>[]).indexed)
