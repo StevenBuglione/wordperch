@@ -74,7 +74,6 @@
         <item quantity="one">Todo como lo dejaste, salvo %1$d línea que cambiaste después</item>
         <item quantity="other">Todo como lo dejaste, salvo %1$d líneas que cambiaste después</item>
     </plurals>
-    <string name="notebook_look_layouts">Cómo se presenta esta nota</string>
     <string name="notebook_look_layout_kept">Automático</string>
     <string name="notebook_look_layout_questions">Preguntas</string>
     <string name="notebook_look_layout_cards">Fichas</string>

@@ -75,7 +75,6 @@
         <item quantity="one">⟦Ɓåçķ ţö ĥöŵ ýöû ļéƒţ îţ, éхçéþţ %1$d ļîñé ýöû çĥåñĝéđ šîñçé ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</item>
         <item quantity="other">⟦Ɓåçķ ţö ĥöŵ ýöû ļéƒţ îţ, éхçéþţ %1$d ļîñéš ýöû çĥåñĝéđ šîñçé ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</item>
     </plurals>
-    <string name="notebook_look_layouts">⟦Ĥöŵ ţĥîš ñöţé îš ļåîđ öûţ ŏñé ţŵŏ⟧</string>
     <string name="notebook_look_layout_kept">⟦Ķéþţ ƒöŕ ýöû ŏñé⟧</string>
     <string name="notebook_look_layout_questions">⟦Ǫûéšţîöñš ŏñé⟧</string>
     <string name="notebook_look_layout_cards">⟦Îđéå çåŕđš ŏñé⟧</string>
