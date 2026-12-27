@@ -1,18 +1,17 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/faded_glass.dart';
 import 'grown_from.dart';
+import 'swiped_page.dart';
 
-class BookRoute extends CupertinoPageRoute<void> {
+class BookRoute extends SwipedRoute<void> {
   BookRoute({
     required super.builder,
     required super.settings,
-    required this.reduced,
+    required bool reduced,
     this.from,
-  }) : super(allowSnapshotting: false);
+  }) : super(still: reduced, allowSnapshotting: false);
 
-  final bool reduced;
   final Growth? from;
   Rect? _source, _target;
   @override
@@ -21,11 +20,11 @@ class BookRoute extends CupertinoPageRoute<void> {
 
   @override
   Duration get transitionDuration =>
-      reduced ? Duration.zero : const Duration(milliseconds: 390);
+      still ? Duration.zero : const Duration(milliseconds: 390);
 
   @override
   Duration get reverseTransitionDuration =>
-      reduced ? Duration.zero : const Duration(milliseconds: 315);
+      still ? Duration.zero : const Duration(milliseconds: 315);
 
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
@@ -40,7 +39,7 @@ class BookRoute extends CupertinoPageRoute<void> {
 
   static Widget tools(BuildContext context, Widget child) {
     final route = ModalRoute.of(context);
-    if (route is! BookRoute || route.reduced) return child;
+    if (route is! BookRoute || route.still) return child;
     return FadedGlass.over(
       route.animation!.drive(
         CurveTween(curve: const Interval(.53, .94, curve: Curves.easeOut)),
@@ -62,7 +61,7 @@ class BookRoute extends CupertinoPageRoute<void> {
       secondaryAnimation,
       child,
     );
-    if (reduced) return content;
+    if (still) return content;
     if (from case final from?) {
       return GrownFrom(from, animation, child: content);
     }

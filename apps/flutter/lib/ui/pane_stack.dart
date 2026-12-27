@@ -3,8 +3,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart' show PredictiveBackEvent;
 import 'package:material_ui/material_ui.dart';
 
+import 'swipe_rule.dart';
 import 'tones.dart';
 
 class Pane {
@@ -22,10 +24,12 @@ class PaneStack extends StatefulWidget {
     this.left,
     this.enter,
     this.pulled,
+    this.backs,
     super.key,
   });
   final VoidCallback? left, enter;
   final ValueChanged<double?>? pulled;
+  final bool Function()? backs;
   final List<Pane> panes;
   final VoidCallback leave;
   final EdgeInsets bleed;
@@ -45,7 +49,8 @@ class _Layer {
   double get cover => place.value.clamp(0.0, 1.0);
 }
 
-class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
+class _PaneStackState extends State<PaneStack>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static final _spring = SpringDescription.withDurationAndBounce(
     duration: const Duration(milliseconds: 440),
   );
@@ -57,6 +62,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     for (final pane in widget.panes) {
       layers.add(_add(pane, pane.parked ? 0 : 1)..leaving = pane.parked);
     }
@@ -166,11 +172,11 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
   _Layer? get _parked =>
       layers.length > 1 && layers.last.pane.parked ? layers.last : null;
 
-  void _pull(_Layer layer, DragUpdateDetails drag) {
-    layer.place.value = (layer.place.value - drag.primaryDelta! / width).clamp(
-      0.0,
-      1.0,
-    );
+  void _pull(_Layer layer, DragUpdateDetails drag) =>
+      _put(layer, layer.place.value - drag.primaryDelta! / width);
+
+  void _put(_Layer layer, double place) {
+    layer.place.value = place.clamp(0.0, 1.0);
     if (layer == layers.last) widget.pulled?.call(layer.place.value);
   }
 
@@ -180,7 +186,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
 
   void _arrive(_Layer layer, DragEndDetails end) {
     final speed = -(end.primaryVelocity ?? 0) / width;
-    final comes = speed > 1 || speed > -.6 && layer.place.value > .42;
+    final comes = SwipeRule.goes(pulled: layer.place.value, speed: speed);
     if (comes && layer.pane.parked) {
       layer.leaving = false;
       _settle(layer, 1, speed);
@@ -194,17 +200,65 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
   void _release(_Layer layer, DragEndDetails end) {
     if (layer.pane.parked) return _arrive(layer, end);
     final speed = -(end.primaryVelocity ?? 0) / width;
-    final leaves = speed < -1 || speed < .6 && layer.place.value < .58;
+    final leaves = SwipeRule.goes(pulled: 1 - layer.place.value, speed: -speed);
     if (!leaves || layer.leaving) {
       _settle(layer, layer.leaving && leaves ? 0 : 1, speed);
       if (layer.leaving && !leaves) layer.leaving = false;
       _let(layer);
       return;
     }
+    _go(layer, speed);
+  }
+
+  void _go(_Layer layer, [double speed = 0]) {
     layer.leaving = true;
     _settle(layer, 0, speed);
     widget.leave();
     _let(layer);
+  }
+
+  _Layer? _backing;
+
+  @override
+  bool handleStartBackGesture(PredictiveBackEvent backEvent) {
+    final route = ModalRoute.of(context), top = _top;
+    if (backEvent.isButtonEvent ||
+        route == null ||
+        !route.isCurrent ||
+        !TickerMode.valuesOf(context).enabled ||
+        top == layers.first ||
+        top.leaving ||
+        top.pane.parked ||
+        widget.backs?.call() != true) {
+      return false;
+    }
+    _backing = top..place.stop();
+    handleUpdateBackGestureProgress(backEvent);
+    return true;
+  }
+
+  @override
+  void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
+    if (_backing case final layer? when layers.contains(layer)) {
+      _put(layer, 1 - backEvent.progress);
+    }
+  }
+
+  @override
+  void handleCommitBackGesture() => _backed(_go);
+
+  @override
+  void handleCancelBackGesture() => _backed((layer) {
+    _settle(layer, 1);
+    _let(layer);
+  });
+
+  void _backed(void Function(_Layer layer) end) {
+    final layer = _backing;
+    _backing = null;
+    if (mounted && layer != null && layers.contains(layer) && !layer.leaving) {
+      end(layer);
+    }
   }
 
   @override
@@ -215,6 +269,7 @@ class _PaneStackState extends State<PaneStack> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final layer in layers) {
       layer.place.dispose();
     }
