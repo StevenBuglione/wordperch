@@ -1,4 +1,5 @@
 use super::{Connection, Date, DateDraft, Edition, OwnerDate, Result};
+use wordperch_core::language::Language;
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library {
@@ -30,6 +31,11 @@ impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library 
     #[inline]
     fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
         super::for_day(db, connection, day, now)
+    }
+
+    #[inline]
+    fn said(db: &Connection, edition: Edition, language: Language) -> Result<Edition> {
+        super::said(db, edition, language)
     }
 
     #[inline]

@@ -159,7 +159,15 @@ async fn a_plugin_hook_is_an_automation_like_any_other() {
         Some("recorder highlight.created")
     );
 
-    let tested = hooks::test(&lab.host, true, &record, NOW).await.unwrap();
+    let tested = hooks::test(
+        &lab.host,
+        true,
+        &record,
+        NOW,
+        wordperch_core::language::Language::English,
+    )
+    .await
+    .unwrap();
     assert_eq!(tested, Outcome::Delivered(Some("Sent to the plugin.".into())));
 }
 
@@ -221,7 +229,15 @@ async fn hooks_follow_the_readers_choice_and_the_running_plugin() {
         Outcome::Retry("The plugin isn't running.".into(), None)
     );
     assert_eq!(
-        hooks::test(&lab.host, true, &record, NOW).await.unwrap(),
+        hooks::test(
+            &lab.host,
+            true,
+            &record,
+            NOW,
+            wordperch_core::language::Language::English
+        )
+        .await
+        .unwrap(),
         Outcome::Failed("The plugin isn't running.".into())
     );
     automations::change(&db, &record, &change(&["highlight.created"]), &[], NOW).unwrap();

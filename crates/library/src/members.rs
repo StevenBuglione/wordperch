@@ -1,7 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind};
+pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary};
 use wordperch_store::CachedReads as _;
 use wordperch_store::{Error, Result};
 
@@ -162,39 +162,7 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
         .collect::<rusqlite::Result<std::collections::HashMap<_, _>>>()?;
     libraries.sort_by_key(|l| ranks.get(&l.id).copied().unwrap_or(i64::MAX));
-    Ok(AdminLibraries {
-        libraries,
-        kinds: kinds(),
-    })
-}
-
-fn kinds() -> Vec<LibraryKind> {
-    vec![
-        LibraryKind {
-            id: "kavita".into(),
-            name: "Kavita".into(),
-            location: "Server address",
-            example: "https://books.example.org",
-            credential: Some("Administrator API key"),
-            accounts: true,
-        },
-        LibraryKind {
-            id: "managed".into(),
-            name: "WordPerch".into(),
-            location: "Folder name",
-            example: "Books",
-            credential: None,
-            accounts: false,
-        },
-        LibraryKind {
-            id: "folder".into(),
-            name: "Read-only folder".into(),
-            location: "Mounted folder name",
-            example: "Archive",
-            credential: None,
-            accounts: false,
-        },
-    ]
+    Ok(AdminLibraries { libraries })
 }
 
 pub fn names(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {

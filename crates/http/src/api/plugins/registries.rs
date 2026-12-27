@@ -4,12 +4,14 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
+use wordperch_core::language::Language;
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::registry::wire::{InstallRequest, ReaderPluginChange, RegistryInput};
 use wordperch_plugins_api::registry::{self, Failure, Registries as _};
 use wordperch_store::Error;
 
 use super::admin::host_failure;
+use super::refusal::refusal;
 use super::{Plugins, READER_COOKIE, blocking, cookie_reader, source_request};
 use crate::Services;
 use crate::api::Api;
@@ -20,9 +22,10 @@ use crate::api::support::{cookie, error, failure, private, private_json};
 
 pub(in crate::api) fn refused(error: registry::Error<Error>) -> Stop {
     match error {
-        registry::Error::Refused(Failure { code, status, detail }) => Stop::Reply(private_json(
+        registry::Error::Refused(Failure { code, status, detail }) => Stop::Reply(refusal(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-            &serde_json::json!({ "code": code, "detail": detail }),
+            code,
+            &detail,
         )),
         registry::Error::Store(store) => Stop::Reply(failure(&store)),
     }
@@ -88,8 +91,16 @@ pub(super) async fn remove<S: Services>(
     Ok(reply)
 }
 
-pub(super) async fn listing<S: Services>(plugins: &Plugins<S>, id: String) -> Result<Response, Stop> {
-    let listing = plugins.registries.listing(&id, &plugins.host).await.map_err(refused)?;
+pub(super) async fn listing<S: Services>(
+    plugins: &Plugins<S>,
+    id: String,
+    language: Language,
+) -> Result<Response, Stop> {
+    let listing = plugins
+        .registries
+        .listing(&id, &plugins.host, language)
+        .await
+        .map_err(refused)?;
     Ok(answer(StatusCode::OK, &listing))
 }
 

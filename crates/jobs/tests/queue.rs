@@ -6,6 +6,7 @@
 use std::fs;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_jobs::kinds::{self, Registered};
 use wordperch_jobs::{Action, Controlled, Share, backup, control, for_reader, list};
 use wordperch_store::{DATABASE_FILE, Store, StoreError, Transaction, migrations};
@@ -72,11 +73,14 @@ fn act(store: &Store, id: &str, action: Action, registered: Registered) -> Contr
 }
 
 fn ids(store: &Store) -> Vec<String> {
-    r(store, |db| list(db, ALL, 1_000)).into_iter().map(|j| j.id).collect()
+    r(store, |db| list(db, ALL, Language::English, 1_000))
+        .into_iter()
+        .map(|j| j.id)
+        .collect()
 }
 
 fn job(store: &Store, id: &str, registered: Registered, now: i64) -> wordperch_jobs::ServerJob {
-    r(store, |db| list(db, registered, now))
+    r(store, |db| list(db, registered, Language::English, now))
         .into_iter()
         .find(|j| j.id == id)
         .unwrap()
@@ -172,7 +176,10 @@ fn a_failure_says_what_to_do_and_a_resume_starts_its_attempts_again() {
         assert_eq!(failed.actions, ["resume", "cancel"]);
     }
     let shared = job(&store, "catalog_sync-upstream_key_rejected", NO_LIBRARY, 1_000);
-    assert_eq!(shared.advice.as_deref(), Some(kinds::advice("upstream_key_rejected")));
+    assert_eq!(
+        shared.advice.as_deref(),
+        Some(kinds::advice("upstream_key_rejected", Language::English))
+    );
     assert_eq!(
         act(&store, "backup-backup_write_failed", Action::Resume, ALL),
         Controlled::Done { stop: false }
@@ -201,13 +208,13 @@ fn a_reader_sees_their_own_jobs_and_the_servers_without_names_or_controls() {
     submit(&store, "mine", "steps", "mine", Some("ann"), 100);
     submit(&store, "theirs", "steps", "theirs", Some("bob"), 100);
     submit(&store, "server", "steps", "server", None, 100);
-    let seen = r(&store, |db| for_reader(db, "ann", ALL, 1_000));
+    let seen = r(&store, |db| for_reader(db, "ann", ALL, Language::English, 1_000));
     assert_eq!(
         seen.iter().map(|j| j.id.as_str()).collect::<Vec<_>>(),
         ["mine", "server"]
     );
     assert!(seen.iter().all(|j| j.actions.is_empty() && j.reader.is_none()));
-    let owner = r(&store, |db| list(db, ALL, 1_000));
+    let owner = r(&store, |db| list(db, ALL, Language::English, 1_000));
     assert_eq!(owner.len(), 3);
     assert_eq!(owner[0].reader.as_deref(), Some("Ann"));
     let text = serde_json::to_string(&owner[2]).unwrap();
@@ -249,7 +256,10 @@ fn finished_jobs_are_kept_a_week_and_failures_a_month() {
         });
     }
     assert_eq!(w(&store, |tx| wordperch_jobs::prune(tx, now)), 3);
-    let left: Vec<String> = r(&store, |db| list(db, ALL, now)).into_iter().map(|j| j.id).collect();
+    let left: Vec<String> = r(&store, |db| list(db, ALL, Language::English, now))
+        .into_iter()
+        .map(|j| j.id)
+        .collect();
     assert_eq!(left, ["failed-week", "done-new"]);
 }
 
@@ -266,7 +276,9 @@ fn jobs_that_end_in_the_same_second_keep_one_order() {
                 )
             });
         }
-        let listed = r(&store, |db| list(db, ALL, 1_000)).into_iter().map(|job| job.id);
+        let listed = r(&store, |db| list(db, ALL, Language::English, 1_000))
+            .into_iter()
+            .map(|job| job.id);
         listed.collect::<Vec<_>>()
     };
     let order = ["newest", "newer", "older", "oldest"];

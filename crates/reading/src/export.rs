@@ -5,7 +5,8 @@ mod service;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
-use wordperch_core::{java, utf16};
+use wordperch_core::language::Language;
+use wordperch_core::{gone, java, utf16};
 use wordperch_store::{Error, Result};
 
 use crate::archive::{self, cell, int};
@@ -100,6 +101,7 @@ fn utc_date(seconds: i64) -> String {
 fn failed(_: serde_json::Error) -> Error {
     Error::Internal("the export could not be written")
 }
+
 pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
@@ -150,7 +152,10 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         let notes = notes_md::<L>(db, principal, name, &o, &mut names)?;
         files.push((
             "notes.md",
-            "Your highlights and notes, by book, with the passages they belong to.",
+            o.language.pick(
+                "Your highlights and notes, by book, with the passages they belong to.",
+                "Tus resaltados y notas, por libro, con los pasajes a los que pertenecen.",
+            ),
             notes,
         ));
     }
@@ -162,14 +167,36 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     }
     files.push((
         "wordperch.json",
-        "Everything WordPerch can put back, with each note's exact place: import it on any WordPerch server from Settings, Your data.",
+        o.language.pick(
+            "Everything WordPerch can put back, with each note's exact place: import it on any WordPerch server from Settings, Your data.",
+            "Todo lo que WordPerch puede recuperar, con el lugar exacto de cada nota: impórtalo en cualquier servidor WordPerch desde Ajustes, Tus datos.",
+        ),
         archive_json,
     ));
+    let entries = entries::<L>(&o, now, files, notebook.pages, &mut names)?;
+    Ok(File {
+        bytes: wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))?,
+        name: format!("{stem}.zip"),
+        zip: true,
+    })
+}
+
+fn entries<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    o: &Options,
+    now: i64,
+    files: Vec<Listed>,
+    pages: Vec<(String, String)>,
+    names: &mut archive::Names<'_>,
+) -> Result<Vec<(String, Vec<u8>)>> {
     let mut listed: Vec<(&str, &str)> = files.iter().map(|(file, about, _)| (*file, *about)).collect();
-    if o.notes && !notebook.pages.is_empty() {
-        listed.push(("notebook/", "Your notebook's pages, one file each, linked by title."));
+    if o.notes && !pages.is_empty() {
+        let about = o.language.pick(
+            "Your notebook's pages, one file each, linked by title.",
+            "Las páginas de tu cuaderno, cada una en un archivo y enlazadas por su título.",
+        );
+        listed.push(("notebook/", about));
     }
-    let readme = readme::<L>(&o, now, &listed, &mut names)?;
+    let readme = readme::<L>(o, now, &listed, names)?;
     let mut entries = vec![("README.txt".to_owned(), readme.into_bytes())];
     entries.extend(
         files
@@ -177,14 +204,13 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
             .map(|(file, _, body)| (file.to_owned(), body.into_bytes())),
     );
     if o.notes {
-        let pages = notebook.pages.into_iter();
-        entries.extend(pages.map(|(file, text)| (format!("notebook/{file}.md"), text.into_bytes())));
+        entries.extend(
+            pages
+                .into_iter()
+                .map(|(file, text)| (format!("notebook/{file}.md"), text.into_bytes())),
+        );
     }
-    Ok(File {
-        bytes: wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))?,
-        name: format!("{stem}.zip"),
-        zip: true,
-    })
+    Ok(entries)
 }
 
 type Listed = (&'static str, &'static str, String);
@@ -200,18 +226,25 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
     let csv = reading_csv::<L>(db, principal, o, names)?;
     files.push((
         "reading.csv",
-        "Where you are in each book, in WordPerch and in Kavita's own reader.",
+        o.language.pick(
+            "Where you are in each book, in WordPerch and in Kavita's own reader.",
+            "Por dónde vas en cada libro, en WordPerch y en el lector de Kavita.",
+        ),
         csv,
     ));
     files.push((
         "chapters.csv",
-        "The chapters you completed, when, and how.",
-        chapters_csv(db, archive)?,
+        o.language.pick(
+            "The chapters you completed, when, and how.",
+            "Los capítulos que terminaste, cuándo y cómo.",
+        ),
+        chapters_csv(db, archive, o.language)?,
     ));
     if archive.recordings.iter().any(|recording| recording.place.is_some()) {
         files.push((
             "recordings.csv",
-            "Where you are in each audiobook.",
+            o.language
+                .pick("Where you are in each audiobook.", "Por dónde vas en cada audiolibro."),
             recordings_csv(archive),
         ));
     }
@@ -219,7 +252,10 @@ fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sql
         let list = archive::goodreads(db, principal)?;
         files.push((
             "goodreads.csv",
-            "Your finished, current and up-next books, for Goodreads' import.",
+            o.language.pick(
+                "Your finished, current and up-next books, for Goodreads' import.",
+                "Tus libros terminados, en curso y próximos, para importarlos en Goodreads.",
+            ),
             list,
         ));
     }
@@ -233,15 +269,23 @@ fn readme<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let book = match &o.book {
-        Some(book) => format!(" for {}", names.title::<L>(book)?),
+        Some(book) => format!(
+            " {} {}",
+            o.language.pick("for", "de"),
+            gone::said(names.title::<L>(book)?, o.language)
+        ),
         None => String::new(),
     };
     let listed: Vec<String> = files.iter().map(|(file, about)| format!("{file:<15}{about}")).collect();
-    Ok(format!(
-        "Your WordPerch data{book}, exported {}.\n\n{}\n\nEverything comes from your own server. WordPerch keeps no copy anywhere else.\n",
-        java::instant(now),
-        listed.join("\n")
-    ))
+    let (at, listed) = (java::instant(now), listed.join("\n"));
+    Ok(match o.language {
+        Language::English => format!(
+            "Your WordPerch data{book}, exported {at}.\n\n{listed}\n\nEverything comes from your own server. WordPerch keeps no copy anywhere else.\n"
+        ),
+        Language::Spanish => format!(
+            "Tus datos de WordPerch{book}, exportados {at}.\n\n{listed}\n\nTodo sale de tu propio servidor. WordPerch no guarda ninguna copia en otro sitio.\n"
+        ),
+    })
 }
 
 fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
@@ -251,7 +295,10 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     o: &Options,
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
-    let mut notes = format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n");
+    let mut notes = match o.language {
+        Language::English => format!("# Notes and highlights\n\nExported for {name} from your WordPerch server.\n"),
+        Language::Spanish => format!("# Notas y resaltados\n\nExportadas para {name} desde tu servidor WordPerch.\n"),
+    };
     let mut statement = db.prepare_cached("SELECT book_id, quote, body, created_at, id, href, start_offset, end_offset, author, edition_id FROM reader_note
          WHERE principal_id=? ORDER BY book_id, href, start_offset")?;
     let mut called = Called::new(db);
@@ -263,7 +310,8 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
             continue;
         }
         if current.as_ref() != Some(&book) {
-            let _ = writeln!(notes, "\n## {}", names.title::<L>(&book)?);
+            let title = gone::said(names.title::<L>(&book)?, o.language);
+            let _ = writeln!(notes, "\n## {title}");
             current = Some(book);
         }
         let quote: String = r.get(1)?;
@@ -282,7 +330,7 @@ fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
         }
         notes.push_str(&utc_date(r.get(3)?));
         if let Some(author) = r.get::<_, Option<String>>(8)? {
-            let _ = write!(notes, ". Added by {author}");
+            let _ = write!(notes, ". {} {author}", o.language.pick("Added by", "Añadida por"));
         }
         notes.push('\n');
         let body: String = r.get(2)?;
@@ -314,7 +362,12 @@ fn reading_csv<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
         let saved: Option<i64> = r.get(2)?;
         let at = saved.filter(|t| *t > 0).map_or_else(String::new, java::instant);
         let place = format!("WordPerch, {}", r.get::<_, String>(1)?);
-        let _ = writeln!(csv, "{},{},,{at}", cell(&names.title::<L>(&book)?), cell(&place));
+        let _ = writeln!(
+            csv,
+            "{},{},,{at}",
+            cell(&gone::said(names.title::<L>(&book)?, o.language)),
+            cell(&place)
+        );
     }
     let mut statement = db.prepare_cached(
         "SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p JOIN catalog_book b
@@ -335,11 +388,14 @@ fn reading_csv<L: wordperch_reading_api::library::Library<wordperch_store::Sqlit
             String::new()
         };
         let last = jdbc_string(r.get_ref(3)?);
-        let place = format!("Kavita, page {read} of {pages}");
+        let place = match o.language {
+            Language::English => format!("Kavita, page {read} of {pages}"),
+            Language::Spanish => format!("Kavita, página {read} de {pages}"),
+        };
         let _ = writeln!(
             csv,
             "{},{},{percent},{last}",
-            cell(&names.title::<L>(&book)?),
+            cell(&gone::said(names.title::<L>(&book)?, o.language)),
             cell(&place)
         );
     }
@@ -379,16 +435,16 @@ fn recordings_csv(archive: &archive::Archive) -> String {
     csv
 }
 
-fn chapters_csv(db: &Connection, archive: &archive::Archive) -> Result<String> {
+fn chapters_csv(db: &Connection, archive: &archive::Archive, language: Language) -> Result<String> {
     let mut csv = String::from("book,chapter_file,completed,how,chapter\n");
     let mut called = Called::new(db);
     for c in &archive.chapters {
         let how = match c.mode.as_str() {
-            "page" => "Complete chapter",
-            "focus" => "Focus",
-            "listen" => "Listen",
+            "page" => language.pick("Complete chapter", "Capítulo completo"),
+            "focus" => language.pick("Focus", "Enfoque"),
+            "listen" => language.pick("Listen", "Escuchar"),
             "tv" => "TV",
-            _ => "Read through",
+            _ => language.pick("Read through", "Leído de principio a fin"),
         };
         let chapter = called.within(&c.edition, &c.href)?.join("; ");
         let _ = writeln!(

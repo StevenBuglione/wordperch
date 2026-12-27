@@ -6,7 +6,7 @@
     python3 tools/i18n/server_texts.py --lower    write the lower numbers after translating some
 
 A sentence is a string of at least two words that begins with a capital letter or a value. One that stands in both languages,
-in `language.pick("English", "Español")` or in an arm of `match language`, isn't counted. Tests, log lines, panics and
+in `language.pick("English", "Español")`, in an arm of `match language` or in the table of a `words.rs`, isn't counted. Tests, log lines, panics and
 SQL aren't either. server_texts.json gives every other file with sentences a place: `english` with its count, or
 `apart` with the reason why its sentences aren't counted. A file in neither list fails the check.
 """
@@ -38,6 +38,17 @@ TESTS = re.compile(r"#\[cfg\(test\)\]\s*(?:#\[[^\n]*\n\s*)*(?:pub(?:\([^)]*\))?\
 class Place:
     def __init__(self, opened, called, spoken):
         self.opened, self.called, self.spoken = opened, called, spoken
+
+
+PAIR = re.compile(r'''\(\s*"((?:\\.|[^"\\])*)",\s*"(?:\\.|[^"\\])*",?\s*\)''')
+TABLE = re.compile(r"const SAID: [^=]*= &\[(.*?)\n\];", re.DOTALL)
+VALUE = re.compile(r"\{[^{}]*\}")
+
+
+def paired(root):
+    """The sentences a table of kept sentences says in Spanish when they are read."""
+    return {VALUE.sub("{}", pair[1]) for path in root.glob("crates/*/src/words.rs")
+            for table in TABLE.findall(path.read_text()) for pair in PAIR.finditer(table)}
 
 
 def sentences(code):
@@ -74,12 +85,13 @@ def sentences(code):
 
 
 def read(root):
-    found = {}
+    found, said = {}, paired(root)
     for path in sorted(root.glob("crates/*/src/**/*.rs")):
         name = path.relative_to(root).as_posix()
         if re.search(r"/tests(/|\.rs$)|-api/src/contract(/|\.rs$)", name):
             continue
-        if lines := sentences(path.read_text()):
+        lines = [(line, text) for line, text in sentences(TABLE.sub("", path.read_text())) if VALUE.sub("{}", text) not in said]
+        if lines:
             found[name] = lines
     return found
 

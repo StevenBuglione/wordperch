@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use rusqlite::{Connection, params};
+use wordperch_core::language::Language;
 use wordperch_library::highlights::{file, page};
 use wordperch_library_api::highlights::{ExportRequest, Filter};
 use wordperch_store::migrations;
@@ -52,7 +53,12 @@ fn shown(filter: &Filter) -> Vec<String> {
 }
 
 fn saved(format: &str, filter: Filter) -> (String, String) {
+    saved_in(Language::English, format, filter)
+}
+
+fn saved_in(language: Language, format: &str, filter: Filter) -> (String, String) {
     let request = ExportRequest {
+        language,
         format: format.into(),
         filter,
     };
@@ -87,6 +93,25 @@ fn one_list_holds_every_book_and_each_filter_narrows_it() {
         ..Filter::default()
     };
     assert_eq!(shown(&dates), ["n2"]);
+}
+
+#[test]
+fn a_saved_file_is_written_in_the_readers_language() {
+    let filter = || Filter {
+        tag: Some("promise".into()),
+        ..Filter::default()
+    };
+    let (markdown, name) = saved_in(Language::Spanish, "markdown", filter());
+    assert!(name.starts_with("Resaltados de WordPerch "), "{name}");
+    assert!(
+        markdown.starts_with("# Resaltados\n\n2 resaltados, con la etiqueta #promise. Exportado desde WordPerch el "),
+        "{markdown}"
+    );
+    let (csv, _) = saved_in(Language::Spanish, "csv", filter());
+    assert!(
+        csv.starts_with("Libro,Capítulo,Resaltado,Nota,Etiquetas,Creado,Actualizado\r\n"),
+        "{csv}"
+    );
 }
 
 #[test]

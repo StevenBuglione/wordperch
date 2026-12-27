@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
 use base64::Engine as _;
+use wordperch_core::language::Language;
 use wordperch_core::numeric::Saturate as _;
 use wordperch_core::{java, utf16};
 
@@ -13,7 +14,13 @@ pub(crate) const ACQUISITION: &str = "application/atom+xml;profile=opds-catalog;
 pub(crate) const SEARCH_TYPE: &str = "application/opensearchdescription+xml";
 pub(crate) const EPUB: &str = "application/epub+zip";
 pub(crate) const REALM: &str = "Basic realm=\"WordPerch reading apps\", charset=\"UTF-8\"";
-pub(crate) const SIGN_IN: &str = "Sign in with a reading-app password from WordPerch's Settings.\n";
+
+pub(crate) fn sign_in(language: Language) -> &'static str {
+    language.pick(
+        "Sign in with a reading-app password from WordPerch's Settings.\n",
+        "Inicia sesión con una contraseña de app de lectura de los Ajustes de WordPerch.\n",
+    )
+}
 
 pub(crate) fn content_type(kind: &str) -> String {
     format!("{}; charset=utf-8", kind.replace(';', "; "))
@@ -242,10 +249,17 @@ impl Feed {
     }
 }
 
-pub(crate) fn open_search(base: &str) -> String {
+pub(crate) fn open_search(base: &str, language: Language) -> String {
     let mut out = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><OpenSearchDescription xmlns=\"{SEARCH}\">");
     text(&mut out, "ShortName", "WordPerch");
-    text(&mut out, "Description", "Search the books you can read in WordPerch");
+    text(
+        &mut out,
+        "Description",
+        language.pick(
+            "Search the books you can read in WordPerch",
+            "Busca los libros que puedes leer en WordPerch",
+        ),
+    );
     text(&mut out, "InputEncoding", "UTF-8");
     text(&mut out, "OutputEncoding", "UTF-8");
     let _ = write!(out, "<Url type=\"{ACQUISITION}\" template=\"");

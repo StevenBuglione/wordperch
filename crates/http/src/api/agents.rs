@@ -7,13 +7,17 @@ use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
 use wordperch_agents::recipes::book::{Recipes, Trust};
 use wordperch_agents::service::Engines;
+use wordperch_agents::words::said;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_plugins_api::host::Host as _;
 
 use super::Api;
 use super::account::{Call, Private, finish, ok, sent_from_here};
 use super::support::{error, private, private_json};
 use crate::Services;
+
+mod words;
 
 fn program_name(text: &str) -> bool {
     let bytes = text.as_bytes();
@@ -145,12 +149,13 @@ pub(super) async fn serve<S: Services>(
 ) -> Result<Response, axum::extract::Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
+    let language = super::support::language(&call.parts);
     let result = async {
         let host = current(api).await;
         Ok(match route {
-            Route::Status => ok(&host.view().await),
+            Route::Status => ok(&words::status(host.view().await, language)),
             Route::Update(program) => update(&host, &program),
-            Route::Rollback(program) => rollback(&host, &program).await,
+            Route::Rollback(program) => rollback(&host, &program, language).await,
             Route::Downloads(program) => {
                 sent_from_here(api, &call.parts)?;
                 if host.recipes.program(&program).is_none() {
@@ -162,16 +167,19 @@ pub(super) async fn serve<S: Services>(
                     let reader = super::ai_accounts::reader(api, &call.parts, false).await.ok();
                     super::marketplace::connect(api, &program, reader).await?;
                 }
-                recipes(approved)
+                recipes(approved, language)
             }
             Route::UseRegistry => {
                 sent_from_here(api, &call.parts)?;
                 let input: t::AgentRecipeRegistryInput = call.json(16_384, "invalid_registry").await?;
-                recipes(host.use_recipe_registry(&input.address, &input.public_keys).await)
+                recipes(
+                    host.use_recipe_registry(&input.address, &input.public_keys).await,
+                    language,
+                )
             }
             Route::ForgetRegistry => {
                 sent_from_here(api, &call.parts)?;
-                recipes(host.forget_recipe_registry().await)
+                recipes(host.forget_recipe_registry().await, language)
             }
         })
     }
@@ -179,14 +187,14 @@ pub(super) async fn serve<S: Services>(
     Ok(finish(Private::After, result))
 }
 
-fn recipes(changed: Result<t::AgentRecipes, wordperch_agents::Refused>) -> Response {
+fn recipes(changed: Result<t::AgentRecipes, wordperch_agents::Refused>, language: Language) -> Response {
     match changed {
-        Ok(recipes) => ok(&recipes),
+        Ok(recipes) => ok(&words::recipes(recipes, language)),
         Err(refused) => private_json(
             StatusCode::UNPROCESSABLE_ENTITY,
             &t::AgentRecipeProblem {
                 code: "recipe_setting_refused".to_owned(),
-                message: refused.0,
+                message: said(&refused.0, language),
             },
         ),
     }
@@ -223,7 +231,7 @@ fn update(host: &AgentHost, program: &str) -> Response {
     private_json(StatusCode::ACCEPTED, &json!({"status": "checking"}))
 }
 
-async fn rollback(host: &AgentHost, program: &str) -> Response {
+async fn rollback(host: &AgentHost, program: &str, language: Language) -> Response {
     if !program_name(program) {
         return not_found();
     }
@@ -232,7 +240,7 @@ async fn rollback(host: &AgentHost, program: &str) -> Response {
         Ok(None) => not_found(),
         Err(wordperch_agents::Error::Refused(message)) => private_json(
             StatusCode::CONFLICT,
-            &json!({"code": "rollback_unavailable", "message": message}),
+            &json!({"code": "rollback_unavailable", "message": said(&message, language)}),
         ),
         Err(wordperch_agents::Error::Engine(message)) => super::support::internal(&message),
     }

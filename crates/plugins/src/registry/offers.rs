@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use wordperch_contract::types::MarketplaceUnread;
+use wordperch_core::language::Language;
 
 use super::assess::{Check, Context, assess};
 use super::wire::{CatalogEntry, RegistryOut};
@@ -89,6 +90,7 @@ impl Registries {
                     installed: installed.get(&entry.id),
                     origin: origins.get(&entry.id),
                     registry: &registry.id,
+                    language: Language::English,
                 };
                 let Check { action, problem, .. } = assess(&entry, &context, |fields| host.listing_problems(fields));
                 let blocked = blocks.why(&Subject {

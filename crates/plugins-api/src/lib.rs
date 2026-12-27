@@ -11,6 +11,7 @@ pub mod registry;
 pub mod running;
 pub mod types;
 pub mod view;
+pub mod words;
 
 pub use host::{Host, HostError, Inspected, InvalidPlugin};
 pub use library::{BookFacts, Caller, Library};

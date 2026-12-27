@@ -59,7 +59,7 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
         registries.add(&input).unwrap().id
     };
     let id = add("example/plugins", "WORDPERCH_LIVE_KEY");
-    let listing = registries.listing(&id, &lab.host).await.unwrap();
+    let listing = registries.listing(&id, &lab.host, Language::English).await.unwrap();
     assert_eq!(actions(&listing), [("1.0.0", "install"), ("2.0.0", "install")]);
 
     let installed = registries.install(&id, &request("1.0.0"), &lab.host).await.unwrap();
@@ -67,7 +67,7 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
         (installed.id.as_str(), installed.status),
         (PLUGIN, PluginStatus::Active)
     );
-    let listing = registries.listing(&id, &lab.host).await.unwrap();
+    let listing = registries.listing(&id, &lab.host, Language::English).await.unwrap();
     assert_eq!(actions(&listing), [("1.0.0", "installed"), ("2.0.0", "update")]);
 
     let updated = registries.install(&id, &request("2.0.0"), &lab.host).await.unwrap();
@@ -80,7 +80,11 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
 
     let shelf = add("example/shelf", "WORDPERCH_LIVE_KEY");
     let official = registries.clone().trusting_for_tests(trust("WORDPERCH_LIVE_KEY"));
-    let packages = official.listing(&shelf, &lab.host).await.unwrap().plugins;
+    let packages = official
+        .listing(&shelf, &lab.host, Language::English)
+        .await
+        .unwrap()
+        .plugins;
     assert_eq!(packages.len(), 11);
     for item in packages {
         assert_eq!(item.action, "install", "{}: {:?}", item.id, item.problem);
@@ -95,12 +99,12 @@ async fn what_the_standard_tools_publish_installs_and_updates() {
 
     let stranger = add("example/plugins:latest", "WORDPERCH_LIVE_OTHER_KEY");
     assert_eq!(
-        code(registries.listing(&stranger, &lab.host).await),
+        code(registries.listing(&stranger, &lab.host, Language::English).await),
         "registry_unsigned"
     );
     let unsigned = add("example/unsigned", "WORDPERCH_LIVE_KEY");
     assert_eq!(
-        code(registries.listing(&unsigned, &lab.host).await),
+        code(registries.listing(&unsigned, &lab.host, Language::English).await),
         "registry_unsigned"
     );
 }
@@ -200,7 +204,7 @@ async fn only_the_original_publisher_can_update_a_bundled_id_and_the_reader_can_
         })
         .unwrap();
     let refused = registries
-        .listing(&source.id, &lab.host)
+        .listing(&source.id, &lab.host, Language::English)
         .await
         .unwrap()
         .plugins
@@ -300,12 +304,20 @@ async fn channel_marketplace_rechecks_approval_and_accepts_an_overlapping_key_ro
         .trusting_for_tests(trust("WORDPERCH_LIVE_KEY"));
     let mut input = rotation_source();
     let first = registries.add(&input).unwrap();
-    let listing = registries.listing(&first.id, &lab.host).await.unwrap();
+    let listing = registries
+        .listing(&first.id, &lab.host, Language::English)
+        .await
+        .unwrap();
     assert_eq!(listing.plugins[0].name, "Wikipedia");
     registries.remove(&first.id).unwrap();
     let current = input.public_keys.pop().unwrap();
     let retired = registries.add(&input).unwrap();
-    assert!(registries.listing(&retired.id, &lab.host).await.is_err());
+    assert!(
+        registries
+            .listing(&retired.id, &lab.host, Language::English)
+            .await
+            .is_err()
+    );
     registries.remove(&retired.id).unwrap();
     input.public_keys = vec![current];
     let source = registries.add(&input).unwrap();
@@ -370,7 +382,10 @@ async fn a_community_publisher_can_install_a_new_id_without_an_official_signing_
         public_keys: vec![setting("WORDPERCH_COMMUNITY_KEY")],
     };
     let source = registries.add(&input).unwrap();
-    let listing = registries.listing(&source.id, &lab.host).await.unwrap();
+    let listing = registries
+        .listing(&source.id, &lab.host, Language::English)
+        .await
+        .unwrap();
     assert_eq!(listing.plugins.len(), 1);
     let offered = &listing.plugins[0];
     assert_eq!(offered.id, setting("WORDPERCH_COMMUNITY_ID"));

@@ -617,7 +617,7 @@
     <string name="library_kind_series">Serie</string>
     <string name="library_best_match">%1$s, mejor resultado</string>
     <string name="library_also_matching">También coinciden</string>
-    <string name="library_in_your_highlights">En tus subrayados</string>
+    <string name="library_in_your_highlights">En tus resaltados</string>
     <string name="library_read_now">Leer</string>
     <string name="library_time_to_go">quedan %1$s</string>
     <string name="library_next_in_your_series">Lo siguiente en tu serie</string>

@@ -35,7 +35,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::key_limit;
 use super::served::sent_later;
-use super::support::private;
+use super::support::{language, private};
 use super::{changes, chapter_names};
 use crate::Services;
 use crate::api::access::Token;
@@ -355,7 +355,7 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
         || after
             .as_deref()
             .is_some_and(|a| !(1..=256).contains(&utf16::utf16_len(a)));
-    let first = before.is_none();
+    let (first, language) = (before.is_none(), language(parts));
     let limit = key_limit::of_request(api, parts).await?;
     let (mut page, editions) = super::account::personal(api, parts, display, false, move |db, g, now| {
         if refused {
@@ -374,6 +374,7 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
         let mut notes = S::LibraryNotebook::entries(db, &g.id, span, now, kept.books())?;
         let more = notes.len() > 60;
         notes.truncate(60);
+        let notes = notes.into_iter().map(|note| note.said_in(language)).collect::<Vec<_>>();
         let forms = if !display && first {
             S::LibraryNotebook::forms()
         } else {
@@ -429,6 +430,10 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
     })
     .await?;
     chapter_names::highlights(api, &mut page.highlights).await;
+    let language = language(parts);
+    for highlight in &mut page.highlights {
+        highlight.book_title = wordperch_core::gone::said(std::mem::take(&mut highlight.book_title), language);
+    }
     Ok(ok(&page))
 }
 
@@ -448,7 +453,10 @@ struct ExportLink {
 async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
-    let checked = S::LibraryHighlights::export_request_checked(&request)?;
+    let checked = ExportRequest {
+        language: language(&call.parts),
+        ..S::LibraryHighlights::export_request_checked(&request)?
+    };
     let token = token(api, &call.parts, false).await?;
     let reader = api
         .db(move |store| {
@@ -485,12 +493,17 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
     } else {
         let filter = query.filter()?;
         let format = query.get("format").unwrap_or("markdown").to_owned();
+        let language = language(parts);
         let token = token(api, parts, false).await?;
         let limit = key_limit::of_request(api, parts).await?;
         api.db(move |store| {
             let now = wordperch_store::now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
-            let request = S::LibraryHighlights::export_request_checked(&ExportRequest { format, filter })?;
+            let request = S::LibraryHighlights::export_request_checked(&ExportRequest {
+                format,
+                filter,
+                language,
+            })?;
             store.read(|db| {
                 let kept = limit.kept::<S>(db, &grant.id)?;
                 S::LibraryHighlights::file(db, &grant.id, &request, now, kept.books())

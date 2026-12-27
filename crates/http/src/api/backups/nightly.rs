@@ -4,7 +4,9 @@ use crate::Services;
 use crate::api::Api;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_core::java::system_offset;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::backup::{self, Clock};
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Backup as _, Queue as _, Submission};
 use wordperch_store::now;
 
@@ -27,12 +29,12 @@ pub(in crate::api) async fn back_up_now<S: Services>(api: &Arc<Api<S>>) -> wordp
     Ok(())
 }
 
-const fn nightly(id: &str) -> Submission<'_> {
+fn nightly(id: &str) -> Submission<'_> {
     Submission {
         id,
         kind: backup::KIND,
         subject: backup::NIGHTLY_SUBJECT,
-        title: backup::NIGHTLY_TITLE,
+        title: titles::nightly_backup(Language::English),
         principal: None,
     }
 }

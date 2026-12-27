@@ -1170,4 +1170,8 @@
     <string name="connect_remove_note">⟦ŴöŕđÞéŕçĥ šţöþš ûšîñĝ îţ ŕîĝĥţ åŵåý. Ŕéɱöʋîñĝ îţ ĥéŕé đöéšñ’ţ çåñçéļ îţ åţ %1$s. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="connect_may_folders">⟦Ŕéåđ ƒîļéš îñ ţĥé ƒöļđéŕš ţĥé öŵñéŕ çĥöšé ŏñé ţŵŏ ţĥŕé⟧</string>
     <string name="connect_may_text">⟦Ŕéåđ þåššåĝéš öñļý åš ƒåŕ åš ýöû’ʋé ŕéåđ ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="settings_credential_account">⟦%1$s åççöûñţ ŏñ⟧</string>
+    <string name="settings_credential_library">⟦Ļîƀŕåŕý åççöûñţ ŏñé⟧</string>
+    <string name="settings_credential_sign_in">⟦%1$s šîĝñ-îñ ŏñ⟧</string>
+    <string name="settings_credential_key">⟦%1$s ÅÞÎ ķéý ŏñ⟧</string>
 </resources>

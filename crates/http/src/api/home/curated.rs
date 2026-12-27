@@ -228,6 +228,7 @@ pub(super) fn rows<S: Services>(
         wpm: ask.wpm,
         history: as_sets(&history),
         themes: themes.clone(),
+        language: ask.language,
         missing_notes,
     };
     if ask.keeps
@@ -246,6 +247,7 @@ pub(super) fn rows<S: Services>(
         history: &history,
         themes: &themes,
         missing_notes,
+        language: ask.language,
     });
     let rows: Curated = Arc::new(
         curated

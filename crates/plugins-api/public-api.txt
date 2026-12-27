@@ -145,7 +145,7 @@ registry::trait Registries< D : Db >::fn choose (& self , reader : & str , plugi
 registry::trait Registries< D : Db >::fn for_reader (& self , reader : & str , host : & Self :: Host) -> Result < ReaderPlugins , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn gate (& self , owner : bool , reader : Option < & str >) -> Result < Gate , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn install (& self , id : & str , request : & InstallRequest , host : & Self :: Host ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
-registry::trait Registries< D : Db >::fn listing (& self , id : & str , host : & Self :: Host) -> impl Future < Output = Result < Listing , Error < D :: Failure > > > + Send
+registry::trait Registries< D : Db >::fn listing (& self , id : & str , host : & Self :: Host , language : Language ,) -> impl Future < Output = Result < Listing , Error < D :: Failure > > > + Send
 registry::trait Registries< D : Db >::fn new (store : Arc < D :: Store >) -> Result < Self , Failure >
 registry::trait Registries< D : Db >::fn registries (& self) -> Result < RegistryList , Error < D :: Failure > >
 registry::trait Registries< D : Db >::fn remove (& self , id : & str) -> Result < bool , Error < D :: Failure > >
@@ -211,3 +211,4 @@ view::limits::const DEPTH: usize
 view::limits::const LABEL: usize
 view::limits::const PARTS: usize
 view::limits::const TEXT: usize
+words::fn said (kept : & str , language : Language) -> String

@@ -75,18 +75,18 @@ fn brings(manifest: &Manifest) -> Option<MarketplaceProgram> {
 }
 
 fn shelf_item(shelved: &Shelved, language: Language) -> MarketplaceItem {
-    let (entry, manifest) = (&shelved.entry, &shelved.manifest);
+    let (entry, manifest) = (shelved.entry.clone().in_language(language), &shelved.manifest);
     MarketplaceItem {
         release: Some(shelf_release(shelved)),
-        id: entry.id.clone(),
-        name: entry.name.clone(),
-        icon: entry.icon.clone(),
+        id: entry.id,
+        name: entry.name,
+        icon: entry.icon,
         category: if manifest.provides(FACTS) {
             MarketplaceCategory::BookDetails
         } else {
             entry.category
         },
-        summary: entry.summary.clone(),
+        summary: entry.summary,
         maker: if manifest.author.is_empty() {
             "WordPerch".into()
         } else {
@@ -95,9 +95,9 @@ fn shelf_item(shelved: &Shelved, language: Language) -> MarketplaceItem {
         version: manifest.version.clone(),
         installed: None,
         size: size(shelved.bytes.len()),
-        gets: entry.gets.clone(),
-        know: entry.know.clone(),
-        sees: entry.sees.clone(),
+        gets: entry.gets,
+        know: entry.know,
+        sees: entry.sees,
         stops: Some(kinds::stops(manifest, language)),
         keeps: None,
         missing: None,

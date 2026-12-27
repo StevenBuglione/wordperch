@@ -3,6 +3,7 @@ use crate::notebook::Within;
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,6 +26,8 @@ pub struct ExportRequest {
     pub format: String,
     #[serde(default)]
     pub filter: Filter,
+    #[serde(skip)]
+    pub language: Language,
 }
 
 #[derive(Debug, Clone, Serialize)]

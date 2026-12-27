@@ -4,6 +4,7 @@ pub mod channel;
 mod oci;
 mod offers;
 pub(crate) mod receipt;
+mod refused;
 mod rows;
 mod vault;
 
@@ -16,6 +17,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom as _, SystemRandom};
 use wordperch_artifacts::signing::{self, Keys};
 use wordperch_contract::types::PluginChangeHow;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_store::{Connection, Store, StoreError};
 
@@ -273,7 +275,7 @@ impl Registries {
         self.store.write(|db| vault::forget(db, id))
     }
 
-    pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
+    pub async fn listing(&self, id: &str, host: &impl Host, language: Language) -> Result<Listing, Error> {
         let (registry, keys, source) = self.trusted(id).await?;
         let opened = Box::pin(self.resolve(&registry, &source, &keys)).await?;
         let installed: HashMap<String, Installed> = host.plugins().into_iter().map(|p| (p.id.clone(), p)).collect();
@@ -292,6 +294,7 @@ impl Registries {
                         installed: current,
                         origin: origins.get(&entry.id),
                         registry: &registry.id,
+                        language,
                     },
                     |fields| host.listing_problems(fields),
                 );
@@ -343,6 +346,7 @@ impl Registries {
                 installed: current.as_ref(),
                 origin: origins.get(&entry.id),
                 registry: &registry.id,
+                language: Language::English,
             },
             |fields| host.listing_problems(fields),
         );

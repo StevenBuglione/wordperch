@@ -80,7 +80,8 @@ fn called(store: &Store, shelf: &Shelf, id: &str) -> Result<String, StoreError> 
 }
 
 fn unlisted(id: &str, name: String, entry: Option<Entry>, language: Language) -> MarketplaceItem {
-    let (icon, category, summary) = entry.map_or_else(
+    let told = entry.map(|entry| entry.in_language(language));
+    let (icon, category, summary) = told.map_or_else(
         || (ICON.to_owned(), MarketplaceCategory::Other, String::new()),
         |entry| (entry.icon, entry.category, entry.summary),
     );

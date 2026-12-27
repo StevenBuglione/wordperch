@@ -25,7 +25,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
-        super::ai_log::<L>(db, principal)
+    fn ai_log(
+        db: &Connection,
+        principal: &str,
+        language: wordperch_core::language::Language,
+    ) -> rusqlite::Result<AiLog> {
+        super::ai_log::<L>(db, principal, language)
     }
 }
