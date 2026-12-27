@@ -200,7 +200,7 @@ async fn going_back_undoes_only_what_the_last_update_changed() {
     let newest_program = b"a program with no plugin change beside it";
     world.vendor.registry.set_file(DOWNLOAD, newest_program);
     world.vendor.publish("9.2.0", &sha256(newest_program));
-    world.vendor.follow(&world.host.recipes).await;
+    world.vendor.follow("claude", &world.host.recipes).await;
     let row = world.only_row().await;
     assert_eq!(
         (&row["kind"], &row["name"], &row["from"], &row["to"]),
