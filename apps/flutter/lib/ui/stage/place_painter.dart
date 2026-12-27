@@ -89,6 +89,8 @@ class PlacePainter extends CustomPainter {
   final StageLook look;
   final TextScaler scaler;
 
+  static const calm = 22.0, lesser = .92;
+
   @override
   void paint(Canvas canvas, Size size) {
     final chart = PlaceChart.at(size, spots, glide);
@@ -193,7 +195,7 @@ class PlacePainter extends CustomPainter {
       for (final person in people)
         if (person.at == spot.id) person,
     ];
-    final size = on < .5 ? 18 + on * 8 : 22 + near * 10;
+    final size = on < .5 ? 18 + on * 8 : calm + near * 10;
     final name = _name(
       chart,
       spot.name,
@@ -210,7 +212,7 @@ class PlacePainter extends CustomPainter {
       final set = _name(
         chart,
         person.name,
-        size * .92,
+        size * lesser,
         look.first.withValues(alpha: own),
         at,
         spot.left,

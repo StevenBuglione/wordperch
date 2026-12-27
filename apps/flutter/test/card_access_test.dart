@@ -11,10 +11,13 @@ import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/live/stage/copy.dart';
 import 'package:wordperch_playground/reader/live/stage/kept.dart';
 import 'package:wordperch_playground/ui/a2ui/stage_show.dart';
+import 'package:wordperch_playground/ui/clear_top.dart';
 import 'package:wordperch_playground/ui/cover_tint.dart';
 import 'package:wordperch_playground/ui/stage/anchors.dart';
 import 'package:wordperch_playground/ui/stage/edge_words.dart' show StageArea;
 import 'package:wordperch_playground/ui/stage/look.dart';
+import 'package:wordperch_playground/ui/stage/place.dart';
+import 'package:wordperch_playground/ui/stage/place_painter.dart';
 import 'package:wordperch_playground/ui/stage/ties.dart';
 import 'package:wordperch_playground/ui/tones.dart';
 
@@ -99,10 +102,30 @@ void main() {
     }
   }
 
+  void unfaded(WidgetTester tester, String reason) {
+    final places = find.byType(PlacePicture);
+    if (places.evaluate().isEmpty) return;
+    if (tester.widget<PlacePicture>(places).focus != null) return;
+    final names = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is PlacePainter,
+    );
+    final canvas = TestRecordingCanvas();
+    tester
+        .widget<CustomPaint>(names)
+        .painter!
+        .paint(canvas, tester.getSize(names));
+    final drawn = [
+      for (final each in canvas.invocations) each.invocation.memberName,
+    ];
+    expect(drawn, contains(#drawParagraph), reason: reason);
+    expect(drawn, isNot(contains(#saveLayer)), reason: '$reason: a name fades');
+  }
+
   void readable(WidgetTester tester, String reason) {
     expect(tester.takeException(), isNull, reason: reason);
     expect(brokenWords(tester, upTo: 9), isEmpty, reason: reason);
     whole(tester, reason);
+    unfaded(tester, reason);
     final drawn = [
       for (final element in find.byType(RichText).hitTestable().evaluate())
         if (element.renderObject case final RenderParagraph words
@@ -158,6 +181,11 @@ void main() {
           readable(tester, '$name opened');
           final words = find.text(plain);
           expect(words, scale > 1.4 ? findsOneWidget : findsNothing);
+          expect(
+            find.ancestor(of: words, matching: find.byType(ClearTop)),
+            scale > 1.4 ? findsOneWidget : findsNothing,
+            reason: '$name scrolls under the clock',
+          );
           if (scale > 1.4) {
             await tester.ensureVisible(find.text('Chapter 2').last);
             await shown.settle();

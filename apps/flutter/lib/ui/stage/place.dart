@@ -45,7 +45,7 @@ class _PlacePictureState extends State<PlacePicture>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (started) return;
+    if (started) return _aim();
     started = true;
     _aim(fresh: true);
     if (!StageScope.of(context).still) drift.repeat().ignore();
@@ -63,6 +63,24 @@ class _PlacePictureState extends State<PlacePicture>
     drift.dispose();
     super.dispose();
   }
+
+  double _tall(String words, double size) {
+    final name = TextPainter(
+      text: TextSpan(
+        text: words,
+        style: StageScope.of(context).look.title(null, size),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: _scaler,
+      maxLines: 1,
+    )..layout();
+    final own = name.height;
+    name.dispose();
+    return own;
+  }
+
+  TextScaler get _scaler =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
 
   void _aim({bool fresh = false}) {
     final next = <Object, double>{
@@ -84,6 +102,14 @@ class _PlacePictureState extends State<PlacePicture>
     final focused = widget.spots.any((spot) => spot.id == widget.focus);
     for (final (i, spot) in widget.spots.indexed) {
       next[(spot.id, 'seen')] = 1;
+      final half = _tall(spot.name, PlacePainter.calm) / 2;
+      next[(spot.id, 'above')] = half + PlaceChart.top;
+      next[(spot.id, 'below')] = [
+        half + 1 + PlaceChart.foot,
+        for (final person in widget.people)
+          if (person.at == spot.id)
+            _tall(person.name, PlacePainter.calm * PlacePainter.lesser),
+      ].fold(0, (sum, one) => sum + one);
       next[(spot.id, 'on')] = !focused
           ? .5
           : spot.id == widget.focus
@@ -111,7 +137,7 @@ class _PlacePictureState extends State<PlacePicture>
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+    final scaler = _scaler;
     return LayoutBuilder(
       builder: (context, box) => _drawn(context, scope, scaler, box.maxHeight),
     );

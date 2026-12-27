@@ -8,6 +8,7 @@ import '../../../data/api.dart' show Json;
 import '../../../domain/stage_event.dart';
 import '../../../kit.dart';
 import '../../../ui/a2ui/stage_show.dart';
+import '../../../ui/clear_top.dart';
 import '../../../ui/cover_tint.dart';
 import '../../../ui/stage/anchors.dart';
 import '../../../ui/stage/edge_words.dart' show StageArea;
@@ -245,34 +246,37 @@ class _KeptPagesState extends State<_KeptPages> {
 
   Widget _read(Json moment, String source, Tones tone, EdgeInsets edge) =>
       LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: edge.bottom + 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: math.max(420, box.maxHeight * .72),
-                child: _picture(moment, edge),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: StageLook.margin,
+        builder: (context, box) => ClearTop(
+          clock: ClearTop.status(context),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: edge.bottom + 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: math.max(420, box.maxHeight * .72),
+                  child: _picture(moment, edge),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    ExcludeSemantics(
-                      child: Text(
-                        '${moment['plain']}',
-                        style: type(17, color: tone.ink, height: 1.42),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: StageLook.margin,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 16,
+                    children: [
+                      ExcludeSemantics(
+                        child: Text(
+                          '${moment['plain']}',
+                          style: type(17, color: tone.ink, height: 1.42),
+                        ),
                       ),
-                    ),
-                    if (source.isNotEmpty) _source(source, tone),
-                  ],
+                      if (source.isNotEmpty) _source(source, tone),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );
