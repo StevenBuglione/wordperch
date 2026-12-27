@@ -281,7 +281,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void leavePages({required bool keeps}) {
-    session.filmRun.value?.hands.stow();
+    session.filmRun.value?.stow();
     final nav = Navigator.of(context), above = routes?.above ?? const [];
     if (routes case final routes?
         when keeps && !routes.covered.value && !displayOf(context).couch) {
@@ -294,7 +294,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   void climbOut() {
-    session.filmRun.value?.hands.stow();
+    session.filmRun.value?.stow();
     final nav = Navigator.of(context), above = routes?.above ?? const [];
     if (above.length > 1 && above.last.isCurrent) {
       final between = above.sublist(0, above.length - 1);

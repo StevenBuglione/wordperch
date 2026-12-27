@@ -216,6 +216,8 @@ class Screen:
             page.get_by_role("tab", name=tab, exact=True).or_(button(page, tab)).first.click()
             page.wait_for_timeout(900)
             expect(bar).to_be_visible()
+            there = page.evaluate(HELD_UP)["box"]
+            assert abs(there["width"] - small["width"]) < 2 and abs(there["y"] - small["y"]) < 2, (tab, small, there)
         self.shot("minimized-elsewhere")
         page.get_by_role("tab", name="Chats", exact=True).or_(button(page, "Chats")).first.click()
         page.wait_for_timeout(900)
@@ -255,6 +257,28 @@ class Screen:
             page.reload()
             accessible(page)
         # A reload cuts off what the page was asking for, and WebKit reports each of those as an error of the page.
+        self.errors[:] = [one for one in self.errors if not one.endswith("due to access control checks.")]
+
+    def opens_quietly(self, wp, work):
+        """The film's title in the bar opens it at its place and waits. Only Play starts it."""
+        page = self.page
+        page.goto(page.url.partition("#")[0] + "#/library")
+        page.reload()
+        accessible(page)
+        bar = page.get_by_role("button", name=re.compile(f"^Resume {NAME}")).first
+        expect(bar).to_be_visible()
+        self.shot("rests-in-the-bar")
+        place = saved(wp, work)["positionMs"] / 1000
+        bar.click()
+        self.shown()
+        rested = until("ready to play", lambda: (film := self.film()) and film["ready"] >= 2 and film)
+        page.wait_for_timeout(2500)
+        film = self.film()
+        assert film["paused"] and film["at"] == rested["at"] and abs(film["at"] - place) < 1.5, (place, rested, film)
+        self.shot("opened-from-the-bar")
+        click(page, "Play")
+        self.plays_from(place - 1.5, place + 8)
+        click(page, "Close")
         self.errors[:] = [one for one in self.errors if not one.endswith("due to access control checks.")]
 
     def turn(self):
@@ -355,6 +379,9 @@ def goes_on(starts, follows, wp, work, size, pictures):
               lambda: (one := saved(wp, work)) and one["positionMs"] > kept["positionMs"])
         expect(second.page.get_by_role("button", name=re.compile("^Resume, "))).to_be_in_viewport()
         second.shot("film-page-after")
+        page = second.page.url
+        second.opens_quietly(wp, work)
+        second.page.goto(page)
         second.history()
         assert not second.errors, second.errors
     except Exception:

@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player/video_player.dart';
 
@@ -27,12 +28,14 @@ class FilmFace extends StatefulWidget {
 }
 
 class _FilmFaceState extends State<FilmFace> {
-  late bool _shown = widget.hands.shows(_who);
+  bool _shown = false, _seated = false;
+  Animation<double>? _cover;
   Object get _who => widget.place ?? this;
 
   @override
   void initState() {
     super.initState();
+    _shown = widget.hands.shows(_who);
     widget.hands.addListener(_handed);
   }
 
@@ -40,11 +43,31 @@ class _FilmFaceState extends State<FilmFace> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (widget.place != null || !widget.hands.single) return;
-    if (ModalRoute.of(context)?.isCurrent ?? true) widget.hands.take(this);
+    final route = ModalRoute.of(context);
+    final drawn = TickerMode.valuesOf(context).enabled;
+    _seated = drawn && (route?.isCurrent ?? true);
+    if (_cover != route?.secondaryAnimation) {
+      _cover?.removeStatusListener(_covered);
+      _cover = route?.secondaryAnimation?..addStatusListener(_covered);
+    }
+    if (_seated) {
+      widget.hands.take(this);
+    } else if (!drawn) {
+      widget.hands.drop(this);
+    }
+  }
+
+  void _covered(AnimationStatus status) {
+    if (!_seated && status.isForwardOrCompleted) widget.hands.drop(this);
+  }
+
+  void _return() {
+    if (mounted && _seated && widget.hands.pocketed) widget.hands.take(this);
   }
 
   @override
   void dispose() {
+    _cover?.removeStatusListener(_covered);
     widget.hands
       ..removeListener(_handed)
       ..drop(_who);
@@ -52,18 +75,23 @@ class _FilmFaceState extends State<FilmFace> {
   }
 
   void _handed() {
-    final shown = widget.hands.shows(_who);
-    if (!mounted || shown == _shown) return;
-    setState(() => _shown = shown);
-    if (!shown) return;
-    if (widget.player case final InlineFilmPlayer inline) {
-      inline.carried();
+    if (!mounted) return;
+    if (_seated && widget.hands.pocketed) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => _return());
     }
+    final shown = widget.hands.shows(_who);
+    if (shown == _shown) return;
+    setState(() => _shown = shown);
   }
 
   @override
-  Widget build(BuildContext context) => switch (widget.player) {
-    _ when !_shown => const SizedBox.expand(),
+  Widget build(BuildContext context) => !_shown
+      ? const SizedBox.expand()
+      : widget.hands.single
+      ? KeyedSubtree(key: widget.hands.key, child: _film())
+      : _film();
+
+  Widget _film() => switch (widget.player) {
     final InlineFilmPlayer inline => ListenableBuilder(
       listenable: inline,
       builder: (context, _) {
@@ -77,9 +105,7 @@ class _FilmFaceState extends State<FilmFace> {
           child: SizedBox(
             width: 1000 * film.value.aspectRatio,
             height: 1000,
-            child: widget.hands.single
-                ? KeyedSubtree(key: widget.hands.key, child: VideoPlayer(film))
-                : VideoPlayer(film),
+            child: VideoPlayer(film),
           ),
         );
       },
