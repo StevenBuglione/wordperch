@@ -24,10 +24,16 @@ class FilmStage extends StatelessWidget {
   static const _ground = Interval(0, .7);
   static const _controls = Interval(.6, 1);
 
-  static Rect _full(Size screen, double shape) => Alignment.center.inscribe(
+  static Rect full(Size screen, double shape) => Alignment.center.inscribe(
     applyBoxFit(BoxFit.contain, Size(shape, 1), screen).destination,
     Offset.zero & screen,
   );
+
+  static double travel(BuildContext context, double shape) {
+    final screen = MediaQuery.sizeOf(context);
+    final to = FilmRoute.of(context)?.seats.place ?? _low(context, screen);
+    return to.center.dy - full(screen, shape).center.dy;
+  }
 
   static Rect _low(BuildContext context, Size screen) {
     final size = FilmFrame.tall(PortraitDock.seat.height);
@@ -46,7 +52,7 @@ class FilmStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final route = FilmRoute.of(context);
     final screen = MediaQuery.sizeOf(context);
-    final full = _full(screen, shape);
+    final full = FilmStage.full(screen, shape);
     return AnimatedBuilder(
       animation: route?.animation ?? kAlwaysCompleteAnimation,
       builder: (context, _) {
@@ -82,7 +88,7 @@ class FilmStage extends StatelessWidget {
                           fit: StackFit.expand,
                           children: [
                             picture,
-                            if (shown < 1)
+                            if (shown < 1 && route!.stills)
                               Opacity(opacity: 1 - shown, child: still),
                           ],
                         ),

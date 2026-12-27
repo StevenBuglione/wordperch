@@ -9007,6 +9007,14 @@
     "en": "Show My Book Instead",
     "es": "Mostrar mi libro"
   },
+  "watchMinimize": {
+    "en": "Minimize",
+    "es": "Minimizar"
+  },
+  "watchOpenPlayer": {
+    "en": "Open Player",
+    "es": "Abrir el reproductor"
+  },
   "watchPlayWhich": {
     "en": "Play %1$s",
     "es": "Ver %1$s"
