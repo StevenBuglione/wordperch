@@ -4,7 +4,7 @@ pub(super) mod live;
 mod near;
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
-mod tests;
+pub(super) mod tests;
 mod turn;
 
 use std::sync::Arc;

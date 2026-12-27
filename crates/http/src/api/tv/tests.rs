@@ -16,7 +16,7 @@ use crate::api::signed_in::tests::{From, House, Reply};
 mod following;
 
 const PHONE: From<'static> = From::App("phone", "Ada%E2%80%99s%20iPhone");
-const DEN: &str = "00000000-0000-4000-8000-00000000000a";
+pub(in crate::api) const DEN: &str = "00000000-0000-4000-8000-00000000000a";
 const ATTIC: &str = "00000000-0000-4000-8000-00000000000b";
 const QUICK: Duration = Duration::from_millis(500);
 
@@ -44,7 +44,7 @@ fn cookie(letter: char) -> String {
     format!("wordperch-display={}", letter.to_string().repeat(43))
 }
 
-fn pair(house: &House, session: &str, (device, name, letter): (&str, &str, char)) -> String {
+pub(in crate::api) fn pair(house: &House, session: &str, (device, name, letter): (&str, &str, char)) -> String {
     let token = session.split_once('=').unwrap().1;
     house
         .db
