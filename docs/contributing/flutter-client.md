@@ -853,7 +853,11 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integ
 
 The first build on a Mac takes about a minute and a half. Later ones reuse what hasn't changed, in every worktree: see [Fast iPhone builds](ios-builds.md). The simulator build contains only this Mac's processor type.
 
-The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic stored preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. It sends a silent notification and checks that the app asks for its Inbox in the background. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+
+The newest installed iOS is used unless `--ios 26.5` names another. Xcode 26.6 can't send a silent notification to an iOS 27.2 simulator ("Notification has no user visible content"), so there the check says that this part was not checked. `verify-ios-alerts` needs iOS 26.5 for a similar reason: the 27.2 simulator refuses every reminder even after Allow.
+
+Interface tests need one more step on that Mac. Xcode 26.6 on macOS 27.3 leaves the test's app stopped (state `T` in `ps`), and the test then waits forever. `kill -CONT` on the `-Runner` app in your own simulator lets it go on, as `verify-ios-alerts` does.
 
 ### Local Apple archive rehearsal
 
