@@ -23,14 +23,13 @@ class ManuscriptView extends StatelessWidget {
     this.label = '',
     this.autoFocus = false,
     this.footer,
-    this.editable = true,
   });
   final Manuscript buffer;
   final Display d;
   final af.EditorScrollController scroll;
   final Map<String, af.BlockComponentBuilder> blocks;
   final FocusNode? focus;
-  final bool large, editable;
+  final bool large;
   final Widget? header, footer;
 
   final String? plainHint;
@@ -115,7 +114,6 @@ class ManuscriptView extends StatelessWidget {
           ),
           ...blocks,
         },
-        editable: editable,
         header: _OpenToTab(child: header ?? const SizedBox.shrink()),
         footer: footer,
       ),

@@ -340,7 +340,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   static const _sendsForLateLetters = 1;
 
   Future<void> save() async {
-    if (saving || !await _wordsArrived() || !mounted) return;
+    if (saving) return;
+    _keepDraft();
+    if (!await _wordsArrived() || !mounted) return;
     if (_unready case final why?) return toast(context, why);
     setState(() => saving = true);
     try {
@@ -550,7 +552,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               undoController: promptHistory,
               focusNode: promptFocus,
               autofocus: autoFocus,
-              enabled: !saving,
               minLines: 1,
               maxLines: 4,
               decoration: InputDecoration(
@@ -726,7 +727,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                             autofocus:
                                                 autoFocus &&
                                                 format == EntryFormat.note,
-                                            enabled: !saving,
                                             minLines: format == EntryFormat.note
                                                 ? 7
                                                 : 4,
@@ -768,7 +768,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                               child: hints,
                                             )
                                           : hints,
-                                      editable: !saving,
                                       header: Padding(
                                         padding: EdgeInsets.only(top: edge.top),
                                         child: header(quote),

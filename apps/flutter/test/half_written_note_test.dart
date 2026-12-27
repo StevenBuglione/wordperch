@@ -167,6 +167,26 @@ void main() {
     });
   });
 
+  testWidgets('the words are kept before Save waits for the last letters', (
+    tester,
+  ) async {
+    final desk = _Desk();
+    await desk.tour(tester, (tour) async {
+      await desk.open(tour, note: _note());
+      String field(String text) =>
+          tester.widget<TextField>(_field).controller!.text = text;
+      field(_after);
+      final save = tester.getCenter(find.text('Save').hitTestable());
+      expect(desk.kept, isEmpty);
+      desk.slow = Completer();
+      await tester.tapAt(save);
+      expect(desk.kept.single, containsPair('front', _after));
+      desk.slow!.complete();
+      await tour.settle(8);
+      expect(desk.kept, isEmpty);
+    });
+  });
+
   testWidgets('words that come while it saves are saved as well', (
     tester,
   ) async {
