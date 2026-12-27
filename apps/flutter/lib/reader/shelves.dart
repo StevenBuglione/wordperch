@@ -382,7 +382,7 @@ class _BookShelf extends State<BookShelf> {
           widget.session,
           book,
           height,
-          book.volumeNumber ?? '${i + 1}',
+          row.books.numberAt(i),
           selected: selected,
           fromEdge: widget.fromEdge,
         );

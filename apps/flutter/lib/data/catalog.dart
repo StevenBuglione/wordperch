@@ -344,3 +344,9 @@ class Catalog {
     return (reply: reply, tag: reply.headers['etag']);
   }
 }
+
+extension SeriesNumbers on List<CatalogBook> {
+  String? numberAt(int index) =>
+      this[index].volumeNumber ??
+      (any((book) => book.number != null) ? null : '${index + 1}');
+}
