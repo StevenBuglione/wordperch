@@ -69,6 +69,7 @@ class TiesLayout {
     final beside = [for (final id in scene.beside) named[id]!];
     String tie(int i) =>
         tieLabel(links, ring && i > 0 ? beside[i - 1].id : head, beside[i].id);
+    final led = ring ? wide - indent : wide;
     double wordsAt(double size) =>
         quote.isEmpty ? 0 : _tall('“$quote”', look.spoken(size), wide) + 26;
     for (; ease > .42; ease -= .06) {
@@ -84,10 +85,10 @@ class TiesLayout {
       others = [for (var i = 0; i < many; i++) other(i) * ease];
       tolds = [for (var i = 0; i < many; i++) math.max(17.0, told(i) * ease)];
       own =
-          _name(leader.name, first, wide).height +
+          _name(leader.name, first, led).height +
           (leader.detail.isEmpty
               ? 0
-              : _tall(leader.detail, look.detail(), wide) + 6);
+              : _tall(leader.detail, look.detail(), led) + 6);
       said = wordsAt(quoteSize(quote.length) * ease);
       tells = [
         for (var i = 0; i < many; i++)
@@ -114,13 +115,13 @@ class TiesLayout {
           for (final tell in tells) tell > 0 ? near : 0.0,
         ].fold(0.0, (sum, one) => sum + one);
     var y = top + math.max(0, room - taken) * (many == 0 ? .36 : .42);
-    y = _place(leader, first, Offset(ring ? inner : left, y), wide, look.first);
+    y = _place(leader, first, Offset(ring ? inner : left, y), led, look.first);
     if (leader.detail.isNotEmpty) {
-      final tall = _tall(leader.detail, look.detail(), wide);
+      final tall = _tall(leader.detail, look.detail(), led);
       phrases.add((
         of: head,
         words: leader.detail,
-        box: Rect.fromLTWH(ring ? inner : left, y + 6, wide, tall),
+        box: Rect.fromLTWH(ring ? inner : left, y + 6, led, tall),
         style: look.detail(),
         title: false,
       ));

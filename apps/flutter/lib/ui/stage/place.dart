@@ -182,6 +182,7 @@ class _PlacePictureState extends State<PlacePicture>
                       height: 48,
                       child: Semantics(
                         button: scope.asks,
+                        hint: scope.asks ? scope.copy.what(spot.name) : null,
                         label: [
                           spot.name,
                           for (final person in widget.people)

@@ -22,6 +22,12 @@ int phoneMotion(int ms) =>
 
 const crossfade = Duration(milliseconds: 160);
 
+extension Glide on ScrollPosition {
+  void glide(double to, Duration time) => time == Duration.zero
+      ? jumpTo(to)
+      : unawaited(animateTo(to, duration: time, curve: curve));
+}
+
 class SpringCurve extends Curve {
   SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
   final SpringSimulation _way;

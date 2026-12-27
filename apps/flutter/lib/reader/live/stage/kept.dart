@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/api.dart' show Json;
@@ -233,6 +235,48 @@ class _KeptPagesState extends State<_KeptPages> {
     run();
   };
 
+  Widget _picture(Json moment, EdgeInsets edge) => Semantics(
+    container: true,
+    sortKey: const OrdinalSortKey(0),
+    label: '${moment['plain']}',
+    image: true,
+    child: _KeptPicture(moment, widget.colors, inset: edge.top + 64),
+  );
+
+  Widget _read(Json moment, String source, Tones tone, EdgeInsets edge) =>
+      LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          padding: EdgeInsets.only(bottom: edge.bottom + 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: math.max(420, box.maxHeight * .72),
+                child: _picture(moment, edge),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: StageLook.margin,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 16,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text(
+                        '${moment['plain']}',
+                        style: type(17, color: tone.ink, height: 1.42),
+                      ),
+                    ),
+                    if (source.isNotEmpty) _source(source, tone),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
   Widget _source(String source, Tones tone) {
     final line = Text(
       source,
@@ -244,7 +288,7 @@ class _KeptPagesState extends State<_KeptPages> {
       ),
     );
     return switch (widget.visit) {
-      null => line,
+      null => Semantics(container: true, child: line),
       final visit => Press(
         source,
         _leaving(visit),
@@ -287,24 +331,23 @@ class _KeptPagesState extends State<_KeptPages> {
             itemBuilder: (context, i) {
               final moment = widget.moments[i];
               final source = keptSource(context, moment);
+              final large = MediaQuery.textScalerOf(context).scale(17) > 24;
+              if (large) return _read(moment, source, tone, edge);
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  Semantics(
-                    label: '${moment['plain']}',
-                    image: true,
-                    child: _KeptPicture(
-                      moment,
-                      widget.colors,
-                      inset: edge.top + 64,
-                    ),
-                  ),
+                  _picture(moment, edge),
                   if (source.isNotEmpty)
                     Positioned(
                       left: StageLook.margin,
                       right: StageLook.margin,
                       bottom: edge.bottom + 16,
-                      child: _source(source, tone),
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        sortKey: const OrdinalSortKey(1),
+                        child: _source(source, tone),
+                      ),
                     ),
                 ],
               );

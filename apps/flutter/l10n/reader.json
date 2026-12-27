@@ -4363,6 +4363,10 @@
     "en": "What is happening here?",
     "es": "¿Qué está pasando aquí?"
   },
+  "liveUnnamed": {
+    "en": "A name left out",
+    "es": "Un nombre sin decir"
+  },
   "liveReadOne": {
     "en": "You’ve read 1 chapter",
     "es": "Has leído 1 capítulo"
@@ -4430,6 +4434,14 @@
   "liveSetTo": {
     "en": "%1$s: %2$s",
     "es": "%1$s: %2$s"
+  },
+  "liveEarlier": {
+    "en": "Earlier picture",
+    "es": "Imagen anterior"
+  },
+  "liveLater": {
+    "en": "Later picture",
+    "es": "Imagen siguiente"
   },
   "liveBackToNow": {
     "en": "Back to now",
