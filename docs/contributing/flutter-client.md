@@ -678,6 +678,16 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
+`flutter_study_apart.py` covers saved study when the connection, the tab or the browser's storage goes. It serves a made-up library over HTTPS under `/private`, in Chromium and WebKit, and needs OpenSSL. It checks that:
+
+- a saved explanation and its passage open without a connection, and the reading place stays
+- a tab the browser dropped offline comes back to a page that says so, with the kept books and **Try again**. The Notebook itself needs the server after a reload
+- a card answered in a lost tab is sent once, although two tabs come back, and a second profile's later answer doesn't count again
+- with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
+- the next person in the same browser sees nothing of the one before, online or offline
+
+Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
+
 ### Typing with a screen reader on
 
 With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try that began at the moment of focus, and in none that began 0.1 seconds later. In Safari on the iPhone simulator, with its own keyboard, 16 of 34 tries lost everything without the script and none of 35 with it. Without the tree Flutter makes the input itself, and nothing was lost.

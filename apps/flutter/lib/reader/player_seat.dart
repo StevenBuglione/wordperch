@@ -18,6 +18,9 @@ class PlayerSeat implements HeldPlace {
   static Size barOf({required bool heard}) =>
       heard ? Size.square(PortraitDock.seat.height) : PortraitDock.seat;
 
+  static double besideOf({required bool heard}) =>
+      barOf(heard: heard).width + 18;
+
   static Rect cardOf({required bool heard}) => heard
       ? HeldCardSize.jacket.topLeft & const Size.square(_square)
       : HeldCardSize.jacket;

@@ -104,7 +104,9 @@ small format of its own and offers two agents.
 The app sends its own language in `open`. The server names it in what every voice and every agent behind a voice is told
 ("The reader uses WordPerch in English, so speak English until they use another language"), then asks them to answer in
 the language of the reader's latest words, spoken or typed, and to change when the reader does. A language the reader
-asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. The words
+asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. Nor do
+the server's own notes in a talk, which are always in English: what the reader did on the screen, where they talked over
+an answer, a picture that couldn't be shown, or the line that has the voice offer to go on after a silence. The words
 are in [`voice/tongue.rs`](../../../crates/intelligence/src/voice/tongue.rs), and the same ones reach a call with
 ChatGPT, a plugin's voice, the owner's service and the agent that draws the pictures. A talk opened without a language
 starts in English if the voice can't tell.

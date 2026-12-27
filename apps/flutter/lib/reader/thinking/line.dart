@@ -51,6 +51,13 @@ class ThinkingLine extends StatefulWidget {
 class _ThinkingLineState extends State<ThinkingLine> {
   final pace = ThinkingPace();
   Timer? _next;
+  bool _watched = false;
+  String? _ending;
+
+  void _toggle() {
+    _ending = null;
+    widget.toggle();
+  }
 
   @override
   void dispose() {
@@ -73,7 +80,7 @@ class _ThinkingLineState extends State<ThinkingLine> {
 
   @override
   Widget build(BuildContext context) {
-    final ThinkingLine(:thinking, :open, :toggle, :size, :instead) = widget;
+    final ThinkingLine(:thinking, :open, :size, :instead) = widget;
     final copy = context.words;
     final lines = ThinkingLine.linesAt(context, size);
     final item = thinking.working ? _waiting() : ThinkingPace.nothing;
@@ -88,6 +95,12 @@ class _ThinkingLineState extends State<ThinkingLine> {
     final spoken = thinking.working
         ? instead ?? copy.waitingAloud(item)
         : copy.settled(thinking, aloud: true);
+    if (thinking.working) {
+      _ending = null;
+    } else if (_watched) {
+      _ending = spoken;
+    }
+    _watched = thinking.working;
     final hint = switch ((shut, thinking.thought)) {
       (true, true) => copy.thinkingShow,
       (false, true) => copy.thinkingHide,
@@ -113,14 +126,14 @@ class _ThinkingLineState extends State<ThinkingLine> {
     );
     return Semantics(
       container: true,
-      liveRegion: thinking.working && widget.announces,
+      liveRegion: widget.announces && (thinking.working || spoken == _ending),
       expanded: opens ? open : null,
       label: opens ? null : spoken,
       excludeSemantics: !opens,
       child: opens
           ? Press(
               '$spoken. $hint',
-              toggle,
+              _toggle,
               line,
               grow: false,
               pointerFeedback: false,

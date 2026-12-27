@@ -82,6 +82,15 @@ pub(super) const KINDS: &[Kind] = &[
         )
     },
     Kind {
+        newer: &["asked"],
+        only: "asked=1 OR state='left'",
+        ..kind(
+            "answers about which book it is",
+            "book_lookup",
+            &["connection_id", "book"],
+        )
+    },
+    Kind {
         only: "version IN (SELECT d.version FROM person_detail d WHERE d.origin='admin')",
         ..kind("portraits of authors", "person_portrait", &["version"])
     },

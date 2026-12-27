@@ -86,6 +86,20 @@ fn an_old_sync_is_queued_again_once() {
 }
 
 #[test]
+fn a_library_without_a_book_is_asked_again_after_a_minute() {
+    let library = Library::syncing();
+    library.end_sync(NOW - EMPTY_FRESH_SECONDS);
+    assert!(!library.store.read(|db| stale::<Tested>(db, &asked())).unwrap());
+    library
+        .db
+        .execute("UPDATE catalog_sync SET series_total=0, series_done=0", [])
+        .unwrap();
+    assert!(library.store.read(|db| stale::<Tested>(db, &asked())).unwrap());
+    library.end_sync(NOW - EMPTY_FRESH_SECONDS + 1);
+    assert!(!library.store.read(|db| stale::<Tested>(db, &asked())).unwrap());
+}
+
+#[test]
 fn a_library_that_did_not_answer_may_be_asked_sooner_than_one_that_answered_wrongly() {
     let library = Library::syncing();
     let due_after = |failure: &str| {

@@ -23576,6 +23576,7 @@ final class ServerUpdate {
     required this.install,
     required this.whatsNew,
     this.automatic,
+    this.setAside,
     this.back,
     this.change,
   });
@@ -23590,6 +23591,7 @@ final class ServerUpdate {
     install: switch (json['install']) { final v? => ServerUpdateInstall.fromJson(v), _ => throw const FormatException('install') },
     whatsNew: switch (json['whatsNew']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('whatsNew') },
     automatic: switch (json['automatic']) { null => null, final v => v as bool },
+    setAside: switch (json['setAside']) { null => null, final v => v as bool },
     back: switch (json['back']) { null => null, final v => ServerBack.fromJson(v as Json) },
     change: switch (json['change']) { null => null, final v => ServerChange.fromJson(v as Json) },
   );
@@ -23603,6 +23605,7 @@ final class ServerUpdate {
   final ServerUpdateInstall install;
   final List<String> whatsNew;
   final bool? automatic;
+  final bool? setAside;
   final ServerBack? back;
   final ServerChange? change;
 
@@ -23616,6 +23619,7 @@ final class ServerUpdate {
     'install': install.toJson(),
     'whatsNew': whatsNew,
     if (automatic != null) 'automatic': automatic!,
+    if (setAside != null) 'setAside': setAside!,
     if (back != null) 'back': back!.toJson(),
     if (change != null) 'change': change!.toJson(),
   };

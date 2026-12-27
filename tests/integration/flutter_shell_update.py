@@ -31,6 +31,9 @@ def alternate(build):
     shutil.rmtree(build / "opening")
     shutil.copytree(FLUTTER / "web_reader/opening", build / "opening")
     subprocess.run([sys.executable, FLUTTER / "tool/openings.py", build], check=True)
+    letters, = (path.name for path in (build / "letters").iterdir() if path.is_dir())
+    worker = build / "sw.js"
+    worker.write_text(worker.read_text().replace("@LETTERS@", letters))
     script = build / "startup.js"
     script.write_bytes(b"window.alternateRelease = true;\n" + script.read_bytes())
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)

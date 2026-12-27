@@ -10,6 +10,7 @@ import '../ui/navigation_mark.dart';
 import '../ui/phone_tab_places.dart';
 import '../ui/phone_tabs.dart';
 import 'destinations.dart';
+import 'dock_push.dart';
 import 'dock_scroll.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
@@ -180,6 +181,7 @@ class _ListeningBarState extends State<_ListeningBar>
     value: widget.fold?.value ?? (widget.compact ? 1 : 0),
   )..addListener(_tell);
   late final _squeeze = AnimationController.unbounded(vsync: this, value: 0);
+  final _down = DockDown();
   bool _reduced = false;
 
   void _press() {
@@ -241,12 +243,15 @@ class _ListeningBarState extends State<_ListeningBar>
     widget.squeeze?.removeListener(_press);
     _squeeze.dispose();
     _position.dispose();
+    _down.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      displayOf(context).short ? _landscape(context) : _portrait(context);
+  Widget build(BuildContext context) => DockPush(
+    _down,
+    child: displayOf(context).short ? _landscape(context) : _portrait(context),
+  );
 
   Widget _landscape(BuildContext context) {
     final yielding = DockYield.of(context);
@@ -357,11 +362,15 @@ class _ListeningBarState extends State<_ListeningBar>
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: PortraitDock.tabs,
+            ValueListenableBuilder(
+              valueListenable: _down,
+              builder: (context, down, tabs) => Positioned(
+                left: 0,
+                right: 0,
+                bottom: -down,
+                height: PortraitDock.tabs,
+                child: tabs!,
+              ),
               child: PhoneTabFold(
                 motion: motion,
                 places: places,

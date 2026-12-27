@@ -159,6 +159,43 @@ fn the_books_are_counted_once_the_first_sync_ends_though_nobody_opened_the_libra
 }
 
 #[test]
+fn the_first_books_of_an_empty_library_are_ready_only_when_all_of_them_are_stored() {
+    let (_dir, store) = store();
+    let ready = || {
+        store
+            .read(|db| -> wordperch_store::Result<_> { Ok(sync::ready(db, "ann", "c1")?) })
+            .unwrap()
+    };
+    let begins = |at: i64, total: usize| {
+        store
+            .write(|tx| -> wordperch_store::Result<()> {
+                sync::begin(tx, "ann", "c1", at)?;
+                Ok(sync::totals(tx, "ann", "c1", total, 0)?)
+            })
+            .unwrap();
+    };
+    let ends = |at: i64| {
+        store
+            .write(|tx| -> wordperch_store::Result<()> { Ok(sync::finish(tx, finished(&["1".to_owned()]), at)?) })
+            .unwrap();
+    };
+    begins(100, 0);
+    ends(101);
+    assert!(!ready(), "there is nothing to show");
+    begins(200, 2);
+    assert!(!ready(), "the books are not stored yet");
+    let state = store
+        .read(|db| -> wordperch_store::Result<_> { Ok(sync::state(db, "ann", "c1")?) })
+        .unwrap()
+        .unwrap();
+    assert_eq!((state.finished_at, state.series_total), (None, 2));
+    ends(201);
+    assert!(ready());
+    begins(300, 3);
+    assert!(ready(), "the books of before are still there to show");
+}
+
+#[test]
 fn books_added_or_taken_away_later_change_the_count() {
     let (_dir, store) = store();
     let mut listed = vec![
