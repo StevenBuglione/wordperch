@@ -179,9 +179,9 @@
     <string name="address_about">Los teléfonos necesitan una dirección segura. WordPerch puede crear una con tu propia cuenta de Tailscale, que es gratis para uso personal.</string>
     <string name="address_who">¿Quién usará este servidor?</string>
     <string name="address_mine">Solo mis dispositivos</string>
-    <string name="address_mine_note">Cada uno necesita la aplicación de Tailscale con tu cuenta.</string>
+    <string name="address_mine_note">Cada uno necesita la app de Tailscale con tu cuenta.</string>
     <string name="address_family">También mi familia</string>
-    <string name="address_family_note">Sus teléfonos no necesitan otra aplicación, pero cualquiera en internet podrá llegar a la página de inicio de sesión.</string>
+    <string name="address_family_note">Sus teléfonos no necesitan otra app, pero cualquiera en internet podrá llegar a la página de inicio de sesión.</string>
     <string name="address_public_note">El certificado es de Let’s Encrypt. Al crear una dirección aceptas sus condiciones. La dirección lleva un nombre al azar y el de tu red de Tailscale, y aparece en una lista pública.</string>
     <string name="address_terms">Condiciones de Let’s Encrypt</string>
     <string name="address_make">Crear una dirección segura</string>
@@ -208,7 +208,7 @@
     <string name="address_yours">La dirección de tu servidor</string>
     <string name="address_copy">Copiar la dirección</string>
     <string name="address_open">Abrir esta dirección</string>
-    <string name="address_mine_ready">Tu teléfono necesita la aplicación de Tailscale con la misma cuenta. Después usa esta dirección en WordPerch.</string>
+    <string name="address_mine_ready">Tu teléfono necesita la app de Tailscale con la misma cuenta. Después usa esta dirección en WordPerch.</string>
     <string name="address_family_ready">Usa esta dirección en WordPerch en cualquier teléfono.</string>
     <string name="address_signed_in">Sesión de Tailscale</string>
     <string name="address_until">Hasta el %1$s</string>

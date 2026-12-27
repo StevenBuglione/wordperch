@@ -61,7 +61,7 @@
     <string name="settings_speed">Velocidad</string>
     <string name="settings_speak_question">Decir una pregunta</string>
     <string name="settings_mic_ready">Micrófono listo</string>
-    <string name="settings_type_instead">Escribe en su lugar</string>
+    <string name="settings_type_instead">Escribirla</string>
     <string name="settings_speak_question_note">Toca el micrófono en cualquier parte para preguntar en voz alta.</string>
     <string name="settings_no_speech_input">Este dispositivo no tiene entrada de voz.</string>
     <string name="settings_keep_ask_history">Conservar el historial de preguntas durante</string>
@@ -338,7 +338,7 @@
         <item quantity="other">%1$s libros no están en tu biblioteca aquí: %2$s.</item>
     </plurals>
     <string name="settings_preview">Vista previa</string>
-    <string name="settings_preview_text">Las farolas del puerto se encendieron una a una, y los barcos se mecían en sus amarras.</string>
+    <string name="settings_preview_text">Las luces del puerto se encendieron una a una y las barcas se mecían en sus amarras.</string>
     <string name="settings_feature_keep">Guardar en este dispositivo</string>
     <string name="settings_feature_data">Tus datos</string>
     <string name="settings_kavita_auth_key">Auth Key de Kavita</string>
@@ -449,7 +449,7 @@
     <string name="settings_no_fonts">Aún no hay tipos de letra.</string>
     <string name="settings_typeface_removed">Este tipo de letra se eliminó.</string>
     <string name="settings_font_sample">Muestra</string>
-    <string name="settings_font_sample_han">文漢 Las farolas del puerto se encendieron una a una.</string>
+    <string name="settings_font_sample_han">文漢 Las luces del puerto se encendieron una a una.</string>
     <string name="settings_your_typeface">Tu tipo de letra para leer</string>
     <string name="settings_read_in">Leer en %1$s</string>
     <string name="settings_use">Usar</string>
@@ -536,7 +536,7 @@
     <string name="problem_unreachable">No se puede conectar con tu servidor. Revisa la conexión e inténtalo de nuevo.</string>
     <string name="problem_item_gone">Este elemento ya no está en tu biblioteca.</string>
     <string name="problem_unknown">No ha funcionado. Inténtalo de nuevo.</string>
-    <string name="problem_update_app">Actualiza la aplicación para seguir usando este servidor.</string>
+    <string name="problem_update_app">Actualiza la app para seguir usando este servidor.</string>
     <string name="problem_last_sign_in">Conserva al menos una forma de iniciar sesión.</string>
     <string name="settings_export_zip_note">Notas en Markdown, lecturas en CSV, Preguntar en JSON y wordperch.json para recuperarlo todo.</string>
     <string name="settings_export_zip_help">Incluye una copia de seguridad y los archivos Markdown, CSV y JSON que elijas.</string>
@@ -564,7 +564,7 @@
         <item quantity="one">%1$s posición</item>
         <item quantity="other">%1$s posiciones</item>
     </plurals>
-    <string name="settings_alerts_through_push">tu aplicación UnifiedPush, desde tu servidor</string>
+    <string name="settings_alerts_through_push">tu app UnifiedPush, desde tu servidor</string>
     <string name="settings_alerts_through_relay">el relé de tu servidor, que despierta a WordPerch para comprobarlo</string>
     <string name="settings_alerts_through_browser">el servicio de avisos de este navegador</string>
     <string name="settings_activity_speed">%1$d ppm en los últimos 30 días</string>
@@ -572,7 +572,7 @@
     <string name="settings_goal_range">Elige entre 1 y %1$d</string>
     <string name="connect_result_linked">Tu cuenta de %1$s está vinculada. Desde ahora puedes usarla para iniciar sesión.</string>
     <string name="connect_result_not_linked">Esa cuenta de %1$s aún no está vinculada a ningún lector de aquí. Inicia sesión con tu cuenta de WordPerch y vincúlala en Ajustes.</string>
-    <string name="connect_result_account_needed">Termina primero tu cuenta de WordPerch. Si no tienes la sesión iniciada, pide al administrador un código de acceso.</string>
+    <string name="connect_result_account_needed">Completa primero tu cuenta de WordPerch. Si no tienes la sesión iniciada, pide al administrador un código de acceso.</string>
     <string name="connect_result_in_use">Esa cuenta de %1$s ya está vinculada a otro lector.</string>
     <string name="connect_result_denied">Tu cuenta de %1$s no tiene permiso para usar este servidor. Pregunta a su propietario.</string>
     <string name="connect_result_cancelled">Se canceló el inicio de sesión con %1$s.</string>

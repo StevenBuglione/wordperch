@@ -7,6 +7,7 @@ import '../../domain/note_markup.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/cover_lift.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../book_year.dart';
@@ -30,13 +31,14 @@ class MatchTile extends StatelessWidget {
     this.book = true,
     this.seat = 64,
     this.held,
+    this.spoken = false,
     super.key,
   });
   final Widget Function(Widget row, double radius)? held;
   final String title, detail;
   final Widget leading;
   final VoidCallback open;
-  final bool featured, book;
+  final bool featured, book, spoken;
   final double seat;
   final int percent;
   @override
@@ -44,6 +46,7 @@ class MatchTile extends StatelessWidget {
     final d = displayOf(context);
     final tv = d.couch;
     final phone = d.mobile && !d.short;
+    final whole = spoken && stacksRows(context);
     final radius = featured || tv ? 18.0 : 12.0;
     final row = Container(
       padding: phone
@@ -96,7 +99,7 @@ class MatchTile extends StatelessWidget {
                       ? (featured ? FontWeight.w700 : FontWeight.w600)
                       : null,
                   tracking: d.mobile ? -.45 : 0,
-                  lines: 2,
+                  lines: whole ? null : 2,
                   phone: PhoneText.body,
                 ),
                 if (detail.isNotEmpty)
@@ -111,7 +114,9 @@ class MatchTile extends StatelessWidget {
                         : 13,
                     color: muted,
                     tracking: phone ? -.25 : 0,
-                    lines: phone
+                    lines: whole
+                        ? null
+                        : phone
                         ? 3
                         : featured
                         ? 2
@@ -441,6 +446,7 @@ class AskMatch extends StatelessWidget {
             : spark,
         open,
         book: false,
+        spoken: true,
         seat: snug ? 54 : 64,
       );
     }

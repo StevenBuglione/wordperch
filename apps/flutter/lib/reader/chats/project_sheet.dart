@@ -9,6 +9,7 @@ import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -362,6 +363,7 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final (plain, whole) = lines == 1 ? hinted(context, hint) : (hint, null);
     return TextField(
       controller: field,
       autofocus: autofocus,
@@ -374,7 +376,8 @@ class _Line extends StatelessWidget {
       style: type(size, color: tone.ink, weight: weight, height: 1.3),
       cursorColor: tone.accent,
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: plain,
+        hint: whole,
         counterText: '',
         filled: true,
         fillColor: tone.control,

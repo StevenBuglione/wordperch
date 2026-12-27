@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'hint_ink.dart';
 import 'unbroken.dart';
 import 'worded_end.dart';
 
@@ -34,3 +35,9 @@ InputDecoration labelled(BuildContext context, String words, {Widget? end}) {
   final (plain, whole) = WholeLabel.of(context, words);
   return InputDecoration(labelText: plain, label: whole, suffixIcon: end);
 }
+
+(String?, Widget?) hinted(BuildContext context, String words) => WholeLabel.of(
+  context,
+  words,
+  Theme.of(context).textTheme.bodyLarge?.copyWith(color: hintInk(context)),
+);

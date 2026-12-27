@@ -189,7 +189,7 @@
   },
   "clientConnectAnAIAppOverMCP": {
     "en": "Connect an AI app over MCP",
-    "es": "Conectar una aplicación de IA por MCP"
+    "es": "Conectar una app de IA por MCP"
   },
   "clientConnectAnotherLibraryAccount": {
     "en": "Connect another library account.",
@@ -353,7 +353,7 @@
   },
   "clientForANotesAppSuchAsObsidian": {
     "en": "For a notes app such as Obsidian. Each passage is quoted with your notes and tags.",
-    "es": "Para una aplicación de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas."
+    "es": "Para una app de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas."
   },
   "clientForASpreadsheetEachRowIncludesThe": {
     "en": "For a spreadsheet. Each row includes the book, chapter, note, tags and dates.",
@@ -445,7 +445,7 @@
   },
   "clientLetAnAIAppLookUpYour": {
     "en": "Let an AI app look up your books, notes and reading.",
-    "es": "Permite que una aplicación de IA consulte tus libros, notas y lecturas."
+    "es": "Permite que una app de IA consulte tus libros, notas y lecturas."
   },
   "clientLetYourScriptsReadYourLibraryNotes": {
     "en": "Let your scripts read your library, notes and progress, or add notes.",
@@ -3853,7 +3853,7 @@
   },
   "finishAccountTitle": {
     "en": "Finish your WordPerch account",
-    "es": "Termina tu cuenta de WordPerch"
+    "es": "Completa tu cuenta de WordPerch"
   },
   "finishAccountRow": {
     "en": "Choose a password and run your server from this phone",
@@ -4741,7 +4741,7 @@
   },
   "finishAccountLeaveNote": {
     "en": "You haven’t finished your WordPerch account. To get back in, you’ll need a code from the admin.",
-    "es": "No has terminado tu cuenta de WordPerch. Para volver a entrar necesitarás un código del administrador."
+    "es": "No has completado tu cuenta de WordPerch. Para volver a entrar necesitarás un código del administrador."
   },
   "kavitaConnect": {
     "en": "Connect Kavita",
@@ -4989,7 +4989,7 @@
   },
   "diagnosticsAppVersion": {
     "en": "App",
-    "es": "Aplicación"
+    "es": "App"
   },
   "diagnosticsServerVersion": {
     "en": "Server",
@@ -6849,11 +6849,11 @@
   },
   "ownerLibraryMovePlaces": {
     "en": "Places in those books",
-    "es": "Puntos de lectura en esos libros"
+    "es": "Posiciones de lectura en esos libros"
   },
   "ownerLibraryMoveKeptNote": {
     "en": "Places, notes and highlights stay with those books. They don’t show up in the new Kavita’s books by themselves.",
-    "es": "Los puntos de lectura, las notas y los resaltados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
+    "es": "Las posiciones de lectura, las notas y los resaltados se quedan con esos libros. No aparecen solos en los libros del nuevo Kavita."
   },
   "ownerLibraryMoveNow": {
     "en": "Move to this Kavita",
@@ -9725,7 +9725,7 @@
   },
   "wideAppsNote": {
     "en": "Read your books in another app",
-    "es": "Lee tus libros en otra aplicación"
+    "es": "Lee tus libros en otra app"
   },
   "widePluginsNote": {
     "en": "What plugins may see of yours",

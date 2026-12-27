@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../artwork.dart';
 import '../cover_press.dart';
 import '../i18n/language.dart';
@@ -73,6 +74,17 @@ class _GridBook extends StatelessWidget {
   final double cell;
   final bool named;
 
+  Widget _standing(BuildContext context) {
+    final byline = named && book.startedIn == null;
+    final said = text(
+      (byline ? book.author : bookStanding(context, book)) ?? '',
+      PhoneText.note.size,
+      lines: 1,
+      color: quiet(context),
+    );
+    return byline ? said : FitLine(said);
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -108,15 +120,7 @@ class _GridBook extends StatelessWidget {
               height: MediaQuery.textScalerOf(context).scale(13) * 1.3,
               child: book.status == 'reading' && book.share != null
                   ? Center(child: PlaceLine(book.percent))
-                  : text(
-                      (named && book.startedIn == null
-                              ? book.author
-                              : bookStanding(context, book)) ??
-                          '',
-                      PhoneText.note.size,
-                      lines: 1,
-                      color: quiet(context),
-                    ),
+                  : _standing(context),
             ),
           ],
         ),
@@ -127,7 +131,7 @@ class _GridBook extends StatelessWidget {
 
 String? bookStanding(BuildContext context, CatalogBook book) =>
     switch (book.status) {
-      'finished' => context.words.libraryFilterFinished,
+      'finished' => context.words.libraryStatusFinished,
       'reading' => soFar(context, book),
       _ => readingLength(context, book),
     };

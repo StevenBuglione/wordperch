@@ -72,7 +72,7 @@
     <string name="setup_welcome_body">Tres opciones para que WordPerch sea tuyo en este dispositivo. Puedes cambiar cualquiera en Ajustes.</string>
     <string name="setup_open_books_in">Abrir los libros en</string>
     <string name="setup_open_books_in_note">Enfoque y Escuchar esperan a que pulses Reproducir.</string>
-    <string name="setup_theme_note">El aspecto de la aplicación.</string>
+    <string name="setup_theme_note">El aspecto de la app.</string>
     <string name="setup_start_reading">Empezar a leer</string>
     <string name="setup_signin_signing_in">Iniciando sesión…</string>
     <string name="setup_signin_continue_with">Continuar con %1$s</string>

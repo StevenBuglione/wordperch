@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reader_account.dart';
 import '../domain/personalization.dart';
+import '../ui/unbroken.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -27,7 +28,7 @@ class TabSettings extends StatelessWidget {
       void change(bool value) => save(field, value);
       return SwitchListTile(
         value: enabled,
-        title: Text(label),
+        title: Unbroken.of(context, Text(label)),
         onChanged: change,
       );
     }
@@ -55,9 +56,12 @@ class TabSettings extends StatelessWidget {
             onTap: home,
           ),
           ListTile(
-            title: Text(
-              words.settingsNavigation,
-              style: Theme.of(context).textTheme.titleLarge,
+            title: Unbroken.of(
+              context,
+              Text(
+                words.settingsNavigation,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
             ),
           ),
           ListTile(
