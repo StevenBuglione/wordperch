@@ -500,7 +500,7 @@ impl AccountProvider for ClaudeProvider {
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async move {
             let Some(program) = self.0.session(reader, false).await? else {
-                return Ok(Disconnection::Removed);
+                return Ok(Disconnection::Absent);
             };
             let after = sign_out(&program, &self.0.times).await.ok();
             if after != Some(AccountState::SignedOut) {

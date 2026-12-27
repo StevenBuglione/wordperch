@@ -87,8 +87,10 @@ def verify(browser, comic=False):
             assert cached and all(url.startswith(wp.origin + "/reader/") and "?" not in url for url in cached)
             click(page, "Back")
             click(page, "Library")
-            expect(page.get_by_role("heading", name="On this phone", exact=True)).to_be_visible()
+            # A library of fewer than eight books shows only the books, without a heading for the saved ones.
+            expect(page.get_by_role("heading", name="Library", exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
+            click(page, "Resume")
             expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
             click(page, "Close book")
             assert not errors, errors

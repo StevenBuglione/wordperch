@@ -26,6 +26,17 @@ pub trait Accounts<D: Db, P: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 
     fn entries(&self) -> Result<Vec<Entry<D, P>>, D::Failure>;
     fn routes(&self) -> Result<Vec<Arc<P::AccountRoute>>, D::Failure>;
     fn get(&self, id: &str) -> Result<Entry<D, P>, D::Failure>;
+    fn unresolved(&self, reader: &str) -> Result<Vec<Unresolved>, D::Failure>;
+    fn settle(&self, reader: &str, id: &str) -> Result<(), D::Failure>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unresolved {
+    pub provider: String,
+    pub label: String,
+    pub page: Option<String>,
+    pub held: bool,
+    pub since: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

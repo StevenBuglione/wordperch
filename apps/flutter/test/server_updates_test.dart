@@ -160,7 +160,7 @@ void main() {
   testWidgets('going back says what happens to newer writing', (tester) async {
     for (final (keeps, told) in [
       (true, 'Everything written since the update stays'),
-      (false, 'You lose everything written since the update.'),
+      (false, 'What readers wrote since the update comes along'),
     ]) {
       final server = FakeUpdates(
         updateState(updated: true, more: updateBack(keepsWriting: keeps)),

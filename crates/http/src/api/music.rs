@@ -14,18 +14,17 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::watch;
 use wordperch_contract::types::{MusicCapabilities, MusicSource, MusicSources, PluginData, PluginPayer};
 use wordperch_music_api::{Access as _, Capabilities, Control, Extra, Failure, List, Plays, Source};
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok};
+use super::listeners::Listeners;
 use super::reading::signed_in;
 use super::support::error;
 use crate::Services;
-
-const MOST_LISTENERS: usize = 64;
 
 #[derive(Debug, Clone)]
 pub(super) struct Route {
@@ -147,19 +146,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     Ok(finish(Private::Before, result))
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(super) struct State {
-    listeners: Arc<Semaphore>,
+    listeners: Listeners,
     access: watch::Sender<()>,
-}
-
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            listeners: Arc::new(Semaphore::new(MOST_LISTENERS)),
-            access: watch::Sender::default(),
-        }
-    }
 }
 
 #[derive(Debug, Clone)]

@@ -10,7 +10,7 @@ typedef CoverFetch = Future<SizedCover> Function(String id, CoverSize size);
 class _Held {
   _Held(this.size);
   CoverSize size;
-  bool sent = false;
+  bool sent = false, failed = false;
   int weight = 0;
   late final Future<MemoryImage?> picture;
 }
@@ -100,15 +100,16 @@ class HeldCovers {
       bytes = reply.bytes;
       held.size = reply.size;
     } on Object {
-      return _other(held, all);
+      held.failed = true;
+      return _other(all);
     }
     if (bytes == null || bytes.isEmpty) return null;
     held.weight = bytes.length;
     return MemoryImage(bytes);
   }
 
-  Future<MemoryImage?> _other(_Held failed, List<_Held> all) async {
-    final others = all.where((one) => one != failed && one.sent).toList();
+  Future<MemoryImage?> _other(List<_Held> all) async {
+    final others = all.where((one) => one.sent && !one.failed).toList();
     if (others.isEmpty) return null;
     return others.last.picture;
   }

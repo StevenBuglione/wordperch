@@ -14,7 +14,7 @@ import server_setup
 from server_nights import call, done, opens_book
 
 FOLDER = "/home/ada/.local/share/wordperch"
-MARKER = "SELECT count(*) FROM sqlite_master WHERE name='machine_test_marker'"
+SCHEMA = "SELECT max(CAST(version AS INTEGER)) FROM flyway_schema_history WHERE success=1"
 # It changes the database like the real server, stops, and leaves a process that runs and never answers.
 NEVER_READY = """#!/bin/sh
 if [ $# -eq 0 ] && [ "$WORDPERCH_REHEARSAL" != 1 ]; then
@@ -33,6 +33,7 @@ class Reader:
         self.name = done(machine, "jar", "GET", "me")["id"]
         self.page = self.text()
         self.kept = self.files()
+        self.schema = wp.sql(SCHEMA)[0][0]
 
     def call(self, method, path, body=None, headers=()):
         return done(self.machine, "jar", method, f"{self.edition}/{path}", body, headers)
@@ -57,7 +58,8 @@ class Reader:
         found = self.call("GET", "progress")
         assert (found["href"], found["offset"]) == (self.block["href"], place), found
         assert self.files() == self.kept
-        assert self.wp.sql(MARKER) == [[int(newer_database)]]
+        schema = self.wp.sql(SCHEMA)[0][0]
+        assert schema > self.schema if newer_database else schema == self.schema, (schema, self.schema)
 
 
 def begins(machine, wp, book):
@@ -86,11 +88,11 @@ def check(machine, wp, files, book):
     say("updated to a version with a newer database and read on")
 
     kept = wp.ask("rollback")["kept"]
-    assert kept["writes"] >= 1, kept
-    reader.finds(one, 40, False)
+    assert kept["brought"] >= 1 and not kept["addBack"], kept
+    reader.finds(one, 90, False)
     machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(kept['file'])}")
     reader.finds(one, 90, False)
-    say("went back to the older database, and what was read since came along from the kept file")
+    say("went back to the older database, and what was read since came along")
 
     began = time.monotonic()
     problem = wp.ask("update --file stuck.tar --unsigned", expected=6, timeout=1200)

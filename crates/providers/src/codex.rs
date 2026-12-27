@@ -20,6 +20,7 @@ mod catalog;
 mod containers;
 mod early;
 mod image;
+mod revoke;
 mod run;
 mod sign_in;
 mod stream;
@@ -29,6 +30,7 @@ mod webrtc;
 
 pub use containers::{CodexContainers, Home, environment, login_arguments, prompt, schema};
 pub use image::{archive_layout, layout, plan, qualification, unpack};
+pub use revoke::ENDPOINT as REVOKE;
 pub use stream::{
     Answer, DevicePrompt, INSTRUCTIONS, account, compact, passage_answer, prompt as device_prompt, refusal, secrets,
     setting_off, valid_passage,
@@ -163,6 +165,7 @@ struct Inner {
     early: early::Early,
     listed: Mutex<HashMap<String, Vec<Model>>>,
     bundled: catalog::Bundled,
+    revoke: Option<String>,
 }
 
 #[derive(Clone)]
@@ -176,6 +179,16 @@ impl std::fmt::Debug for CodexProvider {
 
 impl CodexProvider {
     pub fn new(hosting: Hosting, vault: Vault, model: Option<String>, times: Times) -> Self {
+        Self::revoking(hosting, vault, model, times, None)
+    }
+
+    pub fn revoking(
+        hosting: Hosting,
+        vault: Vault,
+        model: Option<String>,
+        times: Times,
+        revoke: Option<String>,
+    ) -> Self {
         Self(Arc::new(Inner {
             hosting,
             vault,
@@ -186,6 +199,7 @@ impl CodexProvider {
             early: early::Early::default(),
             listed: Mutex::default(),
             bundled: catalog::Bundled::default(),
+            revoke,
         }))
     }
 
@@ -403,6 +417,10 @@ impl AccountProvider for CodexProvider {
 
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(self.0.disconnect(reader))
+    }
+
+    fn ends_access(&self) -> bool {
+        self.0.revoke.is_some()
     }
 
     fn stand_by(&self, reader: &str) {

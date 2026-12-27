@@ -28,7 +28,16 @@ Choose a provider in the list. Sign in through the provider's own browser page, 
 
 ## Understand your settings
 
-**Default model** shows the effective default and where it runs. Tap it to change the model. **By feature** lists exceptions. A favorite has no effect on automatic selection until you turn on **Use favorites for Automatic**. When the selected model is unavailable, WordPerch keeps the preference. You can use the source passages instead.
+**Default model** shows the effective default and where it runs. Tap it to change the model. **By feature** lists exceptions. Each feature says which account answers and why: you chose it for this feature, it is your default, or it was picked automatically. **Reset** takes your choice for that feature away. A favorite has no effect on automatic selection until you turn on **Use favorites for Automatic**.
+
+The first of these that applies decides what answers:
+
+1. A book you keep private is never sent to AI, whatever you chose.
+2. The account you chose for this chat or feature.
+3. The account you chose as your default.
+4. **Automatic**, which takes the account you used last and goes on to the next connected one.
+
+An account you chose is never replaced by another one, because another plan could pay. If it was disconnected, signed out or removed, WordPerch keeps your choice, sends nothing and says so: "Claude isn't connected any more. Nothing was sent." **Choose another** picks a different account and **Reset** goes back to the choice before it, or to Automatic. A chat has only **Choose another**. An account that is still starting or being checked isn't missing, and WordPerch waits for it. Live voice follows the same rule and says it aloud, and a TV asks you to choose on your phone. Your choices are kept on the server, so every device you sign in on shows the same ones.
 
 **Requests and costs**, called **Recent activity** on wider screens, shows the last 20 study requests from the past 30 days. A count marked **unconfirmed** means WordPerch lost the outcome. It does not tell you whether a provider deducted credits. For a ChatGPT request, open **Manage usage** before trying again.
 

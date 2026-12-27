@@ -205,7 +205,7 @@ pub async fn each_reader_uses_only_their_own_account(kit: &mut Kit) -> anyhow::R
     assert_eq!(refused.problem, Problem::SignedOut);
     assert_eq!(
         accounts.disconnect("reader-c").await.expected("disconnect")?,
-        Disconnection::Removed
+        Disconnection::Absent
     );
     Ok(())
 }

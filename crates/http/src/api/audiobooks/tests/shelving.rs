@@ -162,16 +162,27 @@ async fn an_audiobook_stands_among_the_books() {
         (
             &recording["alone"],
             &recording["playable"],
+            &recording["format"],
             &recording["narrator"],
             &recording["lengthMs"]
         ),
-        (&json!(true), &json!(true), &json!("N. Reader"), &json!(120_000))
+        (
+            &json!(true),
+            &json!(true),
+            &json!("mp3"),
+            &json!("N. Reader"),
+            &json!(120_000)
+        )
     );
     assert_eq!(
         (&recording["percent"], &recording["latest"]),
         (&Value::Null, &json!(false))
     );
     assert_eq!(tide["coverState"], Value::Null);
+    let mix = "UPDATE audiobook_part SET format=? WHERE part=1";
+    assert_eq!(shelf.house.db.execute(mix, ["ogg"]).unwrap(), 1);
+    assert_eq!(shelf.only().await["recording"]["format"], Value::Null);
+    assert_eq!(shelf.house.db.execute(mix, ["mp3"]).unwrap(), 1);
 
     shelf.put("orchard.epub", &text("The Orchard", ""));
     shelf.scan().await;

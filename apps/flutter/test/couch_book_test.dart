@@ -6,6 +6,7 @@ import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/data/plays_here.dart';
 import 'package:wordperch_playground/reader/front/couch/book.dart';
 import 'package:wordperch_playground/reader/front/couch/chapters.dart';
 import 'package:wordperch_playground/reader/front/couch/details.dart';
@@ -123,6 +124,28 @@ void main() {
     await open(tester, json);
     expect(card('PLAYING NOW'), findsOneWidget);
     expect(card('READING NOW'), findsNothing);
+  });
+
+  testWidgets('a recording this TV cannot play says so instead of Listen', (
+    tester,
+  ) async {
+    addTearDown(() => unheardFormats.value = const {});
+    unheardFormats.value = {'ogg'};
+    final json = _book();
+    json['book'] = {
+      ...json['book'] as Json,
+      'recording': {
+        'id': 'a',
+        'alone': true,
+        'playable': true,
+        'format': 'ogg',
+        'latest': true,
+      },
+    };
+    final (_, did) = await open(tester, json);
+    expect(find.textContaining('in the Ogg format'), findsOneWidget);
+    expect(find.textContaining('Listen'), findsNothing);
+    expect(did, isEmpty);
   });
 
   testWidgets('a book with parts has a tab for each', (tester) async {

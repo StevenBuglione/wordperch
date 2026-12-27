@@ -9678,6 +9678,34 @@
     "en": "Disconnect this account from WordPerch on all your devices? You can check access at %1$s.",
     "es": "¿Desconectar esta cuenta de WordPerch en todos tus dispositivos? Puedes comprobar el acceso en %1$s."
   },
+  "aiAccessRevoked": {
+    "en": "%1$s confirmed that this sign-in has ended. There’s nothing more to do.",
+    "es": "%1$s confirmó que esta sesión terminó. No tienes que hacer nada más."
+  },
+  "aiAccessOpenKey": {
+    "en": "Your key is removed from WordPerch. It still works at %1$s until you delete it at %2$s.",
+    "es": "Tu clave se quitó de WordPerch. Sigue funcionando en %1$s hasta que la elimines en %2$s."
+  },
+  "aiAccessOpen": {
+    "en": "WordPerch removed its sign-in. It can’t check whether %1$s ended it too. You can do that at %2$s.",
+    "es": "WordPerch quitó su sesión. No puede comprobar si %1$s también la terminó. Puedes hacerlo en %2$s."
+  },
+  "aiAccessCheck": {
+    "en": "Check your %1$s access",
+    "es": "Comprueba tu acceso a %1$s"
+  },
+  "aiAccessUnsureNote": {
+    "en": "WordPerch removed its sign-in, but %1$s didn’t confirm that it ended. End it at %2$s.",
+    "es": "WordPerch quitó su sesión, pero %1$s no confirmó que terminara. Termínala en %2$s."
+  },
+  "aiAccessHeldNote": {
+    "en": "%1$s didn’t confirm signing out, so it may still be signed in on your server. Disconnect it again, or end the access at %2$s.",
+    "es": "%1$s no confirmó el cierre de sesión, así que quizá siga abierta en tu servidor. Vuelve a desconectarla o termina el acceso en %2$s."
+  },
+  "aiAccessChecked": {
+    "en": "I’ve checked",
+    "es": "Ya lo comprobé"
+  },
   "aiAccountUnsure": {
     "en": "Couldn’t confirm removal. Check access at %1$s.",
     "es": "No se pudo confirmar que se quitó. Comprueba el acceso en %1$s."

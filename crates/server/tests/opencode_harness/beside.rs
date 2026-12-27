@@ -81,6 +81,7 @@ impl Household {
             aead: Arc::new(|| None),
             hosting: Hosting::unavailable(),
             openrouter_api: String::new(),
+            codex_revoke: String::new(),
             relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
             keys: keys::Keys::of::<wordperch_accounts::Accounts>(),
             settings: Settings::of::<Intelligence>(),

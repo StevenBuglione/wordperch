@@ -84,7 +84,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             id: "disconnectAiProvider",
             summary: None,
             description: Some(
-                "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.",
+                "Signs this reader out of the provider, removes the token held on the server and, where the provider lets WordPerch, ends the access there (#195). Readers only; a TV gets 403.",
             ),
             needs: Needs::Permission(Permission::ManageAccount),
             parameters: &[],
@@ -92,7 +92,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             responses: &[
                 reply(
                     "200",
-                    "Disconnected; removed is false when the provider could not confirm sign-out",
+                    "Disconnected; removed is false when the program could not confirm sign-out",
                     &[Media {
                         media_type: "application/json",
                         schema: Schema::of::<t::AiDisconnected>(),
@@ -406,6 +406,30 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 error("404"),
                 error("409"),
             ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/ai/{provider}/unresolved",
+        parameters: &[Parameter {
+            name: "provider",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Delete,
+            id: "settleAiAccess",
+            summary: None,
+            description: Some(
+                "This reader checked an access that nobody confirmed had ended (#195), so it is no longer shown. Nothing is sent to the provider. It works for a provider that has since been removed. Readers only; a TV gets 403.",
+            ),
+            needs: Needs::Permission(Permission::ManageAccount),
+            parameters: &[],
+            body: None,
+            responses: &[reply("204", "Settled", &[]), error("401"), error("403")],
             display: Display::No,
         }],
     },

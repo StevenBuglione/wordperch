@@ -49,6 +49,7 @@ pub(crate) enum Fault {
     NeverReady,
     CannotHelp,
     LosesPlaces,
+    CannotAddWrites,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -148,7 +149,8 @@ static OLDER: LazyLock<Vec<u8>> = LazyLock::new(|| {
 });
 
 fn open_data(build: &Build, state: &Path, assets: &Path) -> Result<(), String> {
-    if !state.join(DATABASE_FILE).exists() {
+    let has_what_older_holds = build.newest >= migrations().len() - 1;
+    if has_what_older_holds && !state.join(DATABASE_FILE).exists() {
         fs::write(state.join(DATABASE_FILE), &*OLDER).unwrap();
     }
     Migrator::new(state, assets)
@@ -363,39 +365,6 @@ impl Host for Computer {
                     .and_then(|()| fs::set_permissions(&key, fs::Permissions::from_mode(0o600)))
                     .map_err(|error| said(&error))
             }
-            ["backup", "create" | "before-update", target] => {
-                let store = Store::open(state.join(DATABASE_FILE)).map_err(|error| said(&error))?;
-                snapshot::write_from(&store, Path::new(target), Sources::default(), &mut |_, _| true, &|| {
-                    "now".into()
-                })
-                .map(drop)
-                .map_err(|error| said(&error))
-            }
-            ["backup", "export-since", from, target] => {
-                wordperch_store::writes::export_since(&state, Path::new(from), Path::new(target), &|| "now".into())
-                    .map(drop)
-                    .map_err(|error| said(&error))
-            }
-            ["backup", "return-to", from, target] => wordperch_store::replace::prepare_return(
-                &state,
-                &assets,
-                Path::new(from),
-                Path::new(target),
-                Access::AsBackedUp,
-            )
-            .map(drop)
-            .map_err(|error| said(&error)),
-            ["backup", "hand-back", from, target] => {
-                return wordperch_store::replace::prepare_return(
-                    &state,
-                    &assets,
-                    Path::new(from),
-                    Path::new(target),
-                    Access::AsToday,
-                )
-                .map(|effects| format!(r#"{{"accessKept":{}}}"#, effects.access_kept))
-                .map_err(|error| said(&error));
-            }
             ["admin", "link"] => return Ok(self.link(run)),
             ["admin", "setup"] => return Ok(self.setup_facts()),
             ["admin", "books", folder] => return Ok(self.add_books(folder)),
@@ -410,6 +379,7 @@ impl Host for Computer {
                 self.inner().failed_backups = 0;
                 Ok(())
             }
+            ["backup", rest @ ..] => return backup(build.fault, (&state, &assets), rest),
             other => Err(format!("unknown: {other:?}")),
         }
         .map(|()| String::new())
@@ -534,4 +504,68 @@ pub(crate) fn crashing<T>(action: impl FnOnce() -> T) -> Option<T> {
         Err(cause) if cause.is::<PowerCut>() => None,
         Err(cause) => std::panic::resume_unwind(cause),
     }
+}
+
+fn backup(fault: Fault, (state, assets): (&Path, &Path), words: &[&str]) -> Result<String, String> {
+    let said = |error: &dyn std::fmt::Display| error.to_string();
+    let returned = |from: &str, target: &str, access: Access| {
+        wordperch_store::replace::prepare_return(state, assets, Path::new(from), Path::new(target), access)
+            .map_err(|error| said(&error))
+    };
+    match words {
+        ["create" | "before-update", target] => {
+            let store = Store::open(state.join(DATABASE_FILE)).map_err(|error| said(&error))?;
+            snapshot::write_from(&store, Path::new(target), Sources::default(), &mut |_, _| true, &|| {
+                "now".into()
+            })
+            .map_err(|error| said(&error))?;
+        }
+        ["export-since", from, target] => {
+            wordperch_store::writes::export_since(state, Path::new(from), Path::new(target), &|| "now".into())
+                .map_err(|error| said(&error))?;
+        }
+        ["return-to", from, target] => drop(returned(from, target, Access::AsBackedUp)?),
+        ["go-back", from, target, file] => {
+            return go_back(
+                fault,
+                (state, assets),
+                Path::new(from),
+                Path::new(target),
+                Path::new(file),
+            );
+        }
+        ["hand-back", from, target] => {
+            let effects = returned(from, target, Access::AsToday)?;
+            return Ok(format!(r#"{{"accessKept":{}}}"#, effects.access_kept));
+        }
+        other => return Err(format!("unknown: backup {other:?}")),
+    }
+    Ok(String::new())
+}
+
+fn go_back(
+    fault: Fault,
+    (state, assets): (&Path, &Path),
+    from: &Path,
+    target: &Path,
+    file: &Path,
+) -> Result<String, String> {
+    let blocked = state.join("no such folder/writes.json");
+    let file = if fault == Fault::CannotAddWrites {
+        &blocked
+    } else {
+        file
+    };
+    let back = wordperch_store::replace::prepare_going_back(state, assets, from, target, file, &|| "now".into())
+        .map_err(|error| error.to_string())?;
+    let mut said = serde_json::json!({ "tvsSignedOut": back.tvs_signed_out });
+    match back.writes {
+        Ok(brought) => {
+            said["written"] = brought.written.into();
+            said["brought"] = brought.brought.into();
+            said["leftOut"] = brought.left_out.into();
+        }
+        Err(error) => said["failed"] = error.to_string().into(),
+    }
+    Ok(said.to_string())
 }

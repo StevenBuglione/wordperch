@@ -301,7 +301,7 @@ async fn answered_by<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str
     let picks = chat::picks(api, reader, query(&parts.uri, "thread")).await.ok()?;
     let reader = catalog::reader(api, Some(token), false).await.ok()?;
     let (_, name) = helper::answering(api, &reader, None, picks).await?;
-    Some(name)
+    Some(name).filter(|name| !name.is_empty())
 }
 
 async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<Response, Stop> {
