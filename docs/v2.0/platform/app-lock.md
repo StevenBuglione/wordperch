@@ -32,6 +32,19 @@ Some things stay visible outside the app:
 
 The rules are in [the lock's domain model](../../../apps/flutter/lib/domain/app_lock.dart), storage in [the keeper](../../../apps/flutter/lib/data/app_lock.dart) and the screens in [the lock folder](../../../apps/flutter/lib/reader/lock). The bridge in [biometrics.dart](../../../apps/flutter/lib/data/biometrics.dart) is shared with other features.
 
+## Checks
+
+`tests/integration/flutter_app_lock.py` walks through the lock on an Android emulator with a fingerprint, a throwaway server and made-up books. It passed on December 27, 2026, on Android 16 with the app from 7c62f132d.
+
+- Without a fingerprint on the phone, none is offered. With one, it can be turned on after the password and a touch.
+- A new start asks once. Another finger is refused. After **Cancel** nothing asks again by itself, and the password opens the app.
+- A tapped notification stays behind the lock, whether the app was running or not. The Inbox opens after unlocking. While locked, a screen reader finds nothing but the lock and Android's own question.
+- The app switcher shows one plain colour.
+- A recording plays on while the app is locked, and a headset's pause and play work.
+- A call that was answered while the app asked, and one after **Cancel**, led to one new question on return and no more.
+
+The Android app has no links or shortcuts that open a page in it. Its two entrances are its icon and its notifications. An iPhone also has Spotlight.
+
 ## Limits
 
 The lock is for phones. Tablets, the web and TV don't show it. Face ID, Touch ID, fingerprints and the app switcher need checking on real phones.
