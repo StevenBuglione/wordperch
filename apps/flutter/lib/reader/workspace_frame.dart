@@ -12,6 +12,7 @@ import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
 import 'portrait_dock.dart';
+import 'sound_room.dart';
 import 'step_aside.dart';
 
 class WorkspaceFrame extends StatelessWidget {
@@ -187,7 +188,9 @@ class WorkspaceFrame extends StatelessWidget {
                   PhoneChrome(
                     button: d.mobile ? account : null,
                     homeActions: d.mobile ? actions : null,
-                    clearance: underBar || alone ? bottom + underlap : 0,
+                    clearance:
+                        (underBar || alone ? bottom + underlap : 0) +
+                        SoundRoom.takenOf(context),
                     status: statusHeight,
                     backgroundInsets: d.mobile && selected == Destination.ask
                         ? sides.copyWith(
