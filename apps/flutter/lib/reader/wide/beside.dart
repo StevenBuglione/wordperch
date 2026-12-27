@@ -36,30 +36,32 @@ class BesideGround extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final beside = BesideList.of(context);
-    if (beside == null) return child;
     final edge = PhoneChrome.backgroundOf(context);
     final arriving =
         ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
     return AnimatedBuilder(
       animation: arriving,
       builder: (context, page) => ClipRect(
-        clipBehavior: arriving.isCompleted ? Clip.none : Clip.hardEdge,
+        clipBehavior: beside == null || arriving.isCompleted
+            ? Clip.none
+            : Clip.hardEdge,
         child: page,
       ),
       child: Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          Positioned(
-            top: -edge.top,
-            bottom: -edge.bottom,
-            left: -edge.left,
-            right: -edge.right,
-            child: ColoredBox(color: Tones.of(context).navigationCanvas),
-          ),
-          if (beside.behind case final behind?)
+          if (beside != null)
+            Positioned(
+              top: -edge.top,
+              bottom: -edge.bottom,
+              left: -edge.left,
+              right: -edge.right,
+              child: ColoredBox(color: Tones.of(context).navigationCanvas),
+            ),
+          if (beside?.behind case final behind?)
             BesideList._ended(child: behind),
-          child,
+          KeyedSubtree(key: const ValueKey('page'), child: child),
         ],
       ),
     );
