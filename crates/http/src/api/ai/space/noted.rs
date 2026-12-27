@@ -114,37 +114,39 @@ fn line_of<'a>(page: &'a NotePage, block: Option<&str>) -> Option<(&'a str, &'a 
 }
 
 pub(super) fn name_notes<S: Services>(store: &Store, reader: &str, messages: &mut [Message]) -> Result<()> {
-    store.read(|db| {
-        let mut pages = HashMap::new();
-        for part in messages.iter_mut().flat_map(|message| &mut message.parts) {
-            let Part::Citation {
-                label,
-                quote,
-                origin: Some(origin),
-                page,
-                block,
-                ..
-            } = part
-            else {
-                continue;
-            };
-            let Some(id) = page.clone().filter(|_| origin == "note") else {
-                continue;
-            };
-            if !pages.contains_key(&id) {
-                pages.insert(id.clone(), kept_page::<S>(db, reader, &id)?);
-            }
-            let held = pages.get(&id).and_then(Option::as_ref);
-            let line = held.and_then(|page| line_of(page, block.as_deref()));
-            if let Some((title, line)) = line {
-                let named = if utf16::is_blank(title) { NOTE_LABEL } else { title };
-                named.clone_into(label);
-                *quote = Some(utf16::take(&line.text, LINE).into_owned());
-            } else {
-                DELETED_NOTE_LABEL.clone_into(label);
-                (*quote, *page, *block) = (None, None, None);
-            }
+    store.read(|db| name_each::<S>(db, reader, messages))
+}
+
+fn name_each<S: Services>(db: &Connection, reader: &str, messages: &mut [Message]) -> Result<()> {
+    let mut pages = HashMap::new();
+    for part in messages.iter_mut().flat_map(|message| &mut message.parts) {
+        let Part::Citation {
+            label,
+            quote,
+            origin: Some(origin),
+            page,
+            block,
+            ..
+        } = part
+        else {
+            continue;
+        };
+        let Some(id) = page.clone().filter(|_| origin == "note") else {
+            continue;
+        };
+        if !pages.contains_key(&id) {
+            pages.insert(id.clone(), kept_page::<S>(db, reader, &id)?);
         }
-        Ok(())
-    })
+        let held = pages.get(&id).and_then(Option::as_ref);
+        let line = held.and_then(|page| line_of(page, block.as_deref()));
+        if let Some((title, line)) = line {
+            let named = if utf16::is_blank(title) { NOTE_LABEL } else { title };
+            named.clone_into(label);
+            *quote = Some(utf16::take(&line.text, LINE).into_owned());
+        } else {
+            DELETED_NOTE_LABEL.clone_into(label);
+            (*quote, *page, *block) = (None, None, None);
+        }
+    }
+    Ok(())
 }
