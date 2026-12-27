@@ -172,7 +172,7 @@ Release Please is still the only GitHub Action.
 2. The restore on another computer is repeated with this server.
 3. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
 4. The owner answers the open questions, says which issues can wait, and makes the release key.
-5. #86 repeats the checks on the last commit. This page then gets that commit, its date and a new recommendation.
+5. #86 repeats the checks on the last commit, also those the full gate doesn't run because they need a real Kavita, Docker and a browser: `tools/verify household`, the same with `--private-ca` and with `--same-origin-replacement`, and `tests/integration/flutter_fresh_kavita.py` ([what each one covers](platform/kavita-component.md#isolated-verification)). This page then gets that commit, its date and a new recommendation.
 6. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
 7. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
 
