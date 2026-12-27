@@ -17,7 +17,6 @@ use std::fmt::Write as _;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
-
 const ADDED_BOOKS: u64 = 128;
 const FITTED_BOOKS: u64 = 132;
 const CAUGHT_UP: u64 = 133;

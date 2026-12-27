@@ -164,7 +164,10 @@ async fn a_finished_book_goes_into_the_collection_and_can_be_taken_back() {
     shelves.finishes("middlemarch");
     shelves.at(now()).await;
     shelves.at(now()).await;
-    assert_eq!(shelves.on_it(), ["carmilla", "the-lifted-veil", "persuasion", "middlemarch"]);
+    assert_eq!(
+        shelves.on_it(),
+        ["carmilla", "the-lifted-veil", "persuasion", "middlemarch"]
+    );
     assert_eq!(shelves.messages().await.len(), 0);
     let history = shelves.done("GET", &format!("{own}/history"), Value::Null).await;
     let run = &history["runs"][0];

@@ -236,7 +236,11 @@ fn what_stands_around_the_sentence_is_said_plainly() {
             "It can see your books and how far you are in them. It can put books in the collection you choose, and you can take that back. It doesn’t ask an AI.",
             "Puede ver tus libros y por dónde vas en ellos. Puede poner libros en la colección que elijas, y puedes deshacerlo. No pregunta a una IA.",
         ),
-        (Around::Waits(&order), "When you finish a book", "Cuando terminas un libro"),
+        (
+            Around::Waits(&order),
+            "When you finish a book",
+            "Cuando terminas un libro",
+        ),
         (Around::Waits(&line), "", ""),
         (Around::Found, "It would have found", "Habría encontrado"),
         (

@@ -65,7 +65,12 @@ fn look(scope: &Scope<'_>, look: &Look, at: &str) -> Option<Shape> {
         scope.expect(chapter, Kind::Chapter, at);
     }
     if let Some(shelf) = &look.shelf {
-        chosen_is(scope, shelf, &[ChoiceKind::Shelf, ChoiceKind::Collection, ChoiceKind::OwnCollection], at);
+        chosen_is(
+            scope,
+            shelf,
+            &[ChoiceKind::Shelf, ChoiceKind::Collection, ChoiceKind::OwnCollection],
+            at,
+        );
     }
     scope.tests(&fields, &look.tests, at);
     if let Some(sort) = &look.sort {

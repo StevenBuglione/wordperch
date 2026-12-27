@@ -322,7 +322,11 @@ impl<'a, S: Services> Own<'a, S> {
             _ => Vec::new(),
         };
         let known = self.named(&ids)?;
-        Ok(ids.into_iter().filter(|id| known.contains_key(id)).map(of_book).collect())
+        Ok(ids
+            .into_iter()
+            .filter(|id| known.contains_key(id))
+            .map(of_book)
+            .collect())
     }
 
     pub(super) fn happened(&self, kind: &str, book: &str) -> Result<Option<Row>> {

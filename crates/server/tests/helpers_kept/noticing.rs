@@ -41,11 +41,17 @@ fn only_a_helper_that_waits_for_it_hears_what_happened_and_hears_it_once() {
     let all = heard(&db);
     assert_eq!(all.len(), 1);
     assert_eq!((&all[0].helper, all[0].book.as_str()), (&order.id, "b1"));
-    assert!(matches!(tell(&db, &order, &all[0], picked("b2")), Ok(Settled::Now { .. })));
+    assert!(matches!(
+        tell(&db, &order, &all[0], picked("b2")),
+        Ok(Settled::Now { .. })
+    ));
     assert_eq!(heard(&db).len(), 0);
     finish(&db, "alice", "b1@1");
     let again = heard(&db);
-    assert!(matches!(tell(&db, &order, &again[0], picked("b2")), Ok(Settled::Before { .. })));
+    assert!(matches!(
+        tell(&db, &order, &again[0], picked("b2")),
+        Ok(Settled::Before { .. })
+    ));
     let runs = Kept::runs(&db, "alice", &order.id).unwrap();
     assert_eq!((runs.len(), runs[0].because), (1, Because::Event));
     assert_eq!(heard(&db).len(), 0);
@@ -67,13 +73,26 @@ fn a_book_put_in_a_collection_is_remembered_and_given_back_once() {
         book: "b1".to_owned(),
     }]);
     let settled = tell(&db, &keeper, &heard(&db)[0], put).unwrap();
-    assert!(matches!(&settled, Settled::Now { message: None, stopped: false, .. }));
+    assert!(matches!(
+        &settled,
+        Settled::Now {
+            message: None,
+            stopped: false,
+            ..
+        }
+    ));
     let runs = Kept::runs(&db, "alice", &keeper.id).unwrap();
-    assert_eq!((runs[0].undo, runs[0].books.as_slice()), (Undo::Possible, &["b1".to_owned()][..]));
+    assert_eq!(
+        (runs[0].undo, runs[0].books.as_slice()),
+        (Undo::Possible, &["b1".to_owned()][..])
+    );
     let undo = |reader: &str| Kept::undo(&db, reader, &keeper.id, &runs[0].id, FRIDAY_NOON).unwrap();
     assert_eq!(undo("bob"), Err(Refused::Gone));
     let shelved = undo("alice").unwrap().shelved;
-    assert_eq!((shelved[0].shelf.as_str(), shelved[0].book.as_str()), ("finished-ones", "b1"));
+    assert_eq!(
+        (shelved[0].shelf.as_str(), shelved[0].book.as_str()),
+        ("finished-ones", "b1")
+    );
     assert_eq!(undo("alice").unwrap().shelved, []);
     assert_eq!(Kept::runs(&db, "alice", &keeper.id).unwrap()[0].undo, Undo::Done);
 }

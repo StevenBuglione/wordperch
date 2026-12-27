@@ -4,7 +4,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
 use super::status::Effects;
-use super::{Access, Foreseen, closed, foreseen, helpers, narrowed, withdrawn};
+use super::{Access, Foreseen, closed, foreseen, narrowed, withdrawn};
 use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
 pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::Result<Effects> {
@@ -31,7 +31,6 @@ pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::
     if let Some(permissions) = permissions {
         narrowed::keep(&tx, permissions)?;
     }
-    helpers::stay_off(&from, &tx)?;
     if access == Access::AsToday {
         closed::keep(&from, &tx)?;
     }

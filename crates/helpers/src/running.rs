@@ -4,9 +4,8 @@ use rusqlite::{Connection, OptionalExtension as _, Row as Found, params};
 use wordperch_creations_api::Creations;
 use wordperch_creations_api::run::{Before, Change};
 use wordperch_helpers_api::{
-    Allowed, Because, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, Shelved, State, Undo,
-    Undone, Usage,
-    limits,
+    Allowed, Because, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, Shelved, State,
+    Undo, Undone, Usage, limits,
 };
 use wordperch_store::{CachedReads as _, Result, uuid};
 
@@ -101,11 +100,9 @@ const fn ended_name(ended: Ended) -> &'static str {
 fn said(changes: &[Change]) -> (Option<String>, Option<String>) {
     let messages = changes.iter().filter_map(|change| match change {
         Change::Message { text, book } => Some((text.as_str(), book.as_ref())),
-        Change::Put { .. }
-        | Change::Set { .. }
-        | Change::Join { .. }
-        | Change::Shelve { .. }
-        | Change::Send { .. } => None,
+        Change::Put { .. } | Change::Set { .. } | Change::Join { .. } | Change::Shelve { .. } | Change::Send { .. } => {
+            None
+        }
     });
     let (texts, books): (Vec<&str>, Vec<Option<&String>>) = messages.unzip();
     let text = texts.join("\n");

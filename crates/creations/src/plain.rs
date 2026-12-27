@@ -19,8 +19,8 @@ use wordperch_creations_api::run::{Language, Plain, Sentence};
 
 use phrase::{Phrase, Tongue, add, capital, fill, has_comma, said, turn};
 use traces::{
-    comes_back, in_order, is_answer, never_twice, only_from, only_remembers, placed, remembers, start_of, told_and_shown, told_later,
-    typed_for,
+    comes_back, in_order, is_answer, never_twice, only_from, only_remembers, placed, remembers, start_of,
+    told_and_shown, told_later, typed_for,
 };
 
 struct Teller<'a> {
@@ -283,7 +283,11 @@ impl Teller<'_> {
                 self.fill(Phrase::Joins, &[&self.things(look, &tests, None, at)])
             }
             Deed::Shelve { shelf, .. } => {
-                let phrase = if then.each.is_some() { Phrase::AddsThem } else { Phrase::AddsIt };
+                let phrase = if then.each.is_some() {
+                    Phrase::AddsThem
+                } else {
+                    Phrase::AddsIt
+                };
                 self.fill(phrase, &[&self.choice(shelf, None)])
             }
             Deed::Send { to, .. } => self.fill(Phrase::Sends, &[&self.choice(to, None)]),

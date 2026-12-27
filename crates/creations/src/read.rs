@@ -42,7 +42,11 @@ fn start(object: &Object<'_>, kind: ChoiceKind) -> Option<Start> {
             .as_str()
             .filter(|day| DAYS.contains(day))
             .map(|day| Start::Word(day.to_owned())),
-        ChoiceKind::Book | ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection | ChoiceKind::Connection => None,
+        ChoiceKind::Book
+        | ChoiceKind::Shelf
+        | ChoiceKind::Collection
+        | ChoiceKind::OwnCollection
+        | ChoiceKind::Connection => None,
     };
     if start.is_none() {
         object.notes.add(

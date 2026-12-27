@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use wordperch_creations::Creations as Made;
 use wordperch_creations_api::format::Place;
 use wordperch_creations_api::library::{Assistant, Value};
-use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Shown};
+use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Shown, Stopped};
 use wordperch_creations_api::{Creations as _, Need};
 
 use crate::library::{MadeUp, SUNDAY, Stand, asked, book, pressed, row, text};
@@ -235,8 +235,7 @@ fn a_finished_book_goes_into_the_collection_that_was_chosen() {
     library.shelves.insert("Ghosts".to_owned(), Vec::new());
     let kept = Kept::new();
     let event = || Because::Event(row(&[("book", Value::Book("b4".to_owned()))], &[]));
-    let run =
-        |chosen: &BTreeMap<_, _>| Made::run(&creation, "keep", &asked(chosen, &kept, event()), &library, NOBODY);
+    let run = |chosen: &BTreeMap<_, _>| Made::run(&creation, "keep", &asked(chosen, &kept, event()), &library, NOBODY);
     let chosen = BTreeMap::from([("shelf".to_owned(), text("Ghosts"))]);
     let put = Change::Shelve {
         shelf: "Ghosts".to_owned(),

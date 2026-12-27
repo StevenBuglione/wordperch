@@ -28,7 +28,8 @@ pub(crate) fn remember(db: &Connection, run: &str, principal: &str, shelved: &[S
 }
 
 pub(crate) fn remembered(db: &Connection, run: &str) -> Result<Vec<Shelved>> {
-    let mut found = db.prepare_cached("SELECT shelf_id, book_id FROM helper_run_shelf WHERE run_id=? ORDER BY rowid")?;
+    let mut found =
+        db.prepare_cached("SELECT shelf_id, book_id FROM helper_run_shelf WHERE run_id=? ORDER BY rowid")?;
     let all = found.query_map([run], |row| {
         Ok(Shelved {
             shelf: row.get(0)?,
