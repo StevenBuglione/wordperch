@@ -1,9 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/bar_lift.dart';
 import 'package:wordperch_playground/reader/details.dart';
 import 'package:wordperch_playground/reader/front/group_page.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
+import 'package:wordperch_playground/reader/held_bar.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
@@ -73,6 +75,72 @@ void main() {
           expect(places.at, deep - 2);
         });
       }, variant: _both);
+
+      testWidgets(
+        'the mini player rises from its own edge and the page stays',
+        (tester) async {
+          await run(tester, (tour, places) async {
+            await tour.visit(_harbour);
+            await tour.settle(30);
+            final bar = tester.getRect(
+              find
+                  .byWidgetPredicate((it) => it is HeldBar || it is BarLift)
+                  .hitTestable()
+                  .last,
+            );
+            final page = tester.getTopLeft(find.byType(FrontGroup));
+            final hand = await tester.startGesture(
+              Offset(bar.left + 5, bar.center.dy),
+            );
+            for (var i = 0; i < 6; i++) {
+              await hand.moveBy(const Offset(3, -14));
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(tester.getTopLeft(find.byType(FrontGroup)), page);
+            for (var i = 0; i < 6; i++) {
+              await hand.moveBy(const Offset(-3, 14));
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            await hand.up();
+            await tour.settle(30);
+            expect(find.byType(FrontGroup), findsOneWidget);
+            expect(places.place.key, 'shelf');
+          });
+        },
+        variant: _both,
+      );
+
+      testWidgets(
+        'the browser showed its own swipe, so the page goes at once',
+        (tester) async {
+          await run(tester, (tour, places) async {
+            await tour.visit(_harbour);
+            await tour.settle(30);
+            await tour.visit(['book', tour.book.id]);
+            await tour.settle(30);
+            final deep = places.at;
+            places.swiped(-1);
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+            expect(find.byType(BookDetails), findsNothing);
+            expect(find.byType(FrontGroup), findsOneWidget);
+            await tour.settle(30);
+            expect(places.at, deep - 1);
+            await tour.visit(['book', tour.book.id]);
+            await tour.settle(30);
+            expect(places.at, deep);
+            places.go(-1);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 40));
+            expect(find.byType(BookDetails), findsOneWidget);
+            await tour.settle(30);
+            expect(find.byType(BookDetails), findsNothing);
+            expect(places.at, deep - 1);
+          });
+        },
+        variant: _both,
+      );
 
       testWidgets(
         'the reader stays under a sideways swipe and Back leaves it',

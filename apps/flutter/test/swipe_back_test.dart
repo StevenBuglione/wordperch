@@ -7,6 +7,7 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/settings/route.dart';
 import 'package:wordperch_playground/reader/swiped_page.dart';
 import 'package:wordperch_playground/ui/pane_stack.dart';
+import 'package:wordperch_playground/ui/swipe_row.dart';
 import 'package:wordperch_playground/ui/swipe_rule.dart';
 
 import 'support/android_back.dart';
@@ -258,6 +259,60 @@ void main() {
     await tester.pump();
     await tester.tapAt(const Offset(8, 8));
     expect(desk.cards, 1);
+  }, variant: _both);
+
+  testWidgets('a row opens and closes without moving its page', (tester) async {
+    final desk = _Desk(tester, _windows.first);
+    final opened = ValueNotifier<Object?>(null);
+    addTearDown(opened.dispose);
+    await desk.lay();
+    unawaited(
+      _Kind.slide.open(
+        tester.element(_Desk.front),
+        Scaffold(
+          key: const ValueKey('top'),
+          body: Center(
+            child: SwipeRow(
+              opened: opened,
+              actions: [
+                (
+                  label: 'Delete',
+                  icon: Icons.delete_outline,
+                  color: const Color(0xffff3b30),
+                  run: () {},
+                ),
+              ],
+              child: const ColoredBox(
+                color: Color(0xff808080),
+                child: SizedBox(height: 80, width: double.infinity),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> pull(double from, double by) async {
+      await tester.timedDragFrom(
+        Offset(from, 437),
+        Offset(by, 0),
+        const Duration(milliseconds: 500),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pull(300, -90);
+    expect(opened.value, isNotNull);
+    expect(desk.left, 0);
+    await pull(60, 200);
+    expect(opened.value, isNull);
+    expect(_Desk.top, findsOneWidget);
+    expect(desk.left, 0);
+    await pull(300, -90);
+    expect(opened.value, isNotNull);
+    await pull(6, 260);
+    expect(_Desk.top, findsNothing);
   }, variant: _both);
 
   testWidgets('the edge is on the right where words run that way', (
