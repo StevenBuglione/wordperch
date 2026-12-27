@@ -73,6 +73,7 @@ class _FindFieldState extends State<FindField> {
       child: ListenableBuilder(
         listenable: find.input,
         builder: (context, _) => Semantics(
+          container: true,
           label: find.input.text.isEmpty ? null : widget.hint,
           child: TextField(
             controller: find.input,

@@ -135,6 +135,24 @@ void main() {
     heard.dispose();
   });
 
+  testWidgets('the field stays the same one after the first letter', (
+    tester,
+  ) async {
+    final heard = tester.ensureSemantics();
+    await _open(tester, _server(), (tour) async {
+      final field = find.descendant(
+        of: _field.hitTestable(),
+        matching: find.byType(EditableText),
+      );
+      await tester.tap(field);
+      await tour.settle();
+      final before = tester.getSemantics(field).id;
+      await _type(tour, 'h');
+      expect(tester.getSemantics(field).id, before);
+    });
+    heard.dispose();
+  });
+
   testWidgets('a shelf is searched for its own books', (tester) async {
     final server = _server();
     await _open(tester, server, (tour) async {
