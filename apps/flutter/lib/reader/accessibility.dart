@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/whole_label.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'settings/heading.dart';
@@ -67,7 +68,7 @@ class AccessibilityPage extends StatelessWidget {
                 ChoiceChip(
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   visualDensity: VisualDensity.standard,
-                  label: Text(entry.value),
+                  label: FitLine(Text(entry.value)),
                   selected: entry.key == current,
                   onSelected: (_) => adjust(key, entry.key),
                 ),

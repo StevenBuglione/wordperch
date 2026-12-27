@@ -14,6 +14,7 @@ import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/leave_page.dart';
 import '../ui/spoken_return.dart';
+import '../ui/whole_label.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'adding/desk.dart';
@@ -568,7 +569,7 @@ class _BookActions extends State<BookActions> {
             children: [
               for (final entry in ratingNames(context.words).entries)
                 ChoiceChip(
-                  label: Text(entry.value),
+                  label: FitLine(Text(entry.value)),
                   selected: marks['rating'] == entry.key,
                   onSelected: busy
                       ? null
