@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "Waiting the longest",
+  "icon": "bookmark",
+  "choices": {
+    "many": {
+      "label": "How many books",
+      "kind": "number",
+      "start": 5,
+      "least": 1,
+      "most": 20
+    }
+  },
+  "shows": [
+    {
+      "at": "home",
+      "look": [
+        {
+          "as": "old",
+          "from": "books",
+          "where": [
+            {
+              "field": "state",
+              "is": "not-started"
+            },
+            {
+              "field": "added",
+              "at-most": {
+                "days-from-today": -180
+              }
+            }
+          ],
+          "sort": {
+            "by": "added"
+          },
+          "most": {
+            "choice": "many"
+          }
+        }
+      ],
+      "parts": [
+        {
+          "covers": {
+            "books": "old"
+          }
+        }
+      ],
+      "empty": "Nothing has waited longer than half a year."
+    }
+  ]
+}

@@ -253,10 +253,11 @@ pub fn quiet(device: &Device, quiet: &str, now: i64) -> bool {
 }
 
 pub fn alerting(prefs: &dyn Fn(&str) -> Option<String>, form: &str) -> Vec<&'static str> {
-    let kinds: [(&str, &[&'static str]); 3] = [
+    let kinds: [(&str, &[&'static str]); 4] = [
         ("newBooks", &["book", "books"]),
         ("xray", &["xray"]),
         ("admin", &["admin", "reply"]),
+        ("helpers", &["helper"]),
     ];
     kinds
         .iter()
@@ -357,6 +358,7 @@ mod tests {
             unread: true,
             waits_for: None,
             device_id: None,
+            helper_id: None,
         }
     }
 

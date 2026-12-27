@@ -234,6 +234,14 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     deprecated: false,
                     schema: Schema::Json(r#"{"type": "integer", "minimum": -840, "maximum": 840}"#),
                 },
+                Parameter {
+                    name: "language",
+                    location: Location::Query,
+                    required: Some(false),
+                    description: Some("The language the reader's helpers speak on Home; anything else is English"),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "enum": ["en", "es"]}"#),
+                },
             ],
             body: None,
             responses: &[

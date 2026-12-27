@@ -47,6 +47,7 @@ mod failure;
 mod fallback;
 mod filling;
 mod glance;
+mod helpers;
 mod home;
 mod installation_key;
 mod jobs;
@@ -354,6 +355,7 @@ impl<S: Services> Api<S> {
         agents::start(self);
         plugins::start(self);
         marketplace::start(self);
+        helpers::spawn(self);
         screen::spawn(self);
         home::spawn(self);
         people::spawn(self);

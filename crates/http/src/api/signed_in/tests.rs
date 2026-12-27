@@ -163,6 +163,10 @@ impl House {
     }
 
     pub(in crate::api) async fn with_key(&self, key: &str, method: &str, path: &str, cookie: &str) -> u16 {
+        self.answered_with_key(key, method, path, cookie).await.status
+    }
+
+    pub(in crate::api) async fn answered_with_key(&self, key: &str, method: &str, path: &str, cookie: &str) -> Reply {
         let sent = Request::builder()
             .method(method)
             .uri(format!("/api/v2/{path}"))
@@ -172,7 +176,7 @@ impl House {
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from("{}"))
             .unwrap();
-        self.send(sent).await.status
+        self.send(sent).await
     }
 
     pub(in crate::api) async fn elsewhere(&self, method: &str, path: &str, cookie: &str) -> Reply {

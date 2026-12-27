@@ -9,6 +9,7 @@ import '../activity_page.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../finish_account.dart' as account;
+import '../helpers/list_page.dart';
 import '../i18n/language.dart';
 import '../inbox.dart';
 import '../intelligence/activity_standing.dart';
@@ -37,6 +38,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => Icons.inbox_outlined,
     SettingsRow.activity => Icons.insights,
     SettingsRow.aiActivity => Icons.history_rounded,
+    SettingsRow.helpers => Icons.lightbulb_outline,
     SettingsRow.theme => Icons.format_size,
     SettingsRow.intelligence => Icons.auto_awesome_outlined,
     SettingsRow.devices => Icons.devices_rounded,
@@ -51,6 +53,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => w.appTabInbox,
     SettingsRow.activity => w.clientReadingActivity,
     SettingsRow.aiActivity => w.phoneAiActivity,
+    SettingsRow.helpers => w.helpersTitle,
     SettingsRow.theme => w.phoneThemeText,
     SettingsRow.intelligence => w.phoneAiVoice,
     SettingsRow.devices => w.settingsSectionDevices,
@@ -72,6 +75,7 @@ extension SettingsRowLook on SettingsRow {
     SettingsRow.inbox => Inbox(session, open),
     SettingsRow.activity => ActivityPage(session, open),
     SettingsRow.aiActivity => aiActivityPage(session),
+    SettingsRow.helpers => HelpersPage(session, open),
     SettingsRow.theme => PhoneThemePage(session),
     SettingsRow.intelligence => PhoneAiPage(session),
     SettingsRow.devices => devicesPage(session),
@@ -175,7 +179,12 @@ class _PhoneSettingsState extends State<PhoneSettings> {
 
   static const _parts = [
     {SettingsRow.account},
-    {SettingsRow.inbox, SettingsRow.activity, SettingsRow.aiActivity},
+    {
+      SettingsRow.inbox,
+      SettingsRow.activity,
+      SettingsRow.aiActivity,
+      SettingsRow.helpers,
+    },
     {SettingsRow.theme, SettingsRow.intelligence},
     {SettingsRow.devices, SettingsRow.notifications, SettingsRow.library},
     {SettingsRow.server, SettingsRow.claim, SettingsRow.help},
@@ -233,12 +242,19 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final w = context.words;
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
-    final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    final rows = SettingsRow.visible(
+      standing,
+      asks: session.activity != null,
+      helped: session.reader.helpers && !session.offline,
+    );
     final beside = widget.beside;
     final still = beside?.chosen != null;
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
-      leading: PreferenceIcon(row.name, row.icon),
+      leading: PreferenceIcon(
+        row == SettingsRow.helpers ? 'notes' : row.name,
+        row.icon,
+      ),
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,
@@ -294,6 +310,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             SettingsRow.inbox,
             SettingsRow.activity,
             SettingsRow.aiActivity,
+            SettingsRow.helpers,
           }),
           group({SettingsRow.theme, SettingsRow.intelligence}),
           group({

@@ -77,6 +77,15 @@ pub struct Older {
     pub created_at: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Newest {
+    pub book: String,
+    pub chapter: Option<i32>,
+    pub quote: String,
+    pub note: String,
+    pub created_at: i64,
+}
+
 pub const DAYS_UNTIL_OLDER: i64 = 60;
 
 pub trait Highlights<D: Db> {
@@ -89,6 +98,7 @@ pub trait Highlights<D: Db> {
         after: Option<&str>,
         within: Within<'_>,
     ) -> Result<Page, D::Failure>;
+    fn newest(db: &D::Conn, principal: &str, most: usize) -> Result<Vec<Newest>, D::Error>;
     fn older(db: &D::Conn, principal: &str, now: i64, day: Date) -> Result<Vec<Older>, D::Error>;
     fn brought_back(db: &D::Conn, principal: &str, day: Date) -> Result<Option<Option<Older>>, D::Error>;
     fn bring_back(db: &D::Conn, principal: &str, day: Date, note: Option<&str>) -> Result<(), D::Error>;

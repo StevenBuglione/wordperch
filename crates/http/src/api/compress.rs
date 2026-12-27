@@ -9,7 +9,9 @@ use flate2::write::GzEncoder;
 use super::account::Mine;
 use super::routes::{Assisted, Library, Route};
 use super::support::is_json;
-use super::{account, adding, ai, annotations, assistant, books, catalog, detail, edition, home, prepare, reading};
+use super::{
+    account, adding, ai, annotations, assistant, books, catalog, detail, edition, helpers, home, prepare, reading,
+};
 
 const SMALLEST: u64 = 1_400;
 const INLINE: usize = 64 * 1024;
@@ -24,6 +26,12 @@ pub(super) const fn readable(route: &Route) -> bool {
         ),
         Route::Assisted(Assisted::Ai(route)) => {
             matches!(route, ai::Route::Threads { .. } | ai::Route::Thread { .. })
+        }
+        Route::Assisted(Assisted::Helpers(route)) => {
+            matches!(
+                route,
+                helpers::Route::List | helpers::Route::One(_) | helpers::Route::History(_)
+            )
         }
         Route::Assisted(
             Assisted::Ask(_)
