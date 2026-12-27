@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/domain/address_lines.dart';
 import 'package:wordperch_playground/ui/typography.dart';
 import 'package:wordperch_playground/ui/whole_words.dart';
 
@@ -89,6 +90,21 @@ void main() {
       final words = await drawn(tester, text(said, 17), 3, 60);
       expect(lines(words).join(), said);
     }
+  });
+
+  testWidgets('an address that can break keeps the size the reader chose', (
+    tester,
+  ) async {
+    const place = 'shelf-4k2m9x.sample.example.test';
+    final words = await drawn(tester, text(breakable(place), 17), 2, 274);
+    expect(size(words), 34);
+    final said = lines(words);
+    expect(said.length, greaterThan(1));
+    expect(said.join(), place);
+    expect(
+      said.take(said.length - 1),
+      everyElement(anyOf(endsWith('.'), endsWith('-'))),
+    );
   });
 
   testWidgets('no words are made smaller than 11 points', (tester) async {
