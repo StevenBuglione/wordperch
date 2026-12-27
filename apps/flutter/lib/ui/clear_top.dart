@@ -190,7 +190,7 @@ abstract interface class TopFade {
 }
 
 class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
-  _RenderFade(this._above, this._style) : _until = _style.until;
+  _RenderFade(this._above, this._style);
   final ValueNotifier<double> _above;
 
   _Fade _style;
@@ -208,7 +208,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
         old.tones != value.tones) {
       markNeedsPaint();
     }
-    _until += value.until - old.until;
     value.titles?.ask();
     _changed();
   }
@@ -220,7 +219,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   Color get _page => _style.page;
 
-  double _until, _titled = 0;
+  double _held = TopVeil.holds, _titled = 0;
 
   void _measure() {
     final clock = _style.until;
@@ -228,11 +227,11 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
         ? _style.titles!.over(this, within: clock + TopVeil.below)
         : (foot: null, shown: 0.0);
     _titled = shown;
-    final until = foot == null
-        ? clock
-        : TopVeil.under(foot, clock: clock, shown: shown);
-    if ((until - _until).abs() >= .5) {
-      _until = until;
+    final held = foot == null
+        ? TopVeil.holds
+        : TopVeil.held(foot - clock, shown: shown);
+    if ((held - _held).abs() >= .5) {
+      _held = held;
       markNeedsPaint();
     }
     _changed();
@@ -267,11 +266,12 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   @override
   double coverAt(double down) => _style.solid
-      ? (down <= _until + TopVeil.bar ? _strength : 0)
-      : _strength * TopVeil.share(down - _until);
+      ? (down <= _style.until + TopVeil.bar ? _strength : 0)
+      : _strength * TopVeil.share(down - _style.until, held: _held);
 
-  Rect _bar(double below) =>
-      _around.inflateRect(Rect.fromLTRB(0, 0, size.width, _until + below));
+  Rect _bar(double below) => _around.inflateRect(
+    Rect.fromLTRB(0, 0, size.width, _style.until + below),
+  );
 
   @override
   void look(GroundView view, Duration now) {
@@ -336,12 +336,13 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     if (_style.dissolves) return _dissolve(context, offset);
     final paper = _style.tones == Tones.paper;
     final tone = paper ? TopVeil.day : TopVeil.night;
-    final until = offset.dy + _until;
+    final until = offset.dy + _style.until;
     final held = layer;
     final veiled = held is _VeiledLayer ? held : _VeiledLayer();
     layer = veiled
       ..veil = Veil(
         until: until,
+        held: _held,
         tone: tone,
         strength: _strength,
         page: greyOf(_page.r, _page.g, _page.b),
@@ -358,6 +359,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
       soft
         ..area = _bar(TopVeil.window).shift(offset)
         ..until = until
+        ..held = _held
         ..within = _style.starts ? TopVeil.nearBlur * 2 : 0
         ..tone = tone
         ..page = _page
@@ -373,10 +375,10 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     _soft.layer = null;
     final held = layer;
     final mask = held is ShaderMaskLayer ? held : ShaderMaskLayer();
-    final top = Rect.fromLTRB(0, 0, size.width, _until + TopVeil.below);
+    final top = Rect.fromLTRB(0, 0, size.width, _style.until + TopVeil.below);
     layer = mask
       ..shader = _fall(
-        _until,
+        _style.until,
         (share) =>
             Color.from(alpha: 1 - _strength * share, red: 1, green: 1, blue: 1),
       )
@@ -387,11 +389,16 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   ui.Shader _fall(double until, Color Function(double share) shown) =>
       ui.Gradient.linear(
-        Offset(0, until + TopVeil.holds),
+        Offset(0, until + _held),
         Offset(0, until + TopVeil.below),
         [
           for (var i = 0; i <= _steps; i++)
-            shown(TopVeil.share(TopVeil.holds + TopVeil.fall * i / _steps)),
+            shown(
+              TopVeil.share(
+                _held + (TopVeil.below - _held) * i / _steps,
+                held: _held,
+              ),
+            ),
         ],
         [for (var i = 0; i <= _steps; i++) i / _steps],
       );
@@ -403,7 +410,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     bool edge = false,
   }) {
     final area = _bar(edge ? TopVeil.bar : TopVeil.below).shift(offset);
-    final until = offset.dy + _until, most = hidden * _strength;
+    final until = offset.dy + _style.until, most = hidden * _strength;
     context.canvas.drawRect(
       area,
       edge
@@ -452,7 +459,7 @@ class _SoftLayer extends BackdropShaderLayer {
   late Rect area;
   late TopVeil tone;
   late Color page;
-  double until = 0, strength = 0, within = 0;
+  double until = 0, held = TopVeil.holds, strength = 0, within = 0;
 
   @override
   Rect? get window => area;
@@ -461,7 +468,15 @@ class _SoftLayer extends BackdropShaderLayer {
   double get softens => TopVeil.nearBlur;
 
   @override
-  List<Object?> get described => [area, until, within, tone, page, strength];
+  List<Object?> get described => [
+    area,
+    until,
+    held,
+    within,
+    tone,
+    page,
+    strength,
+  ];
 
   @override
   void write(ui.FragmentShader shader, ScreenPlace screen) {
@@ -470,8 +485,8 @@ class _SoftLayer extends BackdropShaderLayer {
     final values = [
       screen.scale,
       screen.at(Offset(area.left, until)).dy,
-      TopVeil.holds,
-      TopVeil.fall,
+      held,
+      TopVeil.below - held,
       page.r,
       page.g,
       page.b,

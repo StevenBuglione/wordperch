@@ -179,24 +179,22 @@ void main() {
     }
   });
 
-  test('the fade only moves for a title that stands low', () {
-    double under(double foot, [double shown = 1]) =>
-        TopVeil.under(foot, clock: 59, shown: shown);
+  test('the cover holds to the foot of a low title and never grows', () {
     const apple = 31.0, library = 38.5, chats = 40.5;
     const large = 41.0, settings = 48.5;
-    expect(under(59 + apple), 59);
-    expect(under(59 + library), 59);
-    expect(under(59 + chats), 59);
-    expect(under(59 + large), 59 + large - TopVeil.holds);
-    expect(under(59 + settings), 59 + settings - TopVeil.holds);
-    expect(
-      under(59 + settings, .5),
-      closeTo(59 + (settings - TopVeil.holds) / 2, .001),
-    );
-    expect(under(59 + settings, 0), 59);
-    for (var foot = apple; foot < 80; foot += .5) {
-      final covered = TopVeil.share(foot - (under(59 + foot) - 59));
+    double held(double foot, [double shown = 1]) =>
+        TopVeil.held(foot, shown: shown);
+    expect(held(apple), TopVeil.holds);
+    expect(held(library), TopVeil.holds);
+    expect(held(chats), TopVeil.holds);
+    expect(held(large), large);
+    expect(held(settings), settings);
+    expect(held(settings, .5), (settings + TopVeil.holds) / 2);
+    expect(held(settings, 0), TopVeil.holds);
+    for (var foot = apple; foot < TopVeil.lowest; foot += .5) {
+      final covered = TopVeil.share(foot, held: held(foot));
       expect(covered, greaterThan(.93), reason: 'a title ending at $foot');
+      expect(TopVeil.share(TopVeil.below, held: held(foot)), 0);
     }
   });
 }
