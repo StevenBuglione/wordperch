@@ -243,6 +243,7 @@ why = "needs a container engine"
 files = [
   "tests/integration/agent_engine.py",
   "tests/integration/flutter_container.py",
+  "tests/integration/flutter_fresh_kavita.py",
   "tests/integration/flutter_kavita.py",
   "tests/integration/install.mjs",
   "tests/integration/kavita_contract.py",
