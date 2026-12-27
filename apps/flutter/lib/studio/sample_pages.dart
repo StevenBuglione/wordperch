@@ -70,27 +70,30 @@ class SamplePages {
     'fields': {'part': part, 'chapter': chapter, 'kept': 14, ...fields},
   };
 
-  static Json _drawn(String kind, String plain, Json model) => _block(
-    'picture',
-    plain,
-    agent: true,
-    fields: {
-      'surface': 'kept',
-      'plain': plain,
-      'source': 'reading',
-      'messages': [
-        {
-          'version': '1.0',
-          'createSurface': {
-            'surfaceId': 'kept',
-            'catalogId': stageCatalogId,
-            'components': [stageRoot(kind)],
-            'dataModel': model,
-          },
+  static Json _drawn(String kind, String plain, Json model, {Json? rests}) =>
+      _block(
+        'picture',
+        plain,
+        agent: true,
+        from: (rests?['sources'] as List?)?.cast<Json>() ?? const [],
+        fields: {
+          'surface': 'kept',
+          'plain': plain,
+          'source': rests == null ? 'reading' : 'quoted',
+          if (rests != null) ...(rests['fields'] as Json),
+          'messages': [
+            {
+              'version': '1.0',
+              'createSurface': {
+                'surfaceId': 'kept',
+                'catalogId': stageCatalogId,
+                'components': [stageRoot(kind)],
+                'dataModel': model,
+              },
+            },
+          ],
         },
-      ],
-    },
-  );
+      );
 
   void _page(
     String id,
@@ -109,6 +112,7 @@ class SamplePages {
       'id': id,
       'title': title,
       'kind': kind,
+      if (kind != 'book') 'kindCanChange': true,
       'book': ?book,
       'chapter': ?chapter,
       'layout': 'plain',
@@ -223,6 +227,18 @@ class SamplePages {
             'shape': 'web',
             'blanks': <String>[],
             'lit': <String>[],
+          },
+          rests: {
+            'fields': {
+              'chapter': 1,
+              'quote':
+                  'Mara traced the tide lines on the map, counting the hours as her mother had taught her.',
+            },
+            'sources': _line(
+              'test',
+              1,
+              'Mara traced the tide lines on the map, counting the hours as her mother had taught her.',
+            )['sources'],
           },
         ),
         _block('character', 'Mara', fields: {'id': 'mara'}),

@@ -87,6 +87,7 @@ fn a_library_that_only_lists_books_says_it_can_do_nothing_else() {
         answered(Shelf.exchange("ann", "word")).err(),
         answered(Shelf.people("link")).err(),
         answered(Shelf.portrait("link", "person")).err(),
+        answered(Shelf.part("link", "book", Span::Last(1))).err(),
         answered(Shelf.write_progress("link", "book", &place)).err(),
         answered(Shelf.changes("link", None)).err(),
         answered(Shelf.reading_lists("link")).err(),
@@ -95,7 +96,7 @@ fn a_library_that_only_lists_books_says_it_can_do_nothing_else() {
         answered(Shelf.add_to_reading_list("link", "list", "series", None)).err(),
         answered(Shelf.remove_from_reading_list("link", "list", "item")).err(),
     ];
-    assert_eq!(said, [Some(LibraryFailure::UNSUPPORTED); 10]);
+    assert_eq!(said, [Some(LibraryFailure::UNSUPPORTED); 11]);
     assert_eq!(answered(Shelf.authors("link")).map(|people| people.len()), Ok(0));
 }
 

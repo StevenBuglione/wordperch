@@ -1,4 +1,5 @@
 mod author;
+mod backing;
 mod book;
 mod crediting;
 mod numbers;
@@ -39,6 +40,10 @@ impl Fitting for Library {
     #[inline]
     fn credits(authors: &[String], renamed: &[Renamed]) -> Vec<String> {
         author::credits(authors, renamed)
+    }
+    #[inline]
+    fn backs(record: &NewBook, about: About, candidate: &Candidate) -> bool {
+        backing::backs(record, about, candidate)
     }
 }
 

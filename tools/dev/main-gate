@@ -153,7 +153,7 @@ has_room() {
 check_commit() {
   # The tests that need this clone's history run here meanwhile; a commit from before tools/dev/test-files has none.
   # So do the browser tests that need no built reader, unless the commit is from before they could be run by themselves.
-  local beside= app= opened=--browser status=0
+  local beside= app= opened=--browser every= status=0
   : >"$clone"
   : >"$browser"
   if [[ -x $gate/tools/dev/test-files ]]; then
@@ -169,6 +169,8 @@ check_commit() {
       fi
     fi
   fi
+  # A check that can't run on this computer, such as Firefox's without Firefox, fails the gate instead of being passed over.
+  ! grep -q -- '"--every"' "$gate/tools/dev/test-files" 2>/dev/null || every=--every
   # Builders have no browser, so the web reader the builder made comes back and is opened here.
   local reader=apps/flutter/build/reader
   if runs builder; then
@@ -178,7 +180,7 @@ check_commit() {
       ${again:+--only "${lanes[@]}"}) || status=1
   fi
   if [[ $status == 0 ]] && runs reader && [[ -x $gate/tools/dev/test-files ]] &&
-     ! (cd "$gate" && tools/dev/test-files run "$opened"); then
+     ! (cd "$gate" && tools/dev/test-files run "$opened" $every); then
     echo 'main-gate: the web reader failed in a browser'
     status=1
   fi

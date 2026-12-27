@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use wordperch_intelligence_api::assistant::models::TIDY;
+use wordperch_intelligence_api::assistant::models::{PLACE, TIDY};
 use wordperch_providers_api::gate::TaskProvider;
 use wordperch_providers_api::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
@@ -128,6 +128,7 @@ impl<C: crate::Config> Gate<'_, C> {
         self.handle.sent(sent);
         let passages = match self.request.passages {
             0 if self.call.task == TIDY => "your notes".to_owned(),
+            0 if self.call.task == PLACE => "the book’s details".to_owned(),
             0 => "your message".to_owned(),
             1 => "1 passage".to_owned(),
             many => format!("{many} passages"),

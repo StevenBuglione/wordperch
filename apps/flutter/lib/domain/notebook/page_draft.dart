@@ -223,6 +223,18 @@ class PageDraft {
     _pending = [...steps];
   }
 
+  bool refusedKind() {
+    refused();
+    final kept = [
+      for (final step in _pending)
+        if (step is! KindPage) step,
+    ];
+    if (kept.length == _pending.length) return false;
+    _pending = kept;
+    _draw();
+    return true;
+  }
+
   void drop() {
     _flying = null;
     _pending = [];

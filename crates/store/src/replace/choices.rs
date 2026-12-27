@@ -65,12 +65,13 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, known: &HashSet<Stri
             complete &= keep_withdrawn(from, to, consent, known)?;
         }
     }
-    let rules: [(&str, Rule); 7] = [
+    let rules: [(&str, Rule); 8] = [
         ("source_agreement", |from, to, _| keep_sources_unasked(from, to)),
         ("reader_spend_consent", |from, to, _| keep_bounds(from, to)),
         ("voice_consent", |from, to, _| keep_talks_unsaved(from, to)),
         ("ai_book_policy", |from, to, _| keep_books_from_ai(from, to)),
         ("watch_off_tv", |from, to, _| keep_films_off_the_tv(from, to)),
+        ("notebook_pair", |from, to, _| keep_links_removed(from, to)),
         ("automation", keep_automations_off),
         ("ai_preference", keep_ai_settings),
     ];
@@ -199,6 +200,31 @@ fn keep_films_off_the_tv(from: &Connection, to: &Transaction<'_>) -> rusqlite::R
     })
 }
 
+fn keep_links_removed(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<bool> {
+    let mut remember = to.prepare(
+        "INSERT OR IGNORE INTO notebook_pair(id,principal_id,page_id,block_id,book_id,source,quote,other_page_id,
+           other_block_id,other_book_id,other_source,other_quote,why,places,created_at,removed_at)
+         SELECT ?1,p.principal_id,p.id,?4,?5,?6,'',o.id,?8,?9,?10,'','',?11,?12,?13
+         FROM notebook_page p JOIN notebook_page o ON o.principal_id=p.principal_id
+         WHERE p.principal_id=?2 AND p.id=?3 AND o.id=?7",
+    )?;
+    let mut remove = to.prepare(
+        "UPDATE notebook_pair SET removed_at=?13,why='',quote='',other_quote=''
+         WHERE removed_at IS NULL AND principal_id=?2 AND (id=?1
+           OR page_id=?3 AND other_page_id=?7 OR page_id=?7 AND other_page_id=?3
+           OR source=?6 AND other_source=?10 OR source=?10 AND other_source=?6)",
+    )?;
+    every(
+        from,
+        "SELECT id,principal_id,page_id,block_id,book_id,source,other_page_id,other_block_id,other_book_id,
+           other_source,places,created_at,removed_at FROM notebook_pair WHERE removed_at IS NOT NULL",
+        |row| {
+            remember.execute(params_from_iter(row.iter()))?;
+            remove.execute(params_from_iter(row)).map(drop)
+        },
+    )
+}
+
 fn keep_automations_off(from: &Connection, to: &Transaction<'_>, known: &HashSet<String>) -> rusqlite::Result<bool> {
     let mut complete = true;
     let mut narrow = to.prepare(
@@ -282,6 +308,12 @@ fn stricter(held: &Map<String, Json>, today: &Map<String, Json>) -> Map<String, 
     }
     if today.get("keepNotes") == off {
         settings.insert("keepNotes".to_owned(), Json::Bool(false));
+    }
+    let agreed = |of: &Map<String, Json>| of.get("lookForBooks").and_then(Json::as_bool);
+    match (agreed(today), agreed(held)) {
+        (Some(false), _) => drop(settings.insert("lookForBooks".to_owned(), Json::Bool(false))),
+        (None, Some(true)) => drop(settings.remove("lookForBooks")),
+        _ => {}
     }
     settings
 }

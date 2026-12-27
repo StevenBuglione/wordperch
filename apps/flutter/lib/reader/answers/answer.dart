@@ -60,7 +60,22 @@ class ClearAnswer extends StatelessWidget {
           desk.session,
           picture,
           book: answeredBook(desk),
+          about: _about,
         );
+
+  String? get _about {
+    final said = desk.chat.messages;
+    final at = said.indexWhere((one) => one['id'] == message['id']);
+    return said
+        .take(at < 0 ? said.length : at)
+        .toList()
+        .reversed
+        .expand((one) => items(one, 'context'))
+        .where((part) => part['kind'] == 'note')
+        .map((part) => part['locator'])
+        .whereType<String>()
+        .firstOrNull;
+  }
 
   List<Object> get _pieces {
     final found = <Object>[];

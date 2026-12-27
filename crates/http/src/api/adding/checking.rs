@@ -29,6 +29,10 @@ pub(in crate::api) struct Checking {
 }
 
 impl Checking {
+    pub(in crate::api) fn ai_agreed(&self) {
+        self.looking.advice.nudge();
+    }
+
     pub(in crate::api) fn sources_changed(&self) {
         self.looking.sources_changed();
     }

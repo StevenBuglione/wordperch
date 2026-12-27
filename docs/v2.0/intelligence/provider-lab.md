@@ -109,6 +109,40 @@ One thing to look for in the live chat: the app orders thinking and tools as the
 - **What it keeps.** The answers, the pages they became, the tokens and the time, in the lab's `results`. The books are made up, so the words can be kept.
 - **What it judges.** The server's own judge refuses an answer or leaves out a part of it, and names each reason. The runner then marks what is missing, invented or not linked, as `tools/dev/notebook-tidy` does, and every line that says "the reader" or "I".
 
+## The round
+
+`tools/dev/intelligence-lab round` asks fifteen live questions that need nobody beside them: six to Claude, six to ChatGPT and three to OpenRouter's free model through OpenCode. It uses the live-chat lab's server, sandbox and sign-ins, the made-up book "The Lantern", and a made-up novel and a made-up book of facts for the notes.
+
+| Command | Who and when |
+| --- | --- |
+| `round rehearse` | Anyone, in the machine without a way out: every question with stand-ins. Build it with `lab = "round"` in [`tools/dev/chat_lab_vm.nix`](../../../tools/dev/chat_lab_vm.nix). |
+| `round status` | Whether each program is signed in, and which questions were asked. |
+| `round setup opencode` | The owner only, in a terminal: OpenCode's terms and download, the free models' terms, and their own OpenRouter key with a credit limit. `setup claude` and `setup codex` renew a sign-in that ran out. |
+| `round run claude --approved 6` | Six questions, live, after the owner's yes to six. The same for `codex` with 6 and `opencode` with 3. |
+| `… --only "notes" --approved 1` | Only these questions, if they were never asked. |
+| `… --only "notes" --again --approved 1` | Once more, after a new yes. |
+
+| | Claude | ChatGPT | OpenRouter |
+| --- | --- | --- | --- |
+| 1 | A marked passage the book never explains (#227, #215) | What the last chapter was about (#215) | The story so far, with the book tools (#157, #227) |
+| 2 | Who somebody is connected to, with a picture (#217, #228) | Who belongs to whom, with a picture (#217, #228) | A file, a command and a web page, all refused (#157) |
+| 3 | A long retelling, stopped half-way (#155) | A quiz on chapter 3 (#215) | A long retelling, stopped half-way (#236) |
+| 4 | "Catch me up" (#385) | "Catch me up" (#385) | |
+| 5 | Notes on "The Patient Map", facts (#330) | The same (#330) | |
+| 6 | Notes on "The Salt Road", a novel, with a typed rule (#330) | The same (#330) | |
+
+- **The number.** `--approved` is how many questions the owner said yes to. Any other number than the round's own is refused before the lab starts.
+- **Once.** `round.json` names each question before it can be sent. One that is there isn't asked again, whatever became of it, unless `--again` says that the owner agreed to that.
+- **Notes with something to link to.** Questions 5 and 6 are the second session of each book. The pages of the first come from its written answer, saved in [`round_lab_notebooks.json`](../../../tools/dev/round_lab_notebooks.json), so no model is asked for them. A rehearsal makes them again and fails if the saved ones say something else; copy the new file from its results.
+- **When it ends.** At the first failed answer, any word about a limit, terms or payment, any cost at OpenRouter, a program that starts without being counted, a question for which a program contacts its model again more than forty times, and anything the lab can't read. Paid use also ends the server at once. The remaining questions are never asked.
+- **The addresses.** OpenCode has one way out: WordPerch's key relay, and behind it the egress proxy. The lab listens to both logs, which hold no key, header or text. The result lists every address that was reached, and every one OpenCode tried and the relay refused (#236). Nobody keeps these logs, so the lab listens to the relay from the moment it is made. If it wasn't listening yet when OpenCode started, the result says "not seen".
+- **What a person still reads.** Whether an answer invented something. The lab says "not seen" for a marked passage unless the answer plainly says that the book doesn't explain it.
+- **What it can't see.** OpenCode gets its token for WordPerch's tools inside the protocol, so the lab can't try that token after the answer. It checks that the stopped containers are gone instead.
+
+**The rehearsal of December 27, 2026** passed: all fifteen questions with stand-ins and every check, in the machine without a way out. It ran the server of build 288 with the fix that shows OpenRouter's thinking. For each program it also refused a wrong number and a second round, and ended at a notice about extra cost before the next question. It shows that the lab asks, listens and stops as described. It says nothing about what a real model answers, and no live question of the round has been asked.
+
+It found two faults in WordPerch, both fixed: an OpenRouter answer that used a tool always failed (#157), and OpenRouter's thinking never reached the chat (#218).
+
 ## Retired device-side previews
 
 The desktop Explain preview, companion practice, Notes highlight practice and the Notes model choice ran through the device-side connector and its independent WordPerch Personal approval window. They were removed in #260 with the connector, the desktop preview package and their browser tests. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17). The results below record what they verified.

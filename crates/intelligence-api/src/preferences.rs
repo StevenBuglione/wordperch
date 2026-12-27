@@ -31,6 +31,8 @@ pub struct Preferences {
     pub keep_notes: Option<bool>,
     #[serde(default)]
     pub ask_about_chapters: Option<bool>,
+    #[serde(default)]
+    pub look_for_books: Option<bool>,
 }
 
 impl Default for Preferences {
@@ -47,6 +49,7 @@ impl Default for Preferences {
             chat_favorites: Vec::new(),
             keep_notes: None,
             ask_about_chapters: None,
+            look_for_books: None,
         }
     }
 }
@@ -94,6 +97,9 @@ impl Preferences {
         }
         if let Some(chosen) = self.ask_about_chapters {
             out.insert("askAboutChapters".into(), Value::Bool(chosen));
+        }
+        if let Some(agreed) = self.look_for_books {
+            out.insert("lookForBooks".into(), Value::Bool(agreed));
         }
         Value::Object(out).to_string()
     }

@@ -98,6 +98,7 @@ impl<H: Host> Installer<H> {
             automatic: request.automatic,
             at: crate::now(),
             problem: None,
+            returned: 0,
         };
         self.tell(|state| state.change = Some(change.clone()));
         let Err(problem) = self.carry_out(&request, release) else {

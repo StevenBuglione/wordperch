@@ -48,7 +48,7 @@ class Downloads {
   SoundKeeper? keeper;
   AudiobookShelf get recordings => keeper?.shelf ?? AudiobookShelf(api, reader);
   late final _pictures = PictureKeeper(books, api);
-  late final _left = LeftPlaces(books.store, books.owner, api, reader);
+  late final left = LeftPlaces(books.store, books.owner, api, reader);
   final SavedBooks books;
   final Api api;
   final String reader;
@@ -115,10 +115,10 @@ class Downloads {
       await sendHeard();
       for (final one in await keeper.kept.all()) {
         if (item != null && one.id != item.id) continue;
-        if (one.waiting) {
+        if (one.waiting && !keeper.shelf.refused(one.id)) {
           stayed++;
         } else {
-          await keeper.stop(one.id);
+          await _dropRecording(one);
         }
       }
     }
@@ -440,9 +440,7 @@ class Downloads {
       await api.call(Operation.bookDetail, path: {'id': id});
       return false;
     } on ApiFailure catch (failure) {
-      if (failure.status == 0 || failure.signedOut || failure.status == 429) {
-        rethrow;
-      }
+      if (_unanswered(failure)) rethrow;
       if (failure.status != 404 || failure.code != 'book_not_found') {
         return false;
       }
@@ -453,9 +451,16 @@ class Downloads {
   Future<void> _drop(SavedEntry entry) async {
     if (entry.waiting && !entry.unnamed) {
       final copy = await cached(entry.id, edition: entry.edition);
-      if (copy != null && copy.waiting) await _left.keep(copy);
+      if (copy != null && copy.waiting) await left.keep(copy);
     }
     await books.drop(entry.id);
+  }
+
+  Future<void> _dropRecording(KeptRecording one) async {
+    final sounds = keeper;
+    if (sounds == null) return;
+    if (one.waiting) await sounds.shelf.setAside(one.id);
+    await sounds.stop(one.id);
   }
 
   Future<bool> _signedIn() async =>
@@ -472,7 +477,7 @@ class Downloads {
       }
       for (final one in await keeper?.kept.all() ?? const <KeptRecording>[]) {
         if (!_active) return;
-        if (await _refused(one.book.id)) await keeper?.stop(one.id);
+        if (await _refused(one.book.id)) await _dropRecording(one);
       }
     } on Object catch (_) {
     } finally {
@@ -495,53 +500,80 @@ class Downloads {
     return sent + await sendHeard();
   }
 
+  Future<bool> waits(String book) async =>
+      await left.holds(book) || (await books.open(book))?.waiting == true;
+
+  Future<void> sendLeft(String book) async {
+    try {
+      if (api.isDisplay || !await left.holds(book)) return;
+      await books.store
+          .sendInTurn('places', () async {
+            await left.send(refused: _refused, mine: _signedIn, only: book);
+          })
+          .timeout(const Duration(seconds: 3));
+    } on Object catch (_) {}
+  }
+
   Future<int> _sendPlaces() async {
     if (api.isDisplay || !_active) return 0;
     var sent = 0;
     try {
-      sent += await _left.send(refused: _refused, mine: _signedIn);
-      for (final entry in (await books.list()).where((e) => e.waiting)) {
-        if (!_active) return sent;
-        if (await _refused(entry.id)) {
-          await _drop(entry);
-          continue;
-        }
-        final book = await books.open(entry.id);
-        if (book == null || !book.waiting) continue;
-        final mine = book.place!;
-        final p = Progress(api, book.edition, reader);
-        final remote = await p.current();
-        if (!await _signedIn()) return sent;
-        if (book.unnamed && remote != null && book.beyond(remote)) continue;
-        final expected = book.expectedRevision(remote);
-        var current = remote;
-        if (expected != null) {
-          final result = await p.save(
-            href: mine.href,
-            offset: mine.offset,
-            revision: expected,
-          );
-          if (result.moved) continue;
-          current = result.current;
-          sent++;
-        }
-        await books.place(
-          entry.id,
-          book.edition,
-          current!,
-          waiting: false,
-          replacing: mine,
-        );
-        if (expected != null &&
-            book.data['layout'] == 'comic' &&
-            mine.href ==
-                ((book.layout?['pages'] as List?)?.lastOrNull
-                    as Json?)?['href']) {
-          await _optional(() => p.complete(mine.href, 'page'));
-        }
-      }
+      sent += await left.send(refused: _refused, mine: _signedIn);
     } on Object catch (_) {}
+    var waiting = const <SavedEntry>[];
+    try {
+      waiting = (await books.list()).where((e) => e.waiting).toList();
+    } on Object catch (_) {}
+    for (final entry in waiting) {
+      if (!_active) return sent;
+      try {
+        if (await _sendPlace(entry)) sent++;
+      } on ApiFailure catch (failure) {
+        if (_unanswered(failure)) return sent;
+      } on Object catch (_) {}
+    }
     return sent;
+  }
+
+  static bool _unanswered(ApiFailure failure) =>
+      failure.status == 0 || failure.signedOut || failure.status == 429;
+
+  Future<bool> _sendPlace(SavedEntry entry) async {
+    if (await _refused(entry.id)) {
+      await _drop(entry);
+      return false;
+    }
+    final book = await books.open(entry.id);
+    if (book == null || !book.waiting) return false;
+    final mine = book.place!;
+    final p = Progress(api, book.edition, reader);
+    final remote = await p.current();
+    if (!await _signedIn()) return false;
+    if (book.unnamed && remote != null && book.beyond(remote)) return false;
+    final expected = book.expectedRevision(remote);
+    var current = remote;
+    if (expected != null) {
+      final result = await p.save(
+        href: mine.href,
+        offset: mine.offset,
+        revision: expected,
+      );
+      if (result.moved) return false;
+      current = result.current;
+    }
+    await books.place(
+      entry.id,
+      book.edition,
+      current!,
+      waiting: false,
+      replacing: mine,
+    );
+    if (expected == null) return false;
+    final last = (book.layout?['pages'] as List?)?.lastOrNull as Json?;
+    if (book.data['layout'] == 'comic' && mine.href == last?['href']) {
+      await _optional(() => p.complete(mine.href, 'page'));
+    }
+    return true;
   }
 }
 

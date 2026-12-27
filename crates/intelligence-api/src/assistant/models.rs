@@ -39,6 +39,7 @@ pub struct Chat {
 }
 
 pub const TIDY: &str = "tidy";
+pub const PLACE: &str = "place_book";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Form {

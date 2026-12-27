@@ -2,6 +2,8 @@
 
 use workspace_hack as _;
 
+#[path = "brought_back/again.rs"]
+mod again;
 #[path = "brought_back/disconnected.rs"]
 mod disconnected;
 #[path = "brought_back/films.rs"]
@@ -10,6 +12,8 @@ mod films;
 mod helpers;
 #[path = "brought_back/large.rs"]
 mod large;
+#[path = "brought_back/links.rs"]
+mod links;
 #[path = "common/readers.rs"]
 mod readers;
 

@@ -40,6 +40,12 @@ pub struct NotePageCard {
     pub title: String,
     #[wire(description = "page, idea, person, question, story or book. Show a kind you don't know as a page.")]
     pub kind: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "The kind operation can change its kind. Absent for a book's own page, and from a server that doesn't know the operation."
+    )]
+    pub kind_can_change: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "The book it belongs to; absent for a page of its own.")]
     pub book: Option<String>,

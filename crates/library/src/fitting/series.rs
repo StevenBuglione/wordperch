@@ -40,14 +40,14 @@ pub(super) fn find(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Placed {
     }
 }
 
-fn by_name(new: &NewBook, series: &ShelfSeries) -> Option<(u32, Option<f64>)> {
+pub(super) fn by_name(new: &NewBook, series: &str) -> Option<(u32, Option<f64>)> {
     let Some(name) = &new.series else {
-        let number = title::number_after(&new.title, &series.name)?;
+        let number = title::number_after(&new.title, series)?;
         return Some((NAMED_IN_THE_TITLE, Some(number)));
     };
-    let (ours, theirs) = (title::series_core(name), title::series_core(&series.name));
+    let (ours, theirs) = (title::series_core(name), title::series_core(series));
     if ours.is_empty() || theirs.is_empty() {
-        return (title_key(name) == title_key(&series.name)).then_some((SAME_NAME, new.number));
+        return (title_key(name) == title_key(series)).then_some((SAME_NAME, new.number));
     }
     if ours == theirs {
         return Some((SAME_NAME, new.number));
@@ -59,7 +59,7 @@ fn by_name(new: &NewBook, series: &ShelfSeries) -> Option<(u32, Option<f64>)> {
 }
 
 fn candidate(new: &NewBook, authors: &[String], series: &ShelfSeries, shelf: &Shelf) -> Option<Candidate> {
-    let (name, number) = by_name(new, series)?;
+    let (name, number) = by_name(new, &series.name)?;
     let books = others(new, shelf)
         .filter(|book| book.series.as_ref() == Some(&series.id))
         .collect::<Vec<_>>();

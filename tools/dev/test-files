@@ -15,10 +15,10 @@
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
-the gate can run it. A check of the pages that prints "NOT RUN: reason" is counted as not run. Node and Go come from Nix
-where they aren't installed; on a builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the
-plain, --server and --pages ones, and tools/dev/main-gate the --clone and --daily ones and, in two parts, the --browser
-ones.
+the gate can run it. A check that ends with code 77 can't run here, and says why: it is named as not run. With --every
+it fails instead, so the gate never passes without it. Node and Go come from Nix where they aren't installed; on a
+builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain, --server and --pages
+ones, and tools/dev/main-gate the --clone and --daily ones and, in two parts, the --browser ones.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -44,6 +44,7 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
 PAGES = ("pages", "daily")
+CANT_RUN = 77
 # The lists in the table that each option for a browser runs.
 BROWSERS = {"browser": ("reader", "browser"), "app-browser": ("browser",), "reader": ("reader",)}
 DART = "apps/flutter/test/"
@@ -243,6 +244,7 @@ def main():
     where.add_argument("--server", dest="group", action="store_const", const="server")
     for option in (*BROWSERS, *PAGES):
         where.add_argument(f"--{option}", dest="group", action="store_const", const=option)
+    parser.add_argument("--every", action="store_true", help="fail when a check can't run on this machine")
     parser.add_argument("only", nargs="*", help="with --pages or --daily: the checks to run")
     options = parser.parse_intermixed_args()
     if options.only and options.group not in PAGES:
@@ -264,21 +266,20 @@ def main():
                                ROOT / "apps/flutter/build/reader"], stderr=subprocess.PIPE, text=True)
         if page.returncode:
             sys.exit(f"test-files: {page.stderr.strip()}")
-    failed, unrun = [], 0
+    failed, missed = [], []
     with tempfile.TemporaryDirectory(prefix="wordperch-test-files-") as home:
         work, absent = jobs(tests, options.group, home)
         if options.only:
             work = [(name, [sys.executable, name], ROOT, None) for name in options.only]
         with ThreadPoolExecutor(int(os.environ.get("TEST_FILES_JOBS") or min(8, os.cpu_count() or 1))) as pool:
             for name, code, seconds, skipped, output in pool.map(run, work):
+                if code == CANT_RUN and not options.every:
+                    missed.append(name)
+                    print(f"NOT RUN         {name}: {output.strip()}", flush=True)
+                    continue
                 if skipped and options.group == "clone":
                     code, output = 1, output + "\nNo other part of the gate can run what it skipped."
                 note = ", {} skipped here{}{}".format(*skipped.partition("; ")) if skipped else ""
-                missing = re.search(r"^NOT RUN: (.*)$", output, re.MULTILINE) if options.group in PAGES and code == 0 else None
-                if missing:
-                    unrun += 1
-                    print(f"not run         {name}: {missing[1]}", flush=True)
-                    continue
                 print(f"{'ok    ' if code == 0 else 'FAILED'} {seconds:6.1f}s  {name}{note}", flush=True)
                 if code != 0:
                     failed.append(name)
@@ -287,7 +288,8 @@ def main():
                     print("".join(f"          {line}\n" for line in output.splitlines()), end="")
     for name in absent:
         print(f"not run         {name}: this machine has neither its language nor Nix")
-    print(f"test-files: {len(work) - len(failed) - unrun} of {len(work)} passed" + (f", {unrun} not run" if unrun else ""))
+    print(f"test-files: {len(work) - len(failed) - len(missed)} of {len(work)} passed"
+          + (f", {len(missed)} not run here" if missed else ""))
     if failed:
         print(f"test-files: failed: {' '.join(failed)}", file=sys.stderr)
     return 1 if failed else 0

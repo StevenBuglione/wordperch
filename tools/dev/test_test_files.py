@@ -84,16 +84,6 @@ class TestFilesTests(unittest.TestCase):
         self.write(name, "from wording import WORDS\nWORDS.libraryStart\n")
         self.assertEqual(0, self.call("check")[0])
 
-    def test_a_page_check_without_its_browser_says_it_did_not_run(self):
-        for name, text in (("one", "print('fine')"), ("fox", "print('NOT RUN: no Firefox here')")):
-            self.write(f"tests/integration/{name}.py", text + "\n")
-        self.table('pages = ["tests/integration/one.py", "tests/integration/fox.py"]\n')
-        with mock.patch.dict(os.environ, {"WORDPERCH_BROWSERS": "yes"}):
-            code, output = self.call("run", "--pages")
-        self.assertEqual(0, code, output)
-        self.assertIn("not run         tests/integration/fox.py: no Firefox here", output)
-        self.assertIn("1 of 2 passed, 1 not run", output)
-
     def test_a_dart_test_that_flutter_passes_over_is_refused(self):
         flutter = '[[elsewhere]]\nby = "flutter test"\nfiles = ["apps/flutter/test/**"]\n'
         self.table(flutter)
@@ -134,6 +124,25 @@ class TestFilesTests(unittest.TestCase):
         code, output = self.call("run", "--browser")
         self.assertEqual(0, code, output)
         self.assertIn("browser: chromium 156.0.1.2", output)
+
+    def test_a_check_that_cannot_run_here_is_named_and_fails_the_gate(self):
+        self.write("tests/integration/fox.py", "import sys\nprint('no Firefox here')\nsys.exit(77)\n")
+        self.write("tests/integration/page.py", "")
+        self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
+        code, output = self.call("run", "--reader")
+        self.assertEqual(code, 0, output)
+        self.assertIn("NOT RUN         tests/integration/fox.py: no Firefox here", output)
+        self.assertIn("1 of 2 passed, 1 not run here", output)
+        self.table('pages = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
+        with mock.patch.dict(os.environ, {"WORDPERCH_BROWSERS": "yes"}):
+            code, output = self.call("run", "--pages")
+        self.assertEqual(code, 0, output)
+        self.assertIn("1 of 2 passed, 1 not run here", output)
+        self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
+        code, output = self.call("run", "--reader", "--every")
+        self.assertEqual(code, 1, output)
+        self.assertIn("no Firefox here", output)
+        self.assertIn("failed: tests/integration/fox.py", output)
 
     def test_a_reader_from_other_source_is_not_opened(self):
         self.write("tests/integration/page.py", "print('opened')\n")

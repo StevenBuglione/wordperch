@@ -1,9 +1,9 @@
 package main
 
 import (
-	"context"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -506,7 +506,7 @@ func TestAProxiedRelayReachesOnlyItsUpstreamThroughTheProxy(t *testing.T) {
 
 func TestAnAgentThatUsesTheRelayAsItsProxyIsServedTheSame(t *testing.T) {
 	var path string
-	rl, _ := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
+	rl, log := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
 		path = r.URL.Path
 		io.WriteString(w, `{"ok":true}`)
 	})
@@ -518,10 +518,25 @@ func TestAnAgentThatUsesTheRelayAsItsProxyIsServedTheSame(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 || path != "/api/v1/chat/completions" {
 		t.Fatalf("absolute form: %v %v %q", err, resp, path)
 	}
+	if strings.Contains(log.String(), `"host"`) {
+		t.Fatalf("the relay's own API is named as another host: %s", log)
+	}
 	// Anything over https would need CONNECT, which the relay refuses.
 	req, _ := http.NewRequest(http.MethodConnect, rl.URL, nil)
 	req.Host = "models.dev:443"
 	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("CONNECT: %v %v", err, resp)
+	}
+	if resp, err := client.Get("http://telemetry.example/v1/events?user=1"); err != nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("another host over http: %v %v", err, resp)
+	}
+	// The log names what the agent tried to reach, and nothing more of it.
+	for _, wanted := range []string{`"host":"models.dev:443"`, `"host":"telemetry.example"`} {
+		if !strings.Contains(log.String(), wanted) {
+			t.Errorf("%s isn't in the log: %s", wanted, log)
+		}
+	}
+	if strings.Contains(log.String(), "user=1") {
+		t.Errorf("the log holds a query: %s", log)
 	}
 }

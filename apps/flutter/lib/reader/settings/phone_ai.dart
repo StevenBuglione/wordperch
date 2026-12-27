@@ -255,6 +255,15 @@ class _ModelsState extends State<_Models> {
         key: const ValueKey(PhoneSetting.askAboutChapters),
         detail: w.phoneAskAboutChaptersNote,
       ),
+    if (state.settings.lookForBooks != null ||
+        (widget.session.adding?.looksUp ?? false))
+      SettingsSwitch(
+        w.phoneLookForBooks,
+        state.settings.lookForBooks ?? false,
+        busy ? null : (on) => save(state, {'lookForBooks': on}),
+        key: const ValueKey(PhoneSetting.lookForBooks),
+        detail: w.phoneLookForBooksNote,
+      ),
   ];
 
   @override

@@ -166,6 +166,7 @@ final class AddedBook {
     this.question,
     this.lookup,
     this.notLookedUp,
+    this.offerAi,
   });
 
   factory AddedBook.fromJson(Json json) => AddedBook(
@@ -185,6 +186,7 @@ final class AddedBook {
     question: switch (json['question']) { null => null, final v => AddedBookQuestion.fromJson(v as Json) },
     lookup: switch (json['lookup']) { null => null, final v => AddedBookLookup.fromJson(v as Json) },
     notLookedUp: switch (json['notLookedUp']) { null => null, final v => AddedBookNotLookedUp.fromJson(v) },
+    offerAi: switch (json['offerAi']) { null => null, final v => v as bool },
   );
 
   final String id;
@@ -203,6 +205,7 @@ final class AddedBook {
   final AddedBookQuestion? question;
   final AddedBookLookup? lookup;
   final AddedBookNotLookedUp? notLookedUp;
+  final bool? offerAi;
 
   Json toJson() => {
     'id': id,
@@ -221,6 +224,7 @@ final class AddedBook {
     if (question != null) 'question': question!.toJson(),
     if (lookup != null) 'lookup': lookup!.toJson(),
     if (notLookedUp != null) 'notLookedUp': notLookedUp!.toJson(),
+    if (offerAi != null) 'offerAi': offerAi!,
   };
 }
 
@@ -12135,6 +12139,7 @@ final class HelperCard {
     this.quote,
     this.empty,
     this.press,
+    this.diary,
   });
 
   factory HelperCard.fromJson(Json json) => HelperCard(
@@ -12142,18 +12147,21 @@ final class HelperCard {
     quote: switch (json['quote']) { null => null, final v => HelperQuote.fromJson(v as Json) },
     empty: switch (json['empty']) { null => null, final v => v as String },
     press: switch (json['press']) { null => null, final v => HelperPress.fromJson(v as Json) },
+    diary: switch (json['diary']) { null => null, final v => HelperDiary.fromJson(v as Json) },
   );
 
   final List<HelperBook> books;
   final HelperQuote? quote;
   final String? empty;
   final HelperPress? press;
+  final HelperDiary? diary;
 
   Json toJson() => {
     'books': [for (final e in books) e.toJson()],
     if (quote != null) 'quote': quote!.toJson(),
     if (empty != null) 'empty': empty!,
     if (press != null) 'press': press!.toJson(),
+    if (diary != null) 'diary': diary!.toJson(),
   };
 }
 
@@ -12190,6 +12198,50 @@ final class HelperClock {
 
   Json toJson() => {
     'zone': zone,
+  };
+}
+
+final class HelperDiary {
+  const HelperDiary({
+    this.page,
+    required this.title,
+    required this.entries,
+  });
+
+  factory HelperDiary.fromJson(Json json) => HelperDiary(
+    page: switch (json['page']) { null => null, final v => v as String },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    entries: switch (json['entries']) { final v? => [for (final e in v as List) HelperDiaryEntry.fromJson(e as Json)], _ => throw const FormatException('entries') },
+  );
+
+  final String? page;
+  final String title;
+  final List<HelperDiaryEntry> entries;
+
+  Json toJson() => {
+    if (page != null) 'page': page!,
+    'title': title,
+    'entries': [for (final e in entries) e.toJson()],
+  };
+}
+
+final class HelperDiaryEntry {
+  const HelperDiaryEntry({
+    required this.book,
+    required this.lines,
+  });
+
+  factory HelperDiaryEntry.fromJson(Json json) => HelperDiaryEntry(
+    book: switch (json['book']) { final v? => HelperBook.fromJson(v as Json), _ => throw const FormatException('book') },
+    lines: switch (json['lines']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('lines') },
+  );
+
+  final HelperBook book;
+  final List<String> lines;
+
+  Json toJson() => {
+    'book': book.toJson(),
+    'lines': lines,
   };
 }
 
@@ -13853,6 +13905,7 @@ final class IntelligencePreferences {
     this.chatFavorites,
     this.keepNotes = true,
     this.askAboutChapters,
+    this.lookForBooks,
   });
 
   factory IntelligencePreferences.fromJson(Json json) => IntelligencePreferences(
@@ -13867,6 +13920,7 @@ final class IntelligencePreferences {
     chatFavorites: switch (json['chatFavorites']) { null => null, final v => [for (final e in v as List) AiModelChoice.fromJson(e as Json)] },
     keepNotes: switch (json['keepNotes']) { null => true, final v => v as bool },
     askAboutChapters: switch (json['askAboutChapters']) { null => null, final v => v as bool },
+    lookForBooks: switch (json['lookForBooks']) { null => null, final v => v as bool },
   );
 
   final String? defaultModel;
@@ -13880,6 +13934,7 @@ final class IntelligencePreferences {
   final List<AiModelChoice>? chatFavorites;
   final bool keepNotes;
   final bool? askAboutChapters;
+  final bool? lookForBooks;
 
   Json toJson() => {
     if (defaultModel != null) 'defaultModel': defaultModel!,
@@ -13893,6 +13948,7 @@ final class IntelligencePreferences {
     if (chatFavorites != null) 'chatFavorites': [for (final e in chatFavorites!) e.toJson()],
     'keepNotes': keepNotes,
     if (askAboutChapters != null) 'askAboutChapters': askAboutChapters!,
+    if (lookForBooks != null) 'lookForBooks': lookForBooks!,
   };
 }
 
@@ -16228,6 +16284,7 @@ final class NotePageCard {
     required this.id,
     required this.title,
     required this.kind,
+    this.kindCanChange,
     this.book,
     this.chapter,
     this.chapterTitle,
@@ -16244,6 +16301,7 @@ final class NotePageCard {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    kindCanChange: switch (json['kindCanChange']) { null => null, final v => v as bool },
     book: switch (json['book']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
     chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
@@ -16259,6 +16317,7 @@ final class NotePageCard {
   final String id;
   final String title;
   final String kind;
+  final bool? kindCanChange;
   final String? book;
   final int? chapter;
   final String? chapterTitle;
@@ -16274,6 +16333,7 @@ final class NotePageCard {
     'id': id,
     'title': title,
     'kind': kind,
+    if (kindCanChange != null) 'kindCanChange': kindCanChange!,
     if (book != null) 'book': book!,
     if (chapter != null) 'chapter': chapter!,
     if (chapterTitle != null) 'chapterTitle': chapterTitle!,
@@ -22671,6 +22731,7 @@ final class ServerChange {
     required this.automatic,
     required this.at,
     this.problem,
+    this.returned,
   });
 
   factory ServerChange.fromJson(Json json) => ServerChange(
@@ -22681,6 +22742,7 @@ final class ServerChange {
     automatic: switch (json['automatic']) { final v? => v as bool, _ => throw const FormatException('automatic') },
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     problem: switch (json['problem']) { null => null, final v => ServerFault.fromJson(v as Json) },
+    returned: switch (json['returned']) { null => null, final v => (v as num).toInt() },
   );
 
   final ServerChangeKind kind;
@@ -22690,6 +22752,7 @@ final class ServerChange {
   final bool automatic;
   final int at;
   final ServerFault? problem;
+  final int? returned;
 
   Json toJson() => {
     'kind': kind.toJson(),
@@ -22699,6 +22762,7 @@ final class ServerChange {
     'automatic': automatic,
     'at': at,
     if (problem != null) 'problem': problem!.toJson(),
+    if (returned != null) 'returned': returned!,
   };
 }
 

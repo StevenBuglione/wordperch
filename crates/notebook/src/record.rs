@@ -31,6 +31,8 @@ pub(crate) struct Did {
     about: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     book: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    helped: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -39,6 +41,7 @@ pub(crate) struct Weighed<'a> {
     pub(crate) asked: bool,
     pub(crate) about: Option<&'a str>,
     pub(crate) book: Option<&'a str>,
+    pub(crate) helped: bool,
 }
 
 fn count(items: usize) -> i64 {
@@ -50,6 +53,7 @@ impl Did {
         let mut did = Self {
             considered: weighed.considered.to_vec(),
             asked: weighed.asked,
+            helped: weighed.helped,
             about: weighed.about.map(str::to_owned),
             book: weighed.book.map(str::to_owned),
             ..Self::default()
@@ -172,6 +176,18 @@ pub(crate) fn tidied(db: &Connection, reader: &str, book: &str) -> Result<Vec<St
     Ok(db
         .prepare_cached(
             "SELECT id FROM notebook_change WHERE principal_id=? AND origin='tidy' AND did->>'$.book'=?
+                AND did->>'$.helped' IS NULL
+             ORDER BY created_at DESC, id",
+        )?
+        .query_map([reader, book], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn helped(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare_cached(
+            "SELECT id FROM notebook_change WHERE principal_id=? AND origin='tidy' AND did->>'$.book'=?
+                AND did->>'$.helped'=1
              ORDER BY created_at DESC, id",
         )?
         .query_map([reader, book], |r| r.get(0))?

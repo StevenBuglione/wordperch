@@ -39,9 +39,24 @@ If the names of all chapters begin with a number that counts through them in ord
 
 The author is the author tag, or else the album artist, or else the artist. The narrator is the narrator tag, or the composer or writer if that is someone other than the author. Many audiobooks name the narrator there. The description is kept as plain text, without its HTML.
 
+## The order of a series
+
+The series is the `series` tag or else the movement name. The number in it is read from the first of these that has one:
+
+1. a tag called `series-part` or `series_part`, `seriespart`, `series_index`, `series-index`, `series_sequence` or `series_position`,
+2. the movement number (`MVIN`, `MOVEMENT` or iTunes' own),
+3. a grouping that names this very series, as in "The Perch #2",
+4. a tag called `part`.
+
+Only a plain number counts, such as `2`, `2.5` or `#04`. A range, a movement 0 or a word doesn't, and neither does a number in a title. If the files of one book tell different numbers, it has none, because then they number the files. WordPerch never shows a number that nobody wrote.
+
+Books with a number come first, in the order of their numbers. The others follow by title, with 2 before 10. Texts and recordings in one folder library are ordered together. A number an admin gives on a book's **Details** page goes before the file's, also after the file changes. The page of the series, the next book, the author's page, Home and a TV all use this order: [one rule](../../../crates/library/src/catalog/spot.rs) in the library, and [the folder library](../../../crates/folders/src/provider.rs) for the place of books without a number. Other libraries keep the order they give their own books, and only numbers go before it.
+
+Build 290 reads the files that name a series once more, to get their numbers.
+
 ## When folders are read
 
-A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
+A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. When the program that reads the files fails, that says nothing about the file, so the file is tried again at the first look after 1 minute, 10 minutes, 1 hour and 1 day. After five failures it counts as unreadable until it changes. A file the program did read and couldn't make sense of isn't tried again. Until a changed file is read, its book stays as it was. Removed books leave the list. A reader's place is kept in case the book comes back.
 
 ## Listening
 
@@ -74,13 +89,15 @@ A place also names the `version` of the file list it was made from. If files wer
 
 It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
 
-If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+If another device is more than 30 seconds further on, the player says which device and when. A device whose own place is the end of the recording also asks when the other place is an earlier one, because the reader has begun again there. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
 A file that changed since the server's last look can't be played until it is read again. The player then says so in the line of the chapter, keeps the cover, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
+
+Hearing a recording to its end marks the book as finished, as the button at the end of a text does, so its page and the statistics know the day. Playing it again from the beginning clears the mark and keeps the day in the statistics. Without the server the place is still sent later, but the day isn't recorded.
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
 
@@ -186,6 +203,7 @@ On 26 December 2026 the Android 16 phone emulator saved on over a slow connectio
 - [The contract](../../../crates/audiobooks-api), [scanning, grouping and places](../../../crates/audiobooks), [routes](../../../crates/http/src/api/audiobooks.rs) and [the helper's readers](../../../crates/content-helper/src/audiobook.rs).
 - `tools/dev/cargo nextest run -p wordperch-audiobooks -p wordperch-content-helper` and `tools/dev/cargo nextest run -p wordperch-http audiobooks`.
 - `flutter test test/recorded_book_test.dart test/recorded_place_test.dart test/recorded_music_test.dart test/recording_test.dart test/audiobook_among_books_test.dart test/kept_recording_test.dart test/carried_recording_test.dart test/keep_recording_page_test.dart test/correct_chapters_test.dart test/chapter_correction_test.dart test/heard_follow_test.dart test/download_watch_test.dart test/format_check_test.dart` in `apps/flutter`.
+- `python3 tests/integration/series_order.py` puts ordinary tagged files in a folder library of a real server and compares the order on a phone and a TV. It needs `ffmpeg`.
 - `python3 tests/integration/audiobooks.py --player` runs the app's player on a real server, as a phone and as a paired TV.
 - `python3 tests/integration/flutter_recording_apple.py "WP iPhone" PICTURES`, on the Mac under its lock, plays a recording in the iPhone simulator, locks it and presses the buttons on its lock screen. It has not passed yet: on 26 December 2026 macOS 27.3 didn't let Xcode 26.6 start its test service, so no interface test could run there. The iPhone's lock screen is unchecked until that Mac has a newer Xcode.
 - `tools/dev/verify-ios-sounds`, on the Mac under its lock, checks the rules of the iPhone's downloads. With a simulator type and runtime, it also runs the real downloader in a disposable simulator against a slow server on that Mac: another app in front, a half-saved file, a busy server, a closed app, a signed-out reader and another reader. A simulator can't be locked and has no mobile data, so those need an iPhone.

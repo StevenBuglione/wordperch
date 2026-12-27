@@ -1,3 +1,4 @@
+pub(super) mod advice;
 mod asked;
 mod fields;
 
@@ -39,6 +40,7 @@ pub(super) struct Looking {
     on: AtomicBool,
     changed: AtomicBool,
     news: tokio::sync::Notify,
+    pub(super) advice: advice::Advice,
     #[cfg(test)]
     pub(super) made_up: std::sync::Mutex<Vec<Source>>,
 }
@@ -60,6 +62,7 @@ impl Looking {
 
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     tokio::spawn(watch(Arc::downgrade(api)));
+    advice::start(api);
 }
 
 async fn watch<S: Services>(api: Weak<Api<S>>) -> Option<()> {
@@ -244,6 +247,7 @@ async fn tell<S: Services>(api: &Arc<Api<S>>, sources: &[Source], book: Listed) 
         }
         api.home.catalog_changed();
     }
+    api.adding.looking.advice.nudge();
     Ok(())
 }
 

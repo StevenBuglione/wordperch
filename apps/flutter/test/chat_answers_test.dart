@@ -254,6 +254,61 @@ void main() {
     });
   });
 
+  for (final whatIf in [false, true]) {
+    testWidgets('a new picture takes the old one’s place or stands beside it, '
+        '${whatIf ? 'what if' : 'as told'}', (tester) async {
+      await answered(tester, 'card', (tour, desk) async {
+        final remote = desk.session.pages.remote;
+        Future<List<PageBlock>> lines() async =>
+            (await remote.read('trust')).blocks;
+        final before = await lines();
+        final old = before.firstWhere((b) => b.kind == LineKind.picture);
+        desk.chat.messages.first['context'] = [
+          {
+            'kind': 'note',
+            'label': 'Picture on “Why Mara trusts the map”',
+            'quote': old.text,
+            'locator': 'trust/${old.id}',
+          },
+        ];
+        final drawn = tester
+            .widget<PictureCard>(find.byType(PictureCard))
+            .moment;
+        if (whatIf) drawn['source'] = 'whatif';
+        await tester.tap(find.byType(PictureCard));
+        await tour.settle();
+        await tour.tap('Keep in notebook');
+        await tour.settle(30);
+        final replace = find.text(
+          'Replace the picture on “Why Mara trusts the map”',
+        );
+        final both = find.text('Keep both on “Why Mara trusts the map”');
+        expect(
+          tester.getTopLeft(both).dy < tester.getTopLeft(replace).dy,
+          whatIf,
+          reason: 'the likelier choice comes first',
+        );
+        await tester.tap(whatIf ? both : replace);
+        await tour.settle(40);
+        final after = await lines();
+        final at = after.indexWhere((b) => b.id == old.id);
+        expect(after, hasLength(before.length + (whatIf ? 1 : 0)));
+        expect(after[at].text, whatIf ? old.text : drawn['plain']);
+        final kept = after[whatIf ? at + 1 : at];
+        expect(pictureOf(kept)!['messages'], drawn['messages']);
+        expect(kept.sources.single['book'], desk.chat.thread!['book']);
+        await tour.tap('Undo');
+        await tour.settle(40);
+        final undone = await lines();
+        expect(undone.map((b) => b.id), before.map((b) => b.id));
+        expect(undone[at].text, old.text);
+        expect(undone[at].fields, old.fields);
+        expect(undone[at].sources, old.sources);
+        if (whatIf) drawn['source'] = 'reading';
+      });
+    });
+  }
+
   for (final (scale, told) in [(1.0, findsNothing), (2.0, findsOneWidget)]) {
     testWidgets('a picture says its words in large text, $scale', (
       tester,

@@ -13,8 +13,8 @@ if __name__ == "__main__":
     with sync_playwright() as pw:
         program = os.environ.get(PROGRAMS["firefox"]) or pw.firefox.executable_path
         if not Path(program).exists():
-            print("NOT RUN: Firefox isn't installed. Set FIREFOX_BIN to Playwright's Firefox.")
-            raise SystemExit
+            print("Firefox isn't installed. Set FIREFOX_BIN to Playwright's Firefox.")
+            raise SystemExit(77)  # tools/dev/test-files names the check as not run
         with pw.firefox.launch() as browser:
             print("Firefox", browser.version, flush=True)
             history(browser, 402, 874)

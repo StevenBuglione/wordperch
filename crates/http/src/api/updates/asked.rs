@@ -115,12 +115,23 @@ async fn an_admin_starts_an_update_and_the_request_names_only_the_version() {
                 cause: "It didn't start.".to_owned(),
                 needs_person: false,
             }),
+            returned: 0,
         }),
         ..state()
     });
     let (_, shown) = managed.asks("GET", "admin/server-update", Value::Null).await;
     assert_eq!(shown["change"]["state"], "wentBack");
     assert_eq!(shown["change"]["problem"]["code"], "rehearsal_failed");
+    assert_eq!(shown["change"]["returned"], Value::Null);
+}
+
+#[tokio::test]
+async fn the_page_hears_how_much_is_back_after_updating_again() {
+    let done = br#"{"format":1,"change":{"request":null,"kind":"update","version":"1.2.0","phase":"done","percent":100,
+        "automatic":false,"at":1700000100,"problem":null,"returned":3}}"#;
+    let managed = Managed::new(&State::read(done).unwrap());
+    let (_, shown) = managed.asks("GET", "admin/server-update", Value::Null).await;
+    assert_eq!(shown["change"]["returned"], 3);
 }
 
 #[tokio::test]
@@ -282,6 +293,7 @@ async fn a_version_that_failed_here_is_not_tried_again_at_night_and_the_admin_he
         automatic: true,
         at: 1_700_000_100,
         problem: None,
+        returned: 0,
     });
     managed.tells(&failed);
     let view = viewed(&managed.0.server).await;

@@ -59,6 +59,7 @@ impl Tongue for English {
             Phrase::LooksThrough => "looks through {}",
             Phrase::LooksAtIt => "looks at that book",
             Phrase::AddsIt => "goes into {}",
+            Phrase::Writes => "goes into your reading diary with {}",
             Phrase::AddsThem => "keeps them in {}",
             Phrase::AddsAnswers => "adds the answers to {}",
             Phrase::AsksYou => "asks you for {}",
@@ -164,6 +165,14 @@ impl Tongue for English {
         format!("the next {}", self.few(count, None))
     }
 
+    fn lines(&self, count: i64) -> &'static str {
+        match count {
+            ..=0 => "no lines from it",
+            1 => "the last line you highlighted",
+            _ => "the last three lines you highlighted",
+        }
+    }
+
     fn minutes(&self, minutes: i64) -> String {
         match (minutes / 60, minutes % 60) {
             (0, minutes) => format!("{minutes} minutes"),
@@ -243,8 +252,14 @@ impl Tongue for English {
         if year == civil(today).year {
             format!("{date} {month}")
         } else {
-            format!("{date} {month} {year}")
+            self.dated(day)
         }
+    }
+
+    fn dated(&self, day: i64) -> String {
+        let Civil { year, month, date } = civil(day);
+        let month = MONTHS.get(month).copied().unwrap_or_default();
+        format!("{date} {month} {year}")
     }
 
     fn yes_no(&self, yes: bool) -> &'static str {

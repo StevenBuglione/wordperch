@@ -40,7 +40,11 @@ class RemoveSheet extends StatelessWidget {
       [
         gap(8),
         text(
-          [words.helpersRemoveBooks, ?forgets].join(' '),
+          [
+            words.helpersRemoveBooks,
+            ?forgets,
+            if (helper.card.diary?.page != null) words.helpersDiaryStays,
+          ].join(' '),
           PhoneText.body.size,
           height: 1.4,
           color: quiet(context),

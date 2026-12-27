@@ -397,6 +397,12 @@ class PageWriter extends ChangeNotifier {
           notifyListeners();
           continue;
         }
+        if (error.status == 400 && draft.refusedKind()) {
+          _trouble = null;
+          await _keep();
+          if (!_closed) notifyListeners();
+          continue;
+        }
         if (const {400, 409, 413, 422}.contains(error.status)) {
           draft.refused();
           await _keep();
@@ -454,13 +460,16 @@ class PageWriter extends ChangeNotifier {
     final card = PageCard.fresh(
       _id,
       book: now.card.book,
+      kind: switch (now.card.kind) {
+        PageKind.book => PageKind.page,
+        final kind => kind,
+      },
       now: DateTime.now().millisecondsSinceEpoch,
     );
     final blocks = now.blocks;
     _draft = PageDraft(NotePage(card: card), freshId)
       ..act([
         if (now.title.isNotEmpty) TitlePage(now.title),
-        if (now.card.kind != card.kind) KindPage(now.card.kind),
         for (final (i, block) in blocks.indexed)
           InsertBlock(block, (
             after: i == 0 ? null : blocks[i - 1].id,

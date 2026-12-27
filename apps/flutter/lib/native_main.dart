@@ -385,13 +385,16 @@ class _NativeReader extends State<NativeReader> {
     }
   }
 
-  Future<void> change() async {
+  Future<void> change({bool unreached = false}) async {
+    final client = api;
+    if (client == null) return;
+    final left = client.server.host;
     try {
       await forgetKeptCovers();
       if (people case final all?) {
         await all.forget();
       } else {
-        await installations.vault.write(api!.server.origin, null);
+        await installations.vault.write(client.server.origin, null);
       }
       await installations.remember(null);
     } on Object catch (_) {
@@ -412,6 +415,8 @@ class _NativeReader extends State<NativeReader> {
         setupCode = null;
         begun = false;
         server.clear();
+        calm = unreached;
+        error = unreached ? (w) => w.settingsChangeServerUnreached(left) : null;
         style.settings.nameServer(null);
       });
     }

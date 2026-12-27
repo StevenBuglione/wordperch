@@ -227,13 +227,18 @@ impl Artist<'_> {
             |one| Some(one.into()),
         );
         let title = self.head(&asked.title)?;
-        let hidden = |line: &String| blanks.iter().all(|name| !line.contains(name.as_str()));
-        let told: Vec<String> = lines.into_iter().filter(hidden).collect();
+        let guessed: Vec<String> = blanks.iter().map(|name| name.to_lowercase()).collect();
+        let open = |line: &str| {
+            let line = line.to_lowercase();
+            guessed.iter().all(|name| !line.contains(name))
+        };
+        let told: Vec<String> = lines.into_iter().filter(|line| open(line)).collect();
         let told = if told.is_empty() {
             "Some names are hidden until the reader says them.".to_owned()
         } else {
             shortened(&told)
         };
+        let headed = if open(&title) { title.as_str() } else { "" };
         let lit: Vec<&str> = Some(utf16::trim(&asked.lit))
             .filter(|lit| there(lit))
             .into_iter()
@@ -248,7 +253,7 @@ impl Artist<'_> {
         Ok(Picture {
             kind: Kind::Ties,
             source: imagined(asked.imagined || asked.links.iter().any(|link| link.imagined)),
-            plain: format!("{} {told}", sentence(&title)).trim_start().to_owned(),
+            plain: format!("{} {told}", sentence(headed)).trim_start().to_owned(),
             quoted: cited.into_iter().next(),
             data: fields(
                 json!({"title": title, "nodes": nodes, "links": joined, "focus": focus.unwrap_or_default(),

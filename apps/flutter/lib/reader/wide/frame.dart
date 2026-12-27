@@ -148,6 +148,12 @@ class WideFrame extends StatelessWidget {
                   data: around.copyWith(
                     size: Size(width, around.size.height),
                     padding: EdgeInsets.zero,
+                    viewInsets: typing && held != null
+                        ? around.viewInsets.copyWith(
+                            bottom:
+                                around.viewInsets.bottom + foot + _bar + lift,
+                          )
+                        : around.viewInsets,
                   ),
                   child: _turn(
                     4,

@@ -51,6 +51,12 @@ class UpdatePage extends StatelessWidget {
     final trouble = update.managed ? update.trouble : null;
     return [
       if (trouble == null) ...[
+        if (update.returned > 0)
+          SettingsGroup([
+            SettingsLine(
+              w.updatesBroughtBack(update.returned, update.returned),
+            ),
+          ]),
         if (update.whatsNew.isNotEmpty) _news(context, update),
         if (update.latest != null && !update.managed)
           SettingsGroup([

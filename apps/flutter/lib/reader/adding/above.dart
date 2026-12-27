@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/arrival.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
+import 'ai_offer.dart';
 import 'batch.dart';
 import 'card.dart';
 import 'desk.dart';
@@ -51,7 +52,15 @@ class _ArrivalsAboveState extends State<ArrivalsAbove> {
           key: ValueKey(card.id),
           child: card.single
               ? ArrivalCard(widget.desk, card.items.single)
-              : BatchCard(widget.desk, card),
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    BatchCard(widget.desk, card),
+                    if (widget.desk.queue.offer == card.id)
+                      AiOfferPanel(widget.desk, books: card.offersAi),
+                  ],
+                ),
         ),
     ],
   );

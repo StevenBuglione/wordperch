@@ -88,6 +88,14 @@ Safari hands over the right frame. In the iOS 27.2 simulator 28 of 28 menus had 
 
 `tests/integration/browser.py` therefore starts WebKit with a kept drawing buffer, which cures the delay: 60 of 60 menus had their words. Start every WebKit through it, in a lab too. If a picture from Linux WebKit still looks wrong, compare it with Safari in a simulator before looking for the cause in the reader.
 
+### WebKit on Linux without a graphics card
+
+With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.
+
+`web_reader/flutter_bootstrap.js` therefore uses `opacity: 0` in WebKit under Linux. With software drawing the setup check then passed in 5 of 5 runs, with 12 to 19 seconds on the page. Without the change it hadn't finished after 170. Safari keeps Flutter's filter, which hides sliders on iOS. It showed no such wait in the iOS 27.2 simulator on December 27, 2026: "Create your account" went on in 12 of 12 runs on an iPhone 17 and in 11 of 12 on an 11-inch iPad Pro, where the first run never reported back. On the iPad an invitation was then made in 10 runs. In the other one the script that pressed the buttons didn't find **Make an invitation**. `reader_canvas.test.mjs` checks which browsers get the change.
+
+To draw without the card on a computer that has one, start the check with `LIBGL_ALWAYS_SOFTWARE=1` and `__EGL_VENDOR_LIBRARY_FILENAMES` set to Mesa's `50_mesa.json`. The first one alone doesn't take NVIDIA's driver out of use.
+
 To start both browsers on NixOS, name each program and leave their options to the check:
 
 ```bash
@@ -640,7 +648,7 @@ The release verifier derives allowed paths from the bundle, checks the entry pag
 
 For Firefox run `python3 tests/integration/flutter_firefox.py` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. Firefox 157 passed with the temporary server. It passes without WebGL too: the app then shows the sign-in page's still picture and holds the Notebook's moving light still ([drawn_by_web.dart](../../apps/flutter/lib/data/drawn_by_web.dart)). Playwright only drives the Firefox it was made for, so set `FIREFOX_BIN` to the build that belongs to its version.
 
-Firefox loads the JavaScript build. On NVIDIA under Linux, `web_reader/flutter_bootstrap.js` makes it draw on an antialiased canvas ([#362](https://github.com/StevenBuglione/wordperch/issues/362)). Without it, each copy of the page for blurred glass took about 650 ms there. The setting used about 230 MB more graphics memory at phone size and 380 MB more at 1440 by 900. It isn't used on other graphics: on an Intel chip the copies were already quick, and it slowed the book page from 60 to about 51 frames a second. Firefox on macOS and Windows hasn't been measured. `tests/integration/reader_canvas.test.mjs` checks who gets the setting. `tests/integration/reader_firefox_canvas.py` checks the canvas a built reader draws on, so run it after changing the Flutter version.
+Firefox loads the JavaScript build. On NVIDIA under Linux, `web_reader/flutter_bootstrap.js` makes it draw on an antialiased canvas ([#362](https://github.com/StevenBuglione/wordperch/issues/362)). Without it, each copy of the page for blurred glass took about 650 ms there. The setting used about 230 MB more graphics memory at phone size and 380 MB more at 1440 by 900. It isn't used on other graphics: on an Intel chip the copies were already quick, and it slowed the book page from 60 to about 51 frames a second. Firefox on macOS and Windows hasn't been measured. `tests/integration/reader_canvas.test.mjs` checks who gets the setting. `tests/integration/reader_firefox_canvas.py` checks the canvas a built reader draws on, so run it after changing the Flutter version. `tests/integration/reader_firefox.py` measures this in the gate, in the real Firefox on the computer that holds the gate's clone. There, on NVIDIA and with 19 to 34 programs waiting for a processor, a frame of Library took 17 ms. With `--without-fix` it took 667 ms, and the check failed. On a computer with other graphics it can still find a slow page, but not a fault that only NVIDIA has.
 
 ### Saved books and offline startup
 
@@ -703,6 +711,8 @@ The device stores up to eight successful searches as newline-separated text at `
 Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
 
 Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
+
+A finished book says when it was finished, and its main button is **Read Again**, or **Listen Again** for a recording. It counts as finished from 99 percent, or once it is marked as finished. The button clears the mark and saves the beginning as an ordinary new place, so the finish day in the statistics, the highlights and the notes stay, and finishing again counts as a second time. Unlike Start over, the place keeps its history: a device that still stands at the end sees that the newer place is a new reading. It doesn't save over it and offers that place instead. A device left in the middle of the book can't tell a new reading from an ordinary earlier place. If the reader turns a page there, its place wins, as for any other book. Read Again needs the server.
 
 ### Account, activity and notifications
 

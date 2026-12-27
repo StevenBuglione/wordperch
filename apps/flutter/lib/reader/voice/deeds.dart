@@ -11,7 +11,14 @@ import 'reader_hands.dart';
 export '../../domain/voice_deed.dart';
 
 class VoiceDeeds extends ChangeNotifier {
-  VoiceDeeds(this.hands, this.receipts, {this.until, this.able = can});
+  VoiceDeeds(
+    this.hands,
+    this.receipts, {
+    this.until,
+    this.able = can,
+    this.contents,
+  });
+  final VoidCallback? contents;
   final List<String> able;
   final ReaderHands hands;
   final VoiceReceipts receipts;
@@ -175,6 +182,9 @@ class VoiceDeeds extends ChangeNotifier {
     _quiet?.call();
     return hands.play();
   }
+
+  VoidCallback? get chapterList =>
+      latest?.lacksNumbers == true ? contents : null;
 
   void answer({required bool yes}) {
     final deed = latest;

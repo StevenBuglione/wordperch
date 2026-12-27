@@ -242,17 +242,21 @@ class _Heading extends StatelessWidget {
                     [one.name, ?one.value].join(', '),
                     lit: lit == i && !covered,
                     run: () => desk.point(PausePart.buttons, i),
-                    child: PauseRound(
-                      one.icon,
-                      symbol: one.symbol,
-                      lit: lit == i && !covered,
-                      chosen: lit == i && covered,
+                    child: _Placed(
+                      desk,
+                      i,
+                      child: PauseRound(
+                        one.icon,
+                        symbol: one.symbol,
+                        lit: lit == i && !covered,
+                        chosen: lit == i && covered,
+                      ),
                     ),
                   ),
             ],
           ),
         ),
-        if (lit != null && buttons.isNotEmpty)
+        if (lit != null && buttons.isNotEmpty && !covered)
           Positioned.fill(
             bottom: PauseRound.tall + 14,
             top: -22,
@@ -295,6 +299,57 @@ class _Heading extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _Placed extends StatefulWidget {
+  const _Placed(this.desk, this.at, {required this.child});
+  final PauseDesk desk;
+  final int at;
+  final Widget child;
+
+  @override
+  State<_Placed> createState() => _PlacedState();
+}
+
+class _PlacedState extends State<_Placed> {
+  @override
+  void initState() {
+    super.initState();
+    widget.desk.places[widget.at] = context;
+  }
+
+  bool _beneath = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final beneath = _covered(context), returns = _beneath && !beneath;
+    _beneath = beneath;
+    if (!returns || widget.at != widget.desk.button) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.desk.stir();
+    });
+  }
+
+  @override
+  void didUpdateWidget(_Placed old) {
+    super.didUpdateWidget(old);
+    _leave(old);
+    widget.desk.places[widget.at] = context;
+  }
+
+  @override
+  void dispose() {
+    _leave(widget);
+    super.dispose();
+  }
+
+  void _leave(_Placed from) {
+    if (from.desk.places[from.at] == context) from.desk.places.remove(from.at);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Above extends SingleChildLayoutDelegate {

@@ -34,6 +34,7 @@ use query::{Number, Query};
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::key_limit;
+use super::served::sent_later;
 use super::support::private;
 use super::{changes, chapter_names};
 use crate::Services;
@@ -172,7 +173,14 @@ async fn act<S: Services, T: Send + 'static>(
             let done = S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))?;
             Ok((grant, done))
         })
-        .await?;
+        .await
+        .map_err(|refused| {
+            if write {
+                sent_later(refused.into())
+            } else {
+                refused.into()
+            }
+        })?;
     changes::by(&grant.id);
     Ok(done)
 }

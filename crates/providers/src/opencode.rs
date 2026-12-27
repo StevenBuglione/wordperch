@@ -13,7 +13,7 @@ mod containers;
 mod image;
 mod settings;
 
-pub use containers::OpenCodeContainers;
+pub use containers::{OpenCodeContainers, Pin};
 pub use image::{build_relay_image, bundled_relay, layout, plan, qualify, unpack, version_run};
 pub use settings::{CONFIG_PROVIDER, PLACEHOLDER, config, environment, session_model};
 
@@ -31,6 +31,7 @@ pub mod relay {
     pub const COMPLETIONS: [&str; 3] = ["/api/v1/chat/completions", "/api/v1/completions", "/api/v1/responses"];
     pub const GRACE: std::time::Duration = std::time::Duration::from_secs(10);
     pub const DRAINED: &str = "drained";
+    pub const OVER_THE_LIMIT: &str = "limit";
     pub const UNDRAINED: &str = "The key relay's log did not end";
 }
 
@@ -103,6 +104,11 @@ impl RelayLine {
             raw.to_owned()
         };
         content.parse().ok()
+    }
+
+    pub fn over_the_limit(&self) -> bool {
+        self.decision().as_deref() == Some("deny")
+            && router::text(&self.0, "reason").as_deref() == Some(relay::OVER_THE_LIMIT)
     }
 
     pub fn generation(&self) -> Option<String> {
@@ -244,9 +250,12 @@ impl OpenCodeProvider {
         let ran = containers
             .run(
                 &prepared.key,
-                &prepared.model,
-                &prepared.pinned(),
-                (&prepared.prompt(), &desk),
+                &Pin {
+                    model: &prepared.model,
+                    body: &prepared.pinned(),
+                    limits: prepared.limits,
+                },
+                (&prepared.prompt(), &desk, &request),
                 request.patience(Duration::from_secs(self.seconds)).as_secs(),
             )
             .await;
@@ -279,8 +288,8 @@ impl OpenCodeProvider {
                 return Err(failure);
             }
         };
-        if let Some(last) = completions.last() {
-            (request.on_reference)(&last.id);
+        if let [only] = completions.as_slice() {
+            (request.on_reference)(&only.id);
         }
         let settled = async {
             let answer = Answer {
@@ -342,6 +351,9 @@ fn receipts(outcome: &OpenCodeOutcome) -> Result<Vec<Receipt>, Failure> {
     if !completions.is_empty() && completions.iter().all(|c| c.status() == Some(429)) {
         return Err(Failure::with(Problem::Quota, "OpenRouter is rate limiting the model"));
     }
+    if let Some(failure) = limited(&outcome.relay) {
+        return Err(failure);
+    }
     let denied = outcome.relay.iter().any(|l| {
         l.decision().as_deref() == Some("deny") && l.path().is_some_and(|p| relay::COMPLETIONS.contains(&p.as_str()))
     });
@@ -355,6 +367,26 @@ fn receipts(outcome: &OpenCodeOutcome) -> Result<Vec<Receipt>, Failure> {
         return Err(unknown("OpenRouter's program sent no completion".into()));
     }
     completions.into_iter().map(completed).collect()
+}
+
+fn limited(log: &[RelayLine]) -> Option<Failure> {
+    if !log.iter().any(RelayLine::over_the_limit) {
+        return None;
+    }
+    let sent = log
+        .iter()
+        .any(|l| l.completion() && l.decision().as_deref() == Some("allow"));
+    Some(if sent {
+        Failure::with(
+            Problem::Failed,
+            "the answer's next step could have passed the reader's spending limit",
+        )
+    } else {
+        Failure::with(
+            Problem::Quota,
+            "the answer's first step could have passed the reader's spending limit",
+        )
+    })
 }
 
 fn completed(completion: &RelayLine) -> Result<Receipt, Failure> {
@@ -380,6 +412,9 @@ fn completed(completion: &RelayLine) -> Result<Receipt, Failure> {
 }
 
 fn failed(failure: &OpenCodeFailure) -> Failure {
+    if let Some(limited) = limited(&failure.relay) {
+        return limited;
+    }
     let problem = match failure.problem {
         OpenCodeProblem::Sandbox | OpenCodeProblem::Relay => Problem::Unavailable,
         OpenCodeProblem::Busy => {

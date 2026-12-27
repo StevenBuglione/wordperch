@@ -11,6 +11,7 @@ import '../../chapter_name.dart' show chapterSpoken;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../page_cover.dart';
+import 'found.dart';
 import 'look.dart';
 import 'picture.dart';
 import 'reach.dart';
@@ -47,7 +48,7 @@ class PageLine extends StatelessWidget {
     final kind = block.kind;
     final body = switch (kind) {
       LineKind.divider => _divider(),
-      LineKind.picture => _tapped(PagePicture(block, look)),
+      LineKind.picture => _picture(context),
       LineKind.table => _tapped(_table(context)),
       LineKind.link || LineKind.character => _tapped(_page(context)),
       LineKind.list || LineKind.ordered || LineKind.checklist => _item(context),
@@ -201,6 +202,63 @@ class PageLine extends StatelessWidget {
     ),
   );
 
+  Widget _picture(BuildContext context) {
+    final from = pictureSource(context, block);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _tapped(PagePicture(block, look)),
+        if (from.isNotEmpty)
+          visit == null
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Text(
+                    from,
+                    style: type(15, color: look.tone.secondary, height: 1.3),
+                  ),
+                )
+              : _from(context, from, block.spot?.book ?? page.card.book),
+      ],
+    );
+  }
+
+  Widget _from(BuildContext context, String from, String? book) => Press(
+    from == context.words.pagesOpenPassage
+        ? from
+        : '$from. ${context.words.pagesOpenPassage}',
+    visit ?? () {},
+    Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (book != null) ...[
+              PageCover(
+                session,
+                book,
+                '',
+                28,
+                radius: 4,
+                fallback: ColoredBox(color: look.second.withValues(alpha: .4)),
+              ),
+              gap(10),
+            ],
+            Flexible(
+              child: Text(
+                from,
+                style: type(15, weight: FontWeight.w500, color: look.accent),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    grow: false,
+    radius: 8,
+  );
+
   Widget _passage(BuildContext context) {
     final place = chapterSpoken(
       context.words,
@@ -213,50 +271,7 @@ class PageLine extends StatelessWidget {
         place ?? (visit == null ? null : context.words.pagesOpenPassage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _words(),
-        if (from != null)
-          Press(
-            '$from. ${context.words.pagesOpenPassage}',
-            visit ?? () {},
-            Padding(
-              padding: const EdgeInsets.only(top: 9),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (book != null) ...[
-                      PageCover(
-                        session,
-                        book,
-                        '',
-                        28,
-                        radius: 4,
-                        fallback: ColoredBox(
-                          color: look.second.withValues(alpha: .4),
-                        ),
-                      ),
-                      gap(10),
-                    ],
-                    Flexible(
-                      child: Text(
-                        from,
-                        style: type(
-                          15,
-                          weight: FontWeight.w500,
-                          color: look.accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            grow: false,
-            radius: 8,
-          ),
-      ],
+      children: [_words(), if (from != null) _from(context, from, book)],
     );
   }
 

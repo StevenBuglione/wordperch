@@ -107,6 +107,8 @@ class Managed:
         print("Serving", release["build"], release["commit"], "through the manager", flush=True)
         if check_iphone:
             self.tool["iphone"](release["build"], commit=release["commit"], status_only=True)
+        elif said := self.tool["signing_notice"]():
+            print(said, flush=True)
 
     def next_number(self, installed):
         numbers = [int(path.name) for path in self.tool["BUILDS"].iterdir() if path.name.isdecimal()]
@@ -393,6 +395,8 @@ class Managed:
             report("Would let the manager try it on a copy, back up and switch, going back by itself if it isn't ready.")
         if not server_only:
             report(f"Would check the paired iPhone and install build {number} only if required.")
+            if said := self.tool["signing_notice"]():
+                report(said)
         report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
 
     def push_iphone(self):

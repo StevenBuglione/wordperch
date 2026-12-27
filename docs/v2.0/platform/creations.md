@@ -32,7 +32,7 @@ This is the summary, the consent and the editor in one. Each bold word leads to 
 choices that part allows.
 
 - **It comes from the parts.** An AI can't describe a helper as something it isn't, because it never writes the description.
-- **It would pass for something a friend said.** The sentences of all twelve starting examples are kept in
+- **It would pass for something a friend said.** The sentences of all fourteen starting examples are kept in
   [`said.en.txt`](../../../crates/creations/tests/made/said.en.txt) and
   [`said.es.txt`](../../../crates/creations/tests/made/said.es.txt). A change to any of them fails a test, so somebody reads it
   aloud again.
@@ -177,7 +177,7 @@ who has been that far.**
 ## Whose it is
 
 - A helper belongs to one reader. Nobody else sees it, its lists or its history, and that includes the admin.
-- **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off, as notes do.
+- **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off.
 - **When someone else takes over the TV**, the rows of the one before leave with them, and what was still on its way is
   thrown away. A helper goes on working for its reader while the TV shows someone else's things.
 - In the TV's pause view, a reader's helpers add **one** pill beside the ones that are there and never replace any. With two or
@@ -263,7 +263,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 
 | | |
 |---|---|
-| **The six helpers** | Sunday pick, A line for the morning, Nearly done, Read in order, More by writers I like and Keep what I finish, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
+| **The seven helpers** | Sunday pick, A line for the morning, Nearly done, Read in order, More by writers I like, Keep what I finish and Reading diary, from the server's own files. A request names an example and the words chosen. It can't send a helper of its own yet. |
 | **Where** | A phone, the iPad and the web, and rows on the TV's Home. On a wide window the pages open beside the list in Settings. |
 | **The name** | Until the reader gives it one, it follows the words: "Saturday pick" after Sunday became Saturday, and "A line for the evening" after the hour moved to six. A name of the reader's own never changes. |
 | **How long a book is** | A new book says how long it takes. A book being read says what is left, the same number as everywhere else on Home. |
@@ -273,6 +273,13 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | **What it would have found** | The preview of such a helper goes through the last twelve finished or new books and shows the first that would have led to something. |
 | **A collection to choose** | Read in order needs one. The preview lists the reader's own collections under the sentence, and **Keep** comes once one is chosen. A smart shelf has no order of its own, so it isn't offered. |
 | **A book put in a collection** | Keep what I finish puts each finished book in a collection. Only the reader's own are offered: one that somebody shares can be read from, never written to. The book goes in with the same write that records the run, and `helper_run_shelf` names only books that weren't there before. **Take it back** takes out those and nothing else. A collection that already holds 5,000 books stays as it is. It sends no message, so the run stands under Changes. |
+| **A diary that writes itself** | Reading diary adds each finished book to one page in the reader's notes: the title, the day, and none, one or three of the lines they highlighted last. A book without a highlight gets its title and day. The newest is on top, below anything the reader wrote first, and a line opens its place in the book. |
+| **One page, its own** | The server makes the page with the first entry and remembers it with the helper, so no request and no helper file can name another page. If the reader deletes it, or it's full, the helper pauses, says why, and starts a new page only when it's turned on again. |
+| **Taking an entry back** | Removes that entry and nothing else. An entry the reader changed, or wrote under, stays, and they're told so. Forgetting a book takes its entry out too. |
+| **A book finished twice** | Gets a second entry only when at least half of it was read since the last one, going by the places saved while turning pages and the words read in Focus. Marking it again adds nothing. Listening to an audiobook, reading pages on the TV and reading outside WordPerch leave no such trace, so a second time that way isn't noticed. |
+| **The diary on a TV** | Is a page in the notes like any other, with no rule of its own: a TV paired with the reader shows it wherever it shows their other notes. The helper has nothing for the TV's Home, so its page has no switch for the TV. |
+| **Books kept from AI** | May be in the diary, because nothing leaves the server. An AI that reads the page doesn't get their titles or lines. |
+| **Sent elsewhere** | The reader's automations stand below their helpers, each as one sentence, with a word when it's paused or the last one didn't arrive. A tap opens the page under Settings that was there before. How they send hasn't changed. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
 | **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. The message can pause its helper, and then says so. An app from before helpers gets the same message as the kind it already knows. |
 | **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
@@ -280,14 +287,13 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 `crates/helpers-api` and `crates/helpers` keep them, and [`crates/http/src/api/helpers`](../../../crates/http/src/api/helpers)
 brings the reader's library to them. `crates/creations` still knows neither a database nor a clock.
 
-**Not yet:** saying or typing one, an AI, adding a note, other events, a book's page, a chapter's end, the TV's pause view, sharing, and automations on the
-same page.
+**Not yet:** saying or typing one, an AI, other events, a book's page, a chapter's end, the TV's pause view, and sharing.
 
 ## What the proof shows
 
 `crates/creations-api` and `crates/creations` are pure functions: no database, no routes, no migration.
 
-- All twelve examples are read, checked and described in both languages, and so are sentences after a word was changed.
+- All fourteen examples are read, checked and described in both languages, and so are sentences after a word was changed.
 - Seven of them run against made-up books: Sunday pick, Suspects, Word cards, Book club page, Books I have twice, Read in order, and More by
   writers I like. A year of books and The journey only show something, and that is drawn. A line for the
   morning, Nearly done and Waiting the longest are only read, checked and described.
@@ -307,7 +313,7 @@ AI was asked.
 | There was no timer for a reader, only for a plugin. | Closed: helpers have one of their own, `helper_due`. `schedule.fired` can come from it when automations join. |
 | The length of some books isn't known until the server has read them. | They're left out and counted: "12 books have no known length yet." A plugin can fill it in. |
 | A date or a length in a message comes out bare: "about 120 minutes". | The value keeps its kind, and the app or the message writer says it in the reader's language. Before the first piece ships. |
-| A helper can't add a note. | It comes with the first helper that needs one. It's listed under Changes and can be undone, like a book put in a collection. |
+| A helper can't add a note. | Closed for finished books: `write` adds an entry to the helper's own page. Any other note waits for a helper that needs one. |
 | Nothing finds the places in a book today. People are found without an AI, places aren't. | Built with piece 4, and tried on real books before The journey is offered. |
 | Places have an order in the story and no position on a map. | The journey is drawn as a path. A real map would need outside facts, and a plugin can offer that. |
 

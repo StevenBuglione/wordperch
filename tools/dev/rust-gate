@@ -167,6 +167,9 @@ if [[ ${1:-} == coverage ]]; then
     { echo 'rust-gate: cargo-llvm-cov is missing from the Nix shell, so the coverage floors cannot be checked' >&2; exit 1; }
   # Profiles are pooled: one for each of 2,600 test processes would fill the disk.
   export LLVM_PROFILE_FILE_NAME=wordperch-%24m.profraw NEXTEST_RETRIES=1
+  # A test's process that is stopped while it writes can damage a pooled profile. The report then goes on without that
+  # one, with a warning. That only lowers the numbers, so it can't hide a crate below its floor.
+  export CARGO_LLVM_PROFDATA_FLAGS=--failure-mode=all
   # What an earlier run counted, and tests removed since, would raise the numbers.
   step coverage-clean; cargo llvm-cov clean --workspace
   # The gate's own run judges the tests. This build is slower, and a busy machine can fail one that waits only seconds, so

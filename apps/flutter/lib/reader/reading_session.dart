@@ -594,7 +594,7 @@ class ReadingSession extends ChangeNotifier with ScoredBook {
     if (await saving.save()) return true;
     if (editions.api.isDisplay) return false;
     final there = journal.remote;
-    if (there != null && ahead(there)) {
+    if (there != null && (ahead(there) || stopped.startedAgain)) {
       await stopped.lookElsewhere();
       return false;
     }

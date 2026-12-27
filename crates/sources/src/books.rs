@@ -1,3 +1,4 @@
+mod advised;
 mod judging;
 mod offers;
 mod service;
@@ -365,11 +366,16 @@ fn answered(db: &Connection, book: Book<'_>, said: &Said, heard: Heard<'_>, now:
     };
     keep(db, book, &kept, now)?;
     if outcome == Outcome::Found {
-        db.prepare_cached(
-            "UPDATE book_answer SET again_at=?3 WHERE connection_id=?1 AND book=?2 AND outcome IN ('no_way', 'unsure')",
-        )?
-        .execute(params![book.connection, book.id, now])?;
+        ask_the_others(db, book, now)?;
     }
+    Ok(())
+}
+
+fn ask_the_others(db: &Connection, book: Book<'_>, now: i64) -> Result<()> {
+    db.prepare_cached(
+        "UPDATE book_answer SET again_at=?3 WHERE connection_id=?1 AND book=?2 AND outcome IN ('no_way', 'unsure')",
+    )?
+    .execute(params![book.connection, book.id, now])?;
     Ok(())
 }
 

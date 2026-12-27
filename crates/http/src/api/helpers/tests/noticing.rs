@@ -19,13 +19,14 @@ impl Shelves {
         shelves
     }
 
-    fn finishes(&self, book: &str) {
+    pub(super) fn finishes(&self, book: &str) {
         let stocked = &self.stocked;
         stocked.finish(&stocked.ada, book, now());
+        let subject = format!("{book}@{}", wordperch_store::uuid().unwrap());
         let event = Event {
             principal: &stocked.ada,
             kind: BOOK_FINISHED,
-            subject: book,
+            subject: &subject,
             book,
             data: "{}",
         };

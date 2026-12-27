@@ -15,7 +15,7 @@ pub(crate) use kept::{Kept, export, restore};
 pub(crate) use related::related;
 
 const SHOWN: usize = 20;
-const HELD: &str = "id, page_id, block_id, book_id, source, quote, other_page_id, other_block_id, other_book_id,
+const PAIR: &str = "id, page_id, block_id, book_id, source, quote, other_page_id, other_block_id, other_book_id,
     other_source, other_quote, why, places, created_at, removed_at";
 
 struct Held {
@@ -57,7 +57,7 @@ fn save(db: &Connection, reader: &str, held: &Held) -> Result<()> {
         places,
     } = &held.pair;
     db.prepare_cached(&format!(
-        "INSERT INTO notebook_pair(principal_id, {HELD}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        "INSERT INTO notebook_pair(principal_id, {PAIR}) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
     ))?
     .execute(params![
         reader,
@@ -98,7 +98,7 @@ fn same(a: &Pair, b: &Pair) -> bool {
 
 fn between(db: &Connection, reader: &str, pair: &Pair) -> Result<Vec<Held>> {
     let mut found = db.prepare_cached(&format!(
-        "SELECT {HELD} FROM notebook_pair WHERE principal_id=?1
+        "SELECT {PAIR} FROM notebook_pair WHERE principal_id=?1
             AND (book_id=?2 AND other_book_id=?3 OR book_id=?3 AND other_book_id=?2)"
     ))?;
     let found = found.query_map([reader, &pair.here.book, &pair.there.book], held)?;
@@ -196,7 +196,7 @@ fn wire<P: Ports<Sqlite>>(db: &Connection, side: Side) -> Result<NotePairSide> {
 pub(crate) fn pairs<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str) -> Result<Vec<NotePair>> {
     live_page(db, reader, page)?;
     let mut found = db.prepare_cached(&format!(
-        "SELECT {HELD} FROM notebook_pair WHERE principal_id=?1 AND removed_at IS NULL
+        "SELECT {PAIR} FROM notebook_pair WHERE principal_id=?1 AND removed_at IS NULL
             AND (page_id=?2 OR other_page_id=?2) ORDER BY created_at DESC, id"
     ))?;
     let mut found = found.query_map([reader, page], held)?;
@@ -225,7 +225,7 @@ pub(crate) fn pairs<P: Ports<Sqlite>>(db: &Connection, reader: &str, page: &str)
 
 pub(crate) fn remove(db: &Connection, reader: &str, id: &str, now: i64) -> Result<Vec<String>> {
     let mut found = db.prepare_cached(&format!(
-        "SELECT {HELD} FROM notebook_pair WHERE id=? AND principal_id=?"
+        "SELECT {PAIR} FROM notebook_pair WHERE id=? AND principal_id=?"
     ))?;
     let found = found.query_map([id, reader], held)?.next().transpose()?;
     let pair = found.ok_or(Error::Failure("notebook_page_not_found"))?.pair;

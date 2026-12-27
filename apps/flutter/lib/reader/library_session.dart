@@ -98,12 +98,13 @@ class LibrarySession extends ChangeNotifier {
       await rememberOwner(store, null);
       return;
     }
+    if (offline || _disposed) return;
     try {
-      if (offline || _disposed) return;
       await downloads!.keeper?.kept.connect();
-      if (await downloads!.books.connect() && !_disposed) {
-        unawaited(downloads?.reached());
-      }
+    } on Object catch (_) {}
+    try {
+      await downloads!.books.connect();
+      if (!_disposed) unawaited(downloads?.reached());
       if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }
@@ -248,6 +249,8 @@ class LibrarySession extends ChangeNotifier {
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook, showBook;
+  void Function(BuildContext context, String id)? openNote;
+  void Function(CatalogBook book, {ReadingWay? way})? readAgain;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
@@ -370,7 +373,7 @@ class LibrarySession extends ChangeNotifier {
     if (book == null) return false;
     try {
       return await waiting?.of(book) != null ||
-          (await downloads?.books.open(book))?.waiting == true;
+          await downloads?.waits(book) == true;
     } on Object catch (_) {
       return true;
     }
@@ -509,7 +512,14 @@ class LibrarySession extends ChangeNotifier {
 
   void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, ServerAdding(api), arrived: refresh));
+    takeBooks(
+      openAdding(
+        api,
+        reader.id,
+        ServerAdding(api, reader.id),
+        arrived: refresh,
+      ),
+    );
   }
 
   bool _disposed = false;

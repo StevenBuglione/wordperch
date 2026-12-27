@@ -246,6 +246,17 @@ pub fn source_for(db: &Connection, grant: &Grant, now: i64) -> Result<Option<Str
         .next())
 }
 
+fn first_source(db: &Connection, grant: &Grant, now: i64) -> Result<String> {
+    if let Some(source) = source_for(db, grant, now)? {
+        return Ok(source);
+    }
+    Err(Error::Failure(if personal(db, grant, now)? {
+        "no_library"
+    } else {
+        "sign_in_required"
+    }))
+}
+
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
     if connection.starts_with("member-") {
         return Ok(personal(db, grant, now)?
@@ -302,7 +313,7 @@ pub fn reading<T>(
         };
         let source = match active.filter(|source| source != NATIVE && !source.starts_with("member-")) {
             Some(source) => source,
-            None => source_for(db, &grant, now)?.ok_or(Error::Failure("sign_in_required"))?,
+            None => first_source(db, &grant, now)?,
         };
         let found = block(db, &grant, source);
         Ok::<_, Error>((grant, found))
@@ -320,13 +331,7 @@ pub fn account<T>(
     now: i64,
     block: impl FnOnce(&Connection) -> Result<T>,
 ) -> Result<T> {
-    let current = |db: &Connection| -> Result<()> {
-        if source_for(db, grant, now)?.is_some() {
-            Ok(())
-        } else {
-            Err(Error::Failure("sign_in_required"))
-        }
-    };
+    let current = |db: &Connection| first_source(db, grant, now).map(drop);
     if write {
         store.write(|tx| {
             current(tx)?;

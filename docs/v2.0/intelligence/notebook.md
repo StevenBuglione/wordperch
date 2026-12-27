@@ -61,6 +61,18 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 
 Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. The reader can keep one too: open the picture in the chat, tap **Keep in notebook** and choose a page or name a new one. The block names the book it came from, so it is kept from AI with that book. An app that doesn't know a kind shows its text.
 
+### What a kept picture can do
+
+A picture on a page is a discovery saved apart from the chat it came from. Deleting the chat leaves the page as it is.
+
+- **It says what it rests on.** Below it stands the chapter it quotes, the chapter it is based on, that it came from the model and not the book, or that it is a what-if. When the server found the words in the book, that line opens them. An agent's own claim about the chapter is never used for a quote: the server looks the sentence up.
+- **It opens large.** From there the reader can change its words or tap **Ask about this**.
+- **It carries on in a chat.** **Ask about this** starts a chat in that book with the picture attached. The message's context has the kind `note`, the picture's words and source as its quote, and `page/block` as its locator. A book kept from AI refuses it, as it does any quote.
+- **It has versions and branches.** When that chat draws a new picture and the reader keeps it, the first two choices are to replace the picture on the page or to keep both. A what-if offers keeping both first. Replacing is one change, so **Undo** and the page's history bring the earlier picture back.
+- **It leaves with the page.** An export holds its words, its contents and its source, and deleting the page deletes it.
+
+On a TV a picture opens large with its words and source. Asking about it and changing it stay on the other devices.
+
 **Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `kind`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
 
 A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout and the page's kind are the exceptions: the last one chosen wins.
@@ -444,7 +456,7 @@ Undo takes back an agent's newest change first, then the reader's own steps, the
 
 Every line can also be moved from its menu, and from VoiceOver's actions, without dragging.
 
-**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since.
+**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since. The item appears once the server's copy of the page has `kindCanChange`, so not on an older server. If a server still refuses the change, the app drops it and saves the rest of the writing.
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 

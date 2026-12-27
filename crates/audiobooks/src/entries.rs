@@ -13,6 +13,7 @@ struct Known {
     title: String,
     authors: String,
     series: Option<String>,
+    series_number: Option<f64>,
     language: Option<String>,
     about: Option<String>,
     year: Option<i64>,
@@ -34,6 +35,9 @@ impl Known {
             hash.update(text.unwrap_or_default());
             hash.update([0]);
         }
+        if let Some(number) = self.series_number {
+            hash.update(number.to_be_bytes());
+        }
         hex(&hash.finalize())
     }
 
@@ -48,7 +52,7 @@ impl Known {
                 id: self.id,
                 title: Some(self.title.clone()),
                 title_name: Some(self.title),
-                number: None,
+                number: self.series_number,
                 volume_name: None,
                 range: None,
                 special: false,
@@ -86,7 +90,7 @@ pub(crate) fn is_one(db: &Connection, id: &str) -> rusqlite::Result<bool> {
 pub(crate) fn shelved(db: &Connection, libraries: &[String]) -> Result<Vec<Shelved>> {
     let libraries = serde_json::to_string(libraries).map_err(|_| Error::Failure("invalid_audiobook"))?;
     let mut query = db.prepare_cached(
-        "SELECT id,connection_id,title,authors,series,language,about,year,isbn,added_at,cover FROM audiobook
+        "SELECT id,connection_id,title,authors,series,language,about,year,isbn,added_at,cover,series_number FROM audiobook
          WHERE missing_since IS NULL AND connection_id IN (SELECT value FROM json_each(?)) ORDER BY added_at,id",
     )?;
     let found = query.query_map([libraries], |row| {
@@ -102,6 +106,7 @@ pub(crate) fn shelved(db: &Connection, libraries: &[String]) -> Result<Vec<Shelv
             isbn: row.get(8)?,
             added_at: row.get(9)?,
             cover: row.get(10)?,
+            series_number: row.get(11)?,
         })
     })?;
     Ok(found

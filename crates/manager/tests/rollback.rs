@@ -173,3 +173,41 @@ fn going_back_signs_out_the_tvs_that_may_not_use_all_ai() {
     let kept = home.manager().rollback(false, &()).unwrap().kept.unwrap();
     assert_eq!((kept.tvs_signed_out, tvs()), (2, vec!["all".to_owned()]));
 }
+
+#[test]
+fn what_the_older_version_had_no_place_for_returns_with_the_next_update() {
+    let home = Home::went_back_from_yearly_dates(&build(2).upgrading());
+    let again = home.bundle(&build(2).upgrading());
+    let change = home.manager().update(&unsigned(&again), &()).unwrap();
+    assert_eq!((home.running(), home.yearly_dates()), (2, vec!["fair".to_owned()]));
+    let said: Vec<_> = change.notes.iter().map(|note| note.message.as_str()).collect();
+    assert_eq!(
+        said,
+        ["1 thing the version before had no place for is back: dates on the home page."]
+    );
+    assert_eq!(home.told().change.unwrap().returned, 1);
+
+    home.db().execute("UPDATE home_date SET yearly=0", []).unwrap();
+    let change = home
+        .manager()
+        .update(&unsigned(&home.bundle(&build(3).upgrading())), &())
+        .unwrap();
+    assert_eq!((change.notes, home.yearly_dates()), (Vec::new(), Vec::new()));
+    assert_eq!(home.told().change.unwrap().returned, 0);
+}
+
+#[test]
+fn an_update_works_even_if_what_was_left_out_cannot_return_yet() {
+    let home = Home::went_back_from_yearly_dates(&build(2).upgrading());
+    let to = build(2).upgrading().with(Fault::CannotReturnWrites);
+    let change = home.manager().update(&unsigned(&home.bundle(&to)), &()).unwrap();
+    assert_eq!((home.running(), home.yearly_dates()), (2, Vec::new()));
+    assert!(
+        change.notes[0].message.contains("isn't back yet: the disk is full."),
+        "{change:?}"
+    );
+    home.manager()
+        .update(&unsigned(&home.bundle(&build(3).upgrading())), &())
+        .unwrap();
+    assert_eq!((home.running(), home.yearly_dates()), (3, vec!["fair".to_owned()]));
+}

@@ -4,13 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../data/catalog.dart' show CatalogBook;
 import '../../../data/notebook/page_writer.dart';
+import '../../../domain/chat_attachment.dart';
 import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/clear_view.dart';
 import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
+import '../../../domain/notebook/picture_words.dart';
 import '../../../domain/notebook/steps.dart';
 import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
@@ -34,6 +35,7 @@ import '../doors.dart';
 import '../light.dart';
 import '../search.dart' show pageIcon;
 import '../titles.dart';
+import 'found.dart';
 import 'line.dart';
 import 'look.dart';
 import 'page_picker.dart';
@@ -947,7 +949,10 @@ class NotePageViewState extends State<NotePageView>
     final opened = await widget.doors.passage(
       book,
       spot.href,
-      held.text,
+      switch (pictureOf(held)?['quote']) {
+        final String quote => quote,
+        _ => held.kind == LineKind.picture ? null : held.text,
+      },
       at: spot.start,
     );
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
@@ -958,7 +963,7 @@ class NotePageViewState extends State<NotePageView>
     _turnNote();
   }
 
-  void _tapped(PageBlock held, int offset, String? href) {
+  void _tapped(PageLook look, PageBlock held, int offset, String? href) {
     if (href != null && !typing) {
       if (href.startsWith(linkScheme)) {
         unawaited(_open(href.substring(linkScheme.length)));
@@ -974,8 +979,33 @@ class NotePageViewState extends State<NotePageView>
     _write(held.id, offset);
     if ((held.kind == LineKind.picture || held.kind == LineKind.table) &&
         (chosen || !_moving)) {
-      unawaited(_words(held));
+      if (pictureOf(held) == null) {
+        unawaited(_words(held));
+      } else {
+        _large(held, look);
+      }
     }
+  }
+
+  void _large(PageBlock held, PageLook look) {
+    final ask = widget.doors.ask;
+    _done();
+    openPictureLarge(
+      context,
+      held,
+      look,
+      words: () => unawaited(_words(held)),
+      visit: held.spot == null ? null : () => unawaited(_visit(held)),
+      ask: ask == null || page == null
+          ? null
+          : () => unawaited(_askAbout(ask, pictureAsked(context, page!, held))),
+    );
+  }
+
+  Future<void> _askAbout(AskAbout ask, ChatAttachment about) async {
+    final id = about.book;
+    final book = id == null ? null : await widget.doors.book(id);
+    if (mounted) ask(book, null, about: about);
   }
 
   bool get _moving => carried != null;
@@ -1090,7 +1120,7 @@ class NotePageViewState extends State<NotePageView>
             w.pagesTalk,
             Icons.chat_bubble_outline,
           ),
-        if (kind != null && kind != PageKind.book)
+        if (kind != null && (page?.card.kindCanChange ?? false))
           GlassMenuItem.submenu(w.pagesAbout, pageIcon(kind), [
             for (final one in PageKind.values)
               if (one != PageKind.book)
@@ -1114,7 +1144,7 @@ class NotePageViewState extends State<NotePageView>
     if (choice != null && mounted) choice();
   }
 
-  Future<void> _talkAbout(void Function(CatalogBook?, String?) ask) async {
+  Future<void> _talkAbout(AskAbout ask) async {
     final about = context.words.pagesTalkAbout(page!.title);
     final book = await widget.doors.book(page!.card.book!);
     if (mounted && book != null) ask(book, about);
@@ -1210,7 +1240,7 @@ class NotePageViewState extends State<NotePageView>
       landing: _land(held, look),
       tap: writing && held.typed
           ? null
-          : (offset, href) => _tapped(held, offset, href),
+          : (offset, href) => _tapped(look, held, offset, href),
       check: () {
         Haptics.selection();
         writer.act([

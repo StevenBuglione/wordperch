@@ -608,6 +608,7 @@
         wordperch-address-x86_64 = (addressProgram pkgs).program "x86_64";
         wordperch-address-aarch64 = (addressProgram pkgs).program "aarch64";
         wordperch-address-tests = (addressProgram pkgs).tests;
+        wordperch-address-rehearsal = (addressProgram pkgs).rehearsal;
         wordperch-bundle-pdfium-x86_64 = bundlePdfium pkgs "x86_64";
         wordperch-bundle-pdfium-aarch64 = bundlePdfium pkgs "aarch64";
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.

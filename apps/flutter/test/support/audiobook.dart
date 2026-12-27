@@ -135,7 +135,7 @@ class AudiobookServer {
         'permissions': <String, bool>{},
       });
     }
-    if (path.last != 'place') {
+    if (path.last != 'place' || refusal != null) {
       return refusal == null
           ? http.Response('', 404)
           : _json({'code': refusal}, 404);

@@ -17,6 +17,7 @@ import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
+import 'sound_room.dart';
 
 export '../ui/adaptive.dart';
 export 'navigation.dart';
@@ -42,6 +43,9 @@ String humanError(Object e) {
       return 'You have 20 live keys. Revoke one you no longer use first.';
     }
     if (_accountProblem(e.code) case final String problem) return problem;
+    if (e.code == 'no_library') {
+      return 'This account has no library yet. Add books or connect a library first.';
+    }
     if (e.code == 'borrower_has_book') return 'They can already open it.';
     if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
     if (e.code == 'lending_off') {
@@ -242,7 +246,7 @@ Future<T?> showPage<T>(
   MaterialPageRoute(
     allowSnapshotting: allowSnapshotting,
     settings: RouteSettings(arguments: location),
-    builder: (_) => page,
+    builder: (_) => SoundRoom(page),
   ),
 );
 Future<T?> showPanel<T>(BuildContext context, Widget child) {
