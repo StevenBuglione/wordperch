@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/front/couch/hero.dart';
 import 'package:wordperch_playground/reader/front/couch/ways.dart';
 import 'package:wordperch_playground/reader/watch/couch_cards.dart';
 
@@ -69,6 +70,25 @@ void main() {
       }, replies: {'display/home': home});
     },
   );
+
+  for (final (where, onTop) in [('on the row', false), ('on top', true)]) {
+    testWidgets('with the light $where the large book '
+        '${onTop ? 'stays' : 'is the one read last'}', (tester) async {
+      final home = _home([_salt, _lamp, _marsh, _pier]);
+      await Couch.app(tester, (couch) async {
+        final session = tester
+            .widget<CouchWays>(find.byType(CouchWays))
+            .session;
+        String large() =>
+            tester.widget<CouchHeroPage>(find.byType(CouchHeroPage)).book.title;
+        if (!onTop) await _toMarsh(couch);
+        home.addAll(_home([_marsh, _salt, _lamp, _pier]));
+        session.refresh();
+        await couch.settle(30);
+        expect(large(), onTop ? 'Salt Roads' : 'Over the Marsh');
+      }, replies: {'display/home': home});
+    });
+  }
 
   testWidgets('a book that is gone leaves its place chosen', (tester) async {
     final home = _home([_salt, _lamp, _marsh, _pier]);
