@@ -313,6 +313,12 @@ The Page view is measured from Apple Books on iOS 27.2 at 402 by 874 points. Tab
 
 `test/page_turn_test.dart`, `test/page_taps_test.dart`, `test/book_scroll_test.dart`, `test/page_selection_test.dart`, `test/page_whole_lines_test.dart`, `test/page_shape_test.dart` and `test/book_pages_test.dart` cover these.
 
+## The order a page is read aloud
+
+A screen reader says the way back first, then the title, then the content. Floating controls are drawn last, so without help they would also be heard last, after every book on the page. Wrap each part of a page's `Stack` or `Scaffold` in `SpokenTurn` (`lib/ui/spoken_turn.dart`): 0 for the bar at the top, 1 for the content, 2 for what floats at the bottom. Give every part a turn, because Flutter doesn't sort parts with a turn against parts without one. `SpokenTurn` goes inside a `Positioned`, never around it. `UnderHeading`, `UnderFloating`, `PageTop` and `WideFrame` already do this.
+
+`test/heard_order_test.dart` opens every page in `phone_pages.dart` on a phone, and `test/keyboard_reach_test.dart` does so in a wide window. They fail if anything lower in the same pane is heard before the way back or the title. The reading pages are the exception: there the words of the book come first.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.
@@ -356,6 +362,8 @@ A time that follows a title never breaks inside. `Facts` gives it a line of its 
 ## Notebook package boundary
 
 Flutter 3.47.4 requires TextInputClient.onFocusReceived. The published package lacked this callback when the review pinned it. The review pins [unmodified upstream source](https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6). Keep the lock and pin in sync. Replace the Git dependency with a tagged release once the selected SDK, browser input, keyboard and plugin tests pass. Distribution uses the [MPL 2.0](https://www.mozilla.org/en-US/MPL/2.0/) option. About → Open source licenses identifies the exact source. Retain upstream notices, make the covered source for the shipped version available, and include any changes to covered files.
+
+On Android and iOS the editor holds each change from the keyboard for 10 milliseconds before the text has it, and closing the editor throws away what it still holds. When the app stalls for a moment, whole words and a tap on Save can arrive together. So wait for `Manuscript.lettersArrived` before reading the text, asking whether it changed, changing its form or closing it. It starts a timer as long as the editor's own, and a timer started later never runs first, so this is an order and not a guess. The wait comes before the page is set to saving, because an editor that can't be edited drops what it holds. `test/held_letters_test.dart` checks each way out, and fails if a new version of the package holds changes for another length of time.
 
 The phone's notebook pages don't use this editor. [Why, and how they save](../v2.0/intelligence/notebook.md#on-the-phone).
 

@@ -243,7 +243,12 @@ class _SearchFoundState extends State<SearchFound> {
           if (series.isNotEmpty)
             _part(words.librarySeries, series.length, [
               for (final one in series)
-                _SeriesFound(widget.session, one, () => widget.group(one)),
+                _SeriesFound(
+                  widget.session,
+                  one,
+                  () => widget.group(one),
+                  inLine: true,
+                ),
             ]),
           if (films.isNotEmpty)
             _part(
@@ -412,10 +417,17 @@ class _BestGroup extends StatelessWidget {
 }
 
 class _SeriesFound extends StatelessWidget {
-  const _SeriesFound(this.session, this.series, this.open);
+  const _SeriesFound(
+    this.session,
+    this.series,
+    this.open, {
+    this.inLine = false,
+  });
+  static const _step = 6.0;
   final LibrarySession session;
   final CollectionRef series;
   final VoidCallback open;
+  final bool inLine;
 
   @override
   Widget build(BuildContext context) {
@@ -433,7 +445,19 @@ class _SeriesFound extends StatelessWidget {
           child: Row(
             spacing: 14,
             children: [
-              CoverPile(session, series.covers, 62, step: 6),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: inLine
+                      ? SeatedCover.measure(null, 62, null).width + 2 * _step
+                      : 0,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: CoverPile(session, series.covers, 62, step: _step),
+                ),
+              ),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

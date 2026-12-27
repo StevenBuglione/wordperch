@@ -115,6 +115,26 @@ def check_interruption(browser):
         }""")
         assert refused == "refused", "a browser without its database has to say so"
         print("Refused database passed")
+        silent = context.new_page()
+        silent.goto("http://127.0.0.1:34932/")
+        install(silent)
+        found = silent.evaluate("""async () => {
+            const real = IDBFactory.prototype.open, took = [], said = [];
+            const turn = () => new Promise(done => wordperchQueues.turn(
+                () => { said.push('database'); return {}; }, false, () => said.push('page storage')).then(done));
+            IDBFactory.prototype.open = () => new EventTarget();
+            for (let i = 0; i < 2; i++) {
+                const began = performance.now();
+                await turn();
+                took.push(performance.now() - began);
+            }
+            IDBFactory.prototype.open = real;
+            await turn();
+            return [said, took];
+        }""")
+        assert found[0] == ["page storage", "page storage", "database"], found
+        assert 2500 < found[1][0] < 8000 and found[1][1] < 3000, found
+        print("Database that never answers passed")
     finally:
         context.close()
         unrelated.close()
@@ -125,6 +145,12 @@ SAVE = """() => new Promise((saved, refused) => takeTurn(() => {
     localStorage.setItem('counter', String(Number(localStorage.getItem('counter')) + 1));
     saved(Number(localStorage.getItem('counter')));
 }, () => refused(Error('refused'))))"""
+KEEP = """() => new Promise((saved, refused) => wordperchQueues.turn(held => {
+    const at = held.indexOf('entry:saved.check');
+    const next = String((at < 0 ? 0 : Number(held[at + 1])) + 1);
+    saved(Number(next));
+    return {put: ['entry:saved.check', next], copy: ['wordperch.saved.check', next]};
+}, false, () => refused(Error('no database'))).catch(() => refused(Error('refused'))))"""
 COUNTS = """() => new Promise(done => {
     const open = indexedDB.open('wordperch.offline.lock', 1);
     open.onsuccess = () => {
@@ -159,6 +185,10 @@ def check_late_tab(browser, engine):
             newer.close()
             session.send("Page.setWebLifecycleState", {"state": "active"})
             assert older.evaluate(SAVE) == 24
+        for number in range(0, 60, 2):
+            if engine == "chromium":
+                newer = older
+            assert [older.evaluate(KEEP), newer.evaluate(KEEP)] == [number + 1, number + 2]
         print("Late tab passed")
     finally:
         context.close()
@@ -203,6 +233,7 @@ def check_crash(engine, options, home, rounds):
             page.wait_for_timeout(1500)
             for _ in range(25):
                 page.evaluate(SAVE)
+                kept = page.evaluate(KEEP)
             end(profile)
             try:
                 context.close()
@@ -213,6 +244,7 @@ def check_crash(engine, options, home, rounds):
             lost += visible < committed
             for each in pages:
                 install(each)
+            assert [each.evaluate(KEEP) for each in pages] == [kept + 1, kept + 2], "an entry was lost"
             begun = time.monotonic()
             found = [each.evaluate(SAVE) for each in pages + pages]
             assert found == list(range(found[0], found[0] + 4)), found

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/focus_reach.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
 import '../dock_scroll.dart';
 import '../library_session.dart';
@@ -68,7 +69,7 @@ class WideFrame extends StatelessWidget {
 
   static Widget _turn(double place, Widget child) => FocusTraversalOrder(
     order: NumericFocusOrder(place),
-    child: FocusTraversalGroup(child: child),
+    child: SpokenTurn(place, child: FocusTraversalGroup(child: child)),
   );
 
   static double _rest(double floor, double bare, [double above = 2]) =>
@@ -242,7 +243,10 @@ class WideFrame extends StatelessWidget {
                       if (over case final bar? when composer != null)
                         AnimatedBuilder(
                           animation: field ?? kAlwaysDismissedAnimation,
-                          child: _seat(typing, bar, room, slot),
+                          child: SpokenTurn(
+                            4.5,
+                            child: _seat(typing, bar, room, slot),
+                          ),
                           builder: (context, bar) => PositionedDirectional(
                             start: start + (seat?.start ?? 0),
                             width: slot,
@@ -274,7 +278,10 @@ class WideFrame extends StatelessWidget {
                             spacing: PortraitDock.gap,
                             children: [
                               if (over case final film?)
-                                _seat(false, film, room, slot),
+                                SpokenTurn(
+                                  4.5,
+                                  child: _seat(false, film, room, slot),
+                                ),
                               Center(
                                 heightFactor: 1,
                                 child: ConstrainedBox(
