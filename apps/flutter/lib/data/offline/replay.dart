@@ -10,6 +10,7 @@ enum QueueTrouble {
   notesRefused,
   cardsWaiting,
   cardChanged,
+  nothingKept,
 }
 
 typedef QueueNotice = ({QueueTrouble trouble, int count});

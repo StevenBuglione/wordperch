@@ -42,6 +42,7 @@ import '../data/offline/saved_books.dart';
 import '../data/offline/sound_carrier.dart';
 import '../data/offline/sound_files.dart';
 import '../data/offline/storage.dart';
+import '../data/offline/watched_store.dart';
 import '../data/quiet_questions.dart';
 import '../data/reader_account.dart';
 import '../data/reader_fonts.dart';
@@ -107,7 +108,7 @@ class LibrarySession extends ChangeNotifier {
     return false;
   }
 
-  void Function()? cancelReconnect;
+  void Function()? cancelReconnect, _cancelRefusals;
   double _screenPixels() =>
       PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ?? 0;
 
@@ -130,6 +131,10 @@ class LibrarySession extends ChangeNotifier {
   void resumePending(void Function(QueueNotice) notice) {
     final store = platformStore();
     if (store == null) return;
+    _cancelRefusals = whenRefused(
+      WatchedStore.onThisDevice,
+      () => notice((trouble: QueueTrouble.nothingKept, count: 1)),
+    );
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
     if (!api.isDisplay) {
       downloads = Downloads(
@@ -662,6 +667,7 @@ class LibrarySession extends ChangeNotifier {
     _feed?.dispose();
     _attention.dispose();
     cancelReconnect?.call();
+    _cancelRefusals?.call();
     downloads?.dispose();
     tv?.dispose();
     tvs.dispose();

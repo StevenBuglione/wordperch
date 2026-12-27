@@ -91,6 +91,7 @@
     <string name="app_row_season">De temporada y temáticos</string>
     <string name="app_reviews_waiting_storage">Los repasos esperan acceso al almacenamiento del dispositivo.</string>
     <string name="app_card_changed_elsewhere">Una tarjeta cambió en otro dispositivo. Conservamos la versión más reciente.</string>
+    <string name="app_nothing_kept">Ahora no se pueden guardar cambios en este dispositivo. Sigue conectado a tu servidor para no perder nada.</string>
     <string name="app_note_changed_elsewhere">Una nota cambió en otro lugar. Ábrela en tus notas o en su libro para comparar los cambios.</string>
     <plurals name="app_notes_refused">
         <item quantity="one">Tu servidor rechazó %1$d nota guardada en este dispositivo.</item>
