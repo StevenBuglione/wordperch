@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use wordperch_contract::types::{PluginDeveloperChange, PluginInfo, PluginList, PluginProblem};
+use wordperch_core::language::Language;
 use wordperch_plugins_api::host::{Host as _, HostError, InvalidPlugin};
 use wordperch_plugins_api::registry::Registries as _;
 use wordperch_store::Error;
@@ -16,18 +17,18 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop, sent_from_here};
 use crate::api::people::agreeing::{self, Word};
-use crate::api::support::{error, failure, internal, private, private_json, query};
+use crate::api::support::{error, failure, internal, language, private, private_json, query};
 
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-pub(super) async fn list<S: Services>(plugins: &Plugins<S>) -> Result<Response, Stop> {
-    listed(plugins).await
+pub(super) async fn list<S: Services>(plugins: &Plugins<S>, language: Language) -> Result<Response, Stop> {
+    listed(plugins, language).await
 }
 
-async fn listed<S: Services>(plugins: &Plugins<S>) -> Result<Response, Stop> {
+async fn listed<S: Services>(plugins: &Plugins<S>, language: Language) -> Result<Response, Stop> {
     let host = plugins.host.clone();
-    let (listed, developer) = tokio::task::spawn_blocking(move || Ok((host.list()?, host.developer()?)))
+    let (listed, developer) = tokio::task::spawn_blocking(move || Ok((host.list_in(language)?, host.developer()?)))
         .await
         .map_err(|_| Stop::Fail(Error::Internal("the plugin list failed")))?
         .map_err(host_failure)?;
@@ -49,7 +50,7 @@ pub(super) async fn developer<S: Services>(
     sent_from_here(api, &call.parts)?;
     let change: PluginDeveloperChange = source_request(call, "invalid_plugin_request", 256).await?;
     plugins.host.set_developer(change.on).await.map_err(host_failure)?;
-    listed(plugins).await
+    listed(plugins, language(&call.parts)).await
 }
 
 fn package_type(parts: &Parts) -> Option<bool> {

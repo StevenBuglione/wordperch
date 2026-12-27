@@ -786,4 +786,50 @@
     <string name="admin_codex_voice_term_microphone">The microphone opens only after you tap Talk, for one question at a time, and the reader shows when it’s listening.</string>
     <string name="admin_codex_voice_term_no_audio">No audio is kept. Your speech and the voice pass through your server in memory; your history keeps only when each talk started and ended.</string>
     <string name="admin_codex_voice_term_allowance">It uses your plan’s allowance, which OpenAI counts by the minute for voice.</string>
+    <string name="admin_openrouter_readers_note">Each reader connects OpenRouter with their own key in Settings, and your server runs their requests. Free models only is on for every key unless its reader turns it off. Private books are never sent.</string>
+    <plurals name="admin_usage_in_month">
+        <item quantity="one">%1$s request in 30 days</item>
+        <item quantity="other">%1$s requests in 30 days</item>
+    </plurals>
+    <string name="admin_usage_of_limit">%1$s of %2$s requests in 30 days</string>
+    <plurals name="admin_usage_in_day">
+        <item quantity="one">%1$s request in 24 hours</item>
+        <item quantity="other">%1$s requests in 24 hours</item>
+    </plurals>
+    <plurals name="admin_usage_unpriced">
+        <item quantity="one">%1$s without a reported price</item>
+        <item quantity="other">%1$s without reported prices</item>
+    </plurals>
+    <string name="admin_managed_by_groups">Managed by groups · %1$s</string>
+    <plurals name="admin_job_seconds_left">
+        <item quantity="one">About %1$s second left</item>
+        <item quantity="other">About %1$s seconds left</item>
+    </plurals>
+    <string name="admin_feedback_reply_to">Reply to %1$s</string>
+    <string name="admin_feedback_send_now">Leave blank to send immediately.</string>
+    <string name="admin_feedback_held">Held until chapter %1$s</string>
+    <string name="admin_provider_keep_secret">Leave blank to keep the existing secret.</string>
+    <string name="admin_provider_public">Leave blank for a public client.</string>
+    <string name="admin_provider_admins">Separate with commas. Members may administer this server.</string>
+    <string name="admin_provider_commas">Separate with commas.</string>
+    <string name="admin_provider_fixed">Configured in the server environment.</string>
+    <string name="admin_provider_client">Client ID  %1$s</string>
+    <string name="admin_groups_combined">Readers receive the combined permissions of their groups on sign-in. Individual overrides take precedence.</string>
+    <string name="admin_plugin_may_folders">Read files in the folders you choose</string>
+    <string name="admin_plugin_may_service">Connect to the address you enter</string>
+    <string name="admin_registry_key_note">Use the publisher’s verified public key.</string>
+    <string name="admin_folder_choose">Choose a mounted folder</string>
+    <string name="admin_prepare_counts">%1$s running · %2$s queued · %3$s failed</string>
+    <string name="admin_image_verified">Verified</string>
+    <string name="admin_image_not_verified">Unverified</string>
+    <string name="admin_sandbox_rootless">Rootless</string>
+    <string name="admin_sandbox_machine">Virtual machine</string>
+    <string name="admin_proxy_counts">%1$s allowed · %2$s refused · %3$s restarts</string>
+    <string name="admin_operator_named">Operator · %1$s</string>
+    <string name="admin_operator_you">You</string>
+    <string name="admin_free_model_exact">Use the exact name ending in :free.</string>
+    <string name="admin_free_model_named">Free model · %1$s</string>
+    <string name="admin_open_in_browser">Open %1$s in browser</string>
+    <!-- %1$s is a price, such as 0.02 USD. -->
+    <string name="admin_usage_about_price">About %1$s</string>
 </resources>

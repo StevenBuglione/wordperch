@@ -371,4 +371,16 @@
         <item quantity="one">⟦Ñöţ šĥöŵñ: %1$d ļîñé ţĥé þåššåĝéš đöñ’ţ šûþþöŕţ ŏñé ţŵŏ ţĥŕéé⟧</item>
         <item quantity="other">⟦Ñöţ šĥöŵñ: %1$d ļîñéš ţĥé þåššåĝéš đöñ’ţ šûþþöŕţ ŏñé ţŵŏ ţĥŕéé⟧</item>
     </plurals>
+    <string name="study_compare_still">⟦%1$s Ýöûŕ öŕîĝîñåļ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţ⟧</string>
+    <string name="study_compare_spend">⟦Çöɱþåŕîñĝ ŵöûļđ þåšš ýöûŕ šþéñđîñĝ ļîɱîţ. Ýöûŕ öŕîĝîñåļ îš šţîļļ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <string name="study_compare_pays_owner">⟦Ýöûŕ šéŕʋéŕ’š öŵñéŕ þŕöʋîđéš îţ, šö îţ çöšţš ýöû ñöţĥîñĝ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
+    <string name="study_compare_detail_shared">⟦Šéñđš ţĥé šåɱé þåššåĝéš ţö %1$s. %2$s Ýöûŕ ƒîŕšţ åñšŵéŕ îšñ’ţ åšķéđ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="study_since_last_read_chapters">⟦Šîñçé ýöû ļåšţ ŕéåđ · Çĥåþţéŕš %1$s–%2$s ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="study_lens_context_label">⟦Éхþļåîñ éåŕļîéŕ çöñţéхţ ŏñé ţŵŏ⟧</string>
+    <plurals name="study_left_out">
+        <item quantity="one">⟦%1$d ûñšûþþöŕţéđ ļîñé ļéƒţ öûţ. ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$d ûñšûþþöŕţéđ ļîñéš ļéƒţ öûţ. ŏñé ţŵŏ⟧</item>
+    </plurals>
+    <string name="study_error_unproven">⟦Ţĥîš åñšŵéŕ đîđñ’ţ þåšš ŴöŕđÞéŕçĥ’š çĥéçķš, šö îţ îšñ’ţ šĥöŵñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="study_error_settings">⟦Ýöûŕ ÅÎ šéţţîñĝš çĥåñĝéđ. Ýöû çåñ šţîļļ ŕéʋîéŵ ţĥé öŕîĝîñåļ þåššåĝéš, öŕ šţåŕţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
 </resources>

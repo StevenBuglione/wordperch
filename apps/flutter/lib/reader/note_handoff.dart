@@ -68,7 +68,8 @@ class _Drafts extends State<Drafts> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   text(
-                    entry['fromDevice'] as String? ?? 'Television',
+                    entry['fromDevice'] as String? ??
+                        context.words.notesFromTelevision,
                     16,
                     color: gold,
                     phone: PhoneText.body,

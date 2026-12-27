@@ -494,4 +494,13 @@
     <string name="notes_added_by">⟦Åđđéđ ƀý %1$s ŏñé⟧</string>
     <string name="notes_anchored_elsewhere">⟦Åñçĥöŕéđ ţö åñöţĥéŕ éđîţîöñ ŏñé ţŵŏ⟧</string>
     <string name="notes_recent_title">⟦Ŕéçéñţ Ñöţéš ŏñé⟧</string>
+    <string name="notes_filter_due">⟦Đûé ƒöŕ ŕéʋîéŵ ŏñé⟧</string>
+    <string name="notes_filter_unplaced">⟦Ñééđš å þåššåĝé ŏñé⟧</string>
+    <string name="notes_from_television">⟦Ţéļéʋîšîöñ ŏñé⟧</string>
+    <string name="notes_kept_closed">⟦Ñöţéš öñ å ƀööķ ýöû çåñ’ţ öþéñ ŕîĝĥţ ñöŵ šţåý öñ ţĥîš đéʋîçé. Ţĥéý ĝö ţö ýöûŕ šéŕʋéŕ öñçé ýöû çåñ öþéñ îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
+    <string name="notes_review_place">⟦%1$s   ·   %2$s öƒ %3$s ŏñé⟧</string>
+    <string name="notes_ask_plainly">⟦Éхþļåîñ ţĥé ƒîŕšţ þåššåĝé îñ þļåîñ ļåñĝûåĝé. Ŵĥý đöéš îţ ɱåţţéŕ? ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="notes_moment_who">⟦Ŵĥåţ'š ĥåþþéñîñĝ ŵîţĥ %1$s îñ %2$s? ŏñé ţŵŏ⟧</string>
+    <string name="notes_moment_quote">⟦Ŵĥåţ đöéš ţĥîš þåššåĝé îñ %1$s ɱéåñ: “%2$s” ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="notes_moment_recap">⟦Ŕéçåþ %1$s ŏñ⟧</string>
 </resources>

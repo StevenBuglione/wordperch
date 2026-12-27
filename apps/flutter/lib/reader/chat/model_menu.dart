@@ -6,6 +6,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import 'chat_words.dart';
 import 'model_line.dart';
 import 'phone_models.dart';
 import 'phone_sheet.dart';
@@ -230,7 +231,9 @@ class _ModelMenuState extends State<ModelMenu> {
                   Expanded(
                     child: lines.isEmpty
                         ? Center(
-                            child: Text('No models match “${query.trim()}”'),
+                            child: Text(
+                              context.words.aiModelNoMatch(query.trim()),
+                            ),
                           )
                         : ListView.builder(
                             controller: scroll,
@@ -258,7 +261,7 @@ class _ModelMenuState extends State<ModelMenu> {
                                         Semantics(
                                           header: true,
                                           child: text(
-                                            row.title,
+                                            row.heading.label(context.words),
                                             tv ? 22 : 14,
                                             bold: true,
                                             color: muted,
@@ -279,7 +282,9 @@ class _ModelMenuState extends State<ModelMenu> {
                                 case MoreLine():
                                   return PanelRow(
                                     ListTile(
-                                      title: Text('Show all ${row.count}'),
+                                      title: Text(
+                                        context.words.aiModelShowAll(row.count),
+                                      ),
                                       trailing: const WpGlyph(
                                         Icons.expand_more,
                                       ),

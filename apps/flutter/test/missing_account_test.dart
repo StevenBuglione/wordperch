@@ -34,7 +34,7 @@ class _Preferences {
     'destination': id == 'claude' ? 'anthropic' : 'openai',
     'billing': id == 'claude' ? 'claude-plan' : 'chatgpt-plan',
     'status': status,
-    'tasks': readingTasks.keys.toList(),
+    'tasks': readingTasks.toList(),
   };
 
   Json get _state => {

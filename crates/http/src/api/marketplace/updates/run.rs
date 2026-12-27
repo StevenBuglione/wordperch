@@ -3,6 +3,7 @@ use std::sync::Arc;
 use wordperch_agents::host::AgentHost;
 use wordperch_agents::updates::{Outcome, Repair};
 use wordperch_contract::types::{MarketplaceGet, PluginChangeHow, PluginUpdate, PluginUpdateKind};
+use wordperch_core::language::Language;
 use wordperch_plugins_api::market::{Changed, Market as _};
 use wordperch_plugins_api::registry::Error as Refusal;
 use wordperch_store::Error;
@@ -12,17 +13,17 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::marketplace::install::{self, End};
-use crate::api::marketplace::items::{self, Programs};
+use crate::api::marketplace::items::Programs;
+use crate::api::marketplace::why::{Trouble, Why};
 use crate::api::marketplace::{Plugins, refused};
 
-const STILL_WORKS: &str = "The version you have still works.";
-const CANCELLED: &str = "The update was cancelled.";
-const UNFINISHED: &str = "The update didn't finish.";
-
-pub(in crate::api::marketplace) fn said(why: &Refusal<Error>) -> String {
+pub(in crate::api::marketplace) fn trouble(why: &Refusal<Error>) -> Trouble {
     match why {
-        Refusal::Refused(why) => why.detail.clone(),
-        Refusal::Store(_) => format!("The update couldn't be saved. {STILL_WORKS}"),
+        Refusal::Refused(why) => Why::Refused {
+            detail: why.detail.clone(),
+        }
+        .into(),
+        Refusal::Store(_) => Trouble::but_it_works(Why::NotSaved),
     }
 }
 
@@ -41,7 +42,7 @@ enum Program {
     Updated,
     Same,
     Waits,
-    Failed(String),
+    Failed(Trouble),
 }
 
 impl Program {
@@ -50,26 +51,22 @@ impl Program {
             End::Done(Outcome::Updated) => Self::Updated,
             End::Done(Outcome::WaitingForIdle) => Self::Waits,
             End::Done(Outcome::Unchanged | Outcome::Failed) => Self::Same,
-            End::Failed(why) => {
-                let why = why.unwrap_or_else(|| UNFINISHED.to_owned());
-                Self::Failed(format!("{why} {STILL_WORKS}"))
-            }
-            End::Lost => Self::Failed(format!("The update stopped. {STILL_WORKS}")),
+            End::Failed(why) => Self::Failed(Trouble::but_it_works(why.unwrap_or(Why::Unfinished))),
+            End::Lost => Self::Failed(Trouble::but_it_works(Why::Stopped)),
         }
     }
 }
 
-async fn repaired(host: &AgentHost, program: &str) -> Result<(), String> {
+async fn repaired(host: &AgentHost, program: &str) -> Result<(), Why> {
     let record = match host.images.repair(program).await {
         Repair::Unneeded | Repair::Repaired => return Ok(()),
-        Repair::Cancelled => return Err(CANCELLED.to_owned()),
-        Repair::NotAllowed => return Err(UNFINISHED.to_owned()),
+        Repair::Cancelled => return Err(Why::Cancelled),
+        Repair::NotAllowed => return Err(Why::Unfinished),
         Repair::Failed(record) => record,
     };
     tracing::warn!(program, reasons = ?record.reasons, "an AI program could not be prepared for its plugin");
     let vendor = host.recipes.program(program).map(|known| known.vendor.to_string());
-    let why = items::why(&record, vendor.as_deref().unwrap_or("the vendor"));
-    Err(why.unwrap_or_else(|| UNFINISHED.to_owned()))
+    Err(Why::of(&record, vendor).unwrap_or(Why::Unfinished))
 }
 
 async fn mended(host: &AgentHost, program: &str) -> Program {
@@ -117,16 +114,16 @@ impl<S: Services> Turn<'_, S> {
         }
     }
 
-    async fn plugin(&self, plugin: &PluginUpdate) -> Result<(), String> {
+    async fn plugin(&self, plugin: &PluginUpdate) -> Result<(), Trouble> {
         if !self.api.updating.reach_the_plugin(&self.program.id, self.number) {
-            return Err(CANCELLED.to_owned());
+            return Err(Why::Cancelled.into());
         }
         let wanted = wanted_by(plugin, self.how);
         let updated = self.market.get(&plugin.id, &wanted, self.how).await;
-        updated.map(drop).map_err(|why| said(&why))
+        updated.map(drop).map_err(|why| trouble(&why))
     }
 
-    async fn then_the_plugin(&self, plugin: Option<&PluginUpdate>, ended: Program) -> Option<String> {
+    async fn then_the_plugin(&self, plugin: Option<&PluginUpdate>, ended: Program) -> Option<Trouble> {
         let updated = match ended {
             Program::Failed(why) => return Some(why),
             Program::Waits => return None,
@@ -147,7 +144,7 @@ impl<S: Services> Turn<'_, S> {
         None
     }
 
-    async fn or_undo_the_plugin(&self, plugin: &PluginUpdate, ended: Program) -> Option<String> {
+    async fn or_undo_the_plugin(&self, plugin: &PluginUpdate, ended: Program) -> Option<Trouble> {
         let why = match ended {
             Program::Failed(why) => why,
             Program::Updated => {
@@ -169,11 +166,11 @@ impl<S: Services> Turn<'_, S> {
         }
         let host = crate::api::agents::current(self.api).await;
         if let Err(why) = repaired(&host, &self.program.id).await {
-            tracing::warn!(why, "an AI program could not return to the version its plugin runs");
+            tracing::warn!(?why, "an AI program could not return to the version its plugin runs");
         }
     }
 
-    fn end(&self, problem: Option<String>) {
+    fn end(&self, problem: Option<Trouble>) {
         self.api.updating.end(&self.program.id, self.number, problem);
     }
 }
@@ -307,7 +304,7 @@ async fn brought<S: Services>(
         return Ok(None);
     };
     let programs = Programs::read(api).await;
-    let part = rows::program_part(plugins, &programs, &connector)?;
+    let part = rows::program_part(plugins, &programs, &connector, Language::English)?;
     Ok(part.map(|part| (programs, part)))
 }
 
@@ -328,13 +325,13 @@ async fn idle(programs: &Programs, program: &PluginUpdate) -> Program {
         Some(Outcome::Failed) => {
             let record = programs.host.images.last().remove(&program.id);
             let vendor = programs.known(&program.id).map(|known| known.recipe.vendor.clone());
-            let why = record.and_then(|record| items::why(&record, vendor.as_deref().unwrap_or("the vendor")));
+            let why = record.and_then(|record| Why::of(&record, vendor));
             Program::after(End::Failed(why))
         }
     }
 }
 
-fn night_after(problem: Option<&String>) -> Night {
+fn night_after(problem: Option<&Trouble>) -> Night {
     problem.map_or(Night::Done, |_| Night::Failed)
 }
 
@@ -347,7 +344,11 @@ async fn plugin_at_night<S: Services>(
     let how = PluginChangeHow::Automatic;
     let updated = plugins.market.get(&plugin.id, &wanted_by(plugin, how), how).await;
     if let Err(why) = updated {
-        tracing::warn!(plugin = plugin.id, why = said(&why), "a plugin could not update itself");
+        tracing::warn!(
+            plugin = plugin.id,
+            why = trouble(&why).words(Language::English),
+            "a plugin could not update itself"
+        );
         return Ok(Night::Failed);
     }
     let brought = brought(api, plugins, row).await?;
@@ -423,7 +424,7 @@ pub(super) fn after_going_back<S: Services>(api: &Arc<Api<S>>, host: Arc<AgentHo
     };
     let api = Arc::clone(api);
     tokio::spawn(async move {
-        let problem = repaired(&host, &program).await.err();
+        let problem = repaired(&host, &program).await.err().map(Trouble::from);
         api.updating.end(&program, number, problem);
     });
 }

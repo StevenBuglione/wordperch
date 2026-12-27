@@ -13,9 +13,11 @@ import '../../../ui/stage/edge_words.dart';
 import '../../../ui/stage/look.dart';
 import '../../i18n/language.dart';
 import '../../thinking/aloud.dart';
+import 'change.dart';
 import 'copy.dart';
 import 'footnote.dart';
 import 'run.dart';
+import 'turns.dart';
 import 'words.dart';
 
 class LiveScene extends StatefulWidget {
@@ -52,6 +54,7 @@ class _LiveSceneState extends State<LiveScene>
   final anchors = <StagePicture, StageAnchors>{};
   StagePicture? now, before;
   StageAnchor? from;
+  static const _most = .66;
   String? carried;
   bool still = false;
 
@@ -209,116 +212,141 @@ class _LiveSceneState extends State<LiveScene>
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: BesideGlass(
-                  Stack(
+          LayoutBuilder(
+            builder: (context, box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
                     clipBehavior: Clip.none,
+                    fit: StackFit.expand,
                     children: [
-                      Positioned.fill(
-                        top: -widget.over,
-                        bottom: -widget.under - StageFootnote.height,
-                        child: IgnorePointer(
-                          ignoring: !alone,
-                          child: AnimatedOpacity(
-                            opacity: alone ? 1 : 0,
-                            duration: motion(context, 420),
-                            child: alone || before != null || thinking != null
-                                ? SpokenWords(
-                                    run,
-                                    look,
-                                    over: widget.over,
-                                    under: widget.under + StageFootnote.height,
-                                    led: alone,
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          ignoring: aside,
-                          child: AnimatedOpacity(
-                            opacity: aside
-                                ? 0
-                                : asked
-                                ? .22
-                                : 1,
-                            duration: motion(context, 420),
-                            curve: Curves.easeOut,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                if (before case final old?)
-                                  _picture(old, leaving: true),
-                                if (picture != null)
-                                  _picture(picture, leaving: false),
-                                if (from case final start? when carried != null)
-                                  Positioned.fill(
-                                    child: Carrier(
-                                      thing: carried!,
-                                      from: start,
-                                      to: anchors.putIfAbsent(
-                                        picture!,
-                                        StageAnchors.new,
-                                      ),
-                                      progress: carry,
-                                      scaler: MediaQuery.textScalerOf(context),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (picture != null)
-                        Positioned(
-                          left: StageLook.margin,
-                          right: StageLook.margin,
-                          bottom: thinking == null ? 12 : 12 + extra,
-                          child: IgnorePointer(
-                            child: AnimatedOpacity(
-                              opacity: asked && !aside ? 1 : 0,
-                              duration: motion(context, 320),
-                              child: SettlingText(
-                                run.reader?.text ?? '',
-                                style: look.title().copyWith(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w600,
+                      BesideGlass(
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fill(
+                              top: -widget.over,
+                              bottom: -widget.under - StageFootnote.height,
+                              child: IgnorePointer(
+                                ignoring: !alone,
+                                child: AnimatedOpacity(
+                                  opacity: alone ? 1 : 0,
+                                  duration: motion(context, 420),
+                                  child:
+                                      alone ||
+                                          before != null ||
+                                          thinking != null
+                                      ? SpokenWords(
+                                          run,
+                                          look,
+                                          over: widget.over,
+                                          under:
+                                              widget.under +
+                                              StageFootnote.height,
+                                          led: alone,
+                                        )
+                                      : null,
                                 ),
                               ),
                             ),
-                          ),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                ignoring: aside,
+                                child: AnimatedOpacity(
+                                  opacity: aside
+                                      ? 0
+                                      : asked
+                                      ? .22
+                                      : 1,
+                                  duration: motion(context, 420),
+                                  curve: Curves.easeOut,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      if (before case final old?)
+                                        _picture(old, leaving: true),
+                                      if (picture != null)
+                                        _picture(picture, leaving: false),
+                                      if (from case final start?
+                                          when carried != null)
+                                        Positioned.fill(
+                                          child: Carrier(
+                                            thing: carried!,
+                                            from: start,
+                                            to: anchors.putIfAbsent(
+                                              picture!,
+                                              StageAnchors.new,
+                                            ),
+                                            progress: carry,
+                                            scaler: MediaQuery.textScalerOf(
+                                              context,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (picture != null)
+                              Positioned(
+                                left: StageLook.margin,
+                                right: StageLook.margin,
+                                bottom: thinking == null ? 12 : 12 + extra,
+                                child: IgnorePointer(
+                                  child: AnimatedOpacity(
+                                    opacity: asked && !aside ? 1 : 0,
+                                    duration: motion(context, 320),
+                                    child: SettlingText(
+                                      run.reader?.text ?? '',
+                                      style: look.title().copyWith(
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                      if (!aside) PictureTurns(turns: _turns, turn: _turn),
                     ],
                   ),
                 ),
-              ),
-              AnimatedSize(
-                duration: motion(context, 420),
-                curve: StageLook.settle,
-                alignment: Alignment.topCenter,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (picture != null &&
-                        !hearing &&
-                        (widget.captions || run.wordsOnly))
-                      BesideGlass(RunningCaption(run, look)),
-                    if (run.deed?.asks ?? false)
-                      DeedChoices(run, look)
-                    else if (run.asking && show.looking == null)
-                      StageChoices(run, look),
-                  ],
+                AnimatedSize(
+                  duration: motion(context, 420),
+                  curve: StageLook.settle,
+                  alignment: Alignment.topCenter,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (picture != null &&
+                          !hearing &&
+                          (widget.captions || run.wordsOnly))
+                        BesideGlass(RunningCaption(run, look)),
+                      if (run.deed?.asks ?? false)
+                        DeedChoices(run, look)
+                      else if (run.change case final change?)
+                        LiveChange(
+                          run,
+                          look,
+                          change,
+                          tallest: box.maxHeight * _most,
+                          key: ObjectKey(change),
+                        )
+                      else if (run.asking && show.looking == null)
+                        StageChoices(run, look),
+                    ],
+                  ),
                 ),
-              ),
-              if (thinking != null)
-                const SizedBox(height: StageFootnote.height)
-              else
-                StageFootnote(run, look, widget.open),
-            ],
+                if (thinking != null)
+                  const SizedBox(height: StageFootnote.height)
+                else
+                  StageFootnote(run, look, widget.open),
+              ],
+            ),
           ),
           if (thinking != null && !alone)
             Positioned(

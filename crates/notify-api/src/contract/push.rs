@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_reading_api::inbox::Item;
 
 use super::{DAY, LAST_READ, NOW, OTHER, READER, SESSION, empty, held, refused, some};
@@ -25,6 +26,7 @@ fn relay(name: &str, form: &str) -> DeviceInput {
         auth: None,
         form: form.to_owned(),
         utc_offset_minutes: -300,
+        language: None,
     }
 }
 
@@ -350,11 +352,21 @@ where
     let first = some("the count", count.first())?;
     assert_eq!(first.title, "4 new things in your Inbox");
     assert_eq!((first.body.as_str(), many_through), ("n3 title", NOW - 47));
+    let spanish = Device {
+        language: Language::Spanish,
+        ..phone.clone()
+    };
+    let (count, _) = some("many in Spanish", N::due(&spanish, &many, &routed, LAST_READ, later))?;
+    assert_eq!(
+        some("the count", count.first())?.title,
+        "4 novedades en tu bandeja de entrada"
+    );
     let test = N::test_message(&phone, NOW);
     assert_eq!(
         (test.kind.as_str(), test.title.as_str()),
         ("test", "Alerts work on Phone")
     );
     assert_eq!((test.id, test.at, test.book), (format!("test-{NOW}"), NOW, None));
+    assert_eq!(N::test_message(&spanish, NOW).title, "Los avisos funcionan en Phone");
     Ok(())
 }

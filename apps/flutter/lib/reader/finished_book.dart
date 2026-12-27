@@ -15,6 +15,7 @@ import 'components.dart';
 import 'device_style.dart';
 import 'finished_parts.dart';
 import 'front/couch/finished.dart';
+import 'front/couch/going_on.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_time.dart';
@@ -43,7 +44,7 @@ class FinishedBook extends StatefulWidget {
 class _FinishedBook extends State<FinishedBook> {
   late Future<Json> result = widget.session.catalog.details(widget.id);
   String? rating;
-  bool busy = true;
+  bool busy = true, later = false;
   String? message;
   @override
   void initState() {
@@ -56,6 +57,7 @@ class _FinishedBook extends State<FinishedBook> {
     message = null;
     try {
       if (finish && !await widget.session.finish(widget.id, over: true)) {
+        later = true;
         if (mounted) message = context.words.libraryFinishedLater;
         return;
       }
@@ -79,6 +81,27 @@ class _FinishedBook extends State<FinishedBook> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  void again() {
+    setState(() {
+      result = widget.session.catalog.details(widget.id)..ignore();
+      busy = true;
+    });
+    unawaited(marks());
+  }
+
+  Future<void> _goOnTo(CatalogBook next, {required CatalogBook from}) async {
+    final session = widget.session;
+    final way = await wayFinishedIn(session, from);
+    final CatalogBook book;
+    try {
+      book = await session.catalog.book(next.id);
+    } on Object catch (e) {
+      if (mounted) toast(context, humanError(e));
+      return;
+    }
+    if (mounted) session.readNext?.call(book, way);
   }
 
   void visit(ReaderLocation location, {bool root = false}) {
@@ -107,8 +130,7 @@ class _FinishedBook extends State<FinishedBook> {
               setState(() => busy = true);
               unawaited(marks(choice: choice));
             },
-            start: (next) =>
-                visit(ReaderLocation(['listen', next.id], next.title)),
+            start: (next) => unawaited(_goOnTo(next, from: book)),
           );
         }
         final series = booksIn(details.series, 'books');
@@ -317,8 +339,10 @@ class _FinishedBook extends State<FinishedBook> {
           ),
         );
       },
-      retry: () =>
-          setState(() => result = widget.session.catalog.details(widget.id)),
+      failure: later
+          ? (_) => Notice(context.words.libraryFinishedLater, retry: again)
+          : null,
+      retry: again,
     ),
   );
 

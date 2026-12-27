@@ -666,4 +666,25 @@
     <string name="library_here_ipad">⟦ţĥîš îÞåđ ŏñé⟧</string>
     <string name="library_here_browser">⟦ţĥîš ƀŕöŵšéŕ ŏñé⟧</string>
     <string name="library_here_device">⟦ţĥîš đéʋîçé ŏñé⟧</string>
+    <plurals name="library_import_pages">
+        <item quantity="one">⟦%1$s ñöţéƀööķ þåĝé ŏñé⟧</item>
+        <item quantity="other">⟦%1$s ñöţéƀööķ þåĝéš ŏñé⟧</item>
+    </plurals>
+    <plurals name="library_import_helpers">
+        <item quantity="one">⟦%1$s ĥéļþéŕ ŏñ⟧</item>
+        <item quantity="other">⟦%1$s ĥéļþéŕš ŏñ⟧</item>
+    </plurals>
+    <string name="library_reading_list_empty">⟦Ñö ƀööķš îñ ţĥîš ļîšţ. ŏñé ţŵŏ⟧</string>
+    <string name="library_no_books_yet">⟦Ñö ƀööķš ýéţ. ŏñé⟧</string>
+    <string name="library_shelf_limit_reached">⟦Ýöû’ʋé ŕéåçĥéđ ţĥé šĥéļƒ ļîɱîţ. ŏñé ţŵŏ ţ⟧</string>
+    <string name="library_rule_length_at">⟦Ļéñĝţĥ îñ ĥöûŕš åţ %1$s ŵþɱ ŏñé ţŵŏ⟧</string>
+    <string name="library_rule_shortest">⟦Šĥöŕţéšţ ŏñ⟧</string>
+    <string name="library_rule_longest">⟦Ļöñĝéšţ ŏñ⟧</string>
+    <string name="library_place_unsent">⟦Ýöûŕ þļåçé ĥéŕé ĥåšñ’ţ ŕéåçĥéđ ýöûŕ šéŕʋéŕ ýéţ. Îţ šţåýš ûñţîļ îţ’š šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="library_admin_sees_book">⟦Ýöûŕ åđɱîñîšţŕåţöŕ ŵîļļ šéé ýöûŕ ñåɱé åñđ ɱéššåĝé ŵîţĥ ţĥîš ƀööķ. Ļéåʋé öûţ þåššŵöŕđš åñđ ķéýš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
+    <string name="library_details_for">⟦Đéţåîļš ƒöŕ %1$s ŏñé⟧</string>
+    <string name="library_missing_list">⟦Ṁîššîñĝ ƒŕöɱ ýöûŕ ļîƀŕåŕý · %1$s ŏñé ţŵŏ⟧</string>
+    <string name="library_open_notebook">⟦Öþéñ Ñöţéƀööķ ŏñé⟧</string>
+    <string name="library_check_access">⟦Çĥéçķ ļîƀŕåŕý åççéšš ŏñé ţŵ⟧</string>
+    <string name="library_export_too_large">⟦Çĥööšé åñ éхþöŕţ ûþ ţö 32 ṀƁ. ŏñé ţŵŏ ţ⟧</string>
 </resources>

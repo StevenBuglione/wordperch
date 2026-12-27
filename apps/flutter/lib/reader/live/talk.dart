@@ -436,6 +436,7 @@ class LiveTalk extends ChangeNotifier
       deeds?.addListener(notifyListeners);
       final now = talk = _create!(agent, deeds)
         ..watchesWork = true
+        ..drawsCards = true
         ..note = note
         ..finished = _finished;
       now

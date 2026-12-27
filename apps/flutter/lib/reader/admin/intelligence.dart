@@ -8,7 +8,6 @@ import '../market/plugins_page.dart';
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
-import 'disclosures.dart';
 import 'metadata.dart';
 import 'provider_review.dart';
 import 'runtime.dart';
@@ -55,14 +54,21 @@ class OwnerIntelligence extends StatelessWidget {
                     ? context.words.clientEnableTheOperatorPlanFirst
                     : context.words.clientUnavailableOnThisServer
               : operator && key != 'claudeReaders'
-              ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
+              ? context.words.adminOperatorNamed(
+                  value['codexOperatorName'] ?? context.words.adminOperatorYou,
+                )
               : context.words.clientEachReaderSignsInSeparately;
           final change = !available && !active
               ? null
               : (bool on) async {
                   if (on &&
                       key == 'claudeReaders' &&
-                      !await reviewProvider(c, label, terms, claudeConfirm)) {
+                      !await reviewProvider(
+                        c,
+                        label,
+                        terms,
+                        c.words.adminClaudeConfirm,
+                      )) {
                     return;
                   }
                   if (c.mounted) update({key: on});
@@ -98,28 +104,44 @@ class OwnerIntelligence extends StatelessWidget {
             if (asks('claudeReaders', 'claudeOffered')) ...[
               section(context.words.adminClaudeReaders),
               gate(
-                'Allow readers to connect their own Claude plan',
+                context.words.adminClaudeReadersSwitch,
                 'claudeReaders',
                 value['claudeOffered'] == true,
-                claudeTerms,
+                [
+                  context.words.adminClaudeQuestionTerms,
+                  context.words.adminClaudeQuestionCode,
+                  context.words.adminClaudeQuestionPlan,
+                  context.words.adminClaudeQuestionUse,
+                  context.words.adminClaudeQuestionTrust,
+                ],
               ),
             ],
             if (asks('codexOperator', 'codexOffered')) ...[
               section(context.words.adminCodexOperator),
               gate(
-                'Allow the operator’s ChatGPT plan',
+                context.words.adminCodexSwitch,
                 'codexOperator',
                 value['codexOffered'] == true,
-                codexTerms,
+                [
+                  context.words.adminCodexTermPlan,
+                  context.words.adminCodexTermOnlyYou,
+                  context.words.adminCodexTermExplain,
+                  context.words.adminCodexTermVault,
+                ],
               ),
             ],
             if (!phone || operator) ...[
               section(context.words.adminVoiceAgents),
               gate(
-                'Allow the operator’s ChatGPT voice',
+                context.words.adminCodexVoiceSwitch,
                 'codexVoice',
                 operator,
-                voiceTerms,
+                [
+                  context.words.adminCodexVoiceTermPersonal,
+                  context.words.adminCodexVoiceTermMicrophone,
+                  context.words.adminCodexVoiceTermNoAudio,
+                  context.words.adminCodexVoiceTermAllowance,
+                ],
               ),
             ],
           ],
@@ -143,7 +165,7 @@ class _OpenModels extends StatelessWidget {
         'freeModel',
         context.words.clientOpenRouterModelID,
         value: open['freeModel'] as String? ?? '',
-        hint: 'Use the exact name ending in :free.',
+        hint: context.words.adminFreeModelExact,
       ),
     ]);
     if (context.mounted && input != null) update({'readerOpenCode': input});
@@ -181,7 +203,9 @@ class _OpenModels extends StatelessWidget {
                     onTap: openFreeModels,
                   ),
               ],
-              footer: fixed ? '$freeTrade ${w.adminOpencodeFixed}' : freeTrade,
+              footer: fixed
+                  ? '${w.adminFreeTradeOff} ${w.adminOpencodeFixed}'
+                  : w.adminFreeTradeOff,
             ),
         ],
       );
@@ -189,13 +213,13 @@ class _OpenModels extends StatelessWidget {
     return panel([
       OwnerToggle(
         title: w.adminOpencodeSwitch,
-        subtitle: openNote,
+        subtitle: w.adminOpenrouterReadersNote,
         value: open['on'] == true,
         onChanged: fixed ? null : allow,
       ),
-      const Text(freeTrade),
+      Text(w.adminFreeTradeOff),
       gap(14),
-      ReadableText('Free model · ${model ?? w.settingsNotSet}'),
+      ReadableText(w.adminFreeModelNamed(model ?? w.settingsNotSet)),
       if (fixed)
         Text(w.adminOpencodeFixed)
       else

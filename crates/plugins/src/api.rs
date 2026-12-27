@@ -9,6 +9,7 @@ use wordperch_contract::types::{
     MarketplaceGet, PluginChange, PluginChangeHow, PluginDeveloper, PluginInfo, PluginNeed, PluginUpdate,
     PluginUpdateKind,
 };
+use wordperch_core::language::Language;
 use wordperch_plugins_api::folders::{Lent, Overview};
 use wordperch_plugins_api::host::{
     Inspected, NextChange, Plugged, PluginPlayer, PluginSpeaker, PluginVideo, VoiceFormat,
@@ -179,6 +180,10 @@ impl wordperch_plugins_api::host::Host<Sqlite> for Host {
     }
 
     #[inline]
+    fn list_in(&self, language: Language) -> Result<Vec<PluginInfo>, Plain> {
+        Self::list_in(self, language).map_err(Into::into)
+    }
+
     fn info(&self, id: &str) -> Result<Option<PluginInfo>, Plain> {
         Self::info(self, id).map_err(Into::into)
     }
@@ -394,8 +399,8 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     }
 
     #[inline]
-    async fn offers(&self) -> Result<Offers, Refused> {
-        Self::offers(self).await.map_err(Into::into)
+    async fn offers(&self, language: Language) -> Result<Offers, Refused> {
+        Self::offers(self, language).await.map_err(Into::into)
     }
 
     #[inline]
@@ -404,8 +409,8 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     }
 
     #[inline]
-    async fn updates(&self) -> Result<Vec<PluginUpdate>, Refused> {
-        Self::updates(self).await.map_err(Into::into)
+    async fn updates(&self, language: Language) -> Result<Vec<PluginUpdate>, Refused> {
+        Self::updates(self, language).await.map_err(Into::into)
     }
 
     #[inline]
@@ -485,8 +490,8 @@ impl wordperch_plugins_api::market::Market<Sqlite> for Market {
     }
 
     #[inline]
-    fn need(&self, id: &str) -> Result<Option<PluginNeed>, Refused> {
-        Self::need(self, id).map_err(Into::into)
+    fn need(&self, id: &str, language: Language) -> Result<Option<PluginNeed>, Refused> {
+        Self::need(self, id, language).map_err(Into::into)
     }
 
     #[inline]

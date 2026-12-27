@@ -4,6 +4,7 @@ use std::fmt::Debug;
 
 use wordperch_core::db::Db;
 use wordperch_core::java;
+use wordperch_core::language::Language;
 
 use super::{BOOK, DAY, EDITION, FIRST, NOW, OTHER, READER, SECOND_BOOK, held, place, refused, some};
 use crate::account::Account;
@@ -206,7 +207,10 @@ where
         asked.extend(ids.iter().cloned());
         Ok(ids.iter().filter(|id| id.as_str() != SECOND_BOOK).cloned().collect())
     };
-    let inbox = held("inbox", R::inbox(db, READER, None, NOW, &mut visible))?;
+    let inbox = held(
+        "inbox",
+        R::inbox(db, READER, None, Language::English, NOW, &mut visible),
+    )?;
     assert!(asked.iter().any(|id| id == SECOND_BOOK), "{asked:?}");
     assert_eq!(
         inbox.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(),
@@ -228,9 +232,16 @@ where
     assert_eq!((loan.book_id.as_deref(), loan.unread), (None, false));
     assert_eq!(inbox.unread, 2);
     let mut everything = |ids: &[String]| -> Result<HashSet<String>, D::Failure> { Ok(ids.iter().cloned().collect()) };
+    let spanish = held(
+        "inbox in Spanish",
+        R::inbox(db, READER, None, Language::Spanish, NOW, &mut everything),
+    )?;
+    let titles: Vec<&str> = spanish.items.iter().map(|item| item.title.as_str()).collect();
+    assert!(titles.contains(&"Una respuesta espera al capítulo 3"), "{titles:?}");
+    assert!(titles.contains(&"Bo answered"), "{titles:?}");
     let theirs = held(
         "another reader's inbox",
-        R::inbox(db, OTHER, None, NOW, &mut everything),
+        R::inbox(db, OTHER, None, Language::English, NOW, &mut everything),
     )?;
     assert_eq!(theirs.items, Vec::<Item>::new());
     assert_eq!(theirs.unread, 0);

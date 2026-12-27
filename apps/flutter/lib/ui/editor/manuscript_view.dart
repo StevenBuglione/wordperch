@@ -18,6 +18,9 @@ class ManuscriptView extends StatelessWidget {
     this.large = false,
     this.header,
     this.plainHint,
+    this.emptyHint = '',
+    this.headingHint = '',
+    this.label = '',
     this.autoFocus = false,
     this.footer,
     this.editable = true,
@@ -31,6 +34,7 @@ class ManuscriptView extends StatelessWidget {
   final Widget? header, footer;
 
   final String? plainHint;
+  final String emptyHint, headingHint, label;
   final bool autoFocus;
   @override
   Widget build(BuildContext context) {
@@ -73,7 +77,7 @@ class ManuscriptView extends StatelessWidget {
     final quiet = hintInk(context);
     final paragraph = af.BlockComponentConfiguration(
       padding: (_) => EdgeInsets.symmetric(vertical: writing ? 1 : 7),
-      placeholderText: (_) => buffer.hint ?? 'Write a thought…',
+      placeholderText: (_) => buffer.hint ?? emptyHint,
       placeholderTextStyle: (node, {TextSpan? textSpan}) =>
           TextStyle(color: quiet),
       textStyle: (node, {TextSpan? textSpan}) => styles.text,
@@ -90,7 +94,8 @@ class ManuscriptView extends StatelessWidget {
         editorScrollController: scroll,
         blockComponentBuilders: {
           ...af.standardBlockComponentBuilderMap,
-          if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
+          if (plainHint == null)
+            af.PageBlockKeys.type: AccessiblePageBuilder(label),
           af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
             configuration: paragraph,
             showPlaceholder: (editor, node) {
@@ -104,7 +109,7 @@ class ManuscriptView extends StatelessWidget {
           af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
             configuration: af.BlockComponentConfiguration(
               textStyle: (node, {TextSpan? textSpan}) => type(25, book: true),
-              placeholderText: (_) => 'Heading',
+              placeholderText: (_) => headingHint,
               padding: (_) => const EdgeInsets.only(top: 19, bottom: 7),
             ),
           ),

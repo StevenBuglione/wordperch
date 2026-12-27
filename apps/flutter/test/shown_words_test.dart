@@ -38,6 +38,7 @@ void main() {
       'All books',
     ]);
     expect(said("{'No books': 1}"), isEmpty);
+    expect(said(r"Text('$n ${n == 1 ? 'book' : 'books'}')"), ['books']);
     expect(said("Text(\n  'Two parts '\n  'of one text',\n)"), [
       'Two parts of one text',
     ]);

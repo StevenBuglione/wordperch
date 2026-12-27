@@ -120,7 +120,7 @@ void main() {
       await couch.press(Remote.select);
       await couch.settle(20);
       final page = ModalRoute.of(tester.element(find.byType(ReadingPage)));
-      expect((page! as ReaderRoute).listening, isTrue);
+      expect((page! as ReaderRoute).listening, isFalse);
       expect(find.byType(FinishedBook), findsNothing);
     });
   });

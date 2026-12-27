@@ -73,22 +73,14 @@ class Discovery {
     }
 
     upNext = books(result.upNext);
-    add(
-      'also',
-      'Also reading',
-      reading.where((b) => b.id != featured?.id).toList(),
-    );
-    add('upnext', 'Up next', upNext);
+    add('also', '', reading.where((b) => b.id != featured?.id).toList());
+    add('upnext', '', upNext);
     final seen = {
       featured?.id,
       ...reading.map((b) => b.id),
       ...upNext.map((b) => b.id),
     };
-    add(
-      'recent',
-      'Recently added',
-      titles.where((b) => !seen.contains(b.id)).toList(),
-    );
+    add('recent', '', titles.where((b) => !seen.contains(b.id)).toList());
     for (final shelf in shelves) {
       add(
         shelf.lead == true ? 'lead' : shelf.id.wire,

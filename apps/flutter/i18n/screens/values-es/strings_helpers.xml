@@ -90,6 +90,7 @@
         <item quantity="other">%1$d minutos</item>
     </plurals>
     <string name="helpers_keep_change">Guardar este cambio</string>
+    <string name="helpers_not_now">Ahora no</string>
     <string name="helpers_kept">Guardado</string>
     <string name="helpers_now">Ahora</string>
     <string name="helpers_then">Con este cambio</string>

@@ -14,6 +14,18 @@ Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit t
 
 `dart run tool/spoken.dart`, part of the gate, finds English text in the app's code that belongs in the catalogs. `tool/spoken.allow.json` lists what may stay: product names, typefaces, units and text no reader sees, each with its exact words and a reason. Its `left` numbers count the texts in each file that haven't moved yet, and they only go down. Lower a file's number when you move its words. Run it with `--list` to see them. It looks for several words together, a word beside a value and single capitalized words, so a lone lowercase word can slip past. In code without a `BuildContext`, `shownWords` holds the catalog of the language the app shows.
 
+## What the server writes
+
+Notifications, the inbox, the Problems page and what WordPerch says about a plugin come from the server. The app sends its language with each request, in `Accept-Language`, and the server makes the sentence when it's read. An app that sends none gets English.
+
+- **In a handler:** `support::language(&parts)` gives the [`Language`](../../crates/core/src/language.rs) of the request. Pass it to whatever builds the answer.
+- **The words:** both languages stand side by side where the sentence belongs, as `language.pick("English", "Español")` or, with values in it, as `match language { … }`. The server has no catalog files.
+- **What is kept:** store what happened, never a finished sentence. [Notifications](../../crates/library-api/src/inbox/told.rs) keep their facts as JSON beside the English text. Rows from before that show as they were stored.
+- **Notifications to a phone** use the language its app was last in, kept in `push_device.language`.
+- **Not translated:** a refusal with a code, which the app words itself, and what a plugin's author wrote.
+
+`python3 tools/i18n/server_texts.py`, part of the gate, counts the sentences that still stand only in English. `server_texts.json` gives each file its number, which only goes down, or a reason why its sentences aren't counted, such as instructions for an AI. Use `--list` to see them and `--lower` after translating some. The count is an upper bound: it includes sentences nobody has sorted yet, and refusals that the app already words by their code.
+
 ## Which language a reader sees
 
 The interface follows the device's language. A reader can choose another in **Settings → Personalize → Language**, or **Settings → Theme & text → Language** on a phone. The page says that the Spanish is an unreviewed draft. Take that sentence out of `language_note`, and out of the README, once a native speaker has reviewed it. Their server keeps the choice as the `ui.language` preference, so it follows them to each device, including a paired TV. Development builds also offer the pseudo-locale there.

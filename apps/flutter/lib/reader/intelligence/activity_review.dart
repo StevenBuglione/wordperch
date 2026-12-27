@@ -21,7 +21,7 @@ Future<void> reviewJob(
   ActivityJob? job,
 ) async {
   final api = session.api, reader = session.reader.id;
-  switch (job?.refusal.fix) {
+  switch (job?.refusalFix) {
     case JobFix.terms:
       await reviewTerms(context, FreeModels(api, reader), fromSettings: true);
       return;

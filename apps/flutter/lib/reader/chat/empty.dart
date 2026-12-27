@@ -24,10 +24,10 @@ class EmptyChat extends StatelessWidget {
   Widget build(BuildContext context) {
     final book = chat.bookContext != null ? chat.contextTitle : null;
     final title = chat.mode == 'explain'
-        ? 'Explain'
+        ? context.words.aiFeatureExplain
         : book == null
-        ? 'Ask about your books'
-        : 'Ask about $book';
+        ? context.words.aiEmptyAny
+        : context.words.aiAskAboutBook(book);
     final selected = chat.bookContext == null ? null : chat.book;
     final showArt = selected != null && choose != null;
     return Center(

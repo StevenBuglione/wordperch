@@ -5,6 +5,7 @@ mod common;
 use std::sync::Arc;
 use wordperch_artifacts::registry::{PullAccess, Registry, pin};
 use wordperch_artifacts::signing::{Keys, decode_key, key_id};
+use wordperch_core::language::Language;
 use wordperch_plugins::registry::wire::Catalog;
 use wordperch_plugins::registry::{CATALOG, MAX_PACKAGE};
 
@@ -222,7 +223,7 @@ async fn private_wikipedia_upgrades_and_rolls_back_without_access_to_the_registr
     wordperch_plugins::state::put(&lab.store, id, "reference", "keep").unwrap();
     let source = restart().add(&input).unwrap();
     let offer = market()
-        .offers()
+        .offers(Language::English)
         .await
         .unwrap()
         .offers

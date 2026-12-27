@@ -13,9 +13,11 @@ use wordperch_accounts_api::admin_trust::AdminTrust as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_backup_storage_api::Choices as _;
 use wordperch_contract::types as t;
+use wordperch_core::language::Language;
 use wordperch_jobs_api::Backup as _;
 use wordperch_jobs_api::alerts::{AlertKind, Alerts as _, Finding, SNOOZE};
 use wordperch_kavita_api::client::Client as _;
+use wordperch_library_api::inbox::told::Told;
 use wordperch_library_api::inbox::{Inbox as _, Post};
 use wordperch_library_api::members::Members as _;
 use wordperch_plugins_api::host::Host as _;
@@ -238,12 +240,19 @@ fn tell<S: Services>(tx: &rusqlite::Transaction<'_>, started: &[Finding], now: i
     for found in started.iter().filter(|found| found.kind != AlertKind::PluginFailed) {
         let problem = watch::problem(found);
         let source = format!("server-alert:{}:{}:{}", found.kind.name(), found.subject, found.since);
+        let told = Told::ServerAlert {
+            kind: found.kind.name().to_owned(),
+            name: found.name.clone(),
+            title: problem.message.clone(),
+            cause: problem.cause.clone(),
+        };
         for principal in &readers {
             let post = Post {
                 principal,
                 kind: "admin",
                 title: &problem.message,
                 body: &problem.cause,
+                told: Some(&told),
                 source: &source,
                 book: None,
                 spoiler_chapter: None,
@@ -262,7 +271,7 @@ async fn shelves<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<Vec<
     let mut running = Vec::new();
     for shelf in listed {
         let off = match super::catalog::plugin_of(&shelf.kind) {
-            Some(plugin) => super::marketplace::need(api, plugin).await.is_some(),
+            Some(plugin) => super::marketplace::need(api, plugin, Language::English).await.is_some(),
             None => false,
         };
         if !off {

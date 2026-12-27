@@ -9,6 +9,7 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'settings/item.dart';
 import 'settings/phone_rows.dart';
+import 'sign_in_words.dart';
 
 class ProviderSignIn extends StatefulWidget {
   const ProviderSignIn(this.access, {super.key});
@@ -50,7 +51,9 @@ class _ProviderSignIn extends State<ProviderSignIn> {
       setState(() {
         provider = name;
         linked = current['linked'] != null;
-        if (name != null) notice = access.takeResult(name);
+        if (name != null) {
+          notice = signInResult(shownWords, access.takeResult(), name);
+        }
       });
     } on Object catch (e) {
       if (mounted && remove) setState(() => notice = humanError(e));
@@ -69,8 +72,8 @@ class _ProviderSignIn extends State<ProviderSignIn> {
     final detail =
         notice ??
         (linked
-            ? 'Linked. Unlinking keeps you signed in here.'
-            : 'Not linked yet. You’ll confirm it on $name’s own page.');
+            ? context.words.settingsOidcLinked
+            : context.words.settingsOidcNotLinked(name));
     void change() {
       if (linked) {
         unawaited(refresh(remove: true));
@@ -88,7 +91,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
       return Semantics(
         liveRegion: true,
         child: PhoneGroup([
-          PhoneRow('Sign in with $name'),
+          PhoneRow(context.words.settingsSignInWith(name)),
           SettingsItem(
             action,
             action: SettingAction.perform,
@@ -99,7 +102,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
     }
     return ListTile(
       leading: const WpGlyph(Icons.login),
-      title: Text('Sign in with $name'),
+      title: Text(context.words.settingsSignInWith(name)),
       subtitle: Semantics(liveRegion: true, child: Text(detail)),
       trailing: TextButton(
         onPressed: busy ? null : change,

@@ -90,6 +90,7 @@
         <item quantity="other">⟦%1$d ɱîñûţéš ŏñ⟧</item>
     </plurals>
     <string name="helpers_keep_change">⟦Ķééþ ţĥîš çĥåñĝé ŏñé ţ⟧</string>
+    <string name="helpers_not_now">⟦Ñöţ ñöŵ ŏñ⟧</string>
     <string name="helpers_kept">⟦Ķéþţ ŏ⟧</string>
     <string name="helpers_now">⟦Ñöŵ ŏ⟧</string>
     <string name="helpers_then">⟦Ŵîţĥ ţĥîš çĥåñĝé ŏñé ţ⟧</string>

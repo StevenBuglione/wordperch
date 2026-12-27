@@ -37,6 +37,7 @@ import '../data/offline/font_cache.dart';
 import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
+import '../data/offline/replay.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/sound_carrier.dart';
 import '../data/offline/sound_files.dart';
@@ -126,7 +127,7 @@ class LibrarySession extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  void resumePending(void Function(String) notice) {
+  void resumePending(void Function(QueueNotice) notice) {
     final store = platformStore();
     if (store == null) return;
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
@@ -277,6 +278,7 @@ class LibrarySession extends ChangeNotifier {
   void Function(CatalogBook book)? readBook, showBook;
   void Function(BuildContext context, String id)? openNote;
   void Function(CatalogBook book, {ReadingWay? way})? readAgain;
+  void Function(CatalogBook book, ReadingWay way)? readNext;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
@@ -402,6 +404,10 @@ class LibrarySession extends ChangeNotifier {
   void speak(String language, int wpm) {
     helpers.speak(language, wpm);
     homeRest.pace(wpm);
+    if (api.language != language) {
+      api.language = language;
+      unawaited(alerts.languageChanged());
+    }
     final before = _language;
     _language = language;
     if (before != null && before != language && _home != null) {

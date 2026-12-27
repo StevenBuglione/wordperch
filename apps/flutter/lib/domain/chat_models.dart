@@ -70,9 +70,11 @@ class AccountLine extends MenuLine {
   final ModelAccount account;
 }
 
+enum ModelHeading { favorites, recent, paid, free }
+
 class HeadingLine extends MenuLine {
-  const HeadingLine(this.title, [this.note]);
-  final String title;
+  const HeadingLine(this.heading, [this.note]);
+  final ModelHeading heading;
   final String? note;
 }
 
@@ -178,23 +180,31 @@ class ChatModels {
       }
       return lines;
     }
-    void group(String title, Iterable<ModelId> values, int max) {
+    void group(ModelHeading heading, Iterable<ModelId> values, int max) {
       final available = values
           .map((v) => resolve(v, exact: true))
           .whereType<Model>()
           .take(max);
       if (available.isEmpty) return;
-      lines.add(HeadingLine(title));
+      lines.add(HeadingLine(heading));
       lines.addAll(available.map((m) => PickLine(m, named: true)));
     }
 
     if (!phone) {
-      group('Favorites', favorites, 24);
-      group('Recent', recent.where((r) => !favorites.contains(r)), 3);
+      group(ModelHeading.favorites, favorites, 24);
+      group(
+        ModelHeading.recent,
+        recent.where((r) => !favorites.contains(r)),
+        3,
+      );
     } else if (large) {
       final latest = {?current, ...recent}.take(4).toSet();
-      group('Recent', latest, 4);
-      group('Favorites', favorites.where((f) => !latest.contains(f)), 24);
+      group(ModelHeading.recent, latest, 4);
+      group(
+        ModelHeading.favorites,
+        favorites.where((f) => !latest.contains(f)),
+        24,
+      );
     }
     for (final account in accounts) {
       lines.add(AccountLine(account));
@@ -209,7 +219,7 @@ class ChatModels {
           final hints = list.map((m) => m.hint).toSet();
           lines.add(
             HeadingLine(
-              entry.key == 'paid' ? 'Paid models' : 'Free models',
+              entry.key == 'paid' ? ModelHeading.paid : ModelHeading.free,
               hints.length == 1 ? hints.first : null,
             ),
           );

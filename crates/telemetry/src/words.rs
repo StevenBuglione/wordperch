@@ -1,3 +1,4 @@
+use wordperch_core::language::Language;
 use wordperch_signals::event::SLOW;
 use wordperch_signals::record::{Field, Record, Severity};
 use wordperch_signals::{Label, device};
@@ -83,7 +84,18 @@ pub(crate) fn trouble(record: &Record) -> Trouble {
     }
 }
 
-fn place(route: &str) -> &'static str {
+type Both = (&'static str, &'static str);
+
+const DIDNT_WORK: Both = ("didn’t work", "no funcionó");
+
+const fn said((english, spanish): Both, language: Language) -> &'static str {
+    match language {
+        Language::English => english,
+        Language::Spanish => spanish,
+    }
+}
+
+fn place(route: &str) -> Both {
     let local = route.strip_prefix("/api/v2/").unwrap_or(route);
     let local = local.strip_prefix("display/").unwrap_or(local);
     let mut parts = local.trim_start_matches('/').split('/');
@@ -94,146 +106,210 @@ fn place(route: &str) -> &'static str {
         first
     };
     match (area, parts.next()) {
-        ("search", _) | ("notes", Some("search")) => "A search",
-        ("home" | "up-next" | "showcase", _) => "Loading Home",
+        ("search", _) | ("notes", Some("search")) => ("A search", "Una búsqueda"),
+        ("home" | "up-next" | "showcase", _) => ("Loading Home", "Cargar Inicio"),
         ("books", None) | ("libraries" | "authors" | "series" | "lists" | "shelves" | "covers", _) => {
-            "Loading the library"
+            ("Loading the library", "Cargar la biblioteca")
         }
-        ("books" | "editions" | "reading" | "loans", _) => "Loading a book",
-        ("notes" | "note-drafts" | "notebook" | "highlights" | "bookmarks", _) => "Loading or saving a note",
-        ("ai" | "intelligence" | "assistant" | "ask-history", _) => "An AI request",
-        ("voice", _) => "Live voice",
-        ("speech", _) => "Reading aloud",
-        ("music", _) => "Music",
-        ("auth" | "setup" | "pairings" | "agent-requests" | "sign-in" | "session", _) => "Signing in",
-        ("admin", _) => "A page of Your server",
-        ("reader", _) => "Loading the web reader",
-        _ => "A request to your server",
+        ("books" | "editions" | "reading" | "loans", _) => ("Loading a book", "Cargar un libro"),
+        ("notes" | "note-drafts" | "notebook" | "highlights" | "bookmarks", _) => {
+            ("Loading or saving a note", "Cargar o guardar una nota")
+        }
+        ("ai" | "intelligence" | "assistant" | "ask-history", _) => ("An AI request", "Una petición a la IA"),
+        ("voice", _) => ("Live voice", "La voz en directo"),
+        ("speech", _) => ("Reading aloud", "La lectura en voz alta"),
+        ("music", _) => ("Music", "La música"),
+        ("auth" | "setup" | "pairings" | "agent-requests" | "sign-in" | "session", _) => {
+            ("Signing in", "Iniciar sesión")
+        }
+        ("admin", _) => ("A page of Your server", "Una página de Tu servidor"),
+        ("reader", _) => ("Loading the web reader", "Cargar el lector web"),
+        _ => ("A request to your server", "Una petición a tu servidor"),
     }
 }
 
-fn work(job: &str) -> &'static str {
+fn work(job: &str) -> Both {
     match job {
-        "backup" => "A backup",
-        "backup_copy" => "Copying a backup to your storage",
-        "backup_fetch" => "Fetching a backup from your storage",
-        "restore" => "Restoring a backup",
-        "catalog_sync" => "Checking your library for changes",
-        "prepare_book" => "Getting a book ready",
-        "sign_in_provider" => "Checking the sign-in service",
-        "home_edition" => "Preparing Home",
-        "push" => "Sending notifications",
-        "study_sweep" => "Tidying up study cards",
-        "automations" => "Running automations",
-        _ => "Work in the background",
+        "backup" => ("A backup", "Una copia de seguridad"),
+        "backup_copy" => (
+            "Copying a backup to your storage",
+            "Enviar una copia a tu almacenamiento",
+        ),
+        "backup_fetch" => (
+            "Fetching a backup from your storage",
+            "Traer una copia de tu almacenamiento",
+        ),
+        "restore" => ("Restoring a backup", "Restaurar una copia"),
+        "catalog_sync" => ("Checking your library for changes", "Buscar cambios en tu biblioteca"),
+        "prepare_book" => ("Getting a book ready", "Preparar un libro"),
+        "sign_in_provider" => (
+            "Checking the sign-in service",
+            "Comprobar el servicio de inicio de sesión",
+        ),
+        "home_edition" => ("Preparing Home", "Preparar Inicio"),
+        "push" => ("Sending notifications", "Enviar avisos"),
+        "study_sweep" => ("Tidying up study cards", "Ordenar las tarjetas de estudio"),
+        "automations" => ("Running automations", "Ejecutar automatizaciones"),
+        _ => ("Work in the background", "Una tarea en segundo plano"),
     }
 }
 
-fn cause(reason: &str) -> Option<&'static str> {
+fn cause(reason: &str) -> Option<Both> {
     Some(match reason {
-        "disk_full" | "backup_no_space" | "restore_no_space" => "the disk is full",
-        "backup_write_failed" | "restore_write_failed" => "the file couldn’t be written",
-        "backup_check_failed" => "the file didn’t pass its check",
-        "database_busy" => "the server was busy",
-        "database_damaged" => "the database is damaged",
-        "timed_out" => "it took too long",
-        "connection_refused" | "connection_lost" | "name_not_found" | "unreachable" => "it couldn’t connect",
-        "certificate_refused" => "the connection wasn’t secure",
-        "permission_denied" => "it wasn’t allowed to",
-        "unauthorized" => "the sign-in or key was refused",
-        "rate_limited" => "it was asked for too often",
-        "out_of_memory" => "memory ran out",
-        "superseded" => "a newer one took over",
-        "library_unavailable" => "your library didn’t answer",
-        "storage_key_refused" => "the storage refused the key",
-        "storage_full" => "the storage is full",
-        "storage_busy" => "the storage was busy",
-        "storage_unreachable" => "the storage didn’t answer",
-        "storage_changed" => "what came back wasn’t what was sent",
-        "storage_failed" => "the storage couldn’t do it",
-        "copy_key_locked" => "the server couldn’t open its key",
-        "copy_unreadable" => "the backup couldn’t be read",
-        "copy_damaged" | "backup_damaged" => "the backup is damaged",
-        "copy_newer" | "backup_newer" => "it was made by a newer WordPerch",
-        "no_copies" => "no backups were found there",
-        "restore_key_not_added" => "the server’s key file couldn’t be changed",
-        "restore_backup_failed" => "what you have now couldn’t be backed up first",
-        "backup_not_upgraded" => "it couldn’t be brought up to date",
-        "restore_not_started" => "the server couldn’t start with it",
-        "restore_interrupted" => "the server stopped in the middle",
+        "disk_full" | "backup_no_space" | "restore_no_space" => ("the disk is full", "el disco está lleno"),
+        "backup_write_failed" | "restore_write_failed" => {
+            ("the file couldn’t be written", "no se pudo escribir el archivo")
+        }
+        "backup_check_failed" => ("the file didn’t pass its check", "el archivo no superó la comprobación"),
+        "database_busy" => ("the server was busy", "el servidor estaba ocupado"),
+        "database_damaged" => ("the database is damaged", "la base de datos está dañada"),
+        "timed_out" => ("it took too long", "tardó demasiado"),
+        "connection_refused" | "connection_lost" | "name_not_found" | "unreachable" => {
+            ("it couldn’t connect", "no se pudo conectar")
+        }
+        "certificate_refused" => ("the connection wasn’t secure", "la conexión no era segura"),
+        "permission_denied" => ("it wasn’t allowed to", "no tenía permiso"),
+        "unauthorized" => ("the sign-in or key was refused", "se rechazó la sesión o la clave"),
+        "rate_limited" => ("it was asked for too often", "se pidió demasiadas veces"),
+        "out_of_memory" => ("memory ran out", "se agotó la memoria"),
+        "superseded" => ("a newer one took over", "otra más reciente la sustituyó"),
+        "library_unavailable" => ("your library didn’t answer", "tu biblioteca no respondió"),
+        "storage_key_refused" => ("the storage refused the key", "el almacenamiento rechazó la clave"),
+        "storage_full" => ("the storage is full", "el almacenamiento está lleno"),
+        "storage_busy" => ("the storage was busy", "el almacenamiento estaba ocupado"),
+        "storage_unreachable" => ("the storage didn’t answer", "el almacenamiento no respondió"),
+        "storage_changed" => ("what came back wasn’t what was sent", "lo recibido no era lo enviado"),
+        "storage_failed" => ("the storage couldn’t do it", "el almacenamiento no pudo hacerlo"),
+        "copy_key_locked" => ("the server couldn’t open its key", "el servidor no pudo abrir su clave"),
+        "copy_unreadable" => ("the backup couldn’t be read", "no se pudo leer la copia"),
+        "copy_damaged" | "backup_damaged" => ("the backup is damaged", "la copia está dañada"),
+        "copy_newer" | "backup_newer" => (
+            "it was made by a newer WordPerch",
+            "la hizo una versión más reciente de WordPerch",
+        ),
+        "no_copies" => ("no backups were found there", "allí no se encontraron copias"),
+        "restore_key_not_added" => (
+            "the server’s key file couldn’t be changed",
+            "no se pudo cambiar el archivo de claves del servidor",
+        ),
+        "restore_backup_failed" => (
+            "what you have now couldn’t be backed up first",
+            "antes no se pudo hacer una copia de lo que tienes ahora",
+        ),
+        "backup_not_upgraded" => ("it couldn’t be brought up to date", "no se pudo actualizar"),
+        "restore_not_started" => (
+            "the server couldn’t start with it",
+            "el servidor no pudo arrancar con ella",
+        ),
+        "restore_interrupted" => ("the server stopped in the middle", "el servidor se detuvo a mitad"),
         _ => return None,
     })
 }
 
-fn answer(severity: &str, reason: Option<&str>) -> &'static str {
+fn answer(severity: &str, reason: Option<&str>) -> Both {
     match reason {
-        Some("blank") => "An AI answer came back empty",
-        Some("too_many_steps") => "An AI answer stopped after looking up too much",
-        Some("too_much_text") => "An AI answer stopped after reading too much",
-        Some("out_of_time" | "slow") => "An AI answer took too long",
-        _ if severity == "warn" => "An AI question wasn’t answered",
-        _ => "An AI answer didn’t finish",
+        Some("blank") => ("An AI answer came back empty", "Una respuesta de la IA llegó vacía"),
+        Some("too_many_steps") => (
+            "An AI answer stopped after looking up too much",
+            "Una respuesta de la IA se detuvo tras consultar demasiado",
+        ),
+        Some("too_much_text") => (
+            "An AI answer stopped after reading too much",
+            "Una respuesta de la IA se detuvo tras leer demasiado",
+        ),
+        Some("out_of_time" | "slow") => ("An AI answer took too long", "Una respuesta de la IA tardó demasiado"),
+        _ if severity == "warn" => (
+            "An AI question wasn’t answered",
+            "Una pregunta a la IA quedó sin respuesta",
+        ),
+        _ => ("An AI answer didn’t finish", "Una respuesta de la IA no terminó"),
     }
 }
 
-fn device(kind: &str) -> &'static str {
+fn device(kind: &str) -> Both {
     match kind {
-        "device_crash" => "The app closed unexpectedly",
-        "device_hang" => "The app stopped responding",
-        "device_memory" => "The app closed because the device ran out of memory",
-        "device_frames" => "Scrolling wasn’t smooth",
-        "device_start" => "The app took too long to start",
-        "device_book" => "Opening a book took too long",
-        "device_voice" => "Live voice cut out",
-        _ => "Something went wrong in the app",
+        "device_crash" => ("The app closed unexpectedly", "La app se cerró de forma inesperada"),
+        "device_hang" => ("The app stopped responding", "La app dejó de responder"),
+        "device_memory" => (
+            "The app closed because the device ran out of memory",
+            "La app se cerró porque el dispositivo se quedó sin memoria",
+        ),
+        "device_frames" => ("Scrolling wasn’t smooth", "El desplazamiento no fue fluido"),
+        "device_start" => ("The app took too long to start", "La app tardó demasiado en abrirse"),
+        "device_book" => ("Opening a book took too long", "Abrir un libro tardó demasiado"),
+        "device_voice" => ("Live voice cut out", "La voz en directo se cortó"),
+        _ => ("Something went wrong in the app", "Algo falló en la app"),
     }
 }
 
-pub(crate) fn told((kind, severity): (&str, &str), what: Option<&str>, reason: Option<&str>) -> String {
+pub(crate) fn told(
+    (kind, severity): (&str, &str),
+    what: Option<&str>,
+    reason: Option<&str>,
+    language: Language,
+) -> String {
     let slow = reason == Some("slow");
-    let ended = |who: &str, failed: &str| {
+    let ended = |who: Both, failed: Both| {
+        let (who, failed) = (said(who, language), said(failed, language));
         if slow {
-            return format!("{who} took too long");
+            return format!("{who} {}", said(("took too long", "tardó demasiado"), language));
         }
         match reason.and_then(cause) {
-            Some(cause) => format!("{who} {failed}: {cause}"),
+            Some(cause) => format!("{who} {failed}: {}", said(cause, language)),
             None => format!("{who} {failed}"),
         }
     };
+    let whole = |words: Both| said(words, language).to_owned();
     let what = what.unwrap_or_default();
     match kind {
-        "request" | "device_request" => ended(place(what), "didn’t work"),
-        "job" => ended(work(what), "didn’t finish"),
-        "plugin" => ended("A plugin", "didn’t work"),
-        "library" => ended("Your library", "didn’t answer"),
-        "turn" => answer(severity, reason).to_owned(),
-        "tool" => ended("A step of an AI answer", "didn’t work"),
-        "agent_tool" => ended("A request from a connected agent", "didn’t work"),
-        "panic" => "Your server ran into a fault".to_owned(),
-        "log" => ended("Something on your server", "went wrong"),
-        kind if kind.starts_with("device_") => device(kind).to_owned(),
-        _ => "Something went wrong".to_owned(),
+        "request" | "device_request" => ended(place(what), DIDNT_WORK),
+        "job" => ended(work(what), ("didn’t finish", "no terminó")),
+        "plugin" => ended(("A plugin", "Un complemento"), DIDNT_WORK),
+        "library" => ended(("Your library", "Tu biblioteca"), ("didn’t answer", "no respondió")),
+        "turn" => whole(answer(severity, reason)),
+        "tool" => ended(
+            ("A step of an AI answer", "Un paso de una respuesta de la IA"),
+            DIDNT_WORK,
+        ),
+        "agent_tool" => ended(
+            (
+                "A request from a connected agent",
+                "Una petición de un agente conectado",
+            ),
+            DIDNT_WORK,
+        ),
+        "panic" => whole(("Your server ran into a fault", "Tu servidor tuvo un fallo")),
+        "log" => ended(
+            ("Something on your server", "Algo en tu servidor"),
+            ("went wrong", "falló"),
+        ),
+        kind if kind.starts_with("device_") => whole(device(kind)),
+        _ => whole(("Something went wrong", "Algo falló")),
     }
 }
 
-pub(crate) fn step(kind: &str) -> &'static str {
-    match kind {
-        "started" => "Your server started",
-        "device_start" => "The app started",
-        "device_book" => "A book was opened",
-        "device_frames" => "The app was in use",
-        "device_voice" => "Live voice was used",
-        "turn" => "AI answered a question",
-        "agent_tool" => "A connected agent asked for something",
-        _ => "Your server did some work",
-    }
+pub(crate) fn step(kind: &str, language: Language) -> &'static str {
+    let words = match kind {
+        "started" => ("Your server started", "Tu servidor arrancó"),
+        "device_start" => ("The app started", "La app se abrió"),
+        "device_book" => ("A book was opened", "Se abrió un libro"),
+        "device_frames" => ("The app was in use", "La app estaba en uso"),
+        "device_voice" => ("Live voice was used", "Se usó la voz en directo"),
+        "turn" => ("AI answered a question", "La IA respondió a una pregunta"),
+        "agent_tool" => (
+            "A connected agent asked for something",
+            "Un agente conectado pidió algo",
+        ),
+        _ => ("Your server did some work", "Tu servidor hizo una tarea"),
+    };
+    said(words, language)
 }
 
-pub(crate) fn system(name: String) -> String {
+pub(crate) fn system(name: String, language: Language) -> String {
     match name.as_str() {
         "ios" => "iOS".to_owned(),
         "android" => "Android".to_owned(),
-        "web" => "Browser".to_owned(),
+        "web" => said(("Browser", "Navegador"), language).to_owned(),
         _ => name,
     }
 }
@@ -241,4 +317,36 @@ pub(crate) fn system(name: String) -> String {
 pub(crate) fn code(parts: &[Option<&str>]) -> String {
     let parts: Vec<&str> = parts.iter().flatten().copied().collect();
     parts.join(" · ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_problem_reads_as_a_sentence_in_both_languages() {
+        let told = |kind, what, reason| {
+            let say = |language| told((kind, "error"), Some(what), Some(reason), language);
+            (say(Language::English), say(Language::Spanish))
+        };
+        let both = |english: &str, spanish: &str| (english.to_owned(), spanish.to_owned());
+        assert_eq!(
+            told("job", "backup", "disk_full"),
+            both(
+                "A backup didn’t finish: the disk is full",
+                "Una copia de seguridad no terminó: el disco está lleno"
+            )
+        );
+        assert_eq!(
+            told("request", "/api/v2/search", "slow"),
+            both("A search took too long", "Una búsqueda tardó demasiado")
+        );
+        assert_eq!(
+            told("device_crash", "", ""),
+            both("The app closed unexpectedly", "La app se cerró de forma inesperada")
+        );
+        assert_eq!(told("later", "", ""), both("Something went wrong", "Algo falló"));
+        assert_eq!(step("started", Language::Spanish), "Tu servidor arrancó");
+        assert_eq!(system("web".to_owned(), Language::Spanish), "Navegador");
+    }
 }

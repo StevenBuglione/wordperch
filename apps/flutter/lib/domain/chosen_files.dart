@@ -11,10 +11,6 @@ const maxPictureBytes = 60 * 1024 * 1024;
 class FilesRefused implements Exception {
   const FilesRefused(this.names);
   final List<String> names;
-  String get reason {
-    final which = names.length == 1 ? names.single : '${names.length} files';
-    return 'Couldn’t add $which. Choose EPUB, PDF, FB2 or comic files up to 128 MB.';
-  }
 }
 
 List<String> acceptedExtensions(String accept) => accept

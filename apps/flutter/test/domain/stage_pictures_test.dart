@@ -146,10 +146,15 @@ void main() {
   });
 
   test('numbers are written as they are said', () {
-    expect(spoken(2), '2');
-    expect(spoken(1234), '1,234');
-    expect(spoken(18900000), '19 million');
-    expect(spoken(1500000), '1.5 million');
+    String said(double count) => spoken(
+      count,
+      million: (short) => '$short million',
+      billion: (short) => '$short billion',
+    );
+    expect(said(2), '2');
+    expect(said(1234), '1,234');
+    expect(said(18900000), '19 million');
+    expect(said(1500000), '1.5 million');
   });
 
   group('ties', () {

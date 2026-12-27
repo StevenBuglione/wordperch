@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'activity_panel.dart';
 import 'activity_review.dart';
+import 'activity_words.dart';
 
 class ActivityButton extends StatelessWidget {
   const ActivityButton(this.session, this.open, {super.key});
@@ -53,7 +54,7 @@ class ActivityButton extends StatelessWidget {
           container: true,
           liveRegion: true,
           child: Press(
-            rows.spoken,
+            rows.spoken(context.words),
             () => show(context),
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),

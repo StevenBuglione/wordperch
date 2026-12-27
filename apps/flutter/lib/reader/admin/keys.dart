@@ -27,7 +27,9 @@ class _OwnerKeysState extends State<OwnerKeys> {
   }
 
   Future<void> create(OwnerSectionState page) async {
-    final name = label.text.trim().isEmpty ? 'Script' : label.text.trim();
+    final name = label.text.trim().isEmpty
+        ? context.words.adminKeyDefaultName
+        : label.text.trim();
     await page.change(() async {
       final value = await widget.api.get(
         Operation.adminApiKeyCreate,
@@ -41,7 +43,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
       label.clear();
       await ownerReceipt(
         context,
-        title: 'Key for $name',
+        title: context.words.adminKeyFor(name),
         dismissible: false,
         secondary: context.words.adminCopyKey,
         copy: () =>
@@ -133,18 +135,27 @@ class _OwnerKeysState extends State<OwnerKeys> {
                 text(key['label'] as String, 17, bold: true),
                 Text(
                   [
-                    'Ending ${key['hint']}',
+                    context.words.connectEnding(key['hint']),
                     if (key['revokedAt'] != null)
-                      'Revoked ${dateAt(context, key['revokedAt'] as int?)}'
+                      context.words.adminKeyRevokedOn(
+                        dateAt(context, key['revokedAt'] as int?),
+                      )
                     else if (key['expiresAt'] != null)
-                      '${live ? "Expires" : "Expired"} ${dateAt(context, key['expiresAt'] as int?)}'
+                      (live
+                          ? context.words.adminKeyExpiresOn
+                          : context.words.adminKeyExpiredOn)(
+                        dateAt(context, key['expiresAt'] as int?),
+                      )
                     else
-                      'No expiry',
+                      context.words.adminKeyNoExpiry,
                     if (key['lastUsedAt'] != null)
-                      'Last used ${dateAt(context, key['lastUsedAt'] as int?)}'
+                      context.words.settingsLastUsed(
+                        dateAt(context, key['lastUsedAt'] as int?),
+                      )
                     else
-                      'Not used yet',
-                    '${key['uses'] ?? 0} requests',
+                      context.words.settingsNotUsedYet,
+                    if (key['uses'] as int? ?? 0 case final uses)
+                      context.words.adminKeyRequests(uses, uses),
                   ].join(' · '),
                 ),
                 for (final use in items(key, 'recent').take(3))
@@ -158,7 +169,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
                       onPressed: () async {
                         if (await confirm(
                           c,
-                          'Revoke ${key['label']}?',
+                          context.words.settingsRevokeTitle(key['label']),
                           context.words.clientScriptsUsingThisKeyWillLoseAccess,
                           context.words.adminRevoke,
                           destructive: true,

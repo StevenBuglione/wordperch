@@ -653,4 +653,49 @@
     <string name="admin_codex_voice_term_microphone">⟦Ţĥé ɱîçŕöþĥöñé öþéñš öñļý åƒţéŕ ýöû ţåþ Ţåļķ, ƒöŕ öñé ǫûéšţîöñ åţ å ţîɱé, åñđ ţĥé ŕéåđéŕ šĥöŵš ŵĥéñ îţ’š ļîšţéñîñĝ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
     <string name="admin_codex_voice_term_no_audio">⟦Ñö åûđîö îš ķéþţ. Ýöûŕ šþééçĥ åñđ ţĥé ʋöîçé þåšš ţĥŕöûĝĥ ýöûŕ šéŕʋéŕ îñ ɱéɱöŕý; ýöûŕ ĥîšţöŕý ķééþš öñļý ŵĥéñ éåçĥ ţåļķ šţåŕţéđ åñđ éñđéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñ⟧</string>
     <string name="admin_codex_voice_term_allowance">⟦Îţ ûšéš ýöûŕ þļåñ’š åļļöŵåñçé, ŵĥîçĥ ÖþéñÅÎ çöûñţš ƀý ţĥé ɱîñûţé ƒöŕ ʋöîçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
+    <string name="admin_openrouter_readers_note">⟦Éåçĥ ŕéåđéŕ çöññéçţš ÖþéñŔöûţéŕ ŵîţĥ ţĥéîŕ öŵñ ķéý îñ Šéţţîñĝš, åñđ ýöûŕ šéŕʋéŕ ŕûñš ţĥéîŕ ŕéǫûéšţš. Ƒŕéé ɱöđéļš öñļý îš öñ ƒöŕ éʋéŕý ķéý ûñļéšš îţš ŕéåđéŕ ţûŕñš îţ öƒƒ. Þŕîʋåţé ƀööķš åŕé ñéʋéŕ šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋéñ ţŵéļ⟧</string>
+    <plurals name="admin_usage_in_month">
+        <item quantity="one">⟦%1$s ŕéǫûéšţ îñ 30 đåýš ŏñé ţŵ⟧</item>
+        <item quantity="other">⟦%1$s ŕéǫûéšţš îñ 30 đåýš ŏñé ţŵ⟧</item>
+    </plurals>
+    <string name="admin_usage_of_limit">⟦%1$s öƒ %2$s ŕéǫûéšţš îñ 30 đåýš ŏñé ţŵŏ⟧</string>
+    <plurals name="admin_usage_in_day">
+        <item quantity="one">⟦%1$s ŕéǫûéšţ îñ 24 ĥöûŕš ŏñé ţŵ⟧</item>
+        <item quantity="other">⟦%1$s ŕéǫûéšţš îñ 24 ĥöûŕš ŏñé ţŵ⟧</item>
+    </plurals>
+    <plurals name="admin_usage_unpriced">
+        <item quantity="one">⟦%1$s ŵîţĥöûţ å ŕéþöŕţéđ þŕîçé ŏñé ţŵŏ⟧</item>
+        <item quantity="other">⟦%1$s ŵîţĥöûţ ŕéþöŕţéđ þŕîçéš ŏñé ţŵŏ⟧</item>
+    </plurals>
+    <string name="admin_managed_by_groups">⟦Ṁåñåĝéđ ƀý ĝŕöûþš · %1$s ŏñé ţŵ⟧</string>
+    <plurals name="admin_job_seconds_left">
+        <item quantity="one">⟦Åƀöûţ %1$s šéçöñđ ļéƒţ ŏñé ţ⟧</item>
+        <item quantity="other">⟦Åƀöûţ %1$s šéçöñđš ļéƒţ ŏñé ţŵ⟧</item>
+    </plurals>
+    <string name="admin_feedback_reply_to">⟦Ŕéþļý ţö %1$s ŏñé⟧</string>
+    <string name="admin_feedback_send_now">⟦Ļéåʋé ƀļåñķ ţö šéñđ îɱɱéđîåţéļý. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_feedback_held">⟦Ĥéļđ ûñţîļ çĥåþţéŕ %1$s ŏñé ţŵ⟧</string>
+    <string name="admin_provider_keep_secret">⟦Ļéåʋé ƀļåñķ ţö ķééþ ţĥé éхîšţîñĝ šéçŕéţ. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="admin_provider_public">⟦Ļéåʋé ƀļåñķ ƒöŕ å þûƀļîç çļîéñţ. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_provider_admins">⟦Šéþåŕåţé ŵîţĥ çöɱɱåš. Ṁéɱƀéŕš ɱåý åđɱîñîšţéŕ ţĥîš šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
+    <string name="admin_provider_commas">⟦Šéþåŕåţé ŵîţĥ çöɱɱåš. ŏñé ţŵ⟧</string>
+    <string name="admin_provider_fixed">⟦Çöñƒîĝûŕéđ îñ ţĥé šéŕʋéŕ éñʋîŕöñɱéñţ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="admin_provider_client">⟦Çļîéñţ ÎĐ  %1$s ŏñé⟧</string>
+    <string name="admin_groups_combined">⟦Ŕéåđéŕš ŕéçéîʋé ţĥé çöɱƀîñéđ þéŕɱîššîöñš öƒ ţĥéîŕ ĝŕöûþš öñ šîĝñ-îñ. Îñđîʋîđûåļ öʋéŕŕîđéš ţåķé þŕéçéđéñçé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
+    <string name="admin_plugin_may_folders">⟦Ŕéåđ ƒîļéš îñ ţĥé ƒöļđéŕš ýöû çĥööšé ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="admin_plugin_may_service">⟦Çöññéçţ ţö ţĥé åđđŕéšš ýöû éñţéŕ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_registry_key_note">⟦Ûšé ţĥé þûƀļîšĥéŕ’š ʋéŕîƒîéđ þûƀļîç ķéý. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="admin_folder_choose">⟦Çĥööšé å ɱöûñţéđ ƒöļđéŕ ŏñé ţŵŏ⟧</string>
+    <string name="admin_prepare_counts">⟦%1$s ŕûññîñĝ · %2$s ǫûéûéđ · %3$s ƒåîļéđ ŏñé ţŵŏ⟧</string>
+    <string name="admin_image_verified">⟦Ṽéŕîƒîéđ ŏñ⟧</string>
+    <string name="admin_image_not_verified">⟦Ûñʋéŕîƒîéđ ŏñé⟧</string>
+    <string name="admin_sandbox_rootless">⟦Ŕööţļéšš ŏñ⟧</string>
+    <string name="admin_sandbox_machine">⟦Ṽîŕţûåļ ɱåçĥîñé ŏñé⟧</string>
+    <string name="admin_proxy_counts">⟦%1$s åļļöŵéđ · %2$s ŕéƒûšéđ · %3$s ŕéšţåŕţš ŏñé ţŵŏ ţ⟧</string>
+    <string name="admin_operator_named">⟦Öþéŕåţöŕ · %1$s ŏñé⟧</string>
+    <string name="admin_operator_you">⟦Ýöû ŏ⟧</string>
+    <string name="admin_free_model_exact">⟦Ûšé ţĥé éхåçţ ñåɱé éñđîñĝ îñ :ƒŕéé. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="admin_free_model_named">⟦Ƒŕéé ɱöđéļ · %1$s ŏñé⟧</string>
+    <string name="admin_open_in_browser">⟦Öþéñ %1$s îñ ƀŕöŵšéŕ ŏñé ţ⟧</string>
+    <string name="admin_usage_about_price">⟦Åƀöûţ %1$s ŏñ⟧</string>
 </resources>

@@ -1,7 +1,7 @@
 mod acts;
 mod boundaries;
 mod chats;
-mod helpers;
+pub(in crate::api) mod helpers;
 mod memory;
 mod music;
 mod names;

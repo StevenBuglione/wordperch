@@ -15,7 +15,7 @@ use crate::tasks::store::{Handle, Start};
 use crate::voice::board::Board;
 use crate::voice::purpose::{self, Manner, Way};
 use crate::voice::stage::{self, Book, Draws};
-use crate::voice::{Doing, asks as asks_for, context, instructions, work};
+use crate::voice::{Doing, HELPERS, asks as asks_for, context, instructions, work};
 use wordperch_providers_api::why::why;
 
 pub(super) const NOT_ALLOWED: &str = "voice_not_allowed";
@@ -38,7 +38,7 @@ pub(super) fn board(talk: &Talk) -> Arc<Board> {
     let read = talk.read.clone().filter(|_| talk.shows);
     let book = read.and_then(|read| Book::new(read, &talk.title, talk.ahead.clone()));
     let board = Board::new(book, talk.shows, talk.pages.clone());
-    Arc::new(board.purposeful(talk.purpose.is_some()))
+    Arc::new(board.purposeful(talk.purpose.is_some()).with_cards(talk.cards))
 }
 
 pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Conversation {
@@ -74,6 +74,9 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     if let Some(how) = draws.how().filter(|_| calls) {
         said = format!("{said} {how}");
     }
+    if talk.cards && (asks || able.hands_off || able.tools) {
+        said = format!("{said} {HELPERS}");
+    }
     if let Some(recap) = &talk.purpose {
         let way = match (able.hands_off, able.tools) {
             (true, _) => Way::Agent,
@@ -94,7 +97,7 @@ pub(super) fn conversation(talk: &Talk, offered: Vec<String>, shows: bool) -> Co
     }
     Conversation {
         functions: if asks {
-            vec![helper::function()]
+            vec![helper::function(talk.cards)]
         } else if calls {
             functions()
         } else {

@@ -275,9 +275,13 @@ def execute(name, m, remote, stdin=None, wait=True):
                 tunnel.wait()
 
 
-def frees(command):
+# Flutter's own clean of this checkout's copy. Only this exact command, word for word, runs on a machine short of room.
+FLUTTER_CLEAN = ["bash", "-c", 'cd apps/flutter && PATH="$HOME/.cache/wordperch/sdk-3.50.3/flutter/bin:$PATH" flutter clean']
+
+
+def frees(command, sent=()):
     """Whether this command only makes room, so that it also runs on a machine that is short of it."""
-    return command[:2] == ["python3", "tools/release/ios-folders"]
+    return not sent and (command[:2] == ["python3", "tools/release/ios-folders"] or command == FLUTTER_CLEAN)
 
 
 def room(name, m):
@@ -404,7 +408,7 @@ def run(arg):
                  "Run it on a machine with the build role.")
     target, base = place(m)
     where = f"{base}/{REPO.name}"
-    if not frees(command):
+    if not frees(command, arg.sent):
         room(arg.machine, m)
     far, over = (f"{target}:", ["-e", " ".join(SSH)]) if target else ("", [])
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO,

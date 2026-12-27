@@ -117,7 +117,11 @@ class _FocusFrameState extends State<FocusFrame> {
           ? (contrast ? Tones.contrast : Tones.phoneDark)
           : Tones.dark,
       child: handset
-          ? PhoneFocusFrame(r, busy: widget.busy)
+          ? PhoneFocusFrame(
+              r,
+              busy: widget.busy,
+              browser: widget.session.access.browser,
+            )
           : LayoutBuilder(
               builder: (c, box) {
                 final width = box.maxWidth, height = box.maxHeight;

@@ -11,7 +11,6 @@ class ReadingQuestion {
   final int? chapter;
   final bool explain;
   String get mode => explain ? 'explain' : 'ask';
-  String? get first => explain ? 'Explain this passage' : prompt;
 
   Json? selection(String book) => quote == null
       ? null

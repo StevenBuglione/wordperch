@@ -28,6 +28,7 @@ import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chat/chat_words.dart';
 import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
@@ -52,6 +53,7 @@ import 'details.dart';
 import 'device_style.dart';
 import 'devices/tv_question.dart';
 import 'download_watch.dart';
+import 'front/couch/going_on.dart';
 import 'front/couch/library.dart';
 import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
@@ -79,6 +81,7 @@ import 'notebook/doors.dart';
 import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
+import 'notes/queue_words.dart';
 import 'notes/writing.dart';
 import 'over_reader.dart';
 import 'player_pull.dart';
@@ -744,8 +747,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
-    session.resumePending((message) {
-      if (mounted) toast(context, message);
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
@@ -801,6 +804,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session
       ..readBook = ((book) => unawaited(read(book)))
       ..readAgain = ((book, {way}) => unawaited(again(book, way)))
+      ..readNext = ((book, way) => unawaited(readNext(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
       ..openNote = ((context, id) =>
@@ -1227,8 +1231,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : unawaited(speak(parked.book));
     }
     final book = (await session.home).featured;
-    if (book != null && mounted && !atBook) unawaited(speak(book));
+    if (book != null && mounted && !atBook) unawaited(goOn(book));
   }
+
+  Future<void> goOn(CatalogBook book) async {
+    if (book.heard?.playable ?? false) return hear(book);
+    final way = await wayToGoOn(session, book);
+    if (mounted && !atBook) await _resumeIn(book, way);
+  }
+
+  Future<void> readNext(CatalogBook book, ReadingWay way) =>
+      book.recorded || way == ReadingWay.listen
+      ? hear(book)
+      : _resumeIn(book, way);
+
+  Future<void> _resumeIn(CatalogBook book, ReadingWay way) =>
+      readIn(session, book, way, () => unawaited(speak(book)));
 
   Future<void> speak(CatalogBook book) =>
       read(book, null, null, false, null, null, null, null, null, true);
@@ -1693,13 +1711,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         read,
         () => tab(Destination.library),
         openStudyNote,
-        (book, action) =>
-            openChat(null, book: book, question: action.prompt, askNow: true),
+        (book, action) => openChat(
+          null,
+          book: book,
+          question: action.prompt(context.words),
+          askNow: true,
+        ),
         scroll: displayOf(context).mobile || displayOf(context).narrow
             ? homeScroll
             : null,
         resume: displayOf(context).couch ? resume : null,
         listen: hear,
+        goOn: goOn,
         passage: (mark) => unawaited(openMark(mark)),
         visit: visitPassage,
         talk: session.reader.canAsk && newChatOn(context) ? hub : null,

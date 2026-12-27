@@ -104,6 +104,25 @@ float curve(vec4 of, float light) {
     return of.x + light * (of.y + light * (of.z + light * of.w));
 }
 
+vec4 detailed(vec3 under, float size) {
+    float light = dot(under, luma);
+    vec4 tint = mix(uTint[0], uTint[1], size);
+    vec3 color = vec3(curve(mix(uDetail[0], uDetail[1], size), light))
+        + (tint.z + tint.w * light) * (under - light);
+    float solid = curve(mix(uCover[0], uCover[1], size), light);
+    return clamp(vec4(color, solid), 0.0, 1.0);
+}
+
+vec4 settled(vec2 from, float size) {
+    vec2 near = uEdge.z * (1.0 - size) * vec2(1.0, 0.5);
+    if (near.x <= 0.0) return detailed(behind(from).rgb, size);
+    vec2 turned = vec2(-near.y, near.x);
+    return 0.25 * (detailed(behind(from + near).rgb, size)
+        + detailed(behind(from - near).rgb, size)
+        + detailed(behind(from + turned).rgb, size)
+        + detailed(behind(from - turned).rgb, size));
+}
+
 vec4 glass(vec2 point, float outside) {
     vec3 shape = piece(point);
     float sizes = uBend.w - uStage.w;
@@ -112,7 +131,6 @@ vec4 glass(vec2 point, float outside) {
     float cover = clamp(0.5 - outside * uPlace.x, 0.0, 1.0);
     float calm = max(uBend.y * min(shape.x, uBend.z), 12.0);
     vec2 away = -outside < calm ? outward(point, outside) : vec2(0.0);
-    vec4 depth = mix(uCover[0], uCover[1], shape.z);
     float shade = 0.0;
     if (cover < 1.0 && uStage.y > 0.0) {
         float below = edge(point - vec2(0.0, uShade.x));
@@ -132,23 +150,23 @@ vec4 glass(vec2 point, float outside) {
         vec2 from = uStage.x > 0.0 ? point : bent(point, outside, shape.x, away);
         float chosen = uMark.w <= 0.0 ? 0.0 : uMark.w * clamp(
             0.5 - box(point, uMarkBox, uMarkCorner) * uPlace.x, 0.0, 1.0);
-        vec3 under = chosen > 0.0 && uStage.x < 0.5
-            ? softly(from, uMarkCorner.x * chosen) : behind(from).rgb;
-        float light = dot(under, luma);
         float upright = away.y * away.y;
         float glow = (0.4 * upright + 0.6 * pow(upright, 5.0))
             * (0.9 * exp(-inside * inside) + 0.16 * exp(-inside * 0.38));
-        vec4 tint = mix(uTint[0], uTint[1], shape.z);
         if (uStage.x > 0.0) {
+            vec3 under = behind(from).rgb;
+            float light = dot(under, luma);
+            vec4 tint = mix(uTint[0], uTint[1], shape.z);
             vec4 wash = mix(uWash[0], uWash[1], shape.z);
             color = vec3(curve(wash, light))
                 + (tint.x + tint.y * light) * (under - light);
             solid = 1.0;
         } else {
-            solid = clamp(curve(depth, light), 0.0, 1.0);
-            vec4 detail = mix(uDetail[0], uDetail[1], shape.z);
-            color = vec3(curve(detail, light))
-                + (tint.z + tint.w * light) * (under - light);
+            vec4 seen = chosen > 0.0
+                ? detailed(softly(from, uMarkCorner.x * chosen), shape.z)
+                : settled(from, shape.z);
+            color = seen.rgb;
+            solid = seen.a;
         }
         color = clamp(color, 0.0, 1.0);
         if (chosen > 0.0) {

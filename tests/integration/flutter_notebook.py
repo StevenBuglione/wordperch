@@ -5,6 +5,8 @@ from urllib.parse import urlsplit
 from browser import expect, sync_playwright
 from flutter_reader import NOTE, NOTE_ROW, accessible, button, click, focus_field, older_notes, open_reader, reading_server
 
+TAGGED = re.compile(r"^Who kept the lantern lit\?\s+The Lantern$")
+
 
 def verify(engine, width, height):
     errors, writes = [], []
@@ -14,8 +16,7 @@ def verify(engine, width, height):
         try:
             for label in ("Close book", "Back", "Notebook"):
                 click(page, label)
-            if width < 845:
-                older_notes(page)
+            older_notes(page)
             click(page, NOTE)
 
             def record(request):
@@ -38,15 +39,15 @@ def verify(engine, width, height):
                 click(page, "Back to notes")
             page.reload()
             accessible(page)
-            if width < 845:
-                older_notes(page)
+            older_notes(page)
             click(page, NOTE)
-            expect(button(page, "Unpin note")).to_be_visible()
+            # The pins of this device are read after the page is up, which takes seconds on a busy computer.
+            expect(button(page, "Unpin note")).to_be_visible(timeout=20000)
             click(page, "Unpin note")
-            if width < 845:
-                click(page, "Back to notes")
+            click(page, "Back to notes")
             click(page, "New note")
-            click(page, "The Lantern")
+            # A wide window also keeps the book in the list beside this choice.
+            page.get_by_role("button", name="The Lantern", exact=True).click()
             # Empty Flutter fields include the localized hint in their accessible name.
             field = page.get_by_role("textbox", name=re.compile("^Thought(?: Write a thought or add a #tag)?$"))
             focus_field(page, field)
@@ -76,19 +77,21 @@ def verify(engine, width, height):
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
             # The browser's hidden autofill inputs come first in the page, so find the field by where it lives.
-            search = page.locator("flt-semantics-host").get_by_role("textbox").first
+            # A wide window has a second one over the list of books, before it.
+            search = page.locator("flt-semantics-host").get_by_role("textbox").last
             expect(search).to_be_visible()
             focus_field(page, search)
             expect(search).to_have_value("#return")
-            expect(page.get_by_role("button", name=NOTE_ROW)).to_have_count(1)
-            expect(button(page, "Edit note")).to_have_count(int(width >= 845))
+            expect(page.get_by_role("button", name=TAGGED)).to_have_count(1)
+            expect(page.get_by_role("button", name=NOTE_ROW)).to_have_count(0)
+            expect(button(page, "Edit note")).to_have_count(0)
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
             writes.clear()
             click(page, "Notebook tools")
             click(page, "Select notes")
             expect(button(page, "Stop selecting")).to_be_visible()
-            selected = page.get_by_role("checkbox", name=NOTE_ROW)
+            selected = page.get_by_role("checkbox", name=TAGGED)
             expect(selected).not_to_be_checked()
             selected.click()
             expect(selected).to_be_checked()
@@ -119,6 +122,14 @@ def verify(engine, width, height):
             expect(button(page, "Select notes")).to_be_visible()
             page.keyboard.press("Escape")
             expect(button(page, "Select notes")).to_have_count(0)
+            # A mouse that rests on the button shows its hint, which must not take the Escape meant for the menu.
+            for _ in range(6 if width > 600 else 0):
+                page.mouse.move(width * .6, height * .9)
+                page.wait_for_timeout(300)
+                button(page, "Notebook tools").click()
+                expect(button(page, "Select notes")).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(button(page, "Select notes")).to_have_count(0)
             assert not errors, errors
             print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
         except Exception:

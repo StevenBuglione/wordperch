@@ -77,13 +77,15 @@ class _SandboxDetails extends StatelessWidget {
   final Json data;
   final OwnerSectionState page;
 
-  String imageLabel(Json image) {
+  String imageLabel(ReaderStrings w, Json image) {
     final hash = (image['digest'] as String).replaceFirst('sha256:', '');
     return [
       image['version'],
       image['revision'],
       'sha256:${hash.substring(0, hash.length.clamp(0, 12))}',
-      image['verified'] == true ? 'Verified' : 'Unverified',
+      image['verified'] == true
+          ? w.adminImageVerified
+          : w.adminImageNotVerified,
     ].nonNulls.join(' · ');
   }
 
@@ -114,14 +116,18 @@ class _SandboxDetails extends StatelessWidget {
               [
                 engine['kind'],
                 engine['version'],
-                if (engine['rootless'] == true) 'Rootless',
-                if (engine['virtualMachine'] == true) 'Virtual machine',
+                if (engine['rootless'] == true)
+                  context.words.adminSandboxRootless,
+                if (engine['virtualMachine'] == true)
+                  context.words.adminSandboxMachine,
               ].join(' · '),
             ),
             for (final h in all)
               for (final image in [h['image'], h['previous']])
                 if (image case final Json image)
-                  ReadableText('${h['label']} · ${imageLabel(image)}'),
+                  ReadableText(
+                    '${h['label']} · ${imageLabel(context.words, image)}',
+                  ),
           ]),
         if (recipes != null && page.api.powers.browse)
           AgentRegistry(recipes['registry'] as Json?, page),
@@ -146,7 +152,11 @@ class _SandboxDetails extends StatelessWidget {
                   : listText(proxy['hosts']),
             ),
             Text(
-              '${proxy['admitted']} allowed · ${proxy['refused']} refused · ${proxy['restarts']} restarts',
+              context.words.adminProxyCounts(
+                proxy['admitted'],
+                proxy['refused'],
+                proxy['restarts'],
+              ),
             ),
             if (proxy['problem'] case final String problem) Text(problem),
           ]),
@@ -157,7 +167,7 @@ class _SandboxDetails extends StatelessWidget {
               refusal['program'],
               refusal['at'],
               refusal['method'],
-              (refusal['host'] as String? ?? 'Unknown site') +
+              (refusal['host'] as String? ?? context.words.adminUnknownSite) +
                   (refusal['port'] == null || refusal['port'] == '443'
                       ? ''
                       : ':${refusal['port']}'),

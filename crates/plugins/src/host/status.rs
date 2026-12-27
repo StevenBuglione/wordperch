@@ -4,13 +4,14 @@ use wordperch_contract::types::{
     PluginContract, PluginData, PluginDeclaration, PluginInfo, PluginPayer, PluginSignIn, PluginStatus, SettingInfo,
     SettingSpec as WireSpec, SettingType as WireType,
 };
+use wordperch_core::language::Language;
 
 use super::package::Package;
 use super::{Entry, voices};
 use crate::blocks::Blocks;
 use crate::manifest::declared::{Payer, SINCE_MINOR, SignIn};
 use crate::manifest::{KeyUse, Manifest, SettingSpec, SettingType};
-use crate::reviewed::{DEVELOPER_OFF, shipped};
+use crate::reviewed::{developer_off, shipped};
 use crate::service::{ADDRESS, CERTIFICATE, KEY};
 use crate::state::Record;
 
@@ -23,6 +24,12 @@ impl Standing {
     pub(crate) fn blocked(&self, package: &Package) -> Option<String> {
         self.blocks.package(package)
     }
+}
+
+pub(super) struct Seen<'a> {
+    pub(super) loaded: &'a HashMap<String, String>,
+    pub(super) failures: &'a HashMap<String, (String, String)>,
+    pub(super) standing: &'a Standing,
 }
 
 pub(super) fn file_of(entry: &Entry) -> &str {
@@ -56,13 +63,13 @@ pub(super) fn blocker(package: &Package, record: Option<&Record>, standing: &Sta
     if !record.enabled {
         return Some(PluginStatus::Disabled);
     }
-    if !missing_settings(manifest, Some(record)).is_empty() {
+    if !missing_settings(manifest, Some(record), Language::English).is_empty() {
         return Some(PluginStatus::NeedsSettings);
     }
     None
 }
 
-fn service_settings(manifest: &Manifest) -> Vec<SettingSpec> {
+fn service_settings(manifest: &Manifest, language: Language) -> Vec<SettingSpec> {
     let Some(service) = &manifest.service else {
         return Vec::new();
     };
@@ -76,7 +83,10 @@ fn service_settings(manifest: &Manifest) -> Vec<SettingSpec> {
     let label = &service.label;
     let mut fields = vec![field(
         ADDRESS,
-        format!("{label} address"),
+        match language {
+            Language::English => format!("{label} address"),
+            Language::Spanish => format!("Dirección de {label}"),
+        },
         SettingType::Text,
         true,
         &service.help,
@@ -85,28 +95,40 @@ fn service_settings(manifest: &Manifest) -> Vec<SettingSpec> {
         let required = service.key == KeyUse::Required;
         fields.push(field(
             KEY,
-            format!("{label} key"),
+            match language {
+                Language::English => format!("{label} key"),
+                Language::Spanish => format!("Clave de {label}"),
+            },
             SettingType::Secret,
             required,
-            "WordPerch keeps it and adds it to each request. The plugin never sees it.",
+            language.pick(
+                "WordPerch keeps it and adds it to each request. The plugin never sees it.",
+                "WordPerch la guarda y la añade a cada petición. El complemento nunca la ve.",
+            ),
         ));
     }
     fields.push(field(
         CERTIFICATE,
-        format!("{label} certificate"),
+        match language {
+            Language::English => format!("{label} certificate"),
+            Language::Spanish => format!("Certificado de {label}"),
+        },
         SettingType::Text,
         false,
-        "Only for a server with its own certificate authority. Paste the PEM file.",
+        language.pick(
+            "Only for a server with its own certificate authority. Paste the PEM file.",
+            "Solo para un servidor con su propia autoridad de certificación. Pega el archivo PEM.",
+        ),
     ));
     fields
 }
 
-pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> Vec<String> {
+pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>, language: Language) -> Vec<String> {
     if voices::set_elsewhere(manifest, record) {
         return Vec::new();
     }
     let empty = |key: &str| record.and_then(|record| record.setting(key)).is_none_or(str::is_empty);
-    let service = service_settings(manifest);
+    let service = service_settings(manifest, language);
     let service = service
         .iter()
         .filter(|spec| spec.required && empty(&spec.key))
@@ -117,6 +139,14 @@ pub(super) fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> 
         .filter(|spec| spec.required && empty(&spec.key))
         .map(|spec| spec.key.clone());
     service.chain(own).collect()
+}
+
+fn needs(missing: &[String], language: Language) -> String {
+    let missing = missing.join(", ");
+    match language {
+        Language::English => format!("Set {missing} first."),
+        Language::Spanish => format!("Primero falta rellenar: {missing}."),
+    }
 }
 
 pub(crate) fn data(manifest: &Manifest) -> Option<PluginData> {
@@ -176,10 +206,14 @@ pub(super) fn info(
     file: &str,
     package: &Package,
     record: Option<&Record>,
-    loaded: &HashMap<String, String>,
-    failures: &HashMap<String, (String, String)>,
-    standing: &Standing,
+    seen: &Seen<'_>,
+    language: Language,
 ) -> PluginInfo {
+    let Seen {
+        loaded,
+        failures,
+        standing,
+    } = *seen;
     let manifest = &package.manifest;
     let failure = failures
         .get(&manifest.id)
@@ -194,19 +228,19 @@ pub(super) fn info(
     } else {
         blocker(package, record, standing).unwrap_or(PluginStatus::Failed)
     };
-    let missing = missing_settings(manifest, record);
+    let missing = missing_settings(manifest, record, language);
     let reviewed = reviewed(package, record);
-    let refused = (!standing.developer && !reviewed).then(|| DEVELOPER_OFF.to_owned());
+    let refused = (!standing.developer && !reviewed).then(|| developer_off(language).to_owned());
     let blocked = standing.blocked(package);
     let problem = blocked
         .clone()
         .or(refused)
         .or(failure)
-        .or_else(|| (!missing.is_empty()).then(|| format!("Set {} first.", missing.join(", "))));
+        .or_else(|| (!missing.is_empty()).then(|| needs(&missing, language)));
     let own = if voices::set_elsewhere(manifest, record) {
         Vec::new()
     } else {
-        [service_settings(manifest), manifest.settings.clone()].concat()
+        [service_settings(manifest, language), manifest.settings.clone()].concat()
     };
     let settings = own
         .iter()

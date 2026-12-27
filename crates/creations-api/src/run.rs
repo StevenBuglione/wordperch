@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+pub use wordperch_core::language::Language;
 
 use crate::format::{ChoiceKind, Creation};
 use crate::library::{Row, Value};
@@ -119,12 +120,6 @@ pub enum Shown {
         fields: Vec<String>,
     },
     Empty(String),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language {
-    English,
-    Spanish,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
