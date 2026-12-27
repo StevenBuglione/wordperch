@@ -1,22 +1,18 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import 'corners/host.dart';
-import 'corners/room.dart';
 import 'display_options.dart';
 import 'focus/canvas.dart';
 import 'focus/frame.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'page_body.dart';
-import 'page_format.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_room.dart';
+import 'pages_ready.dart';
 import 'phone_reading_page.dart';
 import 'player_pull.dart';
 import 'quiet_page.dart';
@@ -29,65 +25,6 @@ class ReadingStill extends StatefulWidget {
   final LibrarySession session;
   final ReadingSpot spot;
   final VoidCallback? close;
-
-  static void preparePage(
-    BuildContext context,
-    LibrarySession session,
-    ReadingSpot spot,
-  ) {
-    final chapter = spot.ready;
-    if (spot.way != ReadingWay.page ||
-        chapter == null ||
-        chapter.pages.current != null ||
-        chapter.source.isEmpty) {
-      return;
-    }
-    final viewport = MediaQuery.of(Navigator.of(context).context);
-    final height =
-        viewport.size.height -
-        viewport.padding.vertical -
-        (pageMeetsEdges(context)
-            ? CornerRoom.of(context).top - viewport.padding.top
-            : pageHeadingHeight(context)) -
-        pageBottomInset(
-          context,
-          paged: pagesTurn(context, chapter.look),
-          safeBottom: viewport.padding.bottom,
-        );
-    final r = ReadingSession.still(session.api, session.reader.id, chapter);
-    try {
-      final format = PageFormat(context, r);
-      final width =
-          math.min(
-            format.maxWidth,
-            viewport.size.width - viewport.padding.horizontal,
-          ) -
-          2 * format.inset;
-      if (height < 50 || width < 30 || format.columns != 1) return;
-      final page = format.resolve(Size(width, height));
-      final continuous = format.continuous;
-      Future<void> prepare() async {
-        final binding = WidgetsBinding.instance;
-        await binding.endOfFrame;
-        while (context.mounted &&
-            session.readingSpot.value == spot &&
-            chapter.pages.current == page) {
-          if (binding.transientCallbackCount > 0) {
-            await binding.endOfFrame;
-          } else {
-            if (page.prepareStep(chapter.offset, continuous: continuous)) {
-              return;
-            }
-            await Future<void>.delayed(Duration.zero);
-          }
-        }
-      }
-
-      unawaited(prepare());
-    } finally {
-      r.dispose();
-    }
-  }
 
   @override
   State<ReadingStill> createState() => _ReadingStill();
@@ -103,10 +40,21 @@ class _ReadingStill extends State<ReadingStill> {
     null => null,
   };
 
+  bool? _known;
+
   @override
-  void initState() {
-    super.initState();
-    if (reading != null) ReaderRoute.wordsCame(this);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final r = reading;
+    if (_known != null || r == null) return;
+    _known = PagesReady.begin(context, r);
+    if (_known == true) return ReaderRoute.wordsCame(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (mounted) await PagesReady.open(context, r);
+      if (!mounted) return;
+      setState(() => _known = true);
+      ReaderRoute.wordsCame(this);
+    });
   }
 
   @override
@@ -141,8 +89,9 @@ class _ReadingStill extends State<ReadingStill> {
     final focus = spot.way == ReadingWay.focus;
     final top = pageHeadingHeight(context);
     final edges = pageMeetsEdges(context);
-    Widget body(ReadingSession r) =>
-        PageBody(r, (_) {}, still: true, end: const SizedBox.shrink());
+    Widget body(ReadingSession r) => _known == false
+        ? const SizedBox.expand()
+        : PageBody(r, (_) {}, still: true, end: const SizedBox.shrink());
     final page = r == null
         ? OpeningPage(spot.book.title, resuming: true, chapter: spot.chapter)
         : ColoredBox(

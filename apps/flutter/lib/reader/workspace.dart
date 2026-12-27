@@ -10,6 +10,7 @@ import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/films.dart' show VideoCard;
+import '../data/late_letters.dart';
 import '../data/plays_here.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
@@ -84,6 +85,7 @@ import 'notebook_views.dart';
 import 'notes/queue_words.dart';
 import 'notes/writing.dart';
 import 'over_reader.dart';
+import 'pages_ahead.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
@@ -221,6 +223,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     calling.value = _hub?.live.on.value ?? false;
     changedSpot();
   }
+
+  late final _pages = PagesAhead(context, session);
+  final LateLetters? _letters = LateLetters.here;
 
   void changedSpot() {
     if (mounted) setState(() {});
@@ -480,6 +485,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _offerTv(on: paged);
     if (!session.api.isDisplay) _turns ??= TvTurns(session, _navigator);
     _sharing = SessionHost.peopleOf(context)?..leaving = _leaveTv;
+    _pages.ask();
   }
 
   TvPeople? _sharing;
@@ -729,7 +735,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void initState() {
     super.initState();
     if (!session.api.isDisplay) recallMenu();
-    session.readingSpot.addListener(changedSpot);
+    session.readingSpot
+      ..addListener(changedSpot)
+      ..addListener(_pages.ask);
+    _letters?.addListener(_pages.ask);
     if (!session.api.isDisplay) {
       session.lastFilm.addListener(changedSpot);
       session.filmRun.addListener(changedSpot);
@@ -893,7 +902,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
-    session.readingSpot.removeListener(changedSpot);
+    session.readingSpot
+      ..removeListener(changedSpot)
+      ..removeListener(_pages.ask);
+    _letters?.removeListener(_pages.ask);
     if (!session.api.isDisplay) {
       session.lastFilm.removeListener(changedSpot);
       session.filmRun.removeListener(changedSpot);

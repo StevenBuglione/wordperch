@@ -200,13 +200,22 @@ class PageShape {
     for (; index < blocks.all.length; index++) {
       final block = blocks.all[index];
       if (block.start >= end) break;
-      final found = _hyphens[index] ??= _breaks(
-        block,
-        free: _rules != null && block.kind == BlockKind.prose,
-      );
+      while (!_breakOnce(index)) {}
+      final found = _hyphens[index]!;
       result.addAll(found.sublist(lowerBound(found, start + 1)));
     }
     return result.where((at) => at <= end).toList();
+  }
+
+  bool prepareHyphens(int start, int end) {
+    var index = math.max(0, blocks.indexAt(start));
+    for (; index < blocks.all.length; index++) {
+      if (blocks.all[index].start >= end) break;
+      if (_hyphens.containsKey(index)) continue;
+      _breakOnce(index);
+      return false;
+    }
+    return true;
   }
 
   bool _tight(TextBlock block) {
@@ -217,46 +226,94 @@ class PageShape {
         .any((word) => word.length > most);
   }
 
-  List<int> _breaks(TextBlock block, {required bool free}) {
+  _BlockBreaks? _unfinished;
+
+  bool _breakOnce(int index) {
+    if (_hyphens.containsKey(index)) return true;
+    final block = blocks.all[index];
+    final free = _rules != null && block.kind == BlockKind.prose;
     if (!free && (block.kind == BlockKind.heading || !_tight(block))) {
-      return const [];
+      _hyphens[index] = const [];
+      return true;
     }
-    final accepted = <int>[], refused = <int>{};
+    final begun = _unfinished;
+    final work = begun != null && begun.index == index
+        ? begun
+        : _unfinished = _BlockBreaks(index);
     final spare = free
         ? scaler.scale(style.fontSize!) * (spacing.justify ? .8 : 1.7)
         : double.infinity;
-    var line = 0;
-    while (true) {
-      final run = ParagraphRun.shaped(
-        this,
-        block.start,
-        block.end,
-        hyphens: accepted,
-      );
-      final painter = _paint(run.span);
-      try {
-        if (accepted.isNotEmpty &&
-            !_endsLine(painter, run, accepted.last - block.start)) {
-          refused.add(accepted.removeLast());
-          line--;
-          continue;
-        }
-        final next = _nextBreak(
-          block,
-          run,
-          painter,
-          line,
-          spare,
-          accepted,
-          refused,
-        );
-        if (next == null) return accepted;
-        accepted.add(next.$1);
-        line = next.$2;
-      } finally {
-        painter.dispose();
+    if (!_breakLine(block, work, spare)) return false;
+    _hyphens[index] = work.accepted;
+    _unfinished = null;
+    return true;
+  }
+
+  bool _breakLine(TextBlock block, _BlockBreaks work, double spare) {
+    final accepted = work.accepted, refused = work.refused;
+    final end = _stop(block, work);
+    final run = ParagraphRun.shaped(this, block.start, end, hyphens: accepted);
+    final painter = _paint(run.span);
+    try {
+      final lines = painter.computeLineMetrics();
+      if (accepted.isNotEmpty &&
+          !_endsLine(painter, run, accepted.last - block.start)) {
+        refused.add(accepted.removeLast());
+        work.line--;
+        return false;
       }
+      final sure = end == block.end ? lines.length : lines.length - 1;
+      final next = _nextBreak(
+        block,
+        run,
+        painter,
+        lines.sublist(0, math.max(0, sure)),
+        work.line,
+        spare,
+        accepted,
+        refused,
+      );
+      if (next != null) {
+        accepted.add(next.$1);
+        work
+          ..line = next.$2
+          ..at = next.$1
+          ..ahead = 4;
+        return false;
+      }
+      if (end == block.end) return true;
+      work.ahead *= 3;
+      if (sure - 1 > work.line) {
+        final start = _startOf(painter, lines[sure - 1]);
+        work
+          ..line = sure - 1
+          ..at = block.start + run.sourceIndex(start);
+      }
+      return false;
+    } finally {
+      painter.dispose();
     }
+  }
+
+  static const _narrow = .38;
+  static final _turns = RegExp(
+    '[\u0590-\u08FF\u200E\u200F\u202A-\u202E\u2066-\u2069\uD802\uD803\uD83A\uD83B\uFB1D-\uFDFF\uFE70-\uFEFF]',
+  );
+  late final bool _oneWay =
+      direction == TextDirection.ltr && !_turns.hasMatch(source);
+
+  int _stop(TextBlock block, _BlockBreaks work) {
+    if (!_oneWay || work.ahead == 0) return block.end;
+    final line = width / (scaler.scale(style.fontSize!) * _narrow);
+    final to = work.at + (line * work.ahead).ceil();
+    if (to + line * 2 >= block.end) return block.end;
+    final space = source.indexOf(' ', to);
+    return space < 0 || space >= block.end ? block.end : space;
+  }
+
+  int _startOf(TextPainter painter, LineMetrics line) {
+    final first = painter.getPositionForOffset(Offset(0, line.baseline - 1));
+    return _oneWay ? first.offset : painter.getLineBoundary(first).start;
   }
 
   static bool _endsLine(TextPainter painter, ParagraphRun run, int at) {
@@ -269,17 +326,14 @@ class PageShape {
     TextBlock block,
     ParagraphRun run,
     TextPainter painter,
+    List<LineMetrics> lines,
     int from,
     double spare,
     List<int> accepted,
     Set<int> refused,
   ) {
-    final lines = painter.computeLineMetrics();
     for (var i = from; i + 1 < lines.length; i++) {
-      final below = painter.getPositionForOffset(
-        Offset(0, lines[i + 1].baseline - 1),
-      );
-      final shown = painter.getLineBoundary(below).start;
+      final shown = _startOf(painter, lines[i + 1]);
       final start = block.start + run.sourceIndex(shown);
       final cut = _cutWord(start, block, accepted, refused);
       if (cut != null) return (cut, i + 1);
@@ -338,10 +392,7 @@ class PageShape {
   ) {
     if (line < 2) return false;
     bool broken(int i) {
-      final place = painter.getPositionForOffset(
-        Offset(0, lines[i].baseline - 1),
-      );
-      final start = painter.getLineBoundary(place).start;
+      final start = _startOf(painter, lines[i]);
       return accepted.contains(block.start + run.sourceIndex(start));
     }
 
@@ -367,4 +418,12 @@ class PageShape {
         painter.dispose();
         return width;
       }();
+}
+
+class _BlockBreaks {
+  _BlockBreaks(this.index);
+  final int index;
+  final accepted = <int>[];
+  final refused = <int>{};
+  int line = 0, at = 0, ahead = 0;
 }
