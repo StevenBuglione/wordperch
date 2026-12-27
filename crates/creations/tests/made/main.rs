@@ -18,7 +18,7 @@ use wordperch_creations::Creations as Made;
 use wordperch_creations_api::run::Change;
 use wordperch_creations_api::{Creation, Creations as _};
 
-pub(crate) const FILES: [(&str, &str); 13] = [
+pub(crate) const FILES: [(&str, &str); 14] = [
     (
         "morning-line",
         include_str!("../../../../tests/fixtures/creations/morning-line.json"),
@@ -70,6 +70,10 @@ pub(crate) const FILES: [(&str, &str); 13] = [
     (
         "keep-finished",
         include_str!("../../../../tests/fixtures/creations/keep-finished.json"),
+    ),
+    (
+        "reading-diary",
+        include_str!("../../../../tests/fixtures/creations/reading-diary.json"),
     ),
 ];
 

@@ -149,6 +149,22 @@ fn a_book_goes_only_into_a_collection_the_reader_may_change() {
 }
 
 #[test]
+fn only_a_book_that_was_just_finished_goes_in_the_diary() {
+    refused(
+        "reading-diary",
+        "\"book.finished\"",
+        "\"book.added\"",
+        "Only the book that was just finished",
+    );
+    refused(
+        "reading-diary",
+        "\"kind\": \"lines\"",
+        "\"kind\": \"number\"",
+        "is the wrong kind of choice here",
+    );
+}
+
+#[test]
 fn kinds_have_to_match() {
     refused("word-cards", "\"gap\": 1,", "\"gap\": \"soon\",", "has to be a number");
     refused(

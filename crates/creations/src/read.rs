@@ -13,7 +13,9 @@ const ICONS: [&str; 12] = [
     "moon", "people", "cards", "books", "list", "path", "clock", "star", "bookmark", "chat", "calendar", "leaf",
 ];
 
-const CHOICES: [(&str, ChoiceKind); 8] = [
+pub(crate) const LINES: [i64; 3] = [0, 1, 3];
+
+const CHOICES: [(&str, ChoiceKind); 9] = [
     ("book", ChoiceKind::Book),
     ("shelf", ChoiceKind::Shelf),
     ("collection", ChoiceKind::Collection),
@@ -21,6 +23,7 @@ const CHOICES: [(&str, ChoiceKind); 8] = [
     ("connection", ChoiceKind::Connection),
     ("minutes", ChoiceKind::Minutes),
     ("number", ChoiceKind::Number),
+    ("lines", ChoiceKind::Lines),
     ("weekday", ChoiceKind::Weekday),
 ];
 
@@ -38,6 +41,7 @@ fn start(object: &Object<'_>, kind: ChoiceKind) -> Option<Start> {
     let value = object.get("start")?;
     let start = match kind {
         ChoiceKind::Minutes | ChoiceKind::Number => value.as_i64().map(Start::Number),
+        ChoiceKind::Lines => value.as_i64().filter(|lines| LINES.contains(lines)).map(Start::Number),
         ChoiceKind::Weekday => value
             .as_str()
             .filter(|day| DAYS.contains(day))

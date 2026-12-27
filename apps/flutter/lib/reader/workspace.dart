@@ -75,6 +75,7 @@ import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
 import 'notebook/doors.dart';
+import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
@@ -713,6 +714,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ..readAgain = ((book, {way}) => unawaited(again(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
+      ..openNote = ((context, id) =>
+          unawaited(openNotePage(context, notesDoors(), id: id)))
       ..searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));

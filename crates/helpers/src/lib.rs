@@ -1,4 +1,5 @@
 mod archive;
+mod diary;
 mod events;
 mod examples;
 mod keeping;
@@ -16,7 +17,7 @@ use rusqlite::Connection;
 use wordperch_creations_api::run::{Kept, Language};
 use wordperch_creations_api::{Creation, Creations};
 use wordperch_helpers_api::{
-    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Happened, Helper, New, Reader, Run, Settle,
+    Allowed, Archived, Chosen, Clock, Diary, Door, Due, Edit, Fate, First, Happened, Helper, New, Reader, Run, Settle,
     Settled, Undone, Usage, Version,
 };
 use wordperch_store::{Result, Sqlite};
@@ -112,6 +113,16 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     #[inline]
     fn kept(db: &Connection, id: &str) -> Result<Kept> {
         lists::kept(db, id)
+    }
+
+    #[inline]
+    fn diary(kept: &Kept) -> Diary {
+        diary::diary(kept)
+    }
+
+    #[inline]
+    fn leave_page(db: &Connection, principal: &str, id: &str) -> Result<()> {
+        diary::leave_page(db, principal, id)
     }
 
     #[inline]

@@ -594,6 +594,36 @@ Finished books gather in one place by themselves.
 - **A shared collection belongs to someone else.** So only the reader's own can be chosen.
 - **Books finished earlier** aren't added. It starts with the next one.
 
+## Reading diary
+
+A page in the reader's notes that grows by itself.
+
+> When you finish a book, it goes into your reading diary with **the last line you highlighted**.
+
+**Needs:** the books you can open, what you read, your highlights, adding to one page in your notes.
+
+```json
+{
+  "format": 1,
+  "name": "Reading diary",
+  "icon": "leaf",
+  "choices": {"lines": {"label": "What goes with each book", "kind": "lines", "start": 1}},
+  "rules": [
+    {
+      "id": "write",
+      "when": [{"event": "book.finished"}],
+      "then": [{"write": {"about": {"event": "book"}, "lines": {"choice": "lines"}}}]
+    }
+  ]
+}
+```
+
+**Gaps**
+
+- **It can't name a page.** The server makes one for it, and that's the only page it adds to.
+- **It has no place on Home.** The page in Notes is where it's read.
+- **A second time through** counts only when the server saw at least half of the book being read again.
+
 # Plugins
 
 Shown as the part of the manifest that is new, and what the plugin calls. The interfaces are in

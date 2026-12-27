@@ -37,7 +37,7 @@ fn helpers(code: &str) -> Option<u16> {
     Some(match code {
         "helpers_off" => 403,
         "helper_not_found" => 404,
-        "helpers_full" | "helper_changed" | "helper_enough" => 409,
+        "helpers_full" | "helper_changed" | "helper_enough" | "helper_entry_changed" => 409,
         "invalid_helper" => 422,
         _ => return None,
     })

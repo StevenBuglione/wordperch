@@ -385,9 +385,9 @@ class PhoneToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     void flip() => change?.call(!value);
     return Semantics(
+      container: true,
       label: title,
       hint: subtitle,
-
       enabled: change != null,
       toggled: value,
       onTap: change != null ? flip : null,
