@@ -171,7 +171,7 @@ class _CouchMusicState extends State<CouchMusic> {
       TvLine(
         words.couchMusicVolume,
         icon: Icons.volume_up_outlined,
-        value: '${(level * 100).round()}%',
+        value: words.readerPercent((level * 100).round()),
         less: () => _louder(level - .1),
         more: () => _louder(level + .1),
         ends: (level <= 0, level >= 1),

@@ -172,8 +172,8 @@ class _StoryState extends State<_Story> {
           gap(7),
           text(
             context.words.addingSentOf(
-              megabytes(arrival.sent),
-              megabytes(arrival.bytes),
+              context.words.figures(megabytes(arrival.sent)),
+              context.words.figures(megabytes(arrival.bytes)),
             ),
             PhoneText.note.size,
             color: quietOnTint(context),

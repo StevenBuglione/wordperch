@@ -144,7 +144,7 @@ class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
             for (final file in files)
               SettingsLine(
                 file.name_,
-                detail: fileSize(file.bytes),
+                detail: w.figures(fileSize(file.bytes)),
                 open: _busy ? null : () => unawaited(_add(file)),
               ),
           ]),

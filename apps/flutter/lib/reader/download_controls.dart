@@ -13,7 +13,9 @@ String sizeLabel(int bytes) {
   if (bytes == 0) return '0 KB';
   if (bytes < 1000000) return '${(bytes ~/ 1000).clamp(1, 1000)} KB';
   final parts = bytes ~/ 100000;
-  return parts % 10 == 0 ? '${parts ~/ 10} MB' : '${parts / 10} MB';
+  return parts % 10 == 0
+      ? '${parts ~/ 10} MB'
+      : shownWords.figures('${parts / 10} MB');
 }
 
 String entryLabel(KeptItem e) =>

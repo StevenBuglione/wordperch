@@ -146,7 +146,7 @@
     <string name="setup_pair_title">Escanea para iniciar sesión</string>
     <string name="setup_pair_camera">Usa la cámara de tu teléfono.</string>
     <string name="setup_pair_step_point">Apunta la cámara al código</string>
-    <string name="setup_pair_step_approve">Permite esta TV allí. Abrirá tu biblioteca sola</string>
+    <string name="setup_pair_step_approve">Permite este televisor allí. Abrirá tu biblioteca sola</string>
     <string name="setup_pair_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="setup_pair_enter_at">O escribe este código en %1$s</string>
     <string name="setup_pair_waiting">Esperando a tu teléfono. El código se renueva cada pocos minutos.</string>
@@ -297,12 +297,12 @@
     </plurals>
     <string name="setup_im_done">Ya terminé</string>
     <string name="setup_continue_setup">Continuar la configuración</string>
-    <string name="tv_remote_the_tv">La TV</string>
+    <string name="tv_remote_the_tv">El televisor</string>
     <string name="tv_remote_not_reading">%1$s no está leyendo ahora.</string>
-    <string name="tv_remote_unreachable">No se pudo conectar con la TV. %1$s</string>
-    <string name="tv_remote_tv">TV</string>
-    <string name="tv_remote_off">No está encendida ahora. Enciende la TV y abre WordPerch, y aparecerá aquí.</string>
-    <string name="tv_remote_home">En Inicio. Abre un libro en la TV y podrás seguirlo aquí.</string>
+    <string name="tv_remote_unreachable">No se pudo conectar con el televisor. %1$s</string>
+    <string name="tv_remote_tv">Televisor</string>
+    <string name="tv_remote_off">No está encendido ahora. Enciende el televisor y abre WordPerch, y aparecerá aquí.</string>
+    <string name="tv_remote_home">En Inicio. Abre un libro en el televisor y podrás seguirlo aquí.</string>
     <string name="tv_remote_focus">Lectura en Enfoque</string>
     <string name="tv_remote_focus_paused">Lectura en Enfoque, en pausa</string>
     <string name="tv_remote_listening">Escuchando</string>
@@ -313,18 +313,18 @@
     <string name="tv_remote_read_on_phone">Leer en este teléfono</string>
     <string name="tv_remote_read_on_tablet">Leer en esta tableta</string>
     <string name="tv_remote_read_on_device">Leer en este dispositivo</string>
-    <string name="tv_remote_picks_up">Continúa donde va la TV, que guarda tu posición mientras lees.</string>
-    <string name="tv_remote_on_tv_now">Ahora en la TV</string>
+    <string name="tv_remote_picks_up">Continúa donde va el televisor, que guarda tu posición mientras lees.</string>
+    <string name="tv_remote_on_tv_now">Ahora en el televisor</string>
     <string name="tv_remote_previous_page">Página anterior</string>
     <string name="tv_remote_next_page">Página siguiente</string>
     <string name="tv_remote_pause">Pausa</string>
     <string name="tv_remote_play">Reproducir</string>
     <string name="tv_remote_note_hint">Tu nota sobre este pasaje</string>
     <string name="tv_remote_note_save">Guardar nota</string>
-    <string name="tv_remote_note_saved">Guardada en tus notas, en la posición de la TV.</string>
+    <string name="tv_remote_note_saved">Guardada en tus notas, en la posición del televisor.</string>
     <string name="tv_remote_note_failed">No se pudo guardar tu nota. %1$s</string>
     <string name="tv_remote_note_kept">Guardada en este dispositivo. Se enviará a tu servidor cuando vuelva a estar disponible.</string>
-    <string name="tv_remote_note_pinned">La nota queda fijada al pasaje que muestra la TV.</string>
+    <string name="tv_remote_note_pinned">La nota queda fijada al pasaje que muestra el televisor.</string>
     <string name="tv_remote_reading_on">Leyendo en %1$s</string>
     <string name="tv_remote_remote">Mando</string>
     <string name="tv_where_end_of_issue">%1$s, fin del número</string>
@@ -344,7 +344,7 @@
     <string name="tv_note_title">Nota sobre este pasaje</string>
     <string name="tv_note_listening">Escuchando. Di tu nota.</string>
     <string name="tv_note_missed">No se oyó nada. Vuelve a decirla, o empiézala aquí y termínala en tu teléfono.</string>
-    <string name="tv_note_typed">Esta TV no admite dictado. Empieza la nota aquí y termínala en tu teléfono.</string>
+    <string name="tv_note_typed">Este televisor no admite dictado. Empieza la nota aquí y termínala en tu teléfono.</string>
     <string name="tv_note_save">Guardar nota</string>
     <string name="tv_note_again">Volver a decirla</string>
     <string name="tv_note_on_phone">Terminar en mi teléfono</string>
@@ -421,7 +421,7 @@
     <string name="tv_reader_pages">Páginas</string>
     <string name="tv_reader_two_pages">Dos, una al lado de otra</string>
     <string name="tv_reader_one_page">Una a la vez</string>
-    <string name="tv_reader_comic_kept">Se guarda para esta serie en esta TV. Una página ancha siempre se muestra sola.</string>
+    <string name="tv_reader_comic_kept">Se guarda para esta serie en este televisor. Una página ancha siempre se muestra sola.</string>
     <string name="tv_reader_pdf_pages">Las páginas se muestran como impresas. Texto compone el libro con tu tema y tamaño.</string>
     <string name="tv_reader_pdf_scanned">Este PDF está escaneado, así que sus páginas se muestran tal cual, sin texto que componer.</string>
     <string name="tv_reader_theme">Tema</string>
@@ -430,8 +430,8 @@
     <string name="tv_reader_alignment">Alineación</string>
     <string name="tv_reader_justified">Justificado</string>
     <string name="tv_reader_left">Izquierda</string>
-    <string name="tv_reader_own_look">%1$s tiene su propio aspecto en esta TV. Tu teléfono y tu tableta mantienen el suyo.</string>
-    <string name="tv_reader_shared_look">Los cambios se aplican a %1$s en esta TV. Lectura, en Ajustes, define el resto de los libros.</string>
+    <string name="tv_reader_own_look">%1$s tiene su propio aspecto en este televisor. Tu teléfono y tu tableta mantienen el suyo.</string>
+    <string name="tv_reader_shared_look">Los cambios se aplican a %1$s en este televisor. Lectura, en Ajustes, define el resto de los libros.</string>
     <string name="tv_reader_use_for_every_book">Usar para todos los libros</string>
     <string name="tv_reader_use_default">Usar el predeterminado</string>
     <string name="tv_reader_this_page">Esta página</string>
@@ -464,7 +464,7 @@
     <string name="web_title_finished">Terminado</string>
     <string name="web_title_setup">Configura tu servidor</string>
     <string name="web_title_admin">%1$s · Administración del servidor</string>
-    <string name="web_title_remote">Mando de la TV</string>
+    <string name="web_title_remote">Mando del televisor</string>
     <string name="web_title_finish_note">Termina tu nota</string>
     <string name="web_title_finish_setup">Termina la configuración</string>
     <string name="web_title_suggestions">Cambios sugeridos</string>

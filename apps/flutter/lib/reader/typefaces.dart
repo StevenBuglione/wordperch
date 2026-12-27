@@ -72,7 +72,7 @@ class _Typefaces extends State<Typefaces> {
 
   List<Widget> phoneGroups(FontCatalog data) {
     final w = context.words;
-    final used = (data.used / 1048576).toStringAsFixed(1);
+    final used = w.figures((data.used / 1048576).toStringAsFixed(1));
     return [
       PhoneGroup([
         if (data.faces.isEmpty)
@@ -134,7 +134,9 @@ class _Typefaces extends State<Typefaces> {
                           context.words.readerFontFilesRoom(
                             data.faces.length,
                             data.maxFonts,
-                            (data.used / 1048576).toStringAsFixed(1),
+                            context.words.figures(
+                              (data.used / 1048576).toStringAsFixed(1),
+                            ),
                             data.maxTotalBytes ~/ 1048576,
                           ),
                         ),

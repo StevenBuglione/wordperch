@@ -8,6 +8,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/activity.dart' show ago;
 import '../i18n/language.dart';
+import '../i18n/moments.dart';
 import '../market/parts.dart' show MarketCapsule;
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
@@ -328,7 +329,7 @@ class _ReceiptTile extends StatelessWidget {
                     Text(taskName(context.words, r.task)),
                     Text(
                       r.destination == 'openai'
-                          ? r.planTime
+                          ? '${dayAndTime(context, r.planTime)} UTC'
                           : ago(context.words, r.time),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),

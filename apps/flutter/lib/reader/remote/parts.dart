@@ -161,7 +161,9 @@ class RemotePace extends StatelessWidget {
       ),
     );
     final said = desk.way == ReadingWay.listen
-        ? '${(speed / 100).toStringAsFixed(speed % 10 == 0 ? 1 : 2)}×'
+        ? w.figures(
+            '${(speed / 100).toStringAsFixed(speed % 10 == 0 ? 1 : 2)}×',
+          )
         : w.remotePace(speed);
     return GlassSurface(
       child: SizedBox(

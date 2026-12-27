@@ -7,6 +7,7 @@ import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../chapter_name.dart' show namedChapter;
 import '../i18n/language.dart';
+import '../study/book_lines.dart';
 import 'look.dart';
 
 extension SourceWords on ReaderStrings {
@@ -30,7 +31,7 @@ extension SourceWords on ReaderStrings {
     }
     final spans = chapterSpans(sources);
     if (spans.isEmpty) {
-      final label = first.label;
+      final label = placed(first.label);
       return label.length <= 18 ? label : '${label.substring(0, 17).trim()}…';
     }
     final chapters = spans.fold(0, (sum, s) => sum + s.to - s.from + 1);
@@ -54,7 +55,7 @@ extension SourceWords on ReaderStrings {
       return source.page == null ? answerNoteDeleted : answerFromNoteLine;
     }
     return namedChapter(this, source.chapter, source.title) ??
-        source.label.replaceAll(' · ', ', ');
+        placed(source.label).replaceAll(' · ', ', ');
   }
 
   String nameOf(AnswerSource source) {

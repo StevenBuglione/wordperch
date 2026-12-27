@@ -213,7 +213,9 @@ class _PageTimeline extends State<PageTimeline> {
       },
     );
     if (!widget.docked) return slider;
-    final resting = showLabel ? pageProgressLabel(context, r) : '100%';
+    final resting = showLabel
+        ? pageProgressLabel(context, r)
+        : context.words.readerPercent(100);
     Widget figure(String value) => Text(
       value,
       maxLines: 1,

@@ -12,6 +12,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'answer_save.dart';
 import 'book_evidence.dart';
+import 'book_lines.dart';
 import 'explore.dart';
 
 class NoteAnswer extends StatefulWidget {
@@ -138,9 +139,9 @@ class _NoteAnswerState extends State<NoteAnswer> {
                   context,
                   widget.session,
                   book,
-                  a.next.first,
+                  w.asking(a.next.first),
                 ),
-                child: text(a.next.first, size),
+                child: text(w.asking(a.next.first), size),
               ),
           ],
           action(w.commonDone, Icons.check, widget.close, tv: tv),

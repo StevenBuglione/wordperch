@@ -70,6 +70,20 @@
     <!-- The front of a flashcard made from an explanation. %1$s is the start of the passage. -->
     <string name="study_card_passage_prompt">What does this passage mean?\n“%1$s”</string>
     <string name="study_think_about">Think about</string>
+    <string name="study_asks_direction">What is the text asking someone to do?</string>
+    <string name="study_asks_first">There’s no earlier passage here. What does this one establish?</string>
+    <string name="study_asks_actions">Which actions can you see? What would you need to know to explain them?</string>
+    <string name="study_asks_unexplained">What does the passage tell you, and what does it leave unexplained?</string>
+    <string name="study_asks_changes">What changes between these passages?</string>
+    <string name="study_asks_establishes">What does this passage establish?</string>
+    <string name="study_asks_word">Which word is most important to the meaning of this passage?</string>
+    <string name="study_asks_perspective">Whose perspective do these words suggest?</string>
+    <string name="study_asks_supports">Which detail supports the main idea here?</string>
+    <string name="study_asks_own_words">How would you put these words in your own words?</string>
+    <string name="study_asks_image">What image do these words bring to mind?</string>
+    <string name="study_asks_detail">Which detail in this passage matters most?</string>
+    <string name="study_asks_first_appears">Where does %1$s first appear?</string>
+    <string name="study_asks_from_book">From the book</string>
     <string name="study_explore_question">Explore this question</string>
     <string name="study_depth_quick">Quick</string>
     <string name="study_depth_standard">Story</string>
