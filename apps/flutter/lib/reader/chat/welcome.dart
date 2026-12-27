@@ -7,6 +7,7 @@ import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'chat_words.dart';
 
 class ReaderWelcome extends StatelessWidget {
   const ReaderWelcome(
@@ -43,9 +44,10 @@ class ReaderWelcome extends StatelessWidget {
         void draft(CatchUpAsk task) {
           if (chat.busy || book == null || chat.draft.text.isNotEmpty) return;
           if (!selected) chat.selectBook(book);
+          final asked = task.prompt(words);
           chat.draft.value = TextEditingValue(
-            text: task.prompt,
-            selection: TextSelection.collapsed(offset: task.prompt.length),
+            text: asked,
+            selection: TextSelection.collapsed(offset: asked.length),
           );
         }
 
@@ -95,7 +97,9 @@ class ReaderWelcome extends StatelessWidget {
                 ),
                 if (book != null)
                   action(
-                    selected ? 'Change book' : words.aiAskAboutBook(book.title),
+                    selected
+                        ? words.notesChangeBook
+                        : words.aiAskAboutBook(book.title),
                     null,
                     attach,
                     flat: true,
@@ -142,14 +146,14 @@ class ReaderWelcome extends StatelessWidget {
                       spacing: tv ? 24 : 10,
                       children: [
                         action(
-                          'Catch me up',
+                          words.composerCatchUp,
                           Icons.history,
                           () => draft(CatchUpAsk.recap),
                           tv: tv,
                           flat: true,
                         ),
                         action(
-                          'Who’s who',
+                          words.aiBookPeople,
                           Icons.people_outline,
                           () => draft(CatchUpAsk.cast),
                           tv: tv,

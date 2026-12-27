@@ -11,6 +11,7 @@ import '../account_controls.dart' show confirmChange;
 import '../components.dart';
 import '../i18n/language.dart';
 import 'chat_row.dart';
+import 'chat_words.dart';
 
 class Chats extends StatefulWidget {
   const Chats(
@@ -281,7 +282,7 @@ class _ChatsState extends State<Chats> {
             child: Semantics(
               header: true,
               child: text(
-                entry.key,
+                entry.key.label(context.words),
                 tv
                     ? 22
                     : d.mobile && !d.short

@@ -10,6 +10,7 @@ import '../../ui/couch/standing.dart';
 import '../answers/card.dart';
 import '../answers/marks.dart';
 import '../chat/answer_text.dart';
+import '../chat/chat_words.dart';
 import '../helpers/suggested.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -36,7 +37,7 @@ class CouchAnswer extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = bodyText(message);
     final steps = answerSteps(body);
-    final problem = problemText(message, task);
+    final problem = problemText(context.words, message, task);
     final sources = usedSources(body, [
       for (final part in parts(message, 'citation')) AnswerSource.read(part),
     ]);

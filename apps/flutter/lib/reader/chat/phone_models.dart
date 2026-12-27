@@ -9,6 +9,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import '../settings/route.dart';
+import 'chat_words.dart';
 import 'model_line.dart';
 
 sealed class _Item {
@@ -166,7 +167,10 @@ class _PhoneModelsState extends State<PhoneModels> {
   Widget _line(ChatModels data, _Line item) {
     final line = item.line;
     return switch (line) {
-      HeadingLine() => _heading(line.title, note: line.note),
+      HeadingLine() => _heading(
+        line.heading.label(context.words),
+        note: line.note,
+      ),
       AccountLine(:final account) => _heading(
         account.label,
         note: account.account,
@@ -176,7 +180,7 @@ class _PhoneModelsState extends State<PhoneModels> {
         first: item.first,
         last: item.last,
         child: PhoneRow(
-          'Show all ${line.count}',
+          context.words.aiModelShowAll(line.count),
           tint: Tones.of(context).accent,
           disclosure: false,
           onTap: () => setState(() => opened.add(line.key)),
@@ -252,7 +256,7 @@ class _PhoneModelsState extends State<PhoneModels> {
           child: lines.isEmpty
               ? Center(
                   child: text(
-                    'No models match “${query.trim()}”',
+                    context.words.aiModelNoMatch(query.trim()),
                     PhoneType.row,
                     color: muted,
                     align: TextAlign.center,
@@ -359,13 +363,17 @@ class _ModelChoice extends StatelessWidget {
   final ValueChanged<Model> pick;
   final ValueChanged<Model>? star;
 
-  String? get _detail {
+  String? _detail(ReaderStrings w) {
     final m = line.model;
     if (m.hint != null) return m.hint;
     final facts = [
       if (line.named) m.owner.label,
-      if (m.free && !m.owner.free) 'Free' else if (m.price != null) m.price!,
-      if (m.context != null && star != null) '${tokens(m.context!)} context',
+      if (m.free && !m.owner.free)
+        w.aiModelFree
+      else if (m.price != null)
+        m.price!,
+      if (m.context != null && star != null)
+        w.aiModelContext(tokens(m.context!)),
     ];
     final about = line.named ? null : m.description;
     final parts = [?about, if (facts.isNotEmpty) facts.join(', ')];
@@ -374,11 +382,11 @@ class _ModelChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = line.model;
+    final m = line.model, w = context.words;
     final tone = Tones.of(context);
     return PhoneRow(
       m.label,
-      subtitle: _detail,
+      subtitle: _detail(w),
       selected: current,
       disclosure: false,
       tint: m.enabled ? null : tone.secondary,
@@ -390,8 +398,8 @@ class _ModelChoice extends StatelessWidget {
           if (star != null && (m.enabled || starred))
             IconButton(
               tooltip: starred
-                  ? 'Remove ${m.label} from favorites'
-                  : 'Add ${m.label} to favorites',
+                  ? w.aiModelUnstar(m.label)
+                  : w.aiModelStar(m.label),
               onPressed: () => star!(m),
               icon: WpGlyph(
                 starred ? Icons.star_rounded : Icons.star_border_rounded,

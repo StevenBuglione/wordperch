@@ -13,6 +13,8 @@ import '../data/task_feed.dart';
 import '../domain/ai_problems.dart';
 import '../domain/reading_question.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'intelligence/problem_words.dart';
 
 typedef _Asked = ({
   String id,
@@ -218,10 +220,10 @@ class AskController extends ChangeNotifier {
         : reached != null && reached.book == id
         ? reached.chapter
         : book?.chapter ?? recent?['upToChapter'] as int?;
-    final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
-    final label = chapter == null || behind
-        ? title
-        : '$title · up to $part $chapter';
+    final scope = remote.api.isDisplay
+        ? shownWords.aiBookScopeTv
+        : shownWords.aiBookScope;
+    final label = chapter == null || behind ? title : scope(title, chapter);
     return {
       'kind': 'book',
       'book': id,
@@ -472,16 +474,12 @@ class AskController extends ChangeNotifier {
       if (!_closed) _apply(page, before);
     } on Object catch (e) {
       error = switch (e is ApiFailure ? e.code : '') {
-        'ai_project_not_found' =>
-          'That project is gone. Start a new chat to ask this.',
+        'ai_project_not_found' => shownWords.aiSendNoProject,
         'permission_denied' => aiTurnedOff,
-        'ai_model_required' =>
-          'Connect an AI account to ask. Nothing was sent.',
+        'ai_model_required' => shownWords.aiSendNoModel,
         'ai_message_too_long' => tooLong,
-        'ai_thread_busy' =>
-          'This chat is still answering. Ask again when it’s done.',
-        'ai_thread_mode_unsupported' =>
-          'This kind of chat can’t take new questions yet. Nothing was sent.',
+        'ai_thread_busy' => shownWords.aiSendBusy,
+        'ai_thread_mode_unsupported' => shownWords.aiSendUnsupported,
         _ => humanError(e),
       };
     } finally {

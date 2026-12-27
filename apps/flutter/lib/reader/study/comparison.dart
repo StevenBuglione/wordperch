@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/study.dart';
-import '../../domain/ai_problems.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/spending.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../intelligence/problem_words.dart';
 import 'evidence.dart';
 import 'layout.dart';
 import 'place.dart';

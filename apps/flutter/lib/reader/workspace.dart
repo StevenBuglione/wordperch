@@ -28,6 +28,7 @@ import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chat/chat_words.dart';
 import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
@@ -1693,8 +1694,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         read,
         () => tab(Destination.library),
         openStudyNote,
-        (book, action) =>
-            openChat(null, book: book, question: action.prompt, askNow: true),
+        (book, action) => openChat(
+          null,
+          book: book,
+          question: action.prompt(context.words),
+          askNow: true,
+        ),
         scroll: displayOf(context).mobile || displayOf(context).narrow
             ? homeScroll
             : null,

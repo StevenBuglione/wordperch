@@ -71,6 +71,42 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^Forgot what you asked$'), (w, _) => w.thinkingForgetDone),
   (RegExp(r'^Reading the passage$'), (w, _) => w.thinkingPassageDoing),
   (RegExp(r'^Read the passage$'), (w, _) => w.thinkingPassageDone),
+  (RegExp(r'^Looking through your notebook$'), (w, _) => w.aiLookNotebookDoing),
+  (RegExp(r'^Looked through your notebook$'), (w, _) => w.aiLookNotebookDone),
+  (RegExp(r'^Reading a page of your notebook$'), (w, _) => w.aiLookPageDoing),
+  (RegExp(r'^Read a page of your notebook$'), (w, _) => w.aiLookPageDone),
+  (RegExp(r'^Writing a new page$'), (w, _) => w.aiLookNewPageDoing),
+  (RegExp(r'^Wrote a new page$'), (w, _) => w.aiLookNewPageDone),
+  (RegExp(r'^Writing on your page$'), (w, _) => w.aiLookChangeDoing),
+  (RegExp(r'^Wrote on your page$'), (w, _) => w.aiLookChangeDone),
+  (RegExp(r'^Linking two pages$'), (w, _) => w.aiLookLinkDoing),
+  (RegExp(r'^Linked two pages$'), (w, _) => w.aiLookLinkDone),
+  (RegExp(r'^Undoing the last change$'), (w, _) => w.aiLookUndoDoing),
+  (RegExp(r'^Undid the last change$'), (w, _) => w.aiLookUndoDone),
+  (
+    RegExp(r'^Looking at how your notes are kept$'),
+    (w, _) => w.aiLookRulesDoing,
+  ),
+  (RegExp(r'^Looked at how your notes are kept$'), (w, _) => w.aiLookRulesDone),
+  (
+    RegExp(r'^Changing how your notes are kept$'),
+    (w, _) => w.aiLookNewRulesDoing,
+  ),
+  (
+    RegExp(r'^Changed how your notes are kept$'),
+    (w, _) => w.aiLookNewRulesDone,
+  ),
+  (RegExp(r'^Trying it on one of your pages$'), (w, _) => w.aiLookTryDoing),
+  (RegExp(r'^Tried it on one of your pages$'), (w, _) => w.aiLookTryDone),
+  (RegExp(r'^Doing what you answered$'), (w, _) => w.aiLookAnsweredDoing),
+  (RegExp(r'^Did what you answered$'), (w, _) => w.aiLookAnsweredDone),
+  (
+    RegExp(r'^You changed it first, so your words stayed$'),
+    (w, _) => w.aiLookYoursStayed,
+  ),
+  (RegExp(r'^Nothing is changed yet$'), (w, _) => w.aiLookUnchanged),
+  (RegExp(r'^Writing “(.+)”$'), (w, m) => w.aiLookNamedPageDoing(m[1])),
+  (RegExp(r'^Wrote “(.+)”$'), (w, m) => w.aiLookNamedPageDone(m[1])),
   (RegExp(r'^Looking up (.+)$'), (w, m) => w.thinkingNameDoing(m[1])),
   (RegExp(r'^Looked up (.+)$'), (w, m) => w.thinkingNameDone(m[1])),
   (RegExp(r'^Looked it up$'), (w, _) => w.thinkingLooked),
@@ -98,12 +134,29 @@ final _phrases = <(RegExp, _Phrase)>[
   (RegExp(r'^([\d,]+) notes$'), (w, m) => w.thinkingNotes(m[1])),
 ];
 
+final _inBook = RegExp(r'^(.+) in (“[^“”]+”)$');
+final _overBook = RegExp(
+  r'^(Searching|Searched|Going over|Went over) (“[^“”]+”)(.*)$',
+);
+
 final _chapter = RegExp(r'chapter (\S+)$');
 
 extension ThinkingWords on ReaderStrings {
   String said(String line) => _known(line) ?? line;
 
   String? _known(String line) {
+    if (_inBook.firstMatch(line) case final found?) {
+      final looked = _known(found[1]!);
+      if (looked != null) return notesHighlightsLine(looked, found[2]);
+    }
+    if (_overBook.firstMatch(line) case final found?) {
+      if (asWritten) return line;
+      final looked = _known('${found[1]} the book${found[3]}');
+      final at = looked?.lastIndexOf(aiLookTheBook) ?? -1;
+      if (looked != null && at >= 0) {
+        return looked.replaceRange(at, at + aiLookTheBook.length, found[2]!);
+      }
+    }
     for (final (pattern, phrase) in _phrases) {
       final found = pattern.firstMatch(line);
       if (found != null) return phrase(this, found);

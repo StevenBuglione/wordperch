@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/activity.dart';
 import 'package:wordperch_playground/domain/wire_values.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/intelligence/activity_words.dart';
 
 Json job(
   String id,
@@ -124,7 +126,7 @@ void main() {
     final job = ActivityList([
       tidying('a', 'failed', 1, retryable: true),
     ], 0).earlier.single;
-    expect(job.detail(5000), 'Nothing was added.');
+    expect(job.detail(const ReaderStrings('en'), 5000), 'Nothing was added.');
     expect(job.action(true), JobAction.retry);
     expect(job.action(false), isNull);
   });
