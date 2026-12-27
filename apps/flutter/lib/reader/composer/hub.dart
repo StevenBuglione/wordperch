@@ -16,11 +16,15 @@ import '../intelligence/accounts.dart';
 import '../intelligence/missing_account.dart';
 import '../library_session.dart';
 import '../live/talk.dart';
+import '../notebook/doors.dart';
 import '../phone_chrome.dart';
+import '../still_heard.dart';
 import 'desk.dart';
 import 'dock.dart';
 import 'extras.dart';
+import 'listening_capsule.dart';
 import 'model_picker.dart';
+import 'music_capsule.dart';
 import 'open_book.dart';
 import 'page.dart';
 
@@ -33,6 +37,7 @@ class ChatHub {
     this.listen,
     this.resumes = false,
     this.page,
+    this.notes,
   }) {
     desk.chat.addListener(_remember);
     (_all[session] ??= []).add(this);
@@ -47,6 +52,7 @@ class ChatHub {
   final ReadAt? read;
   final ValueChanged<CatalogBook>? listen;
   final OpenBook? page;
+  final NotesDoors Function()? notes;
   PagePassage? _passage;
   ChatAttachment? _quoted;
   String? _last;
@@ -57,6 +63,7 @@ class ChatHub {
     phrase: phrase,
     resumes: resumes,
     within: page?.book,
+    notes: notes,
   );
   late final live = LiveTalk(
     desk,
@@ -144,7 +151,14 @@ class ChatHub {
       ),
     );
     if ((another ?? false) && context.mounted) await models(context);
+    if (context.mounted) _keysReturnToTheDraft();
     return true;
+  }
+
+  void _keysReturnToTheDraft() {
+    final byKeys =
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    if (byKeys && !displayOf(context).couch) desk.focus.requestFocus();
   }
 
   Future<void> models(BuildContext button) async {
@@ -244,14 +258,21 @@ class ChatHub {
     CatalogBook? book,
     String? question,
     bool askNow = false,
+    ChatAttachment? about,
   }) async {
     if (id != null) return desk.open(id);
-    if (question != null && askNow) {
+    if (desk.opens) await desk.opened;
+    if (about != null || question != null && askNow) {
       desk.begin(book);
     } else if (book != null) {
       desk.startIn(book);
     } else {
       desk.fresh();
+    }
+    if (about != null && !desk.chat.busy) {
+      await Future<void>.value();
+      desk.attach(about);
+      desk.focus.requestFocus();
     }
     if (question == null) return;
     if (!askNow) return desk.write(question);
@@ -274,6 +295,7 @@ class ChatRoute extends StatefulWidget {
     this.book,
     this.question,
     this.askNow = false,
+    this.about,
     super.key,
   }) : hub = null,
        leave = null;
@@ -283,6 +305,7 @@ class ChatRoute extends StatefulWidget {
       thread = null,
       book = null,
       question = null,
+      about = null,
       askNow = false;
 
   final ChatHub? hub;
@@ -291,6 +314,7 @@ class ChatRoute extends StatefulWidget {
   final String? thread, question;
   final CatalogBook? book;
   final bool askNow;
+  final ChatAttachment? about;
 
   @override
   State<ChatRoute> createState() => _ChatRouteState();
@@ -298,6 +322,32 @@ class ChatRoute extends StatefulWidget {
 
 class _ChatRouteState extends State<ChatRoute> {
   late final hub = widget.hub ?? ChatHub(context, widget.session);
+  late final sounding = hub.session.sounding;
+  late final heard = StillHeard(sounding.changes, () => sounding.plays);
+  late final music = widget.leave == null ? hub.page?.reader.music : null;
+  late final played = switch (music) {
+    null => null,
+    final music => StillHeard(music, () => music.playing),
+  };
+  late final changes = Listenable.merge([
+    hub.session.filmRun,
+    heard,
+    sounding.item,
+    ?played,
+  ]);
+
+  bool get _headed =>
+      hub.session.filmRun.value != null ||
+      heard.value ||
+      (played?.value ?? false);
+
+  Widget? _playing() {
+    if (sounding.item.value case final item? when heard.value) {
+      return ListeningCapsule(hub.session, item);
+    }
+    final music = this.music;
+    return music != null && played!.value ? MusicCapsule(music) : null;
+  }
 
   @override
   void initState() {
@@ -309,12 +359,15 @@ class _ChatRouteState extends State<ChatRoute> {
         book: widget.book,
         question: widget.question,
         askNow: widget.askNow,
+        about: widget.about,
       ),
     );
   }
 
   @override
   void dispose() {
+    heard.dispose();
+    played?.dispose();
     if (widget.hub == null) hub.dispose();
     super.dispose();
   }
@@ -340,22 +393,32 @@ class _ChatRouteState extends State<ChatRoute> {
             fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: [
-              ChatPage(
-                hub.desk,
-                active: true,
-                history: false,
-                toggleHistory: null,
-                back: widget.leave ?? () => Navigator.maybePop(context),
-                closes: widget.leave != null,
-                models: (button) => unawaited(hub.models(button)),
-                safeBottom: 0,
+              ListenableBuilder(
+                listenable: changes,
+                builder: (context, _) => ChatPage(
+                  hub.desk,
+                  active: true,
+                  history: false,
+                  toggleHistory: null,
+                  back: widget.leave ?? () => Navigator.maybePop(context),
+                  closes: widget.leave != null,
+                  models: (button) => unawaited(hub.models(button)),
+                  film: hub.session.filmRun.value,
+                  playing: _playing(),
+                  headed: _headed,
+                  safeBottom: 0,
+                ),
               ),
-              ChatDock(
-                hub.desk,
-                active: true,
-                safeBottom: 0,
-                talk: hub.talk,
-                live: hub.live,
+              ListenableBuilder(
+                listenable: changes,
+                builder: (context, _) => ChatDock(
+                  hub.desk,
+                  active: true,
+                  safeBottom: 0,
+                  headed: _headed,
+                  talk: hub.talk,
+                  live: hub.live,
+                ),
               ),
             ],
           ),

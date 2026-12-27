@@ -27,6 +27,7 @@ class NoteSearch extends StatelessWidget {
         tv = displayOf(context).couch,
         ink = Tones.of(context).ink;
     final phone = displayOf(context).mobile;
+    final hint = phone ? w.clientSearchNotes : w.notesSearch;
     void clear() {
       search.clear();
       index.query('');
@@ -36,47 +37,51 @@ class NoteSearch extends StatelessWidget {
       spacing: 6,
       children: [
         Expanded(
-          child: TextField(
-            controller: search,
-            focusNode: find,
-            onChanged: index.query,
-            style: type(tv ? 24 : 15, color: ink),
-            autocorrect: false,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              hintText: phone ? w.clientSearchNotes : w.notesSearch,
-              suffixIcon: phone && search.text.isNotEmpty
-                  ? Press(
-                      w.notesClearSearch,
-                      clear,
-                      const SizedBox.square(
-                        dimension: 44,
-                        child: Center(
-                          child: WpGlyph(Icons.cancel_rounded, size: 19),
+          child: Semantics(
+            container: true,
+            label: search.text.isEmpty ? null : hint,
+            child: TextField(
+              controller: search,
+              focusNode: find,
+              onChanged: index.query,
+              style: type(tv ? 24 : 15, color: ink),
+              autocorrect: false,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: hint,
+                suffixIcon: phone && search.text.isNotEmpty
+                    ? Press(
+                        w.notesClearSearch,
+                        clear,
+                        const SizedBox.square(
+                          dimension: 44,
+                          child: Center(
+                            child: WpGlyph(Icons.cancel_rounded, size: 19),
+                          ),
                         ),
-                      ),
-                    )
-                  : null,
-              suffixIconConstraints: const BoxConstraints.tightFor(
-                width: 44,
-                height: 44,
-              ),
-              filled: true,
-              fillColor: ink.withValues(alpha: .06),
-              isDense: true,
-              hintStyle: type(
-                tv ? 24 : 15,
-                color: phone ? hintInk(context) : ink.withValues(alpha: .65),
-              ),
-              prefixIcon: WpGlyph(Icons.search, size: tv ? 30 : 18),
-              prefixIconConstraints: BoxConstraints(
-                minHeight: tv ? 68 : 48,
-                minWidth: tv ? 68 : 44,
-              ),
-              contentPadding: const EdgeInsets.only(right: 8),
-              border: OutlineInputBorder(
-                borderSide: BorderSide.none,
-                borderRadius: BorderRadius.circular(tv ? 34 : 24),
+                      )
+                    : null,
+                suffixIconConstraints: const BoxConstraints.tightFor(
+                  width: 44,
+                  height: 44,
+                ),
+                filled: true,
+                fillColor: ink.withValues(alpha: .06),
+                isDense: true,
+                hintStyle: type(
+                  tv ? 24 : 15,
+                  color: phone ? hintInk(context) : ink.withValues(alpha: .65),
+                ),
+                prefixIcon: WpGlyph(Icons.search, size: tv ? 30 : 18),
+                prefixIconConstraints: BoxConstraints(
+                  minHeight: tv ? 68 : 48,
+                  minWidth: tv ? 68 : 44,
+                ),
+                contentPadding: const EdgeInsets.only(right: 8),
+                border: OutlineInputBorder(
+                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(tv ? 34 : 24),
+                ),
               ),
             ),
           ),

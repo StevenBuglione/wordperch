@@ -226,7 +226,7 @@ void main() {
           expect(picks(tester, 'Read on Studio TV'), isFalse);
           await tester.tap(find.text('Lend'), warnIfMissed: false);
           await tour.settle();
-          expect(find.byType(LoanPage), findsNothing);
+          expect(find.byType(LoanSheet), findsNothing);
           expect(find.byType(MenuHold), findsOneWidget);
           loans.say(_lent);
           now.say(_on);

@@ -8,12 +8,21 @@ import 'support/tv_household.dart';
 import 'support/whole_words.dart';
 
 const _names = {'The Harbour novels'};
-const _ownNotes = {'The missing bridge\n'};
+const _ownNotes = {'The missing bridge\n', 'The missing bridge A map'};
+const _largest = 1.3;
 const _languages = {
   'English': Locale('en'),
   'Spanish': Locale('es'),
   'the pseudo-locale': Locale('en', 'XA'),
 };
+
+final _readers = [
+  for (final MapEntry(key: name, value: language) in _languages.entries) ...[
+    (name: name, language: language, size: 1.0),
+    if (language.countryCode == null)
+      (name: '$name at the largest size', language: language, size: _largest),
+  ],
+];
 
 class Walk {
   Walk(this.couch)
@@ -70,17 +79,20 @@ class Walk {
 }
 
 void _everywhere(String page, Future<void> Function(Walk walk) body) {
-  for (final MapEntry(key: name, value: language) in _languages.entries) {
+  for (final (:name, :language, :size) in _readers) {
     testWidgets('$page is whole in $name', (tester) async {
       tester.platformDispatcher.localesTestValue = [language];
       addTearDown(tester.platformDispatcher.clearLocalesTestValue);
-      await Couch.app(tester, settings: {'ui.language': 'device'}, (
-        couch,
-      ) async {
-        final walk = Walk(couch);
-        await body(walk);
-        walk.whole(language);
-      });
+      await Couch.app(
+        tester,
+        textScale: size,
+        settings: {'ui.language': 'device'},
+        (couch) async {
+          final walk = Walk(couch);
+          await body(walk);
+          walk.whole(language);
+        },
+      );
     });
   }
 }

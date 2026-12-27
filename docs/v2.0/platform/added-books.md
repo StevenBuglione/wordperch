@@ -35,6 +35,40 @@ Details are worked out from the stored records every time: a person's change fir
 
 The offline cache never deletes the file of an added book and doesn't count it. When the last person who has a book removes it, its file goes at once, with the prepared text, pages, converted copy and cover kept from it. If that is interrupted, the hourly tidying finishes it. Progress, notes and changes stay, so the same file added again brings back the same book. A cover of a book that only one person sees is never kept for the sign-in page.
 
+## Looking a book up
+
+When an admin has turned on an [outside source](outside-sources.md) for books, each added book is looked up once. Fixed rules in `crates/sources/src/books/judging.rs` decide which record is the book, and nothing is filled in from a record they don't settle on:
+
+- **Taken without asking.** A record found by the file's ISBN, if neither its title nor its author says otherwise. Or the only record with the same title by the same author, in the same language and with the same number in its series.
+- **An ISBN of another book.** If the title or the author of its record is another, the ISBN proves nothing. The book is searched by title and author, and if that settles nothing the reader is asked.
+- **Asked about.** The author is missing, two records fit, the subtitle, language or number is another, the title is one many books have, such as "Selected Poems", or one word of the title is misspelt. The question offers at most four records. Until it is answered the book stays as the file says.
+- **Nothing found.** No record fits. The file's own details stay, the app says that nothing more was found, and the reader can search by hand.
+
+The same file with the same answers always ends the same, whatever order a source answers in and however often it is asked. A source can bring an identifier or a field that WordPerch doesn't know. Both are kept and shown under the source's name, but a new field can't be edited.
+
+### When the sources don't know the book
+
+If nothing was found, the reader's own AI may help, if they connected one and said yes. Nothing is sent before that:
+
+- The first time a book they added isn't found, or its place is unclear, its card and its details ask "Let AI look for this book?" and say what the AI gets. The answer is `lookForBooks` in their AI settings, with a switch in **Settings > AI & voice**. It has three states: not asked yet, yes and no.
+- A yes counts for later books too. A no isn't asked about again. Turning the switch off stops everything that hasn't been sent.
+- The server says when to ask, with `offerAi` on the added book. It is there only while the reader hasn't answered, for a book added in the last week that the AI could help with, and only if the reader has an account that can answer.
+- A restored backup never brings back a yes that was withdrawn since.
+
+The AI only names a number. It never fills in a detail:
+
+- The AI gets what the file says about the book and the kinds of number the sources read. It answers with one kind and one value, or with nothing. An answer with anything else in it is thrown away.
+- WordPerch asks the sources for that number. The record that comes back is held against the file by the same rules as a search. The same title by the same author is taken. A partly different one is asked about. A record by another author is dropped, and so is a number no source knows.
+- So every detail comes from a record that was fetched, and the app shows it under the name of the source it came from. The AI searches nothing on the web, on purpose: a source answers with a record that can be checked.
+
+The AI can also answer the one question of [fitting a book in](#fitting-a-book-in):
+
+- It sees the new book and the matches that question offers, never the rest of the library or what anyone read. It answers with the number of a match, or 0 for none.
+- WordPerch takes the choice only if a fetched record of the book backs it: the record names that author, or that series or book by the same author. Without such a record the AI isn't asked at all.
+- Its choice is placed like the reader's own answer, with undo. Any other answer leaves the question with the reader.
+
+After a yes, this happens in the background with the AI of the person who added the book, for books added in the last week. Each question is sent once, at most 20 a day for each reader, and none while that reader waits for another answer or is near a limit of their account. Nothing is sent for a book that a reader keeps from AI. Each request is in the reader's Activity.
+
 ## Author names
 
 A file often names its author twice: the way it is said and the way it is sorted. The one that is said is shown and the other is kept beside it. A file that only has "Linden, Mae" is shown as "Mae Linden". `wordperch_core::names::shown` decides this, and turns a name round only when all of this holds:
@@ -132,4 +166,5 @@ Backups and copies elsewhere hold the files of all added books, private ones inc
 
 - `wordperch-folders-api::adding` is the contract and `crates/folders/src/adding` the implementation. `crates/http/src/api/adding.rs` serves it.
 - The view `private_copy` names the copies only one person sees. Matching, linking and notifications leave them out, and titles come from a copy everyone may see if there is one.
+- `crates/http/src/api/adding/tests/looking/classics.rs` looks up fourteen files of public-domain books with good, wrong and missing details. `sample.rs` beside it runs the sample source of the [plugin guide](plugin-kit.md) in a server. `advised.rs` answers with a scripted stand-in for the reader's AI, and invented numbers, authors and series change nothing there.
 - Run `tools/dev/cargo nextest run -p wordperch-folders -p wordperch-http adding` and `tools/dev/cargo nextest run -p wordperch-server --test restores added`.

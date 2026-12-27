@@ -27,7 +27,7 @@ Whenever the app reaches the server, `Downloads.reached` asks for each saved boo
 
 Reminder choices are kept, since they say nothing about anyone. Notes are the exception: Settings asks before it adds them to an account.
 
-A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/support/two_readers.dart` signs two readers in on both phones' rules. The gate runs it against the browser's own store. To run that yourself:
+A new key also belongs in both native lists, `displayKey` in `MainActivity.java` and `AppDelegate.swift`. If it can hold unsent work, add it to `LockBridge` on both phones and to `UnsentWork`. `test/storage_keys_test.dart` finds every stored name in the source and fails within seconds when a phone would refuse one, so a new key can't stop the others. A dotted name that is not a stored key goes in its `_notKept` list. `test/support/two_readers.dart` signs two readers in on both phones' rules. The gate runs it against the browser's own store. To run that yourself:
 
 ```bash
 python3 tests/integration/flutter_browser.py
@@ -100,6 +100,8 @@ An upright tablet, a phone on its side and a wide browser still use the older sh
 Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its end, and run the `_light_test.dart` file for the light appearance.
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
+
+A phone's cover grid follows the text size, so titles and authors stay whole. It shows two covers across from a text size setting of 1.3, and one row per book from 1.9. The rule measures small text, because Android enlarges bigger text less than the setting says. `coversShown` decides, `CoverGrid` and `ShelfGrid` ask it, and tablets keep their columns. `test/large_text_covers_test.dart` checks a collection and Books at four sizes.
 
 ## Answers and models on a phone
 

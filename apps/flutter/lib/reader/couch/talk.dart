@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart' show Json;
+import '../../data/catalog.dart';
 import '../../data/free_models.dart';
 import '../../domain/ai_problems.dart';
 import '../../domain/answer_source.dart';
@@ -22,6 +23,8 @@ import '../thinking/one_line.dart';
 import 'ai_off.dart';
 import 'answer.dart';
 import 'ask_bar.dart';
+import 'notebook_page.dart';
+import 'notes.dart' show couchDoors;
 import 'opening.dart';
 import 'panes.dart';
 import 'phone_input.dart';
@@ -183,6 +186,17 @@ class CouchTalkState extends State<CouchTalk> {
       (final thread?, final open?) => () => open(thread),
       _ => null,
     },
+    SourceKind.note => switch (source.page) {
+      final page? => () => unawaited(
+        openCouchPage(
+          context,
+          couchDoors(widget.session, _turn),
+          page,
+          line: source.block,
+        ),
+      ),
+      _ => null,
+    },
     SourceKind.book when source.placed && _book != null => () => unawaited(
       _visit(_book!, source),
     ),
@@ -190,6 +204,15 @@ class CouchTalkState extends State<CouchTalk> {
   };
 
   String? get _book => chat.thread?['book'] as String? ?? chat.book?.id;
+
+  void _turn(CatalogBook book, String href, String? quote) => unawaited(
+    openCitedPassage(
+      context,
+      widget.session,
+      book,
+      ReaderCitation(book.id, href, quote ?? ''),
+    ),
+  );
 
   Future<void> _visit(String id, AnswerSource source) async {
     try {

@@ -20,6 +20,25 @@ BorderSide hairline(BuildContext context) =>
 bool largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(10) > 14;
 
+enum CoversShown {
+  grid,
+  pairs,
+  list;
+
+  static CoversShown at(TextScaler scaler) => switch (scaler.scale(10)) {
+    < 12.9 => grid,
+    < 18.9 => pairs,
+    _ => list,
+  };
+}
+
+CoversShown coversShown(BuildContext context) {
+  final display = displayOf(context);
+  return !display.mobile || display.roomy
+      ? CoversShown.grid
+      : CoversShown.at(MediaQuery.textScalerOf(context));
+}
+
 bool giantText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(17) > 36;
 

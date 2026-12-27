@@ -13,6 +13,7 @@ import '../book_year.dart';
 import '../components.dart';
 import '../cover_press.dart';
 import '../cover_slot.dart';
+import '../first_met.dart';
 import '../front/parts.dart' show readingGold;
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -27,6 +28,7 @@ class MatchTile extends StatelessWidget {
     this.featured = false,
     this.percent = 0,
     this.book = true,
+    this.seat = 64,
     this.held,
     super.key,
   });
@@ -35,6 +37,7 @@ class MatchTile extends StatelessWidget {
   final Widget leading;
   final VoidCallback open;
   final bool featured, book;
+  final double seat;
   final int percent;
   @override
   Widget build(BuildContext context) {
@@ -62,7 +65,10 @@ class MatchTile extends StatelessWidget {
         spacing: 14,
         children: [
           if (phone)
-            SizedBox(width: 64, child: Center(child: leading))
+            SizedBox(
+              width: seat,
+              child: Center(child: leading),
+            )
           else
             leading,
           Expanded(
@@ -303,14 +309,14 @@ class PersonMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, w = context.words;
-    final book = item['bookTitle'],
-        chapter = item['firstChapter'],
-        count = item['mentions'] ?? 1;
     return MatchTile(
       item['name'] as String,
-      count == 1
-          ? w.librarySearchPersonOnce(book, chapter)
-          : w.librarySearchPersonTimes(book, chapter, count),
+      metInSearch(
+        w,
+        item['bookTitle'] as String,
+        item['mentions'] as int? ?? 1,
+        item['firstChapter'],
+      ),
       CircleAvatar(
         radius: tv ? 30 : 20,
         backgroundColor: glass,
@@ -408,7 +414,8 @@ class NoteMatch extends StatelessWidget {
 }
 
 class AskMatch extends StatelessWidget {
-  const AskMatch(this.term, this.open, {super.key});
+  const AskMatch(this.term, this.open, {this.snug = false, super.key});
+  final bool snug;
   final String term;
   final VoidCallback open;
   @override
@@ -417,16 +424,24 @@ class AskMatch extends StatelessWidget {
     final title = w.librarySearchAskAbout(term);
     final d = displayOf(context);
     if (d.mobile && !d.short) {
+      final spark = WpGlyph(
+        Icons.auto_awesome_outlined,
+        size: 26,
+        color: GlassSurface.selection(context),
+      );
       return MatchTile(
         title,
         w.librarySearchAnswersStop,
-        WpGlyph(
-          Icons.auto_awesome_outlined,
-          size: 26,
-          color: GlassSurface.selection(context),
-        ),
+        snug
+            ? Align(
+                alignment: AlignmentDirectional.centerStart,
+                heightFactor: 1,
+                child: SizedBox(width: 42, child: Center(child: spark)),
+              )
+            : spark,
         open,
         book: false,
+        seat: snug ? 54 : 64,
       );
     }
     return Press(

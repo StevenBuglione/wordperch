@@ -1,4 +1,5 @@
 use super::{Aead, Connection, Entry, Result, Slot, Status, Swap, Transaction, Zeroizing};
+use wordperch_accounts_api::vault::{Event, Noted};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
@@ -62,6 +63,16 @@ impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
     #[inline]
     fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
         super::needs_relink(tx, principal, slot, now)
+    }
+
+    #[inline]
+    fn noted(tx: &Transaction<'_>, principal: &str, provider: &str, what: Noted, now: i64) -> Result<()> {
+        super::history::noted(tx, principal, provider, what, now)
+    }
+
+    #[inline]
+    fn history(db: &Connection, principal: &str) -> Result<Vec<Event>> {
+        super::history::of(db, principal)
     }
 
     #[inline]

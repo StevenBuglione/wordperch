@@ -56,11 +56,12 @@ class Landing {
     this.answered,
     this.lookup,
     this.closed,
+    this.offersAi = false,
   });
   final String? id, title;
   final List<String> authors;
   final ArrivalProblem? problem;
-  final bool retry, there;
+  final bool retry, there, offersAi;
   final ArrivalFit? fit, answered;
   final BookQuestion? question;
   final BookLookup? lookup;
@@ -85,6 +86,7 @@ class AddingStandIn implements AddingDoor {
   bool mayLookUp;
   bool mayAdd, everyone, mayShare, reachable = true, checked = true;
   bool joined = false;
+  bool? agreed;
   int moved = 0, _made = 0;
   int atOnce = 0, _sending = 0;
   Future<void> Function()? wait;
@@ -112,6 +114,7 @@ class AddingStandIn implements AddingDoor {
     LookupClosed? closed,
     ArrivalProblem? problem,
     bool retry = false,
+    bool offersAi = false,
   }) => items[item.key] = Arrival(
     key: item.key,
     file: item.file,
@@ -129,6 +132,7 @@ class AddingStandIn implements AddingDoor {
     question: question,
     lookup: lookup,
     closed: closed ?? item.closed,
+    offersAi: offersAi && agreed == null,
   );
 
   void close(String id, LookupClosed why) {
@@ -164,6 +168,7 @@ class AddingStandIn implements AddingDoor {
       question: land.question,
       lookup: land.lookup,
       closed: land.closed,
+      offersAi: land.offersAi,
     );
   }
 
@@ -300,6 +305,16 @@ class AddingStandIn implements AddingDoor {
     await _heard('back $id');
     details.remove(id);
     return _set(_find(id));
+  }
+
+  @override
+  Future<void> letAiLook({required bool on}) async {
+    await _heard('ai $on');
+    agreed = on;
+    for (final item in items.values.toList()) {
+      if (!item.offersAi) continue;
+      _set(item, fit: item.fit, question: item.question, lookup: item.lookup);
+    }
   }
 
   BookFacts _facts(String id) => details[id] ??= BookFacts(

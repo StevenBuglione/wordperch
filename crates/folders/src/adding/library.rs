@@ -64,15 +64,15 @@ pub(super) fn there(db: &Connection, sections: &[String], digest: &str) -> Resul
     Ok(None)
 }
 
-pub(super) fn listed(db: &Connection) -> Result<Vec<Listed>> {
+pub(super) fn listed_since(db: &Connection, since: i64) -> Result<Vec<Listed>> {
     Ok(db
         .prepare_cached(
             "SELECT f.id,a.shared,COALESCE(a.owner_id,(SELECT b.reader_id FROM added_book b
                     WHERE b.entry_id=f.id AND b.state='added' ORDER BY b.created_at LIMIT 1))
              FROM folder_entry f JOIN added_library a USING(connection_id)
-             WHERE f.missing_since IS NULL ORDER BY f.added_at DESC,f.id",
+             WHERE f.missing_since IS NULL AND f.added_at>=? ORDER BY f.added_at DESC,f.id",
         )?
-        .query_map([], |r| {
+        .query_map([since], |r| {
             Ok(Listed {
                 entry: r.get(0)?,
                 audience: if r.get(1)? {

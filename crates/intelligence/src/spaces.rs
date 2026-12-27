@@ -30,10 +30,9 @@ const TELLS_PRIVATE: &str = "EXISTS (SELECT 1 FROM ai_private_book b, json_each(
         AND EXISTS (SELECT 1 FROM ai_message e JOIN ai_thread o ON o.id=e.thread_id
             WHERE e.principal_id=m.principal_id AND e.created_at<=m.created_at
             AND (o.id=m.thread_id OR o.book_id=(SELECT s.book_id FROM ai_thread s WHERE s.id=m.thread_id))
-            AND CASE e.role WHEN 'reader' THEN EXISTS (SELECT 1 FROM json_each(e.context) c
-                    WHERE json_extract(c.value,'$.book')=b.book_id)
-                ELSE instr(e.parts,'\"search_library\"')>0 OR json_array_length(e.parts)>=24
-                    OR e.elapsed_ms IS NULL END)))";
+            AND (EXISTS (SELECT 1 FROM json_each(e.context) c WHERE json_extract(c.value,'$.book')=b.book_id)
+                OR (e.role='assistant' AND (instr(e.parts,'\"search_library\"')>0 OR instr(e.parts,'_page')>0
+                    OR json_array_length(e.parts)>=24 OR e.elapsed_ms IS NULL))))))";
 const _: () = assert!(crate::tasks::store::MAX_CALLS >= 24);
 const TITLED: &str = "EXISTS (SELECT 1 FROM ai_place p WHERE p.subject='title' AND p.subject_id=t.id
     AND p.edition_id=:edition AND (p.section,p.utf16_offset)<=(:section,:offset))";

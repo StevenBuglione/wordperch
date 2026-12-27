@@ -10,6 +10,10 @@ class Sounding extends ChangeNotifier {
   HeardBook? _player;
   List<Listenable> _heard = const [];
   bool _on = false;
+  final item = ValueNotifier<ListeningItem?>(null);
+  late final Listenable changes = Listenable.merge([this, item]);
+
+  bool? get plays => item.value == null ? null : _playing;
 
   bool get on => _on;
 
@@ -32,6 +36,7 @@ class Sounding extends ChangeNotifier {
 
   void leave() {
     _hear(null);
+    item.value = null;
     _dock?.removeListener(_docked);
     _calling?.removeListener(_look);
     _dock = null;
@@ -62,7 +67,9 @@ class Sounding extends ChangeNotifier {
   };
 
   void _docked() {
-    _hear(_dock?.item?.player);
+    final docked = _dock?.item;
+    _hear(docked?.player);
+    item.value = docked;
     _look();
   }
 
@@ -71,5 +78,11 @@ class Sounding extends ChangeNotifier {
     if (now == _on) return;
     _on = now;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    item.dispose();
+    super.dispose();
   }
 }

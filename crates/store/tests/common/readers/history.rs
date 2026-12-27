@@ -571,4 +571,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         super::AI_ACCESS_LEFT_OPEN,
         &["INSERT INTO reader_ai_unresolved VALUES('alice','codex','ChatGPT','https://chatgpt.com/',0,1700008500)"],
     ),
+    (
+        super::NOTE_PAIRS,
+        &[
+            r#"INSERT INTO notebook_pair VALUES('pair-1','alice','page-tide','b1','harbor','{"kind":"passage","book":"harbor","edition":"harbor-e","href":"c1.xhtml","start":11,"end":18}','The tide keeps it.','page-kay','b1','diary','{"kind":"passage","book":"diary","edition":"diary-e","href":"d1.xhtml","start":2,"end":9}','Kay forgets it.','Both are about what is lost.','[{"book":"harbor","edition":"harbor-e","section":0,"offset":40}]',1700008600000,NULL)"#,
+        ],
+    ),
 ];

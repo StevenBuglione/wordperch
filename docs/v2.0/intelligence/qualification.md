@@ -522,20 +522,21 @@ These install results still hold, because they concern the binary, not a run:
 
 | Check | State | Evidence |
 | --- | --- | --- |
-| Command line, `initialize` answer and flags of CLI 1.5.29 | Seen in the real program | Bubblewrap, no network, empty home, no account. The copy inspected was the Nix package. Google's own 1.5.29 archive is a different build and hasn't been run. |
-| Download address and checksum | From Google | [Release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json), SHA-512, both processors. Never downloaded here. |
-| Sign-in with a pasted code, wrong code, status, sign-out and deleted volume | Stand-in only | `each_reader_signs_in_with_a_pasted_code_and_signs_out_alone` |
-| Model names and choice | Stand-in only | `a_chat_answers_with_wordperchs_tools_and_the_chosen_model` |
-| Only WordPerch's tools | **Failed live with plugin 1.1.1**, December 23, 2026. 1.1.2 is tested with a stand-in and public recordings only | `a_tool_that_is_not_wordperchs_is_denied_and_ends_the_answer_only_if_it_ran`, `crates/plugins/tests/antigravity_forms.rs`, and the plugin's own tests |
+| Command line, `initialize` answer and flags of CLI 1.5.29 | Seen in the real program | Bubblewrap, no network, empty home, no account. The copy inspected was the Nix package. Google's own 1.5.29 archive is a different build. A real server ran that one on December 23 and 24, 2026. |
+| Download address and checksum | From Google | [Release manifest](https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/manifest.json), SHA-512, both processors. |
+| Sign-in with a pasted code, wrong code, status, sign-out and deleted volume | Signing in worked on a real server, December 23, 2026. The rest with a stand-in only | `each_reader_signs_in_with_a_pasted_code_and_signs_out_alone` |
+| Model names and choice | The list came on a real server, December 23, 2026. Choosing with a stand-in only | `a_chat_answers_with_wordperchs_tools_and_the_chosen_model` |
+| Only WordPerch's tools | **Failed live with plugin 1.1.1**, December 23, 2026. No typed answer is on record since. 1.1.2 is tested with a stand-in and public recordings, and in a real call on December 24 plugin 1.1.4 used WordPerch's tools | `a_tool_that_is_not_wordperchs_is_denied_and_ends_the_answer_only_if_it_ran`, `crates/plugins/tests/antigravity_forms.rs`, and the plugin's own tests |
 | Cancellation, dropped connection, revoked account | Stand-in only | `stopping_an_answer_ends_the_container`, `a_dropped_connection_is_not_an_answer`, `a_revoked_or_signed_out_account_asks_for_a_sign_in` |
 | Container limits, hosts and settings files | Stand-in engine only | `the_sandbox_reaches_only_the_declared_hosts`, `the_programs_settings_are_written_before_it_starts` |
+| The contract every harness plugin keeps | Tested on the packed plugin | `the_samples_keep_the_harness_contract`, `crates/plugins/tests/harness_contract.rs` |
 | Agreement before anything is sent | Enforced and tested | `nothing_connects_or_answers_before_an_adult_agrees` |
 | Live voice: sound both ways, stop, crash and interruption | Stand-in program only | The helper's own tests, `tools/dev/antigravity_voice_lab.py --rehearse`, and the plugin's `voice_agent_checks` |
 | Live voice: only the owner's account, only after agreeing | Enforced and tested with a stand-in engine | `voice_is_off_until_the_owner_agrees_and_then_theirs_alone`, `turning_voice_off_ends_the_conversation_that_is_running` |
 | Live voice: the interactive program loads WordPerch's tools and permission rules | Seen in the real program, signed out, no network | `tools/dev/antigravity_voice_lab.py --check` |
 | Sign-in with `agy login --no-browser` and a pasted code | Worked with the owner's account in the lab, December 22, 2026 | `tools/dev/antigravity_explain_lab.py --sign-in` |
 | Live voice: Google's first pages are answered as the owner chose, and an unknown page ends the start | Seen in the real program with an invented sign-in and no network, December 24, 2026, for both answers. The stand-in copies that recording. | `pages_test.go` in the helper, `antigravity_question.rs` |
-| Live voice: a real conversation, tools used while talking, a picture on request | **Unproven** | Needs the [owner's live test](#the-owners-live-voice-test) |
+| Live voice: a real conversation, tools used while talking, a picture | Seen in [real calls](providers.md#antigravity-in-real-calls) on December 24, 2026, up to plugin 1.1.4. An answer took about 100 seconds. **Unproven:** the shorter wait since 1.1.6, and interrupting an answer | The rest needs the [owner's live test](#the-owners-live-voice-test) |
 
 Still to do, each with the owner's approval and account:
 

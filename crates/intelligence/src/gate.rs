@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use wordperch_intelligence_api::assistant::models::TIDY;
+use wordperch_intelligence_api::assistant::models::{PLACE, TIDY};
 use wordperch_providers_api::gate::TaskProvider;
 use wordperch_providers_api::turns::{TURN_SECONDS, Used};
 use wordperch_signals::turn::Asked;
@@ -128,6 +128,7 @@ impl<C: crate::Config> Gate<'_, C> {
         self.handle.sent(sent);
         let passages = match self.request.passages {
             0 if self.call.task == TIDY => "your notes".to_owned(),
+            0 if self.call.task == PLACE => "the book’s details".to_owned(),
             0 => "your message".to_owned(),
             1 => "1 passage".to_owned(),
             many => format!("{many} passages"),
@@ -288,7 +289,12 @@ pub async fn run_task<C: crate::Config>(
 
 fn said_so_far(request: &TaskRequest, about: Option<&str>) -> Vec<String> {
     let turns = request.earlier.iter().map(|turn| turn.text.as_str());
-    let asked = [request.question.as_deref(), about, request.known.as_deref()];
+    let asked = [
+        request.question.as_deref(),
+        about,
+        request.known.as_deref(),
+        request.notes.as_deref(),
+    ];
     let asked = asked.into_iter().flatten();
     asked.chain(turns).map(str::to_owned).collect()
 }
@@ -339,6 +345,7 @@ impl Sender<TaskResult> for Tasked<'_> {
             earlier: &earlier.join("\n\n"),
             about: request.about.as_deref(),
             known: request.known.as_deref(),
+            notes: request.notes.as_deref(),
             tools: &request.tools,
             language: &request.language,
         });

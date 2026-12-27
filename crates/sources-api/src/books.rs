@@ -96,6 +96,13 @@ pub struct BookFinding {
     pub record: BookRecord,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fetched {
+    pub source: String,
+    pub version: String,
+    pub records: Vec<BookRecord>,
+}
+
 pub trait Books<D: Db> {
     fn waiting(
         db: &D::Conn,
@@ -113,6 +120,14 @@ pub trait Books<D: Db> {
         now: i64,
     ) -> Result<Option<Ask>, D::Error>;
     fn heard(db: &D::Conn, book: Book<'_>, said: &Said, heard: Heard<'_>, now: i64) -> Result<(), D::Error>;
+    fn advised(
+        db: &D::Conn,
+        book: Book<'_>,
+        said: &Said,
+        number: &Identifier,
+        fetched: Vec<Fetched>,
+        now: i64,
+    ) -> Result<bool, D::Error>;
     fn settle(
         db: &D::Conn,
         book: Book<'_>,

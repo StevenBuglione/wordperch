@@ -41,7 +41,7 @@ A picture travels as [A2UI](https://a2ui.org) 1.0 messages inside a cue. The cue
 | `sound` | Optional. Milliseconds of this answer's audio that had arrived with the word. The event waits for both `at` and `sound`, so an estimate can't fire early. |
 | `surface` | The picture's id. A change keeps the id. A new id is a new idea. |
 | `source` | `quoted` (the book's words), `known` (counted by WordPerch), `reading` (the agent's interpretation) or `whatif` (imagined). |
-| `plain` | The picture in one or two sentences. VoiceOver reads it, captions and search use it, and it stands in if the picture fails. Required with a picture. |
+| `plain` | The picture in one or two sentences. VoiceOver reads it, captions, search and a copied answer use it, the next model reads it, and it stands in if the picture fails. Required with a picture. |
 | `chapter` | The chapter the picture comes from, when there is one. A `reading` picture with a chapter says "Based on chapter 5". Without one it says "From ChatGPT, not the book", with the agent's own name. |
 | `quote` | The exact passage, when the source is `quoted`. On a `reading` picture, the sentence it rests on. |
 | `place` | `{href, start, end}`: where the source line opens the book, with `quote` marked on the page. Send it whenever `chapter` is set, using the start of the chapter if there is no single sentence. Without it the source line is plain text, not a link. |
@@ -162,3 +162,5 @@ A quantity that grows, with one point for each thing counted. The crowd spreads 
 The server saves the words as they are heard, and with each answer up to six of the pictures the voice reached, as message parts of type `card` and kind `picture`. The app draws them from the same catalog, still. A picture is kept as that answer left it, without its open question, so a control the reader moved later doesn't change it. A line quoted more than once in an answer is kept once, at its longest. An answer that played to its end is saved whole. One that was cut off ends at the last word heard.
 
 For a voice whose call wasn't saved, the app hands the words and the pictures to `saveTalk` when the call ends.
+
+A picture worth more than its chat is kept on a notebook page. [What a kept picture can do](notebook.md#what-a-kept-picture-can-do) describes that.

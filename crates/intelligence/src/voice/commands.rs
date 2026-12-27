@@ -18,6 +18,7 @@ pub enum Unclear {
     Action,
     Back,
     Chapter,
+    OnlyNamed,
     Passage,
     Words,
 }

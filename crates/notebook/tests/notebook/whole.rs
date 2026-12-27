@@ -97,6 +97,7 @@ fn a_finished_book_goes_on_one_page_where_every_statement_names_its_source() {
         (page.page.kind.as_str(), page.page.title.as_str()),
         ("book", "The tide book")
     );
+    assert!(!page.page.kind_can_change);
     let parts = parts(&page);
     let names: Vec<&str> = parts.iter().map(|(part, _)| part.as_str()).collect();
     let expected = [

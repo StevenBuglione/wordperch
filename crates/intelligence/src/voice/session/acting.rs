@@ -370,6 +370,7 @@ impl<'a> Acting<'a> {
         };
         let to = match target {
             Target::Unknown => return Ok(unclear(Unclear::Chapter)),
+            Target::OnlyNamed => return Ok(unclear(Unclear::OnlyNamed)),
             Target::Edge(at) => return Ok(outcome(id, name, "edge", json!({"reason": edge(at)}))),
             Target::Found(to) => to,
         };

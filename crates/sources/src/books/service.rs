@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use wordperch_sources_api::Ask;
-use wordperch_sources_api::books::{Book, BookFinding, Books, Choice, Heard, Known, Lookup, Offer, Said};
-use wordperch_sources_api::records::BookRecord;
+use wordperch_sources_api::books::{Book, BookFinding, Books, Choice, Fetched, Heard, Known, Lookup, Offer, Said};
+use wordperch_sources_api::records::{BookRecord, Identifier};
 use wordperch_sources_api::source::{Answer, Introduction};
 use wordperch_store::{Result, Sqlite};
 
@@ -39,6 +39,18 @@ impl Books<Sqlite> for Sources {
     #[inline]
     fn heard(db: &Connection, book: Book<'_>, said: &Said, heard: Heard<'_>, now: i64) -> rusqlite::Result<()> {
         super::answered(db, book, said, heard, now)
+    }
+
+    #[inline]
+    fn advised(
+        db: &Connection,
+        book: Book<'_>,
+        said: &Said,
+        number: &Identifier,
+        fetched: Vec<Fetched>,
+        now: i64,
+    ) -> rusqlite::Result<bool> {
+        super::advised::advised(db, book, said, number, fetched, now)
     }
 
     #[inline]

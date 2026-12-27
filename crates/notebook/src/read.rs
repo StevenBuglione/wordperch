@@ -6,7 +6,7 @@ use wordperch_core::utf16;
 use wordperch_notebook_api::{Ports, Search};
 use wordperch_store::{CachedReads as _, Connection, Result, Sqlite};
 
-use crate::check::INVALID;
+use crate::check::{self, INVALID};
 use crate::model::{Block, Page, author_of, blocks, clip, live_page, written};
 use crate::printed::{self, OF_PAGE, TITLE_OF_PAGE};
 use crate::way;
@@ -19,10 +19,12 @@ const ASKED: usize = 100;
 const CARD: &str = "p.id, p.title, p.kind, p.book_id, p.layout, p.author, p.revision, p.created_at, p.updated_at";
 
 fn card_row(r: &Row<'_>) -> rusqlite::Result<NotePageCard> {
+    let kind: String = r.get(2)?;
     Ok(NotePageCard {
         id: r.get(0)?,
         title: r.get(1)?,
-        kind: r.get(2)?,
+        kind_can_change: check::recasts(&kind),
+        kind,
         book: r.get(3)?,
         chapter: r.get(9)?,
         chapter_title: r.get(10)?,
@@ -41,6 +43,7 @@ pub(crate) fn bare(page: &Page) -> NotePageCard {
         id: page.id.clone(),
         title: page.title.clone(),
         kind: page.kind.clone(),
+        kind_can_change: check::recasts(&page.kind),
         book: page.book.clone(),
         chapter: page.chapter,
         chapter_title: None,
@@ -96,6 +99,7 @@ pub(crate) fn page(db: &Connection, reader: &str, id: &str) -> Result<NotePage> 
     Ok(NotePage {
         page: card,
         chapter_titles: printed::titles(db, &blocks)?,
+        pairs: Vec::new(),
         blocks: blocks.iter().map(Block::wire).collect(),
         links: links(db, reader, id)?,
         linked_from: linked_from(db, reader, id)?,
@@ -151,17 +155,20 @@ pub(crate) fn after(cursor: Option<&str>) -> Result<(i64, String)> {
     Ok((at.parse().map_err(|_| INVALID)?, id.to_owned()))
 }
 
-pub(crate) fn same_books<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
-    let work = P::work(db, book)?;
-    let held = db
+pub(crate) fn books_with_pages(db: &Connection, reader: &str) -> Result<Vec<String>> {
+    Ok(db
         .prepare_cached(
             "SELECT DISTINCT book_id FROM notebook_page
              WHERE principal_id=? AND book_id IS NOT NULL AND deleted_at IS NULL",
         )?
-        .query_map([reader], |r| r.get::<_, String>(0))?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+        .query_map([reader], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn same_books<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str) -> Result<Vec<String>> {
+    let work = P::work(db, book)?;
     let mut same = Vec::new();
-    for known in held {
+    for known in books_with_pages(db, reader)? {
         if P::work(db, &known)? == work {
             same.push(known);
         }
@@ -209,7 +216,7 @@ fn matching(db: &Connection, reader: &str, words: &[String]) -> Result<Vec<i64>>
     Ok(found.unwrap_or_default().into_iter().collect())
 }
 
-fn line_with(text: &str, words: &[String]) -> Option<String> {
+pub(crate) fn line_with(text: &str, words: &[String]) -> Option<String> {
     let line = utf16::lines(text).into_iter().map(utf16::trim).find(|line| {
         let low = line.to_lowercase();
         words.iter().any(|word| low.contains(word))
@@ -293,11 +300,7 @@ pub(crate) fn listed(db: &Connection, reader: &str, only: &Only<'_>, most: usize
 }
 
 pub(crate) fn pages<P: Ports<Sqlite>>(db: &Connection, reader: &str, search: &Search) -> Result<NotePages> {
-    let kind = search
-        .kind
-        .as_deref()
-        .map(|kind| crate::check::kind(Some(kind)))
-        .transpose()?;
+    let kind = search.kind.as_deref().map(|kind| check::kind(Some(kind))).transpose()?;
     let books = search
         .book
         .as_deref()

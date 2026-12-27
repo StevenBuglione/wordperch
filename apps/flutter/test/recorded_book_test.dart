@@ -430,6 +430,31 @@ void main() {
     expect(server.saves.last.headers['WordPerch-Reader'], 'alice');
   });
 
+  recorded('Hearing it to the end finishes it, playing on begins anew', (
+    t,
+    book,
+    ear,
+  ) async {
+    final told = <bool>[];
+    book.finished = told.add;
+    await play(t, book);
+    await book.goToChapter(2);
+    await t.pump();
+    await t.pump();
+    expect(told, isEmpty);
+    ear.signal(MusicSignal.ended);
+    expect(told, [true]);
+    await play(t, book);
+    expect(told, [true, false]);
+    expect(book.here, (part: 0, at: 0));
+
+    ear.signal(MusicSignal.ended);
+    ear.signal(MusicSignal.ended);
+    await book.goToChapter(1);
+    await play(t, book);
+    expect(told.where((over) => !over), hasLength(1));
+  });
+
   recorded('Only a recording that ran to its end goes on', (
     t,
     book,

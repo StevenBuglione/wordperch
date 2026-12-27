@@ -4,8 +4,10 @@ mod change;
 #[cfg(feature = "contract")]
 pub mod contract;
 mod diary;
+mod pair;
 mod ports;
 mod quiet;
+mod recall;
 mod tidy;
 mod way;
 mod whole;
@@ -13,10 +15,12 @@ mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
 pub use diary::{Diary, DiaryEntry, DiaryKept, DiaryLine, DiaryPlace, DiaryState, DiaryWish};
+pub use pair::{OtherLine, Pair, Side};
 pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use quiet::{
     Asks, Choice, ComesBack, Offered, Passed, QUESTION_GONE, Settled, Unsettled, Wonder, Wondered, Wonders,
 };
+pub use recall::{Recall, Recalled};
 pub use tidy::{
     Asking, Excerpt, KnownBlock, KnownPage, OpenQuestion, Packet, Passage, Reading, StorySoFar, Tidied, Tidying,
 };
@@ -26,8 +30,8 @@ pub use writing::{Beside, Line, LineKind, Tweak, Wish, Writing};
 
 use serde_json::Value;
 use wordperch_contract::types::{
-    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NoteScrap, NotebookHome,
-    NotebookWay,
+    BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NotePair, NoteScrap,
+    NotebookHome, NotebookWay,
 };
 use wordperch_core::db::Db;
 
@@ -73,6 +77,9 @@ pub trait Notebook<D: Db> {
     fn undo(db: &D::Conn, reader: &str, change: &str, now: i64) -> Result<NotePageUndone, D::Failure>;
 
     fn readable<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
+    fn recalled<P: Ports<D>>(db: &D::Conn, reader: &str, recall: &Recall) -> Result<Vec<Recalled>, D::Failure>;
+    fn pairs<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<Vec<NotePair>, D::Failure>;
+    fn remove_pair(db: &D::Conn, reader: &str, pair: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
 
     fn diary(db: &D::Conn, reader: &str, page: &str) -> Result<Diary, D::Failure>;

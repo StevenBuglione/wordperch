@@ -31,7 +31,9 @@ class ShelfGrid extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
     child: LayoutBuilder(
       builder: (context, box) {
-        final columns = giantText(context) ? 2 : across;
+        final fewer =
+            giantText(context) || coversShown(context) != CoversShown.grid;
+        final columns = fewer ? 2 : across;
         final cell = (box.maxWidth - 18 * (columns - 1)) / columns;
         return Column(
           spacing: named ? 28 : 22,
@@ -242,7 +244,7 @@ class ShelfLine extends StatelessWidget {
                           text(
                             line,
                             PhoneText.second.size,
-                            lines: large ? 2 : 1,
+                            lines: large ? 3 : 1,
                             color: quiet(context),
                             tracking: -.2,
                           ),

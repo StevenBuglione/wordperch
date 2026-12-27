@@ -22,6 +22,12 @@ extension SourceWords on ReaderStrings {
       final more = titles.length - 1;
       return '${shortName(titles.first)}${more == 0 ? '' : ' +$more'}';
     }
+    if (first.kind == SourceKind.note) {
+      final titles = {for (final source in sources) ?source.noteTitle};
+      if (titles.isEmpty) return answerMarkNote;
+      final more = titles.length - 1;
+      return '${shortName(titles.first)}${more == 0 ? '' : ' +$more'}';
+    }
     final spans = chapterSpans(sources);
     if (spans.isEmpty) {
       final label = first.label;
@@ -42,11 +48,19 @@ extension SourceWords on ReaderStrings {
     if (source.kind == SourceKind.chat) {
       return source.chatTitle ?? answerMarkChat;
     }
+    if (source.kind == SourceKind.note) {
+      final title = source.noteTitle;
+      if (title != null) return answerFromNote(title);
+      return source.page == null ? answerNoteDeleted : answerFromNoteLine;
+    }
     return namedChapter(this, source.chapter, source.title) ??
         source.label.replaceAll(' · ', ', ');
   }
 
   String nameOf(AnswerSource source) {
+    if (source.kind == SourceKind.note) {
+      return source.quote ?? source.noteTitle ?? placeOf(source);
+    }
     final label = source.label.trim();
     final web = source.kind == SourceKind.web;
     return label.isEmpty || web && label == source.url

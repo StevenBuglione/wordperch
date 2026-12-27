@@ -8,6 +8,12 @@ import 'room.dart';
 
 abstract final class WideColumn {
   static const reading = 860.0, words = 720.0, whole = double.infinity;
+  static const _nearly = 80.0;
+
+  static double talk(double width) {
+    final room = width - 2 * WideRoom.side(width);
+    return room <= words + _nearly ? whole : words;
+  }
 
   static double side(BuildContext context, {double most = whole}) {
     if (!displayOf(context).roomy) return UiEdge.page;

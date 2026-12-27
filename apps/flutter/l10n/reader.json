@@ -1,4 +1,8 @@
 {
+  "couchCannotPlay": {
+    "en": "Can’t play",
+    "es": "No disponible"
+  },
   "couchHowWasIt": {
     "en": "How was it?",
     "es": "¿Qué te pareció?"
@@ -1827,6 +1831,10 @@
     "en": "Which chapter? Say its number, or “next chapter”.",
     "es": "¿Qué capítulo? Di su número o «siguiente capítulo»."
   },
+  "voiceChaptersOnlyNamed": {
+    "en": "This book’s chapters have names, not numbers.",
+    "es": "Los capítulos de este libro tienen nombre, no número."
+  },
   "voiceUnclearPassage": {
     "en": "It isn’t clear which passage you mean, so nothing was saved. Try again.",
     "es": "No está claro a qué pasaje te refieres, así que no se guardó nada. Inténtalo de nuevo."
@@ -2294,6 +2302,14 @@
   "connectQuestionPassed": {
     "en": "%1$s has this answer. To change it, use your %1$s settings.",
     "es": "%1$s tiene esta respuesta. Para cambiarla, usa los ajustes de %1$s."
+  },
+  "aiMessageTooLong": {
+    "en": "Too long: %1$s of %2$s characters",
+    "es": "Demasiado largo: %1$s de %2$s caracteres"
+  },
+  "aiMessageLength": {
+    "en": "%1$s of %2$s characters",
+    "es": "%1$s de %2$s caracteres"
   },
   "connectTermsTitle": {
     "en": "Before you connect %1$s",
@@ -5815,6 +5831,18 @@
     "en": "Changed above",
     "es": "Cambiado arriba"
   },
+  "pagesPictureOn": {
+    "en": "Picture on “%1$s”",
+    "es": "Imagen de «%1$s»"
+  },
+  "pagesReplaceOn": {
+    "en": "Replace the picture on “%1$s”",
+    "es": "Reemplazar la imagen de «%1$s»"
+  },
+  "pagesKeepBoth": {
+    "en": "Keep both on “%1$s”",
+    "es": "Guardar las dos en «%1$s»"
+  },
   "pagesTalkAbout": {
     "en": "Let’s talk about my notes on “%1$s”.",
     "es": "Hablemos de mis notas sobre «%1$s»."
@@ -5867,6 +5895,22 @@
     "en": "Linked from",
     "es": "Enlazada desde"
   },
+  "pagesPairs": {
+    "en": "In another book",
+    "es": "En otro libro"
+  },
+  "pagesPairThere": {
+    "en": "Open the note",
+    "es": "Abrir la nota"
+  },
+  "pagesPairRemove": {
+    "en": "Remove",
+    "es": "Quitar"
+  },
+  "pagesPairRemoved": {
+    "en": "Removed. It won’t be suggested again.",
+    "es": "Quitado. No se volverá a sugerir."
+  },
   "pagesGone": {
     "en": "This page was deleted.",
     "es": "Esta página se eliminó."
@@ -5878,6 +5922,18 @@
   "pagesIdea": {
     "en": "Idea",
     "es": "Idea"
+  },
+  "pagesAbout": {
+    "en": "What it’s about",
+    "es": "De qué trata"
+  },
+  "pagesAboutAnything": {
+    "en": "Anything",
+    "es": "Cualquier cosa"
+  },
+  "pagesStory": {
+    "en": "Story so far",
+    "es": "La historia hasta ahora"
   },
   "pagesPerson": {
     "en": "Person",
@@ -6595,6 +6651,10 @@
     "en": "Another chat",
     "es": "Otro chat"
   },
+  "answerMarkNote": {
+    "en": "Your notes",
+    "es": "Tus notas"
+  },
   "answerShowPassage": {
     "en": "Show the passage",
     "es": "Mostrar el pasaje"
@@ -6654,6 +6714,26 @@
   "answerOpenChat": {
     "en": "Open chat",
     "es": "Abrir el chat"
+  },
+  "answerOpenNote": {
+    "en": "Open your note",
+    "es": "Abrir tu nota"
+  },
+  "answerFromNote": {
+    "en": "From your note “%1$s”",
+    "es": "De tu nota «%1$s»"
+  },
+  "answerFromNoteLine": {
+    "en": "From your notes",
+    "es": "De tus notas"
+  },
+  "answerFromNotes": {
+    "en": "From %1$s of your notes",
+    "es": "De %1$s de tus notas"
+  },
+  "answerNoteDeleted": {
+    "en": "From a note you deleted",
+    "es": "De una nota que eliminaste"
   },
   "answerSending": {
     "en": "Sending your question",
@@ -8091,6 +8171,10 @@
     "en": "%1$sh %2$sm",
     "es": "%1$s h %2$s min"
   },
+  "libraryListenAgain": {
+    "en": "Listen Again",
+    "es": "Volver a escuchar"
+  },
   "couchStart": {
     "en": "Start",
     "es": "Empezar"
@@ -9007,6 +9091,14 @@
     "en": "Show My Book Instead",
     "es": "Mostrar mi libro"
   },
+  "watchMinimize": {
+    "en": "Minimize",
+    "es": "Minimizar"
+  },
+  "watchOpenPlayer": {
+    "en": "Open Player",
+    "es": "Abrir el reproductor"
+  },
   "watchPlayWhich": {
     "en": "Play %1$s",
     "es": "Ver %1$s"
@@ -9185,6 +9277,42 @@
   "phoneAskAboutChaptersNote": {
     "en": "Now and then, one short question about a chapter you finished. It stops by itself if you leave three in a row.",
     "es": "De vez en cuando, una pregunta corta sobre un capítulo que terminaste. Se detiene sola si dejas tres seguidas."
+  },
+  "addingAiAsk": {
+    "en": "Let AI look for this book?",
+    "es": "¿Dejar que la IA busque este libro?"
+  },
+  "addingAiAskMany": {
+    "en": "Let AI look for these books?",
+    "es": "¿Dejar que la IA busque estos libros?"
+  },
+  "addingAiNote": {
+    "en": "Your own AI account gets the title, the author, what the file says about itself and any matches, never the book’s text. This counts for later books too.",
+    "es": "Tu propia cuenta de IA recibe el título, el autor, lo que el archivo dice de sí mismo y las coincidencias, nunca el texto del libro. Vale también para los próximos libros."
+  },
+  "addingAiYes": {
+    "en": "Let it look",
+    "es": "Dejar que busque"
+  },
+  "addingAiNo": {
+    "en": "No, thanks",
+    "es": "No, gracias"
+  },
+  "addingAiLooking": {
+    "en": "AI is looking. You can follow it in AI activity.",
+    "es": "La IA está buscando. Puedes seguirlo en la actividad de la IA."
+  },
+  "addingAiDeclined": {
+    "en": "AI won’t be asked. You can change this in AI & voice.",
+    "es": "No se preguntará a la IA. Puedes cambiarlo en IA y voz."
+  },
+  "phoneLookForBooks": {
+    "en": "Look for books I add",
+    "es": "Buscar los libros que añado"
+  },
+  "phoneLookForBooksNote": {
+    "en": "When a book isn’t found or its place is unclear. AI gets its title, its author, what the file says about itself and any matches, never its text.",
+    "es": "Cuando un libro no se encuentra o no está claro dónde va. La IA recibe su título, su autor, lo que el archivo dice de sí mismo y las coincidencias, nunca su texto."
   },
   "quietAboutNamed": {
     "en": "About %1$s",
@@ -9725,6 +9853,34 @@
   "aiAccessChecked": {
     "en": "I’ve checked",
     "es": "Ya lo comprobé"
+  },
+  "aiHistoryTitle": {
+    "en": "Recent sign-ins",
+    "es": "Inicios de sesión recientes"
+  },
+  "aiHistoryIn": {
+    "en": "Signed in",
+    "es": "Sesión iniciada"
+  },
+  "aiHistoryOut": {
+    "en": "Signed out",
+    "es": "Sesión cerrada"
+  },
+  "aiHistoryKeyIn": {
+    "en": "Key added",
+    "es": "Clave añadida"
+  },
+  "aiHistoryKeyOut": {
+    "en": "Key removed",
+    "es": "Clave quitada"
+  },
+  "aiHistoryRefused": {
+    "en": "%1$s asked for a new sign-in",
+    "es": "%1$s pidió iniciar sesión de nuevo"
+  },
+  "aiHistoryKeyRefused": {
+    "en": "%1$s refused the key",
+    "es": "%1$s rechazó la clave"
   },
   "aiAccountUnsure": {
     "en": "Couldn’t confirm removal. Check access at %1$s.",

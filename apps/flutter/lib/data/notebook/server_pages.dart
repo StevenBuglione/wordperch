@@ -85,6 +85,10 @@ class ServerPages implements PagesRemote {
   ).change;
 
   @override
+  Future<void> removePair(String pair) =>
+      api.get(Operation.removeNotePair, path: {'pair': pair}, reader: reader);
+
+  @override
   Future<List<PastChange>> history(String page) async => [
     for (final change in items(
       await api.get(Operation.notePageHistory, path: {'page': page}),

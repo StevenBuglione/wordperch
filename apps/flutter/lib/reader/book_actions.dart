@@ -264,10 +264,7 @@ class _BookActions extends State<BookActions> {
   void openLoans(Lending lending, BookLoans loans) {
     final kept = widget.answers, changed = widget.session.refresh;
     open((context) async {
-      final given = await showPage<bool>(
-        context,
-        LoanPage(lending, loans, changed),
-      );
+      final given = await showLoans(context, lending, loans, changed);
       if (given == true) return BookMenuResult.returned;
       if (context.mounted) await kept?.askLoans();
       return null;

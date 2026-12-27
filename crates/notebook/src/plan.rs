@@ -30,6 +30,13 @@ pub(crate) struct LayoutWas {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct KindWas {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kind: Option<String>,
+    pub(crate) became: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Moved {
     pub(crate) id: String,
     pub(crate) sort: String,
@@ -46,6 +53,8 @@ pub(crate) struct Before {
     pub(crate) title: Option<TitleWas>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) layout: Option<LayoutWas>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) kind: Option<KindWas>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) added: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -54,6 +63,12 @@ pub(crate) struct Before {
     pub(crate) changed: Vec<Block>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) moved: Vec<Moved>,
+}
+
+impl Before {
+    pub(crate) fn recast(&self) -> bool {
+        self.kind.as_ref().is_some_and(|was| was.kind.is_some())
+    }
 }
 
 #[derive(Debug, Default)]
@@ -200,6 +215,7 @@ impl Plan {
             }
             NoteOperation::Title(op) => self.title(&op.title, places),
             NoteOperation::Layout(op) => self.layout(&op.layout),
+            NoteOperation::Kind(op) => self.recast(&op.kind),
         }
     }
 
@@ -367,6 +383,14 @@ impl Plan {
         Ok(())
     }
 
+    fn recast(&mut self, kind: &str) -> Result<()> {
+        if self.tidying() {
+            return Err(READERS);
+        }
+        self.page.kind = check::recast(&self.page.kind, kind)?;
+        Ok(())
+    }
+
     fn check_size(&self) -> Result<()> {
         let was = self.was.as_ref().map_or(&[][..], |(_, blocks)| blocks);
         let count = self.blocks.len() > check::BLOCKS && self.blocks.len() > was.len();
@@ -433,6 +457,12 @@ impl Plan {
                 change: was.layout_change.clone(),
             });
             change.clone_into(&mut page.layout_change);
+        }
+        if was.is_none_or(|was| was.kind != page.kind) {
+            before.kind = Some(KindWas {
+                kind: was.map(|was| was.kind.clone()),
+                became: page.kind.clone(),
+            });
         }
         if was.is_none_or(|was| was.deleted_at != page.deleted_at) {
             before.deleted = was.map(|was| was.state_change.clone());

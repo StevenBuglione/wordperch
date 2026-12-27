@@ -4,15 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/films.dart';
 import '../../data/watching.dart';
-import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../../ui/wp_symbol.dart' show WpSymbol;
 import '../corners/icons.dart';
 import '../i18n/language.dart';
-import '../tv/panel.dart';
 import '../tv/pause/cards.dart';
 import '../tv/pause/desk.dart';
+import '../tv/pause/speed.dart' show showTvChoice;
 import 'couch_cards.dart';
+import 'film_told.dart';
 import 'scene_card.dart';
 import 'track_names.dart';
 import 'words.dart';
@@ -40,8 +40,8 @@ class FilmPanels {
           value: _now(subtitles, player.subtitle) ?? words.watchSubtitlesOff,
           icon: Icons.closed_caption_outlined,
           symbol: null,
-          run: () =>
-              unawaited(chooseSubtitles(context, player).whenComplete(chosen)),
+          run: (button) =>
+              unawaited(chooseSubtitles(button, player).whenComplete(chosen)),
         ),
       if (sounds.length > 1)
         (
@@ -49,8 +49,8 @@ class FilmPanels {
           value: _now(sounds, player.sound),
           icon: Icons.volume_up_outlined,
           symbol: null,
-          run: () =>
-              unawaited(chooseSound(context, player).whenComplete(chosen)),
+          run: (button) =>
+              unawaited(chooseSound(button, player).whenComplete(chosen)),
         ),
     ];
   }
@@ -93,7 +93,7 @@ class FilmPanels {
     FilmPanel.info,
     words.tvPauseInfo,
     width: PauseToolCard.width,
-    beside: _About(about),
+    beside: FilmTold(watching.films, about),
     cards: [
       _tool(
         words.watchBeginning,
@@ -159,41 +159,6 @@ class FilmPanels {
   );
 }
 
-class _About extends StatelessWidget {
-  const _About(this.about);
-  final VideoWork about;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      gap(6),
-      FittedWords(
-        filmFacts(context.words, about).join('  ·  '),
-        27,
-        weight: FontWeight.w600,
-        height: 1.25,
-        lines: 1,
-        book: false,
-      ),
-      gap(14),
-      if (about.summary case final summary?)
-        Expanded(
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: 1.15,
-            child: text(
-              summary,
-              29,
-              height: 1.4,
-              color: white.withValues(alpha: .86),
-              lines: 4,
-            ),
-          ),
-        ),
-    ],
-  );
-}
-
 Future<void> chooseSubtitles(BuildContext context, FilmPlayer player) async {
   final words = context.words;
   final chosen = await _choose(context, words.watchSubtitles, [
@@ -215,28 +180,17 @@ Future<void> chooseSound(BuildContext context, FilmPlayer player) async {
 }
 
 Future<String?> _choose(
-  BuildContext context,
+  BuildContext button,
   String title,
   List<({String id, String name})> all,
   String? now,
-) => showTvPanel<String>(
-  context,
-  (context) => TvPanel(
+) async {
+  final chosen = await showTvChoice(
+    button,
     title,
-    ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
-      children: [
-        for (final (i, one) in all.indexed)
-          TvLine(
-            one.name,
-            icon: one.id == now ? Icons.check : null,
-            inset: one.id == now ? 0 : 52,
-            first: one.id == now || now == null && i == 0,
-            run: () => Navigator.pop(context, one.id),
-          ),
-      ],
-    ),
-  ),
-  dims: false,
-);
+    all,
+    all.where((one) => one.id == now).firstOrNull,
+    (one) => one!.name,
+  );
+  return chosen?.id;
+}

@@ -62,7 +62,10 @@ import chat_lab_story as story  # noqa: E402
 from chat_lab_frames import Tap  # noqa: E402
 
 PROGRAMS = {"claude": "Claude", "codex": "ChatGPT"}
-MODELS = {"claude": "sonnet", "codex": None}
+MODELS = {"claude": "sonnet", "codex": None, "opencode": None}
+# OpenCode runs a reader's own OpenRouter key. Only the round (round_lab.py) asks it anything.
+LABELS = PROGRAMS | {"opencode": "OpenRouter"}
+ACCOUNTS = {"claude": "claude", "codex": "codex", "opencode": "openrouter"}
 HELPERS = ("prepare", "bridge", "egress", "claudelaunch", "relay")
 ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
 ANSWER_SECONDS, STOP_AFTER_SECONDS = 420, 12
@@ -348,7 +351,7 @@ class Lab:
 
     def offers_a_catch_up(self, program):
         """Puts the reader where a catch-up can be asked for, by this program. Looking asks nothing."""
-        self.prefer(defaultModel=f"account:{program}")
+        self.prefer(defaultModel=f"account:{ACCOUNTS[program]}")
         self.stop_reading()
         state = self.mine(f"books/{self.settings()['book']}/catch-up")["state"]
         require(state == "unasked", f"The lab's server offers no catch-up at the reader's place: {state}")
@@ -465,7 +468,7 @@ class Lab:
 
     def connection(self, program):
         found = self.both("me/ai", timeout=120)["connections"]
-        return next((one for one in found if one["provider"] == program), None)
+        return next((one for one in found if one["provider"] == ACCOUNTS[program]), None)
 
     def plugin(self, program):
         """The plugin installed for this program, and whether it is this checkout's."""
@@ -478,7 +481,7 @@ class Lab:
         """Updates the installed plugin to this checkout's, the way the app does. The server checks the package, keeps the
         old one to go back to and writes its own record. Sign-ins aren't part of a plugin."""
         was = self.plugin(program)
-        require(was, f"{PROGRAMS[program]}'s plugin isn't installed in the lab. The owner runs setup first")
+        require(was, f"{LABELS[program]}'s plugin isn't installed in the lab. The owner runs setup first")
         if not was["current"]:
             offered = next((one for one in self.owners("admin/plugin-updates")["available"]
                             if (one["kind"], one["id"]) == ("PLUGIN", was["id"])), None)
@@ -521,18 +524,23 @@ class Lab:
         if not ready or ready["state"] != "ready":
             self._install(program)
         # The lab's owner lets its one reader use this account. ChatGPT stays with that reader alone.
-        self.both("admin/settings", method="PUT", body={"claude": {"claudeReaders": True}, "codex": {"codexOperator": True}}[program])
-        connection = self.connection(program)
-        require(connection, f"The lab's server doesn't offer {PROGRAMS[program]}")
+        self.both("admin/settings", method="PUT", body={"claude": {"claudeReaders": True}, "codex": {"codexOperator": True},
+                                                          "opencode": {"readerOpenCode": {"on": True}}}[program])
+        if program == "opencode":
+            owner.agree("Use OpenRouter's free models only", ["Free models may keep what is sent and use it to improve their service.",
+                                                              "The lab sends them made-up books and nothing else."])
+            self.prefer(openRouterFreeOnly=True, openRouterFreeAcceptedAt=int(time.time()))
+        account, connection = ACCOUNTS[program], self.connection(program)
+        require(connection, f"The lab's server doesn't offer {LABELS[program]}")
         if connection["state"] == "connected":
             return
         if (told := connection.get("disclosure")) and not told["agreed"]:
             adult = ["You are 18 or older."] if told["adultsOnly"] else []
-            owner.agree(f"Connect {PROGRAMS[program]}", [*told["points"], *adult])
-            self.both(f"me/ai/{program}/agreement", method="POST", body={"version": told["version"], "adult": told["adultsOnly"]})
-        flow = self.both(f"me/ai/{program}/sign-in", method="POST", timeout=120)
+            owner.agree(f"Connect {LABELS[program]}", [*told["points"], *adult])
+            self.both(f"me/ai/{account}/agreement", method="POST", body={"version": told["version"], "adult": told["adultsOnly"]})
+        flow = self.both(f"me/ai/{account}/sign-in", method="POST", timeout=120)
         code = owner.sign_in(flow["authorizeUrl"], flow.get("userCode"))
-        done = self.both(f"me/ai/{program}/sign-in/{flow['flow']}", body={"code": code}, timeout=900)
+        done = self.both(f"me/ai/{account}/sign-in/{flow['flow']}", body={"code": code}, timeout=900)
         require(done["state"] == "connected", f"The sign-in ended as {done['state']}")
 
     def _install(self, program):
@@ -543,15 +551,15 @@ class Lab:
             if found["state"] == "ready":
                 return True
             last = found.get("lastCheck") or {}
-            require(last.get("outcome") != "failed", f"{PROGRAMS[program]} couldn't be installed: {last.get('reasons')}")
+            require(last.get("outcome") != "failed", f"{LABELS[program]} couldn't be installed: {last.get('reasons')}")
             return False
         time.sleep(1)
         if not ready() and not (self.readiness(program)[0] or {}).get("installing"):
             self.owners(f"admin/agent-runtime/{program}/update", method="POST")
-        wait_until(f"{PROGRAMS[program]} to be installed", 900, ready, 1)
+        wait_until(f"{LABELS[program]} to be installed", 900, ready, 1)
 
     def sign_out(self, program):
-        self.both(f"me/ai/{program}", method="DELETE", timeout=120)
+        self.both(f"me/ai/{ACCOUNTS[program]}", method="DELETE", timeout=120)
         return self.connection(program)["state"]
 
 
@@ -616,8 +624,8 @@ class Chat:
 
     def begin(self):
         offered = self.lab.both("me/ai/models", timeout=120).get("accounts") or []
-        account = f"account:{self.program}"
-        require(any(one["id"] == account for one in offered), f"The lab's server offers no {PROGRAMS[self.program]} account to chat with")
+        account = f"account:{ACCOUNTS[self.program]}"
+        require(any(one["id"] == account for one in offered), f"The lab's server offers no {LABELS[self.program]} account to chat with")
         self.choice = {"account": account, "model": MODELS[self.program]}
         book = self.lab.settings()["book"]
         self.thread = self.lab.mine("me/ai/threads", body={"mode": "ask", "book": book, "choice": self.choice})["id"]
@@ -626,13 +634,14 @@ class Chat:
         with self.tap.lock:
             return self.tap.runs[before] if len(self.tap.runs) > before else None
 
-    def ask(self, question, stop=False):
+    def ask(self, question, stop=False, about=None):
         before, operation = len(self.tap.runs), str(uuid4())
         # From here on something may be sent, whatever happens to this process.
         self.attempts.mark(self.program, True)
         asked_at = time.time()
         sent = self.lab.mine(f"me/ai/threads/{self.thread}/messages", timeout=120,
-                             body={"text": question, "operationId": operation, "choice": self.choice})
+                             body={"text": question, "operationId": operation, "choice": self.choice}
+                             | ({"context": [about]} if about else {}))
         stopped = self._stop(before, sent["task"]) if stop else None
         page = wait_until("the answer", ANSWER_SECONDS, self._finished, .3)
         time.sleep(.5)
@@ -725,6 +734,7 @@ class Chat:
                 "tools": [{name: part.get(name) for name in ("tool", "label", "input", "state", "result")}
                           for part in parts if part["type"] == "tool_call"],
                 "text": "".join(part["text"] for part in parts if part["type"] == "text"),
+                "pictures": [part["data"] for part in parts if part["type"] == "card" and part.get("kind") == "picture"],
                 "problem": next((part["code"] for part in parts if part["type"] == "problem"), None),
                 "firstSeconds": first, "firstSignOfLifeSeconds": min(
                     (at for kind, at in first.items() if kind in ("step", "text", "reasoning", "tool")), default=None),
@@ -942,6 +952,10 @@ class AtTheTerminal:
         require(input("Type yes to agree: ").strip().lower() == "yes", "Nothing was agreed to")
 
     def sign_in(self, address, code):
+        if "openrouter.ai" in address:
+            from getpass import getpass
+            print(f"\nMake a key with a credit limit yourself, at:\n  {address}")
+            return getpass("Paste the key (it isn't shown): ").strip()
         print(f"\nOpen this address yourself and sign in:\n  {address}")
         if code:
             print(f"Enter this code there: {code}\nWaiting for you to finish.")
@@ -955,16 +969,16 @@ class StandInOwner:
         require(points, f"Nothing was shown to agree to: {what}")
 
     def sign_in(self, address, code):
-        return "" if code else "standin-code#rehearsal"
+        return "" if code else "sk-or-v1-" + "5e" * 32 if "openrouter.ai" in address else "standin-code#rehearsal"
 
 
-def stand_ins(lab, made, notes=""):
+def stand_ins(lab, made, notes="", programs=tuple(PROGRAMS)):
     """Makes the stand-in programs in the folder `made`, and recipes that name them. Gives each program's files.
 
     `supply` puts them where the server keeps its downloads, so nothing is fetched. The server clears that folder of
     programs that aren't approved, so each program's files go there just before its setup."""
     from agent_recipes import LIBRARIES, LOADERS, archive, bundled, library_package, pin
-    wanted, files = f"linux/{architecture()}", {program: [] for program in PROGRAMS}
+    wanted, files = f"linux/{architecture()}", {program: [] for program in programs}
     point = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d030107034200") + b"\4" + b"\5" * 64
     key = hashlib.sha256(point).hexdigest()[:16]
     state = {"registry": {"address": "localhost/rehearsal", "keys": [base64.b64encode(point).decode()]}, "programs": {}}
@@ -973,17 +987,20 @@ def stand_ins(lab, made, notes=""):
         files[program].append(file)
         return pin(file)
 
-    for program in PROGRAMS:
+    for program in programs:
         recipe = bundled(program)
         recipe["revision"] += 1
         download = recipe["downloads"][wanted]
         built = made / program
         go_build("chatstub", built, f"-X main.version={recipe['version']}" + (f" -X main.notes={notes}" if notes else ""))
-        if program == "claude":
-            package = made / "libc.deb"
+        if program != "codex":
+            package = made / f"libc-{program}.deb"
             names = [LOADERS[wanted], *LIBRARIES]
             library_package(package, names)
             download["libraries"] = [download["libraries"][0] | {"sha256": pinned(program, package), "files": names}]
+            if program == "opencode":
+                archive(made / "opencode.tar.gz", "opencode", built.read_bytes())
+                built = made / "opencode.tar.gz"
         else:
             for name in ("codex", "codex-code-mode-host"):
                 archive(made / f"{name}.tar.gz", name, built.read_bytes())

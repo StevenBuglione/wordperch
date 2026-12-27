@@ -376,6 +376,7 @@ class PageWriter extends ChangeNotifier {
         if (!_closed) notifyListeners();
       } on ApiFailure catch (error) {
         if (_closed) return;
+        if (error.code == 'book_not_found') return _wait();
         if (error.status == 404) {
           await _rebear(draft);
           continue;
@@ -396,6 +397,12 @@ class PageWriter extends ChangeNotifier {
           notifyListeners();
           continue;
         }
+        if (error.status == 400 && draft.refusedKind()) {
+          _trouble = null;
+          await _keep();
+          if (!_closed) notifyListeners();
+          continue;
+        }
         if (const {400, 409, 413, 422}.contains(error.status)) {
           draft.refused();
           await _keep();
@@ -414,6 +421,22 @@ class PageWriter extends ChangeNotifier {
     _say(PageTrouble.waiting);
     _later(Duration(seconds: _delay));
     _delay = (_delay * 2).clamp(2, 60);
+  }
+
+  Future<void> removePair(String pair) async {
+    await remote.removePair(pair);
+    final draft = _draft;
+    if (draft == null || _closed) return;
+    draft.receive(
+      draft.base.copy(
+        pairs: [
+          for (final kept in draft.base.pairs)
+            if (kept.id != pair) kept,
+        ],
+      ),
+    );
+    await _keep();
+    if (!_closed) notifyListeners();
   }
 
   Future<void> _bear(PageDraft draft) async {
@@ -437,6 +460,10 @@ class PageWriter extends ChangeNotifier {
     final card = PageCard.fresh(
       _id,
       book: now.card.book,
+      kind: switch (now.card.kind) {
+        PageKind.book => PageKind.page,
+        final kind => kind,
+      },
       now: DateTime.now().millisecondsSinceEpoch,
     );
     final blocks = now.blocks;

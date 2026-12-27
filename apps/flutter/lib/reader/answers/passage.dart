@@ -308,7 +308,9 @@ class _PassageCardState extends State<PassageCard> {
         spacing: 3,
         children: [
           Text(words.nameOf(source), style: look.small),
-          if (source.quote case final quote?) Text(quote, style: look.cell),
+          if (source.quote case final quote?
+              when source.kind != SourceKind.note)
+            Text(quote, style: look.cell),
         ],
       );
 
@@ -318,6 +320,7 @@ class _PassageCardState extends State<PassageCard> {
     final label = switch (source.kind) {
       SourceKind.web => words.answerOpenSite(source.site),
       SourceKind.chat => words.answerOpenChat,
+      SourceKind.note => words.answerOpenNote,
       SourceKind.book => words.answerOpenPage,
     };
     final accent = Tones.of(context).accent;

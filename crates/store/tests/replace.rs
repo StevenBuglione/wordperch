@@ -13,12 +13,22 @@ use wordperch_store::replace::{
 };
 use wordperch_store::{DATABASE_FILE, Store, UPGRADE_COPY, migrate, snapshot};
 
+#[path = "replace/admitted.rs"]
+mod admitted;
+#[path = "replace/closed.rs"]
+mod closed;
 #[path = "replace/helpers.rs"]
 mod helpers;
+#[path = "replace/links.rs"]
+mod links;
 #[path = "replace/narrowed.rs"]
 mod narrowed;
+#[path = "replace/older.rs"]
+mod older;
 #[path = "replace/passkeys.rs"]
 mod passkeys;
+#[path = "replace/private_books.rs"]
+mod private_books;
 #[path = "replace/roles.rs"]
 mod roles;
 #[path = "replace/withdrawn.rs"]
@@ -37,7 +47,7 @@ struct Install {
 }
 
 impl Install {
-    fn new() -> Self {
+    fn empty() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let install = Self {
             root: dir.path().to_owned(),
@@ -45,6 +55,11 @@ impl Install {
         };
         fs::create_dir_all(install.state()).unwrap();
         migrate(&install.state(), &install.assets()).unwrap();
+        install
+    }
+
+    fn new() -> Self {
+        let install = Self::empty();
         fs::create_dir_all(install.assets().join("originals")).unwrap();
         fs::write(install.original(), ORIGINAL).unwrap();
         install.sql(&format!(

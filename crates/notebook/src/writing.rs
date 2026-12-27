@@ -145,18 +145,9 @@ impl Guard {
 
     fn quote(&self, text: &str) -> Result<Words> {
         let (read, found) = self.found(text).ok_or(QUOTE)?;
+        let source = cited(read, &found);
         let mut words = Words::new("passage", found.text);
-        words.sources = vec![NoteSource {
-            kind: "passage".to_owned(),
-            id: None,
-            thread: None,
-            book: Some(read.book.clone()),
-            edition: Some(read.place.edition.clone()),
-            href: Some(found.href),
-            start: Some(found.start),
-            end: Some(found.end),
-            chapter: found.chapter,
-        }];
+        words.sources = vec![source];
         Ok(words)
     }
 
@@ -168,7 +159,37 @@ impl Guard {
         let text = if utf16::is_blank(&line.text) { plain } else { &line.text };
         let mut words = Words::new("picture", self.said(text)?);
         words.fields = drawn.clone().into_iter().collect::<BTreeMap<_, _>>();
+        let quote = drawn.get("quote").and_then(Value::as_str);
+        words.sources = match (quote.and_then(|quote| self.found(quote)), self.books.as_slice()) {
+            (Some((read, found)), _) => vec![cited(read, &found)],
+            (None, [read]) => vec![NoteSource {
+                kind: "passage".to_owned(),
+                id: None,
+                thread: None,
+                book: Some(read.book.clone()),
+                edition: None,
+                href: None,
+                start: None,
+                end: None,
+                chapter: drawn.get("chapter").and_then(Value::as_i64),
+            }],
+            (None, _) => Vec::new(),
+        };
         Ok(words)
+    }
+}
+
+fn cited(read: &Read, found: &Found) -> NoteSource {
+    NoteSource {
+        kind: "passage".to_owned(),
+        id: None,
+        thread: None,
+        book: Some(read.book.clone()),
+        edition: Some(read.place.edition.clone()),
+        href: Some(found.href.clone()),
+        start: Some(found.start),
+        end: Some(found.end),
+        chapter: found.chapter,
     }
 }
 

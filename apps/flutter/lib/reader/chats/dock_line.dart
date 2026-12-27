@@ -30,12 +30,13 @@ class DockLine extends InheritedWidget {
     final line = _of(context);
     if (displayOf(context).roomy) {
       return PhoneChrome.clearanceOf(context) +
-          (composing ? line.desk.height.value + 6 : 0);
+          (composing ? line.desk.height.value + 6 + line.desk.above.value : 0);
     }
     final below = PhoneChrome.clearanceOf(context) > 0 ? line.safeBottom : 0.0;
     return below +
         (composing
-            ? math.max(PortraitDock.tabs, line.desk.height.value + 6)
+            ? math.max(PortraitDock.tabs, line.desk.height.value + 6) +
+                  line.desk.above.value
             : line.raised
             ? PortraitDock.expanded
             : PortraitDock.tabs);
@@ -80,7 +81,7 @@ class DockRoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      DockLine._of(context).desk.height,
+      DockLine._of(context).desk.reach,
       DockLine._of(context).desk.writing,
     ]),
     builder: (context, _) => builder(

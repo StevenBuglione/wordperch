@@ -14,6 +14,21 @@ String bodyText(Json message) => parts(message, 'text')
     .map((p) => p['text'])
     .whereType<String>()
     .join(message['role'] == 'reader' ? '\n' : '\n\n');
+String copiedText(Json message) => items(message, 'parts')
+    .map(
+      (part) => switch (part) {
+        {'type': 'text', 'text': final String text} => text,
+        {
+          'type': 'card',
+          'kind': 'picture',
+          'data': {'plain': final String plain},
+        } =>
+          plain,
+        _ => '',
+      },
+    )
+    .where((words) => words.trim().isNotEmpty)
+    .join('\n\n');
 List<String> suggestions(Json message) =>
     (parts(message, 'followups').firstOrNull?['items'] as List? ?? const [])
         .whereType<String>()

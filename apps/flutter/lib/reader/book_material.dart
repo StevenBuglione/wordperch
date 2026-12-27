@@ -312,7 +312,10 @@ class BookInformation extends StatelessWidget {
           ),
         if (about['isbn'] case final isbn?)
           fact('ISBN', text('$isbn', phone ? 17 : 14)),
-        if (phone && detail.starting) ...[gap(20), BeforeReading(detail)],
+        if (phone && detail.starting) ...[
+          gap(20),
+          BeforeReading(detail, told: told),
+        ],
       ],
     );
   }

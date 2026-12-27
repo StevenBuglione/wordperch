@@ -69,6 +69,51 @@ class CouchReadingState extends State<CouchReading> {
     Follow.to(context, _scroll.position, _scroll.position.maxScrollExtent);
   }
 
+  Future<void> show(Key part) async {
+    final at = widget.parts.indexWhere((made) => made.key == part);
+    if (at < 0) return;
+    for (var tries = 0; tries < 24; tries++) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final built = _built();
+      if (built.isEmpty) return;
+      final tall = position.viewportDimension;
+      final double to;
+      if (built[at] case final top?) {
+        to = position.pixels + top - tall * .3;
+      } else if (tries == 0) {
+        to = position.maxScrollExtent * at / widget.parts.length;
+      } else {
+        final ahead = at > built.keys.reduce((a, b) => a > b ? a : b);
+        to = position.pixels + (ahead ? tall : -tall);
+      }
+      position.jumpTo(
+        to.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+      if (built[at] != null) return;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
+  Map<int, double> _built() {
+    final view = _view.currentContext;
+    final frame = view?.findRenderObject();
+    final built = <int, double>{};
+    if (view == null || frame is! RenderBox) return built;
+    final places = {for (final (i, part) in widget.parts.indexed) part.key: i};
+    void look(Element element) {
+      final at = places[element.widget.key];
+      if (at == null) return element.visitChildren(look);
+      final box = element.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) {
+        built[at] = box.localToGlobal(Offset.zero, ancestor: frame).dy;
+      }
+    }
+
+    view.visitChildElements(look);
+    return built;
+  }
+
   Rect? _place(FocusNode node) {
     final box = node.context?.findRenderObject();
     final view = _view.currentContext?.findRenderObject();

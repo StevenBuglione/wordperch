@@ -1,9 +1,12 @@
+mod admitted;
 mod carry;
+mod choices;
 mod closed;
 mod foreseen;
 mod helpers;
 mod narrowed;
 mod passwords;
+mod private_books;
 mod returned;
 mod status;
 mod withdrawn;

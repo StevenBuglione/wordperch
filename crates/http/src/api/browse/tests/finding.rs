@@ -138,3 +138,35 @@ async fn the_last_opened_books_come_first_on_every_page() {
     let list = stocked.get("books?sort=opened&author=@north%2F7").await;
     assert_eq!(one(&list["books"], opened[opened.len() - 1])["status"], "reading");
 }
+
+#[tokio::test]
+async fn a_title_with_the_word_comes_before_a_book_that_only_belongs_to_such_a_series() {
+    let volume = |id, series, name| Volume {
+        id,
+        series: (series, name),
+        ..PLAIN
+    };
+    let stocked = Stocked::with(&[
+        volume("aged-oak", 1, "River Tales"),
+        volume("old-river", 2, "Old River"),
+        volume("riverside", 3, "Riverside"),
+        volume("the-river-gate", 4, "The River Gate"),
+        volume("river", 5, "River"),
+        volume("mill", 6, "The River Books"),
+    ])
+    .await;
+    stocked.run(
+        "UPDATE catalog_book SET sort_title='river gate' WHERE book_id='the-river-gate'",
+        [],
+    );
+    stocked.run(
+        "UPDATE catalog_series SET sort_name='river books' WHERE upstream_id=6",
+        [],
+    );
+    let closest = ["river", "the-river-gate", "riverside", "old-river", "aged-oak", "mill"];
+    for path in ["search?query=river", "books?query=River&sort=title"] {
+        assert_eq!(ids(&stocked.get(path).await), closest, "{path}");
+    }
+    let gate = stocked.get("search?query=river%20gate").await;
+    assert_eq!(ids(&gate), ["the-river-gate"]);
+}

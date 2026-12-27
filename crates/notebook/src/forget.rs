@@ -8,7 +8,7 @@ use wordperch_store::{Connection, Result, Sqlite};
 
 use crate::model::{self, Block, Page, blocks, json, kept_page, written};
 use crate::plan::{Before, chapter};
-use crate::{quiet, record, way, whole};
+use crate::{pairs, quiet, record, way, whole};
 
 #[derive(Default)]
 struct Traces {
@@ -105,6 +105,7 @@ pub(crate) fn forget_tidied<P: Ports<Sqlite>>(
     let work = P::work(db, book)?;
     way::forget(db, reader, &work)?;
     quiet::forget(db, reader, &work)?;
+    pairs::forget(db, reader, &work)?;
     let written = record::tidied(db, reader, &work)?;
     let met = record::meeting(db, reader, &work)?;
     without(db, reader, (&work, written, met), now)

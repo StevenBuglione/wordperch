@@ -361,10 +361,19 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_preferences",
     )?;
+    for automatic in [json!({"mode": "recap"}), json!({"mode": "recap", "choice": "auto"})] {
+        cx.client
+            .post_stream(cx.reader(), &path, &automatic, 20)?
+            .expect(200)
+            .context("Automatic without an account")?;
+    }
     let signed_out_run = json!({"mode": "recap", "choice": ACCOUNT});
-    cx.client
-        .post_stream(cx.reader(), &path, &signed_out_run, 20)?
-        .expect(200)?;
+    refused(
+        &cx.client.post(cx.reader(), &path, &signed_out_run)?,
+        409,
+        "intelligence_account_required",
+    )
+    .context("before an account")?;
     let flow = begin(cx)?;
     complete(cx, &flow, &key("5e"))?.expect(200)?;
     let listed = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;

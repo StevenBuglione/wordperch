@@ -26,7 +26,7 @@ fn holds_unread(told: &str) -> Option<String> {
 #[tokio::test]
 async fn a_question_from_a_passage_stays_within_the_pages_read() {
     assert!(unread().len() > 100);
-    for kind in ["selection", "quote"] {
+    for kind in ["selection", "quote", "note"] {
         for question in ["Explain this passage", "Who is Corvane, and how does it end?"] {
             let world = World::new();
             world.read(ANN, "e1", "one", i32::try_from(first_text()[0].1.len()).unwrap());

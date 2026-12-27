@@ -45,6 +45,10 @@ class StageFootnote extends StatelessWidget {
     final (String label, VoidCallback? mend) = switch (deed) {
       final deed? when deed.undoable => (words.voiceUndo, deeds?.undo),
       final deed? when deed.moved => (words.liveGoBack, wayBack),
+      _? when deeds?.chapterList != null => (
+        words.readerContents,
+        run.talk.readContents,
+      ),
       _ => ('', null),
     };
     final VoidCallback? source = event?.place == null
@@ -105,7 +109,13 @@ class StageFootnote extends StatelessWidget {
           WpGlyph(Icons.menu_book_outlined, size: 17, color: color),
           gap(7),
         ],
-        Flexible(child: Text(note, maxLines: 1, style: look.small(color))),
+        Flexible(
+          child: Text(
+            note,
+            maxLines: note == told ? null : 1,
+            style: look.small(color),
+          ),
+        ),
         if (tap != null && tap == mend) ...[
           gap(10),
           Text(label, maxLines: 1, style: look.small(blue)),
@@ -117,8 +127,8 @@ class StageFootnote extends StatelessWidget {
     );
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
-      child: SizedBox(
-        height: height,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: height),
         child: AnimatedSwitcher(
           duration: motion(context, 320),
           transitionBuilder: FadedGlass.between,
@@ -148,7 +158,7 @@ class StageFootnote extends StatelessWidget {
                       ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 44),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 11, 0),
+                          padding: const EdgeInsets.fromLTRB(14, 8, 11, 8),
                           child: line,
                         ),
                       ),

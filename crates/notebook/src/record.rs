@@ -65,7 +65,7 @@ impl Did {
             did.removed += count(before.removed.len());
             did.pages_added += i64::from(before.made);
             did.pages_removed += i64::from(before.deleted.is_some());
-            did.restyled |= before.title.is_some() || before.layout.is_some();
+            did.restyled |= before.title.is_some() || before.layout.is_some() || before.recast();
         }
         did
     }

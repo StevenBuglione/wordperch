@@ -5,11 +5,13 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/notebook/page_writer.dart';
+import '../../../domain/chat_attachment.dart';
 import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/clear_view.dart';
 import '../../../domain/notebook/editing.dart';
 import '../../../domain/notebook/marks.dart';
 import '../../../domain/notebook/note_page.dart';
+import '../../../domain/notebook/picture_words.dart';
 import '../../../domain/notebook/steps.dart';
 import '../../../domain/notebook/whole_book.dart';
 import '../../../domain/notebook_visuals/spoken_words.dart';
@@ -31,10 +33,13 @@ import '../../live/talk.dart';
 import '../../wide/beside.dart';
 import '../doors.dart';
 import '../light.dart';
+import '../search.dart' show pageIcon;
 import '../titles.dart';
+import 'found.dart';
 import 'line.dart';
 import 'look.dart';
 import 'page_picker.dart';
+import 'pairs.dart';
 import 'quote_picker.dart';
 import 'sheet_view.dart';
 import 'talk.dart';
@@ -56,8 +61,6 @@ enum _Move {
   delete,
 }
 
-enum _More { redo, ask, delete }
-
 typedef _Missed = ({Sight sight, bool added});
 
 Future<void> openNotePage(
@@ -65,6 +68,7 @@ Future<void> openNotePage(
   NotesDoors doors, {
   String? id,
   String? book,
+  String? line,
   List<PageStep> steps = const [],
 }) async {
   final desk = doors.session.pages;
@@ -72,8 +76,8 @@ Future<void> openNotePage(
   if (steps.isNotEmpty) writer.act(steps);
   final deleted = await showPage<String>(
     context,
-    id == null
-        ? NotePageView(doors, writer)
+    id == null || line != null
+        ? NotePageView(doors, writer, line: line)
         : Builder(builder: (context) => _door(context, doors, writer)),
     allowSnapshotting: false,
   ).whenComplete(() => desk.close(writer));
@@ -115,7 +119,8 @@ Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
       doors,
       writer,
       edit: () => unawaited(edit()),
-      open: (page) => unawaited(openNotePage(context, doors, id: page)),
+      open: (page, [line]) =>
+          unawaited(openNotePage(context, doors, id: page, line: line)),
     ),
   );
 }
@@ -132,9 +137,10 @@ void tellUndone(BuildContext context, UndoResult result) {
 }
 
 class NotePageView extends StatefulWidget {
-  const NotePageView(this.doors, this.writer, {super.key});
+  const NotePageView(this.doors, this.writer, {this.line, super.key});
   final NotesDoors doors;
   final PageWriter writer;
+  final String? line;
 
   @override
   State<NotePageView> createState() => NotePageViewState();
@@ -142,7 +148,7 @@ class NotePageView extends StatefulWidget {
 
 class NotePageViewState extends State<NotePageView>
     with WidgetsBindingObserver {
-  static const _title = '';
+  static const _title = '', _column = 780.0;
   final scroll = ScrollController();
   final pen = PenController();
   final focus = FocusNode(debugLabel: 'Notebook pen');
@@ -153,6 +159,7 @@ class NotePageViewState extends State<NotePageView>
   final talking = GlobalKey<PageTalkState>();
   final _landing = <String, WordsArrival?>{};
   String? asked;
+  late String? _sought = widget.line;
   NotePage? _shown;
   late int _arrivals;
   Completer<Sight?>? _settling;
@@ -183,6 +190,7 @@ class NotePageViewState extends State<NotePageView>
     writer.addListener(_changed);
     focus.addListener(_focused);
     _shown = page;
+    _seek();
     live?.getReady();
     if (!writer.born) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -216,6 +224,16 @@ class NotePageViewState extends State<NotePageView>
     if (!focus.hasFocus && current == _title) _done();
   }
 
+  void _seek() {
+    final line = _sought;
+    if (line == null || page?.block(line) == null) return;
+    _sought = null;
+    asked = line;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_bring([line]));
+    });
+  }
+
   List<String> _order = const [];
   void _changed() {
     if (!mounted) return;
@@ -244,6 +262,7 @@ class NotePageViewState extends State<NotePageView>
         pen.marks = held.marks;
       }
     }
+    _seek();
     setState(() {});
   }
 
@@ -929,18 +948,21 @@ class NotePageViewState extends State<NotePageView>
     final opened = await widget.doors.passage(
       book,
       spot.href,
-      held.text,
+      switch (pictureOf(held)?['quote']) {
+        final String quote => quote,
+        _ => held.kind == LineKind.picture ? null : held.text,
+      },
       at: spot.start,
     );
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
-  Future<void> _open(String id) async {
-    await openNotePage(context, widget.doors, id: id);
+  Future<void> _open(String id, {String? line}) async {
+    await openNotePage(context, widget.doors, id: id, line: line);
     _turnNote();
   }
 
-  void _tapped(PageBlock held, int offset, String? href) {
+  void _tapped(PageLook look, PageBlock held, int offset, String? href) {
     if (href != null && !typing) {
       if (href.startsWith(linkScheme)) {
         unawaited(_open(href.substring(linkScheme.length)));
@@ -956,8 +978,33 @@ class NotePageViewState extends State<NotePageView>
     _write(held.id, offset);
     if ((held.kind == LineKind.picture || held.kind == LineKind.table) &&
         (chosen || !_moving)) {
-      unawaited(_words(held));
+      if (pictureOf(held) == null) {
+        unawaited(_words(held));
+      } else {
+        _large(held, look);
+      }
     }
+  }
+
+  void _large(PageBlock held, PageLook look) {
+    final ask = widget.doors.ask;
+    _done();
+    openPictureLarge(
+      context,
+      held,
+      look,
+      words: () => unawaited(_words(held)),
+      visit: held.spot == null ? null : () => unawaited(_visit(held)),
+      ask: ask == null || page == null
+          ? null
+          : () => unawaited(_askAbout(ask, pictureAsked(context, page!, held))),
+    );
+  }
+
+  Future<void> _askAbout(AskAbout ask, ChatAttachment about) async {
+    final id = about.book;
+    final book = id == null ? null : await widget.doors.book(id);
+    if (mounted) ask(book, null, about: about);
   }
 
   bool get _moving => carried != null;
@@ -1059,35 +1106,53 @@ class NotePageViewState extends State<NotePageView>
   Future<void> _more(BuildContext anchor) async {
     final w = context.words;
     final ask = widget.doors.ask;
-    final choice = await showGlassMenu<_More>(
+    final kind = page?.card.kind;
+    final choice = await showGlassMenu<VoidCallback>(
       anchor,
       dismiss: w.commonClose,
       items: [
         if (writer.canRedo)
-          GlassMenuItem(_More.redo, w.pagesRedo, Icons.redo_rounded),
+          GlassMenuItem(writer.redo, w.pagesRedo, Icons.redo_rounded),
         if (ask != null && page?.card.book != null)
-          GlassMenuItem(_More.ask, w.pagesTalk, Icons.chat_bubble_outline),
+          GlassMenuItem(
+            () => unawaited(_talkAbout(ask)),
+            w.pagesTalk,
+            Icons.chat_bubble_outline,
+          ),
+        if (kind != null && (page?.card.kindCanChange ?? false))
+          GlassMenuItem.submenu(w.pagesAbout, pageIcon(kind), [
+            for (final one in PageKind.values)
+              if (one != PageKind.book)
+                GlassMenuItem(
+                  () => _recast(one),
+                  one == PageKind.page
+                      ? w.pagesAboutAnything
+                      : kindLabel(w, one),
+                  pageIcon(one),
+                  checked: one == kind,
+                ),
+          ]),
         GlassMenuItem(
-          _More.delete,
+          () => unawaited(_deletePage()),
           w.pagesDeletePage,
           Icons.delete_outline,
           destructive: true,
         ),
       ],
     );
-    if (choice == null || !mounted) return;
-    switch (choice) {
-      case _More.redo:
-        writer.redo();
-      case _More.ask:
-        final id = page!.card.book!;
-        final book = await widget.doors.book(id);
-        if (mounted && book != null) {
-          ask!(book, w.pagesTalkAbout(page!.title));
-        }
-      case _More.delete:
-        await _deletePage();
-    }
+    if (choice != null && mounted) choice();
+  }
+
+  Future<void> _talkAbout(AskAbout ask) async {
+    final about = context.words.pagesTalkAbout(page!.title);
+    final book = await widget.doors.book(page!.card.book!);
+    if (mounted && book != null) ask(book, about);
+  }
+
+  void _recast(PageKind kind) {
+    if (page?.card.kind == kind) return;
+    Haptics.selection();
+    writer.act([KindPage(kind)]);
   }
 
   Future<void> _deletePage() async {
@@ -1174,7 +1239,7 @@ class NotePageViewState extends State<NotePageView>
       landing: _land(held, look),
       tap: writing && held.typed
           ? null
-          : (offset, href) => _tapped(held, offset, href),
+          : (offset, href) => _tapped(look, held, offset, href),
       check: () {
         Haptics.selection();
         writer.act([
@@ -1441,6 +1506,13 @@ class NotePageViewState extends State<NotePageView>
     pen.link = look.accent;
     final top = edge.top + 8;
     final beside = BesideList.of(context) != null;
+    final side = beside || !displayOf(context).roomy
+        ? 0.0
+        : math.max<double>(0, (MediaQuery.sizeOf(context).width - _column) / 2);
+    Widget room(Widget sliver) => SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      sliver: sliver,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _turnNote();
       if (mounted) _greet();
@@ -1512,41 +1584,70 @@ class NotePageViewState extends State<NotePageView>
                                     ),
                                   ),
                                 ),
-                                SliverToBoxAdapter(
-                                  child: _titleLine(context, look, now),
+                                room(
+                                  SliverToBoxAdapter(
+                                    child: _titleLine(context, look, now),
+                                  ),
                                 ),
                                 if (writer.trouble case final trouble?)
-                                  SliverToBoxAdapter(
-                                    child: _trouble(context, look, trouble),
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: _trouble(context, look, trouble),
+                                    ),
                                   ),
                                 if (now.blocks.isEmpty)
-                                  SliverToBoxAdapter(child: _firstLine(look))
+                                  room(
+                                    SliverToBoxAdapter(child: _firstLine(look)),
+                                  )
                                 else
-                                  SliverReorderableList(
-                                    itemCount: now.blocks.length,
-                                    findChildIndexCallback: (key) {
-                                      return switch (key) {
-                                        GlobalObjectKey(
-                                          value: ValueKey<String>(
-                                            value: final id,
-                                          ),
-                                        ) ||
-                                        ValueKey<String>(
-                                          value: final id,
-                                        ) => now.at(id) < 0 ? null : now.at(id),
-                                        _ => null,
-                                      };
-                                    },
-                                    itemBuilder: (context, i) =>
-                                        _line(context, look, i),
-                                    proxyDecorator: _lift,
-                                    onReorderStart: _start,
-                                    onReorderItem: _drop,
-                                    onReorderEnd: _end,
+                                  room(
+                                    SliverReorderableList(
+                                      itemCount: now.blocks.length,
+                                      findChildIndexCallback: (key) {
+                                        return switch (key) {
+                                          GlobalObjectKey(
+                                            value: ValueKey<String>(
+                                              value: final id,
+                                            ),
+                                          ) ||
+                                          ValueKey<String>(value: final id) =>
+                                            now.at(id) < 0 ? null : now.at(id),
+                                          _ => null,
+                                        };
+                                      },
+                                      itemBuilder: (context, i) =>
+                                          _line(context, look, i),
+                                      proxyDecorator: _lift,
+                                      onReorderStart: _start,
+                                      onReorderItem: _drop,
+                                      onReorderEnd: _end,
+                                    ),
                                   ),
                                 if (now.linkedFrom.isNotEmpty && !typing)
-                                  SliverToBoxAdapter(
-                                    child: _linked(context, look, now),
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: _linked(context, look, now),
+                                    ),
+                                  ),
+                                if (now.pairs.isNotEmpty && !typing)
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          UiEdge.page,
+                                          30,
+                                          UiEdge.page,
+                                          0,
+                                        ),
+                                        child: PagePairs(
+                                          writer,
+                                          look: look,
+                                          open: (page, line) => unawaited(
+                                            _open(page, line: line),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 SliverToBoxAdapter(
                                   child: SizedBox(height: _foot(context)),

@@ -179,8 +179,8 @@ async fn the_chats_agent_works_behind_the_voice_and_the_reader_can_talk_over_bot
     );
     assert_eq!(
         unread(&world),
-        [Err("past_the_readers_place"), Err("past_the_readers_place")],
-        "names from the next chapter"
+        [Err("past_the_readers_place"), Err("invalid_picture")],
+        "a name from the next chapter, and the edge of a book whose chapters have no numbers"
     );
 
     sound(&device).await;

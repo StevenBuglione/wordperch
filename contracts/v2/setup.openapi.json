@@ -15227,6 +15227,28 @@
         }
       }
     },
+    "/api/v2/me/notebook/pairs/{pair}": {
+      "delete": {
+        "operationId": "removeNotePair",
+        "summary": "Takes away the link between two lines in the notes on two books. It goes from both pages and is never made again.",
+        "parameters": [
+          {
+            "name": "pair",
+            "in": "path",
+            "required": true,
+            "description": "The pair's id.",
+            "schema": {"type": "string", "maxLength": 64}
+          }
+        ],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/notebook/changes/{change}/undo": {
       "post": {
         "operationId": "undoNotePageChange",
@@ -15776,6 +15798,10 @@
           "notLookedUp": {
             "$ref": "#/components/schemas/AddedBookNotLookedUp",
             "description": "Why no source may be asked about this book. Only while an outside source for books is on. Then neither looking up again nor a search finds anything."
+          },
+          "offerAi": {
+            "type": "boolean",
+            "description": "True when this person's own AI could help with the book and they have not said yet whether it may. Their answer is lookForBooks in their AI settings, for this book and later ones."
           }
         }
       },
@@ -17175,6 +17201,11 @@
           "manage": {
             "type": ["string", "null"],
             "description": "The provider's page where the reader sees and ends the access. Null when none is known."
+          },
+          "history": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiSignInEvent"},
+            "description": "This reader's latest sign-ins and sign-outs of this account, newest first, at most six. They stay after the account is disconnected. Empty on a TV."
           }
         }
       },
@@ -17423,13 +17454,18 @@
           },
           "origin": {
             "type": ["string", "null"],
-            "description": "chat for a citation of another of the reader's chats; left out for the book."
+            "description": "chat for a citation of another of the reader's chats, note for one of their notes; left out for the book."
           },
           "thread": {
             "type": ["string", "null"],
             "description": "The chat a citation links to. None once that chat is deleted."
           },
           "messageId": {"type": ["string", "null"], "description": "The message in that chat."},
+          "page": {
+            "type": ["string", "null"],
+            "description": "The page of notes a citation links to. None once it is deleted."
+          },
+          "block": {"type": ["string", "null"], "description": "The line on that page."},
           "program": {"type": "string"},
           "components": {"type": "array", "items": {"type": "string"}},
           "action": {"$ref": "#/components/schemas/AiAction"},
@@ -17552,6 +17588,14 @@
         "description": "What a run sent, and to whom by name.",
         "required": ["destination"],
         "properties": {"passages": {"type": "integer"}, "notes": {"type": "integer"}, "destination": {"type": "string"}}
+      },
+      "AiSignInEvent": {
+        "type": "object",
+        "required": ["what", "at"],
+        "properties": {
+          "what": {"type": "string", "enum": ["signed_in", "signed_out", "refused"]},
+          "at": {"type": "integer", "format": "int64"}
+        }
       },
       "AiSignInProgress": {
         "type": "object",
@@ -21595,6 +21639,10 @@
           "askAboutChapters": {
             "type": "boolean",
             "description": "Now and then a quiet question about a finished chapter (#385). On unless it is false, and absent until it was chosen. It turns itself off after three in a row without an answer. A save without it keeps the reader's choice."
+          },
+          "lookForBooks": {
+            "type": "boolean",
+            "description": "Whether the reader's AI may be asked about a book they add when no source knows it or its place is unclear (#374). Nothing is sent until it is true, and it is absent until they said yes or no. A save without it keeps the reader's choice."
           }
         }
       },
@@ -22581,7 +22629,8 @@
           {"$ref": "#/components/schemas/NoteMoveBlock"},
           {"$ref": "#/components/schemas/NoteRemoveBlock"},
           {"$ref": "#/components/schemas/NoteSetTitle"},
-          {"$ref": "#/components/schemas/NoteSetLayout"}
+          {"$ref": "#/components/schemas/NoteSetLayout"},
+          {"$ref": "#/components/schemas/NoteSetKind"}
         ],
         "discriminator": {
           "propertyName": "type",
@@ -22591,7 +22640,8 @@
             "move": "#/components/schemas/NoteMoveBlock",
             "remove": "#/components/schemas/NoteRemoveBlock",
             "title": "#/components/schemas/NoteSetTitle",
-            "layout": "#/components/schemas/NoteSetLayout"
+            "layout": "#/components/schemas/NoteSetLayout",
+            "kind": "#/components/schemas/NoteSetKind"
           }
         }
       },
@@ -22623,6 +22673,11 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/NoteBlockChapter"},
             "description": "The names of the chapters the blocks were made from, in the book's own table of contents. A block whose chapter has none is left out."
+          },
+          "pairs": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NotePair"},
+            "description": "Lines on this page that belong with a line in the notes on another book, the newest first. Never one that tells what the reader hasn't reached in either book."
           }
         }
       },
@@ -22636,6 +22691,10 @@
           "kind": {
             "type": "string",
             "description": "page, idea, person, question, story or book. Show a kind you don't know as a page."
+          },
+          "kindCanChange": {
+            "type": "boolean",
+            "description": "The kind operation can change its kind. Absent for a book's own page, and from a server that doesn't know the operation."
           },
           "book": {"type": "string", "description": "The book it belongs to; absent for a page of its own."},
           "chapter": {
@@ -22811,7 +22870,7 @@
         "properties": {
           "page": {"type": "string"},
           "title": {"type": "string"},
-          "what": {"type": "string", "description": "block, title, layout or page."},
+          "what": {"type": "string", "description": "block, title, layout, kind or page."},
           "block": {"type": "string"},
           "text": {"type": "string", "description": "Its words now, up to 200 characters; empty when it is gone."}
         }
@@ -22861,6 +22920,31 @@
         "properties": {
           "pages": {"type": "array", "items": {"$ref": "#/components/schemas/NotePageCard"}},
           "next": {"type": "string", "description": "Send it back as before for older pages; absent on the last one."}
+        }
+      },
+      "NotePair": {
+        "type": "object",
+        "required": ["id", "why", "here", "there"],
+        "properties": {
+          "id": {"type": "string"},
+          "why": {"type": "string", "description": "One sentence that says why the two belong together."},
+          "here": {
+            "$ref": "#/components/schemas/NotePairSide",
+            "description": "The side on the page that was asked for."
+          },
+          "there": {"$ref": "#/components/schemas/NotePairSide"}
+        }
+      },
+      "NotePairSide": {
+        "type": "object",
+        "required": ["page", "block", "book", "bookTitle", "quote"],
+        "properties": {
+          "page": {"type": "string"},
+          "block": {"type": "string"},
+          "book": {"type": "string"},
+          "bookTitle": {"type": "string"},
+          "quote": {"type": "string", "description": "The book's own words."},
+          "chapter": {"type": "integer"}
         }
       },
       "NotePlace": {
@@ -22996,6 +23080,19 @@
           "quote": {"type": "string"},
           "reflection": {"type": "string"},
           "revision": {"type": "integer"}
+        }
+      },
+      "NoteSetKind": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "kind"],
+        "properties": {
+          "type": {"type": "string", "pattern": "^kind$"},
+          "kind": {
+            "type": "string",
+            "description": "What the page is about.",
+            "pattern": "^(page|idea|person|question|story)$"
+          }
         }
       },
       "NoteSetLayout": {
@@ -28263,7 +28360,7 @@
       },
       "VoiceUnclear": {
         "type": "object",
-        "description": "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `passage` or `words` (an empty note).",
+        "description": "The reader seemed to ask for something, but it isn't clear what, so nothing happened. `reason` is `action`, `back` (a paragraph, or to where they were), `chapter`, `only_named` (a chapter's number, in a book whose chapters have only names), `passage` or `words` (an empty note).",
         "required": ["type", "reason"],
         "properties": {"type": {"type": "string", "const": "unclear"}, "reason": {"type": "string"}}
       },

@@ -76,6 +76,40 @@ fn an_undo_leaves_what_was_edited_since_and_names_it() {
 }
 
 #[test]
+fn what_a_page_is_about_changes_by_hand_and_goes_back() {
+    let bench = Bench::new();
+    bench.make("a", &[words("x", "Mara keeps the lamp.")]);
+    let about = |kind: &str| json!({"type": "kind", "kind": kind});
+    let shown = || bench.page("my-page-a").page.kind;
+    assert_eq!(shown(), "page");
+    let person = bench.edit(
+        "my-page-a",
+        &[about("person"), rewrite("x", "Mara keeps the lamp lit.")],
+    );
+    assert_eq!(shown(), "person");
+    assert_eq!(bench.undo(&person).kept, []);
+    assert_eq!(
+        (shown().as_str(), bench.texts("my-page-a")),
+        ("page", vec!["Mara keeps the lamp.".to_owned()])
+    );
+    let person = bench.edit("my-page-a", &[about("person")]);
+    bench.edit("my-page-a", &[about("idea")]);
+    let kept = bench.undo(&person).kept;
+    assert_eq!((kept[0].what.as_str(), kept[0].text.as_str()), ("kind", "idea"));
+    assert_eq!(shown(), "idea");
+    assert!(bench.page("my-page-a").page.kind_can_change);
+}
+
+#[test]
+fn a_page_the_reader_said_is_about_somebody_survives_undoing_its_making() {
+    let bench = Bench::new();
+    let made = bench.done(TIDY, vec![Step::Make(page("a", None, &[words("x", "one")]))]);
+    bench.edit("my-page-a", &[json!({"type": "kind", "kind": "person"})]);
+    assert_eq!(bench.undo(&made).kept[0].what, "page");
+    assert_eq!(bench.page("my-page-a").page.kind, "person");
+}
+
+#[test]
 fn undoing_twice_changes_nothing_more() {
     let bench = Bench::new();
     bench.make("a", &[words("x", "one"), words("y", "two")]);

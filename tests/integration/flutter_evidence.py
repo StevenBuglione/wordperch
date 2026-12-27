@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import expect, sync_playwright
 import intelligence_demo as demo
-from flutter_reader import accessible, button, choose_tab, click
+from flutter_reader import NOTE, accessible, button, choose_tab, click
 from study_fixture import EVIDENCE, SILENT_SPEECH
 
 MEANING = "The promise matters to Jory."
@@ -90,7 +90,7 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
     page.route("**/intelligence/run", answer)
     page.route("**/intelligence/restore", answer)
     with closing(page.context):
-        click(page, "Chapter 1 The Lantern")
+        click(page, NOTE)
         assert not operations
         choose_tab(page, "Explain")
         button(page, "Listen to explanation").wait_for()

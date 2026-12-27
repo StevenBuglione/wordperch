@@ -18,7 +18,7 @@ typedef PauseButton = ({
   String? value,
   IconData? icon,
   WpSymbol? symbol,
-  VoidCallback run,
+  ValueChanged<BuildContext> run,
 });
 
 typedef PauseCard = ({
@@ -49,6 +49,7 @@ class PauseDesk extends ChangeNotifier {
   List<PauseButton> buttons = const [];
   List<PausePanel> panels = const [];
   bool Function()? stays;
+  final places = <int, BuildContext>{};
 
   bool scans = false;
 
@@ -212,7 +213,7 @@ class PauseDesk extends ChangeNotifier {
       case PausePart.line:
         return;
       case PausePart.buttons:
-        if (buttons.isNotEmpty) buttons[button].run();
+        if (places[button] case final place?) buttons[button].run(place);
         return _wait();
       case PausePart.pills:
         _enter();

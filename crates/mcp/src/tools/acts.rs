@@ -42,13 +42,13 @@ fn moving() -> Vec<Tool> {
             vec![
                 Whole(
                     "chapter",
-                    "The number the reader said, as the book names its chapters.",
+                    "The number the reader said, whether or not the book has a chapter with it.",
                     1,
                     999,
                 ),
                 Whole(
                     "listed",
-                    "The chapter's number from list_chapters, for one the reader described instead.",
+                    "The chapter's number from list_chapters, for one the reader named or described instead. Never for a number they said.",
                     1,
                     999,
                 ),

@@ -8,7 +8,9 @@ import '../../domain/tv_code.dart';
 import '../../kit.dart';
 import '../../native/code_scanner.dart';
 import '../../ui/haptics.dart';
+import '../../ui/hint_ink.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -150,6 +152,11 @@ class _ConnectTvPage extends State<ConnectTvPage> {
   Widget build(BuildContext context) {
     final w = context.words;
     final tones = Tones.of(context);
+    final (plain, whole) = WholeLabel.of(
+      context,
+      w.clientCodeOnYourTV,
+      type(17, color: hintInk(context)),
+    );
     return PhoneSettingsPage(w.clientConnectTV, [
       if (scans)
         PhoneGroup([
@@ -172,7 +179,8 @@ class _ConnectTvPage extends State<ConnectTvPage> {
           textInputAction: TextInputAction.go,
           style: type(17, color: tones.ink),
           decoration: InputDecoration(
-            hintText: w.clientCodeOnYourTV,
+            hintText: plain,
+            hint: whole,
             filled: false,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(

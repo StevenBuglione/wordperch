@@ -208,3 +208,40 @@ async fn a_collection_someone_shares_is_read_and_never_written_to() {
     let (status, body) = shelves.ask("POST", &format!("{PATH}/preview"), asked).await;
     assert_eq!((status, &body["code"]), (422, &json!("invalid_helper")));
 }
+
+#[tokio::test]
+async fn what_happened_before_a_pause_is_never_told_and_holds_up_nobody() {
+    let shelves = Shelves::with_a_list().await;
+    let paused = shelves.keep("reading-order", on_the_list(), 1).await;
+    let own = format!("{PATH}/{}", paused["id"].as_str().unwrap());
+    shelves.done("PATCH", &own, json!({ "on": false })).await;
+    shelves.stocked.run(
+        "WITH RECURSIVE many(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM many WHERE n<250)
+         INSERT INTO helper_event(helper_id, principal_id, rule, kind, subject, book_id, at, look_at)
+         SELECT id, principal_id, 'next', 'book.finished', 'old-'||n, 'carmilla', 1, 1 FROM helper, many",
+        [],
+    );
+    shelves.keep("reading-order", on_the_list(), 2).await;
+    shelves.finishes("carmilla");
+    shelves.at(now()).await;
+    assert_eq!(shelves.count("helper_run"), 1);
+    assert_eq!(shelves.messages().await.len(), 1);
+    assert_eq!(shelves.count("helper_event"), 250);
+    shelves.done("PATCH", &own, json!({ "on": true })).await;
+    assert_eq!(shelves.count("helper_event"), 0);
+    shelves.at(now()).await;
+    assert_eq!(shelves.count("helper_run"), 1);
+}
+
+#[tokio::test]
+async fn a_change_to_a_running_helper_keeps_what_just_happened() {
+    let shelves = Shelves::with_a_list().await;
+    let page = shelves.keep("reading-order", on_the_list(), 1).await;
+    let own = format!("{PATH}/{}", page["id"].as_str().unwrap());
+    shelves.finishes("carmilla");
+    shelves.done("PATCH", &own, json!({ "messages": 1 })).await;
+    shelves.done("PATCH", &own, json!({ "onTv": true })).await;
+    assert_eq!(shelves.count("helper_event"), 1);
+    shelves.at(now()).await;
+    assert_eq!(shelves.count("helper_run"), 1);
+}

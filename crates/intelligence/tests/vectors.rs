@@ -164,6 +164,12 @@ fn parts() -> Vec<Part> {
         origin: None,
         thread: None,
         message_id: None,
+        page: None,
+        block: None,
+    };
+    let drawn = |program: &str, components: &[&str]| Part::OpenUi {
+        program: program.into(),
+        components: components.iter().map(|&name| name.into()).collect(),
     };
     vec![
         Part::Text {
@@ -171,14 +177,8 @@ fn parts() -> Vec<Part> {
         },
         citation(false),
         citation(true),
-        Part::OpenUi {
-            program: "root = Card([])".into(),
-            components: vec![],
-        },
-        Part::OpenUi {
-            program: "root = Card([title])".into(),
-            components: vec!["Card".into(), "Title".into()],
-        },
+        drawn("root = Card([])", &[]),
+        drawn("root = Card([title])", &["Card", "Title"]),
         Part::Action {
             action: action("a1", false),
         },

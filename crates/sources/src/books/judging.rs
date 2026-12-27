@@ -4,6 +4,8 @@ use wordperch_sources_api::records::{BookIdentifier, BookRecord, Identifier};
 
 use crate::matching::{ISBN, SAY_LITTLE, same_name};
 
+const SPELT_WITH: usize = 5;
+const SLIPS: usize = 2;
 const SAY_WHAT_IT_IS: [&str; 6] = ["novel", "novella", "memoir", "roman", "short stories", "stories"];
 
 fn value(kind: &str, value: &str) -> String {
@@ -32,6 +34,32 @@ enum Alike {
     Different,
 }
 
+fn letters_apart(one: &str, other: &str) -> usize {
+    let other: Vec<char> = other.chars().collect();
+    let mut row: Vec<usize> = (0..=other.len()).collect();
+    for (at, ours) in one.chars().enumerate() {
+        let mut next = vec![at + 1];
+        for ((theirs, above), before) in other.iter().zip(row.iter().skip(1)).zip(&row) {
+            let left = next.last().copied().unwrap_or_default();
+            next.push((before + usize::from(ours != *theirs)).min(left + 1).min(above + 1));
+        }
+        row = next;
+    }
+    row.last().copied().unwrap_or_default()
+}
+
+fn misspelt(one: &str, other: &str) -> bool {
+    let (ours, theirs): (Vec<&str>, Vec<&str>) = (one.split(' ').collect(), other.split(' ').collect());
+    let mut unlike = ours.iter().zip(&theirs).filter(|(one, other)| one != other);
+    let only = unlike
+        .next()
+        .filter(|_| unlike.next().is_none() && ours.len() == theirs.len());
+    only.is_some_and(|(one, other)| {
+        let long = |word: &str| word.chars().count() >= SPELT_WITH && word.chars().all(char::is_alphabetic);
+        long(one) && long(other) && letters_apart(one, other) <= SLIPS
+    })
+}
+
 fn short(title: &str) -> String {
     title.split([':', ';']).next().map_or_default(title_key)
 }
@@ -44,10 +72,11 @@ fn titles(said: &str, record: &BookRecord) -> Option<Alike> {
     }
     let subtitle = title_key(record.subtitle.as_deref().unwrap_or_default());
     let whole = title_key(&format!("{title} {}", record.subtitle.as_deref().unwrap_or_default()));
+    let same_start = !short(said).is_empty() && short(said) == short(title);
     let says_nothing_new = subtitle.is_empty() || SAY_WHAT_IT_IS.contains(&subtitle.as_str());
     Some(if ours == whole || (ours == theirs && says_nothing_new) {
         Alike::Same
-    } else if ours == theirs || (!short(said).is_empty() && short(said) == short(title)) {
+    } else if ours == theirs || same_start || misspelt(&short(said), &short(title)) {
         Alike::Partly
     } else {
         Alike::Different
@@ -81,10 +110,7 @@ fn numbers_differ(said: &Said, record: &BookRecord) -> bool {
 
 pub(super) fn may_be(said: &Said, record: &BookRecord) -> bool {
     let title = titles(&said.title, record).filter(|_| !said.named_after_file);
-    match (title, authors(&said.authors, record)) {
-        (Some(Alike::Same | Alike::Partly), _) | (_, Some(true)) | (None, None) => true,
-        (Some(Alike::Different), _) | (None, Some(false)) => false,
-    }
+    title != Some(Alike::Different) && authors(&said.authors, record) != Some(false)
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -118,6 +144,17 @@ pub(super) fn read(said: &Said, asked: &Identifier, sure: bool, records: Vec<Boo
     match fits.as_slice() {
         [only] => Picked::One(Box::new(about.swap_remove(*only))),
         _ => Picked::several(about),
+    }
+}
+
+pub(super) fn advised(said: &Said, asked: &Identifier, mut records: Vec<BookRecord>) -> Picked {
+    records.retain(|record| record.identifiers.iter().any(|number| same_number(asked, number)));
+    match pick(said, records.clone()) {
+        Picked::Nothing => {
+            records.retain(|record| said.named_after_file || authors(&said.authors, record) == Some(true));
+            Picked::several(records)
+        }
+        picked @ (Picked::One(_) | Picked::Several(_)) => picked,
     }
 }
 
@@ -297,6 +334,25 @@ mod tests {
     }
 
     #[test]
+    fn a_slip_in_one_word_is_asked_about_but_the_next_volume_is_another_book() {
+        let by_mara = |title: &str| record("a", title, "Mara Ellison");
+        let asked = |ours: &str, theirs: &str| told(pick(&said(ours, &["Mara Ellison"]), vec![by_mara(theirs)]));
+        assert_eq!(asked("The Lantren Road", "The Lantern Road"), asks(&["a"]));
+        assert_eq!(asked("The Lantern Rod", "The Lantern Road"), asks(&[]));
+        assert_eq!(
+            asked("The Lantern Road, Part II", "The Lantern Road, Part III"),
+            asks(&[])
+        );
+        assert_eq!(asked("Lantern Road 1922", "Lantern Road 1923"), asks(&[]));
+        assert_eq!(asked("The Lantren Rode", "The Lantern Road"), asks(&[]));
+        let namesake = record("a", "The Lantern Road", "Otto Brandt");
+        assert_eq!(
+            told(pick(&said("The Lantren Road", &["Mara Ellison"]), vec![namesake])),
+            asks(&[])
+        );
+    }
+
+    #[test]
     fn a_number_from_the_file_is_checked_against_what_the_file_says() {
         let isbn = Identifier {
             kind: ISBN.to_owned(),
@@ -309,7 +365,9 @@ mod tests {
         let ours = said("The Lantern Road", &["Mara Ellison"]);
         let read = |ours: &Said, record: BookRecord| told(read(ours, &isbn, false, vec![record]));
         assert_eq!(read(&ours, numbered("Lantern Road", "M. Ellison")), sure("a"));
-        assert_eq!(read(&ours, numbered("Der Laternenweg", "Mara Ellison")), sure("a"));
+        assert_eq!(read(&ours, numbered("The Lantren Road", "Mara Ellison")), sure("a"));
+        assert_eq!(read(&ours, numbered("The Salt Door", "Mara Ellison")), asks(&["a"]));
+        assert_eq!(read(&ours, numbered("The Lantern Road", "Otto Brandt")), asks(&["a"]));
         assert_eq!(read(&ours, numbered("Cooking for Two", "Otto Brandt")), asks(&["a"]));
         let nameless = Said {
             named_after_file: true,
@@ -318,5 +376,33 @@ mod tests {
         assert_eq!(read(&nameless, numbered("The Lantern Road", "Mara Ellison")), sure("a"));
         let unasked = record("b", "The Lantern Road", "Mara Ellison");
         assert_eq!(read(&ours, unasked), asks(&[]));
+    }
+
+    #[test]
+    fn a_number_an_ai_names_is_held_to_what_the_file_says() {
+        let isbn = Identifier {
+            kind: ISBN.to_owned(),
+            value: "9780306406157".to_owned(),
+        };
+        let numbered = |title: &str, author: &str| BookRecord {
+            identifiers: vec![number(ISBN, "0-306-40615-2")],
+            ..record("a", title, author)
+        };
+        let ours = said("The Lantern Road", &["Mara Ellison"]);
+        let nameless = Said {
+            named_after_file: true,
+            ..said("scan_0017", &[])
+        };
+        let judge = |ours: &Said, record: BookRecord| told(advised(ours, &isbn, vec![record]));
+        assert_eq!(judge(&ours, numbered("Lantern Road", "Ellison, Mara")), sure("a"));
+        assert_eq!(judge(&ours, numbered("The Salt Door", "Mara Ellison")), asks(&["a"]));
+        assert_eq!(judge(&ours, numbered("The Lantern Road", "Otto Brandt")), asks(&[]));
+        assert_eq!(judge(&ours, numbered("Cooking for Two", "Otto Brandt")), asks(&[]));
+        assert_eq!(
+            judge(&nameless, numbered("The Lantern Road", "Mara Ellison")),
+            asks(&["a"])
+        );
+        let unnumbered = record("a", "The Lantern Road", "Mara Ellison");
+        assert_eq!(judge(&ours, unnumbered), asks(&[]));
     }
 }

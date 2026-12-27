@@ -42,6 +42,7 @@ const fn reason(unclear: Unclear) -> &'static str {
         Unclear::Action => "action",
         Unclear::Back => "back",
         Unclear::Chapter => "chapter",
+        Unclear::OnlyNamed => "only_named",
         Unclear::Passage => "passage",
         Unclear::Words => "words",
     }
@@ -52,6 +53,7 @@ pub(super) const fn doubt(unclear: Unclear) -> &'static str {
         Unclear::Action => "voice_unclear_action",
         Unclear::Back => "voice_unclear_back",
         Unclear::Chapter => "voice_unclear_chapter",
+        Unclear::OnlyNamed => "voice_chapters_only_named",
         Unclear::Passage => "voice_unclear_passage",
         Unclear::Words => "voice_unclear_words",
     }
@@ -108,6 +110,7 @@ pub(super) fn answer(frame: &Value) -> Option<Answer> {
             let all = [
                 Unclear::Back,
                 Unclear::Chapter,
+                Unclear::OnlyNamed,
                 Unclear::Passage,
                 Unclear::Words,
                 Unclear::Action,

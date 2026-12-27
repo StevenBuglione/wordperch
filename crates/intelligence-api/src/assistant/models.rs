@@ -32,12 +32,14 @@ pub struct Chat {
     pub history: History,
     pub about: Option<String>,
     pub known: Option<String>,
+    pub notes: Option<String>,
     pub passages: Vec<String>,
     pub aloud: Option<wordperch_providers_api::task::Aloud>,
     pub drawing: Option<wordperch_providers_api::task::Drawing>,
 }
 
 pub const TIDY: &str = "tidy";
+pub const PLACE: &str = "place_book";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Form {

@@ -21,7 +21,8 @@ const FIELDS: usize = 65_536;
 const DEEPEST: i64 = 8;
 const SOURCES: usize = 20;
 const PLACES: usize = 8;
-const KINDS: [&str; 6] = ["page", "idea", "person", "question", "story", "book"];
+const WHOLE: &str = "book";
+const KINDS: [&str; 6] = ["page", "idea", "person", "question", "story", WHOLE];
 const SHOWN: [&str; 13] = [
     "paragraph",
     "heading",
@@ -91,6 +92,17 @@ pub(crate) fn kind(text: Option<&str>) -> Result<String> {
     } else {
         Err(INVALID)
     }
+}
+
+pub(crate) fn recasts(kind: &str) -> bool {
+    kind != WHOLE
+}
+
+pub(crate) fn recast(was: &str, kind: &str) -> Result<String> {
+    if !recasts(was) || !recasts(kind) {
+        return Err(INVALID);
+    }
+    self::kind(Some(kind))
 }
 
 pub(crate) fn page_id(given: Option<&str>) -> Result<String> {

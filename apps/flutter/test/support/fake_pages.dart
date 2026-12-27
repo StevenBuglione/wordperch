@@ -11,6 +11,9 @@ class FakePages implements PagesRemote {
   final seen = <String>[];
   bool offline = false, dropReply = false, merges = false;
   Future<void>? slowSend, slowReply;
+  bool knowsKind = true;
+  final closedBooks = <String>{};
+  int tried = 0;
   int? refuse;
   String refusal = 'refused';
   bool expired = false;
@@ -39,6 +42,10 @@ class FakePages implements PagesRemote {
   @override
   Future<Edited> create(PageCard card, String operation) async {
     _reach();
+    tried++;
+    if (closedBooks.contains(card.book)) {
+      throw const ApiFailure(404, 'book_not_found');
+    }
     final page = pages[card.id] ??= NotePage(
       card: card.having(const {'revision': 1}),
     );
@@ -56,6 +63,12 @@ class FakePages implements PagesRemote {
       return (card: page.card, change: operation, blocks: page.blocks);
     }
     if (refuse case final status?) throw ApiFailure(status, refusal);
+    if (!knowsKind &&
+        (body['operations'] as List).any(
+          (op) => (op as Json)['type'] == 'kind',
+        )) {
+      throw const ApiFailure(400, 'invalid_request');
+    }
     if (!merges && body['revision'] != page.revision) {
       throw const ApiFailure(409, 'notebook_changed');
     }
@@ -97,6 +110,8 @@ class FakePages implements PagesRemote {
           ];
         case 'title':
           card = card.having({'title': op['title']});
+        case 'kind':
+          card = card.having({'kind': op['kind']});
       }
     }
     final next = pages[id] = page.copy(card: card, blocks: blocks);
@@ -119,6 +134,21 @@ class FakePages implements PagesRemote {
     _reach();
     removed[page] = pages.remove(page)!;
     return 'deleted';
+  }
+
+  final unpaired = <String>[];
+  @override
+  Future<void> removePair(String pair) async {
+    _reach();
+    unpaired.add(pair);
+    for (final MapEntry(:key, :value) in {...pages}.entries) {
+      pages[key] = value.copy(
+        pairs: [
+          for (final kept in value.pairs)
+            if (kept.id != pair) kept,
+        ],
+      );
+    }
   }
 
   @override

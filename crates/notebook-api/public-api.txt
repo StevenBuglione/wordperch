@@ -23,8 +23,10 @@ contract::impl < D : Db >NoBooks::fn work (_ : & D :: Conn , book : & str) -> Re
 macro notebook_contract
 pub use change :: { Applied , Draft , Edits , NewPage , Operation , Outcome , PageEdit , Place , Step } ;
 pub use diary :: { Diary , DiaryEntry , DiaryKept , DiaryLine , DiaryPlace , DiaryState , DiaryWish } ;
+pub use pair :: { OtherLine , Pair , Side } ;
 pub use ports :: { Asked , NotedBook , Ports , Spot } ;
 pub use quiet :: { Asks , Choice , ComesBack , Offered , Passed , QUESTION_GONE , Settled , Unsettled , Wonder , Wondered , Wonders , } ;
+pub use recall :: { Recall , Recalled } ;
 pub use tidy :: { Asking , Excerpt , KnownBlock , KnownPage , OpenQuestion , Packet , Passage , Reading , StorySoFar , Tidied , Tidying , } ;
 pub use way :: { Eyes , Goal , Keeper , KeptRule , LAYOUTS , PLAIN , Reworked , RuleWish , Trying } ;
 pub use whole :: { ElsewhereNote , KeptNote , Whole } ;
@@ -65,7 +67,10 @@ trait Notebook< D : Db >::fn new_scraps < P : Ports < D > > (db : & D :: Conn , 
 trait Notebook< D : Db >::fn packet < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Option < Packet > , D :: Failure >
 trait Notebook< D : Db >::fn page (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
 trait Notebook< D : Db >::fn pages < P : Ports < D > > (db : & D :: Conn , reader : & str , search : & Search) -> Result < NotePages , D :: Failure >
+trait Notebook< D : Db >::fn pairs < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < Vec < NotePair > , D :: Failure >
 trait Notebook< D : Db >::fn readable < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >
+trait Notebook< D : Db >::fn recalled < P : Ports < D > > (db : & D :: Conn , reader : & str , recall : & Recall) -> Result < Vec < Recalled > , D :: Failure >
+trait Notebook< D : Db >::fn remove_pair (db : & D :: Conn , reader : & str , pair : & str , now : i64) -> Result < Vec < String > , D :: Failure >
 trait Notebook< D : Db >::fn remove_rule (db : & D :: Conn , reader : & str , id : & str) -> Result < () , D :: Failure >
 trait Notebook< D : Db >::fn restore (db : & D :: Conn , reader : & str , exported : & Value) -> Result < Restored , D :: Failure >
 trait Notebook< D : Db >::fn save_trial < P : Ports < D > > (db : & D :: Conn , reader : & str , trying : & Trying , lines : & [Reworked] , turn : Option < & str > , now : i64 ,) -> Result < Tidied , D :: Failure >

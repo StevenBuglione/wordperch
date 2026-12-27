@@ -336,6 +336,7 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_ai_known"
         | "ai_thread_mode_unsupported"
         | "ai_model_required"
+        | "ai_message_too_long"
         | "invalid_markup"
         | "invalid_list"
         | "invalid_preferences"

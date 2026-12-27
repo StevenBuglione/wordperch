@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/films.dart';
 import '../../domain/cover_title.dart';
 import '../../kit.dart';
+import '../../ui/book_cloth.dart';
 import '../../ui/haptics.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
@@ -125,6 +126,18 @@ class StillCard extends StatelessWidget {
   );
 }
 
+Widget filmFace(Films films, VideoCard card, double width) => FilmPicture.wide(
+  films,
+  card,
+  width: width,
+  missing: DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: BookCloth.of(coverTitle(card.title)).face,
+    ),
+    child: const SizedBox.expand(),
+  ),
+);
+
 StillCard filmStill(
   BuildContext context,
   Films films,
@@ -150,7 +163,7 @@ StillCard filmStill(
     share: card.share,
     note: within ? card.left(words) ?? card.length(words) : card.note(words),
     tick: within && card.seen,
-    child: FilmPicture.wide(films, card, width: width),
+    child: filmFace(films, card, width),
   );
 }
 

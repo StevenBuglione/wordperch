@@ -56,6 +56,7 @@ import 'focus/profile.dart';
 import 'held_book.dart';
 import 'held_covers.dart';
 import 'listening/heard_book.dart';
+import 'listening_dock.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
@@ -65,6 +66,7 @@ import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
 import 'watch/film_on_tv.dart';
+import 'watch/film_run.dart';
 import 'watch/film_seat.dart';
 
 class LibrarySession extends ChangeNotifier {
@@ -96,9 +98,11 @@ class LibrarySession extends ChangeNotifier {
       await rememberOwner(store, null);
       return;
     }
+    if (offline || _disposed) return;
     try {
-      if (offline || _disposed) return;
       await downloads!.keeper?.kept.connect();
+    } on Object catch (_) {}
+    try {
       if (await downloads!.books.connect() && !_disposed) {
         unawaited(downloads?.reached());
       }
@@ -204,6 +208,8 @@ class LibrarySession extends ChangeNotifier {
     owner: ownerKey(api.server, reader.id, display: api.isDisplay),
   );
   final filmSeats = FilmSeats();
+  final filmRun = ValueNotifier<FilmRun?>(null);
+  Future<void> closeFilm() async => filmRun.value?.close();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
@@ -245,12 +251,14 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook, showBook;
   void Function(BuildContext context, String id)? openNote;
+  void Function(CatalogBook book, {ReadingWay? way})? readAgain;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
   ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
+  void Function(ListeningItem item)? openListening;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
@@ -505,7 +513,7 @@ class LibrarySession extends ChangeNotifier {
 
   void openAddedBooks() {
     if (_disposed || offline || api.isDisplay || _adding != null) return;
-    takeBooks(openAdding(api, reader.id, ServerAdding(api), arrived: refresh));
+    takeBooks(openAdding(api, reader.id, ServerAdding(api, reader.id), arrived: refresh));
   }
 
   bool _disposed = false;
@@ -587,6 +595,8 @@ class LibrarySession extends ChangeNotifier {
     helpers.dispose();
     music.dispose();
     trailers.dispose();
+    unawaited(closeFilm());
+    filmRun.dispose();
     lastFilm.dispose();
     filmSeats.dispose();
     films.dispose();

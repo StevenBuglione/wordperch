@@ -334,6 +334,12 @@ pub(super) mod tests {
         loaded(&[FIRST, SECOND, THIRD])
     }
 
+    pub(in crate::voice::stage) fn unnumbered() -> Book {
+        let (mut scope, title, ahead) = loaded(&[FIRST, SECOND, THIRD]);
+        scope.numbered = false;
+        Book::new(scope, title, ahead).unwrap_or_else(|| unreachable!("the reader has read three chapters"))
+    }
+
     pub(in crate::voice::stage) fn with(chapters: &[&str]) -> Book {
         let (scope, title, ahead) = loaded(chapters);
         Book::new(scope, title, ahead).unwrap_or_else(|| unreachable!("the reader has read three chapters"))

@@ -30,6 +30,15 @@ pub(super) const PAGE: Parameter = Parameter {
     schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
 };
 
+const PAIR: Parameter = Parameter {
+    name: "pair",
+    location: Location::Path,
+    required: Some(true),
+    description: Some("The pair's id."),
+    deprecated: false,
+    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+};
+
 pub(super) const CHANGE: Parameter = Parameter {
     name: "change",
     location: Location::Path,
@@ -283,6 +292,29 @@ pub(super) const PATHS: &[PathItem] = &[
                         schema: Schema::Json(r#"{"type": "string"}"#),
                     }],
                 ),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/me/notebook/pairs/{pair}",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Delete,
+            id: "removeNotePair",
+            summary: Some(
+                "Takes away the link between two lines in the notes on two books. It goes from both pages and is never made again.",
+            ),
+            description: None,
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[PAIR],
+            body: None,
+            responses: &[
+                reply("204", "Removed", &[]),
                 error("401"),
                 error("403"),
                 error("404"),

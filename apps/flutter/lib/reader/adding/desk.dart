@@ -40,9 +40,8 @@ class AddingDesk {
     ScrollPosition? found;
     void look(Element element) {
       if (found != null) return;
-      if (element case StatefulElement(
-        :final ScrollableState state,
-      ) when state.position.axis == Axis.vertical) {
+      if (element case StatefulElement(:final ScrollableState state)
+          when state.position.axis == Axis.vertical) {
         found = state.position;
         return;
       }
@@ -85,6 +84,14 @@ class AddingDesk {
 
   void undo(BuildContext context, Arrival arrival) =>
       unawaited(attempt(context, () => queue.undo(arrival.key)));
+
+  Future<void> letAiLook(BuildContext context, {required bool on}) async {
+    final page = ModalRoute.of(context)?.subtreeContext ?? context;
+    final words = context.words;
+    final done = await attempt(page, () => queue.letAiLook(on: on));
+    if (!done || !page.mounted) return;
+    toast(page, on ? words.addingAiLooking : words.addingAiDeclined);
+  }
 
   void share(BuildContext context, Arrival arrival, {required bool everyone}) =>
       unawaited(

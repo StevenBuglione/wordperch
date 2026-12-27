@@ -77,7 +77,7 @@ The glass panel follows an upward drag using the same geometry as Listen. The op
 
 The cover stays in the collapsed bar. Page and Focus lift the reading surface directly, with no cover screen, minimum wait or second fade. Reduce Motion skips the lift. The phone can show the last page or paused word during the gesture from the current session or an existing verified local chapter. The preview does not run the reading clock or report progress. Close remains available while the reader checks the current edition and position. Without a local chapter the reader uses the opening surface until the content arrives.
 
-Only the current book has a warm chapter. A fresh checkpoint selects the position, including changes from another device. The reader reuses text only when the book, edition, source, text version, chapter and all block descriptors still match. Otherwise it loads the requested chapter normally. Borrowed books skip the shortcut. See `phone_reading_lift_test.dart` and `saved_books_test.dart` for gesture, latency and chapter validation checks.
+Only the current book has a warm chapter. A fresh checkpoint selects the position, including changes from another device. The reader reuses text only when the book, edition, source, text version, chapter and all block descriptors still match. Otherwise it loads the requested chapter normally. Borrowed books skip the shortcut.
 
 ## The remote
 

@@ -128,6 +128,23 @@ void main() {
     await close(t, book);
   });
 
+  testWidgets('A device left at the end never undoes a new reading', (t) async {
+    server.elsewhere(1, 40000);
+    final (book, _) = await openRecording(server);
+    addTearDown(book.dispose);
+    server.elsewhere(0, 5000);
+    book.skip(-1);
+    expect(await book.save(), isFalse);
+    expect(book.elsewhere?.chapter, 0);
+    expect(server.place?['atMs'], 5000);
+    await book.goThere();
+    await settle(t);
+    expect(book.here, (part: 0, at: 5000));
+    book.skip(1);
+    expect(await book.save(), isTrue);
+    await close(t, book);
+  });
+
   testWidgets('Coming back to the app looks for a further place', (t) async {
     final (book, _) = await playing(t);
     await close(t, book);

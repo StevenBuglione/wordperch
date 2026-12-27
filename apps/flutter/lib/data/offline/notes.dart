@@ -32,6 +32,7 @@ class NoteQueue extends Replay with NoteChanges {
   void Function()? _cancel;
   final taken = <String, Json>{};
   final removed = <String>{};
+  final _closed = <String>{};
   @override
   String get storageMessage =>
       'Couldn’t save this change. Check device storage and try again.';
@@ -42,7 +43,15 @@ class NoteQueue extends Replay with NoteChanges {
   @override
   bool get pending {
     final skipped = blocked;
-    return waiting.any((v) => !skipped.contains(v['id']));
+    return waiting.any(
+      (v) => !skipped.contains(v['id']) && !_closed.contains(v['bookId']),
+    );
+  }
+
+  @override
+  Future<void> reload() {
+    _closed.clear();
+    return super.reload();
   }
 
   @override
@@ -137,7 +146,9 @@ class NoteQueue extends Replay with NoteChanges {
         .where((v) => v['conflict'] == true)
         .map((v) => v['id'])
         .toSet();
-    final index = current.indexWhere((v) => !skip.contains(v['id']));
+    final index = current.indexWhere(
+      (v) => !skip.contains(v['id']) && !_closed.contains(v['bookId']),
+    );
     if (index < 0) return null;
     final next = current[index];
     if (next['attempted'] == true) return next;
@@ -147,6 +158,12 @@ class NoteQueue extends Replay with NoteChanges {
       'operation': next['operation'] ?? const Uuid().v4(),
     };
   });
+  Future<bool> _setAside(Json refused) => storage.update((current) {
+    final i = current.indexWhere((item) => same.equals(item, refused));
+    if (!active || i < 0) return false;
+    current[i] = {...refused, 'away': true};
+    return true;
+  });
   @override
   Future<void> send() async {
     try {
@@ -154,7 +171,7 @@ class NoteQueue extends Replay with NoteChanges {
     } on Object catch (_) {
       return;
     }
-    int refused = 0;
+    int refused = 0, kept = 0;
     while (active) {
       final next = await _begin();
       if (!active || next == null) break;
@@ -169,6 +186,11 @@ class NoteQueue extends Replay with NoteChanges {
         }
       } on ApiFailure catch (e) {
         if (!active || retryNote(e)) break;
+        if (e.code == 'book_not_found' && next['kind'] != 'delete') {
+          _closed.add(next['bookId'] as String);
+          if (next['away'] != true && await _setAside(next)) kept++;
+          continue;
+        }
         conflict = next['kind'] == 'change' && e.code == 'note_changed';
         final gone = next['kind'] == 'delete' && e.code == 'note_not_found';
         rejected = !gone && !conflict;
@@ -201,6 +223,11 @@ class NoteQueue extends Replay with NoteChanges {
         continue;
       }
       changes();
+    }
+    if (active && kept > 0) {
+      notice?.call(
+        'Notes on a book you can’t open right now stay on this device. They go to your server once you can open it again.',
+      );
     }
     if (active && refused > 0) {
       notice?.call(

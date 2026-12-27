@@ -17,8 +17,8 @@ pub use journal::{
     BookJournal, NoteQuestion, NoteScrap, NoteUnnumbered, NotebookBook, NotebookHome, NotebookInsight, OnePageRequest,
 };
 pub use operations::{
-    NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetLayout,
-    NoteSetTitle,
+    NoteChangeBlock, NoteInsertBlock, NoteMoveBlock, NoteOperation, NotePageEdit, NoteRemoveBlock, NoteSetKind,
+    NoteSetLayout, NoteSetTitle,
 };
 pub use way::{
     NewerNoteRule, NoteRule, NoteRuleInput, NoteTrial, NoteTrialKept, NoteTrialRequest, NotebookLayoutInput,
@@ -40,6 +40,12 @@ pub struct NotePageCard {
     pub title: String,
     #[wire(description = "page, idea, person, question, story or book. Show a kind you don't know as a page.")]
     pub kind: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "The kind operation can change its kind. Absent for a book's own page, and from a server that doesn't know the operation."
+    )]
+    pub kind_can_change: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, description = "The book it belongs to; absent for a page of its own.")]
     pub book: Option<String>,
@@ -109,6 +115,37 @@ pub struct NotePage {
         description = "The names of the chapters the blocks were made from, in the book's own table of contents. A block whose chapter has none is left out."
     )]
     pub chapter_titles: Vec<NoteBlockChapter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[wire(
+        optional,
+        description = "Lines on this page that belong with a line in the notes on another book, the newest first. Never one that tells what the reader hasn't reached in either book."
+    )]
+    pub pairs: Vec<NotePair>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct NotePair {
+    pub id: String,
+    #[wire(description = "One sentence that says why the two belong together.")]
+    pub why: String,
+    #[wire(description = "The side on the page that was asked for.")]
+    pub here: NotePairSide,
+    pub there: NotePairSide,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct NotePairSide {
+    pub page: String,
+    pub block: String,
+    pub book: String,
+    pub book_title: String,
+    #[wire(description = "The book's own words.")]
+    pub quote: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub chapter: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

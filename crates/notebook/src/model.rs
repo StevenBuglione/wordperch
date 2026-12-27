@@ -14,7 +14,7 @@ const PAGE: &str = "p.id, p.book_id, p.kind, p.author, p.title, p.title_by, p.ti
                 AND c.href=s.value->>'$.href' AND c.utf16_offset<=s.value->>'$.start'
                 ORDER BY c.utf16_offset DESC LIMIT 1))
               FROM notebook_block k, json_each(k.sources) s WHERE k.page_id=p.id), p.revision, p.created_at, p.updated_at, p.deleted_at, p.state_change";
-const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
+pub(crate) const BLOCK: &str = "b.id, b.sort, b.kind, b.text, b.depth, b.fields, b.spans, b.sources, b.author, b.places, \
     b.revision, b.content_change, b.order_change";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,7 +171,7 @@ fn page_row(r: &Row<'_>) -> rusqlite::Result<Page> {
     })
 }
 
-fn block_row(r: &Row<'_>) -> rusqlite::Result<Block> {
+pub(crate) fn block_row(r: &Row<'_>) -> rusqlite::Result<Block> {
     Ok(Block {
         id: r.get(0)?,
         sort: r.get(1)?,
@@ -253,7 +253,7 @@ pub(crate) fn save_page(db: &Connection, reader: &str, page: &Page) -> Result<()
          VALUES(:id, :reader, :book, :kind, :author, :title, :title_by, :title_places, :title_revision, :title_change,
             :layout, :layout_by, :layout_change, :chapter, :revision, :created_at, :updated_at, :deleted_at,
             :state_change)
-         ON CONFLICT(id) DO UPDATE SET title=excluded.title, title_by=excluded.title_by,
+         ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, title_by=excluded.title_by,
             title_places=excluded.title_places, title_revision=excluded.title_revision,
             title_change=excluded.title_change, layout=excluded.layout, layout_by=excluded.layout_by,
             layout_change=excluded.layout_change, chapter=excluded.chapter, revision=excluded.revision,

@@ -200,4 +200,4 @@ From the command line, `wordperch diagnostics export <file.jsonl.gz>` writes the
 ## Not built yet
 
 - The two pages on tablets, computers and TVs. Those devices do send reports.
-- Spans for each database statement. Each request carries its number of statements and the time its database work took. Timing every read on its own cost more than everything else the records do, so reads are timed by the piece of work they belong to, and each write is timed.
+- Spans for each database statement. A span covers each piece of database work instead, inside the work that asked for it, with the number of statements and writes in it. Timing every read on its own cost more than everything else the records do. These spans go only to the owner's collector. Without one, a request's own record carries its number of statements and its database time.

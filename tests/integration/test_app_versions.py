@@ -47,6 +47,10 @@ HANDLED = {
         SPECIAL_DAYS,
     "POST /api/v2/admin/marketplace/{id}/get: request MarketplaceGet.receipt is refused": RECEIPTS,
     "POST /api/v2/admin/plugin-updates/{kind}/{id}/update: request MarketplaceGet.receipt is refused": RECEIPTS,
+    "POST /api/v2/me/notebook/pages/{page}/changes: request NoteOperation may be NoteSetKind, which the other side "
+    "can't read (NoteChangeBlock.block is needed but never sent)":
+        ("apps/flutter/test/note_page_test.dart",
+         "a server from before doesn’t offer to change what a page is about"),
 }
 
 

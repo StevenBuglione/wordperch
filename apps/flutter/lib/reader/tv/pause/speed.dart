@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/reading_settings.dart' show ReadingWay;
 import '../../../domain/narration.dart';
+import '../../../ui/glass_menu.dart';
 import '../../i18n/language.dart';
 import '../../tv_controls.dart';
-import '../panel.dart';
 
 String speedSaid(ReaderStrings words, num speed) => speed is double
     ? '${speed.toStringAsFixed(1)}×'
@@ -28,29 +28,20 @@ Future<void> showTvSpeeds(BuildContext context, TvControls tv) async {
 }
 
 Future<T?> showTvChoice<T>(
-  BuildContext context,
+  BuildContext button,
   String title,
   List<T> all,
   T now,
   String Function(T) said,
-) => showTvPanel<T>(
-  context,
-  (context) => TvPanel(
-    title,
-    ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
-      children: [
-        for (final one in all)
-          TvLine(
-            said(one),
-            icon: one == now ? Icons.check : null,
-            inset: one == now ? 0 : 52,
-            first: one == now,
-            run: () => Navigator.pop(context, one),
-          ),
-      ],
-    ),
-  ),
-  dims: false,
+) => showGlassMenu<T>(
+  button,
+  dismiss: button.words.commonClose,
+  origin: AlignmentDirectional.bottomEnd,
+  width: 460,
+  heading: title,
+  beside: true,
+  items: [
+    for (final one in all)
+      GlassMenuItem(one, said(one), null, checked: one == now),
+  ],
 );

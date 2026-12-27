@@ -1,4 +1,7 @@
+mod advised;
+mod classics;
 mod kept;
+mod sample;
 
 use std::sync::Arc;
 use std::sync::Mutex;

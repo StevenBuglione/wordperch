@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/clear_top.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/top_middle.dart';
@@ -12,13 +13,59 @@ import 'room.dart';
 import 'tabs.dart';
 
 class BesideList extends InheritedWidget {
-  const BesideList({required super.child, super.key});
+  const BesideList({required super.child, this.behind, super.key})
+    : ended = false;
+  const BesideList._ended({required super.child}) : behind = null, ended = true;
+  final Widget? behind;
+  final bool ended;
 
-  static BesideList? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<BesideList>();
+  static BesideList? of(BuildContext context) {
+    final found = context.dependOnInheritedWidgetOfExactType<BesideList>();
+    return found == null || found.ended ? null : found;
+  }
 
   @override
-  bool updateShouldNotify(BesideList old) => false;
+  bool updateShouldNotify(BesideList old) =>
+      behind != old.behind || ended != old.ended;
+}
+
+class BesideGround extends StatelessWidget {
+  const BesideGround(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final beside = BesideList.of(context);
+    final edge = PhoneChrome.backgroundOf(context);
+    final arriving =
+        ModalRoute.of(context)?.animation ?? kAlwaysCompleteAnimation;
+    return AnimatedBuilder(
+      animation: arriving,
+      builder: (context, page) => ClipRect(
+        clipBehavior: beside == null || arriving.isCompleted
+            ? Clip.none
+            : Clip.hardEdge,
+        child: page,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          if (beside != null)
+            Positioned(
+              top: -edge.top,
+              bottom: -edge.bottom,
+              left: -edge.left,
+              right: -edge.right,
+              child: ColoredBox(color: Tones.of(context).navigationCanvas),
+            ),
+          if (beside?.behind case final behind?)
+            BesideList._ended(child: behind),
+          KeyedSubtree(key: const ValueKey('page'), child: child),
+        ],
+      ),
+    );
+  }
 }
 
 class ListBeside extends StatelessWidget {
@@ -32,6 +79,7 @@ class ListBeside extends StatelessWidget {
   final Widget? behind;
 
   static const _least = 760.0, _apart = 8.0;
+  static const under = WideTabs.height + 10;
 
   static double _letters(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(17) / 17;
@@ -65,7 +113,11 @@ class ListBeside extends StatelessWidget {
     final spare = _spare(width, from);
     final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
     final behind = PhoneChrome.backgroundOf(context);
-    final drop = TopMiddle.of(context) > 0 ? WideTabs.height + 10 : 0.0;
+    final middle = TopMiddle.of(context);
+    final still =
+        middle > 0 &&
+        start + list - UiEdge.page + TopMiddle.apart > (width - middle) / 2;
+    final drop = middle > 0 ? under : 0.0;
     final leftward = Directionality.of(context) == TextDirection.rtl;
     Widget part(double wide, Widget child, {bool page = false}) => MediaQuery(
       data: around.copyWith(
@@ -83,7 +135,12 @@ class ListBeside extends StatelessWidget {
                     top: drop,
                   )
             : EdgeInsets.zero,
-        child: TopMiddle(0, child: FocusTraversalGroup(child: child)),
+        child: OnSharedLight(
+          child: StillTop(
+            still && !page,
+            child: TopMiddle(0, child: FocusTraversalGroup(child: child)),
+          ),
+        ),
       ),
     );
     return Stack(
@@ -97,6 +154,7 @@ class ListBeside extends StatelessWidget {
           top: drop,
           bottom: 0,
           child: BesideList(
+            behind: this.behind,
             child: part(width - from - spare, page, page: true),
           ),
         ),

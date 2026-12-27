@@ -108,6 +108,82 @@ void main() {
     expect(remote.pages[writer.id]!.title, 'Tides');
   });
 
+  test('a server that can’t change what a page is about still keeps the '
+      'writing', () async {
+    remote.knowsKind = false;
+    final writer = desk.open('p');
+    await settle();
+    writer.act(const [KindPage(PageKind.idea)]);
+    type(writer, 'a', 'One more');
+    await settle();
+    expect(server('p'), ['One more', 'Two']);
+    expect(writer.trouble, isNull);
+    expect(writer.unsent, isFalse);
+    expect(writer.page!.card.kind, PageKind.page);
+    type(writer, 'b', 'Two more');
+    await settle();
+    expect(server('p'), ['One more', 'Two more']);
+    writer.act(const [KindPage(PageKind.person)]);
+    await settle();
+    expect(writer.unsent, isFalse);
+    expect(phone.data.values.nonNulls, isEmpty);
+  });
+
+  test('a choice left on the phone doesn’t hold back later words', () async {
+    var writer = desk.open('p');
+    await settle();
+    remote.offline = true;
+    writer.act(const [KindPage(PageKind.idea)]);
+    type(writer, 'a', 'Typed away');
+    await settle();
+    desk.dispose();
+    remote
+      ..offline = false
+      ..knowsKind = false;
+    desk = restarted();
+    await desk.resume();
+    await settle();
+    expect(server('p'), ['Typed away', 'Two']);
+    expect(phone.data.values.nonNulls, isEmpty);
+    writer = desk.open('p');
+    await settle();
+    type(writer, 'b', 'And on');
+    await settle();
+    expect(server('p'), ['Typed away', 'And on']);
+  });
+
+  test('a page an older server made comes back as what it was about', () async {
+    remote
+      ..knowsKind = false
+      ..pages['p'] = remote.pages['p']!.copy(
+        card: remote.pages['p']!.card.having({'kind': 'person'}),
+      );
+    var writer = desk.open('p');
+    await settle();
+    remote.pages.clear();
+    type(writer, 'b', 'Still here');
+    await settle();
+    expect(remote.pages[writer.id]!.card.kind, PageKind.person);
+    expect(server(writer.id), ['One', 'Still here']);
+
+    remote.pages['q'] = const NotePage(
+      card: PageCard({
+        'id': 'q',
+        'title': 'All of it',
+        'kind': 'book',
+        'revision': 1,
+      }),
+      blocks: [PageBlock(id: 'c', text: 'Three')],
+    );
+    writer = desk.open('q');
+    await settle();
+    remote.pages.clear();
+    type(writer, 'c', 'Three more');
+    await settle();
+    expect(remote.pages[writer.id]!.card.kind, PageKind.page);
+    expect(server(writer.id), ['Three more']);
+  });
+
   test('words the server won’t take stay on the phone and say so', () async {
     final writer = desk.open('p');
     await settle();
@@ -123,6 +199,31 @@ void main() {
     expect(server('p').first, 'Odd');
     expect(writer.trouble, isNull);
   });
+
+  test(
+    'a new page on a book that can’t be opened waits for the book',
+    () async {
+      remote.closedBooks.add('b');
+      final writer = desk.fresh(book: 'b')
+        ..act(const [
+          InsertBlock(PageBlock(id: 'x', text: 'Mine'), (after: null, near: 0)),
+        ]);
+      await settle();
+      final id = writer.id;
+      expect(writer.trouble, PageTrouble.waiting);
+      expect(remote.tried, 1);
+      expect(await desk.store.unsent(), [id]);
+
+      remote.closedBooks.clear();
+      desk.dispose();
+      desk = restarted();
+      await desk.resume();
+      await settle();
+      expect(remote.pages.keys, ['p', id]);
+      expect(server(id), ['Mine']);
+      expect(phone.data.values.nonNulls, isEmpty);
+    },
+  );
 
   test('a new page nobody wrote on leaves nothing', () async {
     final empty = desk.fresh(book: 'b');

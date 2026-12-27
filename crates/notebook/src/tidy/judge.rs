@@ -1,9 +1,9 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 use wordperch_contract::types::{NotePageChangeOrigin, NoteScrap, NoteSource};
 use wordperch_core::utf16;
-use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, StorySoFar, Tidying, Wonders};
+use wordperch_notebook_api::{Edits, KnownBlock, KnownPage, Packet, Passage, Tidying, Wonders};
 
 use super::ahead::Ahead;
 use super::answer::{self, Answer, Kind, Note, number};
@@ -12,7 +12,10 @@ use super::facts::Facts;
 use super::quotes::{self, Found};
 use super::{replaceable, said};
 use crate::model::clip;
+use across::Line;
 use summary::summary;
+pub(crate) use told::known;
+use told::{chapters, told_by_book_or_reader};
 
 type Judged<T> = Result<T, &'static str>;
 
@@ -26,6 +29,7 @@ const TITLE: &str = "tidy_no_title";
 const BLOCK: &str = "tidy_block_not_its_own";
 const QUESTION: &str = "tidy_no_such_question";
 const MANY: &str = "tidy_too_much";
+const ELSEWHERE: &str = "tidy_other_book_out_of_place";
 const FACT: &str = "tidy_fact_not_in_the_book";
 const MOST_NOTES: usize = 60;
 const MOST_LINKS: usize = 8;
@@ -33,11 +37,13 @@ const MOST_SOURCES: usize = 20;
 const NAMED: usize = 160;
 const NAMED_PAGE: usize = 110;
 
+mod across;
 mod questions;
 mod quiet;
 mod story;
 mod summary;
 mod their_way;
+mod told;
 
 struct Fit {
     at: usize,
@@ -78,46 +84,8 @@ struct Judge<'a> {
     added_to: HashSet<String>,
     wondered: HashSet<usize>,
     waiting: Vec<Settled>,
-}
-
-fn known(packet: &Packet) -> impl Iterator<Item = &str> {
-    let read = packet.reading.read.iter().map(|passage| passage.text.as_str());
-    let scraps = packet
-        .scraps
-        .iter()
-        .flat_map(|scrap| [scrap.quote.as_str(), scrap.text.as_str()]);
-    let pages = packet.pages.iter().flat_map(shown);
-    let told = match &packet.story {
-        StorySoFar::Ours { page, .. } | StorySoFar::Theirs { page } => Some(page),
-        StorySoFar::Untold | StorySoFar::OutOfReach => None,
-    };
-    let asked = packet.questions.iter().map(|question| question.block.text.as_str());
-    let title = [packet.title.as_str()];
-    let whole = title.into_iter().chain(read).chain(scraps).chain(pages);
-    whole.chain(told.into_iter().flat_map(shown)).chain(asked)
-}
-
-fn told_by_book_or_reader(packet: &Packet) -> impl Iterator<Item = &str> {
-    let read = packet.reading.read.iter().map(|passage| passage.text.as_str());
-    let scraps = packet
-        .scraps
-        .iter()
-        .flat_map(|scrap| [scrap.quote.as_str(), scrap.text.as_str()]);
-    let blocks = packet.pages.iter().flat_map(|page| &page.blocks);
-    let own = blocks.filter(|block| block.by_reader).map(|block| block.text.as_str());
-    [packet.title.as_str()].into_iter().chain(read).chain(scraps).chain(own)
-}
-
-fn chapters(packet: &Packet) -> u64 {
-    let last = packet.reading.read.iter().filter_map(|passage| passage.chapter).max();
-    last.and_then(|last| u64::try_from(last).ok()).unwrap_or(0)
-}
-
-fn shown(page: &KnownPage) -> impl Iterator<Item = &str> {
-    let title = [page.title.as_str()];
-    title
-        .into_iter()
-        .chain(page.blocks.iter().map(|block| block.text.as_str()))
+    apart: Option<Ahead>,
+    lines: HashMap<usize, Line>,
 }
 
 fn marked(scrap: &NoteScrap) -> Option<Passage> {
@@ -185,6 +153,8 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
         added_to: HashSet::new(),
         wondered: HashSet::new(),
         waiting: Vec::new(),
+        apart: across::apart(packet),
+        lines: HashMap::new(),
     };
     judge.never_misleads(&answer)?;
     let answered = judge.answers(&answer.answers)?;
@@ -198,10 +168,12 @@ pub(super) fn judged(packet: &Packet, answer: &Value) -> Judged<Option<Tidying>>
         None => false,
     };
     let (wonders, left) = judge.wonders(&answer);
+    let (pairs, unpaired) = judge.across(&answer);
     let mut tidying = judge.finish(&answer, answered.as_deref(), told, asked)?;
     if let Some(tidying) = &mut tidying {
         tidying.wonders = wonders;
-        tidying.dropped.extend(left);
+        tidying.pairs = pairs;
+        tidying.dropped.extend(left.into_iter().chain(unpaired));
     }
     Ok(tidying)
 }
@@ -218,6 +190,9 @@ impl Judge<'_> {
         for text in notes.chain(story).chain(replies).chain(asked) {
             if self.ahead.told(text) {
                 return Err(AHEAD);
+            }
+            if self.apart.as_ref().is_some_and(|apart| apart.told(text)) {
+                return Err(ELSEWHERE);
             }
             let misquoted = said::quoted(text).any(|quote| !self.said.contains(&quotes::plain(quote)));
             if misquoted {
@@ -464,11 +439,11 @@ impl Judge<'_> {
             let named = self.named_in(&question);
             let words = self.their_words(scrap, question, None);
             if rest.is_empty() {
-                return self.write(target, words, &named, None, fit.quote);
+                return self.write(target, words, &named, None, fit.quote).map(drop);
             }
             fit.text = rest;
             self.paragraph(note, fit, target)?;
-            return self.write(target, words, &named, None, None);
+            return self.write(target, words, &named, None, None).map(drop);
         }
         self.paragraph(note, fit, target)
     }
@@ -490,7 +465,11 @@ impl Judge<'_> {
         let mut words = Words::new("paragraph", fit.text);
         words.fields = self.marks(note);
         words.sources = sources;
-        self.write(target, words, &links, rewrites, fit.quote)
+        let shown = self.to_show(note, fit.quote.as_ref());
+        let block = self.write(target, words, &links, rewrites, fit.quote)?;
+        self.lines
+            .extend(shown.map(|shown| (fit.at, Line::new(target, block, shown))));
+        Ok(())
     }
 
     fn replaced(&mut self, note: &Note) -> Judged<Option<KnownBlock>> {
@@ -514,7 +493,7 @@ impl Judge<'_> {
         links: &[Target],
         rewrites: Option<KnownBlock>,
         quote: Option<Found>,
-    ) -> Judged<()> {
+    ) -> Judged<String> {
         let mut wanted: Vec<&Target> = Vec::new();
         for link in links.iter().filter(|link| link.page != target.page) {
             if !wanted.contains(&link) {
@@ -533,6 +512,7 @@ impl Judge<'_> {
             self.steps.add(&target.page, &block, words, None);
             block
         };
+        let written = last.clone();
         if let Some(found) = quote {
             let block = new_id()?;
             let mut passage = Words::new("passage", found.text.clone());
@@ -550,7 +530,7 @@ impl Judge<'_> {
                 last = block;
             }
         }
-        Ok(())
+        Ok(written)
     }
 
     fn finish(self, answer: &Answer, answered: Option<&str>, told: bool, asked: bool) -> Judged<Option<Tidying>> {
@@ -583,6 +563,7 @@ impl Judge<'_> {
             asked,
             dropped: self.dropped,
             wonders: Wonders::default(),
+            pairs: Vec::new(),
         }))
     }
 }

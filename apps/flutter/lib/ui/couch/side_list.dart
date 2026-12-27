@@ -301,8 +301,10 @@ class CouchSideListState extends State<CouchSideList> {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: CouchSideList._longest,
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.textScalerOf(
+                        context,
+                      ).scale(CouchSideList._longest),
                     ),
                     child: text(
                       item.name,

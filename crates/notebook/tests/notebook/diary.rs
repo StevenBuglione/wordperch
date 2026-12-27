@@ -1,6 +1,6 @@
 use serde_json::json;
 use wordperch_notebook::Notebook;
-use wordperch_notebook_api::{DiaryEntry, DiaryLine, DiaryPlace, DiaryState, DiaryWish, Notebook as _};
+use wordperch_notebook_api::{DiaryEntry, DiaryLine, DiaryPlace, DiaryState, DiaryWish, Notebook as _, Recall};
 use wordperch_store::Result;
 
 use crate::bench::{Bench, START, Shelf, rewrite, words};
@@ -136,6 +136,25 @@ fn a_book_kept_from_ai_is_written_down_and_stays_kept_from_ai() {
     bench.write(&entry(SECOND, "Emma again", &["Another."])).unwrap();
     assert_eq!(bench.texts(PAGE).len(), 6);
     assert_eq!(seen().join(""), "");
+}
+
+#[test]
+fn an_answer_from_the_notes_leaves_out_a_line_of_a_book_kept_from_ai() {
+    let bench = Bench::new();
+    bench.reach("tide", 9, 0);
+    bench
+        .write(&entry(FIRST, "Emma", &["The lighthouse keeper slept."]))
+        .unwrap();
+    let found = || {
+        let recall = Recall {
+            book: None,
+            words: vec!["lighthouse".to_owned(), "keeper".to_owned()],
+        };
+        Notebook::recalled::<Shelf>(&bench.db, "ann", &recall).unwrap().len()
+    };
+    assert_eq!(found(), 1);
+    bench.tell("private", "tide", &json!({}));
+    assert_eq!(found(), 0);
 }
 
 #[test]

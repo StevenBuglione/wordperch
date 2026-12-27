@@ -80,7 +80,8 @@ String kindLabel(ReaderStrings w, PageKind kind) => switch (kind) {
   PageKind.idea => w.pagesIdea,
   PageKind.person => w.pagesPerson,
   PageKind.question => w.pagesKindQuestion,
-  PageKind.story || PageKind.book || PageKind.page => w.pagesPage,
+  PageKind.story => w.pagesStory,
+  PageKind.book || PageKind.page => w.pagesPage,
 };
 
 String sayDay(BuildContext context, int at) {

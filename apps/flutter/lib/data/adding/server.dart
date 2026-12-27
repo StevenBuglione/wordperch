@@ -6,11 +6,15 @@ import '../../domain/record_search.dart';
 import '../api.dart';
 import '../api/calls.g.dart';
 import '../api/models.g.dart';
+import '../reading_models.dart';
 import 'door.dart';
 
 class ServerAdding implements AddingDoor {
-  ServerAdding(Api api) : _calls = ApiCalls(api);
+  ServerAdding(Api api, String reader)
+    : _calls = ApiCalls(api),
+      _models = ReadingModels(api, reader);
   final ApiCalls _calls;
+  final ReadingModels _models;
 
   @override
   Future<AddingShelf> list() async {
@@ -101,6 +105,11 @@ class ServerAdding implements AddingDoor {
   @override
   Future<Arrival> backToFile(String id) async =>
       arrivalOf(await _calls.leaveAddedBookAsItIs(id: id));
+
+  @override
+  Future<void> letAiLook({required bool on}) async {
+    await _models.save(await _models.read(), {'lookForBooks': on});
+  }
 
   @override
   Future<BookFacts> facts(String id) async =>
@@ -198,6 +207,7 @@ Arrival arrivalOf(AddedBook item) => Arrival(
     AddedBookNotLookedUp.keptFromAi => LookupClosed.keptFromAi,
     AddedBookNotLookedUp.unavailable => LookupClosed.unsaid,
   },
+  offersAi: item.offerAi ?? false,
 );
 
 BookChoice _choice(AddedBookCandidate one) => BookChoice(

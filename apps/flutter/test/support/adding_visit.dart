@@ -8,11 +8,12 @@ import 'front_library.dart';
 import 'phone_tour.dart';
 
 class AddingVisit {
-  AddingVisit(this.tour, this.door, this.files, this.queue);
+  AddingVisit(this.tour, this.door, this.files, this.queue, this.reader);
   final PhoneTour tour;
   final AddingStandIn door;
   final PaperFiles files;
   final AddingQueue queue;
+  final String reader;
 
   Future<void> pick(List<String> names) async {
     files.next = [for (final name in names) PaperFile(name)];
@@ -58,7 +59,7 @@ Future<void> visitAdding(
       session.takeBooks(queue);
       await tour.settle();
       await tour.tap('Library');
-      await body(AddingVisit(tour, door, files, queue));
+      await body(AddingVisit(tour, door, files, queue, session.reader.id));
     },
   );
 }

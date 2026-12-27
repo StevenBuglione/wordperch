@@ -18,6 +18,7 @@ import 'listening_dock.dart';
 import 'player_lift.dart';
 import 'portrait_dock.dart';
 import 'shelf_player.dart';
+import 'sound_room.dart';
 
 class MiniPlayer extends ShelfPlayer {
   const MiniPlayer(
@@ -53,7 +54,10 @@ class MiniPlayer extends ShelfPlayer {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SoundControl(child: Builder(builder: _bar));
+
+  Widget _bar(BuildContext context) {
     final d = displayOf(context);
     final w = context.words;
     final p = item.player;

@@ -24,6 +24,7 @@ class TestFilesTests(unittest.TestCase):
         (self.root / "tools/dev").mkdir(parents=True)
         shutil.copy2(ROOT / "tools/dev/test-files", self.root / "tools/dev/test-files")
         self.write("tests/integration/test_one.py", PASSES)
+        self.write("apps/flutter/tool/built_from.py", "")
         self.table("")
 
     def write(self, name, text):
@@ -100,6 +101,30 @@ class TestFilesTests(unittest.TestCase):
         code, output = self.call("run", "--browser")
         self.assertEqual(0, code, output)
         self.assertIn("browser: chromium 156.0.1.2", output)
+
+    def test_a_check_that_cannot_run_here_is_named_and_fails_the_gate(self):
+        self.write("tests/integration/fox.py", "import sys\nprint('no Firefox here')\nsys.exit(77)\n")
+        self.write("tests/integration/page.py", "")
+        self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
+        code, output = self.call("run", "--reader")
+        self.assertEqual(code, 0, output)
+        self.assertIn("NOT RUN         tests/integration/fox.py: no Firefox here", output)
+        self.assertIn("1 of 2 passed, 1 not run here", output)
+        code, output = self.call("run", "--reader", "--every")
+        self.assertEqual(code, 1, output)
+        self.assertIn("no Firefox here", output)
+        self.assertIn("failed: tests/integration/fox.py", output)
+
+    def test_a_reader_from_other_source_is_not_opened(self):
+        self.write("tests/integration/page.py", "print('opened')\n")
+        self.write("apps/flutter/tool/built_from.py", "raise SystemExit('main.dart.js was not compiled from this checkout.')\n")
+        for group in ("reader",):
+            self.table(f'{group} = ["tests/integration/page.py"]\n')
+            with self.subTest(group):
+                code, output = self.call("run", f"--{group}")
+                self.assertEqual(1, code, output)
+                self.assertIn("test-files: main.dart.js was not compiled from this checkout.", output)
+                self.assertNotIn("opened", output)
 
     def test_the_browser_checks_run_whole_or_in_the_two_parts_of_the_gate(self):
         for name in ("app", "opened"):

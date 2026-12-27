@@ -102,3 +102,21 @@ class _StepAsideState extends State<StepAside>
     );
   }
 }
+
+class HeldOut extends StatelessWidget {
+  const HeldOut(this.shown, {required this.child, super.key});
+  final double shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: shown < .5,
+    child: IgnorePointer(
+      ignoring: shown < .5,
+      child: Visibility.maintain(
+        visible: shown > 0,
+        child: GlassFade(shown * GlassFade.of(context), child: child),
+      ),
+    ),
+  );
+}

@@ -388,6 +388,8 @@ mod tests {
             origin: None,
             thread: None,
             message_id: None,
+            page: None,
+            block: None,
         }
     }
 

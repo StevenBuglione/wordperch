@@ -13,6 +13,7 @@ import '../front/cover_faces.dart';
 import '../front/parts.dart';
 import '../front/series_place.dart';
 import '../i18n/language.dart';
+import 'ai_offer.dart';
 import 'desk.dart';
 import 'pieces.dart';
 import 'question.dart';
@@ -55,14 +56,22 @@ class ArrivalCard extends StatelessWidget {
               color: ground,
               borderRadius: BorderRadius.circular(UiCorner.group),
             ),
-            child: question == null
-                ? _Story(desk, arrival)
-                : QuestionBody(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (question == null)
+                  _Story(desk, arrival)
+                else
+                  QuestionBody(
                     desk,
                     arrival,
                     question,
                     key: ValueKey(question.id),
                   ),
+                if (arrival.offersAi && desk.queue.offer == arrival.place.group)
+                  AiOffer(desk, under: true),
+              ],
+            ),
           ),
         ),
       );

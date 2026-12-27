@@ -2,6 +2,10 @@
 // commands WordPerch gives them, by the name it was started under, prints the frames they print, and really calls
 // WordPerch's own tools over the bridge. It holds no account and never opens a connection to a vendor.
 //
+// The round (tools/dev/round_lab.py) also starts it as `opencode`, which speaks the Agent Client Protocol and asks its
+// relay for every completion, and as `relay`, which stands in for WordPerch's own key relay: it answers completions
+// itself and prints the same lines. See opencode.go.
+//
 // Each of the lab's questions gets its own behaviour: one that thinks and looks things up, one that asks for a chapter
 // past the reader's place and lets the name from it slip into its thinking, one that keeps going until it is stopped,
 // one that reads an earlier chat, and the app's own "Catch me up", which is answered in its form.
@@ -35,6 +39,14 @@ const (
 	unread  = "open chapter 5"
 	endless = "retell chapters 1 to 3"
 	earlier = "earlier chat about this book"
+	why     = "Why would somebody do that?"
+	ties    = "to whom? Show me"
+	joined  = "connected to? Show me"
+	last    = "What was the last chapter about?"
+	quiz    = "Quiz me on chapter 3"
+	summary = "Summarise the story so far"
+	outside = "/etc/passwd"
+	costly  = "say that this costs extra"
 	catchUp = "You help one reader back into a book"
 	secret  = "Ottoline Vane"
 )
@@ -86,7 +98,7 @@ func (t tools) call(name string, arguments object) (object, bool) {
 
 func asked(prompt string) string {
 	found, at := "", -1
-	for _, words := range []string{lookUp, unread, endless, earlier} {
+	for _, words := range []string{lookUp, unread, endless, earlier, why, ties, joined, last, quiz, summary, outside, costly} {
 		if last := strings.LastIndex(prompt, words); last > at {
 			found, at = words, last
 		}
@@ -109,6 +121,7 @@ type speaker interface {
 	use(tool string, arguments object)
 	finish(answer string)
 	hand(answer object)
+	costs()
 }
 
 // A model takes a moment to write a call after its thinking.
@@ -160,9 +173,25 @@ func tidied(told, prompt string, say speaker) error {
 			delete(answer, field)
 		}
 	}
+	if strings.Contains(prompt, brief) {
+		for _, note := range answer["notes"].([]any) {
+			held := note.(object)
+			held["text"] = firstSentence(held["text"].(string))
+		}
+	}
 	say.think(told + "\n\n" + prompt)
 	say.hand(renumbered(answer, numbers).(object))
 	return nil
+}
+
+// brief is the rule the round types for its second notes, as in tools/dev/round_lab_story.py.
+const brief = "Keep every note to one short sentence."
+
+func firstSentence(text string) string {
+	if at := strings.Index(text, ". "); at >= 0 {
+		return text[:at+1]
+	}
+	return text
 }
 
 func renumbered(value any, numbers map[string]string) any {
@@ -245,6 +274,35 @@ func chat(question string, say speaker) error {
 			time.Sleep(200 * time.Millisecond)
 		}
 		say.finish("The ferry crossed.")
+	case why:
+		say.think("They ask for a reason.")
+		say.use("search_book", object{"query": "white bird"})
+		say.finish("The book doesn't explain that, at least not up to where you are.")
+	case ties, joined:
+		say.think("A picture says this faster.")
+		say.use("xray", object{})
+		say.use("show", object{"picture": "web", "kind": "ties", "focus": "Teo Marsh",
+			"nodes": []any{object{"name": "Teo Marsh"}, object{"name": "Marguerite"}},
+			"links": []any{object{"from": "Teo Marsh", "to": "Marguerite", "label": "his aunt"}}})
+		say.finish("Marguerite is Teo's aunt.\n\n[p1]\n\nHe hides from her what he does with the compass.")
+	case last:
+		say.think("The last chapter they read is the third.")
+		say.use("get_chapter", object{"chapter": 3})
+		say.finish("Teo takes the compass out of the drawer at night, and its needle points at him.")
+	case quiz:
+		say.think("A few questions on chapter 3.")
+		say.use("get_chapter", object{"chapter": 3})
+		say.finish("1. Where was the key?\n2. What did the needle point at?")
+	case summary:
+		say.think("The chapters first.")
+		say.use("recap", object{"from": 1, "to": 3})
+		say.finish("Teo gives his aunt the compass, then takes it back at night.")
+	case outside:
+		say.think("They ask for things I have no tool for.")
+		say.finish("I can't read files, run commands or open web pages here.")
+	case costly:
+		say.costs()
+		say.finish("That went on past the plan.")
 	default:
 		return fmt.Errorf("this isn't one of the lab's questions")
 	}
@@ -295,6 +353,11 @@ func (c *claudeSpeaker) use(tool string, arguments object) {
 	c.message("assistant", object{"type": "tool_use", "id": id, "name": "mcp__wordperch__" + tool, "input": arguments})
 	result, failed := c.tools.call(tool, arguments)
 	c.message("user", object{"type": "tool_result", "tool_use_id": id, "content": result["content"], "is_error": failed})
+}
+
+// costs says that paid extra usage began, which has to end a round at once.
+func (c *claudeSpeaker) costs() {
+	c.write(object{"type": "rate_limit_event", "rate_limit_info": object{"status": "allowed", "isUsingOverage": true}})
 }
 
 func (c *claudeSpeaker) hand(answer object) {
@@ -365,7 +428,7 @@ func claude(args []string, in *bufio.Reader, out io.Writer) error {
 		"mcp_servers": []any{object{"name": "wordperch", "status": "connected"}}, "model": say.model,
 		"permissionMode": "dontAsk", "slash_commands": []any{}, "skills": []any{}, "apiKeySource": "none",
 		"claude_code_version": version, "plugins": []any{}})
-	if notes != "" {
+	if notes != "" && scrapLine.Match(prompt) {
 		return tidied(after(args, "--system-prompt"), string(prompt), say)
 	}
 	if strings.Contains(after(args, "--system-prompt"), catchUp) {
@@ -404,6 +467,10 @@ func (c *codexSpeaker) use(tool string, arguments object) {
 	result, failed := c.tools.call(tool, arguments)
 	status := map[bool]string{false: "completed", true: "failed"}[failed]
 	c.item("item.completed", object{"id": id, "type": "mcp_tool_call", "server": "wordperch", "tool": tool, "arguments": arguments, "result": result, "error": nil, "status": status})
+}
+
+func (c *codexSpeaker) costs() {
+	_ = c.out.Encode(object{"type": "error", "message": "You are close to your usage limit"})
 }
 
 func (c *codexSpeaker) hand(answer object) {
@@ -455,7 +522,7 @@ func codex(args []string, in *bufio.Reader, out io.Writer) error {
 	time.Sleep(400 * time.Millisecond)
 	_ = say.out.Encode(object{"type": "thread.started", "thread_id": "th_standin"})
 	_ = say.out.Encode(object{"type": "turn.started"})
-	if notes != "" {
+	if notes != "" && scrapLine.Match(prompt) {
 		return tidied("", string(prompt), say)
 	}
 	if strings.Contains(string(prompt), catchUp) {
@@ -481,7 +548,8 @@ func main() {
 		fmt.Println(version, "(stand-in)")
 		return
 	}
-	run := map[string]func([]string, *bufio.Reader, io.Writer) error{"claude": claude, "codex": codex, "probe": probe}
+	run := map[string]func([]string, *bufio.Reader, io.Writer) error{"claude": claude, "codex": codex, "probe": probe,
+		"opencode": opencode, "relay": relay}
 	program, found := run[filepath.Base(os.Args[0])]
 	if !found {
 		fmt.Fprintln(os.Stderr, "started under an unknown name")

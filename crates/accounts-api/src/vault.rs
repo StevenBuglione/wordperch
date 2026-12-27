@@ -87,6 +87,22 @@ pub struct Status {
     pub last_used_at: Option<i64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Noted {
+    SignedIn,
+    SignedOut,
+    Refused,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    pub provider: String,
+    pub what: Noted,
+    pub at: i64,
+}
+
+pub const EVENTS_KEPT_IN_VIEW: i64 = 6;
+
 pub trait Vault<D: Db> {
     fn fixed(kind: &str, provider: &str) -> Option<Slot>;
     fn checked<'a>(
@@ -123,6 +139,8 @@ pub trait Vault<D: Db> {
     fn remove(tx: &D::Tx<'_>, principal: &str, handle: &str, now: i64) -> Result<(), D::Failure>;
     fn remove_every(tx: &D::Tx<'_>, kind: &str, provider: &str, now: i64) -> Result<usize, D::Failure>;
     fn needs_relink(tx: &D::Tx<'_>, principal: &str, slot: Slot, now: i64) -> Result<(), D::Failure>;
+    fn noted(tx: &D::Tx<'_>, principal: &str, provider: &str, what: Noted, now: i64) -> Result<(), D::Failure>;
+    fn history(db: &D::Conn, principal: &str) -> Result<Vec<Event>, D::Failure>;
     fn opened(
         db: &D::Conn,
         aead: &Aead,
