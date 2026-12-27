@@ -255,7 +255,7 @@ class _LibraryTile extends StatelessWidget {
             tracking: -.3,
             color: Tones.of(context).ink,
           ),
-          lines: pairs ? 3 : 2,
+          lines: pairs ? 4 : 2,
         ),
         if (book.author != null)
           text(

@@ -6,11 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
+import 'package:wordperch_playground/reader/front/parts.dart';
 
 import 'support/broken_words.dart';
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
 import 'support/steady_binding.dart';
+
+class _LikeAndroid extends TextScaler {
+  const _LikeAndroid(this.chosen);
+  final double chosen;
+  @override
+  double scale(double size) =>
+      size * (size > 12 ? 1 + (chosen - 1) * .8 : chosen);
+  @override
+  double get textScaleFactor => chosen;
+}
 
 const _shapes = [(1.0, 3), (1.65, 2), (2.0, 1), (3.12, 1)];
 const _pages = {'A shelf', 'Books'};
@@ -43,6 +54,13 @@ http.Response _shelved() => http.Response(
 void main() {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
+
+  test('covers follow the size a person chose, not how one text grew', () {
+    expect(CoversShown.at(TextScaler.noScaling), CoversShown.grid);
+    expect(CoversShown.at(const TextScaler.linear(1.35)), CoversShown.grid);
+    expect(CoversShown.at(const _LikeAndroid(1.6)), CoversShown.pairs);
+    expect(CoversShown.at(const _LikeAndroid(2)), CoversShown.list);
+  });
 
   for (final page in phonePages.where((one) => _pages.contains(one.name))) {
     for (final (scale, across) in _shapes) {
