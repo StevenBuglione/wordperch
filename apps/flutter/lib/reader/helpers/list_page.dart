@@ -19,6 +19,7 @@ import 'page.dart';
 import 'parts.dart';
 import 'pictures.dart';
 import 'preview_page.dart';
+import 'sent_elsewhere.dart';
 
 Future<void> openHelpers(BuildContext context, LibrarySession session) =>
     pushHelper<void>(
@@ -121,6 +122,7 @@ class _HelpersPageState extends State<HelpersPage> {
             ),
           ),
         ),
+      SentElsewhere(widget.session),
       if (more.isNotEmpty) ...[
         if (mine.isNotEmpty) ...[
           gap(22),

@@ -4,6 +4,7 @@ use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
@@ -51,6 +52,13 @@ impl Program for Containers {
     }
 }
 
+enum Podman {
+    Answers,
+    Missing,
+    CannotStart,
+    NeverAnswers,
+}
+
 struct Server {
     folder: tempfile::TempDir,
     port: u16,
@@ -58,6 +66,7 @@ struct Server {
     engine: FakeEngine,
     router: Arc<Router>,
     library: FakeKavita,
+    _unanswered: UnixListener,
 }
 
 impl Drop for Server {
@@ -117,16 +126,22 @@ fn installed(state: &Path, engine: &FakeEngine) {
         .unwrap();
 }
 
-fn programs(root: &Path, engine: &Path) {
+fn programs(root: &Path, engine: &Path, podman: &Podman) {
     let path = std::env::var("PATH").unwrap();
+    let begins = match podman {
+        Podman::CannotStart => "exit 1\n",
+        Podman::Answers | Podman::Missing | Podman::NeverAnswers => "",
+    };
     let service = format!(
-        "#!/bin/sh\nPATH='{path}'\nfor word in \"$@\"; do case \"$word\" in\n\
+        "#!/bin/sh\n{begins}PATH='{path}'\nfor word in \"$@\"; do case \"$word\" in\n\
          --socket-property=ListenStream=*) socket=\"${{word#*ListenStream=}}\" ;;\nesac; done\n\
          mkdir -p \"$(dirname \"$socket\")\"\nchmod 700 \"$(dirname \"$socket\")\"\nln '{}' \"$socket\"\n",
         engine.display()
     );
     put(&root.join("bin/systemd-run"), service.as_bytes(), 0o755);
-    for name in ["systemctl", "podman"] {
+    let installed = ["systemctl", "podman"];
+    let present = if matches!(podman, Podman::Missing) { 1 } else { 2 };
+    for name in installed.into_iter().take(present) {
         put(&root.join("bin").join(name), b"#!/bin/sh\nexit 0\n", 0o755);
     }
     for name in ["egress", "prepare", "relay", "bridge"] {
@@ -138,6 +153,10 @@ fn programs(root: &Path, engine: &Path) {
 
 impl Server {
     async fn started() -> Self {
+        Self::started_with(&Podman::Answers).await
+    }
+
+    async fn started_with(podman: &Podman) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
         let state = root.join("state");
@@ -147,7 +166,13 @@ impl Server {
         let engine = FakeEngine::start(root).unwrap();
         engine.program(ANY_IMAGE, Arc::new(Containers(StandIn::quoting(&router, EVIDENCE))));
         installed(&state, &engine);
-        programs(root, engine.socket());
+        let silent = root.join("silent.sock");
+        let unanswered = UnixListener::bind(&silent).unwrap();
+        let socket = match podman {
+            Podman::NeverAnswers => &silent,
+            Podman::Answers | Podman::Missing | Podman::CannotStart => engine.socket(),
+        };
+        programs(root, socket, podman);
         let library = FakeKavita::start().unwrap();
         let port = wordperch_testkit::port::unclaimed();
         let begun = |words: &[&str]| program(root, port, &library, &router).args(words).status().unwrap();
@@ -160,6 +185,7 @@ impl Server {
             engine,
             router,
             library,
+            _unanswered: unanswered,
         };
         server.until("the server answers", || {
             server
@@ -364,4 +390,42 @@ async fn a_key_added_on_a_new_server_explains_a_passage_with_its_source_and_a_re
         !sandboxes.contains(&router::good()),
         "the key reached a sandbox's settings"
     );
+}
+
+async fn a_book_is_read_without(podman: Podman, reason: &str) {
+    let server = Server::started_with(&podman).await;
+    let owner = server.owner();
+    let reader = server.reader(&owner);
+    let (book, note) = server.a_book(&reader);
+    server.send("POST", &format!("books/{book}/notes"), &reader, &note);
+
+    let told = || server.json("GET", "admin/agent-runtime", &owner, &Value::Null);
+    server.until("the server knows why", || told()["unavailable"] == reason);
+    let told = told();
+    assert_eq!(told["engine"], Value::Null, "{told}");
+    assert_eq!(server.engine.created(), Vec::<Value>::new(), "nothing was started");
+
+    let books = server.json("GET", "books", &reader, &Value::Null);
+    assert_eq!(books["books"][0]["id"], book, "{books}");
+    let notes = server.json("GET", &format!("books/{book}/notes"), &reader, &Value::Null);
+    assert!(notes.to_string().contains(NOTE), "{notes}");
+    let explained = server.explained(&book, &reader);
+    assert_eq!(explained["sources"][0]["quote"], PASSAGE, "{explained}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_book_is_read_before_podman_is_installed() {
+    a_book_is_read_without(Podman::Missing, "Needs Podman on your server").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_book_is_read_when_podman_cannot_start() {
+    let reason = "Podman couldn't start. The server needs a systemd user session";
+    a_book_is_read_without(Podman::CannotStart, reason).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_book_is_read_while_podman_never_answers() {
+    let reason = "AI programs run only in Podman on your server, and it isn't ready";
+    a_book_is_read_without(Podman::NeverAnswers, reason).await;
 }

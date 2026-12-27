@@ -64,7 +64,8 @@ fn books<P: Ports<Sqlite>>(db: &Connection, reader: &str) -> Result<Vec<Notebook
 fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<NotebookInsight>> {
     let mut statement = db.prepare_cached(
         "SELECT c.notice, c.id, p.id, c.origin='tidy' AND NOT EXISTS (SELECT 1 FROM notebook_change e
-            WHERE e.principal_id=c.principal_id AND e.origin='tidy' AND e.id<>c.id AND e.created_at<=c.created_at)
+            WHERE e.principal_id=c.principal_id AND e.origin='tidy' AND e.id<>c.id AND e.created_at<=c.created_at
+                AND e.did->>'$.helped' IS NULL)
          FROM notebook_change c JOIN notebook_change_page t ON t.change_id=c.id
          JOIN notebook_page p ON p.id=t.page_id
          WHERE c.principal_id=?1 AND c.notice IS NOT NULL AND c.undone_at IS NULL AND c.created_at>?2

@@ -186,3 +186,40 @@ async fn a_voice_that_cannot_begin_waits_for_catch_me_up_and_then_ends_the_same_
     let typed = std::iter::from_fn(|| spoken.said.try_recv().ok()).any(|said| matches!(said, Input::Text(_)));
     assert!(!typed, "not even at the end");
 }
+
+#[tokio::test]
+async fn an_interrupted_recap_is_told_where_to_go_on_and_ends_at_the_readers_place() {
+    let recap = "Jory Vale rang the ferry bell. Nobody came, so Mara walked past the stones.";
+    let heard = "Jory Vale rang the ferry bell.";
+    let mut spoken = Spoken::catching_up(World::reading(), "catchUp").await;
+    assert!(matches!(spoken.next_said().await, Input::Text(_)), "it speaks first");
+    spoken.says(1, recap, true);
+    spoken.until("answer").await;
+    spoken.reader_says("Who is Jory?").await;
+    spoken
+        .app(json!({"type": "played", "answer": 1, "at": heard.len()}))
+        .await;
+    let Input::Noticed(told) = spoken.next_said().await else {
+        panic!("the voice is told what was heard")
+    };
+    assert!(
+        told.contains(&format!("“{heard}”")) && told.contains("go on from about there"),
+        "{told}"
+    );
+    assert!(!told.contains("Mara"), "the rest wasn't heard: {told}");
+
+    spoken.says(
+        2,
+        "He keeps the ferry. Mara walked past the stones. Ready to go on?",
+        true,
+    );
+    spoken.until("answer").await;
+    spoken.reader_says("Yes.").await;
+    let agreed = spoken.goes_on().await;
+    assert_eq!(agreed["isError"], false, "{agreed}");
+    let ended = spoken.until("ended").await.pop().unwrap();
+    assert_eq!(
+        (&ended["reason"], &ended["place"]),
+        (&json!("reading"), &json!({"href": "two", "offset": 100}))
+    );
+}

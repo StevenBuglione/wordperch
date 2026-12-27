@@ -43,6 +43,7 @@ pub enum Change {
     Message { text: String, book: Option<String> },
     Join { keep: String, books: Vec<String> },
     Shelve { shelf: String, book: String },
+    Write { book: String, lines: usize },
     Send { to: String, text: String },
 }
 
@@ -146,6 +147,11 @@ pub enum Around<'a> {
     Waits(&'a Creation),
     Found,
     Stopped,
+    Dated(i64),
+    Added { helper: &'a str, book: &'a str },
+    PageGone,
+    PageFull,
+    Unwritten,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -20862,7 +20862,11 @@
           },
           "quote": {"$ref": "#/components/schemas/HelperQuote"},
           "empty": {"type": "string"},
-          "press": {"$ref": "#/components/schemas/HelperPress"}
+          "press": {"$ref": "#/components/schemas/HelperPress"},
+          "diary": {
+            "$ref": "#/components/schemas/HelperDiary",
+            "description": "Only for a helper that writes on a page of its own in the reader's notes."
+          }
         }
       },
       "HelperChange": {
@@ -20877,6 +20881,38 @@
         "required": ["zone"],
         "properties": {
           "zone": {"type": "string", "description": "The device's time zone, such as `Europe/Madrid`.", "maxLength": 64}
+        }
+      },
+      "HelperDiary": {
+        "type": "object",
+        "description": "The page a helper writes on, and what is on it.",
+        "required": ["title", "entries"],
+        "properties": {
+          "page": {
+            "type": "string",
+            "description": "The notes page to open. Left out in a preview, before the first entry and once it is gone."
+          },
+          "title": {"type": "string"},
+          "entries": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/HelperDiaryEntry"},
+            "description": "Newest first. In a preview, what it would have written about the last few books."
+          }
+        }
+      },
+      "HelperDiaryEntry": {
+        "type": "object",
+        "required": ["book", "lines"],
+        "properties": {
+          "book": {
+            "$ref": "#/components/schemas/HelperBook",
+            "description": "Its `day` is when the reader finished it."
+          },
+          "lines": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Lines the reader highlighted, at most three."
+          }
         }
       },
       "HelperEdit": {

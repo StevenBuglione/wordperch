@@ -12139,6 +12139,7 @@ final class HelperCard {
     this.quote,
     this.empty,
     this.press,
+    this.diary,
   });
 
   factory HelperCard.fromJson(Json json) => HelperCard(
@@ -12146,18 +12147,21 @@ final class HelperCard {
     quote: switch (json['quote']) { null => null, final v => HelperQuote.fromJson(v as Json) },
     empty: switch (json['empty']) { null => null, final v => v as String },
     press: switch (json['press']) { null => null, final v => HelperPress.fromJson(v as Json) },
+    diary: switch (json['diary']) { null => null, final v => HelperDiary.fromJson(v as Json) },
   );
 
   final List<HelperBook> books;
   final HelperQuote? quote;
   final String? empty;
   final HelperPress? press;
+  final HelperDiary? diary;
 
   Json toJson() => {
     'books': [for (final e in books) e.toJson()],
     if (quote != null) 'quote': quote!.toJson(),
     if (empty != null) 'empty': empty!,
     if (press != null) 'press': press!.toJson(),
+    if (diary != null) 'diary': diary!.toJson(),
   };
 }
 
@@ -12194,6 +12198,50 @@ final class HelperClock {
 
   Json toJson() => {
     'zone': zone,
+  };
+}
+
+final class HelperDiary {
+  const HelperDiary({
+    this.page,
+    required this.title,
+    required this.entries,
+  });
+
+  factory HelperDiary.fromJson(Json json) => HelperDiary(
+    page: switch (json['page']) { null => null, final v => v as String },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    entries: switch (json['entries']) { final v? => [for (final e in v as List) HelperDiaryEntry.fromJson(e as Json)], _ => throw const FormatException('entries') },
+  );
+
+  final String? page;
+  final String title;
+  final List<HelperDiaryEntry> entries;
+
+  Json toJson() => {
+    if (page != null) 'page': page!,
+    'title': title,
+    'entries': [for (final e in entries) e.toJson()],
+  };
+}
+
+final class HelperDiaryEntry {
+  const HelperDiaryEntry({
+    required this.book,
+    required this.lines,
+  });
+
+  factory HelperDiaryEntry.fromJson(Json json) => HelperDiaryEntry(
+    book: switch (json['book']) { final v? => HelperBook.fromJson(v as Json), _ => throw const FormatException('book') },
+    lines: switch (json['lines']) { final v? => [for (final e in v as List) e as String], _ => throw const FormatException('lines') },
+  );
+
+  final HelperBook book;
+  final List<String> lines;
+
+  Json toJson() => {
+    'book': book.toJson(),
+    'lines': lines,
   };
 }
 

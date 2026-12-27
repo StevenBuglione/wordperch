@@ -75,6 +75,7 @@ import 'mini_player.dart';
 import 'nested_phone_bar.dart';
 import 'notebook.dart';
 import 'notebook/doors.dart';
+import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
@@ -110,6 +111,7 @@ import 'tv/heard_dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'voice/reader_hands.dart' show ReaderPlace;
 import 'watch/film_run.dart';
 import 'watch/film_strip.dart';
 import 'watch/held_film.dart';
@@ -233,7 +235,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           resumes: true,
           opened: rememberChat,
           read: read,
-          listen: (book) => unawaited(hear(book)),
+          listen: (book, from) => unawaited(hear(book, null, from)),
           notes: notesDoors,
         )
         ..live.on.addListener(called)
@@ -713,6 +715,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       ..readAgain = ((book, {way}) => unawaited(again(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
+      ..openNote = ((context, id) =>
+          unawaited(openNotePage(context, notesDoors(), id: id)))
       ..searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
@@ -1135,7 +1139,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   Future<void> catchUp(CatalogBook book) =>
       read(book, null, null, true, null, null, null, null, null, false, true);
 
-  Future<void> hear(CatalogBook book, [GlobalKey? dock]) =>
+  Future<void> hear(CatalogBook book, [GlobalKey? dock, ReaderPlace? from]) =>
       book.recording?.playable ?? false
       ? playBook(context, session, book)
       : read(
@@ -1149,6 +1153,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           null,
           null,
           displayOf(context).couch,
+          false,
+          from,
         );
 
   bool _beginning = false;
@@ -1231,6 +1237,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     HeldMove? move,
     bool speaks = false,
     bool recalls = false,
+    ReaderPlace? from,
   ]) async {
     if (listening.saving) return;
     if (book.recorded) return playBook(context, session, book);
@@ -1305,6 +1312,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             startListening: listen,
             speaks: speaks,
             recalls: recalls,
+            from: from,
             move: move,
             onReturn: session.rememberReading,
             person: person,
@@ -1322,6 +1330,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       listen = false;
       speaks = false;
       recalls = false;
+      from = null;
       move = null;
       person = null;
       if (!mounted) return;

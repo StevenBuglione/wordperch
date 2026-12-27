@@ -201,7 +201,17 @@ fn fill(scope: &Scope<'_>, list: &str, row: &Filled, whole: bool, at: &str) {
     }
 }
 
-fn then(scope: &Scope<'_>, then: &Then, at: &str) {
+fn write(scope: &Scope<'_>, rule: &Rule, book: &Point, lines: &str, at: &str) {
+    let finished = |when: &When| matches!(when, When::Event { kind, .. } if kind == sources::FINISHED);
+    if !rule.when.iter().all(finished) || !matches!(book, Point::Event(_)) {
+        let says = "Only the book that was just finished can go in the reader's notes.";
+        scope.notes.add(at, says);
+    }
+    chosen_is(scope, lines, &[ChoiceKind::Lines], at);
+    scope.expect(book, Kind::Book, at);
+}
+
+fn then(scope: &Scope<'_>, rule: &Rule, then: &Then, at: &str) {
     if let Some(name) = &then.only_if
         && !matches!(scope.values.get(name), Some(Shape::YesNo))
     {
@@ -231,6 +241,7 @@ fn then(scope: &Scope<'_>, then: &Then, at: &str) {
             chosen_is(scope, shelf, &[ChoiceKind::OwnCollection], at);
             inner.expect(book, Kind::Book, at);
         }
+        Deed::Write { book, lines } => write(&inner, rule, book, lines, at),
         Deed::Send { to, text } => {
             chosen_is(scope, to, &[ChoiceKind::Connection], at);
             inner.text(text, at);
@@ -338,7 +349,7 @@ pub(crate) fn check(creation: &Creation, notes: &Notes) {
         whens(&mut scope, rule, &at);
         steps(&mut scope, &rule.look, &rule.work, &at, true);
         for (index, one) in rule.then.iter().enumerate() {
-            then(&scope, one, &format!("{at}.then.{index}"));
+            then(&scope, rule, one, &format!("{at}.then.{index}"));
         }
     }
     for show in &creation.shows {

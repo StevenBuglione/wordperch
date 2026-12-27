@@ -7,6 +7,7 @@ pub mod engine;
 mod files;
 pub mod helpers;
 pub mod host;
+pub mod image_rules;
 pub mod images;
 pub mod libraries;
 pub mod process;

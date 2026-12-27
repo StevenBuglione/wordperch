@@ -1,4 +1,5 @@
 mod admin;
+mod diary;
 mod home;
 mod library;
 mod pages;

@@ -79,6 +79,32 @@ pub struct HelperCard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub press: Option<HelperPress>,
+    #[wire(description = "Only for a helper that writes on a page of its own in the reader's notes.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub diary: Option<HelperDiary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "The page a helper writes on, and what is on it.")]
+#[serde(rename_all = "camelCase")]
+pub struct HelperDiary {
+    #[wire(description = "The notes page to open. Left out in a preview, before the first entry and once it is gone.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub page: Option<String>,
+    pub title: String,
+    #[wire(description = "Newest first. In a preview, what it would have written about the last few books.")]
+    pub entries: Vec<HelperDiaryEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HelperDiaryEntry {
+    #[wire(description = "Its `day` is when the reader finished it.")]
+    pub book: HelperBook,
+    #[wire(description = "Lines the reader highlighted, at most three.")]
+    pub lines: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -460,6 +486,8 @@ pub(super) fn register(registry: &mut crate::wire::Registry) {
     registry.include::<HelperCard>();
     registry.include::<HelperChange>();
     registry.include::<HelperClock>();
+    registry.include::<HelperDiary>();
+    registry.include::<HelperDiaryEntry>();
     registry.include::<HelperEdit>();
     registry.include::<HelperExample>();
     registry.include::<HelperHistory>();

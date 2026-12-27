@@ -42,6 +42,8 @@ On a Mac with limited memory, finish simulator runs before starting the signed i
 
 To see the plan first, run `./tools/release/household update --dry-run`. It fetches `origin/main`, checks the checkout, local configuration and active server, and reports whether it would build, reuse a staged package or keep the current version. It skips builds, signing, backups, restarts and device connections. Add `--server-only` to preview a browser and server update alone. A dry run cannot confirm the phone is reachable. Use `status --iphone` for that.
 
+The app on the iPhone stops opening when its signing runs out. After every phone update and `status --iphone`, the tool asks the Mac for that day and keeps it in `iphone-signing.json`. In the last 14 days, every `status` and every dry run that includes the phone says so, without contacting the Mac. It says nothing before the first phone update or `status --iphone` made with a tool that knows this.
+
 Before promotion and again on an iPhone retry, the updater rejects simulator archives, the Xcode debug library and the known ChatGPT preview Keychain identifier in the app executable. If one is detected, keep the current installation and build a clean Release archive without the preview flag.
 
 The updater also checks the Flutter reader bundle: its sealed shell, service worker pins and brand files. It rejects the voice lab host and any mixed or incomplete bundle before staging a release or web patch, and checks the files again when reusing an existing package. If this fails, keep the current reader running and rebuild the regular reader with `tools/dev/flutter-reader`. Never edit the staged manifest to force an update.
@@ -69,6 +71,7 @@ The command serializes maintenance, chooses the next private build number and re
 | The iPhone install may have completed before a disconnect | Run `push-iphone`. It verifies the paired phone and skips a matching build even if the Mac no longer has the archive. |
 | The phone already has a higher build or the identity changed | Stop and check the target and signing identity. Preserve the installed app. |
 | `Expired iPhone provisioning profile` | Renew the profile in Xcode on the Mac, then run the same command again. It signs the app anew. Until then the server and the phone stay as they are. |
+| `The iPhone app's signing runs out in … days` | Renew the profile in Xcode on the Mac before that day. The next new build puts a newly signed app on the phone. `push-iphone` alone doesn't, because the phone already has that build. |
 | Apply the active build to a separately approved TV | `./tools/release/household push-tv` |
 
 The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.

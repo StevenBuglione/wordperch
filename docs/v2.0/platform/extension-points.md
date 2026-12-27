@@ -53,8 +53,8 @@ Each is an export of `plugins/wit/plugin.wit` in plugin API 2.0.
 
 ### Provider contracts
 
-These are versioned with the plugin API, but the server builds their implementations in. Loading them from plugins is
-[#90](https://github.com/StevenBuglione/wordperch/issues/90) (library) and [#191](https://github.com/StevenBuglione/wordperch/issues/191) (AI).
+These are versioned with the plugin API. Libraries, [agent programs](harness-contract.md), [voice agents](voice-agents.md)
+and reading aloud load from plugins. The AI provider contract of [#96](https://github.com/StevenBuglione/wordperch/issues/96) runs only in the server.
 
 | Contract | May | May not | Tests |
 |---|---|---|---|
@@ -163,7 +163,7 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 
 | Slot | From | Needs first |
 |---|---|---|
-| Library and AI providers from plugins | #89, #96 | #209, #191: opening those contracts from plugin components. Their WIT worlds (`library-provider.wit`, `provider.wit`) are test-only today, run by the contract kits. |
+| AI providers from plugins | #96 | Opening that contract from a plugin component. Its WIT world (`provider.wit`) is test-only, run by the contract kit. Libraries (`library-provider.wit`) and agent programs (`harness.wit`) already load from plugins. |
 | A combined voice mode: speech recognition, any harness and a reading voice | #104, #311 | A speech recognition contract. The design is in [Voice agents](voice-agents.md#a-combined-mode-for-later). |
 | Sign-in (OIDC), search and embeddings, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
 | The library, book files, actions, long jobs, pages of a plugin's own, sending, and helpers people make themselves | #416 | The design in [What plugins and helpers can do next](plugin-next.md) and [Helpers](creations.md). |

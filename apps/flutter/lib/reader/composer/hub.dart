@@ -50,7 +50,7 @@ class ChatHub {
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ReadAt? read;
-  final ValueChanged<CatalogBook>? listen;
+  final HearFrom? listen;
   final OpenBook? page;
   final NotesDoors Function()? notes;
   PagePassage? _passage;

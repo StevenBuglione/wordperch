@@ -34,6 +34,7 @@ impl Teller<'_> {
             .cloned()
             .unwrap_or_else(|| match (&choice.start, choice.kind) {
                 (Some(Start::Number(number)), ChoiceKind::Minutes) => self.tongue.minutes(*number),
+                (Some(Start::Number(number)), ChoiceKind::Lines) => self.tongue.lines(*number).to_owned(),
                 (Some(Start::Number(number)), _) => self.tongue.few(*number, source),
                 (Some(Start::Word(word)), _) => self.tongue.weekday(word),
                 (None, _) if choice.optional => self.tongue.phrase(Phrase::YourBooks).to_owned(),

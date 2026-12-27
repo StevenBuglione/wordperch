@@ -14,7 +14,7 @@ use wordperch_store::{Connection, Error, Result, now};
 
 use super::library::Own;
 use super::told::{Here, Said, lost};
-use super::{Opened, opened};
+use super::{Opened, diary, opened};
 use crate::Services;
 use crate::api::account::{Call, Stop, ok};
 use crate::api::{Api, prepare};
@@ -165,8 +165,9 @@ pub(super) fn zone<S: Services>(db: &Connection, principal: &str) -> Result<Zone
     Ok(named.unwrap_or_else(|| wordperch_core::java::zone(None)))
 }
 
-fn state(helper: &Helper, lost: &[String]) -> t::HelperState {
+fn state(helper: &Helper, lost: &[String], closed: bool) -> t::HelperState {
     match helper.state {
+        State::On if closed => t::HelperState::Paused,
         State::Paused => t::HelperState::Paused,
         State::Stopped => t::HelperState::Stopped,
         State::On if lost.is_empty() => t::HelperState::On,
@@ -238,7 +239,10 @@ impl Opened {
         let lost = lost(&here.own, said);
         let kept = S::Helpers::kept(db, id)?;
         let (sentences, also) = here.sentences(said, &lost)?;
-        let state = state(&helper, &lost);
+        let written = diary::writes(said.creation).then(|| diary::shown::<S>(db, &here, &helper, &kept));
+        let written = written.transpose()?;
+        let closed = written.as_ref().and_then(|written| written.closed.clone());
+        let state = state(&helper, &lost, closed.is_some());
         let due = match state {
             t::HelperState::On => S::Helpers::next(db, id)?,
             t::HelperState::Paused | t::HelperState::Waiting | t::HelperState::Stopped => None,
@@ -251,6 +255,7 @@ impl Opened {
             card = self.announced::<S>(db, &zone, (said, self.screen(helper.on_tv)), &due, kept)?;
             card.books.iter_mut().for_each(|book| book.day = Some(next.clone()));
         }
+        card.diary = written.map(|written| written.card);
         Ok(t::Helper {
             state,
             sentences,
@@ -259,7 +264,10 @@ impl Opened {
             next,
             before: here.before(said.creation),
             may: here.may(said.creation),
-            stopped: (state == t::HelperState::Stopped).then(|| here.stopped()),
+            stopped: match state {
+                t::HelperState::Stopped => Some(here.stopped()),
+                t::HelperState::On | t::HelperState::Paused | t::HelperState::Waiting => closed,
+            },
             messages: tells(said.creation).then_some(helper.messages),
             id: helper.id,
             example: helper.example,
@@ -279,9 +287,18 @@ impl Opened {
         let made = Made::of::<S>(&helper)?;
         let said = made.said();
         let lost = lost(&here.own, said);
-        let state = state(&helper, &lost);
         let kept = S::Helpers::kept(db, &helper.id)?;
         let mut card = here.card(said, &kept, Screen::Own)?;
+        let mut closed = false;
+        if diary::writes(said.creation) {
+            let written = diary::shown::<S>(db, here, &helper, &kept)?;
+            closed = written.closed.is_some();
+            let entry = written.card.entries.into_iter().next();
+            let lines = entry.as_ref().and_then(|entry| entry.lines.last().cloned());
+            card.quote = lines.map(|text| t::HelperQuote { text, book: None });
+            card.books = entry.into_iter().map(|entry| entry.book).collect();
+        }
+        let state = state(&helper, &lost, closed);
         let newest = card.books.first().map(|book| book.title.clone());
         let due = match state {
             t::HelperState::On if newest.is_none() => S::Helpers::next(db, &helper.id)?,
@@ -367,12 +384,20 @@ impl Opened {
         if !card.books.is_empty() {
             card.books.extend(here.books(others.collect())?);
         }
+        let written = diary::writes(said.creation);
+        if written {
+            card.diary = Some(diary::unwritten::<S>(db, &self.reader.grant.id, &here, said)?);
+        }
         let (sentences, also) = here.sentences(said, &lost)?;
         Ok(t::HelperPreview {
             example: asked.example.clone(),
             sentences,
             also,
-            title: if found { here.found() } else { here.first(said.creation) },
+            title: match (written, found) {
+                (true, _) => here.unwritten(),
+                (false, true) => here.found(),
+                (false, false) => here.first(said.creation),
+            },
             card,
             fits: first.and_then(|_| i64::try_from(ran.fits).ok()),
             fits_words: here.one_of(ran.fits),

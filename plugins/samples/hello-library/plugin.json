@@ -1,8 +1,11 @@
 {
   "id": "hello-library",
   "name": "Hello Library",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "api": 2,
-  "description": "Reads books from a Hello Library library. Sends each reader's library credential only to library.example.",
-  "permissions": ["network:library.example"]
+  "apiMinor": 1,
+  "description": "Connects a library server that speaks the WordPerch Library Protocol. Each reader links their own account.",
+  "author": "",
+  "permissions": ["library:provide"],
+  "provides": [{ "contract": "library", "version": 1 }]
 }

@@ -3,7 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import fcntl
 import gzip
@@ -34,6 +34,8 @@ except ModuleNotFoundError:
     managed = None  # The copy in the install's own folder, which only makes the nightly backup before the switch.
 
 HOME = Path(os.environ.get("WORDPERCH_HOME", Path.home() / "wordperch-stable")).resolve()
+# The iPhone app stops opening when its signing runs out. This is how long before that every status and dry run say so.
+SIGNING_NOTICE = timedelta(days=14)
 LIVE = HOME / "data"
 BUILDS = HOME / "releases"
 SNAPS = HOME / "backups"
@@ -1593,6 +1595,28 @@ def start_archive(number, commit):
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
 
 
+def signing_file():
+    return HOME / "iphone-signing.json"
+
+
+def signing_notice(now=None):
+    """What to say about the signing of the app on the iPhone, from what the Mac told last. Contacts nothing."""
+    try:
+        until = datetime.fromisoformat(json.loads(signing_file().read_text())["until"])
+        left = until - (now or datetime.now(timezone.utc))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if left > SIGNING_NOTICE:
+        return None
+    day = f"{until.day} {until:%B %Y}"
+    if left <= timedelta(0):
+        return (f"The iPhone app's signing ran out on {day}, so the app no longer opens. Renew the profile in Xcode on "
+                "the Mac. The next new build then puts a newly signed app on the phone.")
+    when = "today" if left < timedelta(days=1) else "in 1 day" if left.days == 1 else f"in {left.days} days"
+    return (f"The iPhone app's signing runs out {when}, on {day}. The app stops opening then. Renew the profile in Xcode "
+            "on the Mac before that. The next new build then puts a newly signed app on the phone.")
+
+
 def iphone(number, *, commit=None, install=False, status_only=False):
     """[commit] comes from the manager once it runs the server, which has then checked the build itself."""
     require(not (status_only and install), "Status cannot install an update")
@@ -1608,9 +1632,27 @@ def iphone(number, *, commit=None, install=False, status_only=False):
     config = iphone_config()
     helper = Path(__file__).resolve().with_name("ios-device.py").read_text()
 
-    def remote(action):
+    def asks(action):
         # Send device configuration via standard input so it stays out of the process list.
-        source = helper + f"\nremote_main({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
+        return helper + f"\nremote_main({action!r}, {commit!r}, {number}, {version!r}, {config!r})\n"
+
+    def remember_signing():
+        """Best effort, once the phone is known to have this build. The date is all that is asked for."""
+        try:
+            told = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"], "python3 -"],
+                                  input=asks("signing"), text=True, timeout=60, stdout=subprocess.PIPE)
+            until = datetime.fromisoformat(told.stdout.strip()) if told.returncode == 0 else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            until = None
+        if until and until.tzinfo:
+            with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False) as temp:
+                json.dump({"build": number, "until": until.isoformat()}, temp)
+            os.replace(temp.name, signing_file())
+        if said := signing_notice():
+            print(said, flush=True)
+
+    def remote(action):
+        source = asks(action)
         try:
             result = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", config["mac"],
                                      "python3 -"], input=source, text=True, timeout=60 if status_only else 3060)
@@ -1625,6 +1667,7 @@ def iphone(number, *, commit=None, install=False, status_only=False):
 
     if status_only:
         require(remote("status"), "Could not verify the installed iPhone build")
+        remember_signing()
         return
     if install and ours:
         require(CURRENT.resolve() == release(number), "Active server changed. Check the current build.")
@@ -1632,6 +1675,7 @@ def iphone(number, *, commit=None, install=False, status_only=False):
         # A previous install may have completed even if the connection dropped
         # and the Mac no longer has its archive. Avoid signing again in that case.
         if install and remote("current"):
+            remember_signing()
             return
         # A phone-only retry must always archive the server revision, even if the
         # developer has moved on to a different checkout since promotion.
@@ -1640,6 +1684,7 @@ def iphone(number, *, commit=None, install=False, status_only=False):
         require(remote("check"), "Missing signed archive")
     if install:
         require(remote("install"), "Archive disappeared before installation")
+        remember_signing()
 
 
 def verify_web_patch(number, source):
@@ -1804,6 +1849,8 @@ def status(check_iphone, expected=None):
               key=lambda p: p.stat().st_mtime, default="none"), flush=True)
         if check_iphone:
             iphone(number, status_only=True)
+        elif said := signing_notice():
+            print(said, flush=True)
 
 
 def follow(batch, *, expected_scope=None):
@@ -1833,7 +1880,7 @@ def follow(batch, *, expected_scope=None):
     require(expected_scope is None or expected_scope == scope, "Unexpected update targets")
     if scope == "preview":
         for line in lines:
-            if line.startswith(("Dry run. ", "Would ", "No build or deployment ran.")):
+            if line.startswith(("Dry run. ", "Would ", "The iPhone app's signing ", "No build or deployment ran.")):
                 print(line)
     else:
         status(scope == "household", expected=int(number))
@@ -1962,6 +2009,8 @@ def update(server_only=False, progress=None, *, dry_run=False):
                    "switching back automatically if it doesn't become ready.")
         if not server_only:
             report(f"Would check the paired iPhone and install build {number} only if required.")
+            if said := signing_notice():
+                report(said)
         ai_preview(Path.cwd(), report)
         report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
         return number

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +10,8 @@ import 'package:wordperch_playground/reader/front/authors_list.dart';
 import 'package:wordperch_playground/reader/front/group_parts.dart';
 import 'package:wordperch_playground/reader/front/groups_page.dart';
 import 'package:wordperch_playground/reader/front/letter_rail.dart';
+import 'package:wordperch_playground/reader/front/portrait.dart';
+import 'package:wordperch_playground/reader/front/seated_cover.dart';
 import 'package:wordperch_playground/reader/front/series_rows.dart';
 
 import 'support/front_library.dart';
@@ -79,6 +83,46 @@ Future<void> _open(
     await body(tour);
   },
 );
+
+final _dot = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+http.Response? _faces(http.BaseRequest request) {
+  final path = request.url.path.split('/api/v2/').last;
+  if (path.endsWith('/portrait') && path != 'authors/gone/portrait') {
+    return http.Response.bytes(
+      _dot,
+      200,
+      headers: {'content-type': 'image/png'},
+    );
+  }
+  if (path != 'authors') {
+    return FrontServer(FrontServer.shelf(12)).call(request);
+  }
+  Map<String, Object?> writer(String id, String name, {String? status}) => {
+    'id': id,
+    'name': name,
+    'books': 3,
+    'read': 0,
+    'status': status ?? 'unread',
+    'covers': [FrontServer.book(3), FrontServer.book(4)],
+    if (id != 'plain') 'portrait': 'v1',
+  };
+  return http.Response(
+    jsonEncode({
+      'authors': [
+        writer('pictured', 'Christopher Fairweather', status: 'reading'),
+        writer('gone', 'Ada Wren'),
+        writer('plain', 'Cal West'),
+        writer('seen', 'Dora Quill'),
+        writer('drawn', 'Ella Finch'),
+      ],
+    }),
+    200,
+    headers: {'content-type': 'application/json'},
+  );
+}
 
 List<String> _letters(List<CollectionRef> groups, GroupSort sort) => [
   for (final row in fileGroups(groups, sort))
@@ -245,6 +289,117 @@ void main() {
       );
     });
   }
+
+  for (final scale in [1.0, 1.9, 53 / 17]) {
+    testWidgets('an author with a portrait shows it at $scale', (tester) async {
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        textScale: scale,
+        replies: {'*': _faces},
+        (tour) async {
+          await tour.steps(['Library', 'Authors']);
+          await tour.loadPictures();
+          final reading = find.byType(ReadingAuthors);
+          expect(
+            find.descendant(of: reading, matching: find.byType(RoundPortrait)),
+            findsOneWidget,
+          );
+          final name = find.descendant(
+            of: reading,
+            matching: find.text('Christopher Fairweather'),
+          );
+          final drawn = tester.renderObject<RenderParagraph>(name);
+          for (final (start, end) in [(0, 11), (12, 23)]) {
+            final lines = {
+              for (final box in drawn.getBoxesForSelection(
+                TextSelection(baseOffset: start, extentOffset: end),
+              ))
+                box.top.round(),
+            };
+            expect(lines, hasLength(1));
+          }
+          Finder most(Type kind) => find.descendant(
+            of: find.byType(MostAuthors, skipOffstage: false),
+            matching: find.byType(kind, skipOffstage: false),
+            skipOffstage: false,
+          );
+          expect(most(CoverPile), findsNWidgets(4));
+          expect(most(RoundPortrait), findsNWidgets(2));
+          expect(tester.takeException(), isNull);
+        },
+      );
+    });
+  }
+
+  testWidgets('series that are all in progress are not listed twice', (
+    tester,
+  ) async {
+    final server = FrontServer(FrontServer.shelf(12), series: const ['A', 'B']);
+    http.Response? begun(http.BaseRequest request) =>
+        request.url.path.endsWith('/series')
+        ? http.Response(
+            jsonEncode({
+              'series': [
+                for (final name in ['The Harbour', 'The Coast'])
+                  {
+                    'id': name,
+                    'name': name,
+                    'books': 3,
+                    'read': 1,
+                    'covers': [FrontServer.book(3)],
+                  },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          )
+        : server.call(request);
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {'*': begun},
+      (tour) async {
+        await tour.steps(['Library', 'Series']);
+        expect(find.byType(OpenSeries), findsNWidgets(2));
+        expect(find.byType(SeriesRow), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('a screen reader moves through the letters', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester, 'Authors', _names(60), (tour) async {
+      final view = find.byType(CustomScrollView).hitTestable().first;
+      await tester.drag(view, const Offset(0, -900));
+      await tour.settle(6);
+      final letters = find.semantics.byLabel('Letters');
+      expect(
+        letters,
+        isSemantics(
+          isSlider: true,
+          value: 'A',
+          increasedValue: 'B',
+          hasIncreaseAction: true,
+          hasDecreaseAction: true,
+        ),
+      );
+      for (final letter in ['B', 'C', 'D']) {
+        tester.semantics.increase(letters);
+        await tour.settle(6);
+        expect(letters, isSemantics(value: letter));
+        final header = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.text(letter),
+        );
+        expect(tester.getTopLeft(header).dy, inInclusiveRange(100, 140));
+      }
+      tester.semantics.decrease(letters);
+      await tour.settle(6);
+      expect(letters, isSemantics(value: 'C'));
+    });
+    semantics.dispose();
+  });
 
   testWidgets('a short list has no letters', (tester) async {
     await _open(tester, 'Authors', _names(6), (tour) async {

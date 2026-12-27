@@ -70,6 +70,7 @@ fn every_permission_has_words_of_its_own() {
         Need::Passages,
         Need::ChangeBooks,
         Need::Shelve,
+        Need::Write,
         Need::Message,
         Need::Send,
         Need::Ask,

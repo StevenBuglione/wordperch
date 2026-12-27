@@ -38,3 +38,5 @@ reading-order
 keep-finished
   Cuando terminas un libro, va a [¿Which collection?].
   En Inicio ves hasta [doce] libros de [¿Which collection?].
+reading-diary
+  Cuando terminas un libro, va a tu diario de lectura con [la última frase que resaltaste].
