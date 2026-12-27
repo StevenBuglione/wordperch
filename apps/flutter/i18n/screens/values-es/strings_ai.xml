@@ -511,4 +511,29 @@
     </plurals>
     <string name="ai_job_translate">Traducir «%1$s»</string>
     <string name="ai_job_define">Definir «%1$s»</string>
+    <string name="ai_job_tidy">Ordenar las notas de %1$s</string>
+    <string name="ai_job_one_page">Una sola página para %1$s</string>
+    <string name="ai_job_rule">Probar una regla en %1$s</string>
+    <string name="ai_job_layout">Probar un diseño en %1$s</string>
+    <string name="ai_job_catch_up">Ponerte al día con %1$s</string>
+    <string name="ai_job_test_me">Ponerte a prueba con %1$s</string>
+    <string name="ai_job_place">Buscar el lugar de «%1$s»</string>
+    <string name="ai_job_which">Averiguar qué libro es «%1$s»</string>
+    <string name="ai_act_back">Ir hacia atrás</string>
+    <string name="ai_act_forward">Avanzar</string>
+    <string name="ai_act_chapter">Ir a un capítulo</string>
+    <string name="ai_act_return">Volver al lugar anterior</string>
+    <string name="ai_act_pause">Pausar la lectura en voz alta</string>
+    <string name="ai_act_aloud">Leer en voz alta</string>
+    <string name="ai_act_bookmark">Marcar este pasaje</string>
+    <string name="ai_act_note">Escribir una nota</string>
+    <string name="ai_act_undo">Deshacer</string>
+    <string name="ai_act_asked">Te preguntó antes</string>
+    <string name="ai_act_sent">Aún sin confirmar</string>
+    <string name="ai_act_saved">Guardado</string>
+    <string name="ai_act_already">Ya estaba</string>
+    <string name="ai_act_edge">No se puede ir más allá</string>
+    <string name="ai_act_done">Hecho</string>
+    <string name="ai_act_done_chapter">Hecho, en el capítulo %1$s</string>
+    <string name="ai_act_done_in">Hecho, en %1$s</string>
 </resources>

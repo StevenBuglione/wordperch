@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/thinking.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
@@ -105,6 +107,34 @@ void main() {
     for (final line in english) {
       expect(es.said(line), isNot(line), reason: line);
     }
+  });
+
+  test('everything done in the book for the reader has Spanish words', () {
+    const crates = '../../crates';
+    final titles = [
+      for (final m in RegExp(
+        r'act\(\s*"\w+",\s*"([^"]+)"',
+      ).allMatches(File('$crates/mcp/src/tools/acts.rs').readAsStringSync()))
+        m[1]!,
+    ];
+    expect(titles, hasLength(9));
+    final source = File(
+      '$crates/http/src/api/mcp/tools/acts.rs',
+    ).readAsStringSync();
+    final told = source.substring(
+      source.indexOf('fn told('),
+      source.indexOf('\n}\n', source.indexOf('fn told(')),
+    );
+    final results = [
+      for (final m in RegExp(r'"([A-Z][^"]*)"').allMatches(told))
+        m[1]!.replaceAll(RegExp(r'\{\w+\}'), '4'),
+    ];
+    expect(results, hasLength(10));
+    for (final line in [...titles, ...results]) {
+      expect(es.said(line), isNot(line), reason: line);
+    }
+    expect(en.said('Return to their place'), 'Go back to your place');
+    expect(es.said('Done, in Emma'), 'Hecho, en Emma');
   });
 
   test('names and numbers carry over', () {

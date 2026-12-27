@@ -50,7 +50,21 @@ final _plainTitle = RegExp(
   r')$',
 );
 
-final _wordTitle = RegExp(r'^(Translate|Define) “(.+)”$');
+final _ownTitles = <(RegExp, String Function(ReaderStrings, String))>[
+  (RegExp(r'^Translate “(.+)”$'), (w, what) => w.aiJobTranslate(what)),
+  (RegExp(r'^Define “(.+)”$'), (w, what) => w.aiJobDefine(what)),
+  (RegExp(r'^Tidy notes on (.+)$'), (w, what) => w.aiJobTidy(what)),
+  (RegExp(r'^One page for (.+)$'), (w, what) => w.aiJobOnePage(what)),
+  (RegExp(r'^Trying a rule on (.+)$'), (w, what) => w.aiJobRule(what)),
+  (RegExp(r'^Trying a layout on (.+)$'), (w, what) => w.aiJobLayout(what)),
+  (RegExp(r'^Catch up on (.+)$'), (w, what) => w.aiJobCatchUp(what)),
+  (RegExp(r'^Test me on (.+)$'), (w, what) => w.aiJobTestMe(what)),
+  (RegExp(r'^Finding the place of “(.+)”$'), (w, what) => w.aiJobPlace(what)),
+  (
+    RegExp(r'^Finding out which book “(.+)” is$'),
+    (w, what) => w.aiJobWhich(what),
+  ),
+];
 
 extension JobWords on ActivityJob {
   String title(ReaderStrings w) {
@@ -58,12 +72,12 @@ extension JobWords on ActivityJob {
     if (own == null) return feature(w);
     if (w.asWritten) return own;
     if (_plainTitle.hasMatch(own)) return feature(w);
-    final word = _wordTitle.firstMatch(own);
-    return switch (word?[1]) {
-      'Translate' => w.aiJobTranslate(word![2]),
-      'Define' => w.aiJobDefine(word![2]),
-      _ => own,
-    };
+    if (work == 'ask') return own;
+    for (final (pattern, said) in _ownTitles) {
+      final found = pattern.firstMatch(own);
+      if (found != null) return said(w, found[1]!);
+    }
+    return own;
   }
 
   String feature(ReaderStrings w) => switch (work) {
