@@ -133,6 +133,22 @@ void main() {
     expect(202 - writing.top, greaterThan(48));
   });
 
+  _visit('A page, edited', screen: _tablet, (tour) async {
+    final page = phonePages.singleWhere(
+      (page) => page.name == 'A page, edited',
+    );
+    final book = await _hear(tour);
+    await page.open(tour);
+    tour.tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await tour.settle();
+    await pausesAndPlays(tour, book);
+    final bar = tour.tester.getRect(find.byType(MiniPlayer).hitTestable());
+    final done = tour.tester.getRect(
+      find.bySemanticsLabel('Done').hitTestable().last,
+    );
+    expect(done.bottom, lessThanOrEqualTo(bar.top));
+  });
+
   _visit('Export', (tour) async {
     final page = phonePages.singleWhere((page) => page.name == 'Export');
     await _hear(tour);
