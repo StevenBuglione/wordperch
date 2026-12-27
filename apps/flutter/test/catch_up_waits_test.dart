@@ -4,6 +4,7 @@ import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/ui/catch_up/leaf.dart';
 
 import 'support/phone_tour.dart';
+import 'support/plain_titles.dart';
 import 'support/return_page.dart';
 import 'support/tv_sofa.dart';
 
@@ -27,6 +28,7 @@ void main() {
         final leaf = tester.getRect(find.byType(CatchUpLeaf));
         expect(leaf.width, screen.width < 600 ? screen.width - 20 : 560);
         expect(leaf.center.dx, moreOrLessEquals(screen.width / 2));
+        expect(plainTitles(tester), isEmpty);
       });
     });
   }

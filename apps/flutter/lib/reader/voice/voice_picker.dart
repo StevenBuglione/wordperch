@@ -299,6 +299,7 @@ class _VoicePickerState extends State<VoicePicker> {
           tracking: -.5,
           align: TextAlign.center,
           phone: PhoneText.heading,
+          heading: true,
         ),
         gap(4),
         text(

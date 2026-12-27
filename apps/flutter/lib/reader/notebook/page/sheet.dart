@@ -6,6 +6,7 @@ import '../../../kit.dart';
 import '../../../ui/hint_ink.dart';
 import '../../../ui/reader_sheet.dart';
 import '../../../ui/whole_label.dart';
+import '../../../ui/worded_end.dart';
 import '../../../ui/wp_glyph.dart';
 
 Future<T?> showNotesSheet<T>(
@@ -166,7 +167,12 @@ class SheetField extends StatelessWidget {
                       focusNode: focus,
                       autofocus: first,
                       onChanged: changed,
-                      maxLines: search ? 1 : null,
+                      maxLines: !search
+                          ? null
+                          : stacksRows(context)
+                          ? 3
+                          : 1,
+                      keyboardType: search ? TextInputType.text : null,
                       maxLength: most,
                       buildCounter:
                           (

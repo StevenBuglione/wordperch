@@ -53,7 +53,6 @@ class Films extends ChangeNotifier {
   static const _fresh = Duration(minutes: 2);
   static const _pauses = [3, 5, 8, 15, 30];
   static final _open = Expando<Films>();
-  static const _patience = Duration(seconds: 1);
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
@@ -135,13 +134,6 @@ class Films extends ChangeNotifier {
       unawaited(look(again: true));
       _await(pauses.sublist(1));
     });
-  }
-
-  Future<T> together<T>(Future<T> page, {bool again = false}) async {
-    final asked = look(again: again).then((_) {}, onError: (_) {});
-    final found = await page;
-    await asked.timeout(_patience, onTimeout: () {});
-    return found;
   }
 
   Future<void> _look() async {

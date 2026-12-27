@@ -14,6 +14,7 @@ import 'support/page_look.dart';
 import 'support/page_measure.dart';
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
+import 'support/plain_titles.dart';
 import 'support/steady_binding.dart';
 
 final _corners = {
@@ -128,9 +129,10 @@ void main() {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  group('Sizes, corners, reds, edges, hints and glass come from the kit', () {
+  group('Sizes, corners, reds, edges, hints, glass and headings are right', () {
     for (final page in phonePages) {
       testWidgets(page.name, (tester) async {
+        final semantics = tester.ensureSemantics();
         var hints = 0;
         Future<void> visit(
           Future<void> Function(PhoneTour tour) body, {
@@ -157,6 +159,7 @@ void main() {
           final strays = {
             ..._strays(PageLook(tester).found),
             ...misplacedGlass(tester),
+            ...plainTitles(tester),
           };
           final position = PageMeasure(tester).position;
           for (var i = 0; i < 8 && position != null; i++) {
@@ -168,10 +171,12 @@ void main() {
             await tour.settle(3);
             strays.addAll(_strays(PageLook(tester).found));
             strays.addAll(misplacedGlass(tester));
+            strays.addAll(plainTitles(tester));
           }
           expect(strays, isEmpty, reason: strays.join('\n'));
         });
         if (hints > 0) await visit((_) async {}, appearance: 'PAPER');
+        semantics.dispose();
       });
     }
   });

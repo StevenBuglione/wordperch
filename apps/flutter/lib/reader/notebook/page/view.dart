@@ -1546,6 +1546,7 @@ class NotePageViewState extends State<NotePageView>
                       2,
                       GestureDetector(
                         behavior: HitTestBehavior.translucent,
+                        excludeFromSemantics: true,
                         onTap: _below,
                         child: NotificationListener<ScrollNotification>(
                           onNotification: (moved) {
@@ -1647,9 +1648,7 @@ class NotePageViewState extends State<NotePageView>
                                       ),
                                     ),
                                   ),
-                                SliverToBoxAdapter(
-                                  child: SizedBox(height: _foot(context)),
-                                ),
+                                SliverToBoxAdapter(child: _lastSpace(context)),
                               ],
                             ),
                           ),
@@ -1750,6 +1749,21 @@ class NotePageViewState extends State<NotePageView>
     explicitChildNodes: true,
     sortKey: OrdinalSortKey(order),
     child: child,
+  );
+
+  Widget _lastSpace(BuildContext context) => SizedBox(
+    height: _foot(context),
+    child: typing
+        ? null
+        : Align(
+            alignment: Alignment.topCenter,
+            child: Semantics(
+              button: true,
+              label: context.words.pagesHintLine,
+              onTap: _below,
+              child: const SizedBox(width: double.infinity, height: 48),
+            ),
+          ),
   );
 
   void _below() {

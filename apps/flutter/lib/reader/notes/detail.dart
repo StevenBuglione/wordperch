@@ -9,6 +9,7 @@ import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
 import '../chat/answer_text.dart';
@@ -124,53 +125,57 @@ class NoteDetail extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, box) {
             final tiny = box.maxHeight < 120;
-            final named = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                text(
-                  note.book,
-                  tv ? 25 : 17,
-                  bold: true,
-                  lines: d.short ? 1 : 2,
-                ),
-                text(
-                  [
-                    if (note.location.isNotEmpty) note.placeIn(context.words),
-                    kind,
-                  ].join(d.mobile ? ' · ' : '  ·  '),
-                  tv
-                      ? 21
-                      : d.mobile && d.w < 390
-                      ? 13
-                      : onPhone(context, 13, 14),
-                  color: muted,
-                  lines: 1,
-                ),
-                if (note.author.isNotEmpty)
+            final named = Semantics(
+              container: true,
+              header: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [
                   text(
-                    w.notesAddedBy(note.author),
-                    tv ? 21 : 14,
-                    color: muted,
-                    lines: 2,
-                    phone: PhoneText.second,
+                    note.book,
+                    tv ? 25 : 17,
+                    bold: true,
+                    lines: d.short ? 1 : 2,
                   ),
-                if (queue != null && queue.contains(note.id))
-                  Semantics(
-                    container: true,
-                    liveRegion: true,
-                    child: text(
-                      queue.conflict(note.id) == null
-                          ? w.notesWaitingToSync
-                          : w.notesChangedElsewhere,
-                      14,
+                  text(
+                    [
+                      if (note.location.isNotEmpty) note.placeIn(context.words),
+                      kind,
+                    ].join(d.mobile ? ' · ' : '  ·  '),
+                    tv
+                        ? 21
+                        : d.mobile && d.w < 390
+                        ? 13
+                        : onPhone(context, 13, 14),
+                    color: muted,
+                    lines: stacksRows(context) ? 2 : 1,
+                  ),
+                  if (note.author.isNotEmpty)
+                    text(
+                      w.notesAddedBy(note.author),
+                      tv ? 21 : 14,
                       color: muted,
-                      lines: d.short ? 1 : 2,
+                      lines: 2,
                       phone: PhoneText.second,
                     ),
-                  ),
-              ],
+                  if (queue != null && queue.contains(note.id))
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: text(
+                        queue.conflict(note.id) == null
+                            ? w.notesWaitingToSync
+                            : w.notesChangedElsewhere,
+                        14,
+                        color: muted,
+                        lines: d.short ? 1 : 2,
+                        phone: PhoneText.second,
+                      ),
+                    ),
+                ],
+              ),
             );
             final heading = tiny
                 ? const SizedBox.shrink()
@@ -213,7 +218,12 @@ class NoteDetail extends StatelessWidget {
                         if (d.roomy)
                           const Spacer()
                         else
-                          Expanded(child: RidingTitle(named)),
+                          Expanded(
+                            child: MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.4,
+                              child: RidingTitle(named),
+                            ),
+                          ),
                         if (d.mobile)
                           GlassSurface(
                             child: Row(
@@ -373,7 +383,7 @@ class NoteContent extends StatelessWidget {
                       ?reason,
                     ].join('  ·  '),
                     14 * k,
-                    lines: 1,
+                    lines: stacksRows(context) ? 3 : 1,
                     color: muted,
                     phone: PhoneText.note,
                   ),
