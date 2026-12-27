@@ -657,18 +657,19 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           seriesBook: v.book.id,
           fromEdge: true,
         ),
-      Builder(
-        builder: (context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FrontHeading(context.words.libraryDetails),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
-              child: section(context, v, 2, told: true),
-            ),
-          ],
+      if (!v.unavailable)
+        Builder(
+          builder: (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FrontHeading(context.words.libraryDetails),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
+                child: section(context, v, 2, told: true),
+              ),
+            ],
+          ),
         ),
-      ),
     ];
   }
 
