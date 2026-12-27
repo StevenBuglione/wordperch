@@ -6,6 +6,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/spoken_turn.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
 import '../again.dart';
@@ -220,71 +221,78 @@ class WideBookPage extends StatelessWidget {
             key: jacketKey,
           ),
           Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: LayoutBuilder(
-                  builder: (context, box) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: LargeTitle(
-                          WholeWords(
-                            known.title,
-                            WideOpening.name(context),
-                            room: box.maxWidth,
-                            weight: FontWeight.w700,
-                            tracking: large ? -1.6 : -1.25,
-                            height: 1.06,
-                            lines: 3,
+            child: SpokenTurn(
+              1,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: LayoutBuilder(
+                    builder: (context, box) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: LargeTitle(
+                            WholeWords(
+                              known.title,
+                              WideOpening.name(context),
+                              room: box.maxWidth,
+                              weight: FontWeight.w700,
+                              tracking: large ? -1.6 : -1.25,
+                              height: 1.06,
+                              lines: 3,
+                            ),
                           ),
                         ),
-                      ),
-                      gap(6),
-                      if (author != null) _author(context, author),
-                      if (said.isNotEmpty)
-                        text(
-                          said,
-                          PhoneText.body.size,
-                          tracking: -.35,
-                          color: Tones.of(context).coverCaption,
-                        ),
-                      if (heard case final copy?)
-                        RecordedLine(known, copy, details: detail.recording),
-                      if (known.loan case final loan?)
-                        text(
-                          borrowedUntil(context, loan),
-                          PhoneText.body.size,
-                          tracking: -.35,
-                          color: Tones.of(context).coverCaption,
-                        ),
-                      if (!short) ...[
-                        gap(20),
-                        Transform.translate(
-                          offset: const Offset(-UiEdge.page, 0),
-                          child: _synopsis(),
-                        ),
+                        gap(6),
+                        if (author != null) _author(context, author),
+                        if (said.isNotEmpty)
+                          text(
+                            said,
+                            PhoneText.body.size,
+                            tracking: -.35,
+                            color: Tones.of(context).coverCaption,
+                          ),
+                        if (heard case final copy?)
+                          RecordedLine(known, copy, details: detail.recording),
+                        if (known.loan case final loan?)
+                          text(
+                            borrowedUntil(context, loan),
+                            PhoneText.body.size,
+                            tracking: -.35,
+                            color: Tones.of(context).coverCaption,
+                          ),
+                        if (!short) ...[
+                          gap(20),
+                          Transform.translate(
+                            offset: const Offset(-UiEdge.page, 0),
+                            child: _synopsis(),
+                          ),
+                        ],
+                        gap(16),
+                        if (detail.unavailable)
+                          GoneBook(detail, notes, centred: false)
+                        else if (detail.opens)
+                          PhoneBookActions(
+                            session,
+                            known,
+                            read: () => read(known),
+                            listen: () => listen(known),
+                          ),
                       ],
-                      gap(16),
-                      if (detail.unavailable)
-                        GoneBook(detail, notes, centred: false)
-                      else if (detail.opens)
-                        PhoneBookActions(
-                          session,
-                          known,
-                          read: () => read(known),
-                          listen: () => listen(known),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          if (facts.isNotEmpty) SizedBox(width: 214, child: FactColumn(facts)),
+          if (facts.isNotEmpty)
+            SpokenTurn(
+              2,
+              child: SizedBox(width: 214, child: FactColumn(facts)),
+            ),
         ],
       ),
     );
