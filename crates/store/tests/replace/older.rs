@@ -2,6 +2,7 @@ use wordperch_store::replace::{Access, prepare_return};
 use wordperch_store::{Migrator, migrations};
 
 use super::admitted::{EVERYBODY, given};
+use super::closed::OPEN;
 use super::*;
 
 const FIRST_WITH_AN_ADMIN: usize = 95;
@@ -11,6 +12,8 @@ fn every_older_database_can_be_returned_to() {
     let (first, later) = migrations().split_at(FIRST_WITH_AN_ADMIN);
     let install = Install::new();
     given(&install, EVERYBODY);
+    install.sql(OPEN);
+    install.sql("INSERT INTO watch_off_tv VALUES('ann','film')");
     let old = install.root.join("old");
     fs::create_dir(&old).unwrap();
     let to = |version| {

@@ -362,6 +362,16 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the migration files, which the migration itself runs",
     ),
     allow(
+        "crates/store/src/replace/choices.rs",
+        "rows",
+        "the fixed statement each rule of the same file passes, or a consent's in `CONSENTS`",
+    ),
+    allow(
+        "crates/store/src/replace/choices.rs",
+        "keep_withdrawn",
+        "the statements each consent has in `CONSENTS`, a constant of the same file",
+    ),
+    allow(
         "crates/store/src/replace/admitted.rs",
         "grants",
         "the statement each of the three access lists has in `LISTS`, a constant of the same file",

@@ -39,6 +39,14 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - Who may listen to music, who may watch films and who may edit shared book details is exactly as it is today. These lists don't record when somebody was taken off, so the narrower of the two couldn't be undone. An admin who was taken off the films isn't let in again by a backup from before the films.
 - A book that its library has refused someone since doesn't open for them offline.
 - A shared book that its reader has made private since stays private to them, also after going back to an older version. If the backup had it joined with another book, it's taken apart again. A book that is private in the backup is private again.
+- What a reader closed since stays closed: a collection they no longer share or have deleted isn't shared, and a book they keep from AI, or a title they keep off the TV, stays that way.
+- A consent they withdrew stays withdrawn: to an AI service, to a reading voice, to talking with an assistant and to spending with their own key. So does one whose terms have changed since. The lower spending limit counts. An admin's agreement to ask an outside source follows the same rule.
+- AI settings that limit what may be used, and "Keep notes" when it's off, stay as strict as the stricter side.
+- An automation that was paused, deleted or pointed elsewhere since comes back paused, and one that sends less today sends no more afterwards. A plugin a reader turned off stays off.
+
+A book, unlike a collection, that was deleted since comes back the way it was shared in the backup.
+
+After a restore is undone, what was shared or allowed after the backup may need sharing or allowing again, because the server can't tell whether a person closed it or the restore did. The page says so before the owner confirms.
 
 All of this is about people both have. On a new, empty server the backup's own access returns.
 
