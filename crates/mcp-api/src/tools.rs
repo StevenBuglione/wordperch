@@ -71,6 +71,7 @@ pub struct Offers {
     pub passage: bool,
     pub project: bool,
     pub pages: bool,
+    pub helpers: bool,
 }
 
 pub trait Tools<D: Db> {

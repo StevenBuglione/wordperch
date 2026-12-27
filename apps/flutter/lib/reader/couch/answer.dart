@@ -4,24 +4,29 @@ import '../../data/api.dart' show Json;
 import '../../domain/answer_source.dart';
 import '../../domain/answer_steps.dart';
 import '../../domain/chat_answer.dart';
+import '../../domain/helper_suggestion.dart';
 import '../../kit.dart';
 import '../../ui/couch/standing.dart';
 import '../answers/card.dart';
 import '../answers/marks.dart';
 import '../chat/answer_text.dart';
+import '../helpers/suggested.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 import 'panes.dart';
 import 'picture.dart';
 import 'rows.dart';
 
 class CouchAnswer extends StatelessWidget {
   const CouchAnswer(
+    this.session,
     this.message,
     this.task, {
     required this.open,
     this.beginning,
     super.key,
   });
+  final LibrarySession session;
   final Json message;
   final Json? task;
   final FocusNode? beginning;
@@ -73,6 +78,9 @@ class CouchAnswer extends StatelessWidget {
               ),
             ),
           ),
+        for (final card in parts(message, 'card'))
+          if (HelperSuggestion.read(card) case final change?)
+            ReadStep(CouchSuggested(session, change)),
         if (sources.isNotEmpty) ...[
           couchLabel(context.words.couchSources),
           for (final source in sources) _source(context, source),

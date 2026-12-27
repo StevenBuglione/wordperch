@@ -143,6 +143,7 @@ async fn turn_reply<S: Services>(
             passage: grant.passage.is_some(),
             project: grant.project.is_some(),
             pages: grant.thread.is_some() || grant.live.is_some(),
+            helpers: grant.helpers,
         },
         live: grant.live_tools(),
     };

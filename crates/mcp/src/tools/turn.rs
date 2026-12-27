@@ -1,6 +1,7 @@
 use wordperch_mcp_api::tools::{CHAPTER_CHARS, KINDS, MESSAGE_CHARS, Offers, PASSAGE_TOOL, Tool};
 
 use super::acts::acting_tools;
+use super::helpers::{HELPER_TOOLS, helper_tools};
 use super::pages::{ANYWHERE, page_tools};
 use super::{Prop, recap_tool, schema, search_tool, tool};
 
@@ -340,6 +341,9 @@ pub fn callable_tools(offers: Offers) -> Vec<Tool> {
     if offers.pages {
         tools.extend(page_tools());
     }
+    if offers.helpers {
+        tools.extend(helper_tools());
+    }
     tools
 }
 
@@ -347,7 +351,10 @@ pub fn turn_tools(offers: Offers) -> Vec<Tool> {
     let mut tools = callable_tools(offers);
     tools.retain(|tool| match tool.name {
         PASSAGE_TOOL => offers.passage,
-        name => offers.book || offers.project || WITHOUT_BOOK.contains(&name) || ANYWHERE.contains(&name),
+        name => {
+            let everywhere = [&WITHOUT_BOOK[..], &ANYWHERE, &HELPER_TOOLS];
+            offers.book || offers.project || everywhere.iter().any(|names| names.contains(&name))
+        }
     });
     tools
 }
@@ -365,6 +372,7 @@ pub fn turn_title(name: &str) -> &'static str {
         passage: true,
         project: false,
         pages: true,
+        helpers: true,
     };
     callable_tools(all)
         .into_iter()

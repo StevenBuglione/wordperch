@@ -89,4 +89,11 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="helpers_keep_change">Keep this change</string>
+    <string name="helpers_kept">Kept</string>
+    <string name="helpers_now">Now</string>
+    <string name="helpers_then">With this change</string>
+    <string name="helpers_moved">This helper has changed since. Ask again if you still want it.</string>
+    <string name="helpers_gone">You no longer have this helper.</string>
+    <string name="helpers_keep_on_phone">Changes are kept on your phone.</string>
 </resources>

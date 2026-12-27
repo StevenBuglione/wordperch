@@ -324,7 +324,7 @@ fn turns_ways(tool: &str) -> Vec<Value> {
         "write_page" => vec![json!({"title": "Tides", "lines": [{"text": "Zyra walked past."}]})],
         "change_page" => vec![json!({"page": "p0000", "changes": [{"do": "add", "text": "Zyra walked past."}]})],
         "link_pages" => vec![json!({"page": "p0000", "to": "p0001"})],
-        "read_note_rules" => vec![json!({})],
+        "read_note_rules" | "list_helpers" => vec![json!({})],
         "change_note_rules" => vec![
             json!({"do": "add", "words": "Keep it short"}),
             json!({"do": "add", "words": "Keep it short", "only_this_book": true}),
@@ -332,6 +332,8 @@ fn turns_ways(tool: &str) -> Vec<Value> {
         ],
         "try_note_rules" => vec![json!({"page": "p0000", "layout": "cards"})],
         "keep_note_trial" => vec![json!({"keep": true}), json!({"keep": false})],
+        "describe_helper" => vec![json!({"helper": "h0000"})],
+        "change_helper" => vec![json!({"helper": "h0000", "changes": [{"place": "choices.evening", "value": "60"}]})],
         new => panic!("say here how a chat could ask {new} about a private book"),
     }
 }
@@ -345,6 +347,7 @@ fn every_turn_tool() -> BTreeSet<&'static str> {
         passage: true,
         project: false,
         pages: true,
+        helpers: true,
     };
     <Tested as Services>::McpTools::turn_names(every).into_iter().collect()
 }
@@ -362,6 +365,7 @@ fn mint(world: &Space, book: Option<&str>, thread: &str, turn: &str) -> String {
         spoken: false,
         acts: book.is_some(),
         chats: book.is_some(),
+        helpers: false,
         result_bytes: None,
     };
     world.api.turns.mint(asked, PLENTY, Box::new(|_| {})).unwrap()

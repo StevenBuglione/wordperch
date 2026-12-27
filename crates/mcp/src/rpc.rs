@@ -139,18 +139,24 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
                         (offers.chats, tools::CHATS_INSTRUCTIONS),
                         (offers.acts, tools::ACTS_INSTRUCTIONS),
                         (offers.pages, tools::PAGES_INSTRUCTIONS),
+                        (offers.helpers, tools::HELPERS_INSTRUCTIONS),
                     ];
                     let more = more.into_iter().filter_map(|(on, words)| on.then_some(words));
                     std::iter::once(tools::TURN_INSTRUCTIONS).chain(more).collect()
                 }
                 Caller::Turn { offers, .. } => {
                     let pages = if offers.pages { tools::PAGES_INSTRUCTIONS } else { "" };
+                    let helpers = if offers.helpers {
+                        tools::HELPERS_INSTRUCTIONS
+                    } else {
+                        ""
+                    };
                     let about = if offers.project {
                         tools::PROJECT_INSTRUCTIONS
                     } else {
                         tools::OPEN_TURN_INSTRUCTIONS
                     };
-                    format!("{about}{pages}")
+                    format!("{about}{pages}{helpers}")
                 }
             };
             let result = json!({
