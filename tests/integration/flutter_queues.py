@@ -7,7 +7,7 @@ from browser import expect, sync_playwright
 
 from flutter_contract import reading_server
 from flutter_home import SIZES
-from flutter_reader import accessible, click, open_reader
+from flutter_reader import NOTE, accessible, click, open_reader
 
 
 def grade(page):
@@ -68,7 +68,7 @@ def kept(page, pattern):
 
 def compare_edits(page, wp, book):
     _, other = wp.sign_in()
-    click(page, "Chapter 1 The Lantern")
+    click(page, NOTE)
     click(page, "Edit note")
     field = page.get_by_role("textbox", name="Answer")
     field.click()
@@ -108,7 +108,7 @@ def compare_edits(page, wp, book):
         accessible(page)
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
-    click(page, "Chapter 1 The Lantern")
+    click(page, NOTE)
     # Flutter also reads the sentence aloud from a live region outside the page's own elements.
     expect(page.locator("flt-semantics-host").get_by_text("Changed elsewhere. Edit to compare", exact=True)).to_be_visible()
     click(page, "Edit note")
