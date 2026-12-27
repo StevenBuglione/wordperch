@@ -49,7 +49,7 @@ This doesn't show that there is no effect, only that it is smaller than the nois
 
 ## Checks on the five pictures
 
-Checked again on December 27, 2026, with ten samples, two for each picture, one from a novel and one from a handbook: in tests, and on Android 16 emulators of a phone and a TV with animations off. The phone ran at normal and twice the text size, the TV at normal, 1.3 and 2.0 times. No real phone, tablet or TV was used.
+Checked again on December 27, 2026, with ten samples, two for each picture, one from a novel and one from a handbook: in tests, and on Android 16 emulators of a phone and a TV with animations off. The phone ran at normal and twice the text size, the TV at normal, 1.3 and 2.0 times. No real phone, tablet or TV was used. The opened cards on the phone were drawn with Flutter's older engine, Skia: with the usual one, Impeller, the emulator's own software graphics crashed while the app kept running.
 
 | Check | Result |
 |---|---|
