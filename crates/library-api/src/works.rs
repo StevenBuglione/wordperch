@@ -54,7 +54,7 @@ pub trait Works<D: Db> {
     fn identify(db: &D::Conn, copy: &str, digest: &str, now: i64) -> Result<String, D::Failure>;
     fn bind(db: &D::Conn, copy: &str, edition: &str) -> Result<(), D::Error>;
     fn canonical(db: &D::Conn, work: &str) -> Result<String, D::Error>;
-    fn matches(db: &D::Conn, names: &[(String, String)]) -> Result<Matches, D::Error>;
+    fn matches(db: &D::Conn, names: &[(String, String)], gone: &str) -> Result<Matches, D::Error>;
     fn split(db: &D::Conn, work: &str, copy: &str, now: i64) -> Result<String, D::Failure>;
     fn decide_different(db: &D::Conn, a: &str, b: &str, now: i64) -> Result<(), D::Failure>;
     fn reverse(db: &D::Conn, a: &str, b: &str) -> Result<(), D::Failure>;

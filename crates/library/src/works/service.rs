@@ -19,8 +19,8 @@ impl wordperch_library_api::works::Works<Sqlite> for crate::Library {
         super::canonical(db, work)
     }
     #[inline]
-    fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<Matches> {
-        super::matches(db, names)
+    fn matches(db: &Connection, names: &[(String, String)], gone: &str) -> rusqlite::Result<Matches> {
+        super::matches(db, names, gone)
     }
 
     #[inline]
