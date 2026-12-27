@@ -32,7 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `19458e53f`. The full local gate passed there. The owner's own server and iPhone follow `main` |
+| Commit | `main` as it was on December 27, 2026, at `20d521ac4`. The full local gate passed there. The owner's own server and iPhone follow `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
