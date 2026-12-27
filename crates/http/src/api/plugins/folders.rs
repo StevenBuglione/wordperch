@@ -61,6 +61,18 @@ pub(in crate::api) async fn of<S: Services>(plugins: &Plugins<S>, id: &str) -> R
     Ok(overview.map(shown))
 }
 
+pub(in crate::api) async fn look_again<S: Services>(plugins: &Plugins<S>, ids: Vec<String>) -> Result<(), Stop> {
+    asked(plugins, move |host| {
+        for id in ids {
+            if host.folders(&id)?.is_some() {
+                host.look_again(&id)?;
+            }
+        }
+        Ok(())
+    })
+    .await
+}
+
 pub(super) async fn serve<S: Services>(
     api: &Arc<Api<S>>,
     plugins: &Plugins<S>,

@@ -25,7 +25,7 @@ pub use wordperch_harness_api::{HarnessSpec, MODEL_SETTING, VoiceSpec};
 pub use backup::{BackupStorageSpec, FOLDER as BACKUP_FOLDER, StorageSigning, Turn};
 pub use facts::{BOOK_FIELDS, FactsAbout, FactsKey, FactsSpec, PERSON_FIELDS, identifier_kind};
 pub use music::{MusicCapability, MusicControl, MusicList, MusicPlays, MusicSpec};
-pub use video::{DRAFT, VideoSpec, VideoWay};
+pub use video::{DRAFT, VideoPart, VideoSpec, VideoWay};
 
 pub use declared::{
     AGENT_HARNESS, BACKGROUND_MUSIC, BACKUP_STORAGE, CONTRACTS, DRAFTS, DataUse, Declared, FACTS, FOLDERS, FoldersSpec,

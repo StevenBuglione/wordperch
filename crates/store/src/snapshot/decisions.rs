@@ -34,7 +34,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 213] = [
+const AS_IN_THE_BACKUP: [&str; 220] = [
     "added_book",
     "added_leftover",
     "added_library",
@@ -239,12 +239,19 @@ const AS_IN_THE_BACKUP: [&str; 213] = [
     "vault_sync_conflict",
     "vault_sync_file",
     "video_access",
+    "video_contents",
+    "video_descriptions",
     "video_item_identifiers",
     "video_items",
+    "video_pictures",
+    "video_sections",
     "video_sources",
     "video_versions",
     "voice_choice",
     "voice_consent",
+    "watch_history",
+    "watch_off_tv",
+    "watch_places",
     "work_alias",
     "work_first_published",
     "work_link_decision",

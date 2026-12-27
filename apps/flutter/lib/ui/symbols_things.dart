@@ -12,6 +12,11 @@ void drawTv(SymbolPen pen) => pen
   ..box(2.6, 4.4, 21.4, 16.8, 2.6)
   ..line(8.2, 20.2, 15.8, 20.2);
 
+void drawTvOff(SymbolPen pen) {
+  drawTv(pen);
+  pen.slash();
+}
+
 void drawDevices(SymbolPen pen) => pen
   ..trace(
     'M10.6 17.4H5.4Q2.6 17.4 2.6 14.6V7Q2.6 4.2 5.4 4.2H16.2Q18.9 4.2 19 6.7',
