@@ -130,7 +130,9 @@ def special_days(settings, wp, owner):
     day.click()
     button(page, WORDS.commonRemove).last.click()
     page.wait_for_timeout(700)
-    button(page, WORDS.commonRemove).last.click()
+    with page.expect_response(lambda reply: reply.request.method == "DELETE" and "admin/home" in reply.url):
+        button(page, WORDS.commonRemove).last.click()
+    expect(settings.row(WORDS.specialDaysAdd).last).to_be_visible()
     expect(settings.row("Lantern night")).to_have_count(0)
     settings.escape()
     settings.at("admin", WORDS.phoneYourServer)
