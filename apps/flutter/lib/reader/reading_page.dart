@@ -493,9 +493,26 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (mounted && !busy && !controls) setState(() => controls = true);
   }
 
+  bool _inFront = true;
+
+  void _comesBack() {
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (front == _inFront) return;
+    _inFront = front;
+    if (front) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _aloneAgain());
+    }
+  }
+
+  void _aloneAgain() {
+    if (!mounted || busy || ModalRoute.of(context)?.isCurrent != true) return;
+    widget.session.backAtBook?.call();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _comesBack();
     final near = displayOf(context);
     mobilePace = near.mobile || near.couch;
     reader?.playback.mobilePace = mobilePace;
@@ -959,6 +976,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
     } finally {
       if (mounted) setState(() => busy = false);
+      _aloneAgain();
     }
   }
 
@@ -971,6 +989,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
+      _aloneAgain();
     }
   }
 

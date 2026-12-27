@@ -830,6 +830,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       session.startProject = (name, books) =>
           unawaited(startProject(name, books));
     }
+    session.backAtBook = () {
+      unawaited(session.closeFilm());
+      if (listening.setDown()) setState(() {});
+    };
     session.keepDocked = (book) async {
       final item = listening.item;
       if (item == null || item.book.id != book) return false;
