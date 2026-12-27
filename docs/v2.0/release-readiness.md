@@ -32,8 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `d37564455`. The full local gate passed there. The owner's own server and iPhone follow `main` |
-| Not on `main` yet | A fix for the slow second visit without a graphics card, described under [cold start](#the-review-81-asks-for) |
+| Commit | `main` as it was on December 27, 2026, at `19458e53f`. The full local gate passed there. The owner's own server and iPhone follow `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
@@ -129,7 +128,7 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 
 | Topic | Result |
 | --- | --- |
-| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't met in both. In Chromium without a graphics card, a second visit was usable after 4.6 s, and after 1.7 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
+| Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't shown in both yet. In Chromium on Linux it costs a second visit next to nothing: the first page had its content after 0.72 s with a graphics card and 1.14 s without one, against 0.76 and 1.11 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
 | Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
 | Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) up to 288 to 289 and back, and in a shorter run from 288 to 290, with the web reader only. From 291 to 292, back and forward again with a script in place of the app |
