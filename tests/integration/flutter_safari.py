@@ -176,9 +176,6 @@ def exercise(server, runtime, kind, name, root):
                 if "/api/v2/auth/methods" in server.requested:
                     break
                 time.sleep(.4)
-            time.sleep(3)
-            screenshot = OUT / f"{name}-{stage}.png"
-            sim("io", identifier, "screenshot", screenshot)
             print(name, stage, "received", len(server.requested), "distinct requests", flush=True)
             assert "/api/v2/auth/methods" in server.requested
             if stage == "fresh":
@@ -187,8 +184,16 @@ def exercise(server, runtime, kind, name, root):
             else:
                 assert "/reader/index.html" in server.requested
             # A request alone does not prove Safari presented the first frame.
-            subprocess.run(["swift", Path(__file__).with_name("flutter_signin.swift"), screenshot], check=True)
-            print(name, stage, "rendered sign-in", flush=True)
+            # A new simulator can need a while for it.
+            asked, screenshot = time.monotonic(), OUT / f"{name}-{stage}.png"
+            while True:
+                time.sleep(3)
+                sim("io", identifier, "screenshot", screenshot)
+                took = time.monotonic() - asked
+                if subprocess.run(["swift", Path(__file__).with_name("flutter_signin.swift"), screenshot]).returncode == 0:
+                    break
+                assert took < 90, "Safari never drew the sign-in page"
+            print(name, stage, f"rendered sign-in, seen {took:.0f} s after its last request", flush=True)
     finally:
         try:
             sim("shutdown", identifier)
