@@ -5,12 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/domain/owner_place.dart';
 import 'package:wordperch_playground/reader/admin/agent_programs.dart';
 import 'package:wordperch_playground/reader/admin/common.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
-import 'package:wordperch_playground/ui/adaptive.dart';
 
 import 'support/store_pages.dart';
 
