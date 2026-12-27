@@ -429,22 +429,28 @@ def app_of(root, mode):
     return home() / "apps" / root.name / f"{mode}.apk"
 
 
-def screen(phone):
+def nodes(phone):
     """What is on screen, from Android's accessibility tree. The app keeps that tree on until it restarts.
 
     Empty when Android can't read the screen, as when the app stands still. An earlier reading never takes its place."""
     out = phone.shell("rm -f /data/local/tmp/look.xml; uiautomator dump /data/local/tmp/look.xml >/dev/null 2>&1; "
                       "cat /data/local/tmp/look.xml 2>/dev/null", check=False)
     try:
-        nodes = ElementTree.fromstring(out).iter("node")
+        return list(ElementTree.fromstring(out).iter("node"))
     except ElementTree.ParseError:
         return []
+
+
+def words_of(node):
+    return [word for word in (node.get("text"), node.get("content-desc"), node.get("hint")) if word]
+
+
+def screen(phone):
+    """The words on screen, each with its place."""
     found = []
-    for node in nodes:
+    for node in nodes(phone):
         box = [int(n) for n in re.findall(r"-?\d+", node.get("bounds"))]
-        for word in (node.get("text"), node.get("content-desc"), node.get("hint")):
-            if word:
-                found.append((word, [n / SCALE for n in box]))
+        found += [(word, [n / SCALE for n in box]) for word in words_of(node)]
     return found
 
 
@@ -456,8 +462,7 @@ def emulator_froze(threads):
 
 def give_up(phone, what):
     """Ends with what is on screen now, or with why nothing can be read."""
-    words = [word for word, _ in screen(phone)][:20]
-    looks = []
+    looks, words = [], []
     for _ in range(2):
         looks.append(phone.shell(f"su 0 debuggerd -b $(pidof {APP})", check=False))
         time.sleep(1)
@@ -466,8 +471,12 @@ def give_up(phone, what):
     if all(map(emulator_froze, looks)):
         sys.exit(f"look: {what} The emulator's graphics stopped answering, so the app stands still. That isn't the app's fault: "
                  f"stop the phone, start it and open again. Threads: {kept}. See docs/contributing/phone-screens.md.")
-    if not words:
-        sys.exit(f"look: {what} The screen can't be read, and it isn't the emulator's known freeze. "
+    for _ in range(4):
+        if words := [word for word, _ in screen(phone)][:20]:
+            break
+        time.sleep(1)
+    else:
+        sys.exit(f"look: {what} The screen couldn't be read four times in a row, and the threads don't show the emulator's known freeze. "
                  f"Look for the cause in the app. Threads: {kept}")
     sys.exit(f"look: {what} On screen: {words}")
 
@@ -481,6 +490,18 @@ def press(phone, *labels, seconds=40):
                 return word
         time.sleep(.3)
     give_up(phone, f"{' or '.join(labels)} didn't appear.")
+
+
+def fill(phone, field, text, tap=True):
+    """Types into a field once it has the cursor. A tap on a page that still moves for the keyboard lands somewhere else."""
+    until = time.monotonic() + 40
+    while time.monotonic() < until:
+        if tap:
+            press(phone, field)
+        for _ in range(3):
+            if any(field in words_of(node) and node.get("focused") == "true" for node in nodes(phone)):
+                return write(phone, text)
+    give_up(phone, f"{field} didn't get the cursor.")
 
 
 def launch(phone):
@@ -540,13 +561,11 @@ def sign_in(phone, server):
         f"chown -R $(stat -c %u:%g /data/data/{APP}) {prefs}; chmod 771 {prefs}; chmod 660 {prefs}/wordperch.xml; "
         f"restorecon -R {prefs}"))
     launch(phone)
-    press(phone, "Server address")
-    write(phone, server["origin"])
+    fill(phone, "Server address", server["origin"])
     phone.shell("input keyevent ENTER")
-    press(phone, "Username")
-    write(phone, server["username"])
-    press(phone, "Password")
-    write(phone, server["password"])
+    fill(phone, "Username", server["username"])
+    phone.shell("input keyevent ENTER")
+    fill(phone, "Password", server["password"], tap=False)
     phone.shell("input keyevent ENTER")
     until = time.monotonic() + 40
     while time.monotonic() < until:

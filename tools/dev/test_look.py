@@ -185,11 +185,11 @@ IDLE = FROZEN.replace("RenderThread", "Other").replace("1.raster", "RenderThread
 
 
 class StandingStill(Look):
-    def told(self, *threads, screen=""):
+    def told(self, *threads, screens=()):
         """What `look` says when it gives up, on a phone whose threads and screen read like this."""
-        answers = iter(threads)
+        answers, screens = iter(threads), iter(screens)
         phone = mock.Mock(folder=self.folder)
-        phone.shell.side_effect = lambda command, **_: next(answers) if "debuggerd" in command else screen
+        phone.shell.side_effect = lambda command, **_: next(answers) if "debuggerd" in command else next(screens, "")
         with mock.patch.object(self.look.time, "sleep"):
             return self.refusal(self.look.give_up, phone, "Signing in didn't reach Home.")
 
@@ -201,8 +201,10 @@ class StandingStill(Look):
         for threads in ((FROZEN, IDLE), (IDLE, FROZEN), (IDLE, IDLE), ("", "")):
             self.assertIn("Look for the cause in the app", self.told(*threads))
 
-    def test_a_screen_that_can_be_read_is_told(self):
-        self.assertIn("['Username']", self.told(IDLE, IDLE, screen='<hierarchy><node text="Username" bounds="[0,0][3,3]"/></hierarchy>'))
+    def test_a_screen_that_can_be_read_is_told_even_after_failed_readings(self):
+        seen = '<hierarchy><node text="Username" bounds="[0,0][3,3]"/></hierarchy>'
+        for screens in ([seen], ["", "", "", seen]):
+            self.assertIn("['Username']", self.told(IDLE, IDLE, screens=screens))
 
     def test_an_earlier_reading_is_thrown_away_before_the_next(self):
         phone = mock.Mock()
@@ -210,6 +212,43 @@ class StandingStill(Look):
         self.assertEqual(self.look.screen(phone), [])
         command = phone.shell.call_args.args[0]
         self.assertLess(command.index("rm -f /data/local/tmp/look.xml"), command.index("uiautomator dump"))
+
+
+def field(name, focused):
+    return f'<node text="" hint="{name}" focused="{str(focused).lower()}" bounds="[0,0][3,3]"/>'
+
+
+class Typing(Look):
+    def typed(self, *screens, **more):
+        """The commands `fill` sends for "Password" while the screen reads like this, the last one from then on."""
+        left, sent = list(screens), []
+
+        def shell(command, **_):
+            sent.append(command.split()[1] if command.startswith("input") else "look")
+            return f"<hierarchy>{left.pop(0) if len(left) > 1 else left[0]}</hierarchy>" if "uiautomator" in command else ""
+        phone = mock.Mock(folder=self.folder)
+        phone.shell.side_effect = shell
+        clock = iter(range(0, 10_000, 2))
+        with mock.patch.object(self.look.time, "sleep"), mock.patch.object(self.look.time, "monotonic", lambda: next(clock)):
+            try:
+                self.look.fill(phone, "Password", "a lamp", **more)
+            except SystemExit as stopped:
+                return sent, str(stopped)
+        return sent, ""
+
+    def test_it_waits_until_the_field_has_the_cursor(self):
+        elsewhere, here = field("Username", True) + field("Password", False), field("Username", False) + field("Password", True)
+        self.assertEqual(self.typed(elsewhere, elsewhere, here), (["look", "tap", "look", "look", "text"], ""))
+
+    def test_a_tap_that_missed_is_done_again(self):
+        elsewhere, here = field("Username", True) + field("Password", False), field("Password", True)
+        self.assertEqual(self.typed(*[elsewhere] * 5, here)[0].count("tap"), 2)
+
+    def test_nothing_is_typed_into_another_field(self):
+        sent, told = self.typed(field("Username", True) + field("Password", False), tap=False)
+        self.assertNotIn("text", sent)
+        self.assertNotIn("tap", sent)
+        self.assertIn("Password didn't get the cursor", told)
 
 
 class Stopping(Look):
