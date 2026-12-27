@@ -13,6 +13,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Bundle
+import android.view.KeyEvent
 import io.flutter.plugin.common.MethodCall
 
 class MusicDisplay(private val context: Context, private val tell: (String, Map<String, Any>) -> Unit) {
@@ -20,6 +21,8 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
     private var session: MediaSession? = null
     private var shownBy: Int? = null
     private var cover: Bitmap? = null
+    var film = false
+        private set
 
     fun show(id: Int, call: MethodCall) {
         val title = call.argument<String>("title") ?: return
@@ -30,6 +33,9 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
             cover = if (it.isEmpty()) null else BitmapFactory.decodeByteArray(it, 0, it.size)
         }
         shownBy = id
+        film = call.argument<Boolean>("film") == true
+        val backIcon = if (film) R.drawable.ic_watch_back_10 else R.drawable.ic_listen_back_15
+        val aheadIcon = if (film) R.drawable.ic_watch_ahead_10 else R.drawable.ic_listen_ahead_30
         val current = session ?: MediaSession(context, "music").also {
             it.setCallback(Buttons())
             it.setSessionActivity(open())
@@ -49,8 +55,8 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
         val back = call.argument<String>("backLabel")
         val ahead = call.argument<String>("aheadLabel")
         val state = PlaybackState.Builder()
-        back?.let { state.addCustomAction("back", it, R.drawable.ic_listen_back_15) }
-        ahead?.let { state.addCustomAction("ahead", it, R.drawable.ic_listen_ahead_30) }
+        back?.let { state.addCustomAction("back", it, backIcon) }
+        ahead?.let { state.addCustomAction("ahead", it, aheadIcon) }
         val next = if (more) PlaybackState.ACTION_SKIP_TO_NEXT else 0L
         val skips = if (back != null && ahead != null) SKIPS else 0L
         current.setPlaybackState(
@@ -70,14 +76,14 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
             NotificationChannel(CHANNEL, call.argument<String>("heading") ?: title, NotificationManager.IMPORTANCE_LOW),
         )
         val notice = notice(current, title, artist, playing)
-        back?.let { notice.addAction(action(R.drawable.ic_listen_back_15, it, "back")) }
+        back?.let { notice.addAction(action(backIcon, it, "back")) }
         if (playing) {
             notice.addAction(action(R.drawable.ic_music_pause, call.argument("pauseLabel"), "pause"))
         } else {
             notice.addAction(action(R.drawable.ic_music_play, call.argument("playLabel"), "play"))
         }
         if (more) notice.addAction(action(R.drawable.ic_music_next, call.argument("nextLabel"), "next"))
-        ahead?.let { notice.addAction(action(R.drawable.ic_listen_ahead_30, it, "ahead")) }
+        ahead?.let { notice.addAction(action(aheadIcon, it, "ahead")) }
         val all = IntArray(1 + listOfNotNull(back, ahead).size + if (more) 1 else 0) { it }
         notice.setStyle(
             Notification.MediaStyle().setMediaSession(current.sessionToken).setShowActionsInCompactView(*all),
@@ -129,6 +135,7 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
     fun close() {
         if (shownBy == null) return
         shownBy = null
+        film = false
         MusicService.hide(context)
         session?.release()
         session = null
@@ -136,6 +143,18 @@ class MusicDisplay(private val context: Context, private val tell: (String, Map<
     }
 
     private inner class Buttons : MediaSession.Callback() {
+        override fun onMediaButtonEvent(asked: Intent): Boolean {
+            val key = asked.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+            val name = when (key?.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_NEXT -> "ahead"
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "back"
+                else -> null
+            }
+            if (!film || name == null) return super.onMediaButtonEvent(asked)
+            if (key?.action == KeyEvent.ACTION_DOWN) press(name)
+            return true
+        }
+
         override fun onPlay() = press("play")
         override fun onPause() = press("pause")
         override fun onStop() = press("pause")

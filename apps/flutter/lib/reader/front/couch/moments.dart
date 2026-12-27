@@ -45,14 +45,12 @@ class StoppedHere extends StatelessWidget {
   );
 
   String? _place(ReaderStrings words, int? chapter) {
-    if (chapter == null) return null;
+    final named = namedChapter(words, chapter, stop.at?.linesTitle);
+    if (chapter == null) return named;
     final here = stop.at?.stopped?.chapter;
     return here != null && chapter < here
         ? words.couchEndOfChapter('$chapter')
-        : (chapter == book.chapter
-                  ? namedChapter(words, book.chapterSaid, book.chapterTitle)
-                  : null) ??
-              words.liveChapter('$chapter');
+        : named ?? words.liveChapter('$chapter');
   }
 
   Widget _card(BuildContext context, String lines, String? place) {

@@ -3,12 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/api.dart';
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../data/films.dart';
+import '../../../domain/cover_title.dart';
 import '../../../domain/study_entry.dart' show withoutGaps;
 import '../../../kit.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
+import '../../artwork.dart' show PlainCover;
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../watch/picture.dart';
+import '../../watch/words.dart';
 import '../library_shelf.dart' show NamedShelf;
 import '../parts.dart' show bookCount;
 import '../seated_cover.dart';
@@ -85,6 +90,35 @@ class FoundCard {
         ? NameCover(one.name, _cover)
         : _jacket(session, one.books.first),
   );
+
+  factory FoundCard.ofFilm(
+    BuildContext context,
+    Films films,
+    VideoCard one,
+    VoidCallback open,
+  ) {
+    const wide = _cover * 2 / 3;
+    return FoundCard(
+      one.title,
+      filmKind(context.words, one),
+      open,
+      (_) => ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: SizedBox(
+          width: wide,
+          height: _cover,
+          child: FilmPicture(
+            films,
+            one.work,
+            one.pictures,
+            kinds: FilmPicture.posters,
+            width: wide,
+            missing: PlainCover(coverTitle(one.title), wide),
+          ),
+        ),
+      ),
+    );
+  }
 
   factory FoundCard.ofPerson(
     BuildContext context,

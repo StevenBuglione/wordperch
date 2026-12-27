@@ -141,7 +141,8 @@ class RealStorage(unittest.TestCase):
                 told.write_text(json.dumps(places))
                 cargo = ["cargo"] if os.environ.get("WORDPERCH_RUST_SHELL") else [str(ROOT / "tools/dev/cargo")]
                 checked = subprocess.run(
-                    [*cargo, "nextest", "run", "--locked", "-p", "wordperch-plugins", "-p", "wordperch-server",
+                    # The whole workspace, like the gate's other tests: naming packages would build them all again.
+                    [*cargo, "nextest", "run", "--locked", "--workspace",
                      "--test", "backup_storage", "--test", "restores", "--run-ignored", "only", "real::"],
                     cwd=ROOT, capture_output=True, text=True, timeout=1500,
                     env={**outside_home(), "WORDPERCH_TEST_STORAGES": str(told)})

@@ -20,6 +20,12 @@ pub struct DisplayApproval {
         description = "The reader lets this TV use their own AI account. Left out, the TV can't."
     )]
     pub ai: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "The reader also lets this TV use an AI account they pay for by use. Left out, the TV can't when the reader has one."
+    )]
+    pub ai_by_use: Option<bool>,
 }
 
 impl std::fmt::Debug for DisplayApproval {
@@ -66,6 +72,12 @@ pub struct DisplayDevice {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<bool>,
+    #[wire(
+        optional,
+        description = "Only beside ai, for a reader with an AI account that is paid by use: how the switch for that account starts. Always off."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_by_use: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -103,6 +115,12 @@ pub struct DisplayAskFirst {
 #[serde(rename_all = "camelCase")]
 pub struct DisplayAi {
     pub on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Whether that includes an AI account the reader pays for by use. Left out, a TV that may use it keeps it, and any other TV gets the plans only when the reader has such an account."
+    )]
+    pub by_use: Option<bool>,
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize, Wire)]

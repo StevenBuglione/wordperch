@@ -74,8 +74,14 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
                 voice?.clear()
                 restSoon()
             }
-            "show" -> display.show(id, call)
-            "hide" -> display.hide(id)
+            "show" -> {
+                display.show(id, call)
+                if (display.film) listen() else restSoon()
+            }
+            "hide" -> {
+                display.hide(id)
+                restSoon()
+            }
             "dispose" -> {
                 voices.remove(id)?.finish()
                 display.hide(id)
@@ -104,11 +110,14 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
             focused = true
         }
         interrupted = false
-        if (!listening) {
-            app.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-            listening = true
-        }
+        listen()
         voice.play()
+    }
+
+    private fun listen() {
+        if (listening) return
+        app.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        listening = true
     }
 
     private fun refocus(change: Int) {
@@ -124,7 +133,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
             AudioManager.AUDIOFOCUS_LOSS -> {
                 interrupted = false
                 focused = false
-                tell("pause")
+                tell("lost")
             }
         }
     }
@@ -138,6 +147,7 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         if (sounding || interrupted) return
         if (focused) audio.abandonAudioFocusRequest(focus)
         focused = false
+        if (display.film) return
         if (listening) app.unregisterReceiver(unplugged)
         listening = false
     }
@@ -150,8 +160,8 @@ class MusicBridge(context: Context, messenger: BinaryMessenger) {
         voices.values.forEach(MusicVoice::close)
         voices.clear()
         interrupted = false
-        settle()
         display.close()
+        settle()
         work?.quitSafely()
         work = null
     }

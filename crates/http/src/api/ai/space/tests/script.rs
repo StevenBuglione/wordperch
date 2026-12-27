@@ -11,7 +11,8 @@ use wordperch_providers::readers::ReaderProviders;
 use wordperch_providers_api::task::{Citation, Draft, TaskRequest, TaskResult};
 use wordperch_providers_api::turns::{ToolFn, Turns as _, Used};
 use wordperch_providers_api::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, PAID_BY_USE, Problem,
+    SignIn,
 };
 
 use super::super::super::super::Api;
@@ -26,6 +27,7 @@ pub(in crate::api) enum Step {
     Private(&'static str),
     OwnNotes,
     TakenBack,
+    OnlyPlans,
     Held(&'static str, Value),
     Fill(Value),
     Hang,
@@ -132,11 +134,12 @@ impl Scripted {
                     .unwrap();
                 String::new()
             }
-            Step::TakenBack => {
+            step @ (Step::TakenBack | Step::OnlyPlans) => {
                 let store = self.api.upgrade().unwrap().store().unwrap();
+                let left = i64::from(matches!(step, Step::OnlyPlans)) * 2;
                 store
                     .write(|tx| {
-                        tx.execute("UPDATE display_device SET own_ai=0", [])
+                        tx.execute("UPDATE display_device SET own_ai=?", [left])
                             .map_err(wordperch_store::Error::from)
                     })
                     .unwrap();
@@ -290,7 +293,7 @@ pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>,
             id: id.into(),
             label: id.into(),
             recipient: "this test".into(),
-            payer: "local".into(),
+            payer: if id == "paid" { PAID_BY_USE } else { "local" }.into(),
             tasks: ["ask", "explain", "recap", "quiz", "xray"].map(capability).to_vec(),
             cost: "Nothing".into(),
             data_handling: "Nothing leaves".into(),

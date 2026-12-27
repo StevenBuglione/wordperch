@@ -19,6 +19,7 @@ pub struct OwnerDate {
     pub starts: String,
     pub ends: String,
     pub words: Vec<String>,
+    pub yearly: bool,
     pub off: bool,
 }
 
@@ -48,6 +49,7 @@ pub struct Home {
     pub ai_available: bool,
     pub frozen: Option<String>,
     pub pinned: Option<String>,
+    pub holidays: bool,
     pub themes: Vec<Theme>,
     pub dates: Vec<OwnerDate>,
     pub today: Preview,
@@ -67,6 +69,8 @@ pub struct Change {
     pub turn_off: Option<String>,
     #[serde(default)]
     pub turn_on: Option<String>,
+    #[serde(default)]
+    pub holidays: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -75,7 +79,10 @@ pub struct DateInput {
     pub title: String,
     pub starts: String,
     pub ends: String,
-    pub words: Vec<String>,
+    #[serde(default)]
+    pub words: Option<Vec<String>>,
+    #[serde(default)]
+    pub yearly: bool,
 }
 
 pub trait Admin<D: Db> {

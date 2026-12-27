@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../data/films.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/keypad.dart';
 import '../../../ui/couch/resume_key.dart';
@@ -18,6 +19,8 @@ import '../../search/library_find.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
 import '../../tv_typing.dart';
+import '../../watch/open.dart';
+import '../../watch/words.dart';
 import '../library_shelf.dart' show NamedShelf;
 import '../parts.dart' show bookCount;
 import 'search_field.dart';
@@ -113,6 +116,9 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
     list: one.list,
   );
 
+  void _film(VideoCard one) =>
+      unawaited(openFilm(context, session, one, widget.open));
+
   void _back() {
     if (_found.hasFocus) {
       _keypad.currentState?.enter();
@@ -163,6 +169,7 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
       FindIn(group: GroupType.series) => words.librarySeries,
       FindIn(group: GroupType.author) => words.libraryAuthors,
       FindIn(named: true) => words.libraryCollections,
+      FindIn(filmed: true) => filmsTitle(words, session.films),
       _ => bookCount(context, found?.count ?? 0),
     };
   }
@@ -175,6 +182,8 @@ class _CouchLibraryFindState extends State<CouchLibraryFind>
     heading: _heading(found),
     shelves: found?.collections ?? const [],
     shelf: _shelf,
+    films: found?.films ?? const [],
+    film: _film,
     near: _find.more,
     scroll: _scroll,
     group: _group,

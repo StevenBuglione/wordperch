@@ -173,7 +173,7 @@ class _PeopleLinesState extends State<_PeopleLines>
     final w = context.words;
     return SettingsGroup([
       SettingsLine(
-        OwnerPlace.feedback.title(w, phone: true),
+        OwnerPlace.feedback.title(w),
         leading: const LiveTile(ServerPlace.messages),
         badge: _unread,
         open: widget.openMessages,

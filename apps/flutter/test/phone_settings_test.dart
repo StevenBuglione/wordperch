@@ -52,12 +52,13 @@ const placeFiles = {
   ],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: [
-    '$admin/libraries.dart',
+    '$admin/server_libraries.dart',
     '$admin/lending.dart',
     '$admin/author_sources.dart',
     '$admin/tidy_up.dart',
   ],
   OwnerPlace.music: ['$admin/music.dart'],
+  OwnerPlace.specialDays: ['$admin/special_days.dart'],
   OwnerPlace.video: ['$admin/video.dart'],
   OwnerPlace.plugins: [
     '$market/plugins_page.dart',
@@ -286,12 +287,12 @@ void main() {
       ('ai', OwnerPlace.intelligence),
       ('intelligence', OwnerPlace.intelligence),
       ('jobs', OwnerPlace.jobs),
-      ('home', OwnerPlace.advanced),
+      ('home', OwnerPlace.specialDays),
       ('settings', OwnerPlace.settings),
       ('feedback', OwnerPlace.feedback),
       ('nothing-here', OwnerPlace.overview),
     ]) {
-      expect(OwnerPlace.fromPath(path).onPhone, place, reason: path);
+      expect(OwnerPlace.fromPath(path), place, reason: path);
     }
     final reachable = {
       OwnerPlace.overview,
@@ -300,9 +301,8 @@ void main() {
       ...OwnerPlace.inPeople,
     };
     for (final place in OwnerPlace.values) {
-      expect(reachable, contains(place.onPhone), reason: place.name);
+      expect(reachable, contains(place), reason: place.name);
     }
-    expect(OwnerPlace.wide, hasLength(11));
   });
 
   test('every admin task has a page on the phone that performs it', () {
@@ -311,7 +311,6 @@ void main() {
         path.startsWith('$market/') ||
         path.startsWith('lib/data/') && !path.startsWith('lib/data/api');
     for (final task in AdminTask.values) {
-      expect(task.place.onPhone, task.place, reason: task.name);
       final code = [
         for (final entry in placeFiles[task.place]!)
           for (final path in reach(entry, into: within)) source(path),
@@ -331,7 +330,6 @@ void main() {
   test('an admin request without a phone task is noticed', () {
     final covered = {
       for (final task in AdminTask.values) ...task.operations,
-      ...removedFromPhone,
       ...replacedByPlugins.keys,
     };
     final adminOnly = {

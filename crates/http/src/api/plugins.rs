@@ -1,6 +1,6 @@
 mod admin;
 mod endpoints;
-mod folders;
+pub(super) mod folders;
 pub(super) mod library;
 mod opening;
 mod providers;

@@ -31,6 +31,7 @@ pub(super) enum Route {
     Admin,
     AdminChange,
     AddDate,
+    ChangeDate(String),
     RemoveDate(String),
 }
 
@@ -41,9 +42,13 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "admin/home") => Some(Route::Admin),
         (&Method::PUT, "admin/home") => Some(Route::AdminChange),
         (&Method::POST, "admin/home/dates") => Some(Route::AddDate),
-        (&Method::DELETE, path) => Some(Route::RemoveDate(super::segment(
-            path.strip_prefix("admin/home/dates/")?,
-        )?)),
+        (&Method::PUT | &Method::DELETE, path) => {
+            let id = super::segment(path.strip_prefix("admin/home/dates/")?)?;
+            Some(match *method {
+                Method::PUT => Route::ChangeDate(id),
+                _ => Route::RemoveDate(id),
+            })
+        }
         _ => None,
     }
 }
@@ -57,6 +62,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Admin => (Private::After, admin::view(api).await),
         Route::AdminChange => (Private::After, admin::change(api, &mut call).await),
         Route::AddDate => (Private::After, admin::add_date(api, &mut call).await),
+        Route::ChangeDate(id) => (Private::After, admin::change_date(api, &mut call, id).await),
         Route::RemoveDate(id) => (Private::After, admin::remove_date(api, &call.parts, id).await),
     };
     Ok(finish(private, result))

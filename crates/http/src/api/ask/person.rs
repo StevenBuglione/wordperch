@@ -66,7 +66,7 @@ async fn person<S: Services>(
                 None => (Value::Null, serde_json::to_value(&made).unwrap_or_default()),
                 Some(request) if request.offer != made => return Err(refused("intelligence_conflict")),
                 Some(request) => {
-                    lent::begin(api, &calls.reader, &request.operation_id).await?;
+                    lent::begin(api, &calls.reader, &request.operation_id, choice.gate().route.by_use).await?;
                     let about = described(api, &calls, &choice, (&clean, person.kind), &request.operation_id).await?;
                     (about, Value::Null)
                 }

@@ -78,6 +78,7 @@ fn refusals(code: &str) -> Option<u16> {
         | "book_not_in_turn"
         | "permission_denied"
         | "tv_ai_off"
+        | "tv_ai_by_use_off"
         | "sharing_denied"
         | "admin_device_not_trusted"
         | "admin_proof_rejected"

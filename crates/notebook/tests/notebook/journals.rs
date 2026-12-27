@@ -57,6 +57,77 @@ fn scraps_wait_until_a_page_uses_them() {
 }
 
 #[test]
+fn a_card_a_line_a_question_and_a_scrap_say_the_name_of_their_chapter() {
+    let bench = Bench::new();
+    bench.reach("tide", 9, 0);
+    bench.prints("s5", 0, None);
+    for (section, title) in [("s2", "The Oiled Gate"), ("s4", "The Tern"), ("s5", "Interlude")] {
+        bench.names(section, title);
+    }
+    bench.tell("note", "tide", &note("n2", 2, ""));
+    bench.tell("note", "tide", &note("n3", 3, ""));
+    let asks = json!({"id": "asks", "kind": "prompt", "text": "Who?", "sources": [placed_at("note", "n9", 5)]});
+    let blocks = [
+        from("late", "note", "n7", 4),
+        from("early", "note", "n8", 2),
+        from("bare", "note", "n6", 3),
+    ];
+    let made = |id: &str, blocks: &[Value]| {
+        bench.done(HAND, vec![Step::Make(page(id, Some("tide"), blocks))]);
+    };
+    made("a", &blocks);
+    made("b", &[asks]);
+    made("c", &[from("only", "note", "n5", 3), from("then", "note", "n4", 4)]);
+
+    let journal = Notebook::journal::<Shelf>(&bench.db, "ann", "tide", None).unwrap();
+    let card = |id: &str| {
+        let card = journal.pages.iter().find(|card| card.id == id).unwrap();
+        (card.chapter, card.chapter_title.as_deref())
+    };
+    assert_eq!(card("my-page-a"), (Some(2), Some("The Oiled Gate")));
+    assert_eq!(card("my-page-b"), (None, Some("Interlude")));
+    assert_eq!(
+        card("my-page-c"),
+        (Some(3), None),
+        "a later chapter's name isn't chapter 3's"
+    );
+    let question = &journal.questions[0];
+    assert_eq!(
+        (question.chapter, question.chapter_title.as_deref()),
+        (None, Some("Interlude"))
+    );
+    let scraps = journal.scraps.iter();
+    let mut scraps: Vec<_> = scraps
+        .map(|scrap| (scrap.chapter, scrap.chapter_title.as_deref()))
+        .collect();
+    scraps.sort_unstable();
+    assert_eq!(scraps, [(Some(2), Some("The Oiled Gate")), (Some(3), None)]);
+
+    let whole = bench.page("my-page-a");
+    assert_eq!(whole.page.chapter_title.as_deref(), Some("The Oiled Gate"));
+    let lines: Vec<_> = whole
+        .chapter_titles
+        .iter()
+        .map(|named| (named.block.as_str(), named.title.as_str()))
+        .collect();
+    assert_eq!(lines, [("late", "The Tern"), ("early", "The Oiled Gate")]);
+}
+
+#[test]
+fn a_page_given_to_a_model_names_no_chapter_since_one_may_be_ahead() {
+    let bench = Bench::new();
+    bench.names("s2", "The Oiled Gate");
+    bench.names("s4", "The Tern");
+    bench.reach("tide", 3, 0);
+    let blocks = [from("ahead", "note", "n4", 4), from("read", "note", "n2", 2)];
+    bench.done(HAND, vec![Step::Make(page("a", Some("tide"), &blocks))]);
+    let told = Notebook::readable::<Shelf>(&bench.db, "ann", "my-page-a").unwrap();
+    assert_eq!((told.page.chapter, told.blocks.len()), (Some(2), 2));
+    let told = json!(told).to_string();
+    assert!(!told.contains("The Oiled Gate") && !told.contains("The Tern"), "{told}");
+}
+
+#[test]
 fn scraps_for_a_model_stop_at_the_readers_place() {
     let bench = Bench::new();
     for section in 1..=4 {

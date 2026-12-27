@@ -10,7 +10,7 @@ use futures_util::stream;
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncReadExt as _, AsyncSeekExt as _};
 use wordperch_store::Error;
-use wordperch_video_api::Trailers as _;
+use wordperch_video_api::{Films as _, Trailers as _};
 
 use super::play::{Play, Sending, WHOLE, opened};
 use super::{installed, not_found};
@@ -30,12 +30,17 @@ async fn may_go_on<S: Services>(api: &Arc<Api<S>>, play: &Play) -> Result<(), St
         return Err(not_found());
     }
     let running = installed(api, Some(&reader.grant.id)).await?;
-    if running.iter().all(|plugin| plugin.id != play.trailer.source) {
+    if running.iter().all(|plugin| plugin.id != play.video.source) {
         return Err(Stop::Fail(Error::Failure("video_source_off")));
     }
-    let (watcher, trailer) = (play.watcher.clone(), play.trailer.clone());
+    let (watcher, video, film) = (play.watcher.clone(), play.video.clone(), play.film.clone());
     let allowed = api
-        .db(move |store| store.read(|db| S::Video::may_go_on(db, watcher.viewer(), &trailer)))
+        .db(move |store| {
+            store.read(|db| match film {
+                Some(work) => Ok(S::Video::playable(db, watcher.viewer(), &work)?.is_some()),
+                None => S::Video::may_go_on(db, watcher.viewer(), &video),
+            })
+        })
         .await?;
     allowed.then_some(()).ok_or_else(not_found)
 }
@@ -102,20 +107,25 @@ fn span(parts: &Parts, tag: &str, size: u64) -> (StatusCode, Option<(u64, u64)>)
     }
 }
 
-pub(super) async fn part<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Response, Stop> {
+pub(super) async fn admitted<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Sending, Stop> {
     let ticket = crate::api::access::ticket(&parts.uri).ok_or_else(not_found)?;
     if part != WHOLE {
         return Err(not_found());
     }
     let sending = api.screen.playing.send(&ticket)?;
-    let play = Arc::clone(&sending.play);
-    if let Err(stop) = may_go_on(api, &play).await {
+    if let Err(stop) = may_go_on(api, &sending.play).await {
         sending.end();
         return Err(stop);
     }
-    let file = opened(api, &play.watcher, &play.trailer.source, &play.trailer.file.place).await?;
+    Ok(sending)
+}
+
+pub(super) async fn part<S: Services>(api: &Arc<Api<S>>, parts: &Parts, part: &str) -> Result<Response, Stop> {
+    let sending = admitted(api, parts, part).await?;
+    let play = Arc::clone(&sending.play);
+    let file = opened(api, &play.watcher, &play.video.source, &play.video.file.place).await?;
     let size = file.size;
-    let stamp = Sha256::digest(play.trailer.file.place.stamp.as_bytes());
+    let stamp = Sha256::digest(play.video.file.place.stamp.as_bytes());
     let tag = format!("\"{}\"", wordperch_crypto::tokens::to_hex(&stamp));
     let (status, span) = span(parts, &tag, size);
     let left = span.map_or(0, |(from, to)| to - from + 1);

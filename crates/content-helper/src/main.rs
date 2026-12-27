@@ -3,6 +3,7 @@ mod audiobook;
 mod book_cover;
 mod comic;
 mod cover;
+mod film;
 mod pdf;
 mod picture;
 
@@ -74,6 +75,8 @@ fn run(job: Job) -> Reply {
         } => comic::render(&path, page, width, extracted.as_deref(), &output),
         Job::AudioTags { files } => audio::tags(&files),
         Job::AudioCover { from, size, output } => audio::cover(&from, size, &output),
+        Job::FilmRead { files } => film::read(&files),
+        Job::FilmSubtitles { file } => film::subtitles(&file),
         Job::Audiobook { files } => audiobook::recordings(&files),
         Job::CoverCheck { path } => cover::checked(&path),
         Job::Portrait { from, small, large } => picture::portrait(&from, &small, &large),
@@ -100,6 +103,7 @@ fn serve() -> Result<Reply, String> {
     let code = match &request.job {
         Job::ComicRead { .. } | Job::ComicRender { .. } => "invalid_comic",
         Job::AudioTags { .. } | Job::AudioCover { .. } | Job::Audiobook { .. } => "invalid_audio",
+        Job::FilmRead { .. } | Job::FilmSubtitles { .. } => "invalid_film",
         Job::CoverCheck { .. } => "invalid_cover",
         Job::Portrait { .. } | Job::CoverSizes { .. } | Job::PictureFit { .. } | Job::BookCover { .. } => {
             "invalid_picture"

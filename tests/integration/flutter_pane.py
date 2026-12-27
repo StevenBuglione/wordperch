@@ -1,4 +1,6 @@
 """Ask from inside a book without contacting a provider. Phones open the chat; larger screens keep a panel beside the page."""
+import time
+
 from browser import BrowserTimeout, expect, sync_playwright
 from flutter_reader import button, click, expect_no_composer, hold_word, open_reader, reading_server
 from wording import WORDS
@@ -25,15 +27,35 @@ def copy_word(page, keys):
     page.wait_for_function("() => window.selectedCopy === 'lantern'")
 
 
+def words_drawn(page):
+    """A picture of some lines of the book, taken once it stays the same."""
+    seen = None
+    while True:
+        now = page.screenshot(clip=dict(x=30, y=300, width=330, height=200))
+        if now == seen:
+            return now
+        seen = now
+        page.wait_for_timeout(500)
+
+
+def wait_for_words(page, drawn):
+    """Without assistive technology only the picture says that the book is open again. A busy computer can take long."""
+    deadline = time.monotonic() + 90
+    while words_drawn(page) != drawn:
+        assert time.monotonic() < deadline, "the book didn't come back after a reload"
+        page.wait_for_timeout(500)
+
+
 def copies(engine, *, assisted):
     """The keyboard copies every selection, not only the first, with assistive technology on and off."""
     errors = []
     with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, 402, 874, errors)
         if not assisted:
+            drawn = words_drawn(page)
             page.reload()
             page.locator("flt-semantics-placeholder").first.wait_for(state="attached")
-            page.wait_for_timeout(8000)
+            wait_for_words(page, drawn)
             assert page.locator("flt-semantics").count() == 0
         catch_copies(page)
         for keys in ("Control+c", "Meta+c"):

@@ -7,7 +7,7 @@ import 'package:wordperch_playground/data/api.dart';
 class TvLine {
   TvLine({this.takes = const ['showing', 'handoff', 'card'], this.ai});
   final List<String>? takes;
-  bool? ai;
+  bool? ai, byUse;
 
   static const thread = '0a1b2c3d-0000-4000-8000-0000000000aa';
 
@@ -24,8 +24,9 @@ class TvLine {
     _ring();
   }
 
-  void lend({required bool on}) {
+  void lend({required bool on, bool? byUse}) {
     ai = on;
+    this.byUse = byUse;
     _ring();
   }
 
@@ -55,6 +56,7 @@ class TvLine {
       'server': 'one',
       'takes': ?takes,
       'ai': ?ai,
+      'aiByUse': ?byUse,
     });
   }
 

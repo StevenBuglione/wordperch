@@ -142,8 +142,6 @@ impl Server {
         let root = folder.path();
         let state = root.join("state");
         fs::create_dir_all(&state).unwrap();
-        fs::create_dir_all(root.join("session")).unwrap();
-        fs::set_permissions(root.join("session"), fs::Permissions::from_mode(0o700)).unwrap();
         web(&root.join("web"));
         let router = Arc::new(Router::start().await);
         let engine = FakeEngine::start(root).unwrap();
@@ -293,7 +291,6 @@ fn program(root: &Path, port: u16, library: &FakeKavita, router: &Router) -> Com
     command
         .current_dir(root)
         .env("PATH", root.join("bin"))
-        .env("XDG_RUNTIME_DIR", root.join("session"))
         .env("WORDPERCH_PODMAN", root.join("bin/podman"))
         .env("WORDPERCH_AGENT_HELPERS", root.join("helpers"))
         .env("WORDPERCH_AGENT_UPDATES", "manual")

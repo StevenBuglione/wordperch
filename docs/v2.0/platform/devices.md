@@ -47,9 +47,11 @@ A turn renews the 30 days of that person's sign-in. `TvPeople` in `lib/data/tv_p
 
 A TV may use a reader's AI account only because that reader allowed it on their own phone. **Use my AI on this TV** is on the sheet that adds a TV and on the TV's page in **Settings → Devices**.
 
-- **Where it is kept.** `display_device.own_ai`, one value for each person on each TV. `PUT devices/{id}/ai` changes it and only that reader's own sign-in may call it.
-- **What it starts as.** On when every AI account the reader has connected is a plan. Off when one is paid by use with an API key, and off when none is connected. A yes from an app too old to ask counts as off. A TV added before the switch existed keeps what it could do. An account connected later changes nothing on a TV.
-- **What off means.** The server answers `403 tv_ai_off` before anything is sent, for chats, explanations, X-Ray, catch-up, quizzes and a voice the reader pays for. It checks again just before the text leaves. Turning it off stops an answer that is running on that TV and drops one that arrives afterwards. The same reader's phone goes on as before, and so does another person on the TV.
+- **Where it is kept.** `display_device.own_ai`, one value for each person on each TV: 0 is off, 1 is everything, 2 is plans only. `PUT devices/{id}/ai` changes it and only that reader's own sign-in may call it.
+- **What it starts as.** On when every AI account the reader has connected is a plan. Off when one is paid by use with an API key, and off when none is connected. A yes from an app too old to ask counts as off. A TV added before the switch existed keeps what it could do.
+- **The second switch.** **Also what I pay for by use** appears under the first one only for a reader with such an account. It starts off. When a reader connects their first account that is paid by use, their TVs on 1 become 2 in the same transaction. The plan goes on working there.
+- **What counts as paid by use.** An answer from an account with an API key, except a model that costs nothing, and a voice the reader pays for.
+- **What off means.** The server answers `403 tv_ai_off`, or `403 tv_ai_by_use_off` when only the paid account is off, before anything is sent. This covers chats, explanations, X-Ray, catch-up, quizzes and a voice the reader pays for. It checks again just before the text leaves. Turning a switch off stops the answers it covers that are running on that TV and drops those that arrive afterwards. The same reader's phone goes on as before, and so does another person on the TV.
 - **What the TV says.** "Turn this on from your phone." The TV hears a change at once through `GET display/commands`.
 - **What needs no switch.** Answers that are already kept, the dictionary, and a voice the server's owner pays for.
 
