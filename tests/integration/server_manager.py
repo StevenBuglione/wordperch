@@ -23,6 +23,8 @@ uninstall, with one person's reading kept through all of it. --releases-only ins
 page of releases inside the machine, updates from it and reads everything that was sent (#347). It never uses --newer.
 --programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
 and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
+--trip-only takes one server to the newer version, back and to it again, and looks at everything two people have after
+each step. It takes five minutes, needs no browser and takes any two bundles from build 292 on. Debian and Ubuntu only.
 --household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
 --television OLD.apk NEW.apk pairs an Android TV emulator and updates it and the server separately, with keys made here.
 --contacts-only records every name a server looks up and every host it contacts from set-up to removal (#342). It never
@@ -61,6 +63,7 @@ import server_requests
 import server_secure
 import server_setup
 import server_television
+import server_trip
 
 IMAGES = {
     "debian": ("https://cloud.debian.org/images/cloud/bookworm/20261217-2695/"
@@ -359,7 +362,7 @@ def bundles(args, work):
         return {name: (bundle.result(), number) for name, number, bundle in made}, {}
     if args.mixed_only or args.television:
         return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
-    if args.programs_only:
+    if args.programs_only or args.trip_only:
         args.newer_database = newer["database"]["newest"] > build["database"]["newest"]
         return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
@@ -532,6 +535,10 @@ def check(system, args, files, bad):
                 with told(system, "worked with an older and a newer app, and with a full disk or no network"):
                     server_mixed.check(machine, wp, files, ORCHARD, Path(folder))
                 return
+            if args.trip_only:
+                with told(system, "went to the newer version, back and to it again with everything in place"):
+                    server_trip.check(machine, wp, files, ORCHARD, args.newer_database, Path(folder))
+                return
             if args.television:
                 with told(system, "kept a television paired while it and the server had different versions"):
                     server_television.check(machine, wp, files, ORCHARD, Path(folder), *args.television)
@@ -646,6 +653,7 @@ def main():
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
     parser.add_argument("--programs-only", action="store_true", help="check only reading without a sandbox and AI sign-ins through an update")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
+    parser.add_argument("--trip-only", action="store_true", help="check only one server going to the newer version, back and to it again")
     parser.add_argument("--television", nargs=2, type=lambda text: Path(text).resolve(), metavar=("OLD", "NEW"),
                         help="check only a paired television, with its packages for the two bundles")
     parser.add_argument("--household-only", action="store_true", help="check only tools/release/household, with a stand-in for its Mac and iPhone")
@@ -661,7 +669,9 @@ def main():
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
-    systems = list(dict.fromkeys(args.system or IMAGES))
+    systems = list(dict.fromkeys(args.system or (server_trip.SYSTEMS if args.trip_only else IMAGES)))
+    if args.trip_only and not set(systems) <= set(server_trip.SYSTEMS):
+        parser.error("--trip-only runs on " + " and ".join(server_trip.SYSTEMS))
     if len(systems) > 1:
         if failed := side_by_side(systems):
             raise SystemExit("failed on " + ", ".join(failed))

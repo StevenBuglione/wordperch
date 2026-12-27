@@ -239,3 +239,30 @@ async fn every_phone_is_told_in_the_language_its_app_was_last_in() {
     home.change("UPDATE push_device SET pushed_through=0", []);
     assert_eq!(home.rounds().await, (2, 2), "both phones are told");
 }
+
+#[tokio::test]
+async fn a_phone_that_lost_its_language_in_an_older_version_has_it_again_once_its_app_opens() {
+    let home = Shelves::new();
+    home.library("Attic", "The Lantern Road", None);
+    let ada = home.enroll("ada").await;
+    let opens = || async {
+        let phone = json!({ "name": "Phone", "transport": "relay", "endpoint": "b2".repeat(32), "form": "phone" });
+        let asked = ("PUT", "me/push/phone-of-ada");
+        let answer = home.house.call_from(From::InSpanish, asked, &ada, phone).await;
+        assert_eq!(answer.status, 204, "{}", answer.body);
+    };
+    let told = || async {
+        let Ok(Reach::Inbox(inboxes)) = reach(&home.house.server, &home.id("ada")).await else {
+            panic!("the library did not open");
+        };
+        let titles = inboxes.into_iter().flat_map(|(_, inbox)| inbox.items);
+        titles.map(|item| item.title).collect::<Vec<_>>()
+    };
+    opens().await;
+    assert_eq!(told().await, ["The Lantern Road está en tu biblioteca"]);
+    home.change("UPDATE push_device SET language=NULL", []);
+    assert_eq!(told().await, ["The Lantern Road is in your library"]);
+    opens().await;
+    assert_eq!(told().await, ["The Lantern Road está en tu biblioteca"]);
+    assert_eq!(home.phones(), 1);
+}
