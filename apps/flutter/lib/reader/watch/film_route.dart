@@ -29,7 +29,9 @@ class FilmRoute<T> extends PageRoute<T> {
   bool lands = false;
   bool _pulled = false, _dropped = false, _landed = false;
   double _speed = 0, _travel = _least, _pull = 0;
+  Rect? _seat;
 
+  static const covered = .7;
   static const _least = 160.0, _enough = 96.0;
   static const _fast = 620.0, _back = -160.0;
 
@@ -61,6 +63,14 @@ class FilmRoute<T> extends PageRoute<T> {
   bool get stills => !_pulled && (_leaves ? !_dropped : !runs);
   bool get pulled => _pulled;
 
+  bool get _covers =>
+      flies &&
+      !_pulled &&
+      animation?.status == AnimationStatus.forward &&
+      animation!.value >= covered;
+
+  Rect? get seat => _covers ? _seat : _seat = seats.place;
+
   @override
   Simulation? createSimulation({required bool forward}) {
     if (reduced || !(forward ? rises : lands)) return null;
@@ -76,7 +86,15 @@ class FilmRoute<T> extends PageRoute<T> {
   @override
   void install() {
     super.install();
-    controller!.addStatusListener(_moved);
+    controller!
+      ..addStatusListener(_moved)
+      ..addListener(_cover);
+  }
+
+  void _cover() {
+    if (_covers && overlayEntries.isNotEmpty) {
+      overlayEntries.first.opaque = true;
+    }
   }
 
   void _moved(AnimationStatus status) {
