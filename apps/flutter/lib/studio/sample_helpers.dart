@@ -567,7 +567,12 @@ class SampleHelpers {
     'sentences': _sentences(one),
     'also': _also(one),
     'card': _card(one),
-    'before': one.example == 'sunday-pick' ? 'Sundays before' : 'Before',
+    'before': switch (one.example) {
+      'sunday-pick' => 'Sundays before',
+      'nearly-done' => 'Also',
+      'reading-order' => 'After that',
+      _ => 'Before',
+    },
     if (one.example == 'sunday-pick') 'next': 'Sunday at 4 pm',
     'may': _may(one.example),
   };

@@ -144,6 +144,7 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
 
   Widget _shown(BuildContext context, HelperPreview preview, double status) {
     final first = preview.card.books.firstOrNull ?? preview.card.quote?.book;
+    final asks = lostWord(preview.sentences.followedBy(preview.also));
     return GroupLight(
       widget.session,
       first == null ? null : coverOf(first),
@@ -164,7 +165,9 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
                   PhoneChrome.clearanceOf(context),
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: asks == null
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Promise(widget.session, preview),
@@ -178,14 +181,14 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
                     ],
                   ),
                 ),
-                switch (lostWord(preview.sentences.followedBy(preview.also))) {
-                  final asks? => CollectionRows(
+                if (asks != null)
+                  CollectionRows(
                     widget.session,
                     asks,
                     (value) => unawaited(_turned(asks, value)),
-                  ),
-                  null => _foot(context, preview),
-                },
+                  )
+                else
+                  _foot(context, preview),
               ],
             ),
           ),

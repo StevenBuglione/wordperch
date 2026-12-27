@@ -127,17 +127,19 @@ class _InOrder extends StatelessWidget {
   final LibrarySession session;
   final List<CoverRef> books;
 
-  static const _heights = [104.0, 78.0, 58.0];
+  static const _heights = [92.0, 68.0, 50.0];
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    crossAxisAlignment: CrossAxisAlignment.end,
-    spacing: 9,
-    children: [
-      for (final (at, book) in books.take(_heights.length).indexed)
-        SeatedCover(session, book, _heights[at]),
-    ],
+  Widget build(BuildContext context) => Center(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 9,
+      children: [
+        for (final (at, book) in books.take(_heights.length).indexed)
+          SeatedCover(session, book, _heights[at], widest: _heights[at] * .72),
+      ],
+    ),
   );
 }
 

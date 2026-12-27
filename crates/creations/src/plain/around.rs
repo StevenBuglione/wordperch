@@ -1,5 +1,5 @@
 use wordperch_creations_api::Need;
-use wordperch_creations_api::format::{Creation, Every, Piece, Point, When};
+use wordperch_creations_api::format::{Creation, Every, Piece, Point, Source, When};
 use wordperch_creations_api::run::{Around, Language};
 
 use super::phrase::Tongue;
@@ -64,7 +64,25 @@ fn waits(creation: &Creation, tongue: &dyn Tongue) -> String {
     format!("{first}{}", letters.as_str())
 }
 
+fn beside(creation: &Creation, language: Language) -> Option<&'static str> {
+    let mut looks = creation.shows.iter().flat_map(|show| &show.look);
+    if looks.any(|look| !matches!(look.from, Source::Books)) {
+        return None;
+    }
+    let mut sorts = creation.shows.iter().flat_map(|show| &show.look);
+    let in_order = sorts.any(|look| look.sort.as_ref().is_some_and(|sort| sort.by == "shelf-place"));
+    Some(match (in_order, language) {
+        (true, Language::English) => "After that",
+        (true, Language::Spanish) => "Después",
+        (false, Language::English) => "Also",
+        (false, Language::Spanish) => "También",
+    })
+}
+
 fn before(creation: &Creation, tongue: &dyn Tongue, language: Language) -> String {
+    if let Some(words) = beside(creation, language) {
+        return words.to_owned();
+    }
     match (rhythm(creation), language) {
         (Rhythm::Week(day), Language::English) => format!("{}s before", tongue.weekday(&day)),
         (Rhythm::Week(day), Language::Spanish) => {
