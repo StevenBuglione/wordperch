@@ -158,9 +158,9 @@ class _AccountSignInState extends State<AccountSignIn> {
     final done = step == ConnectionStep.connected;
     final qr = step == ConnectionStep.qr;
     final title = done
-        ? 'Connected'
+        ? context.words.settingsKeyConnected
         : qr
-        ? 'Scan to sign in'
+        ? context.words.optionsAiScanTitle
         : step == ConnectionStep.question
         ? context.words.connectQuestionTitle(
             flow.account.question?.vendor ?? a.label,
@@ -169,7 +169,7 @@ class _AccountSignInState extends State<AccountSignIn> {
         ? context.words.connectTermsTitle(a.label)
         : a.key
         ? '${a.action(context.words)} · ${a.label}'
-        : 'Sign in to ${a.label}';
+        : context.words.optionsAiSignInTo(a.label);
     return PopScope(
       canPop: !flow.saving,
       child: Column(
@@ -183,7 +183,7 @@ class _AccountSignInState extends State<AccountSignIn> {
           ),
           if (step == ConnectionStep.confirm) ...[
             text(
-              'Continue as ${widget.reader} to connect ${a.label} at ${a.domain}?',
+              context.words.connectContinueAs(widget.reader, a.label, a.domain),
               size,
             ),
             FilledButton(
@@ -200,22 +200,19 @@ class _AccountSignInState extends State<AccountSignIn> {
             const WpGlyph(Icons.check_circle_outline, size: 48),
             Semantics(
               liveRegion: true,
-              child: text(
-                '${a.label} is connected. Your sign-in stays on your server.',
-                size,
-              ),
+              child: text(context.words.optionsAiDone(a.label), size),
             ),
           ] else if (qr && flow.qr != null) ...[
             text(
               tv
-                  ? 'Scan with your phone’s camera and sign in to ${a.label} there. This TV shows it once you’re done.'
-                  : 'Scan with another phone or tablet and sign in to ${a.label} there. It connects on all your devices.',
+                  ? context.words.optionsAiQrTv(a.label)
+                  : context.words.optionsAiQrOther(a.label),
               size,
             ),
             Center(
               child: ScanCode(
                 flow.qr.toString(),
-                'Code to scan with your phone’s camera',
+                context.words.optionsAiQrDescription,
                 side: tv ? 320 : 206,
               ),
             ),
@@ -231,8 +228,8 @@ class _AccountSignInState extends State<AccountSignIn> {
             if (offer != null && step != ConnectionStep.key) ...[
               text(
                 offer.code == null
-                    ? 'Sign in at ${offer.domain}, then paste the code it shows you here.'
-                    : 'Enter this code at ${offer.domain} to connect your account.',
+                    ? context.words.optionsAiPasteIntro(offer.domain)
+                    : context.words.optionsAiEnterCode(offer.domain),
                 size,
               ),
               if (offer.code case final code?) ...[
@@ -287,7 +284,9 @@ class _AccountSignInState extends State<AccountSignIn> {
                 decoration: InputDecoration(
                   labelText: a.key
                       ? context.words.optionsAiKeyField
-                      : 'Paste the code from ${offer?.domain}',
+                      : context.words.optionsAiPasteField(
+                          offer?.domain ?? a.domain,
+                        ),
                 ),
                 onSubmitted: (_) => submit(),
               ),
@@ -330,13 +329,14 @@ class _AccountSignInState extends State<AccountSignIn> {
             Semantics(
               liveRegion: true,
               child: text(switch (step) {
-                ConnectionStep.cancelled =>
-                  'The sign-in was cancelled. Nothing was saved.',
-                ConnectionStep.refused => '${a.domain} declined sign-in.',
-                ConnectionStep.expired => 'This sign-in expired.',
+                ConnectionStep.cancelled => context.words.optionsAiCancelled,
+                ConnectionStep.refused => context.words.connectDeclined(
+                  a.domain,
+                ),
+                ConnectionStep.expired => context.words.connectExpired,
                 _ =>
                   signInProblem(context.words, flow.problem) ??
-                      'Couldn’t complete sign-in. Try again.',
+                      context.words.connectFailed,
               }, size),
             ),
             FilledButton(

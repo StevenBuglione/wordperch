@@ -112,10 +112,10 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
   Widget build(BuildContext context) {
     final chat = widget.fromChat, tv = displayOf(context).couch;
     final title = chat
-        ? 'Connect an account'
+        ? context.words.aiConnectTitle
         : displayOf(context).mobile
         ? context.words.phoneAiAccounts
-        : 'Intelligence';
+        : context.words.settingsSectionIntelligence;
     Widget body(BuildContext context) => Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       final mobile = displayOf(context).mobile;
@@ -268,8 +268,8 @@ class AccountRow extends StatelessWidget {
       a.label,
       leading: ProviderTile(a, side: 36),
       subtitle: [
-        a.chatCost(freeOnly),
-        a.chatPrivacy(freeOnly),
+        chatCost(context.words, a, freeOnly),
+        chatPrivacy(context.words, a, freeOnly),
       ].nonNulls.join('\n'),
       disclosure: false,
       onTap: open,
@@ -286,7 +286,8 @@ class AccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = account;
     final tv = displayOf(context).couch;
-    final cost = a.chatCost(freeOnly), handling = a.chatPrivacy(freeOnly);
+    final cost = chatCost(context.words, a, freeOnly),
+        handling = chatPrivacy(context.words, a, freeOnly);
     if (displayOf(context).mobile) {
       if (chat) return _choice(context, a);
       return PhoneRow(
@@ -343,3 +344,18 @@ class _Standing extends StatelessWidget implements WordedEnd {
     phone: PhoneText.body,
   );
 }
+
+String? chatCost(ReaderStrings w, AiAccount account, bool? freeOnly) =>
+    account.id != 'openrouter' || freeOnly == null
+    ? account.cost
+    : freeOnly
+    ? w.aiFreeCost
+    : w.aiPaidRouterCost;
+
+String? chatPrivacy(ReaderStrings w, AiAccount account, bool? freeOnly) =>
+    switch (account.id) {
+      'codex' || 'chatgpt' => w.aiChatgptPrivacy,
+      'openrouter' when freeOnly != null =>
+        freeOnly ? w.aiFreePrivacy : w.aiPaidRouterPrivacy,
+      _ => account.privacy,
+    };

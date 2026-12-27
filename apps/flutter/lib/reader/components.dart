@@ -28,7 +28,13 @@ String humanError(Object e) {
   if (e is StorageFailure) {
     return w.notesNotSaved;
   }
-  if (e is FilesRefused) return e.reason;
+  if (e is FilesRefused) {
+    return w.setupPhoneFilesRefused(
+      e.names.length == 1
+          ? e.names.single
+          : w.setupPhoneFiles(e.names.length, e.names.length),
+    );
+  }
   if (e is PluginRefusal) return e.detail;
   if (e is ApiFailure) {
     if (e.code == 'not_in_this_app') {

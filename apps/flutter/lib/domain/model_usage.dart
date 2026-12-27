@@ -1,5 +1,4 @@
 import '../data/api/models.g.dart' as wire;
-import 'reading_models.dart';
 
 String groupedCount(int n) => n.toString().replaceAllMapped(
   RegExp(r'(\d)(?=(\d{3})+$)'),
@@ -50,14 +49,6 @@ class ModelReceipt {
       destination == 'openai' && state == 'unknown' && resolution == null;
   String get planTime =>
       '${DateTime.fromMillisecondsSinceEpoch(time * 1000, isUtc: true).toString().substring(0, 16)} UTC';
-  String get taskName =>
-      readingTasks[task] ??
-      switch (task) {
-        'study_prompt' => 'Study question',
-        'chapter_summary' => 'Chapter summary',
-        'conversation' => 'Voice conversation',
-        _ => 'Reading',
-      };
   String get providerLabel => switch (provider) {
     'claude' => 'Claude',
     'chatgpt' || 'openai' => 'ChatGPT',

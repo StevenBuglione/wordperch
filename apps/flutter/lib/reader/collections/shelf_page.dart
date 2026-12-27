@@ -27,6 +27,7 @@ import '../wide/column.dart';
 import '../wide/find_field.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
+import 'shelf_words.dart';
 
 class ShelfPageView extends StatefulWidget {
   const ShelfPageView(
@@ -233,17 +234,18 @@ class _ShelfPageView extends State<ShelfPageView> {
   }
 
   String empty(Json info) {
-    if (widget.list) return 'No books in this list.';
+    final w = context.words;
+    if (widget.list) return w.libraryReadingListEmpty;
     if (info['kind'] == 'smart') {
-      return 'Nothing matches yet. Books that match these rules show here as your library and reading change.';
+      return '${w.libraryShelfNoMatch}. ${w.libraryShelfNoMatchNote}';
     }
     if ((info['books'] as int? ?? 0) > 0) {
-      return 'This collection holds books from libraries you can’t see.';
+      return w.libraryShelfNoneToOpenNote;
     }
-    if (info['mine'] == false) return 'No books yet.';
+    if (info['mine'] == false) return w.libraryNoBooksYet;
     return widget.session.api.isDisplay
-        ? 'Add books on your phone, tablet or browser.'
-        : 'Choose Add to collection from a book’s menu.';
+        ? w.libraryShelfEmptyTv
+        : w.libraryShelfEmptyNote;
   }
 
   Widget _facts(BuildContext context, Json info, {Widget? field}) {
@@ -261,13 +263,13 @@ class _ShelfPageView extends State<ShelfPageView> {
           children: [
             Text(
               [
-                '$total ${total == 1 ? 'book' : 'books'}',
+                if (total case final count?) words.settingsBooks(count, count),
                 if (info['kind'] == 'smart')
-                  ShelfDraft(true, original: info).summary,
+                  shelfRules(words, ShelfDraft(true, original: info)),
                 if (info['owner'] != null)
-                  'Shared by ${info['owner']}'
+                  words.libraryShelfSharedBy(info['owner'])
                 else if (info['shared'] == true)
-                  'Shared with your household',
+                  words.libraryShelfSharedHousehold,
               ].join(' · '),
               style: TextStyle(fontSize: d.couch ? 22 : 15),
             ),

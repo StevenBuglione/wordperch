@@ -111,14 +111,14 @@ class CatchUp extends StatelessWidget {
       if (available || canAsk && kinds.containsKey('recap'))
         tile(
           'recap',
-          'Recap',
+          context.words.notesSavedRecapTitle,
           Icons.history,
           () => ask(book, CatchUpAsk.recap),
         ),
       if (available || canAsk && kinds.containsKey('cast'))
         tile(
           'cast',
-          'Who’s who',
+          context.words.libraryHomeCast,
           Icons.people_outline,
           () => ask(book, CatchUpAsk.cast),
         ),

@@ -11,6 +11,7 @@ import '../i18n/language.dart';
 import '../market/parts.dart' show MarketCapsule;
 import '../settings/heading.dart';
 import '../settings/phone_rows.dart';
+import 'model_words.dart';
 import 'sign_in.dart';
 
 class RecentActivity extends StatefulWidget {
@@ -92,9 +93,9 @@ class _RecentActivityState extends State<RecentActivity> {
   ) {
     final words = context.words;
     PhoneRow receipt(ModelReceipt r) => PhoneRow(
-      r.taskName,
+      taskName(context.words, r.task),
       key: ValueKey(r.id),
-      value: ago(r.time),
+      value: ago(context.words, r.time),
       subtitle: [
         r.line(true),
         ?r.comparison(rows),
@@ -323,9 +324,11 @@ class _ReceiptTile extends StatelessWidget {
                   spacing: 12,
                   alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Text(r.taskName),
+                    Text(taskName(context.words, r.task)),
                     Text(
-                      r.destination == 'openai' ? r.planTime : ago(r.time),
+                      r.destination == 'openai'
+                          ? r.planTime
+                          : ago(context.words, r.time),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

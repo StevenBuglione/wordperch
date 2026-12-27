@@ -34,7 +34,7 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
   return showDialog<String>(
     context: c,
     builder: (context) => SimpleDialog(
-      title: const Text('Choose a mounted folder'),
+      title: Text(c.words.adminFolderChoose),
       children: [
         for (final option in options)
           SimpleDialogOption(

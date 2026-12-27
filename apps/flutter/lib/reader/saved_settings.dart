@@ -103,7 +103,9 @@ class _SavedSettings extends State<SavedSettings> {
     }
     try {
       final stayed = await widget.downloads.remove(entry);
-      if (stayed > 0 && mounted) toast(context, unsentPlace);
+      if (stayed > 0 && mounted) {
+        toast(context, context.words.libraryPlaceUnsent);
+      }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }

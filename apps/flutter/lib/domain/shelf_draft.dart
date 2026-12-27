@@ -1,5 +1,7 @@
 typedef Rules = Map<String, dynamic>;
 
+enum ShelfProblem { hours, hoursOrder, tooMany, name, nameLong, description }
+
 class ShelfDraft {
   ShelfDraft(this.smart, {Rules? original}) {
     name = original?['name'] as String? ?? '';
@@ -26,26 +28,11 @@ class ShelfDraft {
     'ratings',
   ];
   static const choices = {
-    'states': {
-      'unread': 'Unread',
-      'reading': 'Reading',
-      'finished': 'Finished',
-    },
-    'formats': {'epub': 'EPUB', 'pdf': 'PDF', 'comic': 'Comics'},
-    'ratings': {
-      'loved': 'Loved it',
-      'liked': 'Liked it',
-      'not': 'Not for me',
-      'unrated': 'Not rated',
-    },
+    'formats': ['epub', 'pdf', 'comic'],
+    'states': ['unread', 'reading', 'finished'],
+    'ratings': ['loved', 'liked', 'not', 'unrated'],
   };
-  static const recent = {
-    0: 'Any time',
-    7: 'Last week',
-    30: 'Last month',
-    90: 'Last 3 months',
-    365: 'Last year',
-  };
+  static const mostValues = 50;
   static String hoursText(num? value) => value == null
       ? ''
       : value == value.floor()
@@ -62,25 +49,25 @@ class ShelfDraft {
   int? days;
   final selected = <String, Set<String>>{};
 
-  String? get ruleError {
+  ShelfProblem? get ruleError {
     if (min.trim().isNotEmpty && hours(min) == null ||
         max.trim().isNotEmpty && hours(max) == null) {
-      return 'Use a number from 0 to 10,000 hours.';
+      return ShelfProblem.hours;
     }
     if ((hours(min) ?? 0) > (hours(max) ?? 10000)) {
-      return 'The shortest time must come first.';
+      return ShelfProblem.hoursOrder;
     }
-    if (selected.values.any((v) => v.length > 50)) {
-      return 'Choose up to 50 values for each rule.';
+    if (selected.values.any((v) => v.length > mostValues)) {
+      return ShelfProblem.tooMany;
     }
     return null;
   }
 
-  String? get problem {
-    if (name.trim().isEmpty) return 'Give this shelf a name.';
-    if (name.trim().length > 80) return 'Use up to 80 characters for the name.';
+  ShelfProblem? get problem {
+    if (name.trim().isEmpty) return ShelfProblem.name;
+    if (name.trim().length > 80) return ShelfProblem.nameLong;
     if (description.length > 500) {
-      return 'Use up to 500 characters for the description.';
+      return ShelfProblem.description;
     }
     return smart ? ruleError : null;
   }
@@ -91,40 +78,12 @@ class ShelfDraft {
         field: field == 'libraries'
             ? (selected[field]!.toList()..sort())
             : choices.containsKey(field)
-            ? choices[field]!.keys.where(selected[field]!.contains).toList()
+            ? choices[field]!.where(selected[field]!.contains).toList()
             : selected[field]!.toList(),
     'addedWithinDays': ?days,
     'minHours': ?hours(min),
     'maxHours': ?hours(max),
   };
-  String get summary => describe({});
-  String describe(Map<String, String> libraries) {
-    final writers = selected['authors']!.length;
-    final series = selected['series']!.length;
-    final parts = [
-      selected['genres']!.join(' or '),
-      if (writers > 0) '$writers ${writers == 1 ? 'author' : 'authors'}',
-      if (series > 0) '$series series',
-      for (final key in ['formats', 'states', 'ratings'])
-        choices[key]!.entries
-            .where((e) => selected[key]!.contains(e.key))
-            .map((e) => e.value)
-            .join(' or '),
-      if (days != null) recent[days] ?? 'Last $days days',
-      if (min.isNotEmpty && max.isNotEmpty)
-        '$min to $max hours'
-      else if (max.isNotEmpty)
-        'Under $max hours'
-      else if (min.isNotEmpty)
-        'Over $min hours',
-      libraries.entries
-          .where((e) => selected['libraries']!.contains(e.key))
-          .map((e) => e.value)
-          .join(' or '),
-    ].where((p) => p.isNotEmpty);
-    return parts.isEmpty ? 'Every book' : parts.join(' · ');
-  }
-
   Rules get input => {
     'kind': smart ? 'smart' : 'collection',
     'name': name.trim(),

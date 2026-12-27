@@ -44,6 +44,12 @@ class PageTone {
       r.focus ? night : from(context, r.look);
 
   String get name => PageTheme.earlierName(theme, light: light) ?? theme.name;
+  String said(ReaderStrings w) => switch (name) {
+    'night' => w.readerThemeNight,
+    'graphite' => w.readerThemeGraphite,
+    'sepia' => w.readerThemeSepia,
+    _ => w.readerThemePaper,
+  };
   Color get background => this == night
       ? base
       : Color(0xff000000 | theme.colors(light: light).paper);
@@ -176,8 +182,7 @@ class DisplayOptions extends StatelessWidget {
                   Semantics(
                     selected: PageTone.of(context, r) == theme,
                     child: IconButton(
-                      tooltip:
-                          theme.name[0].toUpperCase() + theme.name.substring(1),
+                      tooltip: theme.said(context.words),
                       onPressed: () => r.adjust('theme', theme.name),
                       icon: Container(
                         width: 46,
