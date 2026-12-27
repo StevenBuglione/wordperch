@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listening/heard_cover.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
@@ -22,6 +23,13 @@ import 'support/evening.dart';
 import 'support/film_scene.dart';
 import 'support/phone_tour.dart';
 import 'support/recording.dart';
+
+class _Whole extends Recording {
+  _Whole({super.jacket, super.names, super.leftInBook});
+
+  @override
+  String? chapterIn(ReaderStrings words) => null;
+}
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -47,8 +55,10 @@ void main() {
 
   Future<void> recording(
     WidgetTester tester,
-    Future<void> Function(PhoneTour tour) body,
-  ) => evening(tester, (evening) async {
+    Future<void> Function(PhoneTour tour) body, {
+    String? name = 'Open sea',
+    bool whole = false,
+  }) => evening(tester, (evening) async {
     final tour = evening.tour;
     await tester.binding.handlePopRoute();
     await tour.settle(20);
@@ -57,9 +67,9 @@ void main() {
             as LibrarySession;
     final jacket = await tester.runAsync(painted);
     session.playRecording!(
-      Recording(
+      (whole ? _Whole.new : Recording.new)(
           jacket: jacket,
-          names: const ['Harbour', 'Open sea'],
+          names: ['Harbour', name],
           leftInBook: const Duration(hours: 2),
         )
         ..chapterHere = 1
@@ -112,6 +122,35 @@ void main() {
       expect(tester.getRect(tabs), rest);
     });
   });
+
+  for (final (named, whole, says) in const [
+    ('Open sea', false, 'Chapter 2, Open sea'),
+    (null, false, 'Chapter 2'),
+    (null, true, '2 h left in the book'),
+  ]) {
+    testWidgets('the bar and the raised player both say $says', (tester) async {
+      await recording(tester, name: named, whole: whole, (tour) async {
+        final bar = tester.getRect(find.byType(PlayerLift));
+        Iterable<String?> said() => find
+            .descendant(
+              of: find.byType(PlayerLift),
+              matching: find.byType(Text),
+            )
+            .evaluate()
+            .map((one) => (one.widget as Text).data);
+        final rest = said().toList();
+        expect(rest.last, says);
+        final finger = await tester.startGesture(bar.center.translate(-20, 0));
+        for (var up = 0; up < 120; up += 6) {
+          await finger.moveBy(const Offset(0, -6));
+          await tester.pump();
+          expect(said(), rest, reason: '$up');
+        }
+        await finger.up();
+        await tour.settle(40);
+      });
+    });
+  }
 
   testWidgets('a raised player has its light in its first frame', (
     tester,
