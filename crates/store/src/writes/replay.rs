@@ -27,6 +27,8 @@ pub(super) struct Replaying<'a> {
     replaced: Replaced,
 }
 
+type Waiting<'r> = (&'static Kind, &'r Vec<String>, &'r Row);
+
 enum Replay {
     Applied,
     KeptNewer,
@@ -66,27 +68,39 @@ impl<'a> Replaying<'a> {
                 known.push((kind, changes, kind.carried(&columns)));
             }
         }
-        let mut again = Vec::new();
         let rows = known
             .iter()
             .flat_map(|(kind, changes, columns)| changes.changed.iter().map(move |row| (*kind, columns, row)));
-        for (kind, columns, row) in rows {
-            if self.change(kind, columns, row)?.is_err() {
-                again.push((kind, columns, row));
-            }
-        }
+        let mut again = self.refused_of(rows.collect())?;
         for (kind, changes, columns) in known.iter().rev() {
             for row in &changes.removed {
                 self.remove(kind, &only(row, columns))?;
             }
         }
         self.counts.removed.reverse();
+        loop {
+            let waiting = again.len();
+            again = self.refused_of(again)?;
+            if again.is_empty() || again.len() == waiting {
+                break;
+            }
+        }
         for (kind, columns, row) in again {
             if let Err(why) = self.change(kind, columns, row)? {
                 add(&mut self.counts.skipped, format!("{}: {why}", kind.name), 1);
             }
         }
         Ok((self.counts, self.replaced))
+    }
+
+    fn refused_of<'r>(&mut self, rows: Vec<Waiting<'r>>) -> Result<Vec<Waiting<'r>>, WritesError> {
+        let mut refused = Vec::new();
+        for (kind, columns, row) in rows {
+            if self.change(kind, columns, row)?.is_err() {
+                refused.push((kind, columns, row));
+            }
+        }
+        Ok(refused)
     }
 
     fn withdraw(&mut self, kind: &Kind, changes: &Changes, columns: &[String]) -> Result<(), WritesError> {
@@ -139,7 +153,7 @@ impl<'a> Replaying<'a> {
                 match outcome {
                     Replay::Applied => {
                         add(&mut self.counts.applied, kind.name, 1);
-                        let partly = partly || self.leaves_out(kind.table, columns, row);
+                        let partly = partly || self.leaves_out(kind.table, kind.follows, columns, row);
                         add(&mut self.counts.partly, kind.name, usize::from(partly));
                     }
                     Replay::KeptNewer => add(&mut self.counts.kept_newer, kind.name, 1),
@@ -267,7 +281,7 @@ impl<'a> Replaying<'a> {
                 insert(self.db, part.table, &values)?;
             }
             wanted.push(bound(key)?);
-            partly |= self.leaves_out(part.table, &columns, row);
+            partly |= self.leaves_out(part.table, &[], &columns, row);
         }
         let id = key_of(&["id"], owner)?;
         let held: Vec<Vec<Value>> = {
@@ -294,10 +308,11 @@ impl<'a> Replaying<'a> {
         Ok(partly)
     }
 
-    fn leaves_out(&self, table: &str, columns: &[String], row: &Row) -> bool {
+    fn leaves_out(&self, table: &str, follows: &[&str], columns: &[String], row: &Row) -> bool {
         let usual = self.defaults.get(table);
         row.iter().any(|(name, value)| {
             !name.starts_with(PART)
+                && !follows.contains(&name.as_str())
                 && !columns.contains(name)
                 && !value.is_null()
                 && usual.is_none_or(|usual| !usual.iter().any(|(column, held)| column == name && held == value))

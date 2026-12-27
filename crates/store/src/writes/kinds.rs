@@ -22,6 +22,7 @@ pub(super) struct Kind {
     pub(super) only_withdrawn: bool,
     pub(super) only_changes: Option<&'static [&'static str]>,
     pub(super) uncompared: &'static [&'static str],
+    pub(super) follows: &'static [&'static str],
     pub(super) only: &'static str,
     pub(super) parts: &'static [Part],
 }
@@ -104,6 +105,7 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
         only_withdrawn: false,
         only_changes: None,
         uncompared: &[],
+        follows: &[],
         only: FULL,
         parts: &[],
     }

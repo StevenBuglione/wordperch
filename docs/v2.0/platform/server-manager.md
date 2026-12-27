@@ -170,11 +170,11 @@ If the older release can open the database, only the program changes and everyth
 4. The whole newer database moves to `kept/<time>/` too.
 5. The older database takes its place in one rename.
 
-**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
+**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, places in films and what was watched, dates an admin added to the home page, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
 
 **What doesn't come back:**
 
-- anything the older version has no place for, such as a series or number somebody gave a book from a connected library, before build 286. Other edited details come along;
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
 - agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn;
 - new loans and automations. They have to be set up again.

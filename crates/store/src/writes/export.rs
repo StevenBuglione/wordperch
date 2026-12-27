@@ -139,7 +139,8 @@ fn changes_since(db: &Connection, kind: &Kind, scope: Scope) -> Result<Option<Ch
         columns.retain(|name| !kind.uncompared.contains(&name.as_str()));
     }
     let earlier = columns_of(db, "snap", kind.table)?;
-    let shared = both(&columns, &earlier);
+    let mut shared = both(&columns, &earlier);
+    shared.retain(|name| !kind.follows.contains(&name.as_str()));
     let (table, only) = (kind.table, kind.only);
     let list = joined(&columns, ", ", |c| format!("l.{c} AS {c}"));
     let mut changed = if earlier.is_empty() {

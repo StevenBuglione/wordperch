@@ -133,8 +133,12 @@ const EXCEPTIONS: &[Exception] = &[
             "reading_resource",
             "screen_copies",
             "source_state",
+            "video_contents",
+            "video_descriptions",
             "video_item_identifiers",
             "video_items",
+            "video_pictures",
+            "video_sections",
             "video_sources",
             "video_versions",
             "work_alias",
@@ -289,7 +293,14 @@ fn every_name_in_the_lists_is_a_column_of_its_table() {
             Columns::Except(listed) | Columns::Only(listed) => listed,
         };
         let required = kind.requires.iter().map(|(column, _)| column);
-        for name in kind.key.iter().chain(kind.newer).chain(listed).chain(required) {
+        for name in kind
+            .key
+            .iter()
+            .chain(kind.newer)
+            .chain(kind.follows)
+            .chain(listed)
+            .chain(required)
+        {
             assert!(held.contains(*name), "{} has no {name}", kind.table);
         }
         for part in kind.parts {

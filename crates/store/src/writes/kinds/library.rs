@@ -1,5 +1,13 @@
 use super::{Columns, Kind, kind, part};
 
+const LINKED_OR_WATCHED: &str = "id IN (WITH RECURSIVE wanted(work) AS (
+    SELECT k.work FROM screen_links k WHERE k.decided_by IS NOT NULL OR k.said_by='admin'
+    UNION SELECT p.work FROM watch_places p
+    UNION SELECT h.work FROM watch_history h
+    UNION SELECT o.work FROM watch_off_tv o
+    UNION SELECT s.parent FROM screen_works s JOIN wanted ON s.id=wanted.work WHERE s.parent IS NOT NULL)
+    SELECT work FROM wanted)";
+
 const BY_A_PERSON: &str = "step IN (SELECT t.id FROM tidy_step t WHERE t.itself=0)";
 
 pub(super) const KINDS: &[Kind] = &[
@@ -133,9 +141,32 @@ pub(super) const KINDS: &[Kind] = &[
         )
     },
     Kind {
-        only: "id IN (SELECT k.work FROM screen_links k WHERE k.decided_by IS NOT NULL OR k.said_by='admin')",
+        only: LINKED_OR_WATCHED,
+        follows: &["filed"],
+        requires: &[("parent", "screen_works")],
         parts: &[part("screen_identifiers", "work", &["work", "kind", "value"])],
-        ..kind("films linked to books", "screen_works", &["id"])
+        ..kind("films linked to books or watched", "screen_works", &["id"])
+    },
+    Kind {
+        newer: &["changed_at"],
+        removable: true,
+        requires: &[("work", "screen_works")],
+        ..kind("places in films", "watch_places", &["principal_id", "work"])
+    },
+    Kind {
+        newer: &["ended_at"],
+        removable: true,
+        requires: &[("work", "screen_works")],
+        ..kind("films watched", "watch_history", &["id"])
+    },
+    Kind {
+        removable: true,
+        requires: &[("work", "screen_works")],
+        ..kind(
+            "films kept off shared screens",
+            "watch_off_tv",
+            &["principal_id", "work"],
+        )
     },
     Kind {
         newer: &["decided_at"],
