@@ -4,6 +4,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'decode.dart';
+import 'which_reading.dart';
 
 typedef Checkpoint = ({
   String href,
@@ -56,11 +57,13 @@ class Progress {
   final String edition, reader;
   LibraryOffer? offer;
   bool estimate = false;
+  int? began;
   Map<String, String> get path => {'edition': edition};
   ApiCalls get _calls => ApiCalls(api);
 
   Future<Checkpoint?> current() async {
     final response = await api.call(Operation.getCheckpoint, path: path);
+    began = response.began;
     final place = response.status == 204
         ? null
         : response.decode(wire.Checkpoint.fromJson);
@@ -75,16 +78,21 @@ class Progress {
     required int revision,
     String? device,
     String? key,
+    WhichReading reading = anyReading,
   }) async {
     if (api.isDisplay) {
-      final reply = await _calls.putDisplayEditionsEditionProgress(
-        edition: edition,
+      final answer = await api.call(
+        Operation.putDisplayEditionsEditionProgress,
+        path: path,
+        reading: reading,
         body: wire.DisplayProgressSave(
           href: href,
           offset: offset,
           expectedRevision: revision,
-        ),
+        ).toJson(),
       );
+      began = answer.began;
+      final reply = answer.decode(wire.DisplaySaveReply.fromJson);
       return (moved: !reply.saved, current: checkpoint(reply.checkpoint));
     }
     final result = await api.call(
@@ -93,6 +101,7 @@ class Progress {
       reader: reader,
       idempotencyKey: key ?? operationId(),
       revision: revision,
+      reading: reading,
       allow: {412},
       body: wire.CheckpointRequest(
         href: href,
@@ -100,6 +109,7 @@ class Progress {
         device: device,
       ).toJson(),
     );
+    began = result.began;
     if (result.status == 412) {
       final current = result.decode(wire.StaleCheckpoint.fromJson).current;
       return (

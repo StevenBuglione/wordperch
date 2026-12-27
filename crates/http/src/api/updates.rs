@@ -161,6 +161,7 @@ fn shown(upkeep: &Upkeep, known: Option<KnownRelease>, view: View) -> t::ServerU
     let change = state.change.map(changed);
     if by_itself {
         let newer = state.offer.is_some();
+        let set_aside = state.offer.as_ref().map(|offer| offer.failed);
         let (latest, whats_new) = match state.offer {
             Some(offer) => (offer.version, offer.whats_new),
             None => (upkeep.version.clone(), state.whats_new),
@@ -175,6 +176,7 @@ fn shown(upkeep: &Upkeep, known: Option<KnownRelease>, view: View) -> t::ServerU
             install: t::ServerInstall::Managed,
             whats_new,
             automatic: Some(automatic),
+            set_aside,
             back,
             change,
         };
@@ -191,6 +193,7 @@ fn shown(upkeep: &Upkeep, known: Option<KnownRelease>, view: View) -> t::ServerU
         install: upkeep.install,
         whats_new: if newer { Vec::new() } else { state.whats_new },
         automatic: None,
+        set_aside: None,
         back,
         change,
     }
@@ -222,5 +225,6 @@ fn changed(change: Change) -> t::ServerChange {
             cause: fault.cause,
             needs_person: fault.needs_person,
         }),
+        returned: i64::try_from(change.returned).ok().filter(|count| *count > 0),
     }
 }

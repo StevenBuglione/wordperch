@@ -7,7 +7,8 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
-use wordperch_intelligence_api::spaces::{Fence, Mark, SharedLedger, Shelf, Space, SpacesCalls as _, open};
+use wordperch_intelligence_api::projects::ProjectsCalls as _;
+use wordperch_intelligence_api::spaces::{Fence, Mark, SharedLedger, Shelf, Sight, Space, SpacesCalls as _, open};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_intelligence_api::tasks::model::Message;
 use wordperch_intelligence_api::tasks::store::{Tasks as _, now_ms};
@@ -44,55 +45,64 @@ pub(in crate::api) fn settle<S: Services>(
     store.write(|tx| S::AiSpaces::put_places(tx, &marks))
 }
 
-pub(super) fn fences<S: Services>(
+pub(in crate::api) fn settle_all<S: Services>(
     store: &Store,
     reader: &str,
-    book: Option<&str>,
+    books: &[String],
+    renamed: Option<&str>,
+) -> wordperch_store::Result<()> {
+    books
+        .iter()
+        .try_for_each(|book| settle::<S>(store, reader, book, renamed))
+}
+
+pub(in crate::api) fn fences<S: Services>(
+    store: &Store,
+    reader: &str,
+    space: Option<&Space>,
 ) -> wordperch_store::Result<Vec<Fence>> {
-    let mut books = store.read(|db| S::AiSpaces::chat_books(db, reader))?;
-    books.retain(|known| book.is_none_or(|only| only == known));
-    for book in &books {
-        settle::<S>(store, reader, book, None)?;
-    }
-    store.read(|db| {
-        let found = books
-            .iter()
-            .filter_map(|book| S::AiSpaces::fence::<Ports<S>>(db, reader, book).transpose());
-        found.collect()
-    })
+    let books = store.read(|db| match space {
+        Some(space) => S::AiSpaces::books_of(db, reader, space),
+        None => S::AiSpaces::chat_books(db, reader),
+    })?;
+    settle_all::<S>(store, reader, &books, None)?;
+    store.read(|db| Ok(S::AiSpaces::sight::<Ports<S>>(db, reader, &books)?.fences))
 }
 
 pub(super) fn name_sources<S: Services>(
     store: &Store,
     reader: &str,
-    book: Option<&str>,
+    thread: &str,
     messages: &mut [Message],
 ) -> wordperch_store::Result<()> {
     noted::name_notes::<S>(store, reader, messages)?;
-    let Some(book) = book else {
+    let books = store.read(|db| S::AiSpaces::books_of_chat(db, reader, thread))?;
+    if books.is_empty() {
         return Ok(());
-    };
-    settle::<S>(store, reader, book, None)?;
+    }
+    settle_all::<S>(store, reader, &books, None)?;
     store.read(|db| {
-        let fence = S::AiSpaces::fence::<Ports<S>>(db, reader, book)?.unwrap_or_else(|| Fence {
-            book: book.to_owned(),
-            edition: String::new(),
-            section: 0,
-            offset: 0,
-        });
-        S::AiSpaces::name_sources(db, reader, Some(&fence), messages)
+        let sight = S::AiSpaces::sight::<Ports<S>>(db, reader, &books)?;
+        S::AiSpaces::name_sources(db, reader, Some(&sight), messages)
     })
 }
 
-pub(in crate::api) async fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> Result<(), Stop> {
-    let (reader, book) = (reader.to_owned(), book.to_owned());
-    Ok(api.db(move |store| settle::<S>(store, &reader, &book, None)).await?)
+pub(in crate::api) async fn begin<S: Services>(api: &Arc<Api<S>>, reader: &str, space: &Space) -> Result<(), Stop> {
+    let (reader, space) = (reader.to_owned(), space.clone());
+    Ok(api
+        .db(move |store| fences::<S>(store, &reader, Some(&space)).map(drop))
+        .await?)
 }
 
-pub(super) async fn finish<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str) -> Result<Option<Mark>, Stop> {
-    let (reader, book) = (reader.to_owned(), book.to_owned());
+pub(super) async fn finish<S: Services>(api: &Arc<Api<S>>, reader: &str, thread: &str) -> Result<Vec<Mark>, Stop> {
+    let (reader, thread) = (reader.to_owned(), thread.to_owned());
     Ok(api
-        .db(move |store| store.read(|db| S::AiSpaces::furthest::<Ports<S>>(db, &reader, &book)))
+        .db(move |store| {
+            store.read(|db| {
+                let books = S::AiSpaces::books_of_chat(db, &reader, &thread)?;
+                S::AiSpaces::furthest::<Ports<S>>(db, &reader, &books)
+            })
+        })
         .await?)
 }
 
@@ -102,15 +112,26 @@ pub(in crate::api) fn brief<S: Services>(
     book: &str,
     ledger: &SharedLedger,
 ) -> wordperch_store::Result<Option<String>> {
-    let fence = S::AiSpaces::fence::<Ports<S>>(db, reader, book)?;
+    if S::AiSpaces::fence::<Ports<S>>(db, reader, book)?.is_none() {
+        return Ok(None);
+    }
     let space = Space::Book(book.to_owned());
-    S::AiSpaces::brief(db, &space, fence.as_ref(), &mut open(ledger), now_ms())
+    let books = S::AiSpaces::books_of(db, reader, &space)?;
+    let sight = S::AiSpaces::sight::<Ports<S>>(db, reader, &books)?;
+    S::AiSpaces::brief(db, &space, &sight, &mut open(ledger), now_ms())
 }
 
 pub(in crate::api) fn ai_on<S: Services>(db: &Connection, reader: &str, book: &str) -> wordperch_store::Result<bool> {
     match private_to_ai::<S>(db, reader, &[book]) {
         Err(Error::Failure("permission_denied")) => Ok(false),
         private => private.map(|private| private == [false]),
+    }
+}
+
+pub(super) fn may_use_ai<S: Services>(db: &Connection, reader: &str) -> wordperch_store::Result<bool> {
+    match private_to_ai::<S>(db, reader, &[]) {
+        Err(Error::Failure("permission_denied")) => Ok(false),
+        allowed => allowed.map(|_| true),
     }
 }
 
@@ -183,20 +204,27 @@ pub(super) async fn space_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, b
     let page = on_threads(api, move |t| {
         let store = t.tasks().store();
         let ai = store.read(|db| ai_on::<S>(db, &reader, &book))?;
-        if ai {
-            settle::<S>(store, &reader, &book, None)?;
-        }
+        let space = Space::Book(book.clone());
+        let seen = if ai {
+            fences::<S>(store, &reader, Some(&space))?
+        } else {
+            Vec::new()
+        };
         store.read(|db| {
             let fence = S::AiSpaces::fence::<Ports<S>>(db, &reader, &book)?;
             let kept = kept::<S>(db, &reader, &book, fence.as_ref())?;
             let (mut chats, shelf) = if ai {
                 let filter = Filter {
                     book: Some(book.clone()),
-                    fences: Some(fence.iter().cloned().collect()),
+                    fences: Some(seen.clone()),
                     ..Filter::default()
                 };
                 let listed = t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone()))?;
-                let shelf = S::AiSpaces::shelf(db, &reader, &Space::Book(book.clone()), fence.as_ref())?;
+                let sight = Sight {
+                    fences: seen,
+                    shut: Vec::new(),
+                };
+                let shelf = S::AiSpaces::shelf(db, &reader, &space, &sight)?;
                 (listed.threads, shelf)
             } else {
                 (Vec::new(), Shelf::default())
@@ -205,6 +233,7 @@ pub(super) async fn space_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, b
             chats.retain(|chat| !chat.later);
             let count = chats.len();
             chats.truncate(CHATS);
+            let moved = S::AiProjects::moved(db, &reader, &book)?;
             Ok::<_, Error>(json!({
                 "book": book,
                 "title": title,
@@ -220,6 +249,7 @@ pub(super) async fn space_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, b
                 "cardsDue": kept.cards_due,
                 "hasRecap": kept.recap,
                 "hasQuiz": kept.quiz,
+                "moved": moved.wire(Mode::Full),
             }))
         })
     })
@@ -233,12 +263,11 @@ struct Correction {
     text: String,
 }
 
-async fn book_of_item<S: Services>(api: &Arc<Api<S>>, reader: &str, item: &str) -> Result<String, Stop> {
+async fn space_of_item<S: Services>(api: &Arc<Api<S>>, reader: &str, item: &str) -> Result<Space, Stop> {
     let (reader, item) = (reader.to_owned(), item.to_owned());
-    let Space::Book(book) = api
+    Ok(api
         .db(move |store| store.read(|db| S::AiSpaces::space_of(db, &reader, &item)))
-        .await?;
-    Ok(book)
+        .await?)
 }
 
 pub(super) async fn correct_route<S: Services>(
@@ -250,20 +279,26 @@ pub(super) async fn correct_route<S: Services>(
     let (reader, token) = reader_id(api, &call.parts, false).await?;
     let input: Correction = call.json(4096, "invalid_ai_known").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_known_not_found")?;
-    let book = book_of_item(api, &reader, &id).await?;
+    let space = space_of_item(api, &reader, &id).await?;
     let opened = catalog::reader(api, token, false).await?;
-    with_book_titled(api, &opened, &book).await?;
-    let (who, at) = (reader.clone(), book.clone());
+    if let Space::Book(book) = &space {
+        with_book_titled(api, &opened, book).await?;
+    }
+    let (who, at) = (reader.clone(), space.clone());
     let known = api
         .db(move |store| {
-            if !store.read(|db| ai_on::<S>(db, &who, &at))? {
+            let on = store.read(|db| match &at {
+                Space::Book(book) => ai_on::<S>(db, &who, book),
+                Space::Project(_) => may_use_ai::<S>(db, &who),
+            })?;
+            if !on {
                 return Err(Error::Failure("ai_known_not_found"));
             }
-            settle::<S>(store, &who, &at, None)?;
+            fences::<S>(store, &who, Some(&at))?;
             store.write(|tx| S::AiSpaces::correct::<Ports<S>>(tx, &who, &id, &input.text, now_ms()))
         })
         .await?;
-    api.space_changed(&reader, &book);
+    api.shared_changed(&reader, space);
     Ok(reply(&known))
 }
 
@@ -271,11 +306,11 @@ pub(super) async fn forget_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, 
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, false).await?;
     id_in(&id, 1..=64, "ai_known_not_found")?;
-    let book = book_of_item(api, &reader, &id).await?;
+    let space = space_of_item(api, &reader, &id).await?;
     let who = reader.clone();
     api.db(move |store| store.write(|tx| S::AiSpaces::forget(tx, &who, &id, now_ms())))
         .await?;
-    api.space_changed(&reader, &book);
+    api.shared_changed(&reader, space);
     Ok(no_content())
 }
 

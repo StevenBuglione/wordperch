@@ -100,6 +100,7 @@
     <string name="app_connect_enter_address">Escribe la dirección de tu servidor, por ejemplo https://books.example.com.</string>
     <string name="app_connect_not_wordperch">Esa dirección respondió, pero no como un servidor de WordPerch.</string>
     <string name="app_connect_unreachable">No se puede conectar con %1$s. Comprueba la dirección y que este dispositivo esté en la misma red.</string>
+    <string name="app_connect_untrusted">Este dispositivo no confía en el certificado de %1$s. Comprueba la fecha del dispositivo. Si es correcta, el servidor necesita un certificado de un proveedor conocido, como Let's Encrypt.</string>
     <string name="app_connect_not_set_up">Este servidor aún no está configurado. Termina la configuración primero en un navegador.</string>
     <string name="app_save_needs_server">Conéctate a tu servidor para guardar un libro.</string>
     <string name="app_tab_top">%1$s, arriba</string>

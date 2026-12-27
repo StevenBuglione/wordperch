@@ -76,6 +76,12 @@ Either way the task sends only what it needs: the passages or selection and the 
 
 [`providers_opencode.rs`](../../../crates/server/tests/intelligence_providers_opencode.rs) and the [provider contract](../../../crates/server/tests/contract/opencode.rs) run every case against a stand-in OpenCode and relay on the stand-in engine, including both modes from the owner's switch, a busy free model and an acceptance of older wording asked again. On December 14 a live test ran one synthetic Explain on rootless Podman with the real OpenCode 2.5.1, the relay, the egress proxy and the lab's free-only key on `meta/muse-ember-1.1:free`. Its receipt matched OpenRouter's record at USD 0, and no container was left.
 
+On December 27 the real, unmodified OpenCode 2.5.1 ran in the product's own sandbox, relay and proxy against a stand-in for OpenRouter ([`agent-recipe qualify`](../platform/agent-recipes.md#qualifying-a-new-version)). No account was used and nothing left the machine:
+
+- **Stopping.** A task dropped while the answer was still coming closed the request to the vendor after 20 to 85 ms in three runs, and each run was recorded as stopped. The containers were gone after 0.4 and 1.3 seconds in two runs. In one on a very busy computer, Podman said so only after 15.6 seconds.
+- **Telemetry, sharing and updates.** In a minute's wait and an answer it asked for no host except `openrouter.ai`. Before that day it also asked for its own catalog at `models.opencode.ai`, which the relay refused. The server now turns that request off with `OPENCODE_DISABLE_MODELS_FETCH`, and sets `DO_NOT_TRACK`.
+- **Not shown.** What OpenRouter itself records for a stopped request. That needs a live run.
+
 [`whole_server.rs`](../../../crates/server/tests/contract/whole_server.rs) goes the whole way on a new server with the real program: the owner turns OpenRouter on, a reader adds a key, Explain answers with its passage, and the receipt is written. OpenRouter, the library, the container engine and OpenCode are stand-ins, and OpenCode starts out installed.
 
 **Without an account.** Word lookup, translation, Explain, "one page for this book" and the page style preview say that they need an AI account and open the list where one is connected. Afterwards the word or explanation is asked for again. A TV says to connect on the phone or the web, and for a key it shows a code to scan. Chats and voice already did this.

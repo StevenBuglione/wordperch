@@ -1,3 +1,5 @@
+mod again;
+mod aside;
 mod back;
 mod books;
 mod export;
@@ -16,6 +18,8 @@ use serde_json::{Map, Value as Json};
 use crate::error::StoreError;
 use crate::snapshot::SnapshotError;
 
+pub use again::{Returned, return_left_out};
+pub use aside::{HELPER_WORDS, Word};
 pub use back::Brought;
 pub(crate) use back::{Written, bring_back};
 pub use export::export_since;
@@ -49,6 +53,7 @@ pub struct ImportedWrites {
     pub removed: Counts,
     pub skipped: Counts,
     pub partly: Counts,
+    pub out_of_sight: Counts,
     pub replaced: Option<PathBuf>,
 }
 

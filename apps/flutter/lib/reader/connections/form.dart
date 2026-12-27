@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/reader_grants.dart';
+import '../../ui/whole_label.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -144,7 +145,7 @@ class _GrantFormState extends State<GrantForm> {
                   null: 'No expiry',
                 }.entries)
                   ChoiceChip(
-                    label: Text(entry.value),
+                    label: FitLine(Text(entry.value)),
                     selected: days == entry.key,
                     onSelected: (_) => setState(() => days = entry.key),
                   ),

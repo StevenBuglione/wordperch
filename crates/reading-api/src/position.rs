@@ -1,6 +1,6 @@
 use wordperch_core::db::Db;
 use wordperch_core::reading::checkpoint::Checkpoint;
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::states::LivePlace;
 
@@ -30,6 +30,7 @@ pub struct TvSave<'a> {
     pub offset: i32,
     pub expected_revision: Option<i32>,
     pub saved_by: Option<&'a str>,
+    pub reading: Reading,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +59,7 @@ pub struct Opening {
 pub trait Position<D: Db> {
     fn stopped(db: &D::Conn, since: i64, quiet_from: i64) -> Result<Vec<Stopped>, D::Failure>;
     fn checkpoint(db: &D::Conn, user: &str, edition: &str) -> Result<Option<Checkpoint>, D::Failure>;
+    fn began(db: &D::Conn, user: &str, edition: &str) -> Result<i32, D::Failure>;
     fn section_hrefs(db: &D::Conn, edition: &str) -> Result<Vec<String>, D::Failure>;
     fn book_of(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
     fn read_editions(db: &D::Conn, user: &str, book: &str) -> Result<Vec<String>, D::Failure>;

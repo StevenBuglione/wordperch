@@ -2,7 +2,7 @@
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import (NOTE, WORDS, accessible, button, click, note_errors, older_notes, reading_modes, reading_server,
+from flutter_reader import (NOTE, WORDS, accessible, button, click, hold, note_errors, older_notes, reading_modes, reading_server,
                             sign_in)
 
 
@@ -69,6 +69,24 @@ def verify(browser, width, height):
             at("#/")
             forward()
             at("#/library")
+            # The book waits above Library while another tab is open, and Back still closes it first.
+            click(page, "The Lantern")
+            at(item)
+            click(page, "Notebook")
+            at("#/notebook")
+            click(page, "Library")
+            at(item)
+            expect(button(page, "Book actions")).to_be_visible()
+            back()
+            at("#/library")
+            back()
+            at("#/")
+            forward()
+            at("#/library")
+            click(page, "The Lantern")
+            at(item)
+            click(page, "Library")
+            at("#/library")
             # Enter a fresh hash while the reader is saving its checkpoint.
             # The tab must appear even with a detail route beneath the reader.
             click(page, "The Lantern")
@@ -103,7 +121,7 @@ def verify(browser, width, height):
             # Search keeps what was opened, and holding one of them offers to clear them all.
             recent = button(page, "The Lantern, Book")
             expect(recent).to_be_visible()
-            recent.click(delay=900)
+            hold(page, recent, button(page, WORDS.libraryClearRecent))
             click(page, WORDS.libraryClearRecent)
             page.wait_for_function("localStorage.getItem('wordperch.search.found') === null")
             expect(recent).to_have_count(0)

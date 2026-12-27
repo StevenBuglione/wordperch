@@ -144,6 +144,45 @@ void main() {
     });
   });
 
+  for (final frames in const [2, 5, 8]) {
+    testWidgets('Back after $frames frames turns the cover round and keeps the '
+        'focus', (tester) async {
+      await _library(tester, (couch) async {
+        await _toRow(couch);
+        final (name, place) = (couch.focused, couch.place);
+        expect(
+          (Offset.zero & const Size(1920, 1080))
+              .inflate(1)
+              .contains(place.topLeft),
+          isTrue,
+        );
+        expect(
+          (Offset.zero & const Size(1920, 1080))
+              .inflate(1)
+              .contains(place.bottomRight),
+          isTrue,
+        );
+        await _open(tester);
+        for (var i = 0; i < frames; i++) {
+          await tester.pump(_frame);
+        }
+        final held = tester.getRect(find.byKey(_cover));
+        final home = await _flight(tester, () => _close(tester));
+        if (home.isNotEmpty) {
+          expect(home.first.height, lessThanOrEqualTo(held.height + 1));
+          expect(
+            (home.first.center - held.center).distance,
+            lessThan((held.center - place.center).distance * .45 + 12),
+          );
+        }
+        await couch.settle();
+        expect(find.byType(CouchBook), findsNothing);
+        expect(couch.focused, name);
+        expect(couch.place, place);
+      });
+    });
+  }
+
   testWidgets('Reduce Motion opens and closes the page without a flight', (
     tester,
   ) async {

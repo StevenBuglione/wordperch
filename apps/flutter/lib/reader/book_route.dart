@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/faded_glass.dart';
 import 'grown_from.dart';
+import 'stays_put.dart';
 
 class BookRoute extends CupertinoPageRoute<void> {
   BookRoute({
@@ -15,6 +16,7 @@ class BookRoute extends CupertinoPageRoute<void> {
   final bool reduced;
   final Growth? from;
   Rect? _source, _target;
+  final _page = GlobalKey(), _screen = GlobalKey();
   @override
   Animation<double> createAnimation() =>
       super.createAnimation().drive(_BookProgress(this));
@@ -26,6 +28,25 @@ class BookRoute extends CupertinoPageRoute<void> {
   @override
   Duration get reverseTransitionDuration =>
       reduced ? Duration.zero : const Duration(milliseconds: 315);
+
+  @override
+  Color? get barrierColor => null;
+
+  ({double time, double shown}) _turn = (time: 1, shown: 1);
+
+  @override
+  bool didPop(void result) {
+    final time = controller!.value;
+    if (popGestureInProgress || time == 0 || time == 1) {
+      return super.didPop(result);
+    }
+    _turn = (time: time, shown: _BookProgress.curve.transform(time));
+    final goes = super.didPop(result);
+    if (!reduced) {
+      controller!.animateBack(0, duration: reverseTransitionDuration);
+    }
+    return goes;
+  }
 
   @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
@@ -49,6 +70,17 @@ class BookRoute extends CupertinoPageRoute<void> {
     );
   }
 
+  static Widget bar(BuildContext context, Widget child) {
+    final route = ModalRoute.of(context);
+    if (route is! BookRoute || route.reduced) return child;
+    return StaysPut(
+      route.animation!,
+      page: route._page,
+      screen: route._screen,
+      child: child,
+    );
+  }
+
   @override
   Widget buildTransitions(
     BuildContext context,
@@ -56,16 +88,24 @@ class BookRoute extends CupertinoPageRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final content = super.buildTransitions(
+    final still = super.buildTransitions(
       context,
       kAlwaysCompleteAnimation,
       secondaryAnimation,
       child,
     );
-    if (reduced) return content;
-    if (from case final from?) {
-      return GrownFrom(from, animation, child: content);
-    }
+    if (reduced) return still;
+    final content = KeyedSubtree(key: _page, child: still);
+    return KeyedSubtree(
+      key: _screen,
+      child: switch (from) {
+        final from? => GrownFrom(from, animation, child: content),
+        null => _fromCover(animation, content),
+      },
+    );
+  }
+
+  Widget _fromCover(Animation<double> animation, Widget content) {
     return AnimatedBuilder(
       animation: animation,
       child: content,
@@ -84,7 +124,7 @@ class BookRoute extends CupertinoPageRoute<void> {
           children: [
             if (t > 0 && t < 1)
               ColoredBox(
-                color: Colors.black.withValues(alpha: 1.7 * t * (1 - t)),
+                color: Colors.black.withValues(alpha: .4 * t * (1 - t)),
               ),
             Transform.translate(
               offset: offset,
@@ -113,7 +153,10 @@ class _BookProgress extends Animatable<double> {
   @override
   double transform(double t) {
     if (route.navigator?.userGestureInProgress ?? false) return t;
-    return route.isCurrent ? curve.transform(t) : 1 - curve.transform(1 - t);
+    if (route.isCurrent) return curve.transform(t);
+    final turn = route._turn;
+    final left = (t / turn.time).clamp(0.0, 1.0);
+    return turn.shown * (1 - curve.transform(1 - left));
   }
 }
 

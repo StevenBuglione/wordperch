@@ -140,9 +140,7 @@ class LiveVoicesState extends State<LiveVoices> {
   void _go(int to) {
     if (to == page) return sampler.active ? sampler.stop() : _hear();
     if (to < 0 || to >= voices.length) return;
-    unawaited(
-      pages.animateToPage(to, duration: motion(context, 320), curve: curve),
-    );
+    unawaited(pages.glideToPage(to, motion(context, 320)));
   }
 
   void _switch(VoiceAgentInfo next) {
@@ -222,6 +220,20 @@ class LiveVoicesState extends State<LiveVoices> {
                     ),
                   _agent(context, each),
                 ],
+                if (asks || widget.talk.asking)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10, left: 40),
+                    child: text(
+                      switch (widget.talk.subject) {
+                        final book? => context.words.talkTermsBook(book.title),
+                        null => context.words.talkTerms,
+                      },
+                      14.5,
+                      color: tone.coverCaption,
+                      height: 1.3,
+                      phone: PhoneText.second,
+                    ),
+                  ),
                 if (_answers case final who?)
                   Padding(
                     padding: const EdgeInsets.only(top: 10, left: 40),

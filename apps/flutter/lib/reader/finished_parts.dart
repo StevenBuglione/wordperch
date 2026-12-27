@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/whole_label.dart';
 import 'i18n/language.dart';
 
 Map<String, String> ratingNames(ReaderStrings words) => {
@@ -32,7 +33,7 @@ class RatingChoices extends StatelessWidget {
       children: [
         for (final MapEntry(:key, :value) in names)
           ChoiceChip(
-            label: Text(value, style: TextStyle(fontSize: size)),
+            label: FitLine(Text(value, style: TextStyle(fontSize: size))),
             selected: rating == key,
             onSelected: busy ? null : (_) => choose(key),
           ),

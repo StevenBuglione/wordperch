@@ -5,6 +5,7 @@ import '../domain/page_theme.dart';
 import '../kit.dart';
 import '../ui/leave_page.dart';
 import '../ui/reader_slider.dart';
+import '../ui/whole_label.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -109,7 +110,7 @@ class DisplayOptions extends StatelessWidget {
                 children: [
                   for (final entry in labels.entries)
                     ChoiceChip(
-                      label: Text(entry.value),
+                      label: FitLine(Text(entry.value)),
                       selected: selected == entry.key,
                       onSelected: (_) => r.adjust(key, entry.key),
                     ),

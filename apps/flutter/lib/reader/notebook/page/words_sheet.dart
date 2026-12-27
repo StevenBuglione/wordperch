@@ -4,6 +4,7 @@ import '../../../domain/notebook/block.dart';
 import '../../../domain/notebook/picture_words.dart';
 import '../../../kit.dart';
 import '../../i18n/language.dart';
+import '../../keeps_draft.dart';
 import 'sheet.dart';
 
 Future<PageBlock?> changeWords(BuildContext context, PageBlock block) =>
@@ -83,21 +84,24 @@ class _WordsSheetState extends State<_WordsSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => NotesSheet(
-    title: context.words.pagesChangeWords,
-    done: _done,
-    doneLabel: context.words.commonDone,
-    slivers: [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
-        sliver: SliverList.separated(
-          itemCount: fields.length,
-          separatorBuilder: (_, _) => gap(14),
-          itemBuilder: (context, i) =>
-              SheetField(fields[i], label: _label(context, i), most: 400),
+  Widget build(BuildContext context) => KeepsDraft(
+    fields,
+    child: NotesSheet(
+      title: context.words.pagesChangeWords,
+      done: _done,
+      doneLabel: context.words.commonDone,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 0),
+          sliver: SliverList.separated(
+            itemCount: fields.length,
+            separatorBuilder: (_, _) => gap(14),
+            itemBuilder: (context, i) =>
+                SheetField(fields[i], label: _label(context, i), most: 400),
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
@@ -119,27 +123,36 @@ class _AnswerSheetState extends State<_AnswerSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => NotesSheet(
-    title: context.words.pagesAnswerTitle,
-    done: () => Navigator.of(context).pop(field.text.trim()),
-    doneLabel: context.words.commonDone,
-    slivers: [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(UiEdge.page, 2, UiEdge.page, 18),
-        sliver: SliverToBoxAdapter(
-          child: text(widget.block.text, 22, label: true, height: 1.16),
-        ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        sliver: SliverToBoxAdapter(
-          child: SheetField(
-            field,
-            hint: context.words.pagesHintAnswer,
-            first: true,
+  Widget build(BuildContext context) => KeepsDraft(
+    [field],
+    child: NotesSheet(
+      title: context.words.pagesAnswerTitle,
+      done: () => Navigator.of(context).pop(field.text.trim()),
+      doneLabel: context.words.commonDone,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(UiEdge.page, 2, UiEdge.page, 18),
+          sliver: SliverToBoxAdapter(
+            child: text(
+              widget.block.text,
+              22,
+              label: true,
+              height: 1.16,
+              heading: true,
+            ),
           ),
         ),
-      ),
-    ],
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          sliver: SliverToBoxAdapter(
+            child: SheetField(
+              field,
+              hint: context.words.pagesHintAnswer,
+              first: true,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }

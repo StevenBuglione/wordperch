@@ -357,7 +357,14 @@
             "name": "book",
             "in": "query",
             "required": false,
-            "description": "Only threads about this book.",
+            "description": "Only threads about this book that are in no project.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "description": "Only threads in this project.",
             "schema": {"type": "string"}
           },
           {
@@ -708,6 +715,158 @@
         "summary": "Forgets an item. The question and answer it came from are never read by another chat, and their chat is never learned from again.",
         "parameters": [
           {"name": "id", "in": "path", "required": true, "description": "The item's id.", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Forgotten"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/projects": {
+      "get": {
+        "operationId": "listReaderAiProjects",
+        "summary": "The reader's projects across books (#324), the newest used first.",
+        "responses": {
+          "200": {
+            "description": "Projects",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiProjects"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "createReaderAiProject",
+        "summary": "Makes a project from up to 20 books the reader may open.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewAiProject"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The new project",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiProject"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/projects/{id}": {
+      "patch": {
+        "operationId": "changeReaderAiProject",
+        "summary": "Renames a project, changes its goal, or gives it a new list of books.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The project's id.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiProjectChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "The project",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiProject"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteReaderAiProject",
+        "summary": "Deletes a project. Its chats go back to their books' pages, or are deleted with it. Books, notes and highlights stay.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The project's id.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "chats",
+            "in": "query",
+            "required": false,
+            "description": "keep, which is also what leaving it out means, or delete.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "Deleted"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/projects/{id}/space": {
+      "get": {
+        "operationId": "readerAiProjectSpace",
+        "summary": "One project's page in a single read: its books, its chats and what they have settled.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The project's id.",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project's space",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiProjectSpace"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "406": {"description": "The request accepts no JSON"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/ai/projects/{id}/known": {
+      "delete": {
+        "operationId": "forgetReaderAiProject",
+        "summary": "Forgets everything a project's chats have settled. The chats stay; what they say so far is never learned from or read by another chat again.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The project's id.",
+            "schema": {"type": "string"}
+          }
         ],
         "responses": {
           "204": {"description": "Forgotten"},
@@ -1616,7 +1775,16 @@
       },
       "put": {
         "operationId": "readerMarkBook",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Finished-At",
+            "in": "header",
+            "required": false,
+            "description": "With finished: when the book really ended, in seconds, for an end that couldn't be told at the time. If a new reading has begun since, only the day is kept.",
+            "schema": {"type": "integer"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookMarksChange"}}}
@@ -3252,7 +3420,21 @@
           {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
           {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
         ],
         "requestBody": {
           "required": true,
@@ -5695,7 +5877,14 @@
             "name": "book",
             "in": "query",
             "required": false,
-            "description": "Only threads about this book.",
+            "description": "Only threads about this book that are in no project.",
+            "schema": {"type": "string"}
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "description": "Only threads in this project.",
             "schema": {"type": "string"}
           },
           {
@@ -6653,6 +6842,22 @@
       },
       "put": {
         "operationId": "displaySaveAudiobookPlace",
+        "parameters": [
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayAudiobookPlaceSave"}}}
@@ -7015,7 +7220,23 @@
     "/api/v2/display/editions/{edition}/progress": {
       "put": {
         "operationId": "putDisplayEditionsEditionProgress",
-        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayProgressSave"}}}
@@ -13234,7 +13455,21 @@
           {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string"}},
           {"name": "WordPerch-Reader", "in": "header", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {"name": "If-Match", "in": "header", "required": false, "schema": {"type": "string"}},
-          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}}
+          {"name": "If-None-Match", "in": "header", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "WordPerch-Reading-Began",
+            "in": "header",
+            "required": false,
+            "description": "The revision the reading this place belongs to began with, as an earlier reply gave it in the header of the same name. When a newer reading has begun since, nothing is saved.",
+            "schema": {"type": "integer", "minimum": 0}
+          },
+          {
+            "name": "WordPerch-New-Reading",
+            "in": "header",
+            "required": false,
+            "description": "With true, this place begins a new reading.",
+            "schema": {"type": "boolean"}
+          }
         ],
         "requestBody": {
           "required": true,
@@ -17144,7 +17379,12 @@
           "highlights": {"$ref": "#/components/schemas/AiSpaceNotes"},
           "cardsDue": {"type": "integer", "description": "Study cards of this book due now."},
           "hasRecap": {"type": "boolean", "description": "The reader saved a recap of this book."},
-          "hasQuiz": {"type": "boolean", "description": "The reader has started a quiz on this book."}
+          "hasQuiz": {"type": "boolean", "description": "The reader has started a quiz on this book."},
+          "moved": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiMovedChats"},
+            "description": "The projects some of this book's chats are in now, so they can be found from here."
+          }
         }
       },
       "AiCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "maxLength": 2048}}},
@@ -17406,6 +17646,16 @@
           }
         }
       },
+      "AiMovedChats": {
+        "type": "object",
+        "description": "Chats about a book that are in a project now, and so aren't on the book's own page.",
+        "required": ["project", "name", "chats"],
+        "properties": {
+          "project": {"type": "string"},
+          "name": {"type": "string", "description": "The project's name."},
+          "chats": {"type": "integer"}
+        }
+      },
       "AiPart": {
         "type": "object",
         "description": "One part of a message, told apart by type: text (text), citation (label, chapter, chapterTitle, quote, href, start, end, n; one from another of the reader's chats has origin, thread and messageId in place of href, start and end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: one stretch of the model's thinking, only as its provider returned it; the first has the seconds of all of it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning and tool calls in the order they happened, then text, citations, cards, problem.",
@@ -17454,7 +17704,7 @@
           },
           "origin": {
             "type": ["string", "null"],
-            "description": "chat for a citation of another of the reader's chats, note for one of their notes; left out for the book."
+            "description": "chat for a citation of another of the reader's chats, note for one of their notes, book for a whole book of the project; left out for a place in the book."
           },
           "thread": {
             "type": ["string", "null"],
@@ -17466,6 +17716,10 @@
             "description": "The page of notes a citation links to. None once it is deleted."
           },
           "block": {"type": ["string", "null"], "description": "The line on that page."},
+          "book": {
+            "type": "string",
+            "description": "The book a citation with the origin book links to: one of the project's that was looked in."
+          },
           "program": {"type": "string"},
           "components": {"type": "array", "items": {"type": "string"}},
           "action": {"$ref": "#/components/schemas/AiAction"},
@@ -17486,6 +17740,94 @@
           "resetsAt": {
             "type": ["integer", "null"],
             "description": "When that limit starts over, in seconds since 1970."
+          }
+        }
+      },
+      "AiProject": {
+        "type": "object",
+        "description": "A few books and the chats about them that share what they learn (#324). Only its reader sees it.",
+        "required": ["id", "name", "goal", "books", "chatCount", "updatedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "goal": {
+            "type": "string",
+            "description": "What the reader wants from it, in one sentence; empty when they wrote none."
+          },
+          "books": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiProjectBook"},
+            "description": "In the reader's order."
+          },
+          "chatCount": {"type": "integer"},
+          "updatedAt": {
+            "type": "integer",
+            "description": "Epoch milliseconds: the newest change to it or to one of its chats.",
+            "format": "int64"
+          }
+        }
+      },
+      "AiProjectBook": {
+        "type": "object",
+        "required": ["id", "title", "standing"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "standing": {
+            "type": "string",
+            "description": "open; private when the reader keeps the book from AI; closed when they can't open it any more. Nothing from a private or closed book is used in the project. In a list, closed is as last found."
+          }
+        }
+      },
+      "AiProjectChange": {
+        "type": "object",
+        "properties": {
+          "name": {"type": ["string", "null"]},
+          "goal": {"type": ["string", "null"], "description": "Empty takes the goal away."},
+          "books": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "The whole list in its new order. The chats about a book left out go back to that book's page, and what the project learned from it is forgotten."
+          }
+        }
+      },
+      "AiProjectSpace": {
+        "type": "object",
+        "description": "One project's page, as of the reader's place in each of its books. What is past any of those places is left out and only counted.",
+        "required": ["project", "ai", "chats", "chatCount", "laterChats", "archivedChats", "known", "laterKnown"],
+        "properties": {
+          "project": {"$ref": "#/components/schemas/AiProject"},
+          "ai": {"type": "boolean", "description": "false when AI is off for this reader; known is then empty."},
+          "chats": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiThread"},
+            "description": "Up to 50 chats, pinned first, then the most recently used. Archived chats aren't here."
+          },
+          "chatCount": {"type": "integer"},
+          "laterChats": {
+            "type": "integer",
+            "description": "Chats that wait until the reader gets further in one of the books."
+          },
+          "archivedChats": {"type": "integer"},
+          "known": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiKnown"},
+            "description": "What its chats have settled, newest first."
+          },
+          "laterKnown": {
+            "type": "integer",
+            "description": "Items that wait until the reader gets further in one of the books."
+          }
+        }
+      },
+      "AiProjects": {
+        "type": "object",
+        "required": ["projects"],
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiProject"},
+            "description": "Newest used first, at most 50."
           }
         }
       },
@@ -17765,7 +18107,8 @@
               "thread",
               "message",
               "space",
-              "notebook"
+              "notebook",
+              "project"
             ]
           },
           "tasks": {"type": "array", "items": {"$ref": "#/components/schemas/AiTask"}},
@@ -17778,6 +18121,7 @@
           "thread": {"$ref": "#/components/schemas/AiThread"},
           "message": {"$ref": "#/components/schemas/AiMessage"},
           "book": {"type": "string"},
+          "project": {"type": "string", "description": "With project: the project whose page changed, or that is gone."},
           "page": {"type": "string", "description": "With notebook: the page that changed."},
           "revision": {
             "type": "integer",
@@ -17828,6 +18172,11 @@
           "mode": {"type": "string", "description": "ask, explain, words, xray, recap, study or talk."},
           "book": {"type": ["string", "null"]},
           "bookTitle": {"type": ["string", "null"]},
+          "project": {
+            "type": "string",
+            "description": "The project it is in (#324). It is then not on its book's page."
+          },
+          "projectName": {"type": "string"},
           "pinned": {"type": "boolean", "default": false},
           "archived": {"type": "boolean", "default": false},
           "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]},
@@ -17856,7 +18205,11 @@
           "title": {"type": ["string", "null"]},
           "pinned": {"type": ["boolean", "null"]},
           "archived": {"type": ["boolean", "null"]},
-          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]}
+          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]},
+          "project": {
+            "type": ["string", "null"],
+            "description": "The project to move the chat into, which takes its book along; empty to move it back to its book. Only ask and explain chats can be in one."
+          }
         }
       },
       "AiThreadPage": {
@@ -22438,12 +22791,26 @@
         "required": ["sources"],
         "properties": {"sources": {"type": "array", "items": {"$ref": "#/components/schemas/MusicSource"}}}
       },
+      "NewAiProject": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "description": "Up to 80 characters."},
+          "goal": {"type": ["string", "null"], "description": "Up to 200 characters."},
+          "books": {
+            "type": ["array", "null"],
+            "items": {"type": "string"},
+            "description": "Up to 20 books the reader may open."
+          }
+        }
+      },
       "NewAiThread": {
         "type": "object",
         "required": ["mode"],
         "properties": {
           "mode": {"type": "string"},
           "book": {"type": ["string", "null"]},
+          "project": {"type": ["string", "null"], "description": "The project to start it in."},
           "title": {"type": ["string", "null"]},
           "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]}
         }
@@ -25462,6 +25829,10 @@
           "problem": {
             "oneOf": [{"$ref": "#/components/schemas/ServerFault"}, {"type": "null"}],
             "description": "Why it didn't work, after wentBack and refused"
+          },
+          "returned": {
+            "type": ["integer", "null"],
+            "description": "After an update that follows going back: how many things readers wrote are here again, because the version before had no place for them"
           }
         }
       },
@@ -25812,6 +26183,10 @@
           "automatic": {
             "type": ["boolean", "null"],
             "description": "Whether new versions go on by themselves at night. Absent on a server that can't replace itself."
+          },
+          "setAside": {
+            "type": ["boolean", "null"],
+            "description": "True when the newest version failed here or someone went back from it, so it never goes on by itself"
           },
           "back": {
             "oneOf": [{"$ref": "#/components/schemas/ServerBack"}, {"type": "null"}],

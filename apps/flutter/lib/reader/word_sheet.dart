@@ -9,6 +9,7 @@ import '../data/discovery.dart';
 import '../data/word_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/whole_label.dart';
 import '../ui/wp_glyph.dart';
 import 'book_search.dart';
 import 'chapter_name.dart';
@@ -403,7 +404,7 @@ class _WordState extends State<_Word> {
             children: [
               for (final item in matches)
                 ChoiceChip(
-                  label: Text(languageName(context.words, item)),
+                  label: FitLine(Text(languageName(context.words, item))),
                   selected: language == item,
                   onSelected: (_) => choose(item),
                 ),

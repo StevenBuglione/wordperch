@@ -78,7 +78,7 @@ fn arrived(store: &Store, token: &str, kind: &str, name: &str) -> devices::Arriv
         user_agent: None,
     });
     store
-        .write(|tx| devices::arrived(tx, token, None, &described, NOW))
+        .write(|tx| devices::arrived(tx, token, &[], &described, NOW))
         .unwrap()
         .unwrap()
 }
@@ -256,6 +256,28 @@ fn a_device_that_signs_itself_out_is_not_told_it_was_signed_out_elsewhere() {
 }
 
 #[test]
+fn a_sign_in_that_ran_out_or_was_closed_is_not_told_it_was_signed_out_elsewhere() {
+    let (dir, store) = store();
+    let (ada, _) = enrolled(&store, "ada");
+    let (bob, _) = enrolled(&store, "bob");
+    drop(store);
+    let store = Store::open(dir.path().join(DATABASE_FILE)).unwrap();
+    let state = |token: &str, at: i64| store.read(|db| devices::session(db, token, at)).unwrap();
+    assert_eq!(state(&ada, NOW), Session::SignedIn);
+    assert_eq!(state(&ada, NOW + reader::COOKIE_SECONDS * 2), Session::SignedOut);
+    store
+        .write(|tx| {
+            tx.execute(
+                "DELETE FROM reader_session WHERE verifier=?",
+                [verifier(&bob).as_slice()],
+            )?;
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    assert_eq!(state(&bob, NOW), Session::SignedOut);
+}
+
+#[test]
 fn signing_out_the_others_keeps_this_device_and_other_readers() {
     let (_dir, store) = store();
     let (phone, _) = enrolled(&store, "ada");
@@ -290,7 +312,7 @@ fn a_browser_that_signs_in_again_replaces_its_own_earlier_sign_in_only() {
     };
     let sign_in = |token: &str, replaced: &str| {
         store
-            .write(|tx| devices::arrived(tx, token, Some(replaced), &browser, NOW))
+            .write(|tx| devices::arrived(tx, token, &[verifier(replaced)], &browser, NOW))
             .unwrap()
             .unwrap()
     };

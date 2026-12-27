@@ -34,6 +34,7 @@ class RecordedBook extends ChangeNotifier
     this.book,
     this.look, {
     MusicOutput? output,
+    EarlierPlace? earlier,
     this.shelved,
   }) : output = output ?? makeMusicOutput(),
        recording = recordingOf(book),
@@ -42,13 +43,17 @@ class RecordedBook extends ChangeNotifier
          book.audiobook.id,
          book.version,
          book.audiobook.place,
+         earlier: earlier,
        ) {
     this.output
       ..onSignal = _signal
       ..onPlace = _place
       ..onSeek = _seekTo;
     _journal.finishes = _atEnd;
-    _open(book.audiobook.place);
+    _open(switch (earlier) {
+      final left? => left.place,
+      null => AudiobookJournal.placed(book.audiobook.place),
+    });
     _life = AppLifecycleListener(onResume: () => unawaited(_look()));
   }
 
@@ -58,13 +63,17 @@ class RecordedBook extends ChangeNotifier
     ReadingSettings look, {
     MusicOutput? output,
     CatalogBook? shelved,
-  }) async => RecordedBook(
-    shelf,
-    await shelf.details(id),
-    look,
-    output: output,
-    shelved: shelved,
-  );
+  }) async {
+    final details = await shelf.details(id);
+    return RecordedBook(
+      shelf,
+      details,
+      look,
+      output: output,
+      earlier: await shelf.earlier(details),
+      shelved: shelved,
+    );
+  }
 
   static const recordedRates = [.8, 1.0, 1.2, 1.5, 1.8, 2.0, 2.5, 3.0];
   static const saveEvery = Duration(seconds: 30);
@@ -102,10 +111,8 @@ class RecordedBook extends ChangeNotifier
 
   bool _atEnd(RecordedPlace place) => recording.leftFrom(place) == 0;
 
-  void _open(AudiobookPlace? saved) {
-    _at = _kept = saved == null
-        ? Recording.beginning
-        : recording.fitted(AudiobookJournal.at(saved));
+  void _open(RecordedPlace? saved) {
+    _at = _kept = saved == null ? Recording.beginning : recording.fitted(saved);
     _ended = saved != null && recording.leftFrom(_at) == 0;
   }
 
@@ -166,6 +173,16 @@ class RecordedBook extends ChangeNotifier
     if (chapter != null) _go((part: chapter.part, at: chapter.start));
   }
 
+  @override
+  Future<void> startAgain() async {
+    if (_closed || refusal != null) return;
+    _journal
+      ..settle()
+      ..begin();
+    _kept = null;
+    _go(Recording.beginning);
+  }
+
   void _go(RecordedPlace place) {
     if (_closed || refusal != null) return;
     _ended = false;
@@ -209,6 +226,8 @@ class RecordedBook extends ChangeNotifier
       _moves++;
       _at = Recording.beginning;
       _drop();
+      _journal.begin();
+      unawaited(_keep());
       finished?.call(false);
     }
     _interrupted = false;
@@ -532,8 +551,11 @@ class RecordedBook extends ChangeNotifier
   @override
   HeardElsewhere? get elsewhere => switch (_journal.ahead) {
     final there? => (
+      begun: _journal.begun,
       device: there.savedBy,
-      at: DateTime.fromMillisecondsSinceEpoch(there.savedAt * 1000),
+      at: there.savedAt == 0
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(there.savedAt * 1000),
       chapter: recording.chapterAt(AudiobookJournal.at(there)),
       gone: switch (there.heardMs) {
         final heard? => Duration(milliseconds: heard),
@@ -553,6 +575,7 @@ class RecordedBook extends ChangeNotifier
       _take(now);
       _return();
       _left = left;
+      await shelf.leaveEarlier(id, audiobook.place);
     } on ApiFailure catch (failure) {
       if (_closed) return;
       error = humanError(failure);
@@ -588,7 +611,7 @@ class RecordedBook extends ChangeNotifier
   void _return() {
     final saved = audiobook.place;
     _journal.settle(at: saved?.revision ?? 0);
-    _open(saved);
+    _open(AudiobookJournal.placed(saved));
     _moves++;
     _again();
   }

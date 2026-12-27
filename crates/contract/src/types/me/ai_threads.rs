@@ -164,7 +164,7 @@ pub struct AiPart {
     #[wire(optional)]
     pub after: Option<String>,
     #[wire(
-        description = "chat for a citation of another of the reader's chats, note for one of their notes; left out for the book."
+        description = "chat for a citation of another of the reader's chats, note for one of their notes, book for a whole book of the project; left out for a place in the book."
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
@@ -185,6 +185,12 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub block: Option<String>,
+    #[wire(
+        description = "The book a citation with the origin book links to: one of the project's that was looked in."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub book: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub program: Option<String>,
@@ -432,6 +438,13 @@ pub struct AiThread {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub book_title: Option<String>,
+    #[wire(description = "The project it is in (#324). It is then not on its book's page.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub project_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub pinned: Option<bool>,
@@ -485,6 +498,12 @@ pub struct AiThreadChange {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub choice: Option<AiModelChoice>,
+    #[wire(
+        description = "The project to move the chat into, which takes its book along; empty to move it back to its book. Only ask and explain chats can be in one."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub project: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -509,6 +528,10 @@ pub struct NewAiThread {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub book: Option<String>,
+    #[wire(description = "The project to start it in.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub project: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub title: Option<String>,

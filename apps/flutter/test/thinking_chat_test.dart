@@ -374,6 +374,25 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a screen reader is told once that the answer has begun', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await chatting(tester, (chat) async {
+      await chat.ask('thinking');
+      for (var i = 0; i < 200 && !chat.line.startsWith('Thought'); i++) {
+        await chat.pass(100);
+      }
+      expect(spoken(tester).label, startsWith('Thought for '));
+      expect(spoken(tester).flagsCollection.isLiveRegion, isTrue);
+      await chat.open();
+      expect(spoken(tester).flagsCollection.isLiveRegion, isFalse);
+      await chat.pass(20000);
+      expect(spoken(tester).flagsCollection.isLiveRegion, isFalse);
+    });
+    handle.dispose();
+  });
+
   testWidgets('time is read out in words', (tester) async {
     final handle = tester.ensureSemantics();
     await chatting(tester, (chat) async {

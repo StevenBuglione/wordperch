@@ -22,6 +22,34 @@ int phoneMotion(int ms) =>
 
 const crossfade = Duration(milliseconds: 160);
 
+Duration unlessStill(BuildContext c, Duration time) =>
+    MediaQuery.disableAnimationsOf(c) ? Duration.zero : time;
+
+extension Glide on ScrollPosition {
+  Future<void> glide(double to, Duration time, {Curve along = curve}) async =>
+      time == Duration.zero
+      ? jumpTo(to)
+      : await animateTo(to, duration: time, curve: along);
+}
+
+extension GlidePlace on ScrollController {
+  Future<void> glide(double to, Duration time, {Curve along = curve}) =>
+      Future.wait([
+        for (final position in positions.toList())
+          position.glide(to, time, along: along),
+      ]);
+}
+
+extension GlidePages on PageController {
+  Future<void> glideToPage(
+    int to,
+    Duration time, {
+    Curve along = curve,
+  }) async => time == Duration.zero
+      ? jumpToPage(to)
+      : await animateToPage(to, duration: time, curve: along);
+}
+
 class SpringCurve extends Curve {
   SpringCurve(SpringDescription feel) : _way = SpringSimulation(feel, 0, 1, 0);
   final SpringSimulation _way;

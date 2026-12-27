@@ -18,6 +18,10 @@ class FilmServer {
   int? lastWatched;
   String? _following;
   String? refuses;
+  String mediaType = 'video/mp4';
+  String? picture = 'h264';
+  List<String> sounds = const ['aac'];
+  final seen = <(String, DateTime)>[];
   int refusesWith = 409;
   int _plays = 0;
   final forgotten = <String>{};
@@ -192,10 +196,11 @@ class FilmServer {
       'trailer': !within && base != 'tide',
       if (work != 'brass')
         'file': {
-          'mediaType': 'video/mp4',
+          'mediaType': mediaType,
           'width': 1920,
           'height': 1080,
-          'sounds': ['eng'],
+          'picture': ?picture,
+          'sounds': sounds,
         },
       'marks': work == 'lamp' ? _marks : const <Json>[],
       'books': [
@@ -324,6 +329,7 @@ class FilmServer {
         ],
         'lastWatchedAt': ?lastWatched,
       }),
+      ['history'] => _history(request),
       ['works', final work] => _say(_work(work)),
       ['works', final work, 'artwork', final picture] => _drawn(work, picture),
       ['works', final work, 'play'] => _play(work, sent),
@@ -333,6 +339,28 @@ class FilmServer {
       ['plays', _] => http.Response('', 204),
       _ => null,
     };
+  }
+
+  http.Response _history(http.BaseRequest request) {
+    if (request.method == 'DELETE') {
+      seen.clear();
+      return http.Response('', 204);
+    }
+    final before = int.tryParse('${request.url.queryParameters['before']}');
+    int seconds(DateTime at) => at.millisecondsSinceEpoch ~/ 1000;
+    return _say({
+      'watched': [
+        for (final (work, at)
+            in seen
+                .where((one) => before == null || seconds(one.$2) < before)
+                .take(3))
+          {
+            'card': card(work),
+            'startedAt': seconds(at),
+            'endedAt': seconds(at) + 60,
+          },
+      ],
+    });
   }
 
   Json _shelf(String? kind, String? query) {
@@ -441,6 +469,8 @@ class PretendPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   String? sound, subtitle, line;
   bool closed = false;
+  @override
+  bool silent = false;
 
   void becomes(FilmState next, {Duration? at, String? line}) {
     state = next;

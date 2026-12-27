@@ -101,13 +101,7 @@ class _TurnsState extends State<Turns> {
     if (!scroll.hasClients) return;
     byHand = false;
     scroll.follow();
-    unawaited(
-      scroll.animateTo(
-        0,
-        duration: motion(context, milliseconds),
-        curve: along,
-      ),
-    );
+    unawaited(scroll.glide(0, motion(context, milliseconds), along: along));
   }
 
   void _shifted() => WidgetsBinding.instance.addPostFrameCallback((_) {

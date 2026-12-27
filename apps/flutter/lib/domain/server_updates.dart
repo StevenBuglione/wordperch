@@ -35,6 +35,7 @@ class ServerChange {
       percent = data['percent'] as int? ?? 0,
       automatic = data['automatic'] == true,
       at = data['at'] as int?,
+      returned = data['returned'] as int? ?? 0,
       code = _problem(data)?['code'] as String?,
       cause = _problem(data)?['cause'] as String?;
 
@@ -43,7 +44,7 @@ class ServerChange {
   final String version;
   final bool goingBack, automatic;
   final ChangeState state;
-  final int percent;
+  final int percent, returned;
   final int? at;
   final String? code, cause;
 
@@ -70,6 +71,7 @@ class ServerUpdate {
       notes = _link(data['notes'] as String?),
       whatsNew = [...?(data['whatsNew'] as List?)?.whereType<String>()],
       automatic = data['automatic'] as bool?,
+      setAside = data['setAside'] == true,
       back = switch (data['back']) {
         final Json back => EarlierVersion.from(back),
         _ => null,
@@ -85,7 +87,7 @@ class ServerUpdate {
   final String current;
   final String? latest, notes;
   final List<String> whatsNew;
-  final bool checks;
+  final bool checks, setAside;
   final bool? automatic;
   final int? checkedAt;
   final EarlierVersion? back;
@@ -100,6 +102,12 @@ class ServerUpdate {
         when last.state.failed && (last.goingBack || last.version == latest) =>
       last,
     _ => null,
+  };
+
+  int get returned => switch (change) {
+    final last? when last.state == ChangeState.done && !last.goingBack =>
+      last.returned,
+    _ => 0,
   };
 
   static String? _link(String? address) =>

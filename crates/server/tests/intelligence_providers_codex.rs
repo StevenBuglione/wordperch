@@ -10,6 +10,7 @@ mod codex_harness {
     mod image;
     mod leaving;
     mod refusals;
+    mod runs;
     mod sign_in;
     mod thinking;
 }

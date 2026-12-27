@@ -19,6 +19,12 @@ String? aiRefusal(String code) =>
 String? aiProblem(String code) {
   final known = switch (code) {
     'tv_ai_off' || 'tv_ai_by_use_off' => aiNotOnThisTv,
+    'ai_project_full' => 'A project can have 20 books.',
+    'too_many_ai_projects' =>
+      'You have 50 projects. Delete one you no longer use first.',
+    'ai_project_not_found' => 'That project is gone.',
+    'ai_thread_busy' =>
+      'A chat here is still being answered. Try again when it’s done.',
     'ai_task_stopped' => 'Stopped. Nothing more will be sent.',
     'ai_model_required' =>
       'Connect an AI account in Settings, under AI accounts, to use this.',

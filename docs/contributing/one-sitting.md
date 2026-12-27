@@ -38,7 +38,7 @@ A new phone isn't an administrator's device by signing in alone. For **Your serv
 | --- | --- |
 | **The Salt Almanac**, the main book. Ten chapters of a made-up story, read to the middle of chapter 6. It is also a recording of 29 minutes at the same place, with 12 left | Everything with an AI, "Catch me up", "Shall I read on?" |
 | **A Year with Bees**, read halfway. Five highlights, two of them with notes, and two bookmarks | Tidying the notes in part C |
-| **The River Gate**, with music, three cards that are due and a Notes page with a table | Music, cards |
+| **The River Gate**, with music, eight cards that are due, a Notes page with a table and a saved explanation. The explanation was written by hand and is about the same words as one of the cards | Music, cards, the saved explanation |
 | **The Ninth Stair**, with a finished conversation: five pictures, a table and a cited sentence. It was written by hand | Chats, cards on the TV |
 | **The Orchard Clock**, private and read a little | Nothing of it may turn up in an answer about another book |
 | **The Lamplighters**, finished | The finished book |
@@ -74,7 +74,7 @@ Each switch appears once its program is installed.
 ## What it can't show
 
 - **The voice isn't matched to the text word by word.** The text and the recording of The Salt Almanac are one book because the script says so as the administrator. Following each word isn't in WordPerch yet ([#128](https://github.com/StevenBuglione/wordperch/issues/128)).
-- **The numbers of the recordings are set by hand**, as a book's **Details** page does it. In build 288 a recording read from a file has no number in its series, so the next one isn't certain. That the next recording starts here proves the player, not the order of ordinary files.
+- **Before build 290 the numbers of the recordings are set by hand**, as a book's **Details** page does it, because those builds don't read a number in a series from a recording. There, that the next recording starts proves the player, not the order of ordinary files. From 290 on the numbers come from the files.
 - **"Catch me up" by voice** appears on Home only after a voice is signed in. Until then the card says where Alex stopped, and the book opens with "Before you read on".
 - **Links to a book from outside the app.** The iPhone app has no address of its own, so a link in Apple's Notes opens Safari.
 

@@ -64,6 +64,7 @@ class _TvDeskState extends State<TvDesk> {
   final _pressed = <LogicalKeyboardKey>{};
   Timer? _idle, _swap;
   int _at = 0;
+  int? _from;
   bool _carriesOn = false, _went = false;
 
   static const _patience = Duration(seconds: 6);
@@ -82,11 +83,14 @@ class _TvDeskState extends State<TvDesk> {
   void didUpdateWidget(TvDesk old) {
     super.didUpdateWidget(old);
     if (widget.shown && !old.shown) {
-      _at = CornerView.order.indexOf(switch (tv.way) {
-        ReadingWay.focus => ReadingWay.listen,
-        ReadingWay.listen => ReadingWay.focus,
-        ReadingWay.page => ReadingWay.page,
-      });
+      _at =
+          _from ??
+          CornerView.order.indexOf(switch (tv.way) {
+            ReadingWay.focus => ReadingWay.listen,
+            ReadingWay.listen => ReadingWay.focus,
+            ReadingWay.page => ReadingWay.page,
+          });
+      _from = null;
       _wait();
     }
     if (!widget.shown) {
@@ -186,7 +190,10 @@ class _TvDeskState extends State<TvDesk> {
   };
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
-    if (event is KeyDownEvent) _pressed.add(event.logicalKey);
+    if (event is KeyDownEvent) {
+      _pressed.add(event.logicalKey);
+      _from = null;
+    }
     if (event is KeyRepeatEvent && !_pressed.contains(event.logicalKey)) {
       return KeyEventResult.handled;
     }
@@ -306,7 +313,10 @@ class _TvDeskState extends State<TvDesk> {
         key == LogicalKeyboardKey.contextMenu) {
       widget.hide();
     } else if (_confirm.contains(key)) {
-      if (event is KeyDownEvent) items[_at.clamp(0, items.length - 1)].run();
+      if (event is KeyDownEvent) {
+        _from = _at.clamp(0, items.length - 1);
+        items[_from!].run();
+      }
     } else {
       return key == LogicalKeyboardKey.arrowDown;
     }

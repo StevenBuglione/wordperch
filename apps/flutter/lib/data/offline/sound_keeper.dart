@@ -268,13 +268,13 @@ class SoundKeeper extends ChangeNotifier {
     } on ApiFailure catch (failure) {
       if (!failure.unavailable) rethrow;
       await _stillWanted(id);
-      await kept.finish(now);
+      await kept.finish(now, began: shelf.began(id));
       return true;
     }
     if (latest.version != now.version) return false;
     await _picture(latest);
     await _stillWanted(id);
-    await kept.finish(latest);
+    await kept.finish(latest, began: shelf.began(id));
     return true;
   }
 

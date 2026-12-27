@@ -79,6 +79,7 @@ class _PasskeySettingsState extends State<PasskeySettings> {
         24,
         bold: true,
         phone: PhoneText.heading,
+        heading: true,
       ),
       gap(12),
       Text(

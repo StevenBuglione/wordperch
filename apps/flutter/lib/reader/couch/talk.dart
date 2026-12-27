@@ -197,9 +197,18 @@ class CouchTalkState extends State<CouchTalk> {
       ),
       _ => null,
     },
-    SourceKind.book when source.placed && _book != null => () => unawaited(
-      _visit(_book!, source),
-    ),
+    SourceKind.book when source.whole => switch (widget.session.showBook) {
+      final show? => () => show(
+        CatalogBook.fromJson({
+          'id': source.book,
+          'title': source.label,
+          'library': '',
+        }),
+      ),
+      _ => null,
+    },
+    SourceKind.book when source.placed && (source.book ?? _book) != null =>
+      () => unawaited(_visit((source.book ?? _book)!, source)),
     SourceKind.book => null,
   };
 
@@ -287,7 +296,10 @@ class CouchTalkState extends State<CouchTalk> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Heading(chat.thread?['title'] as String? ?? '', chat.contextTitle),
+            _Heading(
+              chat.thread?['title'] as String? ?? '',
+              chat.thread?['projectName'] as String? ?? chat.contextTitle,
+            ),
             if (from > 0)
               CouchRow(
                 words.couchEarlier,

@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'unbroken.dart';
 import 'worded_end.dart';
 
 class WholeLabel extends StatelessWidget {
@@ -16,9 +17,20 @@ class WholeLabel extends StatelessWidget {
       : (words, null);
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
-    child: Text(words, style: style, maxLines: 1, softWrap: false),
-  );
+  Widget build(BuildContext context) =>
+      FitLine(Text(words, style: style, maxLines: 1, softWrap: false));
+}
+
+class FitLine extends StatelessWidget {
+  const FitLine(this.child, {super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      stacksRows(context) ? Unbroken(line: true, child: child) : child;
+}
+
+InputDecoration labelled(BuildContext context, String words, {Widget? end}) {
+  final (plain, whole) = WholeLabel.of(context, words);
+  return InputDecoration(labelText: plain, label: whole, suffixIcon: end);
 }

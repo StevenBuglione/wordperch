@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/wordperch_accounts.dart';
 import '../../domain/settings_map.dart';
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_symbol.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -135,7 +136,12 @@ class _Person extends StatelessWidget {
   final VoidCallback? leave;
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) =>
+        _row(context, stacksRows(context) && room.maxWidth < 600),
+  );
+
+  Widget _row(BuildContext context, bool under) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 4, 4, 30),
     child: Row(
       spacing: 20,
@@ -148,18 +154,24 @@ class _Person extends StatelessWidget {
             children: [
               text(name, 27, bold: true, tracking: -.5, phone: PhoneText.title),
               text(kind, 17, color: muted, phone: PhoneText.body),
+              if (leave case final run? when under)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _out(context, run),
+                ),
             ],
           ),
         ),
-        if (leave case final run?)
-          PillButton(
-            context.words.settingsSignOut,
-            run,
-            danger: true,
-            key: const ValueKey(PhoneSetting.signOut),
-          ),
+        if (leave case final run? when !under) _out(context, run),
       ],
     ),
+  );
+
+  Widget _out(BuildContext context, VoidCallback run) => PillButton(
+    context.words.settingsSignOut,
+    run,
+    danger: true,
+    key: const ValueKey(PhoneSetting.signOut),
   );
 }
 

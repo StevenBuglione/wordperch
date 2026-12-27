@@ -1,4 +1,4 @@
-use super::{Columns, Kind, Part, kind, part};
+use super::{Columns, Kind, OutOfSight, Part, kind, part};
 
 pub(super) const KINDS: &[Kind] = &[
     Kind {
@@ -14,6 +14,7 @@ pub(super) const KINDS: &[Kind] = &[
             part("notebook_link", "page_id", &["page_id", "block_id", "target_id"]),
             part("notebook_source", "page_id", &["page_id", "block_id", "position"]),
         ],
+        out_of_sight: Some(OutOfSight::OnceSet("deleted_at")),
         ..kind("Notebook pages", "notebook_page", &["id"])
     },
     Kind {
@@ -54,6 +55,7 @@ pub(super) const KINDS: &[Kind] = &[
         removable: true,
         needs_its_book: false,
         requires: &[("page_id", "notebook_page"), ("other_page_id", "notebook_page")],
+        out_of_sight: Some(OutOfSight::OnceSet("removed_at")),
         ..kind("notes on two books that belong together", "notebook_pair", &["id"])
     },
     Kind {

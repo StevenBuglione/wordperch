@@ -353,6 +353,11 @@ class _NotesHomeState extends State<NotesHome> {
         book.notes == 1 ? w.pagesNoteOne : w.pagesNoteMany(book.notes),
     ].join(', ');
     final line = telling ? worth.text : book.title;
+    final second = telling
+        ? book.title
+        : counted.isEmpty
+        ? (empty ? w.pagesEmptyBody : w.pagesJournalEmpty)
+        : counted;
     return Padding(
       padding: beside
           ? const EdgeInsets.only(right: UiEdge.page)
@@ -368,7 +373,7 @@ class _NotesHomeState extends State<NotesHome> {
             duration: motion(context, 220),
             child: Press(
               key: ValueKey((book.book, line)),
-              line,
+              '$line. $second',
               () => telling
                   ? widget.page(PageCard({'id': worth.page}))
                   : widget.journal(book),
@@ -396,11 +401,7 @@ class _NotesHomeState extends State<NotesHome> {
                       ),
                     ),
                     text(
-                      telling
-                          ? book.title
-                          : counted.isEmpty
-                          ? (empty ? w.pagesEmptyBody : w.pagesJournalEmpty)
-                          : counted,
+                      second,
                       15,
                       height: 1.38,
                       align: align,

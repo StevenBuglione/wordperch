@@ -9,9 +9,12 @@ import '../domain/store_build.dart';
 import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
 import 'request_watch.dart';
+import 'secure_connection.dart'
+    if (dart.library.js_interop) 'secure_connection_web.dart';
 import 'store_rules.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
+import 'which_reading.dart';
 
 export '../domain/wire_values.dart' show ApiFailure, Json;
 export 'api/operations.g.dart';
@@ -159,6 +162,8 @@ class Api {
     String? surface,
     String? idempotencyKey,
     int? revision,
+    WhichReading reading = anyReading,
+    int? finishedAt,
     String? known,
     ({int from, int to})? span,
     Set<int> allow = const {},
@@ -251,6 +256,8 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    headers.addAll(reading.headers);
+    if (finishedAt != null) headers[finishedHeader] = '$finishedAt';
     if (known != null) headers['If-None-Match'] = known;
     if (span != null) headers['Range'] = 'bytes=${span.from}-${span.to}';
     final trace = watch?.trace();
@@ -351,6 +358,10 @@ class Api {
     } on http.ClientException {
       if (!_closed && !abort.isCompleted) answered(null);
       throw ApiFailure(0, _closed ? 'cancelled' : 'network');
+    } on Exception catch (problem) {
+      if (!refusedSecurely(problem)) rethrow;
+      answered(null);
+      throw const ApiFailure(0, 'untrusted');
     } finally {
       _inFlight.remove(abort);
     }
@@ -375,6 +386,19 @@ class Api {
           : Operation.signOut,
     );
     await _cookies?.clear();
+  }
+
+  Future<bool> leave(Duration patience) async {
+    try {
+      await call(
+        isDisplay ? Operation.disconnectDisplay : Operation.signOut,
+        allow: const {401},
+        requestTimeout: patience,
+      );
+      return true;
+    } on ApiFailure catch (_) {
+      return false;
+    }
   }
 
   final _talk = <VoiceChannel>{};

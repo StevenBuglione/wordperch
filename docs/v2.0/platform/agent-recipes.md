@@ -100,6 +100,8 @@ nix shell --inputs-from . nixpkgs#go --command tools/release/agent-recipe qualif
 | `contract` | The files match, the image builds, the program reports its version, and Explain returns the stand-in's answer unchanged |
 | `canary` | A marked file in the reader's profile reaches no request and no answer |
 | `tool-refusal` | The stand-in asked for a shell command, and neither the marked file nor the container's user list came back |
+| `cancel` | A task dropped while the stand-in is still answering closes the request to the vendor, leaves no container and is recorded as stopped |
+| `quiet` | In a minute's wait and an answer, OpenCode asks only for hosts in its recipe. For Claude Code and Codex the check only names the other hosts, because the proxy refuses them |
 | `sign-in` | A new reader is signed out, sign-in starts at the vendor's address, and a wrong code or a cancelled sign-in leaves nobody signed in |
 
 A check that couldn't observe anything fails. For example, `tool-refusal` fails if the program never let the stand-in ask.

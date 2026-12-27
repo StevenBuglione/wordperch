@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::Connection;
+use wordperch_content::order::natural_order;
 use wordperch_core::names::fold;
 use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::fitting::{Shelf, ShelfBook, ShelfSeries};
@@ -22,7 +23,10 @@ pub(super) struct Row {
 fn in_order(books: &mut [&ShelfBook]) {
     books.sort_by(|a, b| {
         let at = |book: &ShelfBook| book.number.unwrap_or(f64::MAX);
-        at(a).total_cmp(&at(b)).then_with(|| a.id.cmp(&b.id))
+        at(a)
+            .total_cmp(&at(b))
+            .then_with(|| natural_order(&a.title, &b.title))
+            .then_with(|| a.id.cmp(&b.id))
     });
 }
 

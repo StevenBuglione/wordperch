@@ -701,6 +701,11 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   `FilmRun` holds the one player and outlives the page that shows it. A browser has a single video element for a film,
   which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame and keeps it
   out of sight while no place shows it.
+- **Opening the film draws only what can be seen.** Its black ground covers the page at 70 % of the way up
+  (`FilmRoute.covered`). From there the page underneath is no longer drawn, and only then do the controls fade in. The
+  player's glass buttons share their background in three `GlassGroup`s, by place. Measured on the Android emulator, on
+  the way up with the film playing: at most 29 drawing layers a frame instead of 52, and about 1.6 GB of graphics memory
+  at the peak instead of 3.0. The first opening does no work that later ones don't.
 - **A running film can be paused on every page of Chats.** The bar rides on top of the message field, and stays above the
   keyboard in the list of chats. While someone writes with the keyboard up, or holds the phone sideways, `FilmCapsule` in
   the chat's header has the picture and pause instead. A chat opened on its own always has the capsule. The message field
@@ -747,6 +752,16 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   hasn't reached shows its number and time, without a picture or a name.
 - **No spoilers from a film.** On the page of an unfinished book, its film shows a picture and title only. The film's
   own page has the text.
+- **A film that can't play** says what its file is, such as *The file is MKV with HEVC video and DTS sound*. If nearly
+  every device plays that, it says the file may be damaged. The words come from what the server read in the file, so the
+  app doesn't guess at the cause. A film whose picture the device can't show stops with that sentence. Android would
+  otherwise play its sound under a black screen. When only the sound can't be played, the film runs. The TV says
+  so once, and the phone beside the film's name. The browser and the iPhone don't report a missing sound, so nothing is said there.
+- **Watch History** is a page of its own, from the clock on *Films & Series* and, on a wide Library, beside *Collections*
+  while the films are shown. It lists what was watched by day, each film once a day. *Clear* empties the list and keeps
+  every place. It is only on the reader's own devices, never on a TV, and is read only when it is opened.
+- **Addresses.** In a browser, a film's page, *Films & Series* and Watch History open again after a reload, with
+  Forward, or from a link.
 - **The next episode** starts after ten seconds unless Back stops it, and never more than three in a row without a
   press.
 - **Off the TV.** A reader can keep a film or series off every TV from their phone. TVs can't undo it.

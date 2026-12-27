@@ -163,12 +163,7 @@ class _ServerUpdatesState extends State<ServerUpdates>
   List<Widget> _newer(ServerUpdate update, String latest) {
     final w = context.words;
     return [
-      _heading(
-        w.updatesVersion(latest),
-        update.managed && update.automatic == true
-            ? w.updatesTonight
-            : w.updatesHave(update.current),
-      ),
+      _heading(w.updatesVersion(latest), newerNote(w, update)),
       ?_news(update, w.updatesNews),
       if (!update.managed)
         PhoneGroup([
@@ -198,6 +193,13 @@ class _ServerUpdatesState extends State<ServerUpdates>
           '${w.updatesVersion(update.current)}\n${w.updatesCheckedAt(checked)}',
           glyph: Icons.check_circle_outline,
         ),
+      if (update.returned > 0)
+        PhoneGroup([
+          PhoneRow(
+            w.updatesBroughtBack(update.returned, update.returned),
+            roomy: true,
+          ),
+        ]),
       ?_news(update, w.updatesNewsHere),
     ];
   }

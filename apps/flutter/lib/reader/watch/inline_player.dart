@@ -73,6 +73,12 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
   @override
   String? get subtitle => _subtitle;
   @override
+  bool get silent =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      _sounds.isNotEmpty &&
+      _sound == null;
+  @override
   String? get line {
     final now = at.inMilliseconds;
     final chosen = _spoken.where((one) => one.id == _subtitle).firstOrNull;
@@ -99,15 +105,19 @@ class InlineFilmPlayer extends ChangeNotifier implements FilmPlayer {
     try {
       await film.initialize();
       if (_film != film) return;
+      if (film.value.size.isEmpty) return _cannot();
       if (start > Duration.zero) await film.seekTo(start);
       if (_film != film) return;
       await film.play();
       await _hearSounds(film);
     } on PlatformException {
-      if (_film != film) return;
-      _failed = true;
-      notifyListeners();
+      if (_film == film) _cannot();
     }
+  }
+
+  void _cannot() {
+    _failed = true;
+    notifyListeners();
   }
 
   void _moved() {

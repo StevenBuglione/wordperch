@@ -1,6 +1,7 @@
 pub mod query;
 pub mod search;
 mod service;
+pub(crate) mod spot;
 pub mod states;
 pub mod sync;
 pub mod text;

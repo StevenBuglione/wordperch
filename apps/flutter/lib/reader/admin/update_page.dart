@@ -51,6 +51,12 @@ class UpdatePage extends StatelessWidget {
     final trouble = update.managed ? update.trouble : null;
     return [
       if (trouble == null) ...[
+        if (update.returned > 0)
+          SettingsGroup([
+            SettingsLine(
+              w.updatesBroughtBack(update.returned, update.returned),
+            ),
+          ]),
         if (update.whatsNew.isNotEmpty) _news(context, update),
         if (update.latest != null && !update.managed)
           SettingsGroup([
@@ -175,11 +181,10 @@ class _UpdateCardState extends State<UpdateCard>
       );
     }
     if (update.latest case final latest?) {
-      final tonight = update.managed && update.automatic == true;
       return (
         said: said(
           w.updatesVersion(latest),
-          tonight ? w.updatesTonight : w.updatesHave(update.current),
+          newerNote(w, update),
           update.managed ? w.updatesNow : null,
         ),
         since: null,

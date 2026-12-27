@@ -38,16 +38,19 @@ class FormatCheck {
       _opens = opens ?? soundOpens;
   final KnowsSound _knows;
   final OpensSound? _opens;
-  final _asked = <String>{};
+  final _asked = <String, Future<void>>{};
 
   static final _here = FormatCheck();
   static void whenNeeded() => whenFormatNeeded = _here.ask;
 
-  void ask(String format) => unawaited(learn(format));
+  Future<void> ask(String format) => learn(format);
 
-  Future<void> learn(String format) async {
-    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS) return;
-    if (!_asked.add(format)) return;
+  Future<void> learn(String format) =>
+      _asked[format] ??= !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS
+      ? Future.value()
+      : _learn(format);
+
+  Future<void> _learn(String format) async {
     final plays = await _found(
       format,
     ).timeout(_limit, onTimeout: () => null).catchError((Object _) => null);

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
+import 'keys.dart';
 import 'look.dart';
 import 'passage.dart';
 
@@ -47,6 +48,25 @@ class EdgeHeading extends StatelessWidget {
     ].firstWhere(fits, orElse: () => _smaller.last);
   }
 
+  double named(StageLook look, double wide, TextScaler scaler) {
+    final texts = people.isEmpty
+        ? [title ?? '']
+        : [for (final person in people.take(2)) person.name];
+    final room = wide / texts.length;
+    final (size, lines) = _fit(texts, look, room, scaler);
+    return texts.fold(0, (most, words) {
+      final painter = TextPainter(
+        text: TextSpan(text: words, style: look.title(null, size)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: lines,
+      )..layout(maxWidth: room);
+      final tall = painter.height;
+      painter.dispose();
+      return math.max(most, tall);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
@@ -72,26 +92,33 @@ class EdgeHeading extends StatelessWidget {
       Color color,
       (double, int) fit, {
       bool end = false,
-    }) => Semantics(
-      button: scope.asks,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: !scope.asks
-            ? null
-            : () =>
-                  scope.touch(person.id, null, scope.copy.tellMe(person.name)),
-        child: Opacity(
-          opacity: scope.carried == person.id ? 0 : 1,
-          child: AnchorText(
-            person.id,
-            person.name,
-            look.title(color, fit.$1),
-            end: end,
-            lines: fit.$2,
+    }) {
+      final ask = !scope.asks
+          ? null
+          : () => scope.touch(person.id, null, scope.copy.tellMe(person.name));
+      return Semantics(
+        button: scope.asks,
+        hint: scope.asks ? scope.copy.tellMe(person.name) : null,
+        child: StageKeys(
+          press: ask,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: ask,
+            child: Opacity(
+              opacity: scope.carried == person.id ? 0 : 1,
+              child: AnchorText(
+                person.id,
+                person.name,
+                look.title(color, fit.$1),
+                end: end,
+                lines: fit.$2,
+              ),
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: StageLook.margin),
       child: AnimatedSwitcher(

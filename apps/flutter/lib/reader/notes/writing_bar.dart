@@ -151,17 +151,28 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 114),
                   child: TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: t.ink,
-                      foregroundColor: t.canvas,
-                      disabledBackgroundColor: t.raised,
-                      disabledForegroundColor: t.secondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      textStyle: type(
-                        onPhone(context, 17, 16),
-                        weight: FontWeight.w600,
-                      ),
-                    ),
+                    style:
+                        TextButton.styleFrom(
+                          backgroundColor: t.ink,
+                          foregroundColor: t.canvas,
+                          disabledBackgroundColor: t.raised,
+                          disabledForegroundColor: t.secondary,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          textStyle: type(
+                            onPhone(context, 17, 16),
+                            weight: FontWeight.w600,
+                          ),
+                        ).copyWith(
+                          side: WidgetStateProperty.resolveWith(
+                            (now) => now.contains(WidgetState.focused)
+                                ? BorderSide(
+                                    color: t.accent,
+                                    width: 3,
+                                    strokeAlign: BorderSide.strokeAlignOutside,
+                                  )
+                                : null,
+                          ),
+                        ),
                     onPressed: saving ? null : save,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,

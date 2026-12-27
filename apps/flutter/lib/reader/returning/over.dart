@@ -25,6 +25,8 @@ class ReturnOver extends StatelessWidget {
   final Future<void> Function(int section, int offset) go;
   final ReturnTalk? Function()? talk;
 
+  static const _widest = 560.0;
+
   ReturnVisit get visit => desk.visit;
 
   void _open(BookLine line) {
@@ -70,37 +72,44 @@ class ReturnOver extends StatelessWidget {
         bottom: room.bottom + 2,
         child: Align(
           alignment: Alignment.topCenter,
-          child: ToneScope(
-            tones,
-            child: LeafLook(
-              hue: desk.hue,
-              tones: tones,
-              child: TurnedLeaf(
-                key: desk.turned,
-                arrives: visit.arrives,
-                gone: visit.close,
-                child: CatchUpLeaf(
-                  found.story,
-                  heading: words.heading(switch (found.story.chapter) {
-                    final chapter? => words.chapter(chapter),
-                    null => chapterShort(context.words, visit.r),
-                  }, visit.away),
-                  words: words,
-                  go: _open,
-                  talk: talks == null
-                      ? null
-                      : () => _start(talks.start, VoicePurpose.catchUp),
-                  test: desk.test == null
-                      ? null
-                      : () => unawaited(_test(context)),
-                  held: talks == null || !talks.remembers
-                      ? null
-                      : (anchor) => unawaited(
-                          chooseReturnTalk(
-                            anchor,
-                            (kind) => _start(talks.start, kind),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _widest),
+            child: ToneScope(
+              tones,
+              child: LeafLook(
+                hue: desk.hue,
+                tones: tones,
+                child: TurnedLeaf(
+                  key: desk.turned,
+                  arrives: visit.arrives,
+                  gone: visit.close,
+                  child: CatchUpLeaf(
+                    found.story,
+                    heading: words.heading(switch (found.story.chapter) {
+                      final chapter? => words.chapter(chapter),
+                      null => chapterShort(context.words, visit.r),
+                    }, visit.away),
+                    words: words,
+                    go: _open,
+                    people: desk.people,
+                    ask: desk.ask,
+                    asking: visit.asking,
+                    failed: visit.failed,
+                    talk: talks == null
+                        ? null
+                        : () => _start(talks.start, VoicePurpose.catchUp),
+                    test: desk.test == null
+                        ? null
+                        : () => unawaited(_test(context)),
+                    held: talks == null || !talks.remembers
+                        ? null
+                        : (anchor) => unawaited(
+                            chooseReturnTalk(
+                              anchor,
+                              (kind) => _start(talks.start, kind),
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ),

@@ -130,10 +130,9 @@ class _GuestStageState extends State<GuestStage> {
     final at = _scroll.position;
     final step = at.viewportDimension * (down ? .6 : -.6);
     unawaited(
-      _scroll.animateTo(
+      at.glide(
         math.min(math.max(at.pixels + step, 0), at.maxScrollExtent),
-        duration: motion(context, 220),
-        curve: Curves.easeOutCubic,
+        motion(context, 220),
       ),
     );
     return KeyEventResult.handled;

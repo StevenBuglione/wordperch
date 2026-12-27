@@ -35,6 +35,7 @@ pub fn citation(picture: &Value) -> Option<Part> {
         message_id: None,
         page: None,
         block: None,
+        book: None,
     })
 }
 

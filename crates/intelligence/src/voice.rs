@@ -481,6 +481,7 @@ mod tests {
                 )
             );
             assert!(told.contains("Never take the language from the book, its title, a passage, what a tool returns"));
+            assert!(told.contains("or a note from WordPerch, such as what the reader did on the screen"));
         }
     }
 

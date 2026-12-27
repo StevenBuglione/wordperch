@@ -136,7 +136,7 @@ A backup restored without its key starts. Readers sign in with their passwords, 
 
 [Encrypted copies](backup-storage.md) in the owner's own storage hold the key, and the recovery key opens them.
 
-**Not in the app yet:** Backups says what is backed up every night and doesn't mention the key until it is missing. The smallest honest place is one more sentence in the text above the list of backups (`backups.dart`): these backups don't hold the server's key, so keep a copy of `key.tink` somewhere else.
+**In the app:** Backups says to keep a copy elsewhere too, unless the server already sends encrypted copies. Each backup's own page says, beside **Restore**, that the key isn't in it, what a restore on another computer costs without it, and which file to copy.
 
 ## What is proven
 

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'adaptive.dart';
 import 'tokens.dart';
 import 'tones.dart';
+import 'unbroken.dart';
 
 export 'tokens.dart' show PhoneText;
 
@@ -81,26 +82,33 @@ Widget text(
   int? lines,
   TextAlign? align,
   PhoneText? phone,
+  bool heading = false,
 }) => Builder(
-  builder: (context) => Text(
-    title,
-    style: typeOn(
-      context,
-      size,
-      book: book,
-      label: label,
-      bold: bold,
-      tracking: tracking,
-      weight: weight,
-      color: color,
-      height: height,
-      optical: optical,
-      phone: phone,
-    ),
-    maxLines: lines,
-    textAlign: align,
-    overflow: lines == null ? null : TextOverflow.ellipsis,
-  ),
+  builder: (context) {
+    final words = Text(
+      title,
+      style: typeOn(
+        context,
+        size,
+        book: book,
+        label: label,
+        bold: bold,
+        tracking: tracking,
+        weight: weight,
+        color: color,
+        height: height,
+        optical: optical,
+        phone: phone,
+      ),
+      maxLines: lines,
+      textAlign: align,
+      overflow: lines == null ? null : TextOverflow.ellipsis,
+    );
+    final whole = lines == 1 ? words : Unbroken.of(context, words);
+    return heading
+        ? Semantics(container: true, header: true, child: whole)
+        : whole;
+  },
 );
 
 TextStyle typeOn(
@@ -166,18 +174,21 @@ class PhoneTitle extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: AlignmentDirectional.centerStart,
-      child: text(
-        label,
-        size,
-        height: 1.15,
-        lines: 1,
-        weight: FontWeight.w700,
-        tracking: _nativeApple
-            ? 0
-            : landscape
-            ? -.45
-            : -.95,
-        optical: true,
+      child: Semantics(
+        header: true,
+        child: text(
+          label,
+          size,
+          height: 1.15,
+          lines: 1,
+          weight: FontWeight.w700,
+          tracking: _nativeApple
+              ? 0
+              : landscape
+              ? -.45
+              : -.95,
+          optical: true,
+        ),
       ),
     );
   }

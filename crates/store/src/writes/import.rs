@@ -1,12 +1,26 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rusqlite::Connection;
+
 use super::export::publish;
 use super::replay::{Replaced, Replaying, Wins};
 use super::{Changes, ImportedWrites, WritesError, WritesFile, WritesSince, check};
 use crate::store::Store;
 
 pub fn import_writes(store: &Store, file: &Path) -> Result<ImportedWrites, WritesError> {
+    let writes = read(file)?;
+    store.write(|tx| {
+        same_installation(tx, &writes)?;
+        let (mut imported, replaced) = Replaying::new(tx, Wins::Newest).run(&writes.kinds)?;
+        if !replaced.is_empty() {
+            imported.replaced = Some(set_aside(file, &writes, replaced)?);
+        }
+        Ok(imported)
+    })
+}
+
+pub(super) fn read(file: &Path) -> Result<WritesFile, WritesError> {
     let size = fs::symlink_metadata(file)
         .ok()
         .filter(fs::Metadata::is_file)
@@ -20,17 +34,14 @@ pub fn import_writes(store: &Store, file: &Path) -> Result<ImportedWrites, Write
         writes.format == 1,
         format!("This build reads writes format 1, not {}.", writes.format),
     )?;
-    store.write(|tx| {
-        check(
-            super::query::single(tx, "SELECT id FROM installation")? == writes.installation,
-            "These writes come from another installation.",
-        )?;
-        let (mut imported, replaced) = Replaying::new(tx, Wins::Newest).run(&writes.kinds)?;
-        if !replaced.is_empty() {
-            imported.replaced = Some(set_aside(file, &writes, replaced)?);
-        }
-        Ok(imported)
-    })
+    Ok(writes)
+}
+
+pub(super) fn same_installation(db: &Connection, writes: &WritesFile) -> Result<(), WritesError> {
+    check(
+        super::query::single(db, "SELECT id FROM installation")? == writes.installation,
+        "These writes come from another installation.",
+    )
 }
 
 fn set_aside(file: &Path, writes: &WritesFile, replaced: Replaced) -> Result<PathBuf, WritesError> {

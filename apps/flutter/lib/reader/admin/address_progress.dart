@@ -33,6 +33,7 @@ class AddressProgress extends StatelessWidget {
           Semantics(
             container: true,
             liveRegion: true,
+            header: true,
             child: Column(
               children: [
                 text(

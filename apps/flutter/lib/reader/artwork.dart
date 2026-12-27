@@ -107,18 +107,21 @@ class _BoundCover extends StatelessWidget {
         ? BookCloth.labelled(title)
         : BookCloth.labelledAt(chosen);
     return MediaQuery.withNoTextScaling(
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: cloth.face),
-        child: width < 60
-            ? Center(
-                child: Text(
-                  PlainCover.initial(title),
-                  style: _lettering(width * .52, cloth.foil),
-                ),
-              )
-            : labelled
-            ? _label(context, cloth)
-            : _frame(context, cloth),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(decoration: TextDecoration.none),
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: cloth.face),
+          child: width < 60
+              ? Center(
+                  child: Text(
+                    PlainCover.initial(title),
+                    style: _lettering(width * .52, cloth.foil),
+                  ),
+                )
+              : labelled
+              ? _label(context, cloth)
+              : _frame(context, cloth),
+        ),
       ),
     );
   }
@@ -434,7 +437,10 @@ class CoverImage extends StatelessWidget {
               );
         final blank = ColoredBox(color: Tones.of(context).control);
         final pending =
-            this.pending ?? (reveal ? SizedBox.expand(child: blank) : fallback);
+            this.pending ??
+            (reveal && !session.coverless(id)
+                ? SizedBox.expand(child: blank)
+                : fallback);
         if (provider == null) {
           return s.connectionState == ConnectionState.waiting
               ? pending
@@ -592,6 +598,7 @@ class BookLight extends StatelessWidget {
                         immediate: immediate,
                         spotlight: spotlight,
                         ceiling: ceiling,
+                        subject: (session, book!.id),
                         soft: displayOf(context).couch,
                         ground: navigation && mobile
                             ? Tones.of(context).navigationCanvas

@@ -121,6 +121,10 @@ void main() {
         await tester.tap(find.text('Six weeks ago'));
         await tour.settle(90);
         expect(find.byType(CatchUpLeaf), findsOneWidget);
+        expect(find.text('People so far'), findsOneWidget);
+        expect(asked, isEmpty);
+        await tour.tap('Catch me up');
+        await tour.settle(40);
         expect(asked, hasLength(1));
         expect(find.text('Still open'), findsOneWidget);
         await tour.tap('Read on');

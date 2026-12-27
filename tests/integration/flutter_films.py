@@ -238,6 +238,25 @@ class Screen:
         assert abs(after["box"]["width"] - full["width"]) < 2, (full, after)
         return f"the film's clock was {held['behind']:.0f} ms behind after shrinking and five tabs"
 
+    def history(self):
+        """What was watched has a page of its own, which a reload finds again, as it does the film's page."""
+        page = self.page
+        film = button(page, "More")
+        for _ in range(2):
+            expect(film).to_be_visible()
+            assert "/watch/" in page.url, page.url
+            page.reload()
+            accessible(page)
+        page.goto(page.url.partition("#")[0] + "#/films/history")
+        for _ in range(2):
+            expect(button(page, "Clear Watch History")).to_be_visible()
+            expect(page.get_by_role("button", name=re.compile(f"^{NAME}")).first).to_be_visible()
+            self.shot("history")
+            page.reload()
+            accessible(page)
+        # A reload cuts off what the page was asking for, and WebKit reports each of those as an error of the page.
+        self.errors[:] = [one for one in self.errors if not one.endswith("due to access control checks.")]
+
     def turn(self):
         """Lays a phone on its side. The film goes on and fills the new height."""
         if self.size[0] < self.size[1]:
@@ -336,6 +355,7 @@ def goes_on(starts, follows, wp, work, size, pictures):
               lambda: (one := saved(wp, work)) and one["positionMs"] > kept["positionMs"])
         expect(second.page.get_by_role("button", name=re.compile("^Resume, "))).to_be_in_viewport()
         second.shot("film-page-after")
+        second.history()
         assert not second.errors, second.errors
     except Exception:
         print(second.engine, second.film(), second.asked[-6:], second.errors,

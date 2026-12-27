@@ -34,6 +34,7 @@ fn alone(id: &str, writer: &str, words: i64, genres: &[&str]) -> Book {
         genres: owned(genres),
         title: format!("Book {id}"),
         number: None,
+        gathered: false,
     }
 }
 

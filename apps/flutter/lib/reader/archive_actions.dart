@@ -4,8 +4,7 @@ import '../data/api.dart';
 import '../data/device_picker.dart'
     if (dart.library.js_interop) '../data/web_picker.dart'
     as picker;
-import '../data/offline/platform_store.dart';
-import '../data/offline/storage.dart';
+import '../data/offline/kept_here.dart';
 import '../data/reader_exports.dart';
 import '../domain/import_report.dart';
 import 'account_controls.dart';
@@ -81,7 +80,11 @@ class _ArchiveActions extends State<ArchiveActions> {
     try {
       await widget.session.api.deleteProfile();
       await widget.session.alerts.forget(revoked: true);
-      if (platformStore() case final store?) await rememberOwner(store, null);
+      await KeptHere(
+        widget.session.api,
+        widget.session.reader.id,
+        widget.session.downloads,
+      ).leave();
       if (mounted) SessionHost.finish(context);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));

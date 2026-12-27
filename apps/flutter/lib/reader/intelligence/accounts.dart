@@ -4,6 +4,7 @@ import '../../data/ai_accounts.dart';
 import '../../data/reading_models.dart';
 import '../../kit.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/credentials.dart';
@@ -272,14 +273,11 @@ class AccountRow extends StatelessWidget {
       ].nonNulls.join('\n'),
       disclosure: false,
       onTap: open,
-      trailing: text(
+      trailing: _Standing(
         connects
             ? context.words.optionsAiConnectButton
             : a.status(context.words),
-        16,
-        weight: connects ? FontWeight.w600 : null,
-        color: connects ? gold : muted,
-        phone: PhoneText.body,
+        connects: connects,
       ),
     );
   }
@@ -329,4 +327,19 @@ class AccountRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Standing extends StatelessWidget implements WordedEnd {
+  const _Standing(this.words, {required this.connects});
+  final String words;
+  final bool connects;
+
+  @override
+  Widget build(BuildContext context) => text(
+    words,
+    16,
+    weight: connects ? FontWeight.w600 : null,
+    color: connects ? gold : muted,
+    phone: PhoneText.body,
+  );
 }

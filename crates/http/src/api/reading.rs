@@ -20,7 +20,7 @@ use super::account::{Call, Private, Stop, early, finish, library, ok, token, tru
 use super::book::{checked_edition, in_edition};
 use super::catalog::{Reader, reader};
 use super::support::{error, private, private_json};
-use super::{Api, key_limit};
+use super::{Api, key_limit, starts};
 use crate::Services;
 
 mod offer;
@@ -199,15 +199,16 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String
     let connection = opened.connection;
     let asked = edition.clone();
     let limit = key_limit::of_request(api, parts).await?;
-    let opening = in_edition(api, &reader, move |db, user, _| {
+    let (opening, began) = in_edition(api, &reader, move |db, user, _| {
         let live = opened.live.as_ref().map(|place| LivePlace {
             connection: &connection,
             place,
         });
-        S::ReadingPosition::opening(db, user, &asked, live, limit.view())
+        let opening = S::ReadingPosition::opening(db, user, &asked, live, limit.view())?;
+        Ok((opening, S::ReadingPosition::began(db, user, &asked)?))
     })
     .await?;
-    Ok(match opening {
+    let reply = match opening {
         None => private_no_content(),
         Some(opening) => {
             let revision = opening.place.revision;
@@ -221,17 +222,20 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String
             reply.headers_mut().insert(header::ETAG, etag(revision));
             reply
         }
-    })
+    };
+    Ok(starts::told(reply, began))
 }
 
 async fn tv_progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, true, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let place = in_edition(api, &reader, move |db, user, _| {
-        S::ReadingPosition::checkpoint(db, user, &edition)
+    let (place, began) = in_edition(api, &reader, move |db, user, _| {
+        let place = S::ReadingPosition::checkpoint(db, user, &edition)?;
+        Ok((place, S::ReadingPosition::began(db, user, &edition)?))
     })
     .await?;
-    Ok(place.map_or_else(private_no_content, |place| ok(&Checkpoint::from(place))))
+    let reply = place.map_or_else(private_no_content, |place| ok(&Checkpoint::from(place)));
+    Ok(starts::told(reply, began))
 }
 
 #[derive(Deserialize)]
@@ -273,7 +277,8 @@ async fn save_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition:
     }
     checked_edition(api, &reader, &edition, false).await?;
     let session = reader.grant.digest;
-    let saved = in_edition(api, &reader, move |db, user, _| {
+    let reading = starts::asked(&call.parts);
+    let (saved, began) = in_edition(api, &reader, move |db, user, _| {
         let request = CheckpointRequest {
             href: body.href,
             offset: body.offset,
@@ -281,11 +286,13 @@ async fn save_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition:
                 Some(name) => Some(name),
                 None => S::AccountsDevices::name_of(db, &session)?,
             },
+            reading,
         };
-        S::ReadingPosition::save(db, user, &edition, &operation, expected, &request)
+        let saved = S::ReadingPosition::save(db, user, &edition, &operation, expected, &request)?;
+        Ok((saved, S::ReadingPosition::began(db, user, &edition)?))
     })
     .await?;
-    Ok(saved_reply(saved))
+    Ok(starts::told(saved_reply(saved), began))
 }
 
 fn saved_reply(saved: position::Saved) -> Response {
@@ -345,7 +352,8 @@ async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, editi
     let reader = reader(api, token, true).await?;
     let device = reader.device.clone();
     checked_edition(api, &reader, &edition, false).await?;
-    let (saved, place) = in_edition(api, &reader, move |db, user, _| {
+    let reading = starts::asked(&call.parts);
+    let (saved, place, began) = in_edition(api, &reader, move |db, user, _| {
         let name: Option<String> = match device {
             Some(id) => S::AccountsDisplay::device_name(db, &id)?,
             None => None,
@@ -356,14 +364,17 @@ async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, editi
             offset: save.offset,
             expected_revision: save.expected_revision,
             saved_by: label.as_deref(),
+            reading,
         };
-        S::ReadingPosition::save_tv(db, user, &edition, place)
+        let (saved, place) = S::ReadingPosition::save_tv(db, user, &edition, place)?;
+        Ok((saved, place, S::ReadingPosition::began(db, user, &edition)?))
     })
     .await?;
-    Ok(ok(&TvSaved {
+    let reply = ok(&TvSaved {
         saved,
         checkpoint: place.into(),
-    }))
+    });
+    Ok(starts::told(reply, began))
 }
 
 #[derive(Deserialize)]

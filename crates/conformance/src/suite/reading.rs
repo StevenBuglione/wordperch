@@ -41,9 +41,19 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
         .context("no TV paired for the reading scenarios")
 }
 
-fn revision(cx: &Context<'_>, path: &str) -> anyhow::Result<i64> {
+struct Revisions {
+    current: i64,
+    next: i64,
+}
+
+fn revisions(cx: &Context<'_>, path: &str) -> anyhow::Result<Revisions> {
     let reply = cx.client.get(cx.reader(), path)?;
-    Ok(match reply.status {
+    let began: i64 = reply
+        .header_values("wordperch-reading-began")
+        .first()
+        .context("a place without the start of its reading")?
+        .parse()?;
+    let current = match reply.status {
         204 => 0,
         200 => reply
             .json()?
@@ -51,7 +61,9 @@ fn revision(cx: &Context<'_>, path: &str) -> anyhow::Result<i64> {
             .as_i64()
             .context("a place without a revision")?,
         other => anyhow::bail!("progress: {other}"),
-    })
+    };
+    let next = if current == 0 { began.max(1) } else { current + 1 };
+    Ok(Revisions { current, next })
 }
 
 fn expect_revision(revision: i64) -> (&'static str, String) {
@@ -71,7 +83,7 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/editions/{edition}/progress");
     let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     let principal = text(me.json()?, "id")?;
-    let current = revision(cx, &path)?;
+    let Revisions { current, next } = revisions(cx, &path)?;
     let (name, value) = expect_revision(current);
     let key = "conformance-place-0001";
     let ok = [
@@ -95,7 +107,6 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
     let lost = json!({"href": "nowhere.xhtml", "offset": 0});
     refused(&put(cx, cx.reader(), &path, &lost, &ok)?, 422, "invalid_anchor")?;
     let saved = put(cx, cx.reader(), &path, &body, &ok)?.expect(200)?;
-    let next = current + 1;
     ensure!(
         saved.header_values("etag") == [format!("\"{next}\"")],
         "the save's ETag"

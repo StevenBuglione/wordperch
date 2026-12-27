@@ -6,7 +6,7 @@ pub mod position;
 
 use std::fmt::Debug;
 
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 
 const READER: &str = "reader";
 const OTHER: &str = "other";
@@ -48,6 +48,7 @@ fn place(href: &str, offset: i32, device: Option<&str>) -> CheckpointRequest {
         href: href.to_owned(),
         offset,
         device: device.map(str::to_owned),
+        reading: Reading::default(),
     }
 }
 

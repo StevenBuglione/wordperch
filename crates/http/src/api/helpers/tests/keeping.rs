@@ -316,3 +316,35 @@ async fn before_it_is_kept_a_helper_says_when_it_runs_what_it_sees_and_that_it_a
     }
     assert_eq!(shelves.count("helper"), 0);
 }
+
+#[tokio::test]
+async fn one_helper_that_cannot_be_read_leaves_the_others_in_place() {
+    let shelves = Shelves::new().await;
+    let pick = shelves.keep("sunday-pick", json!([]), 1).await;
+    let other = shelves.keep("reading-diary", json!([]), 2).await;
+    let [pick, other] = [&pick, &other].map(|page| page["id"].as_str().unwrap().to_owned());
+    shelves.stocked.run(
+        "UPDATE helper SET file=replace(file,'\"write\"','\"sing\"') WHERE id=?",
+        [&other],
+    );
+    let listed = shelves.done("GET", PATH, Value::Null).await;
+    let rows = listed["helpers"].as_array().unwrap();
+    let row = |id: &str| rows.iter().find(|row| row["id"] == id).unwrap();
+    assert_eq!((rows.len(), &row(&pick)["state"]), (2, &json!("on")));
+    let said = "WordPerch can’t show this one right now. It may need a newer version.";
+    assert_eq!(
+        (&row(&other)["state"], &row(&other)["line"], &row(&other)["name"]),
+        (&json!("stopped"), &json!(said), &json!("Reading diary"))
+    );
+    let own = format!("{PATH}/{other}");
+    let page = shelves.done("GET", &own, Value::Null).await;
+    assert_eq!((&page["state"], &page["stopped"]), (&json!("stopped"), &json!(said)));
+    let press = json!({ "operationId": format!("{OPERATION}3"), "rule": "pick" });
+    shelves.done("POST", &format!("{PATH}/{pick}/press"), press).await;
+    let home = shelves.done("GET", "home", Value::Null).await;
+    assert_eq!(home["helpers"]["cards"][0]["id"], json!(pick), "{}", home["helpers"]);
+    let (status, body) = shelves.ask("PATCH", &own, json!({ "onTv": true })).await;
+    assert_eq!((status, &body["code"]), (503, &json!("helper_failed")));
+    shelves.done("DELETE", &own, Value::Null).await;
+    assert_eq!(shelves.count("helper"), 1);
+}

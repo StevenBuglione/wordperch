@@ -2,6 +2,7 @@ mod admitted;
 mod carry;
 mod choices;
 mod closed;
+mod doors;
 mod foreseen;
 mod helpers;
 mod narrowed;

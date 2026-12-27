@@ -14,6 +14,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../loan_actions.dart';
 import '../shelves.dart';
+import '../wide/room.dart';
 import 'cover_faces.dart';
 import 'home_words.dart';
 import 'parts.dart';
@@ -38,6 +39,7 @@ class NextInSeries extends StatelessWidget {
   final SeriesFacts facts;
 
   static const most = 4;
+  bool get sideways => books.length > 1;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +51,9 @@ class NextInSeries extends StatelessWidget {
         child: _NextCard(session, shown.first, open, facts),
       );
     }
-    final width = room - 24;
+    final width = displayOf(context).abreast
+        ? (room - WideRoom.sideOf(context) + UiEdge.page - 12) / 2
+        : room - 24;
     return SidewaysShelf(
       ('series', shown.first.id),
       physics: StepPhysics(width + 12),

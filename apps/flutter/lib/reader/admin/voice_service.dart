@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api/models.g.dart';
 import '../../domain/marketplace.dart' show PluginNeedFacts;
 import '../../ui/readable_text.dart';
+import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../market/part.dart';
 import '../settings/phone_choice.dart';
@@ -160,7 +161,7 @@ class _VoiceServiceState extends State<VoiceServicePanel> {
         actions([
           for (final MapEntry(key: id, value: name) in names.entries)
             ChoiceChip(
-              label: Text(name),
+              label: FitLine(Text(name)),
               selected: id == current,
               onSelected: (_) => choose(id),
             ),

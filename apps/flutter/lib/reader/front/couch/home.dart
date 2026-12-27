@@ -2,16 +2,17 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../data/activity.dart';
 import '../../../data/api/models.g.dart' show HomeHighlight;
 import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
+import '../../../data/home_rest.dart';
 import '../../../domain/home_rows.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../book_labels.dart';
 import '../../components.dart';
 import '../../couch/activity.dart';
-import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_notice.dart';
 import '../../library_session.dart';
@@ -24,6 +25,7 @@ import '../home_moments.dart' show WeekOfReading;
 import '../home_page.dart' show OpenPassage;
 import '../home_sections.dart';
 import '../home_words.dart';
+import '../late_row.dart';
 import 'covers.dart';
 import 'evening_desk.dart';
 import 'helper_row.dart';
@@ -66,23 +68,19 @@ class _CouchHomeState extends State<CouchHome> {
     session,
     seen: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
   )..show(home.featured);
-  int? _wpm;
   bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final wpm = StyleScope.pace(context).wpm;
-    if (wpm == _wpm) return;
-    _wpm = wpm;
+  void initState() {
+    super.initState();
     _load();
   }
 
   void _load() {
-    _feed = HomeFeed(session, home, _wpm!);
+    _feed = HomeFeed(session, home);
     _films = session.films.known;
   }
 
@@ -122,29 +120,39 @@ class _CouchHomeState extends State<CouchHome> {
     );
   }
 
-  Widget? _own() => switch (_feed.personal) {
-    null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final MapEntry(:key, :value) in (found.data ?? const {}).entries)
-            _lane(
-              value.title,
-              value.books,
-              all: () => openCouchShelf(
-                context,
-                session,
-                widget.details,
-                key,
-                value.title,
-              ),
-            ),
-        ],
-      ),
-    ),
+  HomeRest get _rest => session.homeRest;
+
+  Widget? _whenRead<T extends Object>(
+    T? known,
+    T? Function() later,
+    Widget Function(T found) row,
+  ) => switch (known) {
+    final found? => row(found),
+    null when session.offline => null,
+    null => LateRow(_rest, () => later() != null, (_) => row(later()!)),
   };
+
+  Widget? _own() => _whenRead(
+    _feed.own,
+    () => _rest.own,
+    (own) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final MapEntry(:key, :value) in own.entries)
+          _lane(
+            value.title,
+            value.books,
+            all: () => openCouchShelf(
+              context,
+              session,
+              widget.details,
+              key,
+              value.title,
+            ),
+          ),
+      ],
+    ),
+  );
 
   static bool _started(CatalogBook book) =>
       book.percent > 0 && book.percent < 100;
@@ -236,22 +244,17 @@ class _CouchHomeState extends State<CouchHome> {
     _ => null,
   };
 
-  Widget? _week() => switch (_feed.activity) {
-    null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) => switch (found.data) {
-        null => const SizedBox.shrink(),
-        final activity => YourWeek(
-          session,
-          WeekOfReading.of(activity),
-          () => unawaited(
-            showPage<void>(context, CouchActivity(session, widget.details)),
-          ),
-        ),
-      },
+  Widget? _week() => _whenRead<ReadingActivity>(
+    _feed.week,
+    () => _rest.week,
+    (activity) => YourWeek(
+      session,
+      WeekOfReading.of(activity),
+      () => unawaited(
+        showPage<void>(context, CouchActivity(session, widget.details)),
+      ),
     ),
-  };
+  );
 
   List<Widget> _row(String id, Set<String> shown) => switch (id) {
     'personal' => [?_own()],

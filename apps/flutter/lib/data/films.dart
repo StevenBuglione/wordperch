@@ -24,6 +24,7 @@ export 'api/models.g.dart'
         VideoSeason,
         VideoShelf,
         VideoSubtitleTrack,
+        VideoWatched,
         VideoWithin,
         VideoWork;
 
@@ -52,7 +53,6 @@ class Films extends ChangeNotifier {
   static const _fresh = Duration(minutes: 2);
   static const _pauses = [3, 5, 8, 15, 30];
   static final _open = Expando<Films>();
-  static const _patience = Duration(seconds: 1);
   static const _room = 24 << 20, _found = 50;
   static const widths = [240, 480, 960, 1920];
 
@@ -136,13 +136,6 @@ class Films extends ChangeNotifier {
     });
   }
 
-  Future<T> together<T>(Future<T> page, {bool again = false}) async {
-    final asked = look(again: again).then((_) {}, onError: (_) {});
-    final found = await page;
-    await asked.timeout(_patience, onTimeout: () {});
-    return found;
-  }
-
   Future<void> _look() async {
     try {
       final (shelf, going) = await (
@@ -174,6 +167,11 @@ class Films extends ChangeNotifier {
         work: work,
         body: VideoOffTvChange(offTv: off),
       );
+
+  Future<List<VideoWatched>> history({int? before}) async =>
+      (await _calls.getVideoHistory(before: before)).watched;
+
+  Future<void> forgetHistory() => _calls.forgetVideoHistory();
 
   Future<VideoPlay> play(String work, {bool trailer = false}) {
     final body = VideoPlayRequest(

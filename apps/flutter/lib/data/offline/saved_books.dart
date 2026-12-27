@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
+import '../asked_place.dart';
 import '../progress.dart';
+import '../which_reading.dart';
 import 'book_files.dart';
 import 'left_places.dart';
 import 'saved_copy.dart';
@@ -109,7 +111,22 @@ class SavedBooks {
     return restored;
   }
 
-  Future<void> _setAsideUnsent() async {
+  Future<void> leave() => store.sendInTurn('books', () async {
+    await _setAsideUnsent(leaving: true);
+    var gone = const <SavedEntry>[];
+    await store.access([_index, _listed, _whose], (bucket) {
+      if (bucket[_whose] != owner || bucket[_listed] == null) return;
+      final entries = _decode(bucket[_index]);
+      gone = entries.where((e) => !e.waiting).toList();
+      entries.removeWhere(gone.contains);
+      bucket[_index] = entries.isEmpty
+          ? null
+          : jsonEncode([for (final entry in entries) entry.data]);
+    });
+    await _discard(gone);
+  });
+
+  Future<void> _setAsideUnsent({bool leaving = false}) async {
     String? index, whose;
     await store.access([_reader, _index, _listed, _whose], (bucket) {
       index = bucket[_index];
@@ -117,7 +134,7 @@ class SavedBooks {
           bucket[_whose] ?? (bucket[_listed] == null ? bucket[_reader] : null);
     });
     final last = whose;
-    if (index == null || last == null || last == owner) return;
+    if (index == null || last == null || (last == owner) != leaving) return;
     final copies = <SavedCopy>[];
     try {
       for (final entry in _decode(index)) {
@@ -228,12 +245,18 @@ class SavedBooks {
     required bool waiting,
     bool unnamed = false,
     Checkpoint? replacing,
+    WhichReading reading = anyReading,
+    WhichReading? instead,
+    AskedPlace? asked,
   }) => _run((entries) async {
     final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
     if (index < 0) return false;
     final copy = await _read(entries[index]);
     if (copy == null ||
-        replacing != null && (!copy.waiting || copy.place != replacing)) {
+        replacing != null &&
+            (!copy.waiting ||
+                copy.place != replacing ||
+                instead != null && copy.reading != instead)) {
       return false;
     }
     if (replacing == null &&
@@ -242,10 +265,17 @@ class SavedBooks {
         copy.place!.revision > value.revision) {
       return false;
     }
-    final source = jsonEncode(
-      {...copy.data, 'place': encodePlace(value), 'placeUnsent': waiting}
-        ..remove('placeNotice'),
-    );
+    final source = jsonEncode({
+      ...{...copy.data}
+        ..remove('placeNotice')
+        ..remove('placeReading')
+        ..remove('placeBegins')
+        ..remove('placeAsked'),
+      'place': encodePlace(value),
+      'placeUnsent': waiting,
+      ...reading.kept,
+      if (waiting) ...keptAsked(asked),
+    });
     entries[index] = SavedEntry({
       ...entries[index].data,
       'placeUnsent': waiting,

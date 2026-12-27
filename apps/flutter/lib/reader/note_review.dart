@@ -126,6 +126,7 @@ class _CardRound extends State<CardRound> {
                   align: TextAlign.center,
                   lines: 100,
                   phone: PhoneText.title,
+                  heading: true,
                 ),
                 if (round.revealed) ...[
                   gap(24),

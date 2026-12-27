@@ -5,6 +5,7 @@ use std::path::Path;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension as _};
 
+use super::aside::{Aside, take};
 use super::export::{Scope, changes, publish, side_by_side};
 use super::replay::{Defaults, Replaying, Wins};
 use super::{WritesError, WritesSince, books, kinds, query};
@@ -36,7 +37,7 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
         .run()
         .map_err(|error| WritesError::Check(error.to_string()))?;
     let compared = side_by_side(written.live, &before)?;
-    let since = WritesSince {
+    let mut since = WritesSince {
         format: 1,
         installation: query::single(&compared, "SELECT id FROM main.installation")?,
         snapshot_schema,
@@ -44,10 +45,12 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
         exported_at: (written.at)(),
         kinds: changes(&compared, Scope::Everything)?,
     };
+    let aside = take(&compared, &mut since)?;
+    Aside::write(aside.as_ref(), written.file)?;
     publish(written.file, &since.to_text())?;
     let defaults = defaults(&compared)?;
     drop(compared);
-    let count = since
+    let count: usize = since
         .kinds
         .iter()
         .map(|(_, changes)| changes.changed.len() + changes.removed.len())
@@ -62,16 +65,20 @@ pub(crate) fn bring_back(written: &Written<'_>, staged: &Path) -> Result<Brought
     db.execute("ATTACH DATABASE ?1 AS today", [written.live.to_string_lossy()])?;
     let tx = db.transaction()?;
     books::carry(&tx)?;
+    if let Some(aside) = &aside {
+        aside.leave_out(&tx)?;
+    }
     let (brought, _) = Replaying::new(&tx, Wins::Incoming)
         .with_defaults(defaults)
         .run(&kinds)?;
     let mut left_out = brought.left_out();
+    left_out.extend(aside.as_ref().map(Aside::named));
     left_out.extend(choices_without_a_place(&tx)?);
     left_out.extend(not_understood(&tx)?);
     tx.commit()?;
     db.execute_batch("DETACH DATABASE today")?;
     Ok(Brought {
-        written: count,
+        written: count + aside.as_ref().map_or(0, Aside::count),
         brought: brought.brought(),
         left_out,
     })
@@ -142,7 +149,7 @@ fn not_understood(db: &Connection) -> Result<Vec<String>, WritesError> {
         .collect())
 }
 
-fn defaults(db: &Connection) -> Result<Defaults, WritesError> {
+pub(super) fn defaults(db: &Connection) -> Result<Defaults, WritesError> {
     let tables =
         kinds::all().flat_map(|kind| std::iter::once(kind.table).chain(kind.parts.iter().map(|part| part.table)));
     let mut all = Defaults::new();

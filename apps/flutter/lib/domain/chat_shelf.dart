@@ -1,4 +1,5 @@
 import 'chat_draft.dart';
+import 'chat_projects.dart';
 import 'plain_line.dart';
 import 'wire_values.dart';
 
@@ -22,6 +23,8 @@ class SavedChat {
       said = row['later'] == true
           ? null
           : _said(row['preview'] as String?, row['mode'] as String?),
+      project = row['project'] as String?,
+      projectName = row['projectName'] as String?,
       books = _books(row);
 
   factory SavedChat.begun(String key, ChatDraft draft) => SavedChat({
@@ -29,6 +32,7 @@ class SavedChat {
     'begun': true,
     'draft': draft.line,
     'updatedAt': draft.at ?? 0,
+    'project': ?projectOf(key),
     if (draft.book case (:final id, :final title)) ...{
       'book': id,
       'bookTitle': title,
@@ -38,7 +42,7 @@ class SavedChat {
   final String id, title;
   final DateTime at;
   final bool pinned, live, unread, later, begun;
-  final String? said, found, draft;
+  final String? said, found, draft, project, projectName;
   final List<ChatVolume> books;
 
   bool about(String book) => books.any((b) => b.id == book);
@@ -51,6 +55,7 @@ class SavedChat {
           ?draft,
           ?said,
           ?found,
+          ?projectName,
           for (final book in books) book.title,
         ].any((line) => line.toLowerCase().contains(wanted));
   }
@@ -60,12 +65,19 @@ class SavedChat {
     bool? pinned,
     bool? unread,
     String? draft,
+    ({String id, String name})? project,
+    bool alone = false,
   }) => SavedChat({
     ...row,
     'title': ?title,
     'pinned': ?pinned,
     'unread': ?unread,
     'draft': ?draft,
+    if (project != null) ...{
+      'project': project.id,
+      'projectName': project.name,
+    },
+    if (alone) ...{'project': null, 'projectName': null},
   });
 
   static List<ChatVolume> _books(Json row) {
@@ -230,6 +242,7 @@ typedef GroupFace = ({
 List<ChatGroup> chatGroupsByBook(Iterable<SavedChat> chats) {
   final found = <String, ChatGroup>{};
   for (final chat in chats) {
+    if (chat.project != null) continue;
     final names = [for (final book in chat.books) book.id ?? book.title]
       ..sort();
     (found[names.join('\n')] ??= ChatGroup(chat.books, [])).chats.add(chat);

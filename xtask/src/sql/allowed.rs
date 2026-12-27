@@ -412,6 +412,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "one `DELETE` per table in `CLEARED`, a list in the code",
     ),
     allow(
+        "crates/store/src/writes/again.rs",
+        "Older::refuses",
+        "one table as the older database's own schema writes it, read from sqlite_schema and made empty in memory",
+    ),
+    allow(
         "crates/store/src/writes/back.rs",
         "choices_without_a_place",
         "a table from `KEPT_TODAY`, a list in the code, and the columns only the newer database, attached as `today`, has for it",

@@ -26,6 +26,12 @@ def alternate(build):
     shutil.copytree(FLUTTER / "build/reader", build)
     for asset in ("sw.js", "index.html"):
         shutil.copyfile(FLUTTER / "web_reader" / asset, build / asset)
+    shutil.rmtree(build / "opening")
+    shutil.copytree(FLUTTER / "web_reader/opening", build / "opening")
+    subprocess.run([sys.executable, FLUTTER / "tool/openings.py", build], check=True)
+    letters, = (path.name for path in (build / "letters").iterdir() if path.is_dir())
+    worker = build / "sw.js"
+    worker.write_text(worker.read_text().replace("@LETTERS@", letters))
     script = build / "startup.js"
     script.write_bytes(b"window.alternateRelease = true;\n" + script.read_bytes())
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)

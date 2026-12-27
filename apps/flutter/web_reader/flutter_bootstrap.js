@@ -47,6 +47,14 @@ function webKitWasm() {
     0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 3,2,1,0, 10,8,1,6,0,31,64,0,11,11
   ]));
 }
+// Flutter hides what a screen reader reads behind a filter over the whole window. Without a graphics card WebKit works
+// that filter out again for every change: 2.4 s at 2560 by 1600 pixels, and 0.07 s for the same page made transparent.
+// Flutter needs the filter for sliders in Safari on iOS, so only WebKit under Linux does without it.
+if (webKit && /^Linux/.test(navigator.platform)) {
+  const plain = document.createElement('style');
+  plain.textContent = 'flt-semantics-host > flt-semantics { filter: none !important; opacity: 0; }';
+  document.head.append(plain);
+}
 // Firefox shares a canvas that isn't antialiased with its compositor. On NVIDIA under Linux, copying the page out of
 // one to blur it behind glass took 650 ms, and 0.5 ms from an antialiased canvas, which stays in graphics memory (#362).
 // Intel graphics copy quickly either way, and draw an antialiased canvas slower, so they keep the one Flutter asks for.
