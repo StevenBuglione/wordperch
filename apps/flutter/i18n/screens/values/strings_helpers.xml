@@ -43,6 +43,7 @@
     <string name="helpers_none_chosen">Nothing chosen</string>
     <string name="helpers_no_collections">You have no collections yet. Make one in your Library.</string>
     <string name="helpers_enough">You have as many helpers as fit. Remove one first.</string>
+    <string name="helpers_rests">It has run 100 times today. You can press it again tomorrow.</string>
     <string name="helpers_turned_off">The person who runs your server turned helpers off.</string>
     <string name="helpers_admin_row">Little things readers have done for them</string>
     <string name="helpers_admin_on">Readers can have helpers</string>

@@ -181,9 +181,11 @@ class PassagePainter extends CustomPainter {
     this.look, {
     required this.carried,
     required this.hint,
+    required this.ask,
   }) : super(repaint: glide.clock);
   final bool carried;
   final String? hint;
+  final VoidCallback? ask;
   final PassageType set;
   final Glide<Object> glide;
   final StageLook look;
@@ -280,6 +282,8 @@ class PassagePainter extends CustomPainter {
           properties: SemanticsProperties(
             label: set.words.map((w) => w.text).join(' '),
             hint: hint,
+            button: ask != null,
+            onTap: ask,
             textDirection: TextDirection.ltr,
           ),
         ),

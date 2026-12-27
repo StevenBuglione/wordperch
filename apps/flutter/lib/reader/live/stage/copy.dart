@@ -16,6 +16,12 @@ class ReaderStageCopy implements StageCopy {
   @override
   String get whatHappens => words.liveWhatHappens;
   @override
+  String get chapters => words.readerChapters;
+  @override
+  String get unnamed => words.liveUnnamed;
+  @override
+  String get missing => words.liveMissing;
+  @override
   String read(int count) =>
       count == 1 ? words.liveReadOne : words.liveReadMany(count);
   @override

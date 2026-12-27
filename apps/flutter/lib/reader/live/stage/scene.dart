@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/stage_event.dart';
@@ -115,11 +116,21 @@ class _LiveSceneState extends State<LiveScene>
 
   void _swipe(DragEndDetails event) {
     final speed = event.velocity.pixelsPerSecond.dx;
-    if (speed.abs() < 260 || show.moments.isEmpty) return;
-    final at = show.looking ?? show.moments.length;
-    final to = at + (speed > 0 ? -1 : 1);
-    if (to < 0) return;
-    widget.run.look(to >= show.moments.length ? null : to);
+    if (speed.abs() < 260) return;
+    _turn(speed > 0 ? -1 : 1);
+  }
+
+  bool _turns(int way) {
+    final last = show.moments.length;
+    final to = (show.looking ?? last) + way;
+    return last > 0 && to >= 0 && to <= last;
+  }
+
+  void _turn(int way) {
+    if (!_turns(way)) return;
+    final last = show.moments.length;
+    final to = (show.looking ?? last) + way;
+    widget.run.look(to >= last ? null : to);
   }
 
   Widget _picture(StagePicture picture, {required bool leaving}) {
@@ -160,6 +171,16 @@ class _LiveSceneState extends State<LiveScene>
                 container: true,
                 explicitChildNodes: true,
                 label: picture.event.plain,
+                customSemanticsActions: {
+                  if (_turns(-1))
+                    CustomSemanticsAction(
+                      label: context.words.liveEarlier,
+                    ): () =>
+                        _turn(-1),
+                  if (_turns(1))
+                    CustomSemanticsAction(label: context.words.liveLater): () =>
+                        _turn(1),
+                },
                 child: StageArea(picture.view),
               ),
             ),
@@ -182,6 +203,7 @@ class _LiveSceneState extends State<LiveScene>
     final beside = SpokenThinkingLine.tallAt(context);
     final extra = math.max(0.0, beside - 44);
     return GestureDetector(
+      excludeFromSemantics: true,
       onHorizontalDragEnd: _swipe,
       child: Stack(
         fit: StackFit.expand,

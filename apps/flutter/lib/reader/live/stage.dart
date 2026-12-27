@@ -459,6 +459,7 @@ class _LiveStageState extends State<LiveStage>
         label: context.words.composerTalk,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onVerticalDragUpdate: _pull,
           onVerticalDragEnd: _drop,
           onTap: typed.unfocus,

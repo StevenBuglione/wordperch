@@ -23,7 +23,13 @@ class CouchPicture extends StatelessWidget {
         width: width,
         child: FittedBox(
           fit: BoxFit.fitWidth,
-          child: SizedBox(width: _card, child: child),
+          child: SizedBox(
+            width: _card,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: child,
+            ),
+          ),
         ),
       ),
     ),
@@ -43,9 +49,11 @@ void showCouchPicture(BuildContext context, Json picture) => unawaited(
         child: Row(
           spacing: 72,
           children: [
-            CouchPicture(
-              width: 940,
-              child: PictureCard(picture, null, ask: (_) {}),
+            ExcludeSemantics(
+              child: CouchPicture(
+                width: 940,
+                child: PictureCard(picture, null, ask: (_) {}),
+              ),
             ),
             Expanded(
               child: SingleChildScrollView(
