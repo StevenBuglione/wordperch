@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -12,6 +13,7 @@ import '../landscape_dock.dart';
 import '../live/talk.dart';
 import '../phone_bar.dart';
 import '../portrait_dock.dart';
+import '../watch/film_capsule.dart';
 import '../wide/column.dart';
 import 'book_tint.dart';
 import 'composer.dart';
@@ -26,6 +28,7 @@ class ChatDock extends StatefulWidget {
     required this.talk,
     this.dock,
     this.live,
+    this.bar = false,
     super.key,
   });
   final ChatDesk desk;
@@ -34,6 +37,10 @@ class ChatDock extends StatefulWidget {
   final Widget? Function(ValueNotifier<double> fold)? dock;
   final VoidCallback? talk;
   final LiveTalk? live;
+  final bool bar;
+
+  static const header = 64.0;
+  static const over = PortraitDock.height + PortraitDock.gap;
   bool get alone => dock == null;
 
   @override
@@ -49,7 +56,8 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     vsync: this,
     value: widget.desk.focus.hasFocus ? 1 : 0,
   );
-  bool pulling = false;
+  late final seated = AnimationController(vsync: this, value: 1);
+  bool pulling = false, tight = false, shown = true;
   ValueNotifier<ComposerPanel> get panel => desk.panel;
   double goal = 1;
   bool focused = false;
@@ -70,6 +78,14 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     super.didUpdateWidget(old);
     if (old.active && !widget.active) panel.value = ComposerPanel.none;
     _settle();
+    _seat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    tight = FilmCapsule.due(context);
+    _seat();
   }
 
   @override
@@ -78,6 +94,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       ..writing.removeListener(_settle)
       ..focus.removeListener(_settle)
       ..pull.removeListener(_pulled);
+    seated.dispose();
     sway.dispose();
     wide.dispose();
     super.dispose();
@@ -104,6 +121,29 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     sway.value = at;
   }
 
+  void _seat() {
+    final next = !tight || goal == 0;
+    if (next != shown) {
+      shown = next;
+      final still = MediaQuery.disableAnimationsOf(context);
+      seated.spring(shown ? 1 : 0, UiSpring.turn, still: still);
+    }
+    final above = widget.bar && shown && goal != 0 ? ChatDock.over : 0.0;
+    if (desk.above.value == above) return;
+    scheduleMicrotask(() {
+      if (mounted) desk.above.value = above;
+    });
+  }
+
+  DockPlayer _held(double width, {required bool typing}) {
+    final place = _place(width);
+    return (
+      lifted: typing ? 1 : sway.value,
+      over: typing ? 0 : place.bottom + place.height + PortraitDock.gap,
+      shown: seated.value.clamp(0, 1),
+    );
+  }
+
   void _settle() {
     if (!mounted) return;
     final still = MediaQuery.disableAnimationsOf(context);
@@ -114,6 +154,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
       goal = next;
       if (next == 0) panel.value = ComposerPanel.none;
       sway.spring(next, UiSpring.turn, still: still);
+      _seat();
       setState(() {});
     }
     final on = desk.focus.hasFocus;
@@ -163,7 +204,8 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     );
     final side = (box.maxWidth - width) / 2;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final dock = keyboard && goal == 0 ? null : widget.dock?.call(desk.fold);
+    final typing = keyboard && goal == 0;
+    final dock = typing && !widget.bar ? null : widget.dock?.call(desk.fold);
     return BookTint(
       desk.session,
       desk.bookTitle == null
@@ -195,9 +237,18 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                       width: width,
                       bottom: 0,
                       child: DockYield(
-                        motion: Listenable.merge([sway, wide]),
+                        motion: Listenable.merge([
+                          sway,
+                          wide,
+                          if (widget.bar) ...[seated, desk.height],
+                        ]),
                         turn: () => sway.value,
-                        gone: () => const Interval(0, .62).transform(_focus),
+                        gone: () => typing
+                            ? 1
+                            : const Interval(0, .62).transform(_focus),
+                        player: widget.bar
+                            ? () => _held(width, typing: typing)
+                            : null,
                         writing: goal == 1,
                         open: showTabs,
                         child: dock,
@@ -219,13 +270,17 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
           ),
           if (widget.active)
             AnimatedBuilder(
-              animation: Listenable.merge([sway, wide, desk.height]),
+              animation: Listenable.merge([sway, wide, desk.reach]),
               builder: (context, _) => Positioned(
                 key: const ValueKey('panels'),
                 left:
                     side + (focused || widget.alone ? 0 : PortraitDock.beside),
                 right: side,
-                bottom: _place(width).bottom + _place(width).height + 10,
+                bottom:
+                    _place(width).bottom +
+                    _place(width).height +
+                    desk.above.value +
+                    10,
                 child: ComposerPanels(desk, panel, colors: colors),
               ),
             ),
@@ -291,7 +346,12 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                       settled: focused || widget.alone
                           ? width
                           : width - PortraitDock.beside,
-                      room: room,
+                      room: !widget.bar
+                          ? room
+                          : tight
+                          ? room - ChatDock.header
+                          : room - ChatDock.header - ChatDock.over,
+                      clear: widget.bar,
                       panel: panel,
                       talk: widget.talk,
                       live: widget.live,

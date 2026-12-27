@@ -77,6 +77,7 @@ class ListBeside extends StatelessWidget {
   final Widget? behind;
 
   static const _least = 760.0, _apart = 8.0;
+  static const under = WideTabs.height + 10;
 
   static double _letters(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(17) / 17;
@@ -114,7 +115,7 @@ class ListBeside extends StatelessWidget {
     final still =
         middle > 0 &&
         start + list - UiEdge.page + TopMiddle.apart > (width - middle) / 2;
-    final drop = middle > 0 ? WideTabs.height + 10 : 0.0;
+    final drop = middle > 0 ? under : 0.0;
     final leftward = Directionality.of(context) == TextDirection.rtl;
     Widget part(double wide, Widget child, {bool page = false}) => MediaQuery(
       data: around.copyWith(

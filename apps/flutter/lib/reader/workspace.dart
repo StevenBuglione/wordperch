@@ -1011,6 +1011,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool get expandedEditor =>
       selected == Destination.notebook && inspectingNote && !highlights;
 
+  bool get _filmBar => session.filmRun.value != null && !calling.value;
+
   bool get _asksHere =>
       selected == Destination.ask &&
       session.reader.canAsk &&
@@ -1564,6 +1566,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           toggleHistory: showHistory,
           back: back,
           models: (button) => unawaited(hub.models(button)),
+          film: session.filmRun.value,
+          barred: true,
           playing: switch (listening.item) {
             null => null,
             final item => ListeningCapsule(
@@ -1792,6 +1796,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
     }
     if (d.roomy) {
+      final bar = player == null
+          ? null
+          : StepAside(
+              PlayerAside(session, player, home: selected == Destination.home),
+              0,
+            );
       return PopScope(
         canPop: selected == Destination.home,
         onPopInvokedWithResult: (popped, _) {
@@ -1813,24 +1823,16 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                       hub.desk,
                       active: true,
                       safeBottom: 0,
+                      bar: _filmBar,
                       talk: hub.talk,
                       live: hub.live,
                     ),
                   )
                 : null,
             heldWidth: _asksHere ? WideColumn.talk : null,
-            held: _asksHere
-                ? AskField(hub.desk)
-                : player == null
-                ? null
-                : StepAside(
-                    PlayerAside(
-                      session,
-                      player,
-                      home: selected == Destination.home,
-                    ),
-                    0,
-                  ),
+            over: _asksHere && _filmBar ? bar : null,
+            field: hub.desk.height,
+            held: _asksHere ? AskField(hub.desk) : bar,
             child: CollectionChrome(
               collectionBar,
               removedBook: removedBook,
@@ -1877,6 +1879,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                 active: selected == Destination.ask,
                 safeBottom: widget.safeBottom,
                 dock: dock,
+                bar: _filmBar,
                 talk: hub.talk,
                 live: hub.live,
               ),

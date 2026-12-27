@@ -217,6 +217,10 @@ class Screen:
             page.wait_for_timeout(900)
             expect(bar).to_be_visible()
         self.shot("minimized-elsewhere")
+        page.get_by_role("tab", name="Chats", exact=True).or_(button(page, "Chats")).first.click()
+        page.wait_for_timeout(900)
+        expect(bar).to_be_visible()
+        self.shot("minimized-in-chats")
         held = page.evaluate(HELD_UP)
         assert not {"pause", "emptied", "seeking"} & set(held["events"]) and abs(held["behind"]) < 150, held
         click(page, "Pause")
@@ -232,7 +236,7 @@ class Screen:
         assert after["same"] and after["events"].count("pause") == 1, after
         assert not {"emptied", "seeking"} & set(after["events"]), after
         assert abs(after["box"]["width"] - full["width"]) < 2, (full, after)
-        return f"the film's clock was {held['behind']:.0f} ms behind after shrinking and four tabs"
+        return f"the film's clock was {held['behind']:.0f} ms behind after shrinking and five tabs"
 
     def turn(self):
         """Lays a phone on its side. The film goes on and fills the new height."""
