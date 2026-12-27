@@ -254,6 +254,15 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     going(cx, &tv, "nothing", "expired")?;
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;
     refused(&redeem(cx, cx.reader(), "nothing")?, 404, "openrouter_handoff_invalid")?;
+    let made = cx.client.post(As::Cookie(&tv), &path, &json!({}))?.expect(200)?;
+    let reference = text(made.json()?, "reference")?;
+    let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
+    let flow = text(started.json()?, "flow")?;
+    complete(cx, &flow, &key("5e"))?.expect(200)?;
+    going(cx, &tv, &reference, "connected")?;
+    cx.client
+        .delete(cx.reader(), &format!("{BASE}/openrouter"))?
+        .expect(200)?;
     for _ in 0..3 {
         cx.client.post(cx.reader(), &path, &json!({}))?.expect(200)?;
     }
