@@ -39,8 +39,9 @@ class _SaidAfresh extends SingleChildRenderObjectWidget {
 class _RenderSaidAfresh extends RenderProxyBox {
   @override
   void attach(PipelineOwner owner) {
-    clearSemantics();
     super.attach(owner);
+    clearSemantics();
+    markNeedsSemanticsUpdate();
   }
 }
 
