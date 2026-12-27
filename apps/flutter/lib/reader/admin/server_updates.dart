@@ -58,27 +58,32 @@ class _ServerUpdatesState extends State<ServerUpdates>
   }
 
   Future<void> _start(String version) async {
-    final w = context.words;
-    final agreed = await showDecision(context, w.updatesAsk(version), [
-      w.updatesAskAway,
-      w.updatesAskSafe,
-    ], w.updatesConfirm);
+    final agreed = await showDecision(
+      context,
+      (w) => w.updatesAsk(version),
+      (w) => [w.updatesAskAway, w.updatesAskSafe],
+      (w) => w.updatesConfirm,
+    );
     if (agreed && mounted) {
       await _tell(() => _watch.start(version));
     }
   }
 
   Future<void> _goBack(EarlierVersion back) async {
-    final w = context.words;
-    final agreed = await showDecision(context, w.updatesBackAsk(back.version), [
-      if (back.keepsWriting)
-        w.updatesBackKeeps
-      else ...[
-        w.updatesBackBrings,
-        w.updatesBackFile,
-        w.updatesBackStays,
+    final agreed = await showDecision(
+      context,
+      (w) => w.updatesBackAsk(back.version),
+      (w) => [
+        if (back.keepsWriting)
+          w.updatesBackKeeps
+        else ...[
+          w.updatesBackBrings,
+          w.updatesBackFile,
+          w.updatesBackStays,
+        ],
       ],
-    ], w.updatesBackConfirm);
+      (w) => w.updatesBackConfirm,
+    );
     if (agreed && mounted) {
       await _tell(() => _watch.goBack(back.version));
     }

@@ -77,20 +77,19 @@ class _AgentProgramsState extends State<AgentPrograms> {
     final recipe = program.recipe!;
     final sure = await reviewProvider(
       context,
-      w.adminAgentAllowTitle(program.name),
+      (w) => w.adminAgentAllowTitle(program.name),
       [
         w.adminAgentAllowTerms(program.vendor, recipe['terms'] as String),
         if (recipe['reviewed'] != true) w.adminAgentNotReviewed(program.vendor),
         w.adminAgentAllowSources(listText(recipe['sources'])),
         w.adminProgramKeeps,
       ],
-      w.adminAgentAllowConfirm,
+      (w) => w.adminAgentAllowConfirm,
     );
     if (sure && mounted) await approve(program, true);
   }
 
   Future<void> open(AgentProgram program) async {
-    final w = context.words;
     final chosen = await showPanel<ProgramChoice>(
       context,
       ProgramDetails(program, widget.data['updates'] as String?),
@@ -107,9 +106,9 @@ class _AgentProgramsState extends State<AgentPrograms> {
       case ProgramChoice.turnOff:
         if (await confirm(
               context,
-              w.adminProgramTurnOffTitle(program.name),
-              w.adminProgramTurnOffHelp,
-              w.adminProgramTurnOff,
+              (w) => w.adminProgramTurnOffTitle(program.name),
+              (w) => w.adminProgramTurnOffHelp,
+              (w) => w.adminProgramTurnOff,
               destructive: true,
             ) &&
             mounted) {

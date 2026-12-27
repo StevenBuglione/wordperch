@@ -442,4 +442,10 @@
     </plurals>
     <string name="study_error_unproven">This answer didn’t pass WordPerch’s checks, so it isn’t shown.</string>
     <string name="study_error_settings">Your AI settings changed. You can still review the original passages, or start again.</string>
+    <string name="study_highlight_unread">Read through this highlight to explore its context.</string>
+    <string name="study_person_unmet">Nothing you’ve read so far names %1$s. Try the book’s own order.</string>
+    <string name="study_unread">Read a little more to unlock this review.</string>
+    <string name="study_too_short">This passage is too short for a useful quiz.</string>
+    <string name="study_quiz_done">Quiz already completed.</string>
+    <string name="study_quiz_changed">Your quiz changed on another device.</string>
 </resources>

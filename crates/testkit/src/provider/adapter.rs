@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use wordperch_core::language::Language;
 use wordperch_providers_api::{AccountProvider, Declaration as Shown};
 
 use super::{
@@ -34,10 +35,14 @@ pub fn disagreements(shown: &Shown, whole: &Declaration) -> Vec<String> {
     same("label", shown.label.to_string(), whole.label.clone());
     same("recipient", shown.recipient.to_string(), whole.recipient.clone());
     same("payer", shown.payer.to_string(), whole.payer.clone());
-    same("cost", shown.cost.to_string(), whole.disclosure.cost.clone());
+    same(
+        "cost",
+        shown.cost.pick(Language::English).to_owned(),
+        whole.disclosure.cost.clone(),
+    );
     same(
         "dataHandling",
-        shown.data_handling.to_string(),
+        shown.data_handling.pick(Language::English).to_owned(),
         whole.disclosure.data_handling.clone(),
     );
     let tasks = |list: Vec<(String, bool)>| format!("{list:?}");

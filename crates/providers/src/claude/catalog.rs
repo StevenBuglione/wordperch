@@ -3,7 +3,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tokio::time::Instant;
+use wordperch_core::language::Language;
 use wordperch_harness_api::Model;
+use wordperch_providers_api::terms::claude_model;
 
 use super::containers::{Program, Step};
 use super::{ClaudeModel, Inner};
@@ -74,7 +76,7 @@ fn usual() -> Vec<Model> {
         .map(|model| Model {
             id: model.alias().to_owned(),
             label: model.label().to_owned(),
-            about: Some(model.about().to_owned()),
+            about: claude_model(model.alias(), Language::English).map(str::to_owned),
             context: None,
             reasoning: true,
             images: false,

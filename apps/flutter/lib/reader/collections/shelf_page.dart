@@ -131,11 +131,11 @@ class _ShelfPageView extends State<ShelfPageView> {
   Future<void> delete() async {
     final ok = await confirmChange(
       context,
-      shelf?['kind'] == 'smart'
-          ? context.words.clientDeleteThisSmartShelf
-          : context.words.clientDeleteThisCollection,
-      context.words.clientItsBooksStayInYourLibrary,
-      context.words.settingsDelete,
+      (w) => shelf?['kind'] == 'smart'
+          ? w.clientDeleteThisSmartShelf
+          : w.clientDeleteThisCollection,
+      (w) => w.clientItsBooksStayInYourLibrary,
+      (w) => w.settingsDelete,
     );
     if (!ok || !mounted || busy) return;
     setState(() => busy = true);
@@ -360,7 +360,7 @@ class _ShelfPageView extends State<ShelfPageView> {
         ? null
         : findHint(context.words, find.within);
     return Subpage.flowing(
-      (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
+      (_) => (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
       actions: _actions(context),
       (context) => d.couch || d.abreast
           ? _wide(context, hint)

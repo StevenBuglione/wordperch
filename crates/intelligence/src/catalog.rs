@@ -3,12 +3,12 @@ use wordperch_core::utf16;
 
 pub use wordperch_intelligence_api::catalog::CHATGPT_CHOOSES;
 pub use wordperch_intelligence_api::catalog::ModelAccount;
-pub use wordperch_intelligence_api::catalog::PAID_OFF;
 pub use wordperch_intelligence_api::catalog::account;
 pub use wordperch_intelligence_api::catalog::account_of;
 pub use wordperch_intelligence_api::catalog::destination;
 pub use wordperch_intelligence_api::catalog::of;
 pub use wordperch_intelligence_api::catalog::open_router_account;
+pub use wordperch_intelligence_api::catalog::paid_off;
 pub use wordperch_intelligence_api::catalog::shown;
 pub use wordperch_intelligence_api::catalog::{Favorites, Model, ModelOption};
 pub use wordperch_intelligence_api::catalog::{Inputs, Models};

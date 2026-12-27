@@ -152,7 +152,7 @@ class _Review extends State<ProposalPage> {
     return PopScope(
       canPop: !busy,
       child: Subpage.flowing(
-        w.notesSuggestChanges,
+        (w) => w.notesSuggestChanges,
         (context) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 940),

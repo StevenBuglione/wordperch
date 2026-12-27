@@ -117,12 +117,12 @@ class AddingDesk {
       (await queue.files.choose(several: false)).firstOrNull;
 
   Future<bool> remove(BuildContext context, Arrival arrival) async {
-    final words = context.words;
     final sure = await confirm(
       context,
-      words.addingRemoveAsk(arrival.book?.title ?? arrival.name),
-      arrival.private ? words.addingRemoveYours : words.addingRemoveShared,
-      words.commonRemove,
+      (words) => words.addingRemoveAsk(arrival.book?.title ?? arrival.name),
+      (words) =>
+          arrival.private ? words.addingRemoveYours : words.addingRemoveShared,
+      (words) => words.commonRemove,
       destructive: true,
     );
     if (!sure || !context.mounted) return false;

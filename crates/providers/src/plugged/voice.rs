@@ -98,7 +98,7 @@ fn about(provider: &PluggedProvider) -> About {
         destination: supplied.supply.vendor.clone(),
         supplier: Some(supplied.supply.vendor.clone()),
         connects: Some(supplied.id.clone()),
-        kept: Some(supplied.kept.clone()),
+        kept: Some(supplied.kept.clone().into()),
         payer: if supplied.reader_pays {
             Payer::Reader
         } else {

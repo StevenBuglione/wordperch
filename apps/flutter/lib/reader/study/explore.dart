@@ -4,7 +4,6 @@ import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../asking_page.dart';
 import '../components.dart';
-import '../i18n/language.dart';
 import '../library_session.dart';
 
 Future<void> exploreQuestion(
@@ -23,7 +22,7 @@ Future<void> exploreQuestion(
         askingPage(
           context,
           session,
-          context.words.studyAsk,
+          (w) => w.studyAsk,
           book: book,
           question: prompt,
         ),

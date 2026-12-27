@@ -433,6 +433,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     } else {
         api.open_router.list().all().await.unwrap_or_default()
     };
+    let language = super::support::language(parts);
     let models = act(api, token, display, false, move |db, grant, _| {
         let settings = S::AiPreferences::read(db, &grant.id)?.settings;
         let chosen = S::AiThreads::chosen(db, &grant.id)?;
@@ -445,6 +446,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
             choosers: &choosers,
             listed: Some(&listed),
             open_router: &open_router,
+            language,
             ..catalog::Inputs::default()
         }))
     })

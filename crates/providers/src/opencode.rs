@@ -2,12 +2,14 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use wordperch_agents::supervisor::ImageFn;
+use wordperch_core::told::Told;
 
 use super::hosting::Hosting;
 use super::router::{self, Answer, OpenRouter, Prepared, Receipt};
 use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use wordperch_providers_api::gate::Usage;
+use wordperch_providers_api::terms;
 
 mod containers;
 mod image;
@@ -154,13 +156,8 @@ pub type ReaderRoute =
 
 pub fn declaration() -> Declaration {
     Declaration {
-        cost: "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. \
-               Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. A key \
-               without a credit limit is refused."
-            .into(),
-        data_handling: "The passages go through the AI sandbox on this server to OpenRouter and the one endpoint WordPerch names. Your key \
-                        stays in your vault on this server and never enters the sandbox."
-            .into(),
+        cost: Told::said(terms::open_router_cost),
+        data_handling: Told::said(terms::open_router_data),
         via: None,
         ..router::declaration()
     }

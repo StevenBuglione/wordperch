@@ -6,6 +6,7 @@ use axum::response::Response;
 use wordperch_contract::types::{
     OwnerVoice, PluginPayer, SpeechVoice, VoiceAgentChange, VoiceAgentInfo, VoiceAgents, VoiceProblem,
 };
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::voice::purpose::Purpose;
 use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
@@ -21,7 +22,7 @@ use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
 use crate::api::catalog;
-use crate::api::support::{cookie, error, query};
+use crate::api::support::{cookie, error, language, query};
 
 type Agent = Arc<dyn VoiceAgent>;
 
@@ -117,7 +118,7 @@ impl Listed {
         }
     }
 
-    fn shown(&self, waiting: &[OwnerVoice]) -> VoiceAgents {
+    fn shown(&self, waiting: &[OwnerVoice], language: Language) -> VoiceAgents {
         let turn_on = |found: &Found| waiting.iter().find(|voice| found.is(&voice.id)).cloned();
         let hidden = self.withheld.iter().filter(|found| turn_on(found).is_some());
         let shown = self.found.iter().chain(hidden);
@@ -127,7 +128,7 @@ impl Listed {
             agents: shown
                 .map(|found| VoiceAgentInfo {
                     turn_on: turn_on(found),
-                    ..told(found, self.voice(found))
+                    ..told(found, self.voice(found), language)
                 })
                 .collect(),
         }
@@ -138,7 +139,7 @@ pub(super) fn purposes() -> Vec<String> {
     Purpose::ALL.map(|purpose| purpose.code().to_owned()).to_vec()
 }
 
-fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
+fn told(found: &Found, voice: Option<String>, language: Language) -> VoiceAgentInfo {
     let (about, abilities) = (found.agent.about(), found.agent.abilities());
     let voices = abilities.voices.iter().map(|voice| SpeechVoice {
         id: voice.id.clone(),
@@ -152,7 +153,7 @@ fn told(found: &Found, voice: Option<String>) -> VoiceAgentInfo {
         destination: about.destination.clone(),
         provider: about.supplier.clone(),
         account: about.connects.clone(),
-        kept: about.kept.clone(),
+        kept: about.kept.as_ref().map(|kept| kept.pick(language).to_owned()),
         paid_by: match about.payer {
             Payer::Nobody => PluginPayer::Nobody,
             Payer::Owner => PluginPayer::Owner,
@@ -307,7 +308,7 @@ async fn answered_by<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str
 async fn shown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &str) -> Result<Response, Stop> {
     let waiting = private::waiting(api, parts, reader).await?;
     let listed = listed(api, reader).await?;
-    let mut shown = listed.shown(&waiting);
+    let mut shown = listed.shown(&waiting, language(parts));
     if listed.helped().next().is_some() {
         listed.answered(&mut shown, answered_by(api, parts, reader).await.as_deref());
     }
@@ -405,9 +406,9 @@ mod tests {
             off: false,
         };
         let ids = |shown: &VoiceAgents| shown.agents.iter().map(|agent| agent.id.clone()).collect::<Vec<_>>();
-        assert_eq!(ids(&listed.shown(&[])), ["near"]);
-        assert_eq!(ids(&listed.shown(&[waiting("other")])), ["near"]);
-        let shown = listed.shown(&[waiting("far")]);
+        assert_eq!(ids(&listed.shown(&[], Language::English)), ["near"]);
+        assert_eq!(ids(&listed.shown(&[waiting("other")], Language::English)), ["near"]);
+        let shown = listed.shown(&[waiting("far")], Language::English);
         assert_eq!(ids(&shown), ["near", "far"]);
         assert_eq!(shown.chosen.as_deref(), Some("near"));
         let [near, far] = shown.agents.as_slice() else {
@@ -431,7 +432,7 @@ mod tests {
             off: false,
         };
         assert_eq!(listed.helped().collect::<Vec<_>>(), ["helped"]);
-        let mut shown = listed.shown(&[]);
+        let mut shown = listed.shown(&[], Language::English);
         listed.answered(&mut shown, Some("Lantern"));
         let named = |shown: &VoiceAgents| {
             let names = shown.agents.iter().map(|agent| agent.answered_by.clone());
@@ -446,7 +447,7 @@ mod tests {
     fn every_voice_takes_a_purpose_and_says_whether_it_speaks_first() {
         for (id, first) in [("opens-first", true), ("near", false)] {
             let (voice, _) = found(id, None);
-            let told = told(&voice, None);
+            let told = told(&voice, None, Language::English);
             assert_eq!((told.purposes, told.speaks_first), (purposes(), Some(first)));
         }
         assert_eq!(purposes(), ["catchUp", "remember"]);
@@ -454,9 +455,16 @@ mod tests {
 
     #[test]
     fn a_providers_question_is_told_apart_from_a_missing_sign_in() {
-        let question = |code| told(&found("far", Some(refused(Obstacle::SignedOut, code))).0, None).question;
+        let question = |code| {
+            told(
+                &found("far", Some(refused(Obstacle::SignedOut, code))).0,
+                None,
+                Language::English,
+            )
+            .question
+        };
         assert!(question(QUESTION_WAITING));
         assert!(!question("signed_out"));
-        assert!(!told(&found("near", None).0, None).question);
+        assert!(!told(&found("near", None).0, None, Language::English).question);
     }
 }

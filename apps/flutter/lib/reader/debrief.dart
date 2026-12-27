@@ -122,7 +122,7 @@ class _Debrief extends State<Debrief> {
         askingPage(
           context,
           widget.session,
-          context.words.appTabAsk,
+          (w) => w.appTabAsk,
           book: widget.book,
           question: prompt,
         ),

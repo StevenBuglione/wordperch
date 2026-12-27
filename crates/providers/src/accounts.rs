@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::vault;
 use wordperch_agents::recipes::programs::PROGRAMS;
 use wordperch_agents::supervisor::ImageFn;
+use wordperch_core::told::Told;
 use wordperch_harness_api::{ProgramSignIn, Supplied};
 use wordperch_store::Store;
 
@@ -25,12 +26,6 @@ mod voices;
 
 pub use listed::OPENAI_WAITING;
 
-pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
-     their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server.";
-pub const OPENCODE_COST: &str = "With Free models only on, only free models answer and your key pays nothing. \
-     Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set.";
-pub const OPENCODE_DATA: &str = "Your server sends the passage you choose and your question to \
-     OpenRouter and the model's provider. Free models may keep and use what you send to improve their service.";
 const CHATGPT_SESSIONS: &str = "https://chatgpt.com/#settings/Security";
 const CLAUDE_SESSIONS: &str = "https://claude.ai/settings/claude-code";
 pub const FREE_BUSY: &str = "openrouter_free_busy";
@@ -127,7 +122,7 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
         .ending_access_at(Some(CHATGPT_SESSIONS.into()));
     let entry = Entry {
         slot: Some(vault::CODEX),
-        not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
+        not_for: Arc::new(move |reader: &str| (!check(reader)).then(codex_not_for_you)),
         ..entry("codex", "ChatGPT", "auth.openai.com", connections, "device_code")
     };
     (entry, provider)
@@ -249,10 +244,45 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     Entry {
         slot: Some(vault::OPENROUTER),
         harness: Some("opencode".into()),
-        cost: Some(OPENCODE_COST.into()),
-        data_handling: Some(OPENCODE_DATA.into()),
+        cost: Some(open_code_cost()),
+        data_handling: Some(open_code_data()),
         ..entry("openrouter", "OpenRouter", "openrouter.ai", connections, "api_key")
     }
+}
+
+pub fn codex_not_for_you() -> Told {
+    Told::said(|language| {
+        language.pick(
+            "Not available for your account yet. Only the person who runs this server can use their ChatGPT plan here \
+             until OpenAI says how other people's accounts may run on a shared server.",
+            "Todavía no está disponible para tu cuenta. Solo quien administra este servidor puede usar aquí su plan de \
+             ChatGPT, hasta que OpenAI diga cómo pueden funcionar las cuentas de otras personas en un servidor \
+             compartido.",
+        )
+    })
+}
+
+fn open_code_cost() -> Told {
+    Told::said(|language| {
+        language.pick(
+            "With Free models only on, only free models answer and your key pays nothing. Turned off, a paid model may \
+             answer from your own OpenRouter credits, within the limits you set.",
+            "Con Solo modelos gratuitos activado, solo responden modelos gratuitos y tu clave no paga nada. \
+             Desactivado, puede responder un modelo de pago con tus propios créditos de OpenRouter, dentro de los \
+             límites que pongas.",
+        )
+    })
+}
+
+fn open_code_data() -> Told {
+    Told::said(|language| {
+        language.pick(
+            "Your server sends the passage you choose and your question to OpenRouter and the model's provider. Free \
+             models may keep and use what you send to improve their service.",
+            "Tu servidor envía el pasaje que elijas y tu pregunta a OpenRouter y al proveedor del modelo. Los modelos \
+             gratuitos pueden guardar y usar lo que envíes para mejorar su servicio.",
+        )
+    })
 }
 
 fn refusal(owner: &ReaderOpenCode, preferences: &Preferences) -> Option<&'static str> {

@@ -216,40 +216,40 @@ class _AuthorDeskState extends State<AuthorDesk> {
       case AuthorChange.choosePicture:
         await _choosePicture();
       case AuthorChange.foundPicture:
-        if (!await _sure(foundPicture(words, _known), picture: true)) return;
+        if (!await _sure((w) => foundPicture(w, _known), picture: true)) return;
         _took(await _calls.adminAuthorPortraitFound(id: _id));
         if (mounted && _known?.portrait == null) {
           toast(context, words.libraryNoPictureFound);
         }
       case AuthorChange.removePicture:
-        if (!await _sure(words.libraryRemovePicture, picture: true)) return;
+        if (!await _sure((w) => w.libraryRemovePicture, picture: true)) return;
         _took(await _calls.adminAuthorPortraitRemove(id: _id));
       case AuthorChange.writeBiography:
         await _write();
       case AuthorChange.foundBiography:
-        if (!await _sure(foundBiography(words, _known))) return;
+        if (!await _sure((w) => foundBiography(w, _known))) return;
         _took(await _calls.adminAuthorBiographyFound(id: _id));
         if (mounted && _known?.biography == null) {
           toast(context, words.libraryNoBiographyFound);
         }
       case AuthorChange.removeBiography:
-        if (!await _sure(words.libraryRemoveBiography)) return;
+        if (!await _sure((w) => w.libraryRemoveBiography)) return;
         _took(await _calls.adminAuthorBiographyRemove(id: _id));
     }
   }
 
-  Future<bool> _sure(String title, {bool picture = false}) async {
+  Future<bool> _sure(Worded title, {bool picture = false}) async {
     final choices = _known?.choices;
     final own = picture
         ? choices?.portrait == AuthorChoicesPortrait.own
         : choices?.biography == AuthorChoicesBiography.own;
     if (!own) return true;
-    final words = context.words;
     final yes = await confirmChange(
       context,
-      '$title?',
-      picture ? words.libraryOwnPictureGoes : words.libraryOwnBiographyGoes,
-      words.libraryShelfDelete,
+      (words) => '${title(words)}?',
+      (words) =>
+          picture ? words.libraryOwnPictureGoes : words.libraryOwnBiographyGoes,
+      (words) => words.libraryShelfDelete,
     );
     return yes && mounted;
   }

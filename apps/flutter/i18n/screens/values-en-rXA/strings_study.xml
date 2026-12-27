@@ -383,4 +383,10 @@
     </plurals>
     <string name="study_error_unproven">⟦Ţĥîš åñšŵéŕ đîđñ’ţ þåšš ŴöŕđÞéŕçĥ’š çĥéçķš, šö îţ îšñ’ţ šĥöŵñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="study_error_settings">⟦Ýöûŕ ÅÎ šéţţîñĝš çĥåñĝéđ. Ýöû çåñ šţîļļ ŕéʋîéŵ ţĥé öŕîĝîñåļ þåššåĝéš, öŕ šţåŕţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="study_highlight_unread">⟦Ŕéåđ ţĥŕöûĝĥ ţĥîš ĥîĝĥļîĝĥţ ţö éхþļöŕé îţš çöñţéхţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="study_person_unmet">⟦Ñöţĥîñĝ ýöû’ʋé ŕéåđ šö ƒåŕ ñåɱéš %1$s. Ţŕý ţĥé ƀööķ’š öŵñ öŕđéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="study_unread">⟦Ŕéåđ å ļîţţļé ɱöŕé ţö ûñļöçķ ţĥîš ŕéʋîéŵ. ŏñé ţŵŏ ţĥŕé⟧</string>
+    <string name="study_too_short">⟦Ţĥîš þåššåĝé îš ţöö šĥöŕţ ƒöŕ å ûšéƒûļ ǫûîž. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="study_quiz_done">⟦Ǫûîž åļŕéåđý çöɱþļéţéđ. ŏñé ţŵŏ⟧</string>
+    <string name="study_quiz_changed">⟦Ýöûŕ ǫûîž çĥåñĝéđ öñ åñöţĥéŕ đéʋîçé. ŏñé ţŵŏ ţĥŕ⟧</string>
 </resources>

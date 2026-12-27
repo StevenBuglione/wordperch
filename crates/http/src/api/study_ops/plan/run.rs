@@ -284,8 +284,7 @@ pub(super) fn commit<S: Services>(
             .filter(|a| a.authorized(&now_reading))
             .unwrap_or_else(|| StudyPage {
                 record: latest.summary(),
-                message: Some("Your quiz changed on another device.".into()),
-                ..StudyPage::of("progress")
+                ..StudyPage::of("progress").saying("study_quiz_changed", "Your quiz changed on another device.")
             }));
     }
     let fresh = StudyPage {

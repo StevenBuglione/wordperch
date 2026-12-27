@@ -27,14 +27,14 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
     return null;
   }
   if (displayOf(c).mobile) {
-    return pickOne(c, c.words.ownerLibraryWhichFolder, {
+    return pickOne(c, (w) => w.ownerLibraryWhichFolder, {
       for (final option in options) option: option,
     });
   }
   return showDialog<String>(
     context: c,
     builder: (context) => SimpleDialog(
-      title: Text(c.words.adminFolderChoose),
+      title: Text(context.words.adminFolderChoose),
       children: [
         for (final option in options)
           SimpleDialogOption(
@@ -66,23 +66,22 @@ Future<FolderEdit?> askCorrection(
   BuildContext context,
   FolderMetadata meta,
 ) async {
-  final w = context.words;
-  final form = await ownerForm(context, w.ownerLibraryEditTitle, [
-    OwnerField('title', w.pagesHintTitle, value: meta.title),
+  final form = await ownerForm(context, (w) => w.ownerLibraryEditTitle, [
+    OwnerField('title', (w) => w.pagesHintTitle, value: meta.title),
     OwnerField(
       'authors',
-      w.ownerLibraryAuthors,
+      (w) => w.ownerLibraryAuthors,
       value: meta.authors.join('\n'),
       multiline: true,
       optional: true,
     ),
     OwnerField(
       'series',
-      w.ownerLibrarySeries,
+      (w) => w.ownerLibrarySeries,
       value: meta.series ?? '',
       optional: true,
     ),
-  ], detail: w.ownerLibraryEditNote);
+  ], detail: (w) => w.ownerLibraryEditNote);
   if (form == null) return null;
   final series = form['series']?.trim() ?? '';
   return FolderEdit(

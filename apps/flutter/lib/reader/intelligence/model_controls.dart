@@ -113,7 +113,7 @@ class _ModelControlsState extends State<ModelControls> {
     await openPreference<void>(
       context,
       Subpage.flowing(
-        context.words.settingsByFeature,
+        (w) => w.settingsByFeature,
         (context) => Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

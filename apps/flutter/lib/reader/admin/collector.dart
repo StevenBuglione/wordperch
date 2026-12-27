@@ -59,22 +59,21 @@ class _RecordsCollectorState extends State<RecordsCollector> {
   }
 
   Future<void> _choose(String? address) async {
-    final w = context.words;
-    final entered = await ownerForm(context, w.diagnosticsCollector, [
+    final entered = await ownerForm(context, (w) => w.diagnosticsCollector, [
       OwnerField(
         'address',
-        w.adminSpeechAddress,
+        (w) => w.adminSpeechAddress,
         value: address ?? '',
-        hint: w.diagnosticsCollectorHint,
+        hint: (w) => w.diagnosticsCollectorHint,
       ),
       OwnerField(
         'key',
-        w.diagnosticsCollectorKey,
+        (w) => w.diagnosticsCollectorKey,
         secret: true,
         optional: true,
-        hint: w.diagnosticsCollectorKeyHint,
+        hint: (w) => w.diagnosticsCollectorKeyHint,
       ),
-    ], detail: w.diagnosticsCollectorOffer);
+    ], detail: (w) => w.diagnosticsCollectorOffer);
     if (entered == null || !mounted) return;
     final key = entered['key'] ?? '';
     await _work(

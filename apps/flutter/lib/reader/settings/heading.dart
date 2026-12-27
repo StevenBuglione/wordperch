@@ -65,7 +65,7 @@ class PreferencePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!displayOf(context).mobile) {
-      return Subpage(title, content, actions: actions);
+      return Subpage((_) => title, content, actions: actions);
     }
     final header = SettingsHeading(title, actions: actions);
     return BesideGround(

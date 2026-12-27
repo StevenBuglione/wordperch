@@ -27,15 +27,13 @@ class LibraryChanges {
     if (!await addPart(c, api, need) || !c.mounted) return;
     final fields = await ownerForm(
       c,
-      replace ? c.words.ownerLibraryMove : c.words.adminConnectKavita,
+      (w) => replace ? w.ownerLibraryMove : w.adminConnectKavita,
       [
-        OwnerField('origin', c.words.setupKavitaAddress),
-        OwnerField('authKey', c.words.adminReplaceKey, secret: true),
+        OwnerField('origin', (w) => w.setupKavitaAddress),
+        OwnerField('authKey', (w) => w.adminReplaceKey, secret: true),
       ],
-      ok: replace
-          ? c.words.ownerLibraryMoveCheck
-          : c.words.adminAttentionConnect,
-      detail: replace ? c.words.ownerLibraryMoveNote : null,
+      ok: (w) => replace ? w.ownerLibraryMoveCheck : w.adminAttentionConnect,
+      detail: replace ? (w) => w.ownerLibraryMoveNote : null,
     );
     if (fields == null || !c.mounted) return;
     if (!replace) {
@@ -80,20 +78,27 @@ class LibraryChanges {
     if (!c.mounted || (readOnly && folder == null)) return;
     final values = await ownerForm(
       c,
-      title ?? c.words.ownerLibraryAddNamed('${kind['name']}'),
+      (w) => title ?? w.ownerLibraryAddNamed('${kind['name']}'),
       [
-        OwnerField('name', c.words.clientLibraryName, value: folder ?? ''),
+        OwnerField('name', (w) => w.clientLibraryName, value: folder ?? ''),
         if (!readOnly)
           OwnerField(
             'location',
-            kind['location'] as String,
-            hint: kind['example'] as String?,
+            (_) => kind['location'] as String,
+            hint: switch (kind['example']) {
+              final String example => (_) => example,
+              _ => null,
+            },
           ),
         if (kind['credential'] != null)
-          OwnerField('credential', kind['credential'] as String, secret: true),
+          OwnerField(
+            'credential',
+            (_) => kind['credential'] as String,
+            secret: true,
+          ),
       ],
-      ok: c.words.adminAddLibrary,
-      detail: kind['accounts'] == true ? c.words.ownerLibraryKeyNote : null,
+      ok: (w) => w.adminAddLibrary,
+      detail: kind['accounts'] == true ? (w) => w.ownerLibraryKeyNote : null,
     );
     if (!c.mounted || values == null) return;
     await page.send(
@@ -116,9 +121,9 @@ class LibraryChanges {
   }) async =>
       await confirm(
         context,
-        context.words.ownerLibraryRemoveTitle(name),
-        note ?? context.words.clientReadingPositionsAndNotesWillBeKept,
-        context.words.commonRemove,
+        (w) => w.ownerLibraryRemoveTitle(name),
+        (w) => note ?? w.clientReadingPositionsAndNotesWillBeKept,
+        (w) => w.commonRemove,
         destructive: true,
       ) &&
       await page.send(Operation.adminLibraryRemove, id: id);

@@ -1,4 +1,6 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::language::Language;
+use wordperch_providers_api::terms;
 use wordperch_store::{Error, Result};
 
 pub use crate::gate::CURRENCY;
@@ -11,8 +13,8 @@ struct Known {
     id: &'static str,
     label: &'static str,
     recipients: &'static [&'static str],
-    data_handling: &'static str,
-    cost: &'static str,
+    data_handling: fn(Language) -> &'static str,
+    cost: fn(Language) -> &'static str,
     keys_page: &'static str,
     metered: bool,
     limits_page: Option<&'static str>,
@@ -23,11 +25,8 @@ const KNOWN: [Known; 2] = [
         id: "openrouter",
         label: "OpenRouter",
         recipients: &["openrouter.ai"],
-        data_handling: "The passages go through the AI sandbox on this server to OpenRouter and the one endpoint WordPerch names. Your key \
-                        stays in your vault on this server and never enters the sandbox.",
-        cost: "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. \
-               Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. A key \
-               without a credit limit is refused.",
+        data_handling: terms::open_router_data,
+        cost: terms::open_router_cost,
         keys_page: "https://openrouter.ai/settings/keys",
         metered: true,
         limits_page: None,
@@ -36,8 +35,8 @@ const KNOWN: [Known; 2] = [
         id: "openai",
         label: "OpenAI API",
         recipients: &["api.openai.com"],
-        data_handling: "The passage goes to OpenAI's API with storage off. Your API organization's data settings apply.",
-        cost: "Billed to your own OpenAI API account at OpenAI's prices. WordPerch and your household pay nothing.",
+        data_handling: terms::open_ai_data,
+        cost: terms::open_ai_cost,
         keys_page: "https://platform.openai.com/api-keys",
         metered: false,
         limits_page: Some("https://platform.openai.com/settings/organization/limits"),
@@ -56,14 +55,14 @@ const DEFAULT: Bounds = Bounds {
     daily: 200_000,
 };
 
-pub fn terms(db: &Connection, reader: &str, provider: &str) -> Result<Terms> {
+pub fn terms(db: &Connection, reader: &str, provider: &str, language: Language) -> Result<Terms> {
     let entry = known(provider)?;
     Ok(Terms {
         provider: provider.to_owned(),
         label: entry.label,
         recipients: entry.recipients,
-        data_handling: entry.data_handling,
-        cost: entry.cost,
+        data_handling: (entry.data_handling)(language),
+        cost: (entry.cost)(language),
         keys_page: entry.keys_page,
         metered: entry.metered,
         limits_page: entry.limits_page,

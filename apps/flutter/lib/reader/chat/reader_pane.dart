@@ -51,29 +51,31 @@ Future<void> askFromReading(
   }
   await showPage<void>(
     context,
-    Scaffold(
-      backgroundColor: base,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: circle(
-                context.words.adminBackToReading,
-                Icons.arrow_back_ios_new,
-                () => Navigator.pop(context),
-                flat: true,
+    Builder(
+      builder: (context) => Scaffold(
+        backgroundColor: base,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: circle(
+                  context.words.adminBackToReading,
+                  Icons.arrow_back_ios_new,
+                  () => Navigator.pop(context),
+                  flat: true,
+                ),
               ),
-            ),
-            Expanded(
-              child: AskPage(
-                session,
-                book: book,
-                question: prompt,
-                askNow: prompt != null,
+              Expanded(
+                child: AskPage(
+                  session,
+                  book: book,
+                  question: prompt,
+                  askNow: prompt != null,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

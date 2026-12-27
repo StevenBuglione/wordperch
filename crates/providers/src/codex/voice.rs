@@ -2,6 +2,8 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
+use wordperch_core::told::Told;
 use wordperch_harness_api::{
     self as harness, Conversation, Input, Loaded, OperationKind, Outcome, Output, Values, WorkState,
 };
@@ -14,7 +16,7 @@ use super::early::Purpose;
 use super::run::{arguments, told};
 use super::webrtc::{PendingWebRtc, WebRtcSession};
 use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
-use crate::accounts::CODEX_NOT_FOR_YOU;
+use crate::accounts::codex_not_for_you;
 use crate::desk::{Connected, sharing};
 use crate::harness::Talk;
 use crate::settings::Settings;
@@ -33,7 +35,14 @@ static ABOUT: LazyLock<About> = LazyLock::new(|| About {
     destination: "OpenAI".to_owned(),
     supplier: Some("OpenAI".to_owned()),
     connects: Some(PROVIDER.to_owned()),
-    kept: Some("OpenAI follows your ChatGPT account's data settings".to_owned()),
+    kept: Some(Told::said(|language| {
+        language
+            .pick(
+                "OpenAI follows your ChatGPT account's data settings",
+                "OpenAI sigue los ajustes de datos de tu cuenta de ChatGPT",
+            )
+            .to_owned()
+    })),
     payer: Payer::Reader,
     asks: false,
     route: PROVIDER.to_owned(),
@@ -107,7 +116,12 @@ pub fn refusal(settings: Settings, db: &Connection, reader: &str) -> wordperch_s
         })
     };
     if (settings.codex_operator)(db)?.as_deref() != Some(reader) {
-        return Ok(refused(Obstacle::NotForYou, "codex_operator_only", CODEX_NOT_FOR_YOU));
+        let words = codex_not_for_you();
+        return Ok(refused(
+            Obstacle::NotForYou,
+            "codex_operator_only",
+            words.pick(Language::English),
+        ));
     }
     if (settings.codex_voice)(db)?.as_deref() != Some(reader) {
         return Ok(refused(Obstacle::Off, "codex_voice_off", OFF));

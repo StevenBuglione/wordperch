@@ -127,14 +127,13 @@ class _ChaptersPageState extends State<ChaptersPage> {
   );
 
   Future<void> apply(Set<int> chapters, BookMusicSet set) async {
-    final w = context.words;
     if (set == BookMusicSet.music) {
       await openInside<void>(
         context,
         MusicPicker(
           widget.session,
           choices,
-          purpose: chapters.length == 1
+          purpose: (w) => chapters.length == 1
               ? w.musicUseChapter
               : w.musicUseChapters(chapters.length, chapters.length),
           pick: (source, item) =>

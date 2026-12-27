@@ -212,25 +212,26 @@ class _KeyList extends InheritedWidget {
 }
 
 Future<void> showShortcuts(BuildContext context, PrimaryBar nav) {
-  final words = context.words;
   final foldable = WideRoom(MediaQuery.sizeOf(context).width).besides;
-  final everywhere = [
-    for (final key in wideKeys(context, nav, foldable: foldable))
-      (key.name, key.shown),
-    (words.wideShortcutBack, 'Esc'),
-  ];
   return showReaderSheet<void>(
     context: context,
     rounded: true,
     backgroundColor: Tones.of(context).raised,
     constraints: const BoxConstraints(maxWidth: UiSize.sheet),
-    builder: (_) => _Shortcuts({
-      words.wideShortcutsEverywhere: everywhere,
-      words.wideShortcutsReading: [
-        (words.wideShortcutPages, '←  →'),
-        (words.wideShortcutFind, shownKey('F')),
-      ],
-    }),
+    builder: (c) {
+      final words = c.words;
+      return _Shortcuts({
+        words.wideShortcutsEverywhere: [
+          for (final key in wideKeys(c, nav, foldable: foldable))
+            (key.name, key.shown),
+          (words.wideShortcutBack, 'Esc'),
+        ],
+        words.wideShortcutsReading: [
+          (words.wideShortcutPages, '←  →'),
+          (words.wideShortcutFind, shownKey('F')),
+        ],
+      });
+    },
   );
 }
 

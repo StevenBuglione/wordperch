@@ -126,7 +126,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
     final suggestions = Pending(pending, comparisons, retry: reload);
     if (displayOf(context).mobile) {
       return Subpage.flowing(
-        w.notesSuggestionsTitle,
+        (w) => w.notesSuggestionsTitle,
         (context) => ListView(
           padding: flowInsets(
             context,

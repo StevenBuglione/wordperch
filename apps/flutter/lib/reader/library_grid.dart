@@ -494,7 +494,7 @@ class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
         _ => libraryFilters(w)[status]!,
       };
       return Subpage.flowing(
-        title,
+        (_) => title,
         (context) => LibraryGround(
           FindPage(
             widget.session,

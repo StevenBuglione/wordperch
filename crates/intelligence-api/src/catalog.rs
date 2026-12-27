@@ -10,10 +10,12 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_providers_api::PAID_BY_USE;
 use wordperch_providers_api::catalog::on_plan;
 pub use wordperch_providers_api::catalog::{CHATGPT_CHOOSES, Model, ModelOption, account_of, shown};
+use wordperch_providers_api::terms::{chatgpt_chooses, claude_model};
 
 impl Wire for Model {
     fn wire(&self, mode: Mode) -> Value {
@@ -77,6 +79,7 @@ pub struct Inputs<'a> {
     pub choosers: &'a [String],
     pub listed: Option<&'a HashMap<String, Vec<Model>>>,
     pub open_router: &'a [Model],
+    pub language: Language,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +116,7 @@ impl Wire for ModelAccount {
 pub fn of(inputs: &Inputs<'_>) -> Models {
     let default_settings = Preferences::default();
     let settings = inputs.settings.unwrap_or(&default_settings);
+    let language = inputs.language;
     let accounts: Vec<ModelAccount> = inputs
         .options
         .iter()
@@ -120,11 +124,11 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
         .map(|o| {
             let listed = inputs.listed.and_then(|l| l.get(&o.id)).filter(|l| !l.is_empty());
             if inputs.choosers.contains(&o.id) {
-                open_router_account(o, settings, inputs.open_router)
+                open_router_account(o, settings, inputs.open_router, language)
             } else if let Some(listed) = listed {
-                listed_account(o, listed)
+                listed_account(o, listed, language)
             } else {
-                account(o)
+                account(o, language)
             }
         })
         .collect();
@@ -187,26 +191,56 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
     }
 }
 
-fn listed_account(option: &ModelOption, listed: &[Model]) -> ModelAccount {
-    let mut a = account(option);
+fn described(model: &Model, language: Language) -> Option<String> {
+    let said = model.description.as_deref()?;
+    let ours = if said == chatgpt_chooses(Language::English) {
+        Some(chatgpt_chooses(language))
+    } else if Some(said) == claude_model(&model.id, Language::English) {
+        claude_model(&model.id, language)
+    } else {
+        None
+    };
+    Some(ours.unwrap_or(said).to_owned())
+}
+
+fn labelled(label: &str, language: Language) -> &str {
+    match shown(label) {
+        CHATGPT_CHOOSES => language.pick(CHATGPT_CHOOSES, "Lo que elija ChatGPT"),
+        named => named,
+    }
+}
+
+fn paid_by(billing: &str, language: Language) -> String {
+    let account = account_of(billing);
+    let spanish = match account {
+        "your plan" => "tu plan",
+        "your account" => "tu cuenta",
+        _ => "tu clave",
+    };
+    language.pick(account, spanish).to_owned()
+}
+
+fn listed_account(option: &ModelOption, listed: &[Model], language: Language) -> ModelAccount {
+    let mut a = account(option, language);
     let why = a.models.first().and_then(|m| m.hint.clone());
     a.models = listed
         .iter()
-        .map(|m| {
-            if why.is_none() {
-                m.clone()
-            } else {
-                Model {
-                    hint: why.clone(),
-                    ..m.clone()
-                }
-            }
+        .map(|m| Model {
+            label: labelled(&m.label, language).to_owned(),
+            description: described(m, language),
+            hint: why.clone().or_else(|| m.hint.clone()),
+            ..m.clone()
         })
         .collect();
     a
 }
 
-pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed: &[Model]) -> ModelAccount {
+pub fn open_router_account(
+    option: &ModelOption,
+    settings: &Preferences,
+    listed: &[Model],
+    language: Language,
+) -> ModelAccount {
     let free_only = settings.open_router_free_only;
     let own = settings
         .open_router_free_model
@@ -218,7 +252,7 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
     } else {
         own.strip_suffix(":free").unwrap_or(&own).to_owned()
     };
-    let unavailable = hint(&option.status);
+    let unavailable = hint(&option.status, language);
     let first = listed.iter().find(|m| m.id == current).cloned().unwrap_or_else(|| {
         let free = current.ends_with(":free");
         let after = current.split_once('/').map_or(current.as_str(), |(_, rest)| rest);
@@ -234,7 +268,7 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
         .map(|m| {
             let why = unavailable
                 .clone()
-                .or_else(|| (free_only && !m.free).then(|| PAID_OFF.to_owned()));
+                .or_else(|| (free_only && !m.free).then(|| paid_off(language).to_owned()));
             Model { hint: why, ..m }
         })
         .collect();
@@ -243,17 +277,23 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
         provider: "openrouter".into(),
         label: option.service.clone(),
         monogram: monogram(&option.service),
-        account: (!free_only).then(|| account_of(&option.billing).to_owned()),
+        account: (!free_only).then(|| paid_by(&option.billing, language)),
         cost_line: if free_only {
-            "Free models only: no cost"
+            language.pick("Free models only: no cost", "Solo modelos gratuitos: sin coste")
         } else {
-            "Paid models use your key's credits"
+            language.pick(
+                "Paid models use your key's credits",
+                "Los modelos de pago usan los créditos de tu clave",
+            )
         }
         .into(),
         privacy_line: if free_only {
-            "Free models may keep what's sent"
+            free_keeps(language)
         } else {
-            "Paid models keep nothing; free ones may keep what's sent"
+            language.pick(
+                "Paid models keep nothing; free ones may keep what's sent",
+                "Los de pago no guardan nada; los gratuitos pueden guardar lo que se envía",
+            )
         }
         .into(),
         free: free_only,
@@ -262,27 +302,31 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
     }
 }
 
-pub fn account(option: &ModelOption) -> ModelAccount {
+pub fn account(option: &ModelOption, language: Language) -> ModelAccount {
     let free = option.label.ends_with(":free");
     let provider = option.destination.to_lowercase();
     let service = &option.service;
     let cost_line = if free || option.billing == "none" {
-        "No cost"
+        language.pick("No cost", "Sin coste")
     } else if on_plan(&option.billing) {
-        "Uses your plan's limits"
+        language.pick("Uses your plan's limits", "Usa los límites de tu plan")
     } else {
-        "Uses your key's credits"
+        language.pick("Uses your key's credits", "Usa los créditos de tu clave")
     };
     let privacy_line = if free {
-        "Free models may keep what's sent".to_owned()
+        free_keeps(language).to_owned()
     } else {
-        format!("Sent to {} under your account's settings", destination(&provider))
+        let to = destination(&provider);
+        match language {
+            Language::English => format!("Sent to {to} under your account's settings"),
+            Language::Spanish => format!("Se envía a {to} según los ajustes de tu cuenta"),
+        }
     };
     let model = Model {
-        hint: hint(&option.status),
+        hint: hint(&option.status, language),
         ..Model::named(
             &option.label,
-            shown(option.label.strip_suffix(":free").unwrap_or(&option.label)),
+            labelled(option.label.strip_suffix(":free").unwrap_or(&option.label), language),
             free,
             free.then_some("free"),
         )
@@ -291,12 +335,12 @@ pub fn account(option: &ModelOption) -> ModelAccount {
         id: option.id.clone(),
         provider,
         label: if free {
-            format!("Free · {service}")
+            format!("{} · {service}", language.pick("Free", "Gratis"))
         } else {
             service.clone()
         },
         monogram: monogram(service),
-        account: (!free).then(|| account_of(&option.billing).to_owned()),
+        account: (!free).then(|| paid_by(&option.billing, language)),
         cost_line: cost_line.to_owned(),
         privacy_line,
         free,
@@ -305,14 +349,27 @@ pub fn account(option: &ModelOption) -> ModelAccount {
     }
 }
 
-pub const PAID_OFF: &str = "Turn off Free models only in Settings to use paid models";
-
-pub fn hint(status: &str) -> Option<String> {
-    match status {
-        "ready" => None,
-        "needs_sign_in" => Some("Sign in again in Settings".into()),
-        _ => Some("Not reachable now".into()),
+pub const fn paid_off(language: Language) -> &'static str {
+    match language {
+        Language::English => "Turn off Free models only in Settings to use paid models",
+        Language::Spanish => "Desactiva Solo modelos gratuitos en Ajustes para usar modelos de pago",
     }
+}
+
+fn free_keeps(language: Language) -> &'static str {
+    language.pick(
+        "Free models may keep what's sent",
+        "Los modelos gratuitos pueden guardar lo que se envía",
+    )
+}
+
+pub fn hint(status: &str, language: Language) -> Option<String> {
+    let said = match status {
+        "ready" => return None,
+        "needs_sign_in" => language.pick("Sign in again in Settings", "Inicia sesión otra vez en Ajustes"),
+        _ => language.pick("Not reachable now", "Ahora no se puede contactar"),
+    };
+    Some(said.to_owned())
 }
 
 pub fn monogram(service: &str) -> String {
@@ -338,4 +395,29 @@ pub fn capitalized(text: &str) -> String {
 
 pub trait OpenRouterList<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn all(&self) -> impl Future<Output = Option<Vec<Model>>> + Send;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_our_own_words_about_a_model_are_translated() {
+        let told = |id: &str, said: &str| {
+            let model = Model {
+                description: Some(said.to_owned()),
+                ..Model::named(id, id, false, None)
+            };
+            described(&model, Language::Spanish).unwrap()
+        };
+        assert_eq!(
+            told("haiku", "Fastest, for quick questions."),
+            "El más rápido, para preguntas breves."
+        );
+        assert_eq!(
+            told("default", "ChatGPT picks the model for your plan."),
+            "ChatGPT elige el modelo según tu plan."
+        );
+        assert_eq!(told("haiku", "The company's own words."), "The company's own words.");
+    }
 }

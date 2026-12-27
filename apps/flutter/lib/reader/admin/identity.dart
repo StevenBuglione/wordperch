@@ -27,44 +27,44 @@ class OwnerIdentity extends StatelessWidget {
     Json data,
     OwnerSectionState page,
   ) async {
-    final input = await ownerForm(c, c.words.adminIdentityProvider, [
+    final input = await ownerForm(c, (w) => w.adminIdentityProvider, [
       OwnerField(
         'name',
-        c.words.adminName,
+        (w) => w.adminName,
         value: data['name'] as String? ?? '',
       ),
       OwnerField(
         'issuer',
-        c.words.adminIssuer,
+        (w) => w.adminIssuer,
         value: data['issuer'] as String? ?? '',
       ),
       OwnerField(
         'clientId',
-        c.words.adminClientId,
+        (w) => w.adminClientId,
         value: data['clientId'] as String? ?? '',
       ),
       OwnerField(
         'clientSecret',
-        c.words.adminClientSecret,
+        (w) => w.adminClientSecret,
         secret: true,
         optional: true,
-        hint: data['hasSecret'] == true
-            ? c.words.adminProviderKeepSecret
-            : c.words.adminProviderPublic,
+        hint: (w) => data['hasSecret'] == true
+            ? w.adminProviderKeepSecret
+            : w.adminProviderPublic,
       ),
       OwnerField(
         'adminGroups',
-        c.words.adminAdminGroups,
+        (w) => w.adminAdminGroups,
         optional: true,
         value: listText(data['adminGroups']),
-        hint: c.words.adminProviderAdmins,
+        hint: (w) => w.adminProviderAdmins,
       ),
       OwnerField(
         'readerGroups',
-        c.words.adminReaderGroups,
+        (w) => w.adminReaderGroups,
         optional: true,
         value: listText(data['readerGroups']),
-        hint: c.words.adminProviderCommas,
+        hint: (w) => w.adminProviderCommas,
       ),
     ]);
     if (input == null || !c.mounted) return;
@@ -124,9 +124,9 @@ class OwnerIdentity extends StatelessWidget {
                   onPressed: () async {
                     if (await confirm(
                       c,
-                      context.words.clientRemoveIdentityProvider,
-                      context.words.clientReadersWillNoLongerBeAbleTo,
-                      context.words.commonRemove,
+                      (w) => w.clientRemoveIdentityProvider,
+                      (w) => w.clientReadersWillNoLongerBeAbleTo,
+                      (w) => w.commonRemove,
                       destructive: true,
                     )) {
                       await page.send(Operation.removeAdminSignIn);
@@ -168,9 +168,9 @@ class _GroupsState extends State<_Groups> {
     leaving = true;
     final discard = await confirm(
       context,
-      context.words.commonDiscardChanges,
-      context.words.clientPendingGroups,
-      context.words.commonDiscard,
+      (w) => w.commonDiscardChanges,
+      (w) => w.clientPendingGroups,
+      (w) => w.commonDiscard,
       destructive: true,
     );
     leaving = false;
@@ -178,9 +178,9 @@ class _GroupsState extends State<_Groups> {
   }
 
   Future<void> add() async {
-    final result = await ownerForm(context, context.words.adminAddGroup, [
-      OwnerField('name', context.words.clientGroupName),
-    ], ok: context.words.adminAddGroup);
+    final result = await ownerForm(context, (w) => w.adminAddGroup, [
+      OwnerField('name', (w) => w.clientGroupName),
+    ], ok: (w) => w.adminAddGroup);
     if (!mounted || result == null) return;
     final name = result['name']!;
     if (rows.any((g) => g['group'] == name)) return;

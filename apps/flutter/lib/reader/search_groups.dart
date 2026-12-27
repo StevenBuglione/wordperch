@@ -211,6 +211,9 @@ class _GroupIndex extends State<GroupIndex> {
             : null,
       );
     }
-    return Subpage.flowing(title, (context) => LibraryGround(body(context, 0)));
+    return Subpage.flowing(
+      (_) => title,
+      (context) => LibraryGround(body(context, 0)),
+    );
   }
 }

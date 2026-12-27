@@ -25,12 +25,12 @@ Future<bool> removeShared(
     if (found == null) return toast(context, words.addingMovedOn);
     final sure = await confirm(
       context,
-      words.addingRemoveAsk(found.title),
-      [
+      (words) => words.addingRemoveAsk(found.title),
+      (words) => [
         if (found.by case final by?) words.addingSharedBy(by),
         found.stays ? words.addingRemoveStays : words.addingRemoveAll,
       ].join(' '),
-      words.commonRemove,
+      (words) => words.commonRemove,
       destructive: true,
     );
     if (!sure || !context.mounted) return;

@@ -104,7 +104,7 @@ class _WaitingState extends State<_Waiting> with KeepsFresh<_Waiting> {
   Future<void> _add(FolderUpload file) async {
     final id = await pickOne(
       context,
-      context.words.ownerLibraryAddTo(file.name_),
+      (w) => w.ownerLibraryAddTo(file.name_),
       widget.libraries,
     );
     if (id == null || !mounted) return;

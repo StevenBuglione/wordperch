@@ -16,9 +16,9 @@ Future<void> settleOtherCopy(
   if (there == null) return;
   final section = r.edition.chapters.indexOf(there.href);
   if (section < 0) return;
-  final choice = await askPlace(context, _said(context, r, there), [
-    (context.words.placeGoThere, WhichPlace.there),
-    (context.words.placeKeepHere, WhichPlace.here),
+  final choice = await askPlace(context, (w) => _said(w, r, there), [
+    ((w) => w.placeGoThere, WhichPlace.there),
+    ((w) => w.placeKeepHere, WhichPlace.here),
   ]);
   if (choice == null || !context.mounted) return;
   try {
@@ -31,8 +31,8 @@ Future<void> settleOtherCopy(
   } on Object catch (_) {}
 }
 
-String _said(BuildContext context, ReadingSession r, Checkpoint there) {
-  final words = context.words, names = BookNames(r, words);
+String _said(ReaderStrings words, ReadingSession r, Checkpoint there) {
+  final names = BookNames(r, words);
   final section = names.section(there.href);
   if (section == r.section) {
     return there.offset > r.offset

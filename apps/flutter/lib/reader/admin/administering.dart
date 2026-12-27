@@ -26,7 +26,7 @@ Future<({bool opened, T? value})> administering<T>(
           context,
           (given) async =>
               doorProblem(words, await door.openWithPassword(given)),
-          detail: reason,
+          detail: (_) => reason,
         ),
   );
   if (result == DoorResult.opened) return (opened: true, value: await work());

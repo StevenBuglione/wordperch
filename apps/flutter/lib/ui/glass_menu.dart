@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'closes_with_language.dart';
 import 'glass_surface.dart';
 import 'growing_menu.dart';
 import 'hold_slide.dart';
@@ -39,12 +40,14 @@ Future<T?> showGlassMenu<T>(
     origin: origin,
     beside: beside,
     width: displayOf(context).mobile ? MenuLook.widthOf(context) : width,
-    builder: (_) => GlassMenuChoices(
-      items,
-      origin: origin,
-      heading: heading,
-      top: top,
-      atChosen: beside,
+    builder: (_) => ClosesWithLanguage(
+      GlassMenuChoices(
+        items,
+        origin: origin,
+        heading: heading,
+        top: top,
+        atChosen: beside,
+      ),
     ),
   );
 }

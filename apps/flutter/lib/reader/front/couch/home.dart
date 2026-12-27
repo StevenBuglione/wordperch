@@ -171,7 +171,7 @@ class _CouchHomeState extends State<CouchHome> {
         title: switch (id) {
           'series' => words.libraryNextInYourSeries,
           'short' => words.libraryFinishTonight,
-          _ => homeTitle(context, id, row.title),
+          _ => homeTitle(context.words, id, row.title),
         },
         books: row.books,
       );

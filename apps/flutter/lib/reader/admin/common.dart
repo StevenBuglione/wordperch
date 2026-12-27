@@ -168,9 +168,9 @@ ButtonStyle? destructiveStyle(BuildContext context) =>
 
 Future<bool> confirm(
   BuildContext context,
-  String title,
-  String body,
-  String yes, {
+  Worded title,
+  Worded body,
+  Worded yes, {
   bool destructive = false,
 }) async =>
     await ownerDecision(context, title, body, yes, destructive: destructive) ??

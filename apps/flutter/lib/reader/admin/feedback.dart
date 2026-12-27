@@ -10,16 +10,16 @@ class OwnerFeedback extends StatelessWidget {
   final Api api;
   Future<void> reply(BuildContext c, OwnerSectionState page, Json item) async {
     final values =
-        await ownerForm(c, c.words.adminFeedbackReplyTo(item['reader']), [
-          OwnerField('body', c.words.adminReply, multiline: true),
+        await ownerForm(c, (w) => w.adminFeedbackReplyTo(item['reader']), [
+          OwnerField('body', (w) => w.adminReply, multiline: true),
           if (item['bookId'] != null)
             OwnerField(
               'chapter',
-              c.words.clientWaitUntilChapter,
+              (w) => w.clientWaitUntilChapter,
               optional: true,
-              hint: c.words.adminFeedbackSendNow,
+              hint: (w) => w.adminFeedbackSendNow,
             ),
-        ], ok: c.words.adminSendReply);
+        ], ok: (w) => w.adminSendReply);
     if (!c.mounted || values == null) return;
     final wait = values['chapter'] ?? '';
     final chapter = int.tryParse(wait);

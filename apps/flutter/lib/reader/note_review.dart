@@ -57,7 +57,7 @@ class _CardRound extends State<CardRound> {
           ? context.words.studyCardsNoneDue
           : context.words.studyCardsReviewed(at, at);
       return Subpage.flowing(
-        context.words.notesReview,
+        (w) => w.notesReview,
         (context) => Center(
           child: ListView(
             shrinkWrap: true,
@@ -98,7 +98,7 @@ class _CardRound extends State<CardRound> {
     }
     final card = round.card, entry = round.entry, days = round.days;
     return Subpage.flowing(
-      context.words.notesReview,
+      (w) => w.notesReview,
       (context) => Center(
         child: SingleChildScrollView(
           padding: flowInsets(context, const EdgeInsets.all(24)),

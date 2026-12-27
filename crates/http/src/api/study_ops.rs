@@ -463,10 +463,7 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         }
         let last = match ended {
             Ok(page) => page,
-            Err(Stop::Fail(Error::Failure(code)) | Stop::Library(code)) => StudyPage {
-                message: Some(plan::study_problem(code).to_owned()),
-                ..StudyPage::of("error")
-            },
+            Err(Stop::Fail(Error::Failure(code)) | Stop::Library(code)) => plan::study_problem(code),
             Err(_) => return,
         };
         drop(writer.write_all(line(&last).as_bytes()).await);

@@ -23,7 +23,7 @@ class GrantPage extends StatelessWidget {
         displayOf(context).couch ||
         (!agents && kind == ReaderGrant.agent)) {
       return Subpage(
-        context.words.settingsSectionLibrary,
+        (w) => w.settingsSectionLibrary,
         Notice(context.words.clientUnavailableOnThisDevice),
       );
     }
@@ -149,11 +149,6 @@ class _ActiveGrant extends StatelessWidget {
     final kind = store.kind,
         id = entry['id'] as String,
         label = entry['label'] as String;
-    final detail = switch (kind) {
-      ReaderGrant.app => context.words.connectRevokeAppNote,
-      ReaderGrant.agent => context.words.connectRevokeAgentNote,
-      ReaderGrant.script => context.words.connectRevokeKeyNote,
-    };
     return AccountGroup(label, [
       ListTile(title: Text(_summary(context.words, kind, entry))),
       if (kind == ReaderGrant.agent)
@@ -208,9 +203,13 @@ class _ActiveGrant extends StatelessWidget {
         onTap: () async {
           if (await confirmChange(
             context,
-            context.words.settingsRevokeTitle(label),
-            detail,
-            context.words.settingsRevoke,
+            (w) => w.settingsRevokeTitle(label),
+            (w) => switch (kind) {
+              ReaderGrant.app => w.connectRevokeAppNote,
+              ReaderGrant.agent => w.connectRevokeAgentNote,
+              ReaderGrant.script => w.connectRevokeKeyNote,
+            },
+            (w) => w.settingsRevoke,
           )) {
             await change(() => store.revoke(id));
           }

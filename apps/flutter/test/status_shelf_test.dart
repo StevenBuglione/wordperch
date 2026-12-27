@@ -78,7 +78,7 @@ void main() {
           final shelf = tester.widget<FrontLibrary>(front);
           showBookGrid(
             tester.element(front),
-            _long,
+            (_) => _long,
             CoverGrid(
               shelf.session,
               [

@@ -10,6 +10,7 @@ pub mod gate;
 pub mod readers;
 pub mod routes;
 pub mod task;
+pub mod terms;
 pub mod turns;
 pub mod why;
 
@@ -18,6 +19,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use wordperch_core::db::Db;
+use wordperch_core::told::Told;
 
 pub use codes::code;
 
@@ -195,8 +197,8 @@ pub struct Declaration {
     pub recipient: Text,
     pub payer: Text,
     pub tasks: Vec<Capability>,
-    pub cost: Text,
-    pub data_handling: Text,
+    pub cost: Told,
+    pub data_handling: Told,
     pub monogram: Option<Text>,
     pub via: Option<Text>,
 }

@@ -19,9 +19,9 @@ enum _Paused { resume, remove }
 
 Future<bool> _mobile(BuildContext context, int bytes) => confirmNote(
   context,
-  context.words.libraryKeepMobileTitle,
-  context.words.libraryKeepMobileBody(sizeLabel(bytes)),
-  context.words.libraryKeepMobile,
+  (w) => w.libraryKeepMobileTitle,
+  (w) => w.libraryKeepMobileBody(sizeLabel(bytes)),
+  (w) => w.libraryKeepMobile,
   destructive: false,
 );
 
@@ -122,9 +122,9 @@ class RecordingKeep extends ChangeNotifier {
       if (waits == SoundWait.wifi) return allowMobile(context, keeper, id);
       final sure = await confirmNote(
         context,
-        words.libraryKeepStopTitle,
-        words.libraryKeepStopBody,
-        words.libraryKeepStop,
+        (words) => words.libraryKeepStopTitle,
+        (words) => words.libraryKeepStopBody,
+        (words) => words.libraryKeepStop,
         destructive: true,
       );
       if (sure) await keeper.stop(id);
@@ -156,28 +156,27 @@ class RecordingKeep extends ChangeNotifier {
     SoundKeeper keeper,
     double done,
   ) async {
-    final words = context.words;
     void Function() say(BuildContext c, _Paused answer) =>
         () => Navigator.pop(c, answer);
     final answer = await showCupertinoDialog<_Paused>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: Text(words.libraryKeepPausedTitle),
-        content: Text(words.libraryKeepPausedBody((100 * done).floor())),
+        title: Text(c.words.libraryKeepPausedTitle),
+        content: Text(c.words.libraryKeepPausedBody((100 * done).floor())),
         actions: [
           DialogChoice(
             isDefaultAction: true,
             onPressed: say(c, _Paused.resume),
-            child: Text(words.libraryKeepResume),
+            child: Text(c.words.libraryKeepResume),
           ),
           DialogChoice(
             isDestructiveAction: true,
             onPressed: say(c, _Paused.remove),
-            child: Text(words.clientRemoveDownload),
+            child: Text(c.words.clientRemoveDownload),
           ),
           DialogChoice(
             onPressed: () => Navigator.pop(c),
-            child: Text(words.commonCancel),
+            child: Text(c.words.commonCancel),
           ),
         ],
       ),
@@ -192,14 +191,14 @@ class RecordingKeep extends ChangeNotifier {
     AudiobookDetails details, {
     required bool free,
   }) async {
-    final words = context.words, bytes = KeptRecording.sizeOf(details);
+    final bytes = KeptRecording.sizeOf(details);
     if (!free) return _mobile(context, bytes);
     if (bytes <= SoundKeeper.large) return true;
     return confirmNote(
       context,
-      words.libraryKeepLargeTitle(sizeLabel(bytes)),
-      words.libraryKeepLargeBody,
-      words.libraryKeepOnDevice,
+      (words) => words.libraryKeepLargeTitle(sizeLabel(bytes)),
+      (words) => words.libraryKeepLargeBody,
+      (words) => words.libraryKeepOnDevice,
       destructive: false,
     );
   }

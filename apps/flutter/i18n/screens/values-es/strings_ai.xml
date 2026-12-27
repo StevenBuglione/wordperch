@@ -231,6 +231,7 @@
     <string name="ai_model_show_all">Mostrar los %1$d</string>
     <string name="ai_model_no_match">Ningún modelo coincide con «%1$s»</string>
     <string name="ai_model_context">Contexto de %1$s</string>
+    <string name="ai_model_price">%1$s de entrada · %2$s de salida por millón</string>
     <string name="ai_model_free">Gratis</string>
     <string name="ai_model_reasoning">Razona</string>
     <string name="ai_model_tools">Herramientas</string>
@@ -446,4 +447,68 @@
     </plurals>
     <string name="ai_model_everywhere">Todas las funciones usan %1$s, salvo que elijas otro modelo en Por función.</string>
     <string name="ai_model_by_default">Las funciones usan tu modelo predeterminado, salvo que elijas otro en Por función.</string>
+    <string name="ai_look_helpers_doing">Mirando tus ayudantes</string>
+    <string name="ai_look_helpers_done">Miró tus ayudantes</string>
+    <string name="ai_look_helper_doing">Mirando uno de tus ayudantes</string>
+    <string name="ai_look_helper_done">Miró uno de tus ayudantes</string>
+    <string name="ai_look_helper_change_doing">Preparando un cambio en tu ayudante</string>
+    <string name="ai_look_helper_change_done">Preparó un cambio en tu ayudante</string>
+    <string name="ai_look_name_doing">Buscando un nombre</string>
+    <string name="ai_look_name_done">Buscó un nombre</string>
+    <string name="ai_look_on_screen">El pasaje de la pantalla</string>
+    <string name="ai_look_read">Leído</string>
+    <string name="ai_look_written">Escrito</string>
+    <string name="ai_look_changed">Cambiado</string>
+    <string name="ai_look_undone">Deshecho</string>
+    <string name="ai_look_undone_partly">Deshecho, salvo lo que cambiaste después</string>
+    <string name="ai_look_kept">Guardado</string>
+    <string name="ai_look_removed">Quitado</string>
+    <string name="ai_look_left">Se quedó como estaba</string>
+    <string name="ai_look_waits">Espera a que elijas «Quedármelo»</string>
+    <string name="ai_look_kept_book">Guardado para los chats de este libro</string>
+    <string name="ai_look_kept_project">Guardado para los chats de este proyecto</string>
+    <string name="ai_look_forgotten_book">Olvidado en los chats de este libro</string>
+    <string name="ai_look_forgotten_project">Olvidado en los chats de este proyecto</string>
+    <plurals name="ai_look_books">
+        <item quantity="one">%1$d libro</item>
+        <item quantity="other">%1$d libros</item>
+    </plurals>
+    <plurals name="ai_look_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+    <plurals name="ai_look_chats">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
+    <plurals name="ai_look_helpers">
+        <item quantity="one">%1$d ayudante</item>
+        <item quantity="other">%1$d ayudantes</item>
+    </plurals>
+    <plurals name="ai_look_chapters">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="ai_step_not_in_project">Ese libro no está abierto en este proyecto</string>
+    <string name="ai_step_helper_private">Usa un libro que es privado para la IA</string>
+    <string name="ai_step_helpers_off">Los ayudantes están desactivados para ti en este servidor</string>
+    <string name="ai_step_looking">Buscándolo</string>
+    <string name="ai_step_read_both">Leyó %1$s y %2$s</string>
+    <string name="ai_step_sent_message">Envió tu mensaje a %1$s</string>
+    <string name="ai_step_sent_notes">Envió tus notas a %1$s</string>
+    <string name="ai_step_sent_details">Envió los datos del libro a %1$s</string>
+    <plurals name="ai_step_sent_passages">
+        <item quantity="one">Envió %1$d pasaje a %2$s</item>
+        <item quantity="other">Envió %1$d pasajes a %2$s</item>
+    </plurals>
+    <plurals name="ai_step_read_notes">
+        <item quantity="one">Leyó %1$d nota</item>
+        <item quantity="other">Leyó %1$d notas</item>
+    </plurals>
+    <plurals name="ai_step_read_passages">
+        <item quantity="one">Leyó %1$d pasaje</item>
+        <item quantity="other">Leyó %1$d pasajes</item>
+    </plurals>
+    <string name="ai_job_translate">Traducir «%1$s»</string>
+    <string name="ai_job_define">Definir «%1$s»</string>
 </resources>

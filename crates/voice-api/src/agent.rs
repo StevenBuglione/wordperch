@@ -2,6 +2,7 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use crate::live::Behind;
+use wordperch_core::told::Told;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Thinking, VoiceName, VoiceSpec};
 
 pub const SAMPLE_RATE: u32 = 24_000;
@@ -40,7 +41,7 @@ pub struct About {
     pub destination: String,
     pub supplier: Option<String>,
     pub connects: Option<String>,
-    pub kept: Option<String>,
+    pub kept: Option<Told>,
     pub payer: Payer,
     pub asks: bool,
     pub route: String,

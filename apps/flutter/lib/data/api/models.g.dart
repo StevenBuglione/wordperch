@@ -25575,6 +25575,7 @@ final class StudyPage {
     this.preparing,
     this.cached,
     this.message,
+    this.code,
     this.requested,
     this.from,
     this.person,
@@ -25594,6 +25595,7 @@ final class StudyPage {
     preparing: switch (json['preparing']) { null => null, final v => v as bool },
     cached: switch (json['cached']) { null => null, final v => v as bool },
     message: switch (json['message']) { null => null, final v => v as String },
+    code: switch (json['code']) { null => null, final v => v as String },
     requested: switch (json['requested']) { null => null, final v => (v as num).toInt() },
     from: switch (json['from']) { null => null, final v => (v as num).toInt() },
     person: switch (json['person']) { null => null, final v => v as String },
@@ -25612,6 +25614,7 @@ final class StudyPage {
   final bool? preparing;
   final bool? cached;
   final String? message;
+  final String? code;
   final int? requested;
   final int? from;
   final String? person;
@@ -25630,6 +25633,7 @@ final class StudyPage {
     if (preparing != null) 'preparing': preparing!,
     if (cached != null) 'cached': cached!,
     if (message != null) 'message': message!,
+    if (code != null) 'code': code!,
     if (requested != null) 'requested': requested!,
     if (from != null) 'from': from!,
     if (person != null) 'person': person!,
@@ -29203,10 +29207,12 @@ final class WordLookup {
     this.definition,
     this.definedBy,
     this.defineReason,
+    this.defineCode,
     this.translateTo,
     this.translation,
     this.sentenceTranslation,
     this.translateReason,
+    this.translateCode,
     this.upTo,
     this.count,
     this.firstChapter,
@@ -29220,10 +29226,12 @@ final class WordLookup {
     definition: switch (json['definition']) { null => null, final v => v as String },
     definedBy: switch (json['definedBy']) { null => null, final v => v as String },
     defineReason: switch (json['defineReason']) { null => null, final v => v as String },
+    defineCode: switch (json['defineCode']) { null => null, final v => v as String },
     translateTo: switch (json['translateTo']) { null => null, final v => v as String },
     translation: switch (json['translation']) { null => null, final v => v as String },
     sentenceTranslation: switch (json['sentenceTranslation']) { null => null, final v => v as String },
     translateReason: switch (json['translateReason']) { null => null, final v => v as String },
+    translateCode: switch (json['translateCode']) { null => null, final v => v as String },
     upTo: switch (json['upTo']) { null => null, final v => (v as num).toInt() },
     count: switch (json['count']) { null => null, final v => (v as num).toInt() },
     firstChapter: switch (json['firstChapter']) { null => null, final v => (v as num).toInt() },
@@ -29236,10 +29244,12 @@ final class WordLookup {
   final String? definition;
   final String? definedBy;
   final String? defineReason;
+  final String? defineCode;
   final String? translateTo;
   final String? translation;
   final String? sentenceTranslation;
   final String? translateReason;
+  final String? translateCode;
   final int? upTo;
   final int? count;
   final int? firstChapter;
@@ -29252,10 +29262,12 @@ final class WordLookup {
     if (definition != null) 'definition': definition!,
     if (definedBy != null) 'definedBy': definedBy!,
     if (defineReason != null) 'defineReason': defineReason!,
+    if (defineCode != null) 'defineCode': defineCode!,
     if (translateTo != null) 'translateTo': translateTo!,
     if (translation != null) 'translation': translation!,
     if (sentenceTranslation != null) 'sentenceTranslation': sentenceTranslation!,
     if (translateReason != null) 'translateReason': translateReason!,
+    if (translateCode != null) 'translateCode': translateCode!,
     if (upTo != null) 'upTo': upTo!,
     if (count != null) 'count': count!,
     if (firstChapter != null) 'firstChapter': firstChapter!,

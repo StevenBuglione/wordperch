@@ -62,7 +62,7 @@ class AuthorShelves extends StatelessWidget {
               ? null
               : () => showBookGrid(
                   context,
-                  title,
+                  (_) => title,
                   CoverGrid(session, group.value, open, framed: true),
                 ),
         );

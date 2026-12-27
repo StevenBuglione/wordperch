@@ -11,7 +11,7 @@ import 'library_session.dart';
 Widget askingPage(
   BuildContext context,
   LibrarySession session,
-  String title, {
+  Worded title, {
   required CatalogBook book,
   String? question,
 }) => newChatOn(context)
@@ -37,4 +37,4 @@ Widget savedChatPage(
   String thread,
 ) => newChatOn(context)
     ? ChatRoute(session, thread: thread)
-    : Subpage(context.words.appTabAsk, AskPage(session, thread: thread));
+    : Subpage((w) => w.appTabAsk, AskPage(session, thread: thread));

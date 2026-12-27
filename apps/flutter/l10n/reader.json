@@ -2517,7 +2517,7 @@
   },
   "composerAskAnything": {
     "en": "Ask anything",
-    "es": "Pregunta lo que quieras"
+    "es": "Pregunta algo"
   },
   "composerFollowUp": {
     "en": "Ask a follow-up",
@@ -2525,7 +2525,7 @@
   },
   "composerAnswering": {
     "en": "Write the next question",
-    "es": "Escribe la siguiente pregunta"
+    "es": "Siguiente pregunta"
   },
   "composerOffline": {
     "en": "You’re offline",
@@ -5993,7 +5993,7 @@
   },
   "pagesFindOrName": {
     "en": "Find a page or name a new one",
-    "es": "Busca una página o nombra una nueva"
+    "es": "Busca o crea una página"
   },
   "pagesNewNamed": {
     "en": "New page: %1$s",
@@ -8037,7 +8037,7 @@
   },
   "couchFocusSpeed": {
     "en": "Focus speed",
-    "es": "Velocidad de Focus"
+    "es": "Velocidad de Enfoque"
   },
   "couchListenSpeed": {
     "en": "Listening speed",
@@ -8097,7 +8097,7 @@
   },
   "couchFocusNote": {
     "en": "How fast words come in Focus. You can always change it while you read.",
-    "es": "A qué ritmo llegan las palabras en Focus. Siempre puedes cambiarlo mientras lees."
+    "es": "A qué ritmo llegan las palabras en Enfoque. Siempre puedes cambiarlo mientras lees."
   },
   "couchListenNote": {
     "en": "How fast books are read aloud.",
@@ -8973,7 +8973,7 @@
   },
   "tvPauseFocusHere": {
     "en": "Focus from here",
-    "es": "Focus desde aquí"
+    "es": "Enfoque desde aquí"
   },
   "listenElsewhereNamed": {
     "en": "%1$s is further on in this book.",
@@ -9929,7 +9929,7 @@
   },
   "findTheseFilms": {
     "en": "Search films and series",
-    "es": "Busca en películas y series"
+    "es": "Buscar películas"
   },
   "findTheseCollections": {
     "en": "Search these collections",

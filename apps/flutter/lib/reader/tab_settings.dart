@@ -40,7 +40,7 @@ class TabSettings extends StatelessWidget {
       location: const ReaderLocation(['settings', 'home']),
     );
     return Subpage.flowing(
-      words.settingsSectionPersonalize,
+      (w) => w.settingsSectionPersonalize,
       (context) => ListView(
         padding: flowInsets(
           context,

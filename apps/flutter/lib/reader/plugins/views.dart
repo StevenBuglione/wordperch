@@ -59,7 +59,7 @@ class _PluginSurfaceState extends State<PluginSurface> {
                   onTap: () => showPage<void>(
                     context,
                     Subpage.flowing(
-                      v.title,
+                      (_) => v.title,
                       (context) => Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(

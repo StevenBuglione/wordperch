@@ -11,6 +11,10 @@ fn page(mode: &str, message: &str) -> StudyPage {
     }
 }
 
+fn said(code: &str) -> String {
+    plan::study_problem(code).message.unwrap()
+}
+
 async fn lines(response: Response) -> Vec<String> {
     let body = response.into_body().collect().await.unwrap().to_bytes();
     String::from_utf8(body.to_vec())
@@ -55,10 +59,13 @@ async fn a_study_stream_shows_partial_pages_in_order_before_the_last() {
 
 #[test]
 fn a_failed_study_says_what_happened() {
-    assert!(plan::study_problem("claude_account").starts_with("Your Claude plan"));
-    assert!(plan::study_problem("codex_unavailable").starts_with("ChatGPT didn"));
-    assert!(plan::study_problem(STALE).starts_with("Your reading place or AI settings changed"));
-    assert!(!plan::study_problem("openrouter_account").contains("<S>"));
+    assert!(said("claude_account").starts_with("Your Claude plan"));
+    assert!(said("codex_unavailable").starts_with("ChatGPT didn"));
+    assert!(said(STALE).starts_with("Your reading place or AI settings changed"));
+    assert!(!said("openrouter_account").contains("<S>"));
+    let code = |code: &str| plan::study_problem(code).code.unwrap();
+    assert_eq!(code("claude_account"), "claude_account");
+    assert_eq!(code("invalid_question"), "intelligence_conflict");
 }
 
 fn account() -> wordperch_intelligence_api::study::operations::Account {

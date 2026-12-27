@@ -6,6 +6,7 @@ use tokio::sync::OwnedMutexGuard;
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::CredentialsOutcome;
+use wordperch_core::told::Told;
 use wordperch_harness_api::{Loaded, Model};
 use zeroize::Zeroizing;
 
@@ -142,10 +143,18 @@ pub fn declaration() -> Declaration {
         recipient: "openai".into(),
         payer: "chatgpt-plan".into(),
         tasks: written_tasks(),
-        cost: "Uses your own ChatGPT plan's allowance. WordPerch and your household pay nothing.".into(),
-        data_handling: "Your question and the passages it needs go to OpenAI, under your ChatGPT \
-            account's data settings."
-            .into(),
+        cost: Told::said(|language| {
+            language.pick(
+                "Uses your own ChatGPT plan's allowance. WordPerch and your household pay nothing.",
+                "Usa lo que incluye tu propio plan de ChatGPT. Ni WordPerch ni tu hogar pagan nada.",
+            )
+        }),
+        data_handling: Told::said(|language| {
+            language.pick(
+                "Your question and the passages it needs go to OpenAI, under your ChatGPT account's data settings.",
+                "Tu pregunta y los pasajes que necesita van a OpenAI, según los ajustes de datos de tu cuenta de ChatGPT.",
+            )
+        }),
         monogram: Some("CG".into()),
         via: None,
     }

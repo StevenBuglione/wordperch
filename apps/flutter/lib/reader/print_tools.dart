@@ -34,7 +34,7 @@ Future<Bookmark?> printBookmarks(
                 child: Semantics(
                   header: true,
                   child: text(
-                    context.words.readerBookmarks,
+                    c.words.readerBookmarks,
                     21,
                     bold: true,
                     phone: PhoneText.lead,

@@ -927,16 +927,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       final leave = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(context.words.clientCouldnTSaveThisPlace),
+          title: Text(c.words.clientCouldnTSaveThisPlace),
           content: Text(humanError(e)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.studyKeepReading),
+              child: Text(c.words.studyKeepReading),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(context.words.clientLeaveWithoutSaving),
+              child: Text(c.words.clientLeaveWithoutSaving),
             ),
           ],
         ),

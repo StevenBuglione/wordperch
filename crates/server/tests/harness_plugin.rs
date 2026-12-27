@@ -36,6 +36,7 @@ use wordperch_agents::runtime::{AgentRuntime, Installation};
 use wordperch_agents::service::Engines;
 use wordperch_agents::sha256;
 use wordperch_agents::updates::HarnessPlan;
+use wordperch_core::language::Language;
 use wordperch_harness_api::{Harnesses, Loaded, Pending, Supplied};
 use wordperch_plugins::harness::Installed;
 use wordperch_providers::hosting::Hosting;
@@ -265,6 +266,7 @@ async fn a_program_from_a_plugin_answers_after_the_owner_accepts_its_terms() {
     assert!(
         declared
             .data_handling
+            .pick(Language::English)
             .ends_with("WordPerch hasn't reviewed this program.")
     );
     assert_eq!(provider.status("ann").await.unwrap(), AccountStatus::SignedOut);
