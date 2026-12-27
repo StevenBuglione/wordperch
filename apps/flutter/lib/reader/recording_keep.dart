@@ -15,6 +15,45 @@ import 'note_history.dart';
 
 enum _Paused { resume, remove }
 
+Future<bool> _mobile(BuildContext context, int bytes) => confirmNote(
+  context,
+  context.words.libraryKeepMobileTitle,
+  context.words.libraryKeepMobileBody(sizeLabel(bytes)),
+  context.words.libraryKeepMobile,
+  destructive: false,
+);
+
+Future<void> allowMobile(
+  BuildContext context,
+  SoundKeeper keeper,
+  String id,
+) async {
+  final one = await keeper.kept.of(id);
+  if (one == null || !context.mounted) return;
+  if (await _mobile(context, one.bytes)) await keeper.allowMetered(id);
+}
+
+Future<void> resumeSaving(
+  BuildContext context,
+  Downloads downloads,
+  String id,
+) async {
+  final keeper = downloads.keeper!, one = await keeper.kept.of(id);
+  if (one == null) return;
+  final ask = !one.metered && !await downloads.network.unmetered();
+  if (!context.mounted || ask && !await _mobile(context, one.bytes)) return;
+  await keeper.resume(id, metered: ask);
+}
+
+String savingSaid(ReaderStrings words, double done, SoundWait? waits) {
+  final percent = (100 * done).floor();
+  return switch (waits) {
+    SoundWait.wifi => words.libraryKeepWaitsWifi(percent),
+    SoundWait.server => words.libraryKeepWaitsServer(percent),
+    null => words.clientSavingPercent(percent),
+  };
+}
+
 class RecordingKeep extends ChangeNotifier {
   RecordingKeep(this.downloads, this.book) : id = book.recording!.id {
     keeper?.addListener(_changed);
@@ -78,7 +117,7 @@ class RecordingKeep extends ChangeNotifier {
       return;
     }
     if (progress != null) {
-      if (waits == SoundWait.wifi) return _allow(context, keeper);
+      if (waits == SoundWait.wifi) return allowMobile(context, keeper, id);
       final sure = await confirmNote(
         context,
         words.libraryKeepStopTitle,
@@ -137,11 +176,7 @@ class RecordingKeep extends ChangeNotifier {
     );
     if (answer == _Paused.remove) return keeper.stop(id);
     if (answer != _Paused.resume) return;
-    final one = await keeper.kept.of(id);
-    if (one == null) return;
-    final ask = !one.metered && !await downloads.network.unmetered();
-    if (!context.mounted || ask && !await _mobile(context, one.bytes)) return;
-    await keeper.resume(id, metered: ask);
+    if (context.mounted) await resumeSaving(context, downloads, id);
   }
 
   Future<bool> _agreed(
@@ -161,26 +196,8 @@ class RecordingKeep extends ChangeNotifier {
     );
   }
 
-  Future<bool> _mobile(BuildContext context, int bytes) => confirmNote(
-    context,
-    context.words.libraryKeepMobileTitle,
-    context.words.libraryKeepMobileBody(sizeLabel(bytes)),
-    context.words.libraryKeepMobile,
-    destructive: false,
-  );
-
-  Future<void> _allow(BuildContext context, SoundKeeper keeper) async {
-    final one = await keeper.kept.of(id);
-    if (one == null || !context.mounted) return;
-    if (await _mobile(context, one.bytes)) await keeper.allowMetered(id);
-  }
-
   String? said(ReaderStrings words) => switch ((progress, trouble, saved)) {
-    (final done?, _, _) => switch (waits) {
-      SoundWait.wifi => words.libraryKeepWaitsWifi((100 * done).floor()),
-      SoundWait.server => words.libraryKeepWaitsServer((100 * done).floor()),
-      null => words.clientSavingPercent((100 * done).floor()),
-    },
+    (final done?, _, _) => savingSaid(words, done, waits),
     _ when paused != null => words.libraryKeepPaused((100 * paused!).floor()),
     (_, SoundTrouble.room, _) => words.appSaveNoRoom,
     (_, SoundTrouble.failed, _) => words.appSaveFailed,

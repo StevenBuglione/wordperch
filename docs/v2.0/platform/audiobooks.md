@@ -126,6 +126,7 @@ What a reader chooses for a recording belongs to the recording and not to the te
 
 A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
 
+- Settings → Saved books lists recordings still being saved and paused ones too, for example "Paused, 40%", and counts what they already take up. A tap pauses or goes on. A swipe or a long press removes one, and on a wide screen there is also a Remove button.
 - Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. No recording is kept without being asked for.
 - `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
 - A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.

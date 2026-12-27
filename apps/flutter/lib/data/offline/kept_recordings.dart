@@ -98,6 +98,25 @@ class KeptRecording implements KeptItem {
   );
 }
 
+class StartedRecording implements KeptItem {
+  const StartedRecording(this.one, this.share);
+  final KeptRecording one;
+  final double share;
+
+  @override
+  String get id => one.id;
+  @override
+  CatalogBook get book => one.book;
+  @override
+  int get bytes => (share * one.bytes).round();
+  @override
+  int get date => one.date;
+  @override
+  bool get automatic => false;
+  @override
+  bool get waiting => one.waiting;
+}
+
 class KeptRecordings {
   KeptRecordings(this.store, this.files, this.owner);
   final QueueStore store;
@@ -119,6 +138,11 @@ class KeptRecordings {
   Future<List<KeptRecording>> list() async => [
     for (final one in await all())
       if (one.whole) one,
+  ];
+
+  Future<List<StartedRecording>> started() async => [
+    for (final one in await all())
+      if (!one.whole) StartedRecording(one, await share(one)),
   ];
 
   Future<KeptRecording?> of(String id) async =>
