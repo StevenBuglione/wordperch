@@ -42,6 +42,48 @@ Use the [release plan](planning.md#plan-a-release) to check scope and unresolved
 
 For an approved household batch, follow [the one-command update guide](../../deploy/household/README.md#update-the-server-browser-and-iphone-together). Use `./tools/release/household update` for the server, browser and configured iPhone. Use `push-iphone` to retry only the active build on that device. Run these locally. It builds the Rust server with Nix and the Flutter web reader, and `rollback` returns to the previous build.
 
+## Merge the first release
+
+Checked on December 27, 2026. Nothing on the release PR was changed. **Don't merge [PR #1](https://github.com/StevenBuglione/wordperch/pull/1) as it stands**, for two reasons.
+
+**It would close unfinished issues.** Release Please writes ", closes" before every issue that a commit's footer names, also for `Refs #80`. GitHub reads that in the PR's text and closes those issues when the PR is merged. On December 27 it had 31 on its list, and 17 of them were open. The squash commit takes the PR's text too, so the same words would be there a second time.
+
+**Its list is not the first release's.** Release Please looks back 500 commits. The PR names 201 changes, all from the last day, out of about 2,500 since the start. Raising `commit-search-depth` doesn't help: the whole list would have about 500,000 characters, and a GitHub release holds 125,000.
+
+### Stop the closing words
+
+No setting changes the word. Newer versions write ", refs", which closes nothing. Our pinned action, 5.0.2, names such a version in its package file, but the program it ships was built from an older one (17.6.1). In 5.0.3 and later the shipped program has the change.
+
+1. The owner allows `googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc` (5.0.4) under **Settings → Actions → General**, beside the current one.
+2. Change the pin in [the workflow](../../.github/workflows/release-please.yml) and push it to `main`. That run writes the PR's text again.
+3. Check that GitHub would close nothing, with the command below. Then take the old action off the list.
+
+Rewriting old commits isn't needed. `Refs #80` stays the right footer. To write only for people, name the issue in the middle of a sentence: only a footer counts.
+
+This was read in the code of both versions, and the change was tried on a copy of the PR's text. The new version hasn't run here.
+
+### On the day
+
+1. Stop pushing to `main` until the release is out. Each push writes the PR's text again and undoes step 2.
+2. Put [the notes for readers](../v2.0/first-release-notes.md) into the PR's text in place of the list. Keep the first line, both `---` lines, the line below the second one, and the heading `## 0.1.0 (date)` as they are. Release Please finds the version in that heading and makes the release's text from what stands between the two lines. Without step 1 of the part above, this is also what removes the closing words.
+3. Ask GitHub what it would close. The answer has to be `0`:
+
+   ```sh
+   gh api graphql -f query='{repository(owner:"StevenBuglione",name:"wordperch"){pullRequest(number:1){closingIssuesReferences(first:1){totalCount}}}}' --jq .data.repository.pullRequest.closingIssuesReferences.totalCount
+   ```
+
+4. With the owner's yes, merge with a message of your own, so that the PR's text doesn't become the commit's. `HEAD` is the PR's last commit, the one that was tested:
+
+   ```sh
+   gh pr merge 1 --squash --match-head-commit HEAD --subject "chore(main): release 0.1.0" --body "The first beta."
+   ```
+
+5. Check the workflow run, the tag `v0.1.0`, the release's text, and that no issue was closed. Then go on with [Making a release](../v2.0/platform/server-manager.md#making-a-release). Until the signed files are uploaded, the install command finds nothing.
+
+`/release-notes` on each server shows `CHANGELOG.md`, which still holds the generated list. To show the notes there too, change that file on the PR's branch in step 2, before the checks run on its last commit.
+
+Not tried: editing the text and merging, because that would be the release itself.
+
 ## Say what's new
 
 The app's Updates page shows what a version brings from the release's own notes. Before packing the [server's bundle](../v2.0/platform/server-manager.md#the-bundle), write `deploy/whats-new/<version>.txt`: one plain sentence per line, for people who read, at most 12 lines of 200 characters. The bundle carries them under its signature. Without that file the page leaves the section out.
