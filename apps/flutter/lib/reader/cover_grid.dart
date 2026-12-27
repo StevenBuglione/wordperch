@@ -13,7 +13,8 @@ import 'collection_chrome.dart';
 import 'components.dart';
 import 'cover_press.dart';
 import 'cover_stage.dart';
-import 'front/parts.dart' show readingGold;
+import 'front/book_shelf.dart' show ShelfRow;
+import 'front/parts.dart' show CoversShown, coversShown, readingGold;
 import 'front/reading_length.dart';
 import 'library_session.dart';
 import 'settings/heading.dart';
@@ -76,6 +77,21 @@ class CoverGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    final shown = coversShown(context);
+    if (shown == CoversShown.list) {
+      return SliverList.builder(
+        itemCount: books.length,
+        itemBuilder: (context, i) => ShelfRow(
+          session,
+          books[i],
+          open,
+          linked: true,
+          last: i == books.length - 1,
+          key: ValueKey(books[i].id),
+        ),
+      );
+    }
+    final pairs = shown == CoversShown.pairs;
     final spacing = d.spacing;
     final rowGap = d.wide && !d.couch ? 27.0 : spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
@@ -99,6 +115,9 @@ class CoverGrid extends StatelessWidget {
           final width = box.crossAxisExtent;
           if (width == lastWidth && grid != null) return grid!;
           lastWidth = width;
+          if (pairs) {
+            return _pairs((width - spacing) / 2, spacing, rowGap, track);
+          }
           final columns = d.roomy
               ? WideLibrary.across(context, width)
               : math.min(
@@ -124,6 +143,7 @@ class CoverGrid extends StatelessWidget {
               open,
               h,
               track,
+              pairs: false,
               key: ValueKey(books[i].id),
             ),
           );
@@ -131,6 +151,31 @@ class CoverGrid extends StatelessWidget {
       ),
     );
   }
+
+  Widget _pairs(double wide, double spacing, double rowGap, double track) =>
+      SliverList.separated(
+        itemCount: (books.length + 1) ~/ 2,
+        separatorBuilder: (_, _) => gap(rowGap),
+        itemBuilder: (context, row) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: spacing,
+          children: [
+            for (final book in books.skip(row * 2).take(2))
+              SizedBox(
+                width: wide,
+                child: _LibraryTile(
+                  session,
+                  book,
+                  open,
+                  wide / .68,
+                  track,
+                  pairs: true,
+                  key: ValueKey(book.id),
+                ),
+              ),
+          ],
+        ),
+      );
 }
 
 class _LibraryTile extends StatelessWidget {
@@ -140,12 +185,14 @@ class _LibraryTile extends StatelessWidget {
     this.open,
     this.height,
     this.track, {
+    required this.pairs,
     super.key,
   });
   final CatalogBook book;
   final LibrarySession session;
   final BookAction open;
   final double height, track;
+  final bool pairs;
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -208,7 +255,7 @@ class _LibraryTile extends StatelessWidget {
             tracking: -.3,
             color: Tones.of(context).ink,
           ),
-          lines: 2,
+          lines: pairs ? 3 : 2,
         ),
         if (book.author != null)
           text(
@@ -218,7 +265,7 @@ class _LibraryTile extends StatelessWidget {
                 : displayOf(context).panelLayout
                 ? 16
                 : onPhone(context, 13, 14),
-            lines: 1,
+            lines: pairs ? 3 : 1,
             color: muted,
           ),
       ],
