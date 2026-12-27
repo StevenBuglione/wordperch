@@ -4,6 +4,7 @@ import '../../../data/catalog.dart';
 import '../../../kit.dart';
 import '../../book_year.dart';
 import '../../front/couch/tales.dart';
+import '../../front/seated_cover.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_session.dart';
@@ -31,43 +32,67 @@ class PauseInfo extends StatelessWidget {
     initialData: BookTales.of(session).now(book),
     builder: (context, found) {
       final tale = found.requireData;
-      return PauseFacts(_facts(context, context.words, tale), tale.about);
+      return PauseFacts(
+        SeatedCover(session, CoverRef.of(book), PauseStrip.tall, marked: false),
+        book.title,
+        _facts(context, context.words, tale),
+        tale.about,
+      );
     },
   );
 }
 
 class PauseFacts extends StatelessWidget {
-  const PauseFacts(this.facts, this.about, {super.key});
-  final String facts;
+  const PauseFacts(
+    this.picture,
+    this.title,
+    this.facts,
+    this.about, {
+    super.key,
+  });
+  final Widget? picture;
+  final String title, facts;
   final String? about;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 36,
+    children: [
+      ?picture,
+      Expanded(child: _words(context)),
+    ],
+  );
+
+  Widget _words(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      gap(6),
-      FittedWords(
-        facts,
-        27,
-        weight: FontWeight.w600,
-        height: 1.25,
-        lines: 1,
-        book: false,
-      ),
-      gap(14),
+      _line(title, 34, FontWeight.w700),
+      gap(4),
+      _line(facts, 25, FontWeight.w600),
+      gap(12),
       if (about case final about?)
         Expanded(
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.15,
             child: text(
               about,
-              29,
-              height: 1.4,
+              27,
+              height: 1.36,
               color: white.withValues(alpha: .86),
-              lines: 4,
+              lines: 3,
             ),
           ),
         ),
     ],
+  );
+
+  Widget _line(String said, double size, FontWeight weight) => FittedWords(
+    said,
+    size,
+    weight: weight,
+    height: 1.25,
+    lines: 1,
+    book: false,
   );
 }

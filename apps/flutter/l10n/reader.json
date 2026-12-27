@@ -1,4 +1,8 @@
 {
+  "couchCannotPlay": {
+    "en": "Can’t play",
+    "es": "No disponible"
+  },
   "couchHowWasIt": {
     "en": "How was it?",
     "es": "¿Qué te pareció?"

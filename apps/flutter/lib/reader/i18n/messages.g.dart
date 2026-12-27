@@ -2082,6 +2082,7 @@ class ReaderStrings {
   String couchBookOf(Object? v1, Object? v2) => _language == 'es' ? "$v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ƀööķ $v2 ŏñ⟧" : "$v1, book $v2";
   String couchBookOfSeries(Object? v1, Object? v2) => _language == 'es' ? "Serie $v1, libro $v2" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šéŕîéš, ƀööķ $v2 ŏñé⟧" : "$v1 series, book $v2";
   String get couchByBook => _language == 'es' ? "Por libro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓý ƀööķ ŏñ⟧" : "By book";
+  String get couchCannotPlay => _language == 'es' ? "No disponible" : kDebugMode && _language == 'en-XA' ? "⟦Çåñ’ţ þļåý ŏñé⟧" : "Can’t play";
   String couchCardsMany(Object? v1) => _language == 'es' ? "Repasaste $v1 tarjetas. Volverán cuando sea el momento." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵéñţ ţĥŕöûĝĥ $v1 çåŕđš. Ţĥéý çöɱé ƀåçķ ŵĥéñ îţ’š ţîɱé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "You went through $v1 cards. They come back when it’s time.";
   String get couchCardsOne => _language == 'es' ? "Repasaste 1 tarjeta. Volverá cuando sea el momento." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ŵéñţ ţĥŕöûĝĥ 1 çåŕđ. Îţ çöɱéš ƀåçķ ŵĥéñ îţ’š ţîɱé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "You went through 1 card. It comes back when it’s time.";
   String get couchCatchUp => _language == 'es' ? "Ponme al día" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ɱé ûþ ŏñé⟧" : "Catch me up";

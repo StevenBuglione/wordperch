@@ -155,7 +155,11 @@ class _ChoicesState<T> extends State<GlassMenuChoices<T>>
         : onPhone(context, UiCorner.cell, 15.0);
     final warning = Theme.of(context).colorScheme.error;
     final items = current?.submenu ?? widget.items;
-    final initial = tv ? items.whereType<GlassMenuItem<T>>().firstOrNull : null;
+    final all = items.whereType<GlassMenuItem<T>>();
+    final chosen = widget.atChosen
+        ? all.where((item) => item.checked == true).firstOrNull
+        : null;
+    final initial = tv ? chosen ?? all.firstOrNull : null;
     return IconTheme.merge(
       data: IconThemeData(color: Tones.of(context).ink),
       child: Column(
