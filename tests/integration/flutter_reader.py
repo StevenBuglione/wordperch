@@ -85,8 +85,18 @@ def click(page, name):
 
 
 def older_notes(page):
-    """On a phone, every highlight and note is one step inside the Notes tab."""
-    page.get_by_role("button", name=re.compile("^All highlights and notes")).first.click()
+    """Every highlight and note is one step inside the Notes tab, below the newest ones."""
+    every = page.get_by_role("button", name=re.compile(f"^{WORDS.pagesAll}")).first
+    expect(page.get_by_role("heading", name=WORDS.appTabNotes, exact=True).first).to_be_attached()
+    page.wait_for_timeout(600)
+    size = page.viewport_size
+    for _ in range(8):
+        if every.count():
+            break
+        page.mouse.move(size["width"] * .6, size["height"] * .6)
+        page.mouse.wheel(0, 300)
+        page.wait_for_timeout(300)
+    every.click()
     page.wait_for_timeout(600)
 
 
