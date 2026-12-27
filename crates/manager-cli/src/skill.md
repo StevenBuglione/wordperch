@@ -54,7 +54,7 @@ The answer's `result.parts` says what is done and what isn't. Then:
    wordperch setup --tailscale family --json --no-wait
    ```
 
-3. If `result.person` is there, show the person its `reason` and `link`, and its `qr` in a fixed-width block if it has one. Each run with `--no-wait` makes a new setup link and ends the one before, so show the latest. A Tailscale link comes before the setup link. There can be up to three, one after another.
+3. If `result.person` is there, show the person its `reason` and `link`. If this chat can show pictures, also show the file named in `qrPicture`, which is the link as a QR code. Use `qr`, the same code in text, only if the person reads you in a terminal, because it often can't be scanned elsewhere. The picture holds the link: don't copy or send it anywhere else. WordPerch removes it. Each run with `--no-wait` makes a new setup link and ends the one before, so show the latest. A Tailscale link comes before the setup link. There can be up to three, one after another.
 4. Wait for them. This ends when they have finished, or when the link stops working after 15 minutes. It is safe to stop and run again.
 
    ```
