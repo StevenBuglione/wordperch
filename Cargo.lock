@@ -7551,6 +7551,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wordperch-accounts",
+ "wordperch-accounts-api",
  "wordperch-address",
  "wordperch-address-api",
  "wordperch-agents",

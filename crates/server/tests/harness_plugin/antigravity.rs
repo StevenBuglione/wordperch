@@ -18,7 +18,7 @@ use super::stand_in::{ANSWER, Agy, CHOSEN, FIRST, HOLD};
 use super::{PASSAGE, PluggedProvider, VENDORS_FILE, World, command, package, question, world};
 
 pub(super) const ID: &str = "wordperch-antigravity";
-const CODE: &str = "4/0synthetic-code";
+pub(super) const CODE: &str = "4/0synthetic-code";
 const PAGE: &str = "https://accounts.google.com/o/oauth2/auth?client_id=synthetic";
 const SETTINGS: &str = ".gemini/antigravity-cli/settings.json";
 

@@ -14,6 +14,7 @@ import 'left_access.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
+import 'sign_in_history.dart';
 
 class PhoneAccountPage extends StatelessWidget {
   const PhoneAccountPage(
@@ -128,6 +129,7 @@ class PhoneAccountPage extends StatelessWidget {
               onTap: () => openProvider(context, a.accessPage),
             ),
         ]),
+      if (list.personal) SignInHistory(a),
       if (here && removable)
         PhoneGroup([
           SettingsItem(

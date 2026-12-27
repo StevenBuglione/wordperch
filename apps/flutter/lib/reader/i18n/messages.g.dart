@@ -1131,6 +1131,13 @@ class ReaderStrings {
   String get aiGroupThisWeek => _language == 'es' ? "Esta semana" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŵééķ ŏñé⟧" : "This week";
   String get aiGroupToday => _language == 'es' ? "Hoy" : kDebugMode && _language == 'en-XA' ? "⟦Ţöđåý ŏñ⟧" : "Today";
   String get aiGroupYesterday => _language == 'es' ? "Ayer" : kDebugMode && _language == 'en-XA' ? "⟦Ýéšţéŕđåý ŏñé⟧" : "Yesterday";
+  String get aiHistoryIn => _language == 'es' ? "Sesión iniciada" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñéđ îñ ŏñé⟧" : "Signed in";
+  String get aiHistoryKeyIn => _language == 'es' ? "Clave añadida" : kDebugMode && _language == 'en-XA' ? "⟦Ķéý åđđéđ ŏñé⟧" : "Key added";
+  String get aiHistoryKeyOut => _language == 'es' ? "Clave quitada" : kDebugMode && _language == 'en-XA' ? "⟦Ķéý ŕéɱöʋéđ ŏñé⟧" : "Key removed";
+  String aiHistoryKeyRefused(Object? v1) => _language == 'es' ? "$v1 rechazó la clave" : kDebugMode && _language == 'en-XA' ? "⟦$v1 ŕéƒûšéđ ţĥé ķéý ŏñé ţ⟧" : "$v1 refused the key";
+  String get aiHistoryOut => _language == 'es' ? "Sesión cerrada" : kDebugMode && _language == 'en-XA' ? "⟦Šîĝñéđ öûţ ŏñé⟧" : "Signed out";
+  String aiHistoryRefused(Object? v1) => _language == 'es' ? "$v1 pidió iniciar sesión de nuevo" : kDebugMode && _language == 'en-XA' ? "⟦$v1 åšķéđ ƒöŕ å ñéŵ šîĝñ-îñ ŏñé ţŵŏ⟧" : "$v1 asked for a new sign-in";
+  String get aiHistoryTitle => _language == 'es' ? "Inicios de sesión recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ šîĝñ-îñš ŏñé⟧" : "Recent sign-ins";
   String get aiIndicatorDone => _language == 'es' ? "Listo" : kDebugMode && _language == 'en-XA' ? "⟦Đöñé ŏ⟧" : "Done";
   String aiModelChipDescription(Object? v1) => _language == 'es' ? "Modelo: $v1. Cambiar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöđéļ: $v1. Çĥåñĝé ŏñé⟧" : "Model: $v1. Change";
   String aiModelContext(Object? v1) => _language == 'es' ? "Contexto de $v1" : kDebugMode && _language == 'en-XA' ? "⟦$v1 çöñţéхţ ŏñ⟧" : "$v1 context";
