@@ -46,7 +46,7 @@ For an approved household batch, follow [the one-command update guide](../../dep
 
 Checked on December 27, 2026. Nothing on the release PR was changed. **Don't merge [PR #1](https://github.com/StevenBuglione/wordperch/pull/1) as it stands**, for two reasons.
 
-**It would close unfinished issues.** Release Please writes ", closes" before every issue that a commit's footer names, also for `Refs #80`. GitHub reads that in the PR's text and closes those issues when the PR is merged. The list grows with every push: on December 27 it went from 31 issues, 17 of them open, to 36 with 22 open. The squash commit takes the PR's text too, so the same words would be there a second time.
+**It would close unfinished issues.** Release Please writes ", closes" before every issue that a commit's footer names, also for `Refs #80`. GitHub reads that in the PR's text and closes those issues when the PR is merged. The list grows with every push: on December 27 it went from 31 issues, 17 of them open, to 37 with 29 open. The squash commit takes the PR's text too, so the same words would be there a second time.
 
 **Its list is not the first release's.** Release Please looks back 500 commits. The PR names 201 changes, all from the last day, out of about 2,500 since the start. Raising `commit-search-depth` doesn't help: the whole list would have about 500,000 characters, and a GitHub release holds 125,000.
 

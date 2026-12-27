@@ -18,11 +18,11 @@ The server is close: it installs, updates, goes back and restores without losing
 **Waits for the owner:**
 
 - The release key: make it, keep it safe, and sign.
-- Which open issues can wait. On December 27 there were more than 150 open ones.
+- Which open issues can wait. On December 27 there were about 150 open ones.
 - Whether readers may use their own Claude plan ([#69](https://github.com/StevenBuglione/wordperch/issues/69)), and whether anyone but the owner may use a ChatGPT plan ([#170](https://github.com/StevenBuglione/wordperch/issues/170)).
 - Whether the licence texts and the archive of sources may be published with the release ([#347](https://github.com/StevenBuglione/wordperch/issues/347)).
 - Whether asking to join and signing in with Google, Microsoft or GitHub can wait ([#336](https://github.com/StevenBuglione/wordperch/issues/336), [#335](https://github.com/StevenBuglione/wordperch/issues/335)).
-- One sitting with an iPhone, the TV and a computer, estimated at 52 minutes for the part that has to be done.
+- One sitting with an iPhone, the TV and a computer. A [throwaway server](../contributing/sitting-machine.md) and [made-up books for it](../contributing/one-sitting.md) are ready.
 - The yes to [merge the release PR](../contributing/releases.md#merge-the-first-release).
 
 **Nobody has it, as far as we know:** a real Android phone, an iPad, an Android tablet, a Raspberry Pi or other ARM computer, Firefox on Windows or a Mac, Safari on a Mac, or a fluent Spanish reader. The [notes for the first release](first-release-notes.md) say so for each.
@@ -32,7 +32,7 @@ The server is close: it installs, updates, goes back and restores without losing
 | | |
 | --- | --- |
 | Version | `0.1.0`, a prerelease |
-| Commit | `main` as it was on December 27, 2026, at `20d521ac4`. The full local gate passed there. The owner's own server and iPhone follow `main` |
+| Commit | `main` as it was on December 27, 2026, at `3c4811a3e`, which holds build 295's code. The full local gate passed there at 11:09. The owner's own server and iPhone follow `main` |
 | The candidate | **None is chosen.** The release pull request moves with every push. [#86](https://github.com/StevenBuglione/wordperch/issues/86) repeats the checks on its last commit. **It must not be merged as it stands:** it would close unfinished issues ([why, and the safe way](../contributing/releases.md#merge-the-first-release)) |
 | Left out | App Store, TestFlight and Google Play. macOS and Windows servers ([#348](https://github.com/StevenBuglione/wordperch/issues/348)). AI accounts and live voice, which stay off until an admin turns them on and have [their own list](intelligence/support.md) |
 
@@ -122,7 +122,7 @@ The oldest Android and iOS versions haven't been run. The iPhone app can't be do
 
 Labels, order, large text and Reduce Motion are checked by widget tests and in browsers. **No recorded check has a person using VoiceOver, TalkBack or Switch Access.** Typing with a screen reader's view on was tested, without a screen reader ([#366](https://github.com/StevenBuglione/wordperch/issues/366#issuecomment-8103295990)).
 
-What a reader can use instead: Listen in place of Page, Focus for one word at a time, larger text and spacing, their own fonts, and a keyboard in a browser. Large text still cuts words on some pages ([#373](https://github.com/StevenBuglione/wordperch/issues/373)). The Spanish text was drafted by a machine and nobody fluent has read it ([#224](https://github.com/StevenBuglione/wordperch/issues/224)). There is no right-to-left layout ([#226](https://github.com/StevenBuglione/wordperch/issues/226)).
+What a reader can use instead: Listen in place of Page, Focus for one word at a time, larger text and spacing, their own fonts, and a keyboard in a browser. At the largest text size, tests check that words stay whole on the server's pages ([#373](https://github.com/StevenBuglione/wordperch/issues/373)) and on Home, Library, Search and the pages beside them ([#376](https://github.com/StevenBuglione/wordperch/issues/376)). Other pages weren't all looked at that way. The Spanish text was drafted by a machine and nobody fluent has read it ([#224](https://github.com/StevenBuglione/wordperch/issues/224)). There is no right-to-left layout ([#226](https://github.com/StevenBuglione/wordperch/issues/226)).
 
 ## The review #81 asks for
 
@@ -131,10 +131,11 @@ What a reader can use instead: Listen in place of Page, Focus for one word at a 
 | Cold start | Measured before the new opening was added: about 1.6 s to a usable Home in Chromium and 0.8 s to the first picture on an Android emulator, [measured on Linux](../contributing/flutter-client.md#browser-startup-and-updates) by December 16. No real device. The [new opening](platform/web-opening.md) was measured in Chromium and WebKit, and three of its goals for speed and smoothness aren't shown in both yet. In Chromium on Linux it costs a second visit next to nothing: the first page had its content after 0.72 s with a graphics card and 1.14 s without one, against 0.76 and 1.11 s without the opening ([#386](https://github.com/StevenBuglione/wordperch/issues/386)) |
 | Reading again and again | Places survive reloads, restarts and updates in tests. No long session with memory measured |
 | Two devices, one reader | [Tested](https://github.com/StevenBuglione/wordperch/issues/9#issuecomment-7679708179) on December 13 with the retired app. The Flutter app has [checks for competing places and notes](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), not that whole walk |
-| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone, and from 291 to 292, back and forward again with a script in place of the app. Web reader only |
+| Old and new versions together | [Tested](WP-10-OPERATIONS.md#rehearsal-with-two-versions) with apps up to 290 to 291 and back, also without a network and with a full disk. From 289 to 291 the server alone, and from 291 to 292, back and forward again with a script in place of the app. The apps were web readers. On an Android emulator the app of 290 and of 291 also [went back and forth](DEVICE_SUPPORT.md#go-back-on-a-phone-or-tv) with the server of 291 |
 | Updating the server and the iPhone together | [Stand-in](WP-10-OPERATIONS.md#rehearsal-of-the-household-updater) for the Mac and the phone. The server was real |
 | A signed TV update | Real on [December 19](https://github.com/StevenBuglione/wordperch/issues/253#issuecomment-7856885807) and [December 27](WP-10-OPERATIONS.md#rehearsal-with-a-television). With mixed versions on an emulator |
 | Restore on another computer | [Tested](WP-10-OPERATIONS.md#rehearsal-of-december-27-2026) on December 27 with the release bundle of build 295, Kavita included: every check passed. Also without the encryption key, with a wrong one, and with the right one back |
+| Locking the phone app | [Tested](platform/app-lock.md#checks) on an Android emulator with a fingerprint and in an iPhone simulator with Face ID. No real finger or face |
 | Privacy | Tests keep readers apart, and keep secrets and book text out of records ([verification record](IMPLEMENTATION_STATUS.md)). What a reader or an admin closed stays closed when a backup is restored ([#433](https://github.com/StevenBuglione/wordperch/issues/433)) |
 | Whom a server contacts | [Recorded](platform/server-manager.md#what-a-server-contacts-by-itself) at a virtual machine's network card: nobody, from setup to removal. Last repeated on December 27, on Debian 12 without internet |
 
@@ -147,7 +148,7 @@ Release Please is still the only GitHub Action.
 | Risk | When | Who | Issue |
 | --- | --- | --- | --- |
 | There is nothing to download: no release key and no published bundle | Before | The owner makes the key, signs and approves | [#347](https://github.com/StevenBuglione/wordperch/issues/347), [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
-| Merging the release PR as it stands closes unfinished issues, 22 of them when last counted on December 27, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
+| Merging the release PR as it stands closes unfinished issues, 29 of them when last counted on December 27, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
 | Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
