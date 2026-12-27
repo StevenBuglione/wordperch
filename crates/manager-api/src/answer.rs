@@ -120,7 +120,9 @@ pub struct Status {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Updates {
-    #[schemars(description = "The folder new versions come from. Null while someone updates by hand, from a file.")]
+    #[schemars(
+        description = "The folder or the address of releases that new versions come from. Null while someone updates by hand, from a file."
+    )]
     pub folder: Option<String>,
     #[schemars(description = "The newest signed version there that this server can move to.")]
     pub newer: Option<Release>,

@@ -83,6 +83,14 @@ impl Computer {
 }
 
 impl Host for Computer {
+    fn read(&self, _: &str, _: u64) -> Result<Vec<u8>, String> {
+        Err("this computer has no network".to_owned())
+    }
+
+    fn download(&self, _: &str, _: &str, _: u64, _: &Path) -> Result<(), String> {
+        Err("this computer has no network".to_owned())
+    }
+
     fn is_root(&self) -> bool {
         false
     }
