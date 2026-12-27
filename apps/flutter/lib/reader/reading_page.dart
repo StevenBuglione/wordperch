@@ -316,9 +316,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (r == null || hub == null) return;
     quieten(r);
     FocusManager.instance.primaryFocus?.unfocus();
-    unawaited(hub.ask(question: question, passage: passage, explain: explain));
+    void ask() => unawaited(
+      hub.ask(question: question, passage: passage, explain: explain),
+    );
     if (displayOf(context).roomy &&
         WideRoom.talks(MediaQuery.sizeOf(context))) {
+      ask();
       if (passage != null) _showAsked(r, passage);
       setState(() {
         _beside = hub;
@@ -327,11 +330,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (!heldScreen()) hub.desk.focus.requestFocus();
       return;
     }
-    await showPage<void>(
+    final chat = showPage<void>(
       context,
       ChatRoute.within(hub),
       location: ReaderLocation(['ask', widget.book.id], widget.book.title),
     );
+    ask();
+    await chat;
     if (mounted) hub.desk.focus.unfocus();
     carryOn();
   }
