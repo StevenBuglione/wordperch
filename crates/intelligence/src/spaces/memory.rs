@@ -14,12 +14,12 @@ use wordperch_store::{CachedReads as _, Error, Result};
 use crate::threads::names::{Among, Names};
 
 use super::places::{here, place_of};
-use super::sight::{KNOWN, TELLS_SHUT};
-use super::{FENCE, TELLS_PRIVATE, TITLED, books_of, books_of_chat, fences, held as inside, private_items, sight};
+use super::sight::{IN_REACH, TELLS_SHUT};
+use super::{FENCE, TELLS_PRIVATE, TITLED, books_of, books_of_chat, fences, inside, private_items, sight};
 
 fn sources(db: &Connection, names: &Names, item: &str, at: &[Fence]) -> Result<Vec<Source>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT t.id, m.id, {TITLED} FROM ai_memory_source s
+        "WITH {FENCE} SELECT t.id, m.id, {TITLED} FROM ai_memory_source s
             JOIN ai_message m ON m.id=s.message_id JOIN ai_thread t ON t.id=m.thread_id
             WHERE s.memory_id=:item ORDER BY m.created_at DESC, m.seq DESC"
     ))?;
@@ -44,8 +44,8 @@ fn sources(db: &Connection, names: &Names, item: &str, at: &[Fence]) -> Result<V
 
 fn known(db: &Connection, reader: &str, space: &Space, at: &[Fence]) -> Result<Vec<Known>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT k.id,k.text,k.kind,k.by_reader,k.created_at,k.updated_at FROM ai_memory k
-            WHERE k.principal_id=:reader AND k.space=:space AND k.space_id=:id AND {KNOWN}
+        "WITH {FENCE} SELECT k.id,k.text,k.kind,k.by_reader,k.created_at,k.updated_at FROM ai_memory k
+            WHERE k.principal_id=:reader AND k.space=:space AND k.space_id=:id AND {IN_REACH}
             ORDER BY k.updated_at DESC, k.rowid DESC"
     ))?;
     let rows = statement.query_map(

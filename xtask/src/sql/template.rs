@@ -6,6 +6,7 @@ pub(crate) enum Piece {
     Text(String),
     Constant { name: String, module: Option<String> },
     Local(String),
+    Choice(String),
 }
 
 fn capitals(name: &str) -> bool {
@@ -59,6 +60,9 @@ fn value(expr: &Expr) -> Option<Piece> {
     }
     if let Expr::Reference(r) = expr {
         return value(&r.expr);
+    }
+    if let Expr::Call(call) = expr {
+        return ident(&call.func).map(Piece::Choice);
     }
     constant(expr).or_else(|| ident(expr).map(Piece::Local))
 }
@@ -156,6 +160,10 @@ mod tests {
     #[test]
     fn another_expression_or_a_format_spec_is_not() {
         assert_eq!(read(r#"format!("SELECT 1 FROM {}", table.name())"#), None);
+        assert_eq!(
+            read(r#"format!("SELECT 1 FROM {}", table(name))"#),
+            Some(vec![text("SELECT 1 FROM "), Piece::Choice("table".into()), text("")])
+        );
         assert_eq!(read(r#"format!("SELECT {COLUMNS:?} FROM t")"#), None);
         assert_eq!(read(r#"concat!("SELECT 1")"#), None);
     }

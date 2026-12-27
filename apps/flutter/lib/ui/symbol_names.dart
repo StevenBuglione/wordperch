@@ -138,6 +138,8 @@ final symbolNames = <IconData, WpSymbol>{
   Icons.person_add_alt_1_outlined: WpSymbol.personAdd,
   Icons.person_remove_outlined: WpSymbol.personRemove,
   Icons.folder_outlined: WpSymbol.folder,
+  Icons.drive_file_move_outline: WpSymbol.folderIn,
+  Icons.drive_file_move_rtl_outlined: WpSymbol.folderOut,
   Icons.inbox: WpSymbol.inbox,
   Icons.inbox_outlined: WpSymbol.inbox,
   Icons.mail_outline: WpSymbol.mail,

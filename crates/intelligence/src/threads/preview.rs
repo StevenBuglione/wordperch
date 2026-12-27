@@ -20,7 +20,7 @@ struct Last {
 
 fn last(db: &Connection, thread: &str, at: Option<&[Fence]>, answers: bool) -> Result<Option<Last>> {
     let mut statement = db.prepare_cached(&format!(
-        "{FENCE}SELECT m.id, m.role='reader', m.seq=(SELECT max(n.seq) FROM ai_message n WHERE n.thread_id=:thread),
+        "WITH {FENCE} SELECT m.id, m.role='reader', m.seq=(SELECT max(n.seq) FROM ai_message n WHERE n.thread_id=:thread),
             substr(m.text,1,2000), instr(m.parts,'\"type\":\"problem\"')>0
             FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
             WHERE m.thread_id=:thread AND (NOT :answers OR m.role='assistant') AND (:open OR ({VISIBLE}))

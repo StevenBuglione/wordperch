@@ -10,7 +10,7 @@ pub use chats::{answers_ahead, brief, list_chats, name_sources, read_chat, searc
 pub(crate) use memory::rehome;
 pub use memory::{correct, forget, forget_all, forget_asked, kept_out, remember, shelf, space_of, told_of};
 pub use places::{carried, copy_places, fence, furthest, place_new, places, put_places, raise, retitled, unplaced};
-pub(crate) use sight::{FENCE, TITLED, VISIBLE, fences, held, visible};
+pub(crate) use sight::{FENCE, TITLED, VISIBLE, fences, inside, visible};
 pub use sight::{books_of, books_of_chat, chat_books, sight};
 
 use std::collections::HashSet;
