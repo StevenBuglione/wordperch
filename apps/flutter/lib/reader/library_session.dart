@@ -243,6 +243,16 @@ class LibrarySession extends ChangeNotifier {
   );
   static const _coversOnTv = 40 << 20;
   final _personal = <int, Future<Map<String, BookRow>>>{};
+  Future<bool> keepsProjects() async {
+    if (_projects || startProject == null) return _projects;
+    try {
+      await Conversations(api, reader.id).projects();
+      return _projects = true;
+    } on Object catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
@@ -261,6 +271,8 @@ class LibrarySession extends ChangeNotifier {
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
+  void Function(String name, List<CatalogBook> books)? startProject;
+  bool _projects = false;
   Future<void> Function(String book)? keepDocked;
   late final tvs = TvWatch(api, offline: offline)
     ..known = (() => elsewhere.marks.known)

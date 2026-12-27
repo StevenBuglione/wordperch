@@ -3,6 +3,7 @@ use crate::types as t;
 
 pub(super) mod account;
 pub(super) mod adding;
+pub(super) mod ai_projects;
 pub(super) mod ai_spaces;
 pub(super) mod ai_tasks;
 pub(super) mod ai_threads;

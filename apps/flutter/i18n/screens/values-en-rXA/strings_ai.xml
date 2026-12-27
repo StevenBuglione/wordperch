@@ -249,6 +249,10 @@
         <item quantity="one">⟦%1$d đŕåƒţ ŏñ⟧</item>
         <item quantity="other">⟦%1$d đŕåƒţš ŏñ⟧</item>
     </plurals>
+    <plurals name="ai_project_chats">
+        <item quantity="one">⟦%1$d çĥåţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d çĥåţš ŏñ⟧</item>
+    </plurals>
     <plurals name="ai_chats_more_unread">
         <item quantity="one">⟦%1$d ñéŵ åñšŵéŕ ŏñé⟧</item>
         <item quantity="other">⟦%1$d ñéŵ åñšŵéŕš ŏñé⟧</item>

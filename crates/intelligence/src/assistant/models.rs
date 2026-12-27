@@ -297,6 +297,7 @@ impl Runner<'_> {
             earlier: chat.history.turns,
             left_out: chat.history.left_out,
             about: chat.about,
+            several: chat.several,
             known: chat.known,
             notes: chat.notes,
             prose: true,

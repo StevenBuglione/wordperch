@@ -105,8 +105,8 @@ final class ApiCalls {
     return _decode(() => AiModelFavorites.fromJson(_json(reply) as Json));
   }
 
-  Future<AiThreads> listReaderAiThreads({String? book, String? mode, String? q, String? archived, String? reader}) async {
-    final reply = await api.call(Operation.listReaderAiThreads, query: {'book': ?book, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
+  Future<AiThreads> listReaderAiThreads({String? book, String? project, String? mode, String? q, String? archived, String? reader}) async {
+    final reply = await api.call(Operation.listReaderAiThreads, query: {'book': ?book, 'project': ?project, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
     return _decode(() => AiThreads.fromJson(_json(reply) as Json));
   }
 
@@ -170,6 +170,34 @@ final class ApiCalls {
 
   Future<void> forgetReaderAiKnown({required String id, String? reader}) async {
     await api.call(Operation.forgetReaderAiKnown, path: {'id': id}, reader: reader);
+  }
+
+  Future<AiProjects> listReaderAiProjects({String? reader}) async {
+    final reply = await api.call(Operation.listReaderAiProjects, reader: reader);
+    return _decode(() => AiProjects.fromJson(_json(reply) as Json));
+  }
+
+  Future<AiProject> createReaderAiProject({required NewAiProject body, String? reader}) async {
+    final reply = await api.call(Operation.createReaderAiProject, body: body.toJson(), reader: reader);
+    return _decode(() => AiProject.fromJson(_json(reply) as Json));
+  }
+
+  Future<AiProject> changeReaderAiProject({required String id, required AiProjectChange body, String? reader}) async {
+    final reply = await api.call(Operation.changeReaderAiProject, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => AiProject.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> deleteReaderAiProject({required String id, String? chats, String? reader}) async {
+    await api.call(Operation.deleteReaderAiProject, path: {'id': id}, query: {'chats': ?chats}, reader: reader);
+  }
+
+  Future<AiProjectSpace> readerAiProjectSpace({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerAiProjectSpace, path: {'id': id}, reader: reader);
+    return _decode(() => AiProjectSpace.fromJson(_json(reply) as Json));
+  }
+
+  Future<void> forgetReaderAiProject({required String id, String? reader}) async {
+    await api.call(Operation.forgetReaderAiProject, path: {'id': id}, reader: reader);
   }
 
   Future<ReaderPreferences> readerPreferences({String? reader}) async {
@@ -1295,8 +1323,8 @@ final class ApiCalls {
     return _decode(() => AiModelFavorites.fromJson(_json(reply) as Json));
   }
 
-  Future<AiThreads> listDisplayAiThreads({String? book, String? mode, String? q, String? archived, String? reader}) async {
-    final reply = await api.call(Operation.listDisplayAiThreads, query: {'book': ?book, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
+  Future<AiThreads> listDisplayAiThreads({String? book, String? project, String? mode, String? q, String? archived, String? reader}) async {
+    final reply = await api.call(Operation.listDisplayAiThreads, query: {'book': ?book, 'project': ?project, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
     return _decode(() => AiThreads.fromJson(_json(reply) as Json));
   }
 
@@ -3415,6 +3443,10 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.resolveModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
     (Operation.readerAiBookSpace, 200) => AiBookSpace.fromJson(json as Json),
     (Operation.correctReaderAiKnown, 200) => AiKnown.fromJson(json as Json),
+    (Operation.listReaderAiProjects, 200) => AiProjects.fromJson(json as Json),
+    (Operation.createReaderAiProject, 200) => AiProject.fromJson(json as Json),
+    (Operation.changeReaderAiProject, 200) => AiProject.fromJson(json as Json),
+    (Operation.readerAiProjectSpace, 200) => AiProjectSpace.fromJson(json as Json),
     (Operation.readerPreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readerChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readingStats, 200) => ReadingStats.fromJson(json as Json),

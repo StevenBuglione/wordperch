@@ -522,6 +522,16 @@ health
                 (method:GET) *
               known
                 (method:DELETE) *
+          projects
+            (method:GET) *
+            (method:POST) *
+            {id}
+              (method:PATCH) *
+              (method:DELETE) *
+              space
+                (method:GET) *
+              known
+                (method:DELETE) *
           known
             {id}
               (method:PATCH) *

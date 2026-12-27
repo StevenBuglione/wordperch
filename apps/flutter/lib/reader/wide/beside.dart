@@ -265,21 +265,30 @@ class ListLine extends StatelessWidget {
 }
 
 class ListTop extends StatelessWidget {
-  const ListTop(this.label, {super.key});
+  const ListTop(this.label, {this.trailing, super.key});
   final String label;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(UiEdge.page, 18, UiEdge.page, 5),
-    child: Semantics(
-      header: true,
-      child: text(
-        label,
-        PhoneText.second.size,
-        weight: FontWeight.w600,
-        color: Tones.of(context).coverCaption,
-        tracking: -.2,
-      ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            child: text(
+              label,
+              PhoneText.second.size,
+              weight: FontWeight.w600,
+              color: Tones.of(context).coverCaption,
+              tracking: -.2,
+            ),
+          ),
+        ),
+        if (trailing case final act?) Semantics(container: true, child: act),
+      ],
     ),
   );
 }

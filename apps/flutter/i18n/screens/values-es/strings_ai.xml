@@ -271,6 +271,10 @@
         <item quantity="one">%1$d borrador</item>
         <item quantity="other">%1$d borradores</item>
     </plurals>
+    <plurals name="ai_project_chats">
+        <item quantity="one">%1$d chat</item>
+        <item quantity="other">%1$d chats</item>
+    </plurals>
     <plurals name="ai_chats_more_unread">
         <item quantity="one">%1$d respuesta nueva</item>
         <item quantity="other">%1$d respuestas nuevas</item>

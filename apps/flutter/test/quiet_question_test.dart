@@ -112,6 +112,20 @@ void main() {
     });
   });
 
+  testWidgets('It never comes up while the book is read aloud', (tester) async {
+    final quiet = SampleQuiet(_asked);
+    await read(tester, quiet, (tour, r) async {
+      await tour.tap('Reading mode');
+      await tour.tap('Listen');
+      await tour.settle(20);
+      expect(r.listening, isTrue);
+      await toEnd(tour, r);
+      expect(find.text(_asked.words), findsNothing);
+      expect(quiet.told, isEmpty);
+      expect(r.listening, isTrue);
+    });
+  });
+
   for (final (screen, facing) in const [
     (Size(1440, 900), true),
     (Size(1920, 1080), true),

@@ -1,6 +1,6 @@
 use wordperch_core::utf16;
 use wordperch_mcp_api::tools::{PASSAGE_TOOL, Tools as _};
-use wordperch_mcp_api::turn::ToolEvent;
+use wordperch_mcp_api::turn::{ToolEvent, TurnProject};
 
 use super::{READS, given};
 use crate::Services;
@@ -31,7 +31,31 @@ fn chapters(event: &ToolEvent) -> String {
     }
 }
 
-pub(super) fn label<S: Services>(event: &ToolEvent) -> String {
+fn title(event: &ToolEvent, project: Option<&TurnProject>) -> Option<String> {
+    let asked = given(event, "book_id")?;
+    let book = project?.books.iter().find(|book| book.id == asked)?;
+    let title = utf16::trim(&book.title);
+    let short = if utf16::utf16_len(title) <= LONGEST_WORDS {
+        title.to_owned()
+    } else {
+        format!("{}…", utf16::take(title, LONGEST_WORDS - 1))
+    };
+    Some(format!("“{short}”"))
+}
+
+pub(super) fn label<S: Services>(event: &ToolEvent, project: Option<&TurnProject>) -> String {
+    let label = plain_label::<S>(event);
+    let Some(title) = title(event, project) else {
+        return label;
+    };
+    if label.contains("the book") {
+        label.replacen("the book", &title, 1)
+    } else {
+        format!("{label} in {title}")
+    }
+}
+
+fn plain_label<S: Services>(event: &ToolEvent) -> String {
     let over = event.state == "done";
     let either = |doing: &str, done: &str| if over { done } else { doing }.to_owned();
     let about = |doing: &str, done: &str, what: &str| format!("{} {what}", either(doing, done));
@@ -87,7 +111,7 @@ mod tests {
         let args = args
             .iter()
             .map(|(name, value)| ((*name).to_owned(), Json::String((*value).to_owned())));
-        label::<Tested>(&ToolEvent {
+        plain_label::<Tested>(&ToolEvent {
             call_id: "call-1".into(),
             tool: tool.into(),
             args: args.collect(),

@@ -69,9 +69,25 @@ String? answeredBook(ChatDesk desk) =>
     desk.chat.thread?['book'] as String? ?? desk.within?.id;
 
 VoidCallback? _page(BuildContext context, ChatDesk desk, AnswerSource source) {
-  final book = answeredBook(desk);
+  if (source.whole) return _whole(desk, source);
+  final book = source.book ?? answeredBook(desk);
   if (book == null || !source.placed || desk.session.offline) return null;
   return () => unawaited(_visit(context, desk, book, source));
+}
+
+VoidCallback? _whole(ChatDesk desk, AnswerSource source) {
+  final show = desk.session.showBook;
+  if (show == null) return null;
+  return () {
+    desk.focus.unfocus();
+    show(
+      CatalogBook.fromJson({
+        'id': source.book,
+        'title': source.label,
+        'library': '',
+      }),
+    );
+  };
 }
 
 final _leaving = Expando<bool>();

@@ -9,7 +9,8 @@ pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
 pub use pages::PAGES_INSTRUCTIONS;
 use serde_json::{Map, Value, json};
 pub use turn::{
-    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names, turn_title, turn_tools,
+    CHATS_INSTRUCTIONS, OPEN_TURN_INSTRUCTIONS, PROJECT_INSTRUCTIONS, TURN_INSTRUCTIONS, callable_tools, turn_names,
+    turn_title, turn_tools,
 };
 pub use wordperch_mcp_api::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, PASSAGE_TOOL, Tool};
 
@@ -394,6 +395,7 @@ fn explain_rules(reason: &str) -> Option<&'static str> {
 
 fn explain_chats(reason: &str) -> Option<&'static str> {
     Some(match reason {
+        "book_not_in_project" => "That book isn't one this project can open now. Use a book_id the project lists.",
         "chats_unavailable" => {
             "This question isn't part of a saved chat, so the reader's other chats aren't available here."
         }
