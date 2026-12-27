@@ -43,6 +43,10 @@ impl wordperch_providers_api::readers::ReaderProviders<wordperch_store::Sqlite, 
         ReaderProviders::redeem(self, reader, surface, reference)
     }
     #[inline]
+    fn handed(&self, reader: &str, reference: &str) -> &'static str {
+        ReaderProviders::handed(self, reader, reference)
+    }
+    #[inline]
     fn begin(&self, reader: &str, surface: Surface) -> impl Future<Output = Result<Pending>> + Send {
         ReaderProviders::begin(self, reader, surface)
     }

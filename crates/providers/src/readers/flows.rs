@@ -58,6 +58,7 @@ impl ReaderProviders {
         };
         let gone = flows.remove(flow);
         drop(flows);
+        self.over(flow, ended);
         match (ended, gone) {
             ("connected", _) => self.signed_in(reader),
             ("expired", Some(gone)) => self.let_go(&gone),
@@ -76,6 +77,7 @@ impl ReaderProviders {
             }
         };
         if let Some(gone) = gone {
+            self.over(flow, "cancelled");
             self.let_go(&gone);
         }
     }

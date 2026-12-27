@@ -60,6 +60,8 @@ class AiAccounts {
         row.provider == id && row.state == wire.AiConnectionState.connected,
   );
 
+  static const _onTv = {Operation.startAiHandoff, Operation.aiHandoffProgress};
+
   Future<Reply> _request(
     Operation op,
     AiAccount a, {
@@ -67,7 +69,7 @@ class AiAccounts {
     String? flow,
     Json? body,
   }) async {
-    if (api.isDisplay && op != Operation.startAiHandoff) {
+    if (api.isDisplay && !_onTv.contains(op)) {
       throw const ApiFailure(403, 'reader_required');
     }
     if (!a.available) throw const ApiFailure(403, 'ai_unavailable');
@@ -125,7 +127,10 @@ class AiAccounts {
     return SignInOffer(reply.decode(wire.AiSignInStarted.fromJson));
   }
 
-  Future<({Uri url, int expires})> handoff(AiAccount a, String surface) async {
+  Future<({Uri url, int expires, String reference})> handoff(
+    AiAccount a,
+    String surface,
+  ) async {
     if (!a.canStart) throw const ApiFailure(403, 'ai_unavailable');
     final data = (await _request(
       Operation.startAiHandoff,
@@ -143,7 +148,21 @@ class AiAccounts {
     if (SignInLink.read(url) == null) {
       throw const ApiFailure(502, 'invalid_handoff');
     }
-    return (url: url, expires: data.expiresAt);
+    return (url: url, expires: data.expiresAt, reference: data.reference);
+  }
+
+  Future<String> handed(AiAccount a, String reference) async {
+    try {
+      final state = (await _request(
+        Operation.aiHandoffProgress,
+        a,
+        body: wire.AiHandoffRedeem(reference: reference).toJson(),
+      )).decode(wire.AiSignInProgress.fromJson).state;
+      if (state != wire.AiSignInProgressState.waiting) return state.wire;
+    } on ApiFailure catch (failure) {
+      if (failure.status != 404 && failure.status != 405) rethrow;
+    }
+    return await connected(a.id) ? 'connected' : 'waiting';
   }
 
   Future<String> progress(AiAccount a, String flow) async => (await _request(

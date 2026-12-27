@@ -82,6 +82,11 @@ class ReaderKey {
           'reference': 'h' * 43,
           'expiresAt': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 600,
         });
+      case 'POST me/ai/openrouter/handoff/progress':
+        return said({
+          'provider': 'openrouter',
+          'state': connected ? 'connected' : 'waiting',
+        });
       case 'GET me/ai/openrouter/consent':
         return said({
           'provider': 'openrouter',
@@ -119,6 +124,7 @@ class ReaderKey {
       'me/ai/openrouter/sign-in',
       'me/ai/openrouter/sign-in/synthetic-key-flow-0001',
       'me/ai/openrouter/handoff',
+      'me/ai/openrouter/handoff/progress',
       'me/ai/openrouter/consent',
     ])
       path: _reply,
