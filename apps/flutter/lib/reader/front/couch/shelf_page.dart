@@ -11,10 +11,13 @@ import '../../components.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../../search/library_find.dart';
 import '../../shelves.dart';
 import '../parts.dart' show bookCount;
 import 'covers.dart';
+import 'find_entry.dart';
 import 'hold_menu.dart';
+import 'library_find.dart';
 import 'look.dart';
 import 'unreached.dart';
 
@@ -176,6 +179,16 @@ class _CouchShelfPageState extends State<CouchShelfPage> {
     }
   }
 
+  void _look() => findInLibrary(
+    context,
+    widget.session,
+    widget.open,
+    widget.list
+        ? FindIn.books([..._books])
+        : FindIn.shelf('all', shelf: widget.id),
+    before: _books.take(24),
+  );
+
   void _near(int index) {
     if (index > _books.length - CouchCovers.columns * 6) {
       unawaited(_load(more: true));
@@ -205,6 +218,17 @@ class _CouchShelfPageState extends State<CouchShelfPage> {
                   ].join('  ·  '),
                   more: info['description'] as String?,
                 ),
+                if (_books.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 44),
+                      child: FindEntry(
+                        context.words.findTheseBooks,
+                        _look,
+                        above: 0,
+                      ),
+                    ),
+                  ),
                 if (_books.isEmpty)
                   SliverToBoxAdapter(
                     child: CouchNote(context.words.libraryShelfEmptyTv),

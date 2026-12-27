@@ -8,53 +8,16 @@ import '../stage/edge.dart';
 import '../stage/passage.dart';
 import '../stage/place.dart';
 import '../stage/ties.dart';
+import 'stage_cards.g.dart';
 import 'story_card.dart';
 
-const stageCatalogId = 'https://wordperch.app/a2ui/stage/1';
+export 'stage_cards.g.dart';
 
 final stageCatalog = CatalogImplementation(
   id: stageCatalogId,
   protocolVersion: A2uiProtocolVersion.v1_0,
   components: [_passage, _edge, _ties, _place, _count],
 );
-
-const stageProps = <String, List<String>>{
-  'Passage': ['heading', 'text', 'quote', 'lifted', 'lit', 'echo', 'echoFrom'],
-  'Edge': [
-    'title',
-    'chapters',
-    'people',
-    'moments',
-    'deeds',
-    'open',
-    'lit',
-    'left',
-  ],
-  'Ties': [
-    'title',
-    'nodes',
-    'links',
-    'focus',
-    'shape',
-    'blanks',
-    'lit',
-    'told',
-  ],
-  'Place': ['line', 'waters', 'ways', 'places', 'people', 'rise', 'focus'],
-  'Count': [
-    'line',
-    'one',
-    'many',
-    'start',
-    'every',
-    'unit',
-    'time',
-    'end',
-    'kept',
-    'hidden',
-    'control',
-  ],
-};
 
 Map<String, Object?> stageRoot(String kind) => {
   'id': 'root',
@@ -92,11 +55,6 @@ final _edge = storyCard(
     title: _filled(p.string('title')),
     left: p.number('left') ?? 0,
     open: _filled(p.string('open')),
-    lit: p.number('lit')?.round() ?? 0,
-    deeds: [
-      for (final row in p.rows('deeds'))
-        (chapter: row.whole('chapter'), words: row.text('words')),
-    ],
     chapters: [
       for (final row in p.rows('chapters'))
         (
@@ -145,7 +103,6 @@ final _ties = storyCard(
     ring: p.string('shape') == 'ring',
     blanks: p.words('blanks').toSet(),
     lit: p.words('lit').toSet(),
-    told: _filled(p.string('told')),
     nodes: [
       for (final row in p.rows('nodes'))
         (

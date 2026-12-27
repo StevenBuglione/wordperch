@@ -7,6 +7,7 @@ import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../data/recent_searches.dart';
 import '../notebook_index.dart';
+import 'library_find.dart' show LibraryFound;
 
 enum Scope { top, books, people, series, authors, notes }
 
@@ -18,6 +19,14 @@ class SearchResults {
       people = canAsk ? hits.people : const [],
       series = hits.groups.where((g) => g.type == GroupType.series).toList(),
       authors = hits.groups.where((g) => g.type == GroupType.author).toList();
+  SearchResults.library(LibraryFound found)
+    : notes = const [],
+      people = const [],
+      suggestion = found.suggestion,
+      books = found.books,
+      best = found.books.firstOrNull,
+      series = found.series,
+      authors = found.authors;
   final CatalogBook? best;
   final String? suggestion;
   final List<CatalogBook> books;

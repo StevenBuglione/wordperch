@@ -2,8 +2,8 @@ mod provider;
 
 pub use provider::{
     BookRef, Call, Capability, CatalogChange, CatalogPage, ChangePage, ContentReceipt, ContentSink, Cover,
-    LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, PageRequest, ProgressLocator, ReadingList,
-    ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+    LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, PageRequest, Part, Placed,
+    ProgressLocator, ReadingList, ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef, Span,
 };
 use workspace_hack as _;
 

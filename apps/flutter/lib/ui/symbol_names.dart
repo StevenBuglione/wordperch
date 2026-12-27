@@ -157,6 +157,7 @@ final symbolNames = <IconData, WpSymbol>{
   Icons.tv: WpSymbol.tv,
   Icons.tv_off: WpSymbol.tvOff,
   Icons.movie_outlined: WpSymbol.film,
+  Icons.calendar_today_outlined: WpSymbol.calendar,
   Icons.phonelink: WpSymbol.devices,
   Icons.settings_remote: WpSymbol.remote,
   Icons.favorite_border: WpSymbol.heart,

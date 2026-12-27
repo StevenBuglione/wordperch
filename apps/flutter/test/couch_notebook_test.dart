@@ -76,8 +76,69 @@ void _legible(WidgetTester tester, Finder within) {
   }
 }
 
+Map<String, Object> _named() {
+  Map<String, Object> card(String id, String title, {int? chapter}) => {
+    'id': id,
+    'title': 'About $title',
+    'kind': 'idea',
+    'book': 'test',
+    'chapter': ?chapter,
+    'chapterTitle': title,
+    'layout': 'plain',
+    'author': 'reader',
+    'revision': 1,
+    'preview': '',
+    'createdAt': 1795000000000,
+    'updatedAt': 1795000000000,
+  };
+  Map<String, Object> line(String id, {int? chapter}) => {
+    'id': id,
+    'kind': 'passage',
+    'text': 'A line from $id.',
+    'fields': {'chapter': ?chapter},
+    'sources': <Object>[],
+    'author': 'reader',
+    'revision': 1,
+  };
+  final pages = [
+    card('gate', 'The Oiled Gate', chapter: 7),
+    card('between', 'Interlude'),
+  ];
+  return {
+    'display/me/notebook': {'recent': pages, 'books': <Object>[]},
+    'display/me/notebook/pages/gate': {
+      'page': pages.first,
+      'blocks': [line('gate', chapter: 7), line('tern'), line('bare')],
+      'links': <Object>[],
+      'linkedFrom': <Object>[],
+      'chapterTitles': [
+        {'block': 'gate', 'title': 'The Oiled Gate'},
+        {'block': 'tern', 'title': 'Interlude'},
+      ],
+    },
+  };
+}
+
 void main() {
   setUp(_asked.clear);
+
+  testWidgets('cards, a page and its lines say the names of their chapters', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await couch.menu('Notebook');
+      await couch.settle();
+      expect(find.textContaining('Chapter 7, The Oiled Gate'), findsOneWidget);
+      expect(find.textContaining(RegExp('^(.*  ·  )?Interlude')), findsWidgets);
+      await _open(couch, 'About The Oiled Gate');
+      final page = find.byType(CouchNotebookPage);
+      Finder said(Pattern words) =>
+          find.descendant(of: page, matching: find.textContaining(words));
+      expect(said('Chapter 7, The Oiled Gate'), findsNWidgets(2));
+      expect(said('Interlude'), findsOneWidget);
+      _legible(tester, page);
+    }, replies: _named());
+  });
 
   testWidgets('a page opens whole, its lines lead on, and Back returns', (
     tester,

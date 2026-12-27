@@ -14,6 +14,7 @@ pub mod html;
 pub mod java;
 pub mod naming;
 pub mod order;
+pub mod parts;
 pub mod pdf;
 pub mod picture;
 pub mod plain;

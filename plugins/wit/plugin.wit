@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.9 (#269, #309, #113, #326, #337, #372, #104): the contract between the server's plugin host (crates/plugins, wasmtime)
+// WordPerch plugin API 2.10 (#269, #309, #113, #326, #337, #372, #104, #390): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //
@@ -471,6 +471,14 @@ interface hooks {
     record hook-failure { message: string, retry: bool, retry-after-seconds: option<s64> }
 
     deliver: func(hook: string, event: reader-event) -> result<_, hook-failure>;
+}
+
+/// The names of the chapters events happen in (API 2.10): what a plugin with `hooks` adds to hear them. The host uses it
+/// when the component exports it, so the manifest needs no entry and the plugin still loads on an older server.
+interface event-chapters {
+    /// The name the book prints for the chapter of the event `deliver` brings next, by the event's `id`. Not called when the
+    /// book prints none. The chapter's number stays in the event, and only when the book prints one.
+    named: func(event: string, name: string);
 }
 
 /// Book details from an outside catalog. Needs `library:read`.
@@ -1076,6 +1084,16 @@ world backup-storage-host {
     import service;
     import storage-service;
     export backup-storage;
+}
+
+/// What a plugin that hears the names of its events' chapters adds to `sdk`.
+world event-chapters-plugin {
+    export event-chapters;
+}
+
+/// What the host adds for a plugin that hears them, next to `wordperch-plugin`.
+world event-chapters-host {
+    export event-chapters;
 }
 
 /// What a plugin that provides `facts` adds to `sdk`.

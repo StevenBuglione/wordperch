@@ -67,7 +67,7 @@ impl Reached {
         self.change(connection, |heard| heard.asked = None);
     }
 
-    pub(super) fn answered(&self, connection: &str, took: Duration) {
+    pub(in crate::api) fn answered(&self, connection: &str, took: Duration) {
         self.change(connection, |heard| {
             *heard = Heard {
                 took,
@@ -76,12 +76,17 @@ impl Reached {
         });
     }
 
-    pub(super) fn failed(&self, connection: &str, asked: Instant, now: Instant) {
+    pub(in crate::api) fn failed(&self, connection: &str, asked: Instant, now: Instant) {
         self.change(connection, |heard| {
             heard.asked = None;
             heard.silent_since.get_or_insert(asked);
             heard.rests_until = (now.duration_since(asked) >= AGAIN).then(|| now + REST);
         });
+    }
+
+    pub(in crate::api) fn silent(&self, connection: &str) -> bool {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        held.get(connection).is_some_and(|heard| heard.silent_since.is_some())
     }
 
     pub(super) fn silent_for_a_while(&self, connection: &str, now: Instant) -> bool {
@@ -107,7 +112,9 @@ mod tests {
         assert_eq!(reached.way("two", asked + 14 * SECOND), Way::Ask(USUAL));
         assert_eq!(reached.way("one", asked + 15 * SECOND), Way::AskOnceMore(AGAIN));
         assert_eq!(reached.way("one", asked + 16 * SECOND), Way::Silent);
+        assert_eq!((reached.silent("one"), reached.silent("two")), (true, false));
         reached.answered("one", SECOND / 10);
+        assert!(!reached.silent("one"));
         assert_eq!(reached.way("one", asked + 17 * SECOND), Way::Ask(USUAL));
     }
 

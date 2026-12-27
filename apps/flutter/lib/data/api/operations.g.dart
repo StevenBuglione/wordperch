@@ -487,6 +487,7 @@ enum Operation {
   adminHome('GET', '/api/v2/admin/home'),
   updateAdminHome('PUT', '/api/v2/admin/home'),
   addAdminHomeDate('POST', '/api/v2/admin/home/dates'),
+  changeAdminHomeDate('PUT', '/api/v2/admin/home/dates/{id}'),
   removeAdminHomeDate('DELETE', '/api/v2/admin/home/dates/{id}'),
   adminLibraries('GET', '/api/v2/admin/libraries'),
   adminLibraryAdd('POST', '/api/v2/admin/libraries'),

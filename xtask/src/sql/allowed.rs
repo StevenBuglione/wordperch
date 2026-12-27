@@ -187,6 +187,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the reader's visible-libraries condition",
     ),
     allow(
+        "crates/library/src/cover_checks.rs",
+        "perhaps_cut",
+        "the reader's visible-libraries condition",
+    ),
+    allow(
         "crates/library/src/fitting/crediting.rs",
         "author_named",
         "the reader's visible-libraries condition",

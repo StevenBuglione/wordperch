@@ -293,16 +293,6 @@ Open Settings → Intelligence or connect from the chat model menu. The server s
 
 Run `tests/integration/flutter_accounts.py` against the release build. It reads a real empty catalog from the temporary server, then uses a browser double for one-time handoff and cancellation. Service workers are blocked in this check so interception also covers repeat visits in WebKit. The offline suite runs with service workers enabled. `test/reader_accounts_test.dart` exercises connection methods and paired screen restrictions. These checks do not qualify any live provider.
 
-### Local account controls
-
-Before signing out, changing servers or reviewing profile deletion, the reader checks device accounts by slot. The entire status check has three seconds. Unchecked accounts stay visible. If the initial check finds nothing to review, the reader continues immediately. Opening an account limits the controls to disconnection and reminders. Returning from that detail always requires the reader to decide whether to continue, even after the last connection is gone.
-
-Model capabilities distinguishes what the connection allows from the access granted to the reader. Opening the disclosure makes no model request. `test/reader_personal_test.dart` and `test/reader_personal_controls_test.dart` check rejected actions, model choice and revocation warnings with a simulated local account. `test/reader_departure_test.dart` exercises partial and stalled responses, Back, cancellation and removal across the handheld, tablet and web sizes.
-
-The three ChatGPT slots keep their own model preferences. Only the current menu’s opaque choices can be submitted. Switching slots discards the old list. Removing an OpenRouter key from a device leaves provider access unchanged. An unconfirmed revocation stays visible until the reader explicitly dismisses its warning.
-
-The device accounts come from the native account preview on Android and iOS. The desktop connector, WordPerch Personal, its practice launchers, the passage approval window and the paired-computer pages were retired in #260. See the [implementation record](../v2.0/intelligence/implementation.md#device-side-runtime-retired-2026-12-17).
-
 ## Model selection and free models
 
 The chat composer loads the signed-in reader’s catalog. Search matches all words across each account label, model name, identifier and description. The menu preserves the current model when a section collapses. The phone and web can edit favorites. A paired TV lands on the current model and can change the choice for that chat. A missing account or model requires an explicit new choice before sending.
@@ -495,7 +485,9 @@ Home shows an active TV. Open Remote from Devices or a live TV, or use Read on i
 
 `reader/owner_page.dart` checks access before presenting the owner navigation. Its eleven destinations use the existing v2 routes. The server decides which operations the account may perform. Native readers and paired displays never ask for an owner session. A reader who is also signed in as owner can use the reader’s existing preparation permissions. Provider questions, operator-only controls and environment overrides come from the server's settings flow. Personal providers stay disabled for qualification.
 
-Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. It uses a temporary owner and synthetic reader on loopback, changes one download permission, freezes the temporary Home layout, verifies a storage limit and opens invitation sign-in in a separate guest context. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
+Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. At 1440 and 402 points wide it opens every page of Your server and of Advanced as an owner who isn't signed in as a reader, changes one download permission, and opens an invitation in a separate guest context. It uses a temporary owner and synthetic reader on loopback. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
+
+Run `python3 tests/integration/flutter_settings_wide.py` the same way for Settings on wide screens. At 1440, 1194 and 834 points wide it opens every row and every page of Your server, goes back with Escape and with the browser, reloads pages by their address, searches by keyboard, closes the sheets, and connects a sample TV with its AI switch. It also checks that the offer to open Your server without a code shows only to a reader who has the admin open.
 
 ## Listen
 
@@ -743,26 +735,6 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 - `ask_controller.dart` uses the server’s conversation service. An unprompted page open requests no generation. Qualification of provider sign-in, model execution, voice and rich answers remains separate.
 
 
-## Apple account preview
-
-The Apple account sources live in the [iOS host](../../apps/flutter/ios). `tools/dev/flutter-native` builds them into the app. `tools/dev/verify-ios-accounts` runs the synthetic Swift checks, which stay out of the app target.
-
-The Flutter target matches the existing iOS 17 minimum. The debug simulator supports the optional ChatGPT account controls, browser callback and Keychain slots. Both the native module and Dart entry point require the preview flag. Ordinary debug and unsigned release builds leave it off. Use the Mac through the approved remote workflow.
-
-```sh
-tools/dev/verify-ios-accounts
-WORDPERCH_ACCOUNT_PREVIEW=1 tools/dev/flutter-native simulator
-python3 tests/integration/flutter_apple.py
-```
-
-The first check uses signed synthetic identities. The simulator rehearsal restores reader state and checks Inbox delivery. Neither check spends an allowance or qualifies real Apple sign-in.
-
-## Android account preview
-
-Android phone and tablet debug builds reuse the existing account runtime, Android Keystore and external browser. The Flutter channel carries the server origin, reader, account command and a bounded reply. Credentials stay in the native vault. Signing out of the reader does not transfer an account to the next reader. TV hides the preview, and release and profile builds omit the runtime.
-
-Run the phone check below to check ChatGPT slot switching, OpenRouter visibility and Back without starting authorization. It uses a disposable emulator and synthetic server. This does not qualify real sign-in or personal inference.
-
 ## Native checks
 
 The default mobile entry point delegates to `lib/native_main.dart`. Studio starts from `lib/studio.dart` on the web. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.
@@ -778,7 +750,7 @@ tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_focus
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the account preview, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The `emulator-release-id` build is the debug app under the released application ID, for the phone check only. Use it only on a disposable emulator. It must never be distributed. The phone check seeds Reduce transparency and reading settings before the first launch, signs in to the synthetic server, checks the language choice, alerts, a saved book, Ask, Listen and Focus, and verifies that every setting persists after a restart. The focus check presses Tab on the welcome page of the emulator build and fails if most of the screen changes: Android lays a light highlight over a focused view, and here that view is the whole app, so `MainActivity` turns it off. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Android TV compatibility
 
@@ -908,6 +880,6 @@ Reject results with a `failure` field. Report the sample count and the 95th perc
 
 The native host keeps the session cookie in protected storage bound to the server origin. A fresh iOS install uses its own Keychain namespace. The standard release requires HTTPS. The `tv-household` release allows HTTP only to `127.0.0.1` or `localhost`, with no subdomains, and only on Leanback displays, for the household TV's port forward. A phone, a background refresh or a stored address cannot enable this exception. Debug builds use their own development policy.
 
-Run `tools/dev/flutter-native tv-household` for the separate unsigned TV build. It uses the released application ID and excludes the account preview. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
+Run `tools/dev/flutter-native tv-household` for the separate unsigned TV build. It uses the released application ID. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
 
 Keep native plugin dependencies under review. The AppFlowy dependency tree includes a keyboard plugin that still requires CocoaPods. Neither native host contains a second reader UI.

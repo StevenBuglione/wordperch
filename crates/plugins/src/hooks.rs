@@ -39,6 +39,17 @@ pub fn reader_event(event: &Event) -> ReaderEvent {
     }
 }
 
+pub fn chapter_name(event: &Event) -> Option<&str> {
+    let opened = event.chapter.as_ref().and_then(|chapter| chapter.name.as_deref());
+    let marked = || {
+        event
+            .highlight
+            .as_ref()
+            .and_then(|highlight| highlight.chapter_name.as_deref())
+    };
+    opened.or_else(marked)
+}
+
 impl Hooks for Host {
     fn hooks(&self) -> Vec<Hook> {
         self.running()
@@ -56,12 +67,14 @@ impl Hooks for Host {
 
     fn deliver(&self, plugin: &str, hook: &str, event: &Event) -> impl Future<Output = Called> + Send {
         let running = self.plugin(plugin);
+        let chapter = chapter_name(event).map(str::to_owned);
         let (hook, event) = (hook.to_owned(), reader_event(event));
         async move {
             let Some(running) = running else {
                 return Called::Unavailable;
             };
-            match running.deliver(&Caller::Plugin, &hook, &event, CALL_TIMEOUT).await {
+            let told = running.deliver(&Caller::Plugin, &hook, &event, chapter.as_deref(), CALL_TIMEOUT);
+            match told.await {
                 Ok(Ok(())) => Called::Delivered,
                 Ok(Err(failure)) => Called::Refused {
                     message: failure.message,

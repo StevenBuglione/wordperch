@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -7,6 +8,7 @@ use tokio::task::JoinHandle;
 use wasmtime::component::ResourceTable;
 use wasmtime::{Engine, Store, StoreLimitsBuilder, Trap, UpdateDeadline};
 
+use crate::bindings::event_chapters::EventChaptersHost;
 use crate::bindings::exports::wordperch::plugin::hooks::{HookFailure, ReaderEvent};
 use crate::bindings::exports::wordperch::plugin::metadata::{BookQuery, MetadataCandidate};
 use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
@@ -57,9 +59,22 @@ impl Default for Limits {
     }
 }
 
+struct Guest {
+    plugin: WordperchPlugin,
+    chapters: Option<EventChaptersHost>,
+}
+
+impl Deref for Guest {
+    type Target = WordperchPlugin;
+
+    fn deref(&self) -> &WordperchPlugin {
+        &self.plugin
+    }
+}
+
 struct Live {
     store: Store<State>,
-    plugin: WordperchPlugin,
+    plugin: Guest,
 }
 
 type Cell = Arc<tokio::sync::Mutex<Option<Live>>>;
@@ -288,9 +303,14 @@ impl Running {
         caller: &Caller,
         hook: &str,
         event: &ReaderEvent,
+        chapter: Option<&str>,
         limit: Duration,
     ) -> Result<Result<(), HookFailure>, CallError> {
         self.call("deliver", caller, limit, async |store, plugin| {
+            if let (Some(guest), Some(name)) = (&plugin.chapters, chapter) {
+                let chapters = guest.wordperch_plugin_event_chapters();
+                chapters.call_named(&mut *store, &event.id, name).await?;
+            }
             plugin.wordperch_plugin_hooks().call_deliver(store, hook, event).await
         })
         .await
@@ -367,7 +387,7 @@ impl Running {
         name: &'static str,
         caller: &Caller,
         limit: Duration,
-        call: impl AsyncFnOnce(&mut Store<State>, &WordperchPlugin) -> wasmtime::Result<R>,
+        call: impl AsyncFnOnce(&mut Store<State>, &Guest) -> wasmtime::Result<R>,
     ) -> Result<R, CallError> {
         if self.closing() {
             return Err(CallError::Unavailable);
@@ -562,9 +582,14 @@ async fn new_live(
     limits: Limits,
 ) -> Result<Live, String> {
     let mut store = new_store(engine, env, caller, limits);
-    let plugin = tokio::time::timeout(CALL_TIMEOUT, pre.instantiate_async(&mut store))
+    let failed = |error: wasmtime::Error| describe(&classify(&error));
+    let instance = tokio::time::timeout(CALL_TIMEOUT, pre.instance_pre().instantiate_async(&mut store))
         .await
         .map_err(|_| describe(&CallError::Timeout))?
-        .map_err(|error| describe(&classify(&error)))?;
+        .map_err(failed)?;
+    let plugin = Guest {
+        plugin: WordperchPlugin::new(&mut store, &instance).map_err(failed)?,
+        chapters: EventChaptersHost::new(&mut store, &instance).ok(),
+    };
     Ok(Live { store, plugin })
 }

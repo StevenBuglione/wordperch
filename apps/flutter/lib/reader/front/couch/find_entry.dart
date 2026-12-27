@@ -6,37 +6,31 @@ import '../../../ui/couch/menu.dart';
 import '../../../ui/couch/press.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
-import '../../i18n/language.dart';
-import '../../search/results_model.dart';
-
-String? findLabel(ReaderStrings words, Scope scope) => switch (scope) {
-  Scope.books => words.tvFindBook,
-  Scope.series => words.tvFindSeries,
-  Scope.authors => words.tvFindAuthor,
-  _ => null,
-};
 
 class FindEntry extends StatelessWidget {
-  const FindEntry(this.scope, this.find, {super.key});
-  final Scope scope;
-  final ValueChanged<Scope> find;
+  const FindEntry(
+    this.label,
+    this.find, {
+    this.start = 58,
+    this.above = CouchLabel.top + (CouchLabel.height - _tall) / 2,
+    super.key,
+  });
+  final String label;
+  final VoidCallback find;
+  final double start, above;
 
   static const _tall = 58.0;
 
   @override
   Widget build(BuildContext context) {
-    final label = findLabel(context.words, scope)!;
     return CouchBand(
       child: Align(
         alignment: AlignmentDirectional.topStart,
         child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: 58,
-            top: CouchLabel.top + (CouchLabel.height - _tall) / 2,
-          ),
+          padding: EdgeInsetsDirectional.only(start: start, top: above),
           child: CouchPress(
             label,
-            () => find(scope),
+            find,
             Builder(
               builder: (context) {
                 final ink = Tones.of(

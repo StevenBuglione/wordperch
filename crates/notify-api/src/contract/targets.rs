@@ -334,7 +334,7 @@ where
             Note {
                 quote: "The lantern burned low.".to_owned(),
                 body: " ".to_owned(),
-                chapter: Some(1),
+                chapter: Some("The Oiled Gate".to_owned()),
             },
             Note {
                 quote: "The harbour was quiet.".to_owned(),

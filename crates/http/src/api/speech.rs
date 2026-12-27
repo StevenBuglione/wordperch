@@ -184,7 +184,7 @@ fn withheld(paid_by: PluginPayer, lent: bool) -> bool {
 
 async fn listed<S: Services>(api: &Arc<Api<S>>, reader: &str, tv: Option<&str>) -> Result<Response, Stop> {
     let found = everyone(api, reader).await?;
-    let lent = lent::may_ask(api, tv).await.is_ok();
+    let lent = lent::may_ask(api, tv, true).await.is_ok();
     let agreed = allowed(api, reader, &found).await?;
     let speakers = found
         .into_iter()

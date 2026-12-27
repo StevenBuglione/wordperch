@@ -7,7 +7,7 @@ use wordperch_crypto::vault::{self, DataKey};
 use wordperch_store::CachedReads as _;
 use zeroize::Zeroizing;
 
-use crate::{Error, Result};
+use crate::{Error, Result, display};
 pub use wordperch_accounts_api::vault::{
     CODEX, CredentialSlot, Entry, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status, Swap,
 };
@@ -183,6 +183,10 @@ fn link_as(
         &vault::secret_context(principal, &handle, slot.kind, slot.provider),
     )
     .map_err(|e| Error::Random(e.to_string()))?;
+    let by_use = slot.kind == "intelligence" && slot.method == "api_key";
+    if by_use && !display::pays_by_use(tx, principal)? {
+        display::only_plans(tx, principal)?;
+    }
     if existing.is_none() {
         tx.execute(
             "INSERT INTO reader_credential(handle,principal_id,kind,provider,method,label,ciphertext,state,expires_at,created_at,updated_at)

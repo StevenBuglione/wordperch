@@ -67,24 +67,7 @@ class _NotesHomeState extends State<NotesHome> {
     super.dispose();
   }
 
-  List<BookNotes> get books {
-    final kept = shelf.home?.books ?? const <BookNotes>[];
-    final reading = session.readingSpot.value?.book;
-    if (reading == null) return kept;
-    final own = kept.where((book) => book.book == reading.id).firstOrNull;
-    return [
-      own ??
-          (
-            book: reading.id,
-            title: reading.title,
-            pages: 0,
-            notes: 0,
-            changed: 0,
-          ),
-      for (final book in kept)
-        if (book.book != reading.id) book,
-    ];
-  }
+  List<BookNotes> get books => shelf.books;
 
   String? _bookOf(Insight worth) => shelf.home?.recent
       .where((page) => page.id == worth.page)

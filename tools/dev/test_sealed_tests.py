@@ -56,6 +56,19 @@ class SealedHome(unittest.TestCase):
                                capture_output=True, text=True, check=True).stdout.split()
         self.assertEqual([str(home), "1"], child)
 
+    def test_the_folder_nix_adds_does_not_lengthen_a_tests_paths(self):
+        rust = [ROOT / "tools/dev/sealed-test", "bash", "-c", 'echo "$HOME"; echo "$TMPDIR"']
+        python = [sys.executable, "-c", "import sealed_tests, tempfile; print(sealed_tests.HOME); print(tempfile.gettempdir())"]
+        with tempfile.TemporaryDirectory() as shared:
+            for folder in (Path(shared) / "nix-shell.aB3xYz", Path(shared)):
+                folder.mkdir(exist_ok=True)
+                env = {**os.environ, "TMPDIR": str(folder)}
+                for command, inside in ((rust, "{home}/tmp"), (python, str(Path(shared)))):
+                    home, temporary = subprocess.run(command, cwd=ROOT / "tools/dev", env=env, capture_output=True, text=True,
+                                                     check=True).stdout.split()
+                    self.assertEqual(Path(shared).resolve(), Path(home).resolve().parent)
+                    self.assertEqual(inside.format(home=home), temporary)
+
     def test_the_real_lab_profiles_and_provider_logins_are_out_of_reach(self):
         home = Path.home()
         self.assertNotEqual(OWNER, home)

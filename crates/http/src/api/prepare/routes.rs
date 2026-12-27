@@ -584,5 +584,6 @@ async fn content<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String)
         media: original.media_type(),
         name: &original.file_name(),
     };
-    super::ranges::reply(parts, &file).await
+    let reading = api.prepare.busy.reading();
+    Ok(reading.until_sent(super::ranges::reply(parts, &file).await?))
 }

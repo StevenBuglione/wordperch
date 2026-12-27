@@ -5,8 +5,9 @@ use crate::wire::Wire;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminHome {
+    #[wire(description = "Always false. Home never asks an AI.")]
     pub ai: bool,
-    #[wire(description = "Whether the server has a pinned local model.")]
+    #[wire(description = "Always false. Home never asks an AI.")]
     pub ai_available: bool,
     #[serde(default)]
     #[wire(optional, nullable, format = "date")]
@@ -14,6 +15,10 @@ pub struct AdminHome {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub pinned: Option<String>,
+    #[wire(
+        description = "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do."
+    )]
+    pub holidays: bool,
     pub themes: Vec<AdminHomeTheme>,
     pub dates: Vec<AdminHomeDate>,
     pub today: AdminHomeEdition,
@@ -39,6 +44,9 @@ pub struct AdminHomeChange {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub turn_on: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub holidays: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -50,7 +58,10 @@ pub struct AdminHomeDate {
     pub starts: String,
     #[wire(format = "date")]
     pub ends: String,
+    #[wire(description = "Genres or tags of the books that fit. When empty, the title says which books fit.")]
     pub words: Vec<String>,
+    #[wire(description = "Whether it comes back every year. The dates are those of the first time.")]
+    pub yearly: bool,
     pub off: bool,
 }
 
@@ -63,10 +74,15 @@ pub struct AdminHomeDateInput {
     pub starts: String,
     #[wire(format = "date")]
     pub ends: String,
+    #[serde(default)]
     #[wire(
-        schema = r#"{"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 40}}"#
+        optional,
+        schema = r#"{"type": ["array", "null"], "minItems": 1, "maxItems": 8, "items": {"type": "string", "maxLength": 40}}"#
     )]
-    pub words: Vec<String>,
+    pub words: Option<Vec<String>>,
+    #[serde(default)]
+    #[wire(optional)]
+    pub yearly: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

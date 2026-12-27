@@ -243,6 +243,12 @@ pub struct RemoteScreen {
         description = "Whether the reader lets this TV use their own AI account. Change it with setDisplayAi."
     )]
     pub ai: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Only for a reader with an AI account that is paid by use: whether this TV may use that one too. Change it with setDisplayAi."
+    )]
+    pub ai_by_use: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

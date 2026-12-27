@@ -207,6 +207,7 @@ async fn numbered(titles: [&str; 3], (first, second): (i64, i64), named: &Value)
     for page in [&made, &world.shown().await] {
         assert_eq!(page["place"]["chapter"].as_i64().unwrap_or(0), second);
         assert_eq!(page["plain"]["lastLines"]["chapter"], second);
+        assert_eq!(page["lastLinesTitle"], titles[1]);
         assert_eq!(page["told"]["now"]["from"][0]["chapter"], second);
         assert_eq!(page["told"]["path"][0]["from"][0]["chapter"], first);
         assert_eq!(page["plain"]["chapters"], *named);

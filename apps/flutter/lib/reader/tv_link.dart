@@ -12,6 +12,7 @@ import '../data/device_screen.dart';
 import '../data/reading_settings.dart';
 import '../data/remote.dart';
 import '../domain/focus_pace.dart';
+import '../domain/lent_ai.dart';
 import '../domain/narration.dart';
 import 'guest/guest.dart';
 import 'reading_session.dart';
@@ -76,7 +77,7 @@ class TvLink {
   final Future<void> Function(String work)? watch;
   final DeviceScreen _screen;
   late final guest = TvGuest(controls, phoneNear: _phoneNear);
-  final phone = ValueNotifier(false), ai = ValueNotifier(true);
+  final phone = ValueNotifier(false), ai = ValueNotifier(LentAi.everything);
   final _clock = Stopwatch()..start();
   FilmOnTv? _film;
   final _done = <String>{};
@@ -405,7 +406,7 @@ class TvLink {
         if (turn != _turn) return;
         final waiting = reply.decode(wire.DisplayWaiting.fromJson);
         _failed = 0;
-        ai.value = waiting.ai ?? true;
+        ai.value = LentAi.told(on: waiting.ai, byUse: waiting.aiByUse);
         if (waiting.changed case final mark?) changed?.call(mark);
         final met = _server == null;
         if (_server != waiting.server) {

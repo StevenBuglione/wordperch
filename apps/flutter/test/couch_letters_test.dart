@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/reader/front/couch/library.dart';
-import 'package:wordperch_playground/reader/front/couch/search.dart';
+import 'package:wordperch_playground/reader/front/couch/library_find.dart';
 import 'package:wordperch_playground/reader/front/covers_once_still.dart';
 import 'package:wordperch_playground/ui/couch/big_letter.dart';
 import 'package:wordperch_playground/ui/couch/letter_run.dart';
@@ -269,9 +269,9 @@ void main() {
   for (final (part, label, first) in [
     ('Authors', 'Find an author', 'A000den'),
     ('Series', 'Find a series', 'A000den'),
-    ('All Books', 'Find a book', 'Tide '),
+    ('All Books', 'Search these books', 'Tide '),
   ]) {
-    testWidgets('$label opens Search and Back returns', (tester) async {
+    testWidgets('$label opens the keypad and Back returns', (tester) async {
       await _list(tester, part: part, (couch) async {
         expect(couch.focused, startsWith(first));
         await couch.press(Remote.arrowUp);
@@ -283,7 +283,7 @@ void main() {
         await couch.press(Remote.arrowUp);
         await couch.press(Remote.select);
         await couch.settle();
-        expect(find.byType(CouchSearch), findsOneWidget);
+        expect(find.byType(CouchLibraryFind), findsOneWidget);
         expect(couch.lit, ['a']);
         expect(find.text(label), findsOneWidget);
         await couch.back();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
+import '../data/reading_models.dart';
 import '../data/word_lookup.dart';
 import '../kit.dart';
 import 'i18n/language.dart';
@@ -12,9 +13,9 @@ class WordHelp extends ChangeNotifier {
     unawaited(_define());
   }
   final WordLookup lookup;
-  late final Future<WordAccount> _account = lookup.account();
+  late Future<TaskAccount> _account = lookup.account();
   Json? found;
-  WordAccount? account;
+  TaskAccount? account;
   Object? failure;
   bool waiting = true;
   bool _closed = false;
@@ -23,10 +24,10 @@ class WordHelp extends ChangeNotifier {
 
   bool get _private => account?.private ?? false;
 
-  WordAccount? get defines =>
+  TaskAccount? get defines =>
       _private || !_undefined && !_inDictionary ? account : null;
 
-  WordAccount? get translates => _private || !_untranslated ? account : null;
+  TaskAccount? get translates => _private || !_untranslated ? account : null;
 
   bool get _inDictionary => found?['definedBy'] == 'dictionary';
 
@@ -47,6 +48,21 @@ class WordHelp extends ChangeNotifier {
     }
     waiting = false;
     _tell();
+  }
+
+  bool get needsAccount => switch (account) {
+    (private: false, model: null, connected: _) => true,
+    _ => false,
+  };
+
+  void again() {
+    if (_closed) return;
+    _account = lookup.account();
+    account = null;
+    failure = null;
+    waiting = true;
+    _tell();
+    unawaited(_define());
   }
 
   Future<Json> translate(String language) async {
@@ -73,8 +89,8 @@ class WordHelp extends ChangeNotifier {
 
   String _why(Object? said, String needsAccount, String nothing) =>
       switch (account) {
-        (private: false, model: null) => needsAccount,
-        (private: false, model: _) => said as String? ?? nothing,
+        (private: false, model: null, connected: _) => needsAccount,
+        (private: false, model: _, connected: _) => said as String? ?? nothing,
         _ => nothing,
       };
 
@@ -91,14 +107,16 @@ class WordHelp extends ChangeNotifier {
 
 class WordRecipient extends StatelessWidget {
   const WordRecipient(this.account, {super.key});
-  final WordAccount? account;
+  final TaskAccount? account;
 
   @override
   Widget build(BuildContext context) {
     final words = context.words;
     final line = switch (account) {
-      (private: true, model: _) => words.readerWordBookPrivate,
-      (private: false, :final model?) => words.readerWordAnswers(model.service),
+      (private: true, model: _, connected: _) => words.readerWordBookPrivate,
+      (private: false, :final model?, connected: _) => words.readerWordAnswers(
+        model.service,
+      ),
       _ => null,
     };
     return line == null

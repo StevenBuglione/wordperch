@@ -100,7 +100,7 @@ class CoverGrid extends StatelessWidget {
           if (width == lastWidth && grid != null) return grid!;
           lastWidth = width;
           final columns = d.roomy
-              ? WideLibrary.across(width)
+              ? WideLibrary.across(context, width)
               : math.min(
                   d.columns,
                   math.max(

@@ -41,12 +41,12 @@ public class MainActivity extends FlutterActivity {
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
     private NetworkBridge network;
+    private DownloadBridge downloads;
     private ReachBridge reach;
     private ScreenBridge screen;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
-    private Runnable detachAccounts;
 
     @Override
     protected void onNewIntent(@NonNull Intent intent) {
@@ -114,6 +114,8 @@ public class MainActivity extends FlutterActivity {
         lock = null;
         if (network != null) network.dispose();
         network = null;
+        if (downloads != null) downloads.dispose();
+        downloads = null;
         if (reach != null) reach.dispose();
         reach = null;
         if (screen != null) screen.dispose();
@@ -128,8 +130,6 @@ public class MainActivity extends FlutterActivity {
         alerts = null;
         if (inbox != null) inbox.setMethodCallHandler(null);
         inbox = null;
-        if (detachAccounts != null) detachAccounts.run();
-        detachAccounts = null;
         super.cleanUpFlutterEngine(engine);
     }
 
@@ -161,7 +161,6 @@ public class MainActivity extends FlutterActivity {
         super.configureFlutterEngine(engine);
         DiagnosticsBridge.watch(getApplicationContext());
         diagnostics = new DiagnosticsBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
-        detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
         inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");
@@ -175,6 +174,7 @@ public class MainActivity extends FlutterActivity {
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
         network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());

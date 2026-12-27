@@ -34,9 +34,11 @@ Future<OfflineLibrary?> offlineLibrary(Api api) async {
     if (id == null) return null;
     final owner = ownerKey(api.server, id, display: false);
     final sounds = deviceSounds();
+    final heard = sounds == null ? null : KeptRecordings(store, sounds, owner);
+    await heard?.settle();
     final books = <KeptItem>[
       ...await SavedBooks(store, platformFiles(), owner).list(),
-      if (sounds != null) ...await KeptRecordings(store, sounds, owner).list(),
+      ...?await heard?.list(),
     ]..sort((a, b) => b.date.compareTo(a.date));
     return books.isEmpty ? null : (reader: id, books: books);
   } on Object catch (_) {

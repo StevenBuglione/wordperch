@@ -14,6 +14,7 @@ import '../../../kit.dart';
 import '../../../ui/notebook/visuals/finished_book_body.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
+import '../../intelligence/connect_here.dart';
 import '../doors.dart';
 import '../rows.dart';
 import '../visual_words.dart';
@@ -100,7 +101,7 @@ class _WholeBookViewState extends State<WholeBookView> {
   Future<void> _again() async {
     final failed = context.words.pagesWholeFailed;
     final made = await making.make();
-    if (!made && mounted) toast(context, making.trouble ?? failed);
+    if (!made && mounted) tellUnmade(context, making, failed);
   }
 
   Future<void> _from(List<NoteSource> sources) async {

@@ -7,6 +7,7 @@ import '../../data/admin_door.dart';
 import '../../data/biometrics.dart';
 import '../../domain/account_rules.dart';
 import '../../ui/haptics.dart';
+import '../../ui/takes_keyboard.dart';
 import '../account_enrollment.dart';
 import '../components.dart';
 import '../devices/approval_prompt.dart';
@@ -201,20 +202,28 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
                 decoration: phoneCredential(context, w.settingsUsername),
               ),
               if (!here)
-                PasswordField(
-                  current,
-                  label: w.currentPassword,
-                  known: true,
+                TakesKeyboard(
+                  ready: !busy,
+                  builder: (focus) => PasswordField(
+                    current,
+                    focus: focus,
+                    label: w.currentPassword,
+                    known: true,
+                    enabled: !busy,
+                    onChanged: typed,
+                  ),
+                ),
+              TakesKeyboard(
+                key: const ValueKey('new'),
+                ready: here && !busy,
+                builder: (focus) => PasswordField(
+                  password,
+                  focus: focus,
+                  label: w.newPassword,
                   enabled: !busy,
                   onChanged: typed,
+                  onSubmitted: () => unawaited(submit()),
                 ),
-              PasswordField(
-                password,
-                key: const ValueKey('new'),
-                label: w.newPassword,
-                enabled: !busy,
-                onChanged: typed,
-                onSubmitted: () => unawaited(submit()),
               ),
             ], footer: w.setupPhonePasswordRule),
           ),

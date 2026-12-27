@@ -5,6 +5,7 @@ import '../../../domain/personalization.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/film_window.dart';
 import '../../../ui/couch/frame.dart';
+import '../../../ui/couch/glow.dart';
 import '../../../ui/couch/standing.dart';
 import '../../../ui/wp_glyph.dart';
 import '../../couch/people.dart';
@@ -15,7 +16,6 @@ import '../../library_session.dart';
 import '../../primary_bar.dart';
 import '../../session_host.dart';
 import 'home_window.dart';
-import 'lit.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
 
@@ -112,31 +112,14 @@ class CouchShell extends StatelessWidget {
       hint: device?.menuLearned == false ? words.couchBackForMenu : null,
       learned: device?.learnMenu,
       light: (tab, atTop) => tab == Destination.home
-          ? _HomeSky(session, veil: atTop ? 0 : 1)
+          ? HomeWindow(
+              session.trailers,
+              child: FilmWindow(child: CouchSky(veil: atTop ? 0 : 1)),
+            )
           : null,
       dock: player,
     );
   }
-}
-
-class _HomeSky extends StatelessWidget {
-  const _HomeSky(this.session, {required this.veil});
-  final LibrarySession session;
-  final double veil;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
-    builder: (_, _) => FutureBuilder(
-      future: session.home,
-      builder: (_, found) => HomeWindow(
-        session.trailers,
-        child: FilmWindow(
-          child: BookSky(session, found.data?.featured, veil: veil),
-        ),
-      ),
-    ),
-  );
 }
 
 class _Reader extends StatelessWidget {
