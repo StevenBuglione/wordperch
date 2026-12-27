@@ -1217,11 +1217,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   bool get _canAsk => widget.session.reader.canAsk && !widget.session.offline;
 
-  void _ask(ReadingSession r) {
-    if (newChatOn(context)) {
-      unawaited(askHere());
-      return;
-    }
+  Future<void> _ask(ReadingSession r) {
+    if (newChatOn(context)) return askHere();
     r.stopVoice?.call();
     r.pause();
     final asking = askFromReading(
@@ -1232,7 +1229,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       chapterNumber(r),
     );
     final music = displayOf(context).couch ? r.music : null;
-    unawaited(music?.during(asking) ?? asking);
+    return music?.during(asking) ?? asking;
   }
 
   void _contents(ReadingSession r, {bool saved = false}) => chapters(
@@ -1372,16 +1369,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (reads && mounted && r.section == place.section) tvControls?.play();
   }
 
-  Future<void> _tvMore(ReadingSession r) async {
+  Future<bool> _tvMore(ReadingSession r) async {
     final speaks = widget.session.api.isDisplay && await _speech;
     final range = r.visiblePage;
     final music = r.music;
-    if (!mounted) return;
+    if (!mounted) return true;
     VoidCallback quietly(VoidCallback open) => () {
       quieten(r);
       open();
     };
-    await showTvMore(
+    return showTvMore(
       context,
       widget.session,
       widget.book.title,
@@ -1435,7 +1432,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     final d = displayOf(c);
     final canAsk = _canAsk;
     final talk = canAsk ? talkingIn(r) : null;
-    void ask() => _ask(r);
+    void ask() => unawaited(_ask(r));
     void showContents() => _contents(r);
     if (opensContents) startContents(showContents);
     ReadingDock dock({
@@ -1613,17 +1610,23 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     );
     if (tvControls case final tv? when d.couch) {
       final tools = ReadingTools(widget.session, widget.book, r);
-      void paused(VoidCallback open) {
+      Future<void> over(Future<Object?> Function() open) async {
         hide();
-        quieten(r);
-        open();
+        final at = (r.section, r.offset, ReadingWay.page);
+        final went = await open() == true;
+        if (went || !mounted || reader != r) return;
+        if (at == (r.section, r.offset, tv.way)) reveal();
       }
 
-      void beside(VoidCallback open) {
-        hide();
+      VoidCallback paused(Future<Object?> Function() open) => () {
+        quieten(r);
+        unawaited(over(open));
+      };
+
+      VoidCallback beside(Future<Object?> Function() open) => () {
         if (!r.listening) quieten(r);
-        open();
-      }
+        unawaited(over(open));
+      };
 
       return TvBook(
         widget.session,
@@ -1637,10 +1640,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         page: body,
         listen: listens,
         acts: TvActs(
-          contents: () => beside(() => unawaited(_tvContents(r))),
+          contents: beside(() => _tvContents(r)),
           bookmark: () => unawaited(_mark(tv)),
-          ask: canAsk ? () => paused(ask) : null,
-          xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+          ask: canAsk ? paused(() => _ask(r)) : null,
+          xray: canAsk ? paused(() => tools.xray(c)) : null,
           music: switch (r.music) {
             final music? when music.offered => () => unawaited(
               openCouchMusic(c, music),
@@ -1651,12 +1654,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               ? null
               : () => close(destination: widget.about),
           read: (next) => unawaited(close(next: next)),
-          themes: () => beside(
-            () => unawaited(
-              showTvThemes(c, widget.session, tv, widget.book.title),
-            ),
+          themes: beside(
+            () => showTvThemes(c, widget.session, tv, widget.book.title),
           ),
-          more: () => beside(() => unawaited(_tvMore(r))),
+          more: beside(() => _tvMore(r)),
           back: back,
         ),
       );

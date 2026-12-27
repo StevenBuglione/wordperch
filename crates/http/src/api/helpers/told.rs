@@ -16,6 +16,7 @@ use wordperch_store::{Connection, Error, Result};
 use super::super::catalog::Reader;
 use super::library::{Own, minutes};
 use super::pages::Nobody;
+use super::unread::FAILED;
 use crate::Services;
 
 const LATELY: usize = 12;
@@ -174,7 +175,7 @@ impl<'a, S: Services> Here<'a, S> {
         let shown = match S::Creations::show(said.creation, Place::Home, &asked, &self.own) {
             Ok(shown) => shown,
             Err(Stopped::ChooseAgain(_)) => Vec::new(),
-            Err(_) => return Err(self.own.sound().err().unwrap_or(Error::Failure("helper_failed"))),
+            Err(_) => return Err(self.own.sound().err().unwrap_or(Error::Failure(FAILED))),
         };
         self.own.sound()?;
         let mut drawn = Drawn::default();

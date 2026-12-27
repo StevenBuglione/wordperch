@@ -7,10 +7,12 @@ import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/kept_recordings.dart';
 import '../data/offline/sound_keeper.dart';
+import '../data/plays_here.dart';
 import '../ui/dialog_choice.dart';
 import 'components.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
+import 'listening/recorded_line.dart';
 import 'note_history.dart';
 
 enum _Paused { resume, remove }
@@ -136,6 +138,12 @@ class RecordingKeep extends ChangeNotifier {
       return;
     }
     final details = await downloads.recordings.details(id);
+    if (!await anyPlaysHere(details)) {
+      if (context.mounted) {
+        toast(context, unheardIn(words, onlyFormatOf(details)));
+      }
+      return;
+    }
     final free = await downloads.network.unmetered();
     if (!context.mounted || !await _agreed(context, details, free: free)) {
       return;

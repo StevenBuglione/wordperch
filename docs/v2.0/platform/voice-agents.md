@@ -657,6 +657,23 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | `PUT /api/v2/admin/voice/owner/{agent}` | Turns an [owner-only voice](harness-contract.md#a-program-that-talks-only-in-its-terminal) on for the administrator's own reader account, or off for everyone |
 | `POST /api/v2/admin/voice/test` | One typed question about a made-up sentence. It uses no microphone and no book. |
 
+## Devices, payment and recovery
+
+- **Devices.** Talk is in the reader in a browser, on an iPhone or iPad, and on Android. [Echo](#echo) says where the
+  answer plays on each. A TV has no Talk. Listening and speaking on real devices is still being checked in
+  [#58](https://github.com/StevenBuglione/wordperch/issues/58) and
+  [#319](https://github.com/StevenBuglione/wordperch/issues/319).
+- **Payment.** Each voice declares who pays for it: the reader, the owner or nobody (`paidBy`). A voice of an AI account
+  uses that account's plan. With any other voice, questions about books are answered by the reader's own AI account, and
+  the screen before a first call names it. WordPerch adds no charge of its own.
+- **Before the first call** the screen names the voice service, the book, the account that answers and how to stop.
+  Nothing is sent before **Start talking**.
+- **Recovery.** A lost connection closes the microphone. Nothing reconnects until the reader chooses **Try again**. The
+  book stays at its word, and a finished bookmark or note stays saved. The words of a live conversation are in its chat.
+  A microphone that fails has [its own way back](#when-the-microphone-wont-open).
+- **Without voice** everything else works. Reading, questions, notes and bookmarks never need Talk, by touch, keyboard or
+  remote.
+
 ## Limits
 
 - **Spoken actions are tested with typed-out sentences only.** How well a real service hears them, and whether it

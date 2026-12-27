@@ -248,6 +248,20 @@ def note_errors(context, origin, errors):
     context.on("weberror", heard)
 
 
+def hold(page, target, shows):
+    """Hold a button until what the hold opens is there, as a person does, and only then let go.
+
+    With a screen reader's tree on, Flutter's web engine keeps a press back for 200 ms and turns it into a tap when the
+    release arrives meanwhile. On a busy computer that can happen to a press of a second (ClickDebouncer).
+    """
+    target.scroll_into_view_if_needed()
+    box = target.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    shows.wait_for()
+    page.mouse.up()
+
+
 def hold_word(page, x, y):
     """Select a word on a phone, where a tap turns the page at once and a held finger selects."""
     page.mouse.move(0, 0)

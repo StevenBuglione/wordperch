@@ -69,5 +69,6 @@ class ReadingTools {
 
   Future<void> themes(BuildContext context) => display(context);
 
-  void xray(BuildContext context) => openXray(context, session, book, r);
+  Future<void> xray(BuildContext context) =>
+      openXray(context, session, book, r);
 }

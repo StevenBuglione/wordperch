@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/catch_ups.dart';
 import '../../data/progress.dart' show Checkpoint;
+import '../../data/reading_models.dart';
 import '../../data/voice_wire.dart' show VoicePurpose;
+import '../../domain/catch_up.dart';
 import '../../domain/test_me.dart';
 import '../../ui/catch_up/read_on.dart';
 import '../../ui/catch_up/turned.dart';
@@ -19,6 +21,7 @@ import '../library_session.dart';
 import '../live/talk.dart' show TalkReason;
 import '../reading_session.dart';
 import '../test_me/open.dart';
+import '../tv/pause/people.dart';
 import 'talk.dart';
 import 'visit.dart';
 import 'voices.dart';
@@ -31,11 +34,19 @@ class ReturnDesk extends ChangeNotifier {
     ReadingSession r,
     CatchUps source, {
     required bool resumed,
-  }) : visit = ReturnVisit(r, book.id, source, resumed: resumed) {
+  }) {
+    visit = ReturnVisit(
+      r,
+      book.id,
+      source,
+      resumed: resumed,
+      prepared: () => _people(r).timeout(_patience, onTimeout: () {}),
+    );
     visit.addListener(_visited);
     _face.addListener(notifyListeners);
     unawaited(visit.begin());
     unawaited(_voices());
+    unawaited(_account());
   }
 
   static ReturnDesk? of(
@@ -52,11 +63,13 @@ class ReturnDesk extends ChangeNotifier {
 
   final LibrarySession session;
   final CatalogBook book;
-  final ReturnVisit visit;
+  late final ReturnVisit visit;
   final turned = GlobalKey<TurnedLeafState>();
   late final _face = CoverFaces.of(session).watch(CoverRef.of(book));
   Set<VoicePurpose> _purposes = const {};
-  bool _closed = false, _tested = false;
+  List<CatchUpItem> people = const [];
+  bool _closed = false, _tested = false, _answers = false;
+  static const _patience = Duration(milliseconds: 600), _most = 4;
   TestRound? test;
 
   HSLColor? get hue => _face.value?.hue;
@@ -73,6 +86,43 @@ class ReturnDesk extends ChangeNotifier {
       )),
       remembers: _purposes.contains(VoicePurpose.remember),
     );
+  }
+
+  VoidCallback? get ask =>
+      _answers && visit.askable ? () => unawaited(visit.ask()) : null;
+
+  Future<void> _account() async {
+    if (!session.reader.canAsk) return;
+    try {
+      final found = await ReadingModels(
+        session.api,
+        session.reader.id,
+      ).answering('recap', book.id);
+      if (_closed || found.model == null) return;
+      _answers = true;
+      notifyListeners();
+    } on Object catch (_) {
+      return;
+    }
+  }
+
+  Future<void> _people(ReadingSession r) async {
+    final place = r.stopped.place, href = r.edition.chapters[place.chapter];
+    try {
+      final met = await session.peopleIn(book)(href, place.offset);
+      if (_closed) return;
+      people = [
+        for (final one in met.where((one) => one.quote.isNotEmpty).take(_most))
+          CatchUpItem(
+            one.quote,
+            BookLine(one.quote, null, href: one.href, start: one.start),
+            name: one.name,
+          ),
+      ];
+      notifyListeners();
+    } on Object catch (_) {
+      return;
+    }
   }
 
   void _visited() {
