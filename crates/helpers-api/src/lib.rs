@@ -238,6 +238,8 @@ pub trait Helpers<D: Db> {
 
     fn server_off(db: &D::Conn) -> Result<bool, D::Failure>;
 
+    fn off(db: &D::Conn, principal: &str) -> Result<bool, D::Failure>;
+
     fn turn_server(db: &D::Conn, off: bool) -> Result<(), D::Failure>;
 
     fn reader(db: &D::Conn, principal: &str) -> Result<Reader, D::Failure>;

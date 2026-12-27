@@ -22,6 +22,12 @@ fn from_file(file: &Path, home: Option<&Path>) -> Result<SetupFile, Problem> {
             format!("{} sets both books and booksLater.", file.display()),
         ));
     }
+    if set.file.is_some() && set.releases.is_some() {
+        return Err(Problem::new(
+            Code::BadArguments,
+            format!("{} sets both file and releases.", file.display()),
+        ));
+    }
     if set.address.is_some() && set.tailscale.is_some() {
         return Err(Problem::new(
             Code::BadArguments,
@@ -57,13 +63,15 @@ fn merged(given: Guided, kept: SetupFile, home: Option<PathBuf>, watched: bool) 
     } else {
         kept.books_later.then_some(Books::Later)
     };
+    let file = given.file.or_else(|| kept.file.filter(|_| given.releases.is_none()));
     let trust = if given.unsigned || kept.unsigned {
         Trust::Unsigned
     } else {
         Trust::Signed
     };
     Setup {
-        bundle: given.file.or(kept.file).map(|file| Bundle {
+        releases: given.releases.or(kept.releases).filter(|_| file.is_none()),
+        bundle: file.map(|file| Bundle {
             file,
             trust,
             dry_run: given.plan.dry_run,
@@ -145,6 +153,7 @@ mod tests {
             r#"{"books":"/b","booksLater":true}"#,
             r#"{"address":"https://a.example.com","tailscale":"family"}"#,
             r#"{"tailscale":"everyone"}"#,
+            r#"{"file":"wordperch.tar","releases":"https://a.example.com"}"#,
         ] {
             std::fs::write(&file, text).unwrap();
             let problem = from_file(&file, None).unwrap_err();

@@ -22,6 +22,7 @@
 # [derive (Debug , Clone)] pub struct Settle < 'a > { pub helper : & 'a str , pub principal : & 'a str , pub version : i64 , pub cause : & 'a Cause , pub outcome : Outcome , pub took_ms : i64 , pub now : i64 , }
 contract::fn a_kept_helper_is_its_readers_alone < D : Db , T : Helpers < D > > (db : & D :: Conn , reader : & str , other : & str ,) -> Result < () , String > where D :: Failure : Debug ,
 contract::fn a_reader_starts_with_nothing < D : Db , T : Helpers < D > > (db : & D :: Conn , reader : & str) -> Result < () , String > where D :: Failure : Debug ,
+contract::fn helpers_are_off_for_one_reader_or_for_everyone < D : Db , T : Helpers < D > > (db : & D :: Conn , reader : & str , other : & str ,) -> Result < () , String > where D :: Failure : Debug ,
 contract::fn what_cannot_be_read_is_not_kept < D : Db , T : Helpers < D > > (db : & D :: Conn , reader : & str) -> Result < () , String > where D :: Failure : Debug ,
 limits::const FAILURES: i64
 limits::const HELPERS: usize
@@ -50,6 +51,7 @@ trait Helpers< D : Db >::fn later (db : & D :: Conn , principal : & str , look_a
 trait Helpers< D : Db >::fn list (db : & D :: Conn , principal : & str) -> Result < Vec < Helper > , D :: Failure >
 trait Helpers< D : Db >::fn named (example : & str , file : & str , chosen : & Chosen , language : Language) -> Option < String >
 trait Helpers< D : Db >::fn next (db : & D :: Conn , id : & str) -> Result < Option < Due > , D :: Failure >
+trait Helpers< D : Db >::fn off (db : & D :: Conn , principal : & str) -> Result < bool , D :: Failure >
 trait Helpers< D : Db >::fn one (db : & D :: Conn , principal : & str , id : & str) -> Result < Option < Helper > , D :: Failure >
 trait Helpers< D : Db >::fn reader (db : & D :: Conn , principal : & str) -> Result < Reader , D :: Failure >
 trait Helpers< D : Db >::fn remove (db : & D :: Conn , principal : & str , id : & str) -> Result < bool , D :: Failure >

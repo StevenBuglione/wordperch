@@ -39,11 +39,18 @@ pub struct Downloader {
 
 impl Downloader {
     pub fn new() -> Result<Self, Fault> {
-        let client = reqwest::Client::builder()
+        Self::from(reqwest::Client::builder().user_agent("WordPerch"))
+    }
+
+    pub fn nameless() -> Result<Self, Fault> {
+        Self::from(reqwest::Client::builder().referer(false))
+    }
+
+    fn from(client: reqwest::ClientBuilder) -> Result<Self, Fault> {
+        let client = client
             .tls_backend_preconfigured(wordperch_net::tls())
             .redirect(redirect::Policy::custom(follow))
             .no_proxy()
-            .user_agent("WordPerch")
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_mins(1))
             .timeout(Duration::from_hours(1))
@@ -55,15 +62,47 @@ impl Downloader {
         })
     }
 
-    #[doc(hidden)]
     #[must_use]
-    pub fn allowing_loopback_http_for_tests(mut self) -> Self {
+    pub fn allowing_loopback_http(mut self) -> Self {
         self.loopback_http = true;
         self
     }
 
     fn allowed(&self, url: &Url) -> bool {
         url.scheme() == "https" || (self.loopback_http && url.host_str().is_some_and(loopback))
+    }
+
+    async fn answer(&self, source: &str, limit: u64) -> Result<reqwest::Response, Fault> {
+        let url = Url::parse(source)
+            .ok()
+            .filter(|url| self.allowed(url))
+            .ok_or(Fault::Address)?;
+        let response = self
+            .client
+            .get(url)
+            .header(header::ACCEPT_ENCODING, "identity")
+            .send()
+            .await
+            .map_err(|_| Fault::NoAnswer)?;
+        if response.status() != reqwest::StatusCode::OK {
+            return Err(Fault::Answered(response.status().as_u16()));
+        }
+        if response.content_length().is_some_and(|length| length > limit) {
+            return Err(Fault::TooLarge);
+        }
+        Ok(response)
+    }
+
+    pub async fn read(&self, source: &str, limit: u64) -> Result<Vec<u8>, Fault> {
+        let mut response = self.answer(source, limit).await?;
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| Fault::NoAnswer)? {
+            body.extend_from_slice(&chunk);
+            if u64::try_from(body.len()).unwrap_or(u64::MAX) > limit {
+                return Err(Fault::TooLarge);
+            }
+        }
+        Ok(body)
     }
 
     pub async fn fetch(
@@ -74,24 +113,8 @@ impl Downloader {
         out: &mut (dyn Write + Send),
         received: Received<'_>,
     ) -> Result<(), Fault> {
-        let url = Url::parse(source)
-            .ok()
-            .filter(|url| self.allowed(url))
-            .ok_or(Fault::Address)?;
-        let mut response = self
-            .client
-            .get(url)
-            .header(header::ACCEPT_ENCODING, "identity")
-            .send()
-            .await
-            .map_err(|_| Fault::NoAnswer)?;
-        if response.status() != reqwest::StatusCode::OK {
-            return Err(Fault::Answered(response.status().as_u16()));
-        }
+        let mut response = self.answer(source, limit).await?;
         let total = response.content_length();
-        if total.is_some_and(|length| length > limit) {
-            return Err(Fault::TooLarge);
-        }
         let mut digest = Hasher::like(published);
         let mut count = 0u64;
         while let Some(chunk) = response.chunk().await.map_err(|_| Fault::NoAnswer)? {

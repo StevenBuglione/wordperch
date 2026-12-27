@@ -13,6 +13,13 @@ pub(crate) struct Named {
     pub(crate) by: By,
 }
 
+pub(crate) fn older(to: &Release, current: &Release) -> Problem {
+    Problem::new(
+        Code::BundleOlder,
+        format!("The bundle has {}, and {} is installed.", to.words(), current.words()),
+    )
+}
+
 impl<H: Host> Installer<H> {
     pub(crate) fn update_from(&self, asked: &Asked, watch: &dyn Watch) -> Result<Change, Problem> {
         self.update_for(asked, None, watch)
@@ -79,10 +86,7 @@ impl<H: Host> Installer<H> {
         let mut bundle = self.open_bundle(asked, record.own_key.as_deref())?;
         let to = bundle.manifest.release(bundle.is_local());
         if order(&to, current) == Ordering::Less {
-            return Err(Problem::new(
-                Code::BundleOlder,
-                format!("The bundle has {}, and {} is installed.", to.words(), current.words()),
-            ));
+            return Err(older(&to, current));
         }
         bundle.check_contents()?;
         self.check_space(self.room_for(&bundle))?;

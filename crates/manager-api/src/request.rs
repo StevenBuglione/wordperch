@@ -7,7 +7,7 @@ pub enum Trust {
     Unsigned,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bundle {
     pub file: PathBuf,
     pub trust: Trust,
@@ -17,7 +17,15 @@ pub struct Bundle {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     Folder(PathBuf),
+    Releases(String),
     ByHand,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Wanted {
+    pub from: Option<String>,
+    pub version: Option<String>,
+    pub key: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

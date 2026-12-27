@@ -25,6 +25,8 @@ tar -xf <bundle> wordperch
 ./wordperch setup --file <bundle> --json --no-wait
 ```
 
+If you have only the `wordperch` command and no bundle, leave `--file` out. Setup then takes the newest release from WordPerch's releases and checks its signature.
+
 Installing puts the command at `~/.local/bin/wordperch`. A shell that was already open may not find it as `wordperch`; use the full path there. The `wordperch` you unpacked isn't needed any more, so delete it.
 
 A bundle nobody signed answers `bundle_unsigned`. Ask the person whether they built it or trust where it came from before you add `--unsigned`.
@@ -87,14 +89,16 @@ Run `doctor` again after a repair. Neither `doctor` nor `logs` contains password
 ## Update
 
 ```
+wordperch update --json
 wordperch update --file <bundle> --json
 ```
 
-It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
+The first line takes the newest release from where this server's new versions come from. The second takes a bundle you have. It tries the new version on a copy of the data first and goes back by itself if the new version doesn't work. `wordperch rollback` returns to the version before.
 
-An admin can also update in the app, and WordPerch then updates by itself at night, once it knows a folder with signed bundles. Ask the person before you choose one:
+An admin can also update in the app, and WordPerch then updates by itself at night, once it knows where new versions come from. A server installed from a release knows already. Ask the person before you choose WordPerch's releases or a folder with signed bundles:
 
 ```
+wordperch updates --releases --json
 wordperch updates --from <folder> --json
 wordperch updates --json
 ```

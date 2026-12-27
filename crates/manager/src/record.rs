@@ -35,6 +35,7 @@ pub(crate) struct Installation {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum Source {
     Folder(PathBuf),
+    Releases(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
