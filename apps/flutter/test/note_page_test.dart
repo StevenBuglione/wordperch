@@ -23,7 +23,10 @@ void main() {
     String id,
     Future<void> Function(PhoneTour tour, PageDesk desk) then, {
     double textScale = 1,
-  }) => PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
+    Map<String, Object> replies = const {},
+  }) => PhoneTour.run(tester, screen: const Size(422, 884), replies: replies, (
+    tour,
+  ) async {
     await tour.visit(['notebook']);
     final doors = tester
         .widget<NotebookStage>(find.byType(NotebookStage))
@@ -349,6 +352,50 @@ void main() {
       expect(writer().page!.card.kind, before);
     });
   });
+
+  testWidgets(
+    'a server from before doesn’t offer to change what a page is about',
+    (tester) async {
+      await open(
+        tester,
+        'older',
+        (tour, desk) async {
+          expect(writer().page!.card.kind, PageKind.idea);
+          expect(find.textContaining('Trust is kept'), findsOneWidget);
+          expect(find.text('In another book'), findsNothing);
+          await tour.tap('More');
+          expect(find.text('Delete page'), findsOneWidget);
+          expect(find.text('What it’s about'), findsNothing);
+        },
+        replies: const {
+          'GET me/notebook/pages/older': {
+            'page': {
+              'id': 'older',
+              'title': 'Trust',
+              'kind': 'idea',
+              'layout': 'plain',
+              'author': 'agent',
+              'revision': 3,
+              'preview': 'Trust is kept',
+              'createdAt': 1,
+              'updatedAt': 2,
+            },
+            'blocks': [
+              {
+                'id': 'older-1',
+                'kind': 'paragraph',
+                'text': 'Trust is kept in small things.',
+                'author': 'agent',
+                'revision': 1,
+              },
+            ],
+            'links': <Object>[],
+            'linkedFrom': <Object>[],
+          },
+        },
+      );
+    },
+  );
 
   Future<void> toPicture(WidgetTester tester, PhoneTour tour) async {
     await tester.scrollUntilVisible(

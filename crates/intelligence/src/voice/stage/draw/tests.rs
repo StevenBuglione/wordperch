@@ -138,6 +138,40 @@ fn a_name_in_ties_carries_the_quote_that_tells_of_it_unless_that_gives_a_hidden_
 }
 
 #[test]
+fn a_pictures_words_never_hold_a_hidden_name() {
+    let plain = |title: &str, hidden: bool, others: Value| {
+        let mut links = vec![json!({"from": "Jory", "to": "Mara", "label": "keeps the key from her"})];
+        links.extend(others.as_array().into_iter().flatten().cloned());
+        let found = drawn(json!({"kind": "ties", "title": title, "links": links,
+            "nodes": [{"name": "Jory"}, {"name": "Mara", "hidden": hidden}, {"name": "the key"}]}));
+        let found = found.unwrap_or_else(|reason| unreachable!("{reason}"));
+        assert_eq!(found.data["blanks"], if hidden { json!(["Mara"]) } else { json!([]) });
+        assert!(
+            found.data["nodes"].to_string().contains("Mara"),
+            "the app itself needs it"
+        );
+        found.plain
+    };
+    let key = json!([{"from": "Jory", "to": "the key", "label": "keeps it"}]);
+    let told = "Jory and the key: keeps it.";
+    let shown = plain("who trusts Mara", false, key.clone());
+    assert_eq!(
+        shown,
+        format!("Who trusts Mara. Jory and Mara: keeps the key from her. {told}")
+    );
+    assert_eq!(
+        plain("who trusts whom", true, key.clone()),
+        format!("Who trusts whom. {told}")
+    );
+    for title in ["who trusts Mara", "who trusts MARA"] {
+        assert_eq!(plain(title, true, key.clone()), told);
+    }
+    let named = json!([{"from": "Jory", "to": "the key", "label": "mara wants it"}]);
+    let nothing = "Some names are hidden until the reader says them.";
+    assert_eq!(plain("who trusts Mara", true, named), nothing);
+}
+
+#[test]
 fn the_books_edge_says_how_much_is_unread() {
     let left = |book: &Book| {
         let found = edge(book, &["Jory".to_owned()], &[], "", None);

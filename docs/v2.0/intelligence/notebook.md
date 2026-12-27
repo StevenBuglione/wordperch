@@ -456,7 +456,7 @@ Undo takes back an agent's newest change first, then the reader's own steps, the
 
 Every line can also be moved from its menu, and from VoiceOver's actions, without dragging.
 
-**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since.
+**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since. The item appears once the server's copy of the page has `kindCanChange`, so not on an older server. If a server still refuses the change, the app drops it and saves the rest of the writing.
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 

@@ -165,7 +165,11 @@ class KeptShelf extends AudiobookShelf {
         sent++;
       } on ApiFailure catch (failure) {
         if (failure.unavailable) return sent;
-        if (failure.status == 404) await kept.sent(one.id, null);
+        if (failure.status == 404) {
+          await _quietly(() => kept.sent(one.id, null));
+        }
+      } on Object catch (_) {
+        continue;
       }
     }
     return sent;

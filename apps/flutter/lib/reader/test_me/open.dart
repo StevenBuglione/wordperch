@@ -5,6 +5,7 @@ import '../../domain/catch_up.dart';
 import '../../domain/test_me.dart';
 import '../../ui/adaptive.dart';
 import '../library_session.dart';
+import '../sound_room.dart';
 import 'couch/page.dart';
 import 'page.dart';
 
@@ -40,7 +41,7 @@ Future<TestLeft?> openTestMe(
       reverseTransitionDuration: Duration(milliseconds: still ? 0 : 320),
       pageBuilder: (_, _, _) => couch
           ? CouchTestPage(session, book, source, round)
-          : TestPage(session, book, source, round, reads: reads),
+          : SoundRoom(TestPage(session, book, source, round, reads: reads)),
       transitionsBuilder: (_, shown, _, child) =>
           FadeTransition(opacity: shown, child: child),
     ),

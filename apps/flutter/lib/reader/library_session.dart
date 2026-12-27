@@ -98,9 +98,11 @@ class LibrarySession extends ChangeNotifier {
       await rememberOwner(store, null);
       return;
     }
+    if (offline || _disposed) return;
     try {
-      if (offline || _disposed) return;
       await downloads!.keeper?.kept.connect();
+    } on Object catch (_) {}
+    try {
       if (await downloads!.books.connect() && !_disposed) {
         unawaited(downloads?.reached());
       }

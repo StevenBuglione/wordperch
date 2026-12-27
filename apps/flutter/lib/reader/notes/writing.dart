@@ -8,6 +8,7 @@ import '../../ui/readable_text.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
+import '../sound_room.dart';
 import '../wide/beside.dart';
 
 bool phoneWriting(BuildContext context) {
@@ -32,12 +33,12 @@ Future<bool?> showWriting(
             settings: settings,
             transitionDuration: Duration.zero,
             reverseTransitionDuration: Duration.zero,
-            pageBuilder: (_, _, _) => page,
+            pageBuilder: (_, _, _) => SoundRoom(page),
           )
         : CupertinoPageRoute<bool>(
             settings: settings,
             fullscreenDialog: !history,
-            builder: (_) => page,
+            builder: (_) => SoundRoom(page),
           ),
   );
 }

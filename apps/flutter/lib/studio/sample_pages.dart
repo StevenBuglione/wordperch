@@ -112,6 +112,7 @@ class SamplePages {
       'id': id,
       'title': title,
       'kind': kind,
+      if (kind != 'book') 'kindCanChange': true,
       'book': ?book,
       'chapter': ?chapter,
       'layout': 'plain',
