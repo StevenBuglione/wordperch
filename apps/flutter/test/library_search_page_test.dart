@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/reader/front/found_row.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
@@ -195,6 +196,30 @@ void main() {
       expect(asked.controller!.text, 'zebra');
       expect(find.byType(FindField).hitTestable(), findsNothing);
     });
+  });
+
+  testWidgets('a server that is gone is named and read aloud', (tester) async {
+    final server = _server();
+    var gone = false;
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {
+        '*': (http.BaseRequest request) =>
+            gone ? http.Response('', 503) : server.call(request),
+      },
+      (tour) async {
+        await tour.tap('Library');
+        gone = true;
+        await _type(tour, 'dawn');
+        final line = find.semantics.byLabel('Can’t reach your server');
+        expect(line, findsOne);
+        expect(line.evaluate().single.flagsCollection.isLiveRegion, isTrue);
+        gone = false;
+        await tour.tap('Try again');
+        expect(find.text('Harbour Dawn'), findsWidgets);
+      },
+    );
   });
 
   testWidgets('a book from the results comes back to them', (tester) async {

@@ -88,6 +88,8 @@ def verify(browser, comic=False):
             assert cached and all(url.startswith(wp.origin + "/reader/") and "?" not in url for url in cached)
             click(page, WORDS.commonBack)
             click(page, WORDS.libraryLibrary)
+            # A library of fewer than eight books shows only the books, without a heading for the saved ones.
+            expect(page.get_by_role("heading", name=WORDS.libraryLibrary, exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
             click(page, WORDS.libraryBookResume)
             expect(button(page, WORDS.tvRemoteNextPage if comic else WORDS.clientReadingMode)).to_be_visible()

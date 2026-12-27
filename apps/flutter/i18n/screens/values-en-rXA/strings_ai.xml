@@ -279,4 +279,13 @@
     <string name="ai_book_stale">⟦Ýöû’ŕé öƒƒļîñé. Ţĥîš îš ŵĥåţ ŵåš ĥéŕé ƀéƒöŕé. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="ai_book_ai_off">⟦ÅÎ îš öƒƒ ƒöŕ ţĥîš ƀööķ. ŴöŕđÞéŕçĥ îšñ’ţ ûšîñĝ îţš çĥåţš öŕ ŕéɱéɱƀéŕîñĝ åñýţĥîñĝ ñéŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
     <string name="ai_book_correct_refused">⟦Ŵŕîţé öñé šéñţéñçé öƒ 8 ţö 200 çĥåŕåçţéŕš. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_account_missing">⟦%1$s îšñ’ţ çöññéçţéđ åñý ɱöŕé. Ñöţĥîñĝ ŵåš šéñţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_account_missing_unnamed">⟦Ţĥé ÅÎ åççöûñţ ýöû çĥöšé îšñ’ţ çöññéçţéđ åñý ɱöŕé. Ñöţĥîñĝ ŵåš šéñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="ai_account_missing_on_phone">⟦Çĥööšé åñöţĥéŕ öñé öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="ai_account_choose_another">⟦Çĥööšé åñöţĥéŕ ŏñé⟧</string>
+    <string name="ai_choice_missing">⟦Ñöţ çöññéçţéđ åñý ɱöŕé ŏñé ţŵŏ⟧</string>
+    <string name="ai_choice_for_this">⟦Ýöû çĥöšé îţ ƒöŕ ţĥîš ŏñé ţŵ⟧</string>
+    <string name="ai_choice_default">⟦Ýöûŕ đéƒåûļţ ŏñé⟧</string>
+    <string name="ai_choice_none">⟦Ñö ÅÎ åççöûñţ îš çöññéçţéđ ŏñé ţŵŏ⟧</string>
+    <string name="ai_choice_note">⟦Å çĥöîçé ĥéŕé çöɱéš ƀéƒöŕé ýöûŕ đéƒåûļţ. Å ƀööķ ýöû ķééþ þŕîʋåţé îš ñéʋéŕ šéñţ ţö ÅÎ, ŵĥåţéʋéŕ ýöû çĥööšé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
 </resources>

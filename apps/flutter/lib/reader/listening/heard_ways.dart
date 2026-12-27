@@ -14,6 +14,7 @@ import '../library_session.dart';
 import '../shelves.dart';
 import 'heard_watch.dart';
 import 'play_book.dart';
+import 'recorded_line.dart';
 
 class HeardWays extends StatelessWidget {
   const HeardWays(
@@ -34,6 +35,14 @@ class HeardWays extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     final ink = Tones.of(context).ink;
+    if (!copy.playable) {
+      return text(
+        unheardIn(words, copy.unheard),
+        PhoneText.second.size,
+        color: ink,
+        lines: 8,
+      );
+    }
     final both = !copy.alone && !giantText(context);
     final listen = HeardWatch(
       session,

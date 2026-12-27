@@ -89,7 +89,37 @@ class SoundKeeper extends ChangeNotifier {
     _forget(id);
     _wake();
     await kept.remove(id);
+    await _passOn(id);
     _tell();
+  }
+
+  Future<void> _passOn(String id) async {
+    if (_fetching?.id != id) return;
+    final free = await network.unmetered();
+    final next = _allowed(await _wanted(free), free);
+    if (_fetching?.id == id) _fetching = next;
+  }
+
+  static KeptRecording? _allowed(List<KeptRecording> wanted, bool free) =>
+      wanted.where((one) => free || one.metered).firstOrNull;
+
+  Future<void> pause(String id) async {
+    _stopped.add(id);
+    _forget(id);
+    final one = await kept.pause(id);
+    if (one != null) await carrier?.stop(id);
+    await _passOn(id);
+    _wake();
+    _tell();
+  }
+
+  Future<void> resume(String id, {required bool metered}) async {
+    final one = await kept.resume(id, metered: metered);
+    if (one == null) return;
+    _stopped.remove(id);
+    _done[id] = await kept.share(one);
+    _tell();
+    carryOn();
   }
 
   void carryOn() {
@@ -120,7 +150,7 @@ class SoundKeeper extends ChangeNotifier {
         _done[one.id] ??= 0;
         if (held) _waiting[one.id] = SoundWait.wifi;
       }
-      final next = wanted.where((one) => free || one.metered).firstOrNull;
+      final next = _allowed(wanted, free);
       _fetching = next;
       _tell();
       if (next == null) {
@@ -382,6 +412,7 @@ class SoundKeeper extends ChangeNotifier {
   Future<List<KeptRecording>> _wanted(bool free) async => [
     for (final one in await kept.all())
       if (!_stopped.contains(one.id) &&
+          !one.paused &&
           (!one.whole || one.outdated && free && !_left.contains(one.id)))
         one,
   ];

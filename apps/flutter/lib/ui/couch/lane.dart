@@ -273,6 +273,7 @@ class CouchShelf extends StatefulWidget {
     required this.cell,
     required this.open,
     this.hold,
+    this.id,
     this.space = 40,
     this.edge = 80,
     this.first = false,
@@ -288,6 +289,7 @@ class CouchShelf extends StatefulWidget {
   final CouchCell cell;
   final ValueChanged<int> open;
   final CouchHold? hold;
+  final Object? Function(int index)? id;
   final bool first, leads, keeps;
 
   @override
@@ -313,6 +315,23 @@ class _CouchShelfState extends LaneState<CouchShelf> {
   void hold(BuildContext cell, int index) => widget.hold!(cell, index);
 
   double get _pitch => widget.width + widget.space;
+
+  @override
+  void didUpdateWidget(CouchShelf oldWidget) {
+    final chosen = node.hasFocus || node.enclosingScope?.focusedChild == node;
+    final id = chosen && at < oldWidget.count ? oldWidget.id?.call(at) : null;
+    super.didUpdateWidget(oldWidget);
+    if (id == null) return;
+    final next = Iterable<int>.generate(
+      count,
+    ).where((i) => widget.id?.call(i) == id).firstOrNull;
+    if (next == null || next == at) return;
+    at = next;
+    bands?.remember(memory, next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) moved(next, quick: false);
+    });
+  }
 
   @override
   void didChangeDependencies() {

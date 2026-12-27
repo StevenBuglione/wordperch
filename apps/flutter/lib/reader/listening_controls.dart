@@ -25,6 +25,7 @@ class ListeningControls extends StatelessWidget {
     required this.gapY,
     this.bookmark,
     this.credit,
+    this.note,
     this.bookLeft,
     this.lift = 1,
     super.key,
@@ -43,13 +44,14 @@ class ListeningControls extends StatelessWidget {
     this.credit,
     super.key,
   }) : more = null,
+       note = null,
        bookLeft = null,
        contents = null,
        bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
   final double expanded, collapse, lift;
   final HeardBook player;
   final String title;
-  final String? credit, bookLeft;
+  final String? credit, note, bookLeft;
   final ValueChanged<BuildContext>? more;
   final VoidCallback? contents;
   final bool short;
@@ -61,7 +63,7 @@ class ListeningControls extends StatelessWidget {
     final w = context.words, p = player, ink = Tones.of(context).ink;
     final line = p.renewing
         ? w.readerListenRecordingUpdated
-        : p.chapterIn(w) ?? '';
+        : note ?? p.chapterIn(w) ?? '';
     final dim = ink.withValues(alpha: .77);
     final fast = motion(context, 180);
     final d = displayOf(context);

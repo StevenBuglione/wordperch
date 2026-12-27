@@ -238,12 +238,24 @@ impl Inner {
             .claim_within(reader, self.times.disconnect)
             .await
             .ok_or_else(|| Failure::with(Problem::Unavailable, "another ChatGPT step is running for this reader"))?;
-        self.vault.remove(reader).await;
+        let kept = match &self.revoke {
+            Some(_) => self.vault.reveal(reader).await.ok(),
+            None => None,
+        };
+        let had = self.vault.remove(reader).await;
         if let Ok(containers) = self.pinned().await {
             drop(containers.remove_volume(reader).await);
         }
+        let ended = match &self.revoke {
+            _ if !had => Disconnection::Absent,
+            None => Disconnection::Removed,
+            Some(endpoint) => match kept {
+                Some(sign_in) if super::revoke::confirmed(endpoint, &sign_in).await => Disconnection::Revoked,
+                _ => Disconnection::Unresolved,
+            },
+        };
         drop(held);
-        Ok(Disconnection::Removed)
+        Ok(ended)
     }
 }
 

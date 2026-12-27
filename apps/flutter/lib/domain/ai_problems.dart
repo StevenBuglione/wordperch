@@ -30,7 +30,7 @@ String? aiProblem(String code) {
     'book_private_from_ai' =>
       'This book is kept private from AI. Nothing was sent.',
     'intelligence_account_required' || 'provider_not_found' =>
-      'The AI account chosen for this isn’t available any more. Choose another in Settings, under AI accounts.',
+      'The AI account you chose isn’t connected any more. Nothing was sent.',
     'intelligence_limit_daily' =>
       'You’ve reached today’s AI limit. Nothing was sent.',
     'intelligence_limit_monthly' =>

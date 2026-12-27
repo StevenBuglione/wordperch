@@ -2,6 +2,7 @@ import 'api.dart';
 import 'api/models.g.dart';
 import 'audiobooks.dart';
 import 'discovery.dart';
+import 'plays_here.dart';
 
 abstract final class RecordedDetails {
   static const _place = 'heard:';
@@ -36,8 +37,9 @@ abstract final class RecordedDetails {
             if (recording.lengthOf(i) case final length?)
               'heard': minutes(length),
             'completed': here != null && i < here,
+            'unheard': !partPlaysHere(copy.parts[chapter.part]),
           },
       ],
-    });
+    }, recording: copy);
   }
 }

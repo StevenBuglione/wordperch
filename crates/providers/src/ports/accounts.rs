@@ -4,6 +4,7 @@ use crate::routes::AccountRoute;
 use std::sync::Arc;
 use wordperch_providers_api::accounts::Asked;
 use wordperch_providers_api::accounts::OwnerVoice;
+use wordperch_providers_api::accounts::Unresolved;
 use wordperch_voice_api::VoiceAgent;
 
 impl wordperch_providers_api::accounts::Accounts<wordperch_store::Sqlite, crate::Providers> for Accounts {
@@ -53,5 +54,13 @@ impl wordperch_providers_api::accounts::Accounts<wordperch_store::Sqlite, crate:
     #[inline]
     fn get(&self, id: &str) -> wordperch_store::Result<Entry> {
         Accounts::get(self, id)
+    }
+    #[inline]
+    fn unresolved(&self, reader: &str) -> wordperch_store::Result<Vec<Unresolved>> {
+        Accounts::unresolved(self, reader)
+    }
+    #[inline]
+    fn settle(&self, reader: &str, id: &str) -> wordperch_store::Result<()> {
+        Accounts::settle(self, reader, id)
     }
 }

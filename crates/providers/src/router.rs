@@ -439,8 +439,18 @@ impl AccountProvider for OpenRouter {
         Box::pin(async move {
             connection(reader)?;
             let owner = reader.to_owned();
-            self.vault(move |keys| keys.remove(&owner)).await?;
-            Ok(Disconnection::Removed)
+            let had = self
+                .vault(move |keys| {
+                    let had = keys.has(&owner)?;
+                    keys.remove(&owner)?;
+                    Ok(had)
+                })
+                .await?;
+            Ok(if had {
+                Disconnection::Removed
+            } else {
+                Disconnection::Absent
+            })
         })
     }
 

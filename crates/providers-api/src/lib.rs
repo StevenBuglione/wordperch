@@ -37,7 +37,10 @@ pub trait Hosts<D: Db>: Sized + Send + Sync + 'static {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disconnection {
+    Absent,
     Removed,
+    Revoked,
+    Unresolved,
     Unconfirmed,
 }
 
@@ -60,6 +63,9 @@ pub trait AccountProvider: Send + Sync {
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>>;
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>>;
+    fn ends_access(&self) -> bool {
+        false
+    }
     fn stand_by(&self, _reader: &str) {}
     fn run(&self, request: task::TaskRequest) -> BoxFuture<'_, Result<task::TaskResult, Failure>>;
     fn usage<'a>(

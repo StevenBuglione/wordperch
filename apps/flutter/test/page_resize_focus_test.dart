@@ -14,7 +14,9 @@ void main() {
       await tour.tap('All highlights and notes');
       await tour.tap('The missing bridge');
       await tour.tap('Edit note');
-      final field = find.byType(EditableText).last;
+      final field = find.byWidgetPredicate(
+        (it) => it is EditableText && it.controller.text.isNotEmpty,
+      );
       await tester.enterText(field, 'A draft that stays');
       await tour.settle();
       final writing = FocusManager.instance.primaryFocus;

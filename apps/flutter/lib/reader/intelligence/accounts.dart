@@ -15,6 +15,7 @@ import '../settings/pane.dart';
 import '../settings/phone_rows.dart';
 import 'account_detail.dart';
 import 'account_words.dart';
+import 'left_access.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -70,7 +71,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
 
   void reload() {
     if (mounted) {
-      setState(() => request = remote.list(withVault: !widget.fromChat));
+      setState(() {
+        request = remote.list(withVault: !widget.fromChat);
+      });
     }
   }
 
@@ -176,6 +179,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 phone: PhoneText.second,
               ),
             ),
+          if (!chat && !tv) ...leftAccess(remote, list, () async => reload()),
           if (!chat && !phone) models,
           if (!chat &&
               (!phone || entries.isEmpty) &&

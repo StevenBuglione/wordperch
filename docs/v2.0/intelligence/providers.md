@@ -127,7 +127,7 @@ Open questions include attribution on a usage statement, provider retention, bro
 - **One reader at a time.** Each reader's runs and sign-ins are serialized, as the CI guide asks.
 - **Failures.** A refused sign-in marks the slot `needs_relink`.
 - **Receipts** record Codex's reported tokens and thread ID.
-- **Disconnecting** removes the vault copy. Ending the session at OpenAI is the reader's step in their ChatGPT security settings. WordPerch cannot confirm a remote revocation.
+- **Disconnecting** removes the vault copy and asks OpenAI to end the sign-in. If OpenAI doesn't confirm it, the reader is told to check it in their ChatGPT security settings. See [ending access at the provider](provider-sign-in.md#ending-access-at-the-provider).
 
 **Verified live in part.** On December 22, 2026 a chat ran on the server with a real ChatGPT plan ([#170](https://github.com/StevenBuglione/wordperch/issues/170)), so the device sign-in works and a real `auth.json` fits the vault. On December 23 two more test chats ([#227](https://github.com/StevenBuglione/wordperch/issues/227)) reached Codex, and WordPerch ended both too early. The automated tests use stand-ins only. Still to confirm with a real plan:
 

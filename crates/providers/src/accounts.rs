@@ -19,8 +19,11 @@ use super::{Failure, Problem, Text};
 use crate::settings::{self, ReaderOpenCode, Settings};
 use wordperch_intelligence_api::preferences::Preferences;
 
+mod listed;
 mod questions;
 mod voices;
+
+pub use listed::OPENAI_WAITING;
 
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
      their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server.";
@@ -28,10 +31,12 @@ pub const OPENCODE_COST: &str = "With Free models only on, only free models answ
      Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set.";
 pub const OPENCODE_DATA: &str = "Your server sends the passage you choose and your question to \
      OpenRouter and the model's provider. Free models may keep and use what you send to improve their service.";
+const CHATGPT_SESSIONS: &str = "https://chatgpt.com/#settings/Security";
+const CLAUDE_SESSIONS: &str = "https://claude.ai/settings/claude-code";
 pub const FREE_BUSY: &str = "openrouter_free_busy";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
 
-pub use wordperch_providers_api::accounts::NotForFn;
+pub use wordperch_providers_api::accounts::{NotForFn, Unresolved};
 pub type Entry = wordperch_providers_api::accounts::Entry<wordperch_store::Sqlite, crate::Providers>;
 
 #[derive(Clone)]
@@ -40,6 +45,7 @@ pub struct Wiring {
     pub aead: AeadFn,
     pub hosting: Hosting,
     pub openrouter_api: String,
+    pub codex_revoke: String,
     pub relay: ImageFn,
     pub keys: super::keys::Keys,
     pub settings: Settings,
@@ -71,94 +77,7 @@ pub fn allowed(settings: Settings, db: &rusqlite::Connection, id: &str) -> wordp
 }
 
 pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Vec<Entry> {
-    environment(env, wiring).entries
-}
-
-struct Listed {
-    entries: Vec<Entry>,
-    claude: Option<ClaudeProvider>,
-    codex: Option<CodexProvider>,
-    open_router: Option<String>,
-}
-
-const ONCE_CONNECTED: [&str; 2] = ["claude", "codex"];
-
-fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
-    let mut listed = named(env);
-    if wiring.hosting.harnesses.connected().is_some() {
-        for id in ONCE_CONNECTED {
-            if !listed.iter().any(|known| known == id) {
-                listed.push(id.to_owned());
-            }
-        }
-    }
-    offered(&listed, env, wiring)
-}
-
-fn named(env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
-    let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
-        .unwrap_or_default()
-        .split(',')
-        .map(|n| wordperch_core::utf16::trim(n).to_lowercase())
-        .filter(|n| !n.is_empty())
-        .collect();
-    let mut listed: Vec<String> = Vec::new();
-    for name in &named {
-        if listed.contains(name) {
-            off(
-                "WORDPERCH_AI_PROVIDERS",
-                "WORDPERCH_AI_PROVIDERS lists a provider twice.",
-            );
-        } else {
-            listed.push(name.clone());
-        }
-    }
-    listed
-}
-
-fn offered(listed: &[String], env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
-    let mut entries = Vec::new();
-    let mut voice = None;
-    let mut claude = None;
-    let mut open_router = None;
-    for id in listed {
-        match id.as_str() {
-            "openrouter" => match RouterRoute::from_env(env) {
-                Ok(route) => {
-                    entries.push(readers_open_code(wiring, Some(&route)));
-                    open_router = Some(route.model);
-                }
-                Err(reason) => off(id, &reason),
-            },
-            "claude" => {
-                let (entry, provider) = claude_entry(wiring);
-                entries.push(entry);
-                claude = Some(provider);
-            }
-            "codex" => {
-                let (entry, provider) = codex_entry(wiring);
-                entries.push(entry);
-                voice = Some(provider);
-            }
-            "openai" => off(
-                id,
-                &format!("WORDPERCH_AI_PROVIDERS can't include openai yet. {OPENAI_WAITING}"),
-            ),
-            other => off(other, &format!("WORDPERCH_AI_PROVIDERS: unknown provider {other}.")),
-        }
-    }
-    Listed {
-        entries,
-        claude,
-        codex: voice,
-        open_router,
-    }
-}
-
-pub const OPENAI_WAITING: &str = "OpenAI API keys run only once their route qualifies (#170).";
-
-fn off(provider: &str, reason: &str) {
-    tracing::warn!(provider, reason, "AI stays off for this provider");
+    listed::environment(env, wiring).entries
 }
 
 pub fn claude(wiring: &Wiring) -> Entry {
@@ -169,7 +88,8 @@ fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
-        .continuing(&wiring.begun);
+        .continuing(&wiring.begun)
+        .ending_access_at(Some(CLAUDE_SESSIONS.into()));
     (
         entry("claude", "Claude", "claude.ai", connections, "paste_code"),
         provider,
@@ -187,7 +107,13 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
         wiring.keys,
         wiring.settings,
     );
-    let provider = CodexProvider::new(wiring.hosting.clone(), vault, None, super::codex::Times::default());
+    let provider = CodexProvider::revoking(
+        wiring.hosting.clone(),
+        vault,
+        None,
+        super::codex::Times::default(),
+        Some(wiring.codex_revoke.clone()),
+    );
     let store = Arc::clone(&wiring.store);
     let kept = wiring.settings.codex_operator;
     let operator: OperatorFn =
@@ -196,7 +122,8 @@ fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .operator(operator)
         .remembering(&wiring.store)
-        .continuing(&wiring.begun);
+        .continuing(&wiring.begun)
+        .ending_access_at(Some(CHATGPT_SESSIONS.into()));
     let entry = Entry {
         slot: Some(vault::CODEX),
         not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
@@ -239,7 +166,8 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
     });
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
-        .agreeing(agreements);
+        .agreeing(agreements)
+        .ending_access_at(supply.disclosure.as_ref().and_then(|shown| shown.manage.clone()));
     let method = match supply.sign_in {
         ProgramSignIn::PasteCode { .. } => "paste_code",
         ProgramSignIn::None | ProgramSignIn::DeviceCode { .. } => "device_code",
@@ -313,6 +241,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     let connections = ReaderProviders::new(Arc::new(provider))
         .remembering(&wiring.store)
         .continuing(&wiring.begun)
+        .ending_access_at(Some(router::KEYS_PAGE.into()))
         .precheck(precheck)
         .explain(explain);
     Entry {
@@ -466,12 +395,12 @@ impl std::fmt::Debug for Accounts {
 
 impl Accounts {
     pub fn new(env: &dyn Fn(&str) -> Option<String>, wiring: Wiring) -> Self {
-        let Listed {
+        let listed::Listed {
             entries: listed,
             claude,
             codex: voice,
             open_router: named,
-        } = environment(env, &wiring);
+        } = listed::environment(env, &wiring);
         let lists_openrouter = listed.iter().any(|e| e.id == "openrouter");
         Self {
             wiring,
@@ -592,5 +521,13 @@ impl Accounts {
             .into_iter()
             .find(|e| e.id == id)
             .ok_or(wordperch_store::Error::Failure("ai_provider_not_found"))
+    }
+
+    pub fn unresolved(&self, reader: &str) -> wordperch_store::Result<Vec<Unresolved>> {
+        self.wiring.store.read(|db| super::unresolved::of(db, reader))
+    }
+
+    pub fn settle(&self, reader: &str, id: &str) -> wordperch_store::Result<()> {
+        self.wiring.store.write(|db| super::unresolved::settle(db, reader, id))
     }
 }

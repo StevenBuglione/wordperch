@@ -301,4 +301,13 @@
     <string name="ai_book_stale">Sin conexión. Esto es lo que había antes.</string>
     <string name="ai_book_ai_off">La IA está desactivada para este libro. WordPerch no usa sus chats ni recuerda nada nuevo.</string>
     <string name="ai_book_correct_refused">Escribe una frase de entre 8 y 200 caracteres.</string>
+    <string name="ai_account_missing">%1$s ya no está conectado. No se ha enviado nada.</string>
+    <string name="ai_account_missing_unnamed">La cuenta de IA que elegiste ya no está conectada. No se ha enviado nada.</string>
+    <string name="ai_account_missing_on_phone">Elige otra en tu teléfono.</string>
+    <string name="ai_account_choose_another">Elegir otra</string>
+    <string name="ai_choice_missing">Ya no está conectada</string>
+    <string name="ai_choice_for_this">La elegiste para esto</string>
+    <string name="ai_choice_default">Tu predeterminada</string>
+    <string name="ai_choice_none">No hay ninguna cuenta de IA conectada</string>
+    <string name="ai_choice_note">Lo que elijas aquí va antes que tu cuenta predeterminada. Un libro que mantienes privado nunca se envía a la IA, elijas lo que elijas.</string>
 </resources>

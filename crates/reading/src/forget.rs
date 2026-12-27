@@ -190,7 +190,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 111] = [
+const PERSONAL: [&str; 112] = [
     "helper_run_row",
     "helper_run",
     "helper_row",
@@ -248,6 +248,7 @@ const PERSONAL: [&str; 111] = [
     "speech_consent",
     "reader_ai_agreement",
     "reader_ai_answer",
+    "reader_ai_unresolved",
     "voice_consent",
     "voice_choice",
     "reader_catch_up",

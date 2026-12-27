@@ -1,7 +1,7 @@
 import 'dart:ui' show Size, Tristate;
 
 import 'package:flutter/semantics.dart';
-import 'package:flutter/widgets.dart' show Scrollable;
+import 'package:flutter/widgets.dart' show AxisDirection, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/wide/beside.dart';
 
@@ -21,9 +21,10 @@ final _wide = <String, Future<void> Function(PhoneTour tour)>{
   'A book’s recap': _room('Recap'),
   'Who’s who': _room('Who’s who'),
   'A quiz': _room('Quiz'),
-  'A journal': _journal(const []),
-  'A finished book on one page': (tour) =>
-      _further(tour, 'This book on one page'),
+  'A journal': _journal('The River Gate, 7 highlights'),
+  'A finished book on one page': _journal('A World of Tides, 2', [
+    'This book on one page',
+  ]),
   'How your notes are kept': (tour) =>
       _further(tour, 'How your notes are kept'),
 };
@@ -33,25 +34,31 @@ Future<void> Function(PhoneTour tour) _room(String part) => (tour) async {
   await tour.steps(['A World of Tides', part]);
 };
 
-Future<void> Function(PhoneTour tour) _journal(List<String> then) =>
-    (tour) async {
-      await tour.visit(['notebook']);
-      await tour.tapStarting('The River Gate, 7 highlights');
-      await tour.steps(then);
-    };
+Future<void> Function(PhoneTour tour) _journal(
+  String book, [
+  List<String> then = const [],
+]) => (tour) async {
+  await tour.visit(['notebook']);
+  await tour.tapStarting(book);
+  await tour.steps(then);
+};
 
 Future<void> _further(PhoneTour tour, String line) async {
   await tour.visit(['notebook']);
   final list = find.descendant(
     of: find.byType(ListBeside),
-    matching: find.byType(Scrollable),
+    matching: find.byWidgetPredicate(
+      (it) => it is Scrollable && it.axisDirection == AxisDirection.down,
+    ),
   );
   await tour.tester.scrollUntilVisible(
-    find.text(line),
+    find.textContaining(line),
     120,
-    scrollable: list.first,
+    scrollable: list.last,
   );
-  await tour.steps([line]);
+  await tour.settle();
+  await tour.tester.tap(find.textContaining(line));
+  await tour.settle();
 }
 
 List<String> _outOfReach(WidgetTester tester) {

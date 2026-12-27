@@ -31,6 +31,7 @@ import 'heard_jacket.dart';
 import 'heard_refused.dart';
 import 'heard_words.dart';
 import 'recorded_book.dart';
+import 'recorded_line.dart';
 
 class HeardPage extends StatefulWidget {
   const HeardPage(
@@ -72,6 +73,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
       ..addPostFrameCallback((_) {
         if (!mounted) return;
         if (widget.contents) _chapters?.call();
+        _tellSilent();
         _meet();
       });
     book.addListener(_meet);
@@ -83,6 +85,21 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
       );
     }
   }
+
+  static final _told = <String>{};
+
+  void _tellSilent() {
+    if (book.refusal != null) return;
+    final silent = unheardChaptersIn(context, book.unheard);
+    if (silent == null || !_told.add(book.id)) return;
+    setState(() => _note = silent);
+    _noted = Timer(const Duration(seconds: 8), () {
+      setState(() => _note = null);
+    });
+  }
+
+  String? _note;
+  Timer? _noted;
 
   bool _corrects = false;
 
@@ -152,6 +169,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _noted?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     book.removeListener(_meet);
     _wayBack?.cancel();
@@ -296,6 +314,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             lift: lift,
             title: book.title,
             credit: book.credit(context.words),
+            note: _note,
             bookLeft: cornered ? null : book.bookLeft(context.words),
             more: cornered ? null : _tools,
             contents: _chapters,

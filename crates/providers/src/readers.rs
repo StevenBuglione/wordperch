@@ -1,4 +1,5 @@
 mod begun;
+mod leaving;
 mod settling;
 mod standing_by;
 
@@ -9,10 +10,9 @@ use std::time::Duration;
 use wordperch_store::{Error, Result, Store};
 
 use super::agreements::{self, Agreement, Agreements, Disclosure};
-use super::questions;
 use super::task::{self, TaskRequest, TaskResult};
 use super::turn_taking::{Running, TurnTaking};
-use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Problem, SignIn, Surface};
+use super::{AccountProvider, AccountStatus, Declaration, Failure, Problem, SignIn, Surface};
 use crate::settings;
 pub use begun::Begun;
 use begun::{Flow, Handoff, Open};
@@ -42,6 +42,7 @@ pub struct ReaderProviders {
     refused: Mutex<HashSet<String>>,
     store: Option<Arc<Store>>,
     agreements: Option<Agreements>,
+    access_page: Option<String>,
 }
 
 impl std::fmt::Debug for ReaderProviders {
@@ -67,6 +68,7 @@ impl ReaderProviders {
             refused: Mutex::default(),
             store: None,
             agreements: None,
+            access_page: None,
         }
     }
 
@@ -88,6 +90,16 @@ impl ReaderProviders {
     pub fn agreeing(mut self, agreements: Option<Agreements>) -> Self {
         self.agreements = agreements;
         self
+    }
+
+    #[must_use]
+    pub fn ending_access_at(mut self, page: Option<String>) -> Self {
+        self.access_page = page;
+        self
+    }
+
+    pub fn access_page(&self) -> Option<&str> {
+        self.access_page.as_deref()
     }
 
     #[must_use]
@@ -364,6 +376,7 @@ impl ReaderProviders {
         let status = self.guarded(sign_in.submit(prepared).await)?;
         if status == AccountStatus::Connected {
             self.accepted(reader);
+            self.no_longer_held(reader)?;
         }
         Ok(status)
     }
@@ -384,6 +397,9 @@ impl ReaderProviders {
             Some(true) => {
                 flows.remove(flow);
                 self.accepted(reader);
+                if let Err(problem) = self.no_longer_held(reader) {
+                    tracing::warn!(provider = self.id(), %problem, "an earlier sign-out could not be cleared");
+                }
                 "connected"
             }
             Some(false) => {
@@ -405,21 +421,6 @@ impl ReaderProviders {
         if let Some(gone) = gone {
             gone.sign_in.cancel();
         }
-    }
-
-    pub async fn disconnect(&self, reader: &str) -> Result<bool> {
-        Self::connection(reader)?;
-        self.cancel_flows_of(reader);
-        self.cancel(reader);
-        self.accepted(reader);
-        let removed = self.guarded(self.provider.disconnect(reader).await)? == Disconnection::Removed;
-        if let Some(store) = self.store.as_ref().filter(|_| removed) {
-            store.write(|db| questions::forget(db, reader, self.id()))?;
-        }
-        if let Some(Agreements { store, .. }) = self.agreements.as_ref().filter(|_| removed) {
-            store.write(|db| agreements::forget(db, reader, self.id()))?;
-        }
-        Ok(removed)
     }
 
     pub fn cancel(&self, reader: &str) {
