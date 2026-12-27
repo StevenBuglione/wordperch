@@ -40,6 +40,12 @@ String troubleTitle(ReaderStrings w, ServerChange change) =>
       (true, _) => w.updatesBackFailed(change.version),
     };
 
+String newerNote(ReaderStrings w, ServerUpdate update) => switch (update) {
+  ServerUpdate(setAside: true) => w.updatesFailedNote,
+  ServerUpdate(managed: true, automatic: true) => w.updatesTonight,
+  _ => w.updatesHave(update.current),
+};
+
 String troubleNote(ReaderStrings w, ServerChange change, String current) {
   final cause = updateFault(w, change.code) ?? change.cause;
   return [

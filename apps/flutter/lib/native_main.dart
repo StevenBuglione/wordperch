@@ -12,6 +12,7 @@ import 'data/biometrics.dart';
 import 'data/device_screen.dart';
 import 'data/diagnostics/reports.dart';
 import 'data/diagnostics/store_host.dart';
+import 'data/left_server.dart';
 import 'data/lock_device.dart';
 import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
@@ -149,14 +150,29 @@ class _NativeReader extends State<NativeReader> {
     super.dispose();
   }
 
-  Api buildApi(Uri address, {SessionCookies? cookies}) => Api(
-    address,
-    client: widget.transport(),
-    isDisplay: tv,
-    cookies: cookies ?? NativeSession(address.origin, installations.vault),
-    device: thisDevice(tv: tv),
-    watch: widget.reports,
-  );
+  Api buildApi(Uri address, {SessionCookies? cookies}) {
+    final session =
+        cookies ?? NativeSession(address.origin, installations.vault);
+    return Api(
+      address,
+      client: widget.transport(),
+      isDisplay: tv,
+      cookies: session,
+      device: _device(address, session),
+      watch: widget.reports,
+    );
+  }
+
+  Future<Map<String, String>> _device(
+    Uri address,
+    SessionCookies session,
+  ) async {
+    final described = await thisDevice(tv: tv);
+    if (tv) return described;
+    final left = LeftServer(installations.vault, address, session);
+    return {...described, ...await left.headers()};
+  }
+
   Future<void> enter(Uri address) async {
     _leavePeople();
     if (!tv) {
@@ -396,7 +412,12 @@ class _NativeReader extends State<NativeReader> {
       if (people case final all?) {
         await all.forget();
       } else {
-        await installations.vault.write(client.server.origin, null);
+        final vault = installations.vault, server = client.server;
+        if (unreached) {
+          final session = NativeSession(server.origin, vault);
+          await LeftServer(vault, server, session).remember();
+        }
+        await vault.write(server.origin, null);
       }
       await installations.remember(null);
     } on Object catch (_) {

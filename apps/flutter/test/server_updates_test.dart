@@ -183,6 +183,29 @@ void main() {
     });
   });
 
+  testWidgets(
+    'a version someone went back from is offered but not for tonight',
+    (tester) async {
+      for (final (aside, said, unsaid) in [
+        (true, 'won’t try this version again', 'updates by itself tonight'),
+        (false, 'updates by itself tonight', 'won’t try this version again'),
+      ]) {
+        final state = updateState(
+          newer: true,
+          more: {
+            ...updateChange('done', percent: 100, kind: 'back'),
+            'setAside': aside,
+          },
+        );
+        await _on(tester, FakeUpdates(state), (tour) async {
+          expect(find.textContaining(said), findsOneWidget);
+          expect(find.textContaining(unsaid), findsNothing);
+          expect(find.text('Update now'), findsOneWidget);
+        });
+      }
+    },
+  );
+
   testWidgets('going back says what happens to newer writing', (tester) async {
     for (final (keeps, told) in [
       (true, 'Everything written since the update stays'),

@@ -11,6 +11,7 @@ On a phone, **Connect a phone** on the same page shows the server's address as a
 `session_device` holds one row for each reader sign-in: a device id, a type, the name the device gave, the name its reader chose, when it signed in and when it was last used. A TV keeps its last use in `display_device`. No address and no location is stored anywhere.
 
 - The app sends `X-WordPerch-Device-Kind` (`phone`, `tablet`, `tv` or `browser`) and a percent-encoded `X-WordPerch-Device-Name`. A browser is named from its User-Agent, such as "Safari on Mac".
+- When someone changes servers in the app and the old one doesn't answer, the old one still lists the phone. The app then keeps only the SHA-256 of that sign-in, which can't sign anyone in, and sends it as `X-WordPerch-Left` when it is back at that server. The next sign-in ends the old one if it belongs to the same person, so the phone is listed once. A TV doesn't do this.
 - Last use is written at most every five minutes for each sign-in. An in-memory record keeps the other requests from touching the database.
 - Sign-ins from before this change stay signed in. They read as "Unknown device" until they are next used.
 - An admin sees a name, a type and the last use of someone else's devices. The book open on a TV is told only to its own reader.

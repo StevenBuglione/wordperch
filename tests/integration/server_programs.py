@@ -25,7 +25,7 @@ MISSING = ("Needs Podman on your server",)
 # The server asks a Podman that is there for some minutes before it says that it doesn't answer.
 NOT_READY = ("AI programs run only in Podman on your server, and it isn't ready", "Podman is installed but isn't answering on your server")
 # What doctor says to run on each system. Debian 12's own Podman is too old, so it gets no command.
-INSTALLS = {"debian": None, "ubuntu": "sudo apt install podman", "fedora": "sudo dnf install podman"}
+INSTALLS = {"debian": None, "ubuntu": "sudo apt update && sudo apt install podman", "fedora": "sudo dnf install podman"}
 BROKEN = {"never answers": "exec sleep infinity", "always fails": "echo 'this Podman is broken' >&2; exit 125"}
 
 

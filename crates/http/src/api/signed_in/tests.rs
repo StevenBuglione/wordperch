@@ -2,6 +2,8 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use wordperch_crypto::tokens::verifier;
@@ -400,6 +402,32 @@ async fn signing_in_again_in_the_same_browser_is_not_a_new_device() {
     let again = house.sign_in("ada", From::Browser(SAFARI), &first).await;
     assert_eq!(house.count("SELECT count(*) FROM reader_inbox_item"), 0);
     assert_eq!(house.devices(&again).await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_phone_that_left_while_the_server_was_away_is_one_device_when_it_returns() {
+    let house = House::new();
+    let ada = house.enroll("ada", PHONE).await;
+    let bob = house.enroll("bob", PHONE).await;
+    let tablet = house.sign_in("ada", From::App("tablet", "Ada tablet"), "").await;
+    let mark = |cookie: &str| URL_SAFE_NO_PAD.encode(verifier(cookie.split_once('=').unwrap().1));
+    let login = json!({ "username": "ada", "password": PASSWORD });
+    for left in [mark(&bob), mark(&ada), "not a mark".to_owned()] {
+        let sent = Request::post("/api/v2/auth/wordperch")
+            .header(header::ORIGIN, ORIGIN)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("X-WordPerch-Device-Kind", "phone")
+            .header("X-WordPerch-Left", left);
+        let reply = house.send(sent.body(Body::from(login.to_string())).unwrap()).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+    }
+    let status = async |cookie: &str| house.call("GET", "me", cookie, Value::Null).await.status;
+    assert_eq!((status(&ada).await, status(&bob).await), (401, 200));
+    assert_eq!(
+        house.devices(&tablet).await.len(),
+        4,
+        "the tablet and three new sign-ins"
+    );
 }
 
 #[tokio::test]

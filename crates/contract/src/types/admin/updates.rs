@@ -45,6 +45,12 @@ pub struct ServerUpdate {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub automatic: Option<bool>,
+    #[wire(
+        description = "True when the newest version failed here or someone went back from it, so it never goes on by itself"
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub set_aside: Option<bool>,
     #[wire(description = "The version the server can go back to, while it still has it")]
     #[serde(default)]
     #[wire(optional, nullable)]
