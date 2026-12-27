@@ -18,9 +18,25 @@ const _elsewhere = {
 
 final _wide = <String, Future<void> Function(PhoneTour tour)>{
   'Books': (tour) => tour.visit(['library']),
-  'A book’s recap': _room('Recap'),
-  'Who’s who': _room('Who’s who'),
-  'A quiz': _room('Quiz'),
+  'A new chat': _chats(const ['New chat']),
+  'A chat': _chats(const ['Is the keeper telling the truth']),
+  'A book in Chats': _chats(const ['A World of Tides']),
+  'A book with no picture in Chats': _chats(const ['A World of Tides']),
+  'What it knows': (tour) async {
+    await _chats(const ['The River Gate'])(tour);
+    await tour.tapStarting('The old map shows a bridge');
+  },
+  'A book’s recap': _chats(const ['A World of Tides', 'Recap']),
+  'Who’s who': _chats(const ['A World of Tides', 'Who’s who']),
+  'A quiz': _chats(const ['A World of Tides', 'Quiz']),
+  'Connect Kavita': (tour) async {
+    await tour.visit(['settings']);
+    await tour.steps(['Library & downloads', 'Connect']);
+  },
+  'Plugin updates': (tour) async {
+    await tour.visit(['admin', 'plugins']);
+    await tour.steps(['See updates']);
+  },
   'A journal': _journal('The River Gate, 7 highlights'),
   'A finished book on one page': _journal('A World of Tides, 2', [
     'This book on one page',
@@ -29,10 +45,11 @@ final _wide = <String, Future<void> Function(PhoneTour tour)>{
       _further(tour, 'How your notes are kept'),
 };
 
-Future<void> Function(PhoneTour tour) _room(String part) => (tour) async {
-  await tour.visit(['chats']);
-  await tour.steps(['A World of Tides', part]);
-};
+Future<void> Function(PhoneTour tour) _chats(List<String> then) =>
+    (tour) async {
+      await tour.visit(['chats']);
+      await tour.steps(then);
+    };
 
 Future<void> Function(PhoneTour tour) _journal(
   String book, [
