@@ -22,11 +22,18 @@ class _MenuKeyboardState extends State<MenuKeyboard> {
     super.dispose();
   }
 
+  static bool _within(FocusNode node, FocusNode scope) =>
+      node == scope || node.ancestors.contains(scope);
+
   void _take() {
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     final menu = FocusScope.of(context);
     final now = FocusManager.instance.primaryFocus;
-    if (now == null || menu.ancestors.contains(now)) menu.requestFocus();
+    final pages = Navigator.of(context).focusNode;
+    final lost = now == null || menu.ancestors.contains(now);
+    if (lost || !_within(now, menu) && _within(now, pages)) {
+      menu.requestFocus();
+    }
   }
 
   @override

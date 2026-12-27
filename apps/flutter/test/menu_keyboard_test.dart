@@ -9,6 +9,7 @@ void main() {
   setUpAll(PhoneTour.loadFonts);
 
   final menu = find.byType(GlassMenuPanel);
+  final behind = FocusNode(), beside = FocusNode();
 
   Future<void> loseTheKeyboard(WidgetTester tester) async {
     FocusManager.instance.rootScope.requestScopeFocus();
@@ -23,6 +24,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        builder: (_, page) => Column(
+          children: [
+            Focus(focusNode: beside, child: const SizedBox(height: 40)),
+            Expanded(child: page!),
+          ],
+        ),
         home: Center(
           child: Builder(
             builder: (context) => GestureDetector(
@@ -36,7 +43,7 @@ void main() {
                   ]),
                 ],
               ),
-              child: const Text('Open'),
+              child: Focus(focusNode: behind, child: const Text('Open')),
             ),
           ),
         ),
@@ -83,6 +90,28 @@ void main() {
     await loseTheKeyboard(tester);
     await escape(tester);
     expect(menu, findsNothing);
+  });
+
+  testWidgets('a menu takes the keyboard from the page it covers', (
+    tester,
+  ) async {
+    await show(tester);
+    await press(tester, 'Open');
+    behind.requestFocus();
+    await tester.pumpAndSettle();
+    await escape(tester);
+    expect(menu, findsNothing);
+  });
+
+  testWidgets('a menu leaves the keyboard to what stands beside it', (
+    tester,
+  ) async {
+    await show(tester);
+    await press(tester, 'Open');
+    beside.requestFocus();
+    await tester.pumpAndSettle();
+    expect(beside.hasPrimaryFocus, isTrue);
+    expect(menu, findsOneWidget);
   });
 
   testWidgets('Escape closes the notebook tools however often they open', (
