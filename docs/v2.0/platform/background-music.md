@@ -250,7 +250,8 @@ A destination acts on something outside WordPerch, so the server keeps the rules
 no row and no further request.
 
 Phones, tablets and browsers share the same screens. A TV has [a panel of its own](../../../apps/flutter/lib/reader/couch/music.dart):
-play or pause, next, volume, turn off, and the playlists and albums. Folders, music for one chapter and places to play
+play or pause, next, volume, turn off, and the playlists and albums. It opens from Music, which is under More while a
+recording plays. Folders, music for one chapter and places to play
 are chosen in the other apps. In a browser the page's own audio element plays the music
 ([`web_music.dart`](../../../apps/flutter/lib/speech/web_music.dart)). A browser that doesn't let a page set the volume,
 such as Safari on an iPhone, pauses the music while Listen speaks instead of lowering it.
