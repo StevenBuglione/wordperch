@@ -78,6 +78,8 @@ struct Approval {
     ask_first: bool,
     #[serde(default)]
     ai: bool,
+    #[serde(default)]
+    ai_by_use: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -172,15 +174,26 @@ pub(super) async fn review<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         return failure(&e);
     }
     let found = manage(api, token, move |tx, user, now| {
-        Ok((S::AccountsDisplay::inspect(tx, &approval.code, now)?, user.to_owned()))
+        let by_use = S::AccountsDisplay::pays_by_use(tx, user)?;
+        Ok((
+            S::AccountsDisplay::inspect(tx, &approval.code, now)?,
+            user.to_owned(),
+            by_use,
+        ))
     })
     .await;
-    let (candidate, reader) = match found {
+    let (candidate, reader, by_use) = match found {
         Ok(found) => found,
         Err(refused) => return failure(&refused),
     };
     let ai = tv::lent::starts_on(api, &reader).await;
-    private_json(StatusCode::OK, &display::Candidate { ai, ..candidate })
+    let ai_by_use = ai.filter(|_| by_use).map(|_| false);
+    let candidate = display::Candidate {
+        ai,
+        ai_by_use,
+        ..candidate
+    };
+    private_json(StatusCode::OK, &candidate)
 }
 
 pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
@@ -201,7 +214,10 @@ pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id
     let reader_token = token.clone();
     let wishes = display::Wishes {
         ask_first: approval.ask_first,
-        ai: approval.ai,
+        ai: display::Lending {
+            on: approval.ai,
+            by_use: approval.ai_by_use,
+        },
     };
     let done = manage(api, token, move |tx, user, now| {
         S::AccountsDisplay::approve(tx, user, &id, &approval.code, wishes, now)?;

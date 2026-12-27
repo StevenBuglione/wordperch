@@ -30,6 +30,7 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         "the new reader sees books outside their library: {}",
         shelf.json()?
     );
+    at_rest(cx)?;
     let jobs = cx
         .client
         .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs")?
@@ -47,6 +48,18 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     });
     ensure!(runs == 1, "the new reader's sync ran {runs} times");
     Ok(())
+}
+
+fn at_rest(cx: &Context<'_>) -> anyhow::Result<()> {
+    cx.client
+        .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 60, |reply| {
+            let listed = reply.json().ok().and_then(|jobs| jobs.at("jobs").as_array());
+            listed.is_some_and(|jobs| {
+                jobs.iter()
+                    .filter(|job| !super::seeded(job))
+                    .all(|job| !matches!(job.at("state").as_str(), Some("queued" | "running")))
+            })
+        })
 }
 
 pub(super) fn settled(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {

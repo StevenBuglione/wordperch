@@ -71,8 +71,9 @@ fn declaration() -> Declaration {
     }
 }
 
-struct StandIn {
+pub(super) struct StandIn {
     router: Arc<Router>,
+    evidence: &'static str,
     body: Mutex<Value>,
     generations: AtomicUsize,
     prompted: AtomicUsize,
@@ -91,7 +92,21 @@ fn reply(id: &Value, result: &Value) -> String {
 }
 
 impl StandIn {
-    fn relay(&self, spec: &Value) -> Transcript {
+    pub(super) fn quoting(router: &Arc<Router>, evidence: &'static str) -> Self {
+        Self {
+            router: Arc::clone(router),
+            evidence,
+            body: Mutex::default(),
+            generations: AtomicUsize::new(0),
+            prompted: AtomicUsize::new(0),
+            stall: AtomicBool::new(false),
+            stalling: AtomicBool::new(false),
+            unground: AtomicBool::new(false),
+            interrupt: AtomicBool::new(false),
+        }
+    }
+
+    pub(super) fn relay(&self, spec: &Value) -> Transcript {
         let arguments = command(spec);
         let body = arguments.windows(2).find_map(|w| match w {
             [flag, body] if flag == "-body" => Some(body.clone()),
@@ -120,7 +135,7 @@ impl StandIn {
             .held()
     }
 
-    fn agent(&self) -> Transcript {
+    pub(super) fn agent(&self) -> Transcript {
         let pinned = format!("wordperch/{MODEL}");
         let session = json!({"sessionId": "ses_5eed", "configOptions": [{"id": "model", "category": "model",
             "currentValue": pinned, "options": [{"value": pinned, "name": pinned}]}]});
@@ -139,7 +154,7 @@ impl StandIn {
         let evidence = if self.unground.swap(false, Ordering::SeqCst) {
             UNGROUNDED
         } else {
-            EVIDENCE
+            self.evidence
         };
         let body = lock(&self.body).clone();
         let Some(schema) = body
@@ -199,16 +214,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         .image(OPENCODE, json!({"dev.wordperch.harness": "opencode"}));
     engine.engine.image(RELAY, json!({}));
     let router = Arc::new(Router::start().await);
-    let stand_in = Arc::new(StandIn {
-        router: Arc::clone(&router),
-        body: Mutex::default(),
-        generations: AtomicUsize::new(0),
-        prompted: AtomicUsize::new(0),
-        stall: AtomicBool::new(false),
-        stalling: AtomicBool::new(false),
-        unground: AtomicBool::new(false),
-        interrupt: AtomicBool::new(false),
-    });
+    let stand_in = Arc::new(StandIn::quoting(&router, EVIDENCE));
     for image in [OPENCODE, RELAY] {
         engine
             .engine

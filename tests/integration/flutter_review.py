@@ -836,8 +836,6 @@ async def phone_admin(page, display, initial, args, steps):
         await sample_step(page, "ownerReview/" + step, name, args.output)
         back = ("Close administration", "Back")
         expected, absent = back if scene == "admin" else reversed(back)
-        if step == "invite":
-            expected, absent = "Cancel", "Close administration"
         for _ in range(20):
             state = await command(page, "probe")
             if expected in state["controls"] and absent not in state["controls"]:
@@ -1146,8 +1144,7 @@ async def display_check(browser, model, display, args, limit):
                         state = await open_screen(page, args.url, display, scene)
                         await phone_preferences(page, display, state, args, model["formReview"])
                     if scene == "admin" and args.motion and reader_tours:
-                        plan = "ownerReview" if display in model["reviewLayouts"] else "serverReview"
-                        await phone_admin(page, display, state, args, model[plan])
+                        await phone_admin(page, display, state, args, model["serverReview"])
                     if scene == "profile" and args.motion and phone_forms:
                         await phone_account(page, display, state, args)
                     if scene == "person" and args.motion and reader_tours:

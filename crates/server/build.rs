@@ -12,7 +12,13 @@ fn main() {
     );
     let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
     let changelog = Path::new(&manifest).join("../../CHANGELOG.md");
-    println!("cargo::rerun-if-changed={}", changelog.display());
+    let first_release = Path::new(&manifest).join("../../.github/.release-please-manifest.json");
+    let watched = if changelog.is_file() {
+        &changelog
+    } else {
+        &first_release
+    };
+    println!("cargo::rerun-if-changed={}", watched.display());
     let mut out = format!("/// The build number.\npub(crate) const BUILD: u32 = {build};\n");
     let notes = if changelog.is_file() {
         format!("Some(include_str!({:?}))", changelog.display().to_string())

@@ -24,7 +24,6 @@ import 'data/reader_link.dart';
 import 'data/this_device.dart';
 import 'data/tv_people.dart';
 import 'kit.dart';
-import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'native/code_scanner.dart';
 import 'native/installation.dart';
@@ -154,7 +153,6 @@ class _NativeReader extends State<NativeReader> {
     address,
     client: widget.transport(),
     isDisplay: tv,
-    personal: accountPreview(address, tv: tv),
     cookies: cookies ?? NativeSession(address.origin, installations.vault),
     device: thisDevice(tv: tv),
     watch: widget.reports,

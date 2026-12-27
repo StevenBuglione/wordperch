@@ -35,6 +35,19 @@ class TextRuler {
         unit >= 0x2010 && unit <= 0x2026,
   );
 
+  double width(
+    String words,
+    double size, {
+    FontWeight weight = FontWeight.w400,
+    double tracking = 0,
+  }) => _lay(words, (
+    size: size,
+    weight: weight,
+    height: 1.2,
+    tracking: tracking,
+    book: false,
+  )).width;
+
   bool _surelyOneLine(String words, _Face face, double room) {
     final letters = _letters[face] ??= {};
     var width = 2.0;

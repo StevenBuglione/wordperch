@@ -5,8 +5,8 @@ use tokio::io::AsyncWriteExt as _;
 use wordperch_library_provider_api::{LibraryFailure, LibraryProvider, PageRequest, SeriesFilter};
 
 use wordperch_library_provider_api::{
-    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Person, PersonDetail, ProgressLocator,
-    SeriesMetadata, SeriesRef,
+    BookListing, ContentSink, LibraryCollection, LibrarySection, LinkedAccount, Part, Person, PersonDetail,
+    ProgressLocator, SeriesMetadata, SeriesRef, Span,
 };
 
 use crate::browse::{Filter, SeriesPage};
@@ -340,6 +340,13 @@ impl<P: LibraryProvider + Clone + 'static> wordperch_kavita_api::client::Client 
                     declared_bytes: data.declared_bytes,
                 })
             }
+        }
+    }
+    #[inline]
+    async fn part(&self, key: &str, chapter: &str, span: Span) -> Result<Part, Failure> {
+        match self {
+            Self::Legacy(client) => wordperch_kavita_api::client::Client::part(client, key, chapter, span).await,
+            Self::Connected(p) => p.part(key, chapter, span).await.map_err(failed),
         }
     }
     #[inline]

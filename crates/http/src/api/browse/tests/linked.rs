@@ -18,7 +18,7 @@ pub(super) const LIBRARY: &str = "member-north";
 pub(in crate::api) struct Linked {
     pub(in crate::api) house: House,
     pub(in crate::api) cookie: String,
-    _kavita: FakeKavita,
+    pub(super) kavita: FakeKavita,
 }
 
 pub(in crate::api) fn connect(house: &mut House) -> FakeKavita {
@@ -111,11 +111,7 @@ impl Linked {
             .query_row("SELECT principal_id FROM reader_account", [], |row| row.get(0))
             .unwrap();
         bind(&house, &ada, &OWNER);
-        Self {
-            house,
-            cookie,
-            _kavita: kavita,
-        }
+        Self { house, cookie, kavita }
     }
 
     pub(in crate::api) fn allow_only(&self, section: &str) {

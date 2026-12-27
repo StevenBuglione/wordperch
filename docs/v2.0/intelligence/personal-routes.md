@@ -111,20 +111,7 @@ Added December 13, 2026 by [#69](https://github.com/StevenBuglione/wordperch/iss
 
 ### Native Android and iPhone
 
-| Field | Record |
-| --- | --- |
-| Distribution | Android debug APK only: `accounts()` is null unless `BuildConfig.DEBUG`, and always null on TV. The household build type is not debuggable. iOS requires both `DEBUG` and `WORDPERCH_ACCOUNT_PREVIEW`. The household iPhone update refuses a binary carrying the preview. |
-| Official integration | None qualified. The open-source plan flow documents a `127.0.0.1` callback for desktops, CLIs and the user's own VMs. OpenAI's native mobile sign-in is identity-only for reviewed partner clients. |
-| Account eligibility | Same as desktop text for the account controls. No inference eligibility is claimed. |
-| Request origin | None. The previews list models and manage sessions without generating. |
-| Credential owner | The reader. Android uses an AES-GCM vault wrapped by Keystore and excluded from backups. iOS uses a device-only Keychain item. Neither crosses to the server. |
-| Payment boundary | None, because nothing generates. Listing models sends no reading content. |
-| Revoke path | **Sign out and revoke** in the preview, then ChatGPT **Login connections** if unconfirmed. |
-| Route | **Deferred.** Continue account-only work in [#49](https://github.com/StevenBuglione/wordperch/issues/49) and [#50](https://github.com/StevenBuglione/wordperch/issues/50). A phone may become a requester to the reader's desktop under [#51](https://github.com/StevenBuglione/wordperch/issues/51). |
-| Default-off controls | Build type and compile flags. Release, household and store builds contain no account manager. |
-| Private book | Not applicable. Source-only study is unchanged. |
-| Support wording | “Phones and tablets: account preview in development builds only. No ChatGPT requests.” |
-| Rollback | Revoke each session, then remove or replace the debug build. There is no server migration. |
+No AI sign-in is kept on a phone or tablet, and none sends a request to a provider itself. Its questions go to the household server, like the web reader's. The trials that kept one on the device never reached a release build and are [retired](implementation.md#device-side-runtime-retired-2026-12-17).
 
 ### Household web reader
 
@@ -206,12 +193,10 @@ None of these pages addresses a kept developer test profile specifically. This e
 | Antigravity before the owner approves it, before the reader agrees, for someone under 18, or with a tool that isn't WordPerch's. | [`harness_plugin/antigravity.rs`](../../../crates/server/tests/harness_plugin/antigravity.rs) |
 | Antigravity live voice before the owner agrees to its points, for any other reader or administrator, twice at once, or after it is turned off. | [`harness_plugin/antigravity_voice.rs`](../../../crates/server/tests/harness_plugin/antigravity_voice.rs) |
 | A Claude binary that is wrapped, patched or unpublished, a shared or ambient profile, an API key or Console sign-in, any tool, MCP server, hook, skill or plugin source in the session, a passage on the command line, or an answer after cancellation. One reader finishing, redeeming or using another reader's sign-in or profile. A TV starting Claude's sign-in. | [`providers_claude.rs`](../../../crates/server/tests/intelligence_providers_claude.rs) `only_anthropics_unmodified_program_is_accepted`, `the_process_boundary_is_fixed`, `a_stopped_explain_kills_its_container`; [`readers.rs`](../../../crates/providers/tests/readers.rs) |
-| A debug or account-preview binary reaching the household iPhone, or any preview reaching a household release. | [`test_household.py`](../../../tests/integration/test_household.py) `test_phone_rejects_simulator_debug_and_account_preview_binaries`, `test_rejects_mixed_incomplete_or_preview_flutter_packages_before_selection` |
+| A debug binary reaching the household iPhone, or any preview reaching a household release. | [`test_household.py`](../../../tests/integration/test_household.py) `test_phone_rejects_simulator_and_debug_binaries`, `test_rejects_mixed_incomplete_or_preview_flutter_packages_before_selection` |
 | A kept developer lab sign-in reaching a server, release or household build. Lab servers get a temporary `HOME`. The server ignores a host Codex CLI. Voice is off without its loopback switch. The household update refuses previews. | The server's `voice_trial` switch, [`test_household.py`](../../../tests/integration/test_household.py). Profile refusal and `--sign-out` tests arrive with the #54 profile. |
 
 The rows for real passages, the plan trial, the desktop account bridge and study after switching the personal route off were removed with their tests in #260. The voice opt-in and per-session grant rows went with the voice lab.
-
-**Retired gates.** The account previews' release-build and TV gate and the browser offer check belonged to the earlier clients. They are not part of the Flutter clients.
 
 ## Needs provider clarification
 

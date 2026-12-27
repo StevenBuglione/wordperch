@@ -1124,7 +1124,7 @@ class Driver {
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');
         }
-        final steps = preset(display()).mobile ? serverReview : ownerReview;
+        final steps = serverReview;
         final step = steps.singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
       case 'accountMenu':

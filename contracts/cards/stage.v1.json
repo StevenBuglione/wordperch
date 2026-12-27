@@ -1,0 +1,106 @@
+{
+  "catalog": "https://wordperch.app/a2ui/stage/1",
+  "every": {
+    "ask": { "row": { "text": { "text": 240 }, "choices": { "rows": 4, "of": { "id": { "text": 80 }, "text": { "text": 120 } } } } }
+  },
+  "cards": {
+    "Passage": {
+      "plain": { "by": "server", "says": "Where the quote stands and the quote itself, then the second quote." },
+      "fields": {
+        "heading": { "text": 80 },
+        "text": { "text": 1400 },
+        "quote": { "text": 600 },
+        "lifted": "flag",
+        "lit": { "text": 600 },
+        "echo": { "text": 600 },
+        "echoFrom": { "text": 80 }
+      }
+    },
+    "Edge": {
+      "plain": { "by": "server", "says": "The title, the chapters each person is named in, and each marked quote with its chapter." },
+      "fields": {
+        "title": { "text": 80 },
+        "chapters": { "rows": 400, "of": { "number": { "number": [1, 10000] }, "title": { "text": 80 }, "size": { "number": [0, 1] } } },
+        "people": {
+          "rows": 2,
+          "of": {
+            "id": { "text": 80 },
+            "name": { "text": 80 },
+            "on": { "rows": 200, "of": { "chapter": { "number": [1, 10000] }, "at": { "number": [0, 1] }, "much": { "number": [0, 1] } } }
+          }
+        },
+        "moments": {
+          "rows": 8,
+          "of": {
+            "id": { "text": 80 },
+            "who": { "names": 2 },
+            "chapter": { "number": [1, 10000] },
+            "at": { "number": [0, 1] },
+            "quote": { "text": 600 }
+          }
+        },
+        "open": { "text": 80 },
+        "left": { "number": [0, 1] }
+      }
+    },
+    "Ties": {
+      "plain": { "by": "server", "says": "The title and one sentence for each tie, without the names that are still hidden." },
+      "fields": {
+        "title": { "text": 80 },
+        "nodes": { "rows": 12, "of": { "id": { "text": 80 }, "name": { "text": 80 }, "detail": { "text": 160 }, "line": { "text": 600 } } },
+        "links": {
+          "rows": 16,
+          "of": {
+            "from": { "text": 80 },
+            "to": { "text": 80 },
+            "label": { "text": 80 },
+            "kind": { "one": ["tie", "cause"] },
+            "source": { "one": ["quoted", "reading", "whatif"] }
+          }
+        },
+        "focus": { "text": 80 },
+        "shape": { "one": ["web", "ring"] },
+        "blanks": { "names": 12 },
+        "lit": { "names": 12 }
+      }
+    },
+    "Place": {
+      "plain": { "by": "agent", "says": "The agent's one or two sentences for a reader who can't see the chart." },
+      "fields": {
+        "line": { "text": 600 },
+        "waters": { "rows": 4, "of": { "path": { "path": 24 }, "width": { "number": [1, 100] } } },
+        "ways": { "rows": 10, "of": { "id": { "text": 80 }, "path": { "path": 24 }, "state": { "one": ["there", "gone", "imagined"] } } },
+        "places": { "rows": 12, "of": { "id": { "text": 80 }, "name": { "text": 80 }, "x": { "number": [0, 100] }, "y": { "number": [0, 130] } } },
+        "people": { "rows": 12, "of": { "id": { "text": 80 }, "name": { "text": 80 }, "at": { "text": 80 } } },
+        "rise": { "number": [0, 1] },
+        "focus": { "text": 80 }
+      }
+    },
+    "Count": {
+      "plain": { "by": "agent", "says": "The agent's one or two sentences for a reader who can't see the crowd." },
+      "fields": {
+        "line": { "text": 600 },
+        "one": { "text": 80 },
+        "many": { "text": 80 },
+        "start": { "number": [-1e12, 1e12] },
+        "every": { "number": [-1e12, 1e12] },
+        "unit": { "text": 80 },
+        "time": { "number": [-1e12, 1e12] },
+        "end": { "number": [-1e12, 1e12] },
+        "kept": { "number": [0, 1] },
+        "hidden": "flag",
+        "control": {
+          "row": {
+            "id": { "text": 80 },
+            "label": { "text": 80 },
+            "value": { "number": [-1e12, 1e12] },
+            "min": { "number": [-1e12, 1e12] },
+            "max": { "number": [-1e12, 1e12] },
+            "step": { "number": [-1e12, 1e12] },
+            "per": { "number": [-1e12, 1e12] }
+          }
+        }
+      }
+    }
+  }
+}

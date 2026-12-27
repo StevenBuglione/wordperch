@@ -13,6 +13,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import 'account_question.dart';
 import 'account_terms.dart';
+import 'account_words.dart';
 import 'connect_sheet.dart';
 import 'sign_in_controller.dart';
 import 'sign_in_problem.dart';
@@ -167,7 +168,7 @@ class _AccountSignInState extends State<AccountSignIn> {
         : step == ConnectionStep.terms
         ? context.words.connectTermsTitle(a.label)
         : a.key
-        ? '${a.action} · ${a.label}'
+        ? '${a.action(context.words)} · ${a.label}'
         : 'Sign in to ${a.label}';
     return PopScope(
       canPop: !flow.saving,

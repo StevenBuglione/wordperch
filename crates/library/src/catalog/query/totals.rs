@@ -2,12 +2,13 @@ use rusqlite::Connection;
 use wordperch_store::CachedReads as _;
 
 use super::{SeriesTotal, resolve};
+use crate::own_details::is_ours;
 
 const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;
 
 pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> rusqlite::Result<Option<SeriesTotal>> {
     use rusqlite::OptionalExtension as _;
-    let Some((connection, series)) = resolve(connection, id) else {
+    let Some((connection, series)) = resolve(connection, id).filter(|(_, series)| !is_ours(series)) else {
         return Ok(None);
     };
     db.query_row_cached(

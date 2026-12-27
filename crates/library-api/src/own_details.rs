@@ -3,7 +3,15 @@ use wordperch_core::db::Db;
 
 use crate::own_covers::Seen;
 
-pub const EDITABLE: [&str; 5] = ["title", "authors", "description", "date", "language"];
+pub const EDITABLE: [&str; 7] = [
+    "title",
+    "authors",
+    "description",
+    "date",
+    "language",
+    "series",
+    "number",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
@@ -23,7 +31,6 @@ pub struct Field {
     pub field: String,
     pub value: Value,
     pub source: Source,
-    pub editable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]

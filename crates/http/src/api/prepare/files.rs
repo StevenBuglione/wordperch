@@ -38,6 +38,10 @@ impl Dirs {
         self.staging.join("whole-covers").join(sha)
     }
 
+    pub(in crate::api) fn fetched_covers(&self) -> PathBuf {
+        self.staging.join("fetched-covers")
+    }
+
     pub(in crate::api) fn audiobook_covers(&self) -> PathBuf {
         self.staging.join("audiobook-covers")
     }

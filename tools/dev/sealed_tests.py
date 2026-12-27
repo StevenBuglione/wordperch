@@ -22,6 +22,9 @@ def secret(name):
     return name in SEALED or name.endswith(SUFFIXES)
 
 
+# A Unix socket's path has room for 107 characters, so the folder nix develop makes for itself inside TMPDIR is left out.
+if Path(tempfile.gettempdir()).name.startswith("nix-shell."):
+    tempfile.tempdir = os.environ["TMPDIR"] = str(Path(tempfile.gettempdir()).parent)
 HOME = Path(tempfile.mkdtemp(prefix="wpt-")).resolve()
 atexit.register(shutil.rmtree, HOME, ignore_errors=True)
 FOLDERS = {"HOME": HOME, "XDG_CONFIG_HOME": HOME / ".config", "XDG_STATE_HOME": HOME / ".local/state",

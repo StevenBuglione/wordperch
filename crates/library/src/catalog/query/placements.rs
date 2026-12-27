@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 use wordperch_core::names::{self, Filed};
 use wordperch_library_api::catalog::query::scoped;
 
@@ -16,6 +16,7 @@ struct Member {
     year: Option<i32>,
     own: Place,
     chosen: Option<Place>,
+    settled: Option<Held>,
 }
 
 #[derive(Default)]
@@ -28,6 +29,16 @@ struct Held {
 }
 
 impl Held {
+    fn read(row: &Row<'_>, at: usize) -> rusqlite::Result<Self> {
+        Ok(Self {
+            name: row.get(at)?,
+            sort_name: row.get(at + 1)?,
+            author: row.get(at + 2)?,
+            expected: row.get(at + 3)?,
+            members: Vec::new(),
+        })
+    }
+
     fn books(&self) -> i64 {
         let distinct: HashSet<&str> = self.members.iter().map(|member| member.book.as_str()).collect();
         i64::try_from(distinct.len()).unwrap_or(i64::MAX)
@@ -59,10 +70,13 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
              UNION SELECT c.connection_id, c.upstream_series FROM shown_series p CROSS JOIN library_copy c ON c.id=p.copy_id
          )
          SELECT b.rowid, b.book_id, b.number, b.position, b.release_year, b.connection_id, b.upstream_series,
-             p.connection_id, p.upstream_series, s.name, s.sort_name, s.author, s.total_count
+             p.connection_id, p.upstream_series, s.name, s.sort_name, s.author, s.total_count,
+             t.name, t.sort_name, t.author, t.total_count
          FROM near CROSS JOIN catalog_series s ON s.connection_id=near.source AND s.upstream_id=near.series
          CROSS JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
          LEFT JOIN shown_series p ON p.copy_id=b.copy_id
+         LEFT JOIN catalog_series t ON t.connection_id=p.connection_id AND t.upstream_id=p.upstream_series
+             AND EXISTS (SELECT 1 FROM own_detail o WHERE o.copy_id=b.copy_id AND o.field='series')
          WHERE {}",
         view_visible(this)
     );
@@ -73,14 +87,7 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
         let own: Place = (row.get(5)?, row.get(6)?);
         let chosen: Option<Place> = row.get::<_, Option<String>>(7)?.zip(row.get::<_, Option<String>>(8)?);
         if !found.contains_key(&own) {
-            let held = Held {
-                name: row.get(9)?,
-                sort_name: row.get(10)?,
-                author: row.get(11)?,
-                expected: row.get(12)?,
-                members: Vec::new(),
-            };
-            found.insert(own.clone(), held);
+            found.insert(own.clone(), Held::read(row, 9)?);
         }
         let member = Member {
             row: row.get(0)?,
@@ -90,6 +97,10 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
             year: row.get(4)?,
             chosen: chosen.filter(|chosen| *chosen != own),
             own: own.clone(),
+            settled: row
+                .get::<_, Option<String>>(13)?
+                .map(|_| Held::read(row, 13))
+                .transpose()?,
         };
         if let Some(held) = found.get_mut(&own) {
             held.members.push(member);
@@ -99,11 +110,20 @@ pub(crate) fn placements(this: &View, db: &Connection) -> rusqlite::Result<Place
 }
 
 fn moved(mut found: BTreeMap<Place, Held>) -> Placements {
-    let open: HashSet<Place> = found
+    let settled: Vec<(Place, Held)> = found
+        .values_mut()
+        .flat_map(|held| &mut held.members)
+        .filter_map(|member| member.chosen.clone().zip(member.settled.take()))
+        .collect();
+    let mut open: HashSet<Place> = found
         .iter()
         .filter(|(_, held)| held.members.iter().any(|member| member.chosen.is_none()))
         .map(|(place, _)| place.clone())
         .collect();
+    for (place, held) in settled {
+        open.insert(place.clone());
+        found.entry(place).or_insert(held);
+    }
     let mut placements = Placements::default();
     let mut touched: BTreeSet<Place> = BTreeSet::new();
     let mut moving: Vec<(Place, Member)> = Vec::new();

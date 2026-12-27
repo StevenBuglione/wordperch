@@ -6,13 +6,14 @@
     tools/dev/test-files run --clone    # the ones that need this clone's Git history or a person's computer
     tools/dev/test-files run --server   # the checks of a built server (tools/dev/rust-gate server-run calls this)
     tools/dev/test-files run --browser  # the built web reader and the Flutter browser tests in Chromium, which the
-                                        # builders don't have
+                                        # builders don't have. --app-browser runs only the tests that need no built
+                                        # reader, and --reader only the ones that do
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
 the gate can run it. Node and Go come from Nix where they aren't installed; on a
 builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain and --server ones, and
-tools/dev/main-gate the --clone and --browser ones.
+tools/dev/main-gate the --clone ones and, in two parts, the --browser ones.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +36,8 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
                    r"|^tests/integration/")
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
+# The lists in the table that each option for a browser runs.
+BROWSERS = {"browser": ("reader", "browser"), "app-browser": ("browser",), "reader": ("reader",)}
 DART = "apps/flutter/test/"
 # tests/integration/flutter_browser.py runs the tests in this folder in Chromium.
 BROWSER = "apps/flutter/test/browser/"
@@ -82,7 +85,7 @@ class Tests:
         listed = [*self.groups("elsewhere", "by"), *self.groups("helper", "why"), *self.groups("by_hand", "why")]
         self.reasons = [(pattern, reason) for reason, patterns in listed for pattern in patterns]
         self.named = [*self.table.get("clone", []), *self.table.get("server", []),
-                      *self.table.get("browser", [])]
+                      *self.table.get("browser", []), *self.table.get("reader", [])]
         self.reasons += [(name, "tools/dev/test-files") for name in self.named]
 
     def groups(self, kind, reason):
@@ -171,8 +174,9 @@ def jobs(tests, group, home):
             cache = Path.home() / ".cache/wordperch"
             os.environ["PATH"] = f"{cache}/sdk-3.50.3/flutter/bin:{cache}/flutter-review/sdk/bin:{os.environ['PATH']}"
         return [(name, [sys.executable, name], ROOT, None) for name in tests.table["server"]], []
-    if group == "browser":
-        return [(name, [sys.executable, name], ROOT, None) for name in tests.table.get("browser", [])], []
+    if group in BROWSERS:
+        return [(name, [sys.executable, name], ROOT, None) for part in BROWSERS[group]
+                for name in tests.table.get(part, [])], []
     if group == "clone":
         return [(name, python(name), ROOT, None) for name in tests.table["clone"]], []
     found = tests.found()
@@ -194,7 +198,8 @@ def main():
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--clone", dest="group", action="store_const", const="clone", default="builder")
     where.add_argument("--server", dest="group", action="store_const", const="server")
-    where.add_argument("--browser", dest="group", action="store_const", const="browser")
+    for option in BROWSERS:
+        where.add_argument(f"--{option}", dest="group", action="store_const", const=option)
     options = parser.parse_args()
     tests = Tests(ROOT)
     problems = list(tests.problems())
@@ -215,7 +220,7 @@ def main():
                 if code != 0:
                     failed.append(name)
                     print(output)
-                elif options.group == "browser":
+                elif options.group in BROWSERS:
                     print("".join(f"          {line}\n" for line in output.splitlines()), end="")
     for name in absent:
         print(f"not run         {name}: this machine has neither its language nor Nix")

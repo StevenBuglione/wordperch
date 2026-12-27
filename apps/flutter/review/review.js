@@ -43,12 +43,11 @@ const readerTours = {
 };
 function supportsTours(id){return model.touchTours.includes(id) || !!model.reviewLayouts[id];}
 const phoneBook={name:'Explore the book',command:'bookReview'};
-const phoneServer={name:'Review Your server',command:'ownerReview'};
 const phoneAppearance={name:'Adjust the page',command:'appearance'};
 function tourForDevice(id) {
   if(id==='phone' && $('scene').value==='details' && $('state').value==='standard')return phoneBook;
   if(id==='phone' && $('scene').value==='display' && $('state').value==='standard')return phoneAppearance;
-  if($('scene').value==='admin' && supportsTours(id) && !model.reviewLayouts[id])return $('state').value==='owner' ? phoneServer : null;
+  if($('scene').value==='admin' && supportsTours(id) && !model.reviewLayouts[id])return $('state').value==='owner' ? readerTours.admin : null;
   const tour=readerTours[$('scene').value];
   if(tour?.display && id!==tour.display)return null;
   if(tour?.larger && ['phone','small','landscape'].includes(id))return null;
@@ -445,7 +444,6 @@ async function init(){
   }
   tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};
   forms.actions=model.formReview;
-  phoneServer.actions=model.serverReview;
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
   }
@@ -461,7 +459,7 @@ async function init(){
   readerTours.search={name:'Find a book by author',display:'phone',command:'discoveryReview',actions:model.discoveryReview};
   readerTours.details={name:'Explore the book',command:'bookReview',actions:model.bookReview};
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
-  readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
+  readerTours.admin={name:'Review Your server',state:'owner',command:'ownerReview',actions:model.serverReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){
     const last=$('scene').lastElementChild;
     let parent=last;

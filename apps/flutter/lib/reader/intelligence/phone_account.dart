@@ -9,6 +9,7 @@ import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
 import 'account_question.dart';
+import 'account_words.dart';
 import 'model_controls.dart';
 import 'provider_tile.dart';
 import 'sign_in.dart';
@@ -74,7 +75,7 @@ class PhoneAccountPage extends StatelessWidget {
                   !starts
                       ? w.optionsAiScanTitle
                       : a.state == 'needs_sign_in'
-                      ? a.action
+                      ? a.action(w)
                       : w.optionsAiConnectButton,
                 ),
               ),
@@ -123,7 +124,7 @@ class PhoneAccountPage extends StatelessWidget {
       if (here && removable)
         PhoneGroup([
           SettingsItem(
-            a.disconnect,
+            a.removal(w),
             action: SettingAction.destructive,
             onTap: busy ? null : disconnect,
           ),
@@ -153,7 +154,12 @@ class _Summary extends StatelessWidget {
         children: [
           ProviderTile(a, side: 72),
           gap(14),
-          text(a.status, 20, weight: FontWeight.w600, align: TextAlign.center),
+          text(
+            a.status(w),
+            20,
+            weight: FontWeight.w600,
+            align: TextAlign.center,
+          ),
           if (detail != null) ...[
             gap(4),
             text(

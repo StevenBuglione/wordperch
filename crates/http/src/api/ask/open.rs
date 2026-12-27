@@ -6,8 +6,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use rusqlite::Connection;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::models::{Chat, Choice as _, ModelsCalls as _};
-use wordperch_intelligence_api::gate::Library;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::gate::{Library, Route};
 use wordperch_intelligence_api::rules::ask::Prose;
 use wordperch_intelligence_api::tasks::model::ModelChoice;
 use wordperch_intelligence_api::tasks::problems::STOPPED;
@@ -37,8 +37,8 @@ impl<S: Services> Library<wordperch_store::Sqlite> for SignedIn<S> {
         Box::pin(async { Err(Error::Failure("book_not_found")) })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
-        lent::lent::<S>(db, self.reader.device.as_deref())?;
+    fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
+        lent::lent::<S>(db, self.reader.device.as_deref(), route.by_use)?;
         if S::AccountsReader::still_current(db, &self.reader.grant, &self.reader.connection, now())? {
             Ok(())
         } else {
@@ -76,7 +76,7 @@ pub(in crate::api) async fn talk<S: Services>(
     if !choice.prose() {
         return Err(refused("provider_task_unsupported"));
     }
-    lent::begin(api, reader, asked.operation).await?;
+    lent::begin(api, reader, asked.operation, choice.gate().route.by_use).await?;
     let tasks = running::tasks(api)?;
     let library = SignedIn::<S> {
         reader: reader.clone(),

@@ -45,6 +45,7 @@ import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
 import 'devices/tv_question.dart';
+import 'download_watch.dart';
 import 'front/couch/library.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
@@ -99,6 +100,7 @@ import 'tv/heard_dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
+import 'watch/open.dart' show watchOnTv;
 import 'wide/ask_field.dart';
 import 'wide/column.dart';
 import 'wide/composer_turn.dart';
@@ -615,6 +617,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.resumePending((message) {
       if (mounted) toast(context, message);
     });
+    _watch = DownloadWatch.of(session.downloads?.keeper, () => context.words);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       routes = ReaderNavigation.of(context);
@@ -664,6 +667,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     });
     session.readBook = (book) => unawaited(read(book));
+    session.searchFor = searchFor;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>
@@ -685,6 +689,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         openOnTv,
         shows: widget.reader.canAsk && !session.offline,
         goHome: () => unawaited(homeOnTv()),
+        films: session.filmOnTv,
+        watch: (work) =>
+            watchOnTv(context, session, work, open, home: homeOnTv),
       );
       tv
         ..known = (() => session.elsewhere.marks.known)
@@ -710,6 +717,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   }
 
   late final AppLifecycleListener _back;
+  DownloadWatch? _watch;
   TvTypeHint? typeHint;
   GuestHost? guests;
   final used = {Destination.home};
@@ -718,6 +726,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   void dispose() {
     if (!session.api.isDisplay) const SystemShelf().stop();
     _back.dispose();
+    _watch?.dispose();
     homeScroll.dispose();
     homeShelves.dispose();
     search.dispose();
@@ -1181,6 +1190,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     final reading = session.tv?.current;
     if (reading == null) {
+      if (session.filmOnTv.value != null) await homeOnTv();
+      if (!mounted) return;
       if (way == ReadingWay.listen) return unawaited(hear(book));
       session.readFrom?.call(book, way: HeldMove.of(way));
       return;
@@ -1408,10 +1419,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Destination.library when displayOf(context).couch => CouchLibrary(
       session,
       open,
-      find: (scope) {
-        search.narrow(scope);
-        findBooks();
-      },
     ),
     Destination.library => LibraryTab(
       session,
@@ -1786,14 +1793,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   bool couchStep() => switch (selected) {
     Destination.ask => couchChats.currentState?.back() ?? false,
     Destination.notebook => couchNotes.currentState?.back() ?? false,
-    Destination.library when search.narrowed => listFromSearch(),
     _ => false,
   };
-
-  bool listFromSearch() {
-    leaveSearch();
-    return true;
-  }
 
   @override
   void searchFor(String words) {
@@ -1830,6 +1831,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     }
     if (selected == Destination.library && search.searching) {
       leaveSearch();
+      return true;
+    }
+    if (selected == Destination.library && session.endFind?.call() == true) {
       return true;
     }
     if (selected == Destination.notebook && highlights) {

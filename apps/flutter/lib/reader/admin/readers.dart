@@ -9,13 +9,9 @@ import '../../domain/account_rules.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/scan_code.dart';
 import '../i18n/language.dart';
-import '../settings/heading.dart';
-import 'card.dart';
 import 'common.dart';
 import 'decision.dart';
-import 'household_devices.dart';
 import 'permissions.dart';
-import 'phone_style.dart';
 import 'receipt.dart';
 
 export '../../data/reader_link.dart' show invitationUrl;
@@ -150,105 +146,4 @@ Future<void> openPermissions(BuildContext context, Api api, Json reader) {
       ),
     ),
   );
-}
-
-class OwnerReaders extends StatelessWidget {
-  const OwnerReaders(this.api, {super.key});
-  final Api api;
-  @override
-  Widget build(BuildContext context) =>
-      OwnerSection(api, Operation.adminReaders, (c, value, page) {
-        final all = items(value, 'readers');
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            OwnerActions([
-              (
-                label: context.words.readerInviteTitle,
-                icon: Icons.person_add_alt,
-                run: () => inviteAccount(c, page),
-              ),
-            ]),
-            section(context.words.adminReaders),
-            if (all.isEmpty) empty(context.words.clientNoReadersYet),
-            if (withoutUsername(all) case final waiting when waiting > 0)
-              empty(context.words.readersUnnamed(waiting)),
-            FutureBuilder<Reply>(
-              future: api.call(Operation.adminIntelligenceUsage),
-              builder: (_, snapshot) {
-                final usage = {
-                  for (final entry in snapshot.data?.objects ?? <Json>[])
-                    entry['reader']: entry['usage'] as Json,
-                };
-                return Column(
-                  children: [
-                    for (final r in all)
-                      panel([
-                        text(r['name'] as String, 17, bold: true),
-                        Text(
-                          [
-                            if (r['active'] == false)
-                              'Removed'
-                            else if (r['signedIn'] == true)
-                              'Signed in'
-                            else
-                              'Invited',
-                            if (r['wordPerchAccount'] != true)
-                              'No WordPerch account yet',
-                            if (r['oidcLinked'] == true) 'Identity provider',
-                            '${items(r, 'devices').length} devices',
-                            if (usage[r['id']] case final totals?)
-                              usageLabel(totals),
-                          ].join(' · '),
-                        ),
-                        actions([
-                          if (r['active'] == true)
-                            TextButton(
-                              onPressed: () => giveSignInCode(c, page, r),
-                              child: Text(context.words.readerCodeMake),
-                            ),
-                          TextButton(
-                            onPressed: () => openPreference<void>(
-                              c,
-                              HouseholdDevicesPage(
-                                api,
-                                r['id'] as String,
-                                r['name'] as String,
-                              ),
-                            ),
-                            child: Text(context.words.settingsSectionDevices),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              await openPermissions(c, api, r);
-                              if (page.mounted) await page.reload();
-                            },
-                            child: Text(context.words.adminPermissions),
-                          ),
-                        ]),
-                      ]),
-                  ],
-                );
-              },
-            ),
-            ...[
-              section(context.words.settingsSectionDevices),
-              if (all.every((r) => items(r, 'devices').isEmpty))
-                empty(context.words.clientNoPairedDevices),
-              for (final r in all)
-                for (final d in items(r, 'devices'))
-                  panel([
-                    CardHeading(d['name'] as String, [
-                      [
-                        r['name'],
-                        if (dateAt(context, d['expiresAt'] as int?)
-                            case final at?)
-                          'Expires $at',
-                      ].join(' · '),
-                    ]),
-                  ]),
-            ],
-          ],
-        );
-      });
 }

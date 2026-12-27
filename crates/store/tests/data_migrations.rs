@@ -1,6 +1,8 @@
 #![cfg(test)]
 
 mod common;
+#[path = "data_migrations/own_details.rs"]
+mod own_details;
 
 use std::fmt::Write as _;
 

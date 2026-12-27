@@ -83,9 +83,6 @@ import UIKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    #if DEBUG && WORDPERCH_ACCOUNT_PREVIEW
-    AccountPreview.register(engineBridge.applicationRegistrar.messenger())
-    #endif
     alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
     biometrics = BiometricsBridge(engineBridge.applicationRegistrar.messenger())
     diagnostics = DiagnosticsBridge(engineBridge.applicationRegistrar.messenger())

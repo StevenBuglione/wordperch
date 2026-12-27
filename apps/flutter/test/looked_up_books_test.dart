@@ -134,6 +134,10 @@ void main() {
       await visit.pick(['poems.epub']);
       await visit.tour.tap('None of these');
       await visit.tour.settle();
+      final asked = find.descendant(
+        of: find.byType(QuestionBody),
+        matching: find.byType(TextField),
+      );
       expect(_searches(door).last, 'search a1 Poems / null');
       expect(
         find.bySemanticsLabel(
@@ -142,11 +146,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('No answer from Quiet Archive right now.'), findsOne);
-      await tester.enterText(find.byType(TextField).last, 'Owen');
+      await tester.enterText(asked.last, 'Owen');
       await visit.tour.tap('Look');
       await visit.tour.settle();
       expect(_searches(door).last, 'search a1 Poems / Owen');
-      await tester.enterText(find.byType(TextField).first, '0-306-40615-3');
+      await tester.enterText(asked.first, '0-306-40615-3');
       await visit.tour.tap('Look');
       await visit.tour.settle();
       expect(_searches(door).last, 'search a1 Poems / Owen');
@@ -154,7 +158,7 @@ void main() {
         find.text('That ISBN isn’t complete. Check the number.'),
         findsOneWidget,
       );
-      await tester.enterText(find.byType(TextField).first, '0-306-40615-2');
+      await tester.enterText(asked.first, '0-306-40615-2');
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await visit.tour.settle();
       expect(_searches(door).last, 'search a1 0306406152');

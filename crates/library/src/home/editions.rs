@@ -9,7 +9,7 @@ use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
 use super::books::{self, Labelled};
-use super::calendar::{self, Active, OwnerDate};
+use super::calendar::{self, Active, DateDraft, OwnerDate};
 use super::date::Date;
 use super::shelves::{self, MAX_BOOKS, MIN_BOOKS};
 pub use wordperch_library_api::home::editions::{Edition, Row};
@@ -18,13 +18,24 @@ const POOL: usize = 40;
 const ROTATION_DAYS: i64 = 14;
 const TITLE_MAX: usize = 40;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    pub ai: bool,
+    pub holidays: bool,
     pub frozen: Option<String>,
     pub off: Vec<String>,
     pub pinned: Option<String>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            holidays: true,
+            frozen: None,
+            off: Vec::new(),
+            pinned: None,
+        }
+    }
 }
 
 impl Settings {
@@ -62,12 +73,14 @@ pub fn save_settings(db: &Connection, value: &Settings) -> Result<()> {
 }
 
 pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
-    let rows: Vec<(String, String, String, String, String)> = db
-        .prepare_cached("SELECT id, title, starts, ends, words FROM home_date ORDER BY starts, title")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+    let rows: Vec<(String, String, String, String, String, bool)> = db
+        .prepare_cached("SELECT id, title, starts, ends, words, yearly FROM home_date ORDER BY starts, title")?
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+        })?
         .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
-        .map(|(id, title, starts, ends, words)| {
+        .map(|(id, title, starts, ends, words, yearly)| {
             let day = |t: &str| Date::parse(t).ok_or(Error::Internal("a Home date is not a date"));
             Ok(OwnerDate {
                 id,
@@ -76,13 +89,16 @@ pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
                 ends: day(&ends)?,
                 words: serde_json::from_str(&words)
                     .map_err(|_| Error::Internal("a Home date's words are not a list"))?,
+                yearly,
             })
         })
         .collect()
 }
 
-fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(String, Vec<String>)> {
-    let name = utf16::trim(title).to_owned();
+fn checked(draft: DateDraft<'_>) -> Result<(String, Option<Vec<String>>)> {
+    let DateDraft { starts, ends, .. } = draft;
+    let words = draft.words.unwrap_or_default();
+    let name = utf16::trim(draft.title).to_owned();
     let mut cleaned: Vec<String> = Vec::new();
     for w in words.iter().map(|w| utf16::trim(w)).filter(|w| !w.is_empty()) {
         if !cleaned.iter().any(|c| c.to_lowercase() == w.to_lowercase()) {
@@ -100,32 +116,81 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
         || control(&name)
         || ends < starts
         || too_long()?
-        || cleaned.is_empty()
+        || draft.words.is_some() && cleaned.is_empty()
         || cleaned.len() > 8
         || cleaned.iter().any(|w| utf16::utf16_len(w) > 40 || control(w))
     {
         return Err(Error::Failure("invalid_home_date"));
     }
-    Ok((name, cleaned))
+    Ok((name, draft.words.map(|_| cleaned)))
 }
 
-pub fn add_date(db: &Connection, today: Date, input: (&str, Date, Date, &[String]), now: i64) -> Result<OwnerDate> {
-    let (title, starts, ends, words) = input;
-    let (name, cleaned) = checked(title, starts, ends, words)?;
-    let id = format!("date-{}", &wordperch_store::uuid()?[..8]);
-    let encoded = serde_json::to_string(&cleaned).map_err(|_| Error::Internal("the words could not be written"))?;
+fn encoded(words: &[String]) -> Result<String> {
+    serde_json::to_string(words).map_err(|_| Error::Internal("the words could not be written"))
+}
+
+fn forget_date(db: &Connection, today: Date, date: &OwnerDate) -> Result<()> {
+    forget(db, today, date.starts, (!date.yearly).then_some(date.ends))
+}
+
+pub fn add_date(db: &Connection, today: Date, draft: DateDraft<'_>, now: i64) -> Result<OwnerDate> {
+    let (title, words) = checked(draft)?;
+    let date = OwnerDate {
+        id: format!("date-{}", &wordperch_store::uuid()?[..8]),
+        title,
+        starts: draft.starts,
+        ends: draft.ends,
+        words: words.unwrap_or_default(),
+        yearly: draft.yearly,
+    };
     db.execute(
-        "INSERT INTO home_date(id, title, starts, ends, words, created_at) VALUES(?,?,?,?,?,?)",
-        params![id, name, starts.to_string(), ends.to_string(), encoded, now],
+        "INSERT INTO home_date(id, title, starts, ends, words, yearly, created_at) VALUES(?,?,?,?,?,?,?)",
+        params![
+            date.id,
+            date.title,
+            date.starts.to_string(),
+            date.ends.to_string(),
+            encoded(&date.words)?,
+            date.yearly,
+            now
+        ],
     )?;
-    forget(db, today, starts, Some(ends))?;
-    Ok(OwnerDate {
-        id,
-        title: name,
-        starts,
-        ends,
-        words: cleaned,
-    })
+    forget_date(db, today, &date)?;
+    Ok(date)
+}
+
+pub fn change_date(db: &Connection, today: Date, id: &str, draft: DateDraft<'_>) -> Result<()> {
+    let before = dates(db)?
+        .into_iter()
+        .find(|d| d.id == id)
+        .ok_or(Error::Failure("home_date_not_found"))?;
+    let (title, words) = checked(draft)?;
+    let after = OwnerDate {
+        id: before.id.clone(),
+        title,
+        starts: draft.starts,
+        ends: draft.ends,
+        words: words.unwrap_or_else(|| before.words.clone()),
+        yearly: draft.yearly,
+    };
+    db.execute(
+        "UPDATE home_date SET title=?, starts=?, ends=?, words=?, yearly=? WHERE id=?",
+        params![
+            after.title,
+            after.starts.to_string(),
+            after.ends.to_string(),
+            encoded(&after.words)?,
+            after.yearly,
+            id
+        ],
+    )?;
+    let mut s = settings(db)?;
+    if s.off.iter().any(|o| o == id) {
+        s.without(id);
+        save_settings(db, &s)?;
+    }
+    forget_date(db, today, &before)?;
+    forget_date(db, today, &after)
 }
 
 pub fn remove_date(db: &Connection, today: Date, id: &str) -> Result<()> {
@@ -140,7 +205,7 @@ pub fn remove_date(db: &Connection, today: Date, id: &str) -> Result<()> {
         s.without(id);
         save_settings(db, &s)?;
     }
-    forget(db, today, date.starts, Some(date.ends))
+    forget_date(db, today, &date)
 }
 
 pub fn forget(db: &Connection, today: Date, from: Date, to: Option<Date>) -> Result<()> {
@@ -257,19 +322,25 @@ fn candidates<'b>(db: &Connection, all: &'b [Labelled], day: Date, s: &Settings)
     let tags = model_tags(db)?;
     let owner = dates(db)?;
     let recent = featured(db, day)?;
-    let pinned = s.pinned.as_deref().and_then(|p| calendar::pinned(p, day, &owner));
+    let kept = |id: &str| s.holidays || !calendar::HOLIDAYS.contains(&id);
+    let pinned = s.pinned.as_deref().filter(|p| kept(p));
+    let pinned = pinned.and_then(|p| calendar::pinned(p, day, &owner));
     let active = calendar::active(day, &owner, &s.off)
         .into_iter()
-        .filter(|a| Some(a.id.as_str()) != s.pinned.as_deref());
+        .filter(|a| Some(a.id.as_str()) != s.pinned.as_deref() && kept(&a.id));
     let none = Vec::new();
     let mut out = Vec::new();
     for a in pinned.into_iter().chain(active) {
-        let mut matched: Vec<(&Labelled, i64)> = all
-            .iter()
-            .filter(|b| {
-                let labels: Vec<String> = b.genres.iter().chain(&b.tags).cloned().collect();
-                calendar::matches(&a.words, a.tag, &labels, tags.get(&b.id).unwrap_or(&none))
-            })
+        let fits = |b: &&Labelled| {
+            let labels: Vec<String> = b.genres.iter().chain(&b.tags).cloned().collect();
+            calendar::matches(&a.words, a.tag, &labels, tags.get(&b.id).unwrap_or(&none))
+        };
+        let mut fitting: Vec<&Labelled> = all.iter().filter(fits).collect();
+        if a.any && fitting.len() < MIN_BOOKS {
+            fitting = all.iter().collect();
+        }
+        let mut matched: Vec<(&Labelled, i64)> = fitting
+            .into_iter()
             .map(|b| (b, shelves::key(&format!("{day}|{}|{}", a.id, b.id))))
             .collect();
         let last = |b: &Labelled| recent.get(&b.id).cloned().unwrap_or_default();
@@ -318,12 +389,8 @@ pub fn run(db: &Connection, connection: &str, today: Date, now: i64) -> Result<(
         save(db, &edition, now)?;
     }
     let tomorrow = today.after(1);
-    let next = stored(db, tomorrow)?;
-    if next.as_ref().is_none_or(|n| n.source == "rules" && s.ai) {
-        let edition = match next {
-            Some(kept) => kept,
-            None => rules(db, connection, tomorrow, &s)?,
-        };
+    if stored(db, tomorrow)?.is_none() {
+        let edition = rules(db, connection, tomorrow, &s)?;
         save(db, &edition, now)?;
     }
     Ok(())

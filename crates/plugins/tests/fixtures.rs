@@ -7,6 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use common::{Lab, fixture, get};
 use wordperch_contract::types::PluginStatus;
+use wordperch_notify_api::hooks::{Called, Hooks as _};
+use wordperch_notify_api::targets::{Book, Event, Highlight};
 use wordperch_plugins::bindings::exports::wordperch::plugin::hooks::{
     EventBook, EventHighlight, HookFailure, ReaderEvent,
 };
@@ -233,7 +235,7 @@ async fn the_hook_recorder_takes_only_its_granted_events_and_retries_a_busy_one(
 
     let deliver = async |event: &ReaderEvent| {
         let delivered = recorder
-            .deliver(&Caller::Plugin, "recorder", event, CALL_TIMEOUT)
+            .deliver(&Caller::Plugin, "recorder", event, None, CALL_TIMEOUT)
             .await
             .unwrap();
         delivered.map_err(
@@ -255,6 +257,55 @@ async fn the_hook_recorder_takes_only_its_granted_events_and_retries_a_busy_one(
     assert_eq!(lab.row(hooks, "seen:e1").as_deref(), Some("highlight.created"));
     assert_eq!(lab.row(hooks, "seen:e2").as_deref(), Some("book.finished"));
     assert_eq!(lab.row(hooks, "count").as_deref(), Some("2"));
+}
+
+fn told(id: &str, name: Option<&str>) -> Event {
+    Event {
+        id: id.to_owned(),
+        kind: "highlight.created".to_owned(),
+        at: 1_700_000_000,
+        book: Book {
+            id: "b1".to_owned(),
+            title: "A Synthetic Book".to_owned(),
+            authors: Vec::new(),
+        },
+        chapter: None,
+        highlight: Some(Highlight {
+            id: "h1".to_owned(),
+            quote: "A line".to_owned(),
+            note: String::new(),
+            href: "c1.xhtml".to_owned(),
+            chapter: None,
+            chapter_name: name.map(str::to_owned),
+        }),
+        quiz: None,
+        text_withheld: false,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hook_hears_the_name_of_the_chapter_and_an_older_one_notices_nothing() {
+    let earlier = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/earlier/hook-recorder-2.9.wasm");
+    let earlier = std::fs::read(earlier).unwrap();
+    for (package, heard) in [(fixture("hook-recorder"), true), (earlier.into(), false)] {
+        let lab = Lab::new(|_| {});
+        let hooks = "fixture.hooks";
+        lab.host.install(package).await.unwrap();
+        let granted = strings(&["storage", "events:highlight.created", "events:book.finished"]);
+        lab.host.approve(hooks, &granted).await.unwrap();
+        for event in [told("e1", Some("Interlude")), told("e2", None)] {
+            let called = lab.host.deliver(hooks, "recorder", &event).await;
+            assert!(matches!(called, Called::Delivered), "{called:?}");
+        }
+        assert_eq!(lab.row(hooks, "seen:e1").as_deref(), Some("highlight.created"));
+        assert_eq!(lab.row(hooks, "chapter:e1").as_deref(), heard.then_some("Interlude"));
+        assert_eq!(
+            lab.row(hooks, "chapter:e2"),
+            None,
+            "the last event's name isn't this one's"
+        );
+        assert_eq!(lab.row(hooks, "count").as_deref(), Some("2"));
+    }
 }
 
 const COUNTER_0: &str = r#"{"type":"section","title":"Counter","children":[{"type":"row","label":"Count","value":"0"},{"type":"action","label":"Add one","action":"add","style":"SECONDARY","accessibilityLabel":null}],"footnote":null}"#;

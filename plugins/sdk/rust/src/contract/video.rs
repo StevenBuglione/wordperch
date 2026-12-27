@@ -3,9 +3,10 @@ use std::collections::BTreeSet;
 use super::{Checked, Finding};
 use crate::Plugin;
 use crate::draft::video::{
-    FILE, Item, Kind, LONGEST_ID, LONGEST_TITLE, Listed, MOST_ITEMS, MOST_LISTED, Video, VideoFailure, VideoFile,
+    FILE, Item, Kind, LONGEST_ID, LONGEST_SUMMARY, LONGEST_TITLE, Listed, MOST_ITEMS, MOST_LISTED, PicturePlace, Video,
+    VideoArtwork, VideoDetails, VideoFailure, VideoFile,
 };
-use crate::manifest::VIDEO;
+use crate::manifest::{VIDEO, VideoPart};
 use crate::test_host::TestHost;
 
 fn wrong<T>(problem: &str, fix: &str) -> Result<T, Finding> {
@@ -202,9 +203,100 @@ pub fn a_file_that_is_gone_is_told<P: Plugin + Video + VideoFile + Default>(host
     }
 }
 
+fn declares<P: Plugin + Default>(host: &TestHost<P>, part: VideoPart, name: &str) -> Checked {
+    let manifest = host.manifest();
+    if manifest.video.is_some_and(|video| video.tells(part)) {
+        return Ok(());
+    }
+    wrong(
+        &format!("plugin.json doesn't say the plugin has {name}, so WordPerch never asks for it"),
+        &format!(r#"Add "has": ["{name}"] to "video" in plugin.json."#),
+    )
+}
+
+fn all_ids<P: Plugin + Video + Default>(host: &TestHost<P>) -> Result<Vec<String>, Finding> {
+    let mut ids: Vec<String> = listed(host)?.into_iter().map(|row| row.id).collect();
+    ids.truncate(MOST_ITEMS - 1);
+    ids.push("nothing has this id".to_owned());
+    Ok(ids)
+}
+
+pub fn details_are_about_what_was_asked<P>(host: fn() -> TestHost<P>) -> Checked
+where
+    P: Plugin + Video + VideoDetails + Default,
+{
+    let host = host();
+    declares(&host, VideoPart::Details, "DETAILS")?;
+    let ids = all_ids(&host)?;
+    let found = host.details(&ids).or_else(|failure| {
+        wrong(
+            &format!("details() failed for ids the catalogue listed: {failure:?}"),
+            "Leave out an item nothing more is known about.",
+        )
+    })?;
+    if found.is_empty() {
+        return wrong(
+            "nothing has any details, so they can't be checked",
+            "Put a film with a summary or a genre in the test host.",
+        );
+    }
+    for one in &found {
+        if !ids.iter().rev().skip(1).any(|id| *id == one.id) {
+            return wrong(
+                &format!("details() tells about '{}', which nobody asked for", one.id),
+                "Return only the ids that were asked for and that exist.",
+            );
+        }
+        let long = one
+            .summary
+            .as_ref()
+            .is_some_and(|text| text.chars().count() > LONGEST_SUMMARY);
+        if long || one.summary.as_ref().is_some_and(|text| text.contains("</")) {
+            return wrong(
+                &format!("the summary of '{}' is too long or has markup in it", one.id),
+                &format!("Return plain text of at most {LONGEST_SUMMARY} characters."),
+            );
+        }
+    }
+    Ok(())
+}
+
+pub fn every_picture_can_be_opened<P>(host: fn() -> TestHost<P>) -> Checked
+where
+    P: Plugin + Video + VideoArtwork + Default,
+{
+    let host = host();
+    declares(&host, VideoPart::Artwork, "ARTWORK")?;
+    let ids = all_ids(&host)?;
+    let found = host.artwork(&ids).or_else(|failure| {
+        wrong(
+            &format!("artwork() failed for ids the catalogue listed: {failure:?}"),
+            "Leave out an item without a picture.",
+        )
+    })?;
+    if found.iter().all(|one| one.pictures.is_empty()) {
+        return wrong(
+            "nothing has a picture, so none can be checked",
+            "Put a poster beside a film in the test host's folder.",
+        );
+    }
+    for one in &found {
+        for picture in &one.pictures {
+            let PicturePlace::File(place) = &picture.place;
+            if !host.holds(&place.folder, &place.path, &place.stamp) {
+                return wrong(
+                    &format!("artwork() names a picture for '{}' that isn't in the folder", one.id),
+                    "Return the folder, path and stamp exactly as the walk gave them.",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 #[macro_export]
 macro_rules! video_contract {
-    ($host:ident, file) => {
+    ($host:ident, file $(, $part:ident)*) => {
         $crate::__contract_tests! { video_contract, "video", $host, $crate::contract::video;
             the_manifest_declares_it,
             every_item_can_be_shown,
@@ -212,6 +304,22 @@ macro_rules! video_contract {
             an_unknown_item_is_left_out,
             every_file_can_be_opened,
             a_file_that_is_gone_is_told,
+        }
+        $($crate::__video_part_contract!($host, $part);)*
+    };
+}
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __video_part_contract {
+    ($host:ident, details) => {
+        $crate::__contract_tests! { video_details_contract, "video", $host, $crate::contract::video;
+            details_are_about_what_was_asked,
+        }
+    };
+    ($host:ident, artwork) => {
+        $crate::__contract_tests! { video_artwork_contract, "video", $host, $crate::contract::video;
+            every_picture_can_be_opened,
         }
     };
 }

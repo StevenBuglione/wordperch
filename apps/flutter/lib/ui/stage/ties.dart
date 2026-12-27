@@ -19,13 +19,12 @@ class TiesPicture extends StatefulWidget {
     required this.ring,
     required this.blanks,
     required this.lit,
-    this.told,
     this.title,
     super.key,
   });
   final List<TieNode> nodes;
   final List<TieLink> links;
-  final String? focus, title, told;
+  final String? focus, title;
   final bool ring;
   final Set<String> blanks, lit;
 
@@ -52,7 +51,6 @@ class _TiesPictureState extends State<TiesPicture>
     now = null;
     if (started) return;
     started = true;
-    open = widget.told;
     hidden = was = widget.blanks;
     final scope = StageScope.of(context);
     if (scope.still || scope.settled) {
@@ -66,10 +64,8 @@ class _TiesPictureState extends State<TiesPicture>
   void didUpdateWidget(TiesPicture old) {
     super.didUpdateWidget(old);
     if (_alike(old, widget)) return;
-    if (old.told != widget.told ||
-        old.focus != widget.focus ||
-        !setEquals(old.lit, widget.lit)) {
-      open = widget.told;
+    if (old.focus != widget.focus || !setEquals(old.lit, widget.lit)) {
+      open = null;
     }
     _turn();
   }
@@ -85,7 +81,6 @@ class _TiesPictureState extends State<TiesPicture>
       listEquals(a.links, b.links) &&
       a.focus == b.focus &&
       a.title == b.title &&
-      a.told == b.told &&
       a.ring == b.ring &&
       setEquals(a.lit, b.lit) &&
       setEquals(a.blanks, b.blanks);

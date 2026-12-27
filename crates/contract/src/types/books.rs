@@ -510,6 +510,7 @@ pub struct Suggestions {
 pub(super) fn register_questions_and_words(registry: &mut crate::wire::Registry) {
     catch_up::register(registry);
     registry.include::<ShelfCounts>();
+    study::register(registry);
     test_me::register(registry);
     chapter_question::register(registry);
     words::register(registry);
