@@ -4,10 +4,11 @@ import 'package:flutter/widgets.dart';
 
 import '../domain/cover_shape.dart';
 import 'held_card.dart';
+import 'held_facts.dart';
 import 'listening_layout.dart';
 import 'portrait_dock.dart';
 
-class PlayerSeat {
+class PlayerSeat implements HeldPlace {
   const PlayerSeat(this.shape, {required this.heard});
   final double? shape;
   final bool heard;
@@ -21,8 +22,10 @@ class PlayerSeat {
       ? HeldCardSize.jacket.topLeft & const Size.square(_square)
       : HeldCardSize.jacket;
 
-  static double wordsOf({required bool heard}) =>
-      cardOf(heard: heard).right + HeldCardSize.beside;
+  @override
+  Size get bar => barOf(heard: heard);
+  @override
+  Rect get card => cardOf(heard: heard);
 
   static Size room(ListeningMetrics layout) => Size(
     math.min(
@@ -32,6 +35,7 @@ class PlayerSeat {
     layout.height,
   );
 
+  @override
   Rect within(Rect slot) {
     if (!heard) return CoverShape.inSeat(shape, slot);
     final size = CoverShape.standing(shape, slot.size);

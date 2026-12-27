@@ -169,6 +169,12 @@ pub struct HomeBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, format = "int64")]
     pub finished_at: Option<i64>,
+    #[wire(
+        description = "The last reading or listening on any device, in seconds since 1970. Only for a book the reader is in the middle of."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, format = "int64")]
+    pub last_read_at: Option<i64>,
     #[wire(description = "Everyone who wrote the book, in the library's order. Each ID opens that author.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

@@ -108,6 +108,20 @@ pub(crate) fn going(db: &Connection, viewer: Viewer<'_>, most: usize) -> Result<
     Ok(out)
 }
 
+pub(crate) fn last_watched(db: &Connection, reader: &str, first: &str) -> Result<Option<i64>> {
+    let newest = db
+        .query_row_cached(
+            "SELECT work, changed_at FROM watch_places WHERE principal_id=? ORDER BY changed_at DESC, work LIMIT 1",
+            [reader],
+            |row| Ok((row.get::<_, String>(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((work, at)) = newest else {
+        return Ok(None);
+    };
+    Ok((works::root(db, &work)? == works::root(db, first)?).then_some(at))
+}
+
 fn begins(length: Option<u64>) -> u64 {
     length.map_or(STARTED_MS, |length| STARTED_MS.min(length / 50))
 }

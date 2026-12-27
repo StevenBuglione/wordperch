@@ -21252,6 +21252,11 @@
             "description": "When the reader last finished the book, in seconds since 1970. Only for a finished book whose day is known.",
             "format": "int64"
           },
+          "lastReadAt": {
+            "type": "integer",
+            "description": "The last reading or listening on any device, in seconds since 1970. Only for a book the reader is in the middle of.",
+            "format": "int64"
+          },
           "authors": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/BookAuthor"},
@@ -27047,6 +27052,11 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/VideoCard"},
             "description": "Newest first. A film the reader is in the middle of, and of a series the episode they are in or the next one."
+          },
+          "lastWatchedAt": {
+            "type": "integer",
+            "description": "When the reader last watched, in seconds since 1970, if the first of works carries that on. Absent when the last thing they watched is finished and has no next episode.",
+            "format": "int64"
           }
         }
       },
