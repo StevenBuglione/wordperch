@@ -8,6 +8,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
 import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
+import '../../again.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
 import '../../book_year.dart';
@@ -21,6 +22,7 @@ import '../../reading_spot.dart';
 import '../../shelves.dart';
 import '../../watch/couch_rows.dart';
 import '../parts.dart';
+import '../reading_length.dart';
 import '../series_order.dart';
 import 'chapter_place.dart';
 import 'chapters.dart';
@@ -190,6 +192,7 @@ class _CouchBookState extends State<CouchBook> {
           ...tale.genres,
         ],
         second: (context, tale) => [
+          if (shown.over) finishedOn(context, shown.finishedAt),
           if (tale.year case final year?) yearName(context, year),
           if (tale.words case final count?)
             words.composerPastedWords(grouped(context, count)),

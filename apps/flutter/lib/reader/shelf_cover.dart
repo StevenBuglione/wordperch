@@ -74,7 +74,7 @@ class VolumeCover extends StatelessWidget {
   final LibrarySession session;
   final CatalogBook book;
   final double height;
-  final String volume;
+  final String? volume;
   final bool selected, fromEdge;
 
   @override
@@ -88,20 +88,21 @@ class VolumeCover extends StatelessWidget {
           dimmed: selected,
           alignment: fromEdge ? Alignment.bottomLeft : Alignment.bottomCenter,
         ),
-        Positioned(
-          left: 6,
-          bottom: 6,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: pane(fill: Colors.black87),
-            child: Text(
-              volume,
-              style: type(
-                displayOf(context).couch ? 24 : onPhone(context, 13, 14),
+        if (volume case final volume?)
+          Positioned(
+            left: 6,
+            bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: pane(fill: Colors.black87),
+              child: Text(
+                volume,
+                style: type(
+                  displayOf(context).couch ? 24 : onPhone(context, 13, 14),
+                ),
               ),
             ),
           ),
-        ),
       ],
     ),
   );

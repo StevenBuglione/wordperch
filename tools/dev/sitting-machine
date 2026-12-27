@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""A throwaway computer with WordPerch, for the owner to try everything in one sitting.
+
+    tools/dev/sitting-machine --folder FOLDER up --bundle wordperch-0.1.0-287-linux-x86_64.tar
+    tools/dev/sitting-machine --folder FOLDER status
+    tools/dev/sitting-machine --folder FOLDER run -- COMMAND
+    tools/dev/sitting-machine --folder FOLDER copy SOURCE TARGET
+    tools/dev/sitting-machine --folder FOLDER connect       the owner's Tailscale: shows the links they open
+    tools/dev/sitting-machine --folder FOLDER approve       after "ask another device" on the owner's phone
+    tools/dev/sitting-machine --folder FOLDER disconnect
+    tools/dev/sitting-machine --folder FOLDER stop | start
+    tools/dev/sitting-machine --folder FOLDER down
+
+It is a Debian virtual machine with the real installer's WordPerch and a Podman of its own. Everything it needs is in
+FOLDER, and the sign-ins are in FOLDER/private/sign-in.json. See docs/contributing/sitting-machine.md.
+"""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sitting_machine import machine as place  # noqa: E402
+from sitting_machine.server import LIST, Server  # noqa: E402
+from server_manager import image  # noqa: E402
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def package(name):
+    """A package of this repository's own nixpkgs, as a folder in the store."""
+    shown = subprocess.run(["nix", "build", "--no-link", "--print-out-paths", "--inputs-from", place.ROOT, f"nixpkgs#{name}"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    return next(Path(one) for one in shown if not one.endswith("-man"))
+
+
+def held(args):
+    folder = place.kept_apart(args.folder)
+    facts = place.told(folder)
+    if facts is None:
+        raise place.Refused(f"there is no machine in {folder}.")
+    return place.Sitting(folder, facts)
+
+
+def running(args):
+    machine = held(args)
+    if not machine.runs():
+        raise place.Refused("the machine is off. Use start.")
+    return machine
+
+
+def up(args):
+    folder = place.kept_apart(args.folder)
+    if folder.exists() and any(folder.iterdir()):
+        raise place.Refused(f"{folder} isn't empty. Take an earlier machine away with down.")
+    if not args.network:
+        place.free_port(args.port)
+    if not os.access("/dev/kvm", os.R_OK | os.W_OK):
+        raise place.Refused("you may not use /dev/kvm, so a virtual machine would be far too slow here.")
+    if not args.bundle.is_file():
+        raise place.Refused(f"{args.bundle} isn't there.")
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    if shutil.disk_usage(folder).free < args.disk << 30:
+        raise place.Refused(f"{folder} has less than {args.disk} GB free.")
+    qemu = package("qemu_kvm")
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        ssh = free.getsockname()[1]
+    machine = place.Sitting(folder, dict(ssh=ssh, port=args.port, memory=args.memory, disk=args.disk, processors=args.processors,
+                                         qemu=str(qemu), network=args.network, connected=False))
+    machine.tell()
+    (folder / "private").mkdir(mode=0o700, exist_ok=True)
+    say("Making the machine…")
+    machine.make(args.image or image("debian", folder), qemu)
+    machine.start()
+    say("Adding Podman…")
+    machine.furnish(package("podman"), package("shadow"))
+    say("Installing WordPerch…")
+    server = Server(machine)
+    server.install(args.bundle, args.setting, args.owner)
+    engine = server.engine()
+    if engine["condition"] != "good":
+        raise place.Refused(f"the machine works, but AI programs can't run in it: {engine}")
+    say(f"AI programs: {engine['message']}")
+    status(args)
+
+
+def status(args):
+    machine = held(args)
+    server = Server(machine)
+    facts = machine.facts
+    say(f"WordPerch {facts.get('version')}, build {facts.get('build')}, in {machine.folder}, {'running' if machine.runs() else 'off'}.")
+    say(f"On this computer: {server.origin}/reader/")
+    phone = server.accounts()["phone"] if server.kept.exists() else None
+    say(f"On the owner's phone and TV: {phone or 'not connected yet'}")
+    say(f"The sign-ins are in {server.kept}.")
+
+
+def start(args):
+    machine = held(args)
+    if machine.runs():
+        raise place.Refused("it is running already.")
+    machine.start()
+    status(args)
+
+
+def stop(args):
+    held(args).stop()
+    say("The machine is off. Everything in it is kept.")
+
+
+def run(args):
+    sys.exit(Server(running(args)).run(args.command))
+
+
+def copy(args):
+    running(args).copy(args.source, args.target)
+
+
+def connect(args):
+    def link(person):
+        say(f"The owner opens this in a browser where they are signed in to Tailscale:\n  {person['link']}")
+    server = Server(running(args))
+    say("Asking Tailscale. Nothing joins the owner's tailnet before they open the link and agree.")
+    address = server.connect(link)
+    say(f"Ready. On a phone or TV with Tailscale on: {address}/reader/")
+
+
+def approve(args):
+    allowed = Server(running(args)).approve()
+    say(f"Allowed to open administration: {', '.join(allowed)}." if allowed else "No device is asking.")
+
+
+def left_behind():
+    say(f"Tailscale still lists the server as signed out. The owner removes it at {LIST}: the menu beside it, then Remove.")
+
+
+def disconnect(args):
+    machine = running(args)
+    if not machine.facts["connected"]:
+        raise place.Refused("it isn't connected to a tailnet.")
+    Server(machine).disconnect()
+    say("The server has left the tailnet, and the https address no longer answers.")
+    left_behind()
+
+
+def down(args):
+    machine = held(args)
+    connected = machine.facts["connected"]
+    if connected and not args.leave_signed_in:
+        if not machine.runs():
+            raise place.Refused("it is still signed in to the owner's Tailscale. Use start first, so that it can sign out, or --leave-signed-in.")
+        disconnect(args)
+    machine.stop()
+    shutil.rmtree(machine.folder)
+    say(f"The machine is gone, and so is {machine.folder}.")
+    if connected and args.leave_signed_in:
+        say(f"It never signed out. The owner has to remove it at {LIST}, or it stays in their list.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--folder", type=Path, default=place.default_folder(), help="where everything of it lives (default: %(default)s)")
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+    one = commands.add_parser("up", help="make the machine and put WordPerch on it")
+    one.add_argument("--bundle", type=Path, required=True, help="a release's .tar")
+    one.add_argument("--port", type=int, default=18840, help="where it answers on this computer (default: %(default)s)")
+    one.add_argument("--owner", default="Alex", help="the administrator's user name (default: %(default)s)")
+    one.add_argument("--setting", action="append", default=[], metavar="WORDPERCH_NAME=VALUE", help="a line for settings.env. Repeat it for more")
+    one.add_argument("--memory", type=int, default=12, help="in GB (default: %(default)s)")
+    one.add_argument("--disk", type=int, default=60, help="the most it can grow to, in GB (default: %(default)s)")
+    one.add_argument("--processors", type=int, default=6)
+    one.add_argument("--image", type=Path, help="Debian's cloud image, if it is here already. Otherwise it is downloaded")
+    one.add_argument("--network", type=int, metavar="PROCESS", help="use this process's network instead of the computer's, for the rehearsal")
+    one.set_defaults(does=up)
+    for name, does, text in (("status", status, "say whether it runs, and where"), ("start", start, "turn it on again"),
+                             ("stop", stop, "turn it off and keep it"), ("connect", connect, "give it an https address in the owner's tailnet"),
+                             ("approve", approve, "let the owner's phone open administration, once it has asked"),
+                             ("disconnect", disconnect, "take it out of the owner's tailnet")):
+        commands.add_parser(name, help=text).set_defaults(does=does)
+    one = commands.add_parser("run", help="run a command in it, as the person ada")
+    one.add_argument("command", nargs="+")
+    one.set_defaults(does=run)
+    one = commands.add_parser("copy", help="copy a file or folder into it")
+    one.add_argument("source", type=Path)
+    one.add_argument("target", help="a path below /home/ada")
+    one.set_defaults(does=copy)
+    one = commands.add_parser("down", help="turn it off and delete everything it made")
+    one.add_argument("--leave-signed-in", action="store_true", help="even if it can't sign out of the owner's Tailscale any more")
+    one.set_defaults(does=down)
+    args = parser.parse_args()
+    args.does(args)
+
+
+if __name__ == "__main__":
+    main()

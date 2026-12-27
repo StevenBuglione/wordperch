@@ -27,6 +27,7 @@ Future<void> exploreQuestion(
           book: book,
           question: prompt,
         ),
+        overAll: true,
       );
     }
   } on Object catch (e) {

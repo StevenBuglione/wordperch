@@ -254,6 +254,7 @@ class ChatHub {
     ChatAttachment? about,
   }) async {
     if (id != null) return desk.open(id);
+    if (desk.opens) await desk.opened;
     if (about != null || question != null && askNow) {
       desk.begin(book);
     } else if (book != null) {

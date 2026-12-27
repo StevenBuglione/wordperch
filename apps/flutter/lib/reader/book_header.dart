@@ -6,6 +6,7 @@ import '../kit.dart';
 import '../ui/named_line.dart';
 import '../ui/riding_title.dart';
 import '../ui/wp_glyph.dart';
+import 'again.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
@@ -192,7 +193,9 @@ class BookHeading extends StatelessWidget {
                 : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (d.mobile && book.percent > 0)
+              if (book.over)
+                FinishedLine(book, centred: centered)
+              else if (d.mobile && book.percent > 0)
                 NamedLine(
                   shortChapter(w, book.chapterSaid, book.chapterTitle) ?? '',
                   line: (chapter) => d.progressCaption(context, [
@@ -288,8 +291,13 @@ class _BookControls extends StatelessWidget {
       builder: (context, s) {
         final mode = s.data ?? ReadingWay.page;
         final (name, icon) = readingAction(w, mode, book.percent > 0);
+        final again = book.over && detail.canRead ? session.readAgain : null;
         final label = !detail.canRead
             ? w.libraryBookCantOpen
+            : again != null
+            ? mode == ReadingWay.listen
+                  ? w.libraryListenAgain
+                  : w.libraryReadAgain
             : d.mobile || d.w < 900
             ? (book.percent > 0 ? w.libraryBookResume : w.libraryStart)
             : name;
@@ -302,7 +310,7 @@ class _BookControls extends StatelessWidget {
             ? action(
                 label,
                 icon,
-                read,
+                again == null ? read : () => again(book, way: mode),
                 primary: true,
                 prominent: d.mobile && !d.short,
                 size: size,
@@ -322,9 +330,11 @@ class _BookControls extends StatelessWidget {
         final other = [
           if (detail.canRead && mode != ReadingWay.listen)
             action(
-              w.libraryListen,
+              again == null ? w.libraryListen : w.libraryListenAgain,
               Icons.headphones_outlined,
-              listen,
+              again == null
+                  ? listen
+                  : () => again(book, way: ReadingWay.listen),
               only: true,
               tv: tv,
               size: size,

@@ -6,7 +6,7 @@ use wordperch_core::utf16;
 use wordperch_notebook_api::{Pair, Place, Side};
 use wordperch_store::{Connection, Error, Result, uuid};
 
-use super::{HELD, Held, books_of, held, known, owner, save};
+use super::{Held, PAIR, books_of, held, known, owner, save};
 use crate::model::{blocks, live_page};
 
 const INVALID: Error = Error::Failure("invalid_archive");
@@ -80,7 +80,7 @@ impl Kept {
 
 pub(crate) fn export(db: &Connection, reader: &str, pages: &HashSet<&str>) -> Result<Vec<Kept>> {
     let mut found = db.prepare_cached(&format!(
-        "SELECT {HELD} FROM notebook_pair WHERE principal_id=? ORDER BY created_at, id"
+        "SELECT {PAIR} FROM notebook_pair WHERE principal_id=? ORDER BY created_at, id"
     ))?;
     let found: Vec<Held> = found.query_map([reader], held)?.collect::<rusqlite::Result<_>>()?;
     let here = |held: &Held| {

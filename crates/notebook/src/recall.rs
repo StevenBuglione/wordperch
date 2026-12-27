@@ -11,7 +11,7 @@ use wordperch_notebook_api::{Place, Ports, Recall, Recalled};
 use wordperch_store::{Connection, Result, Sqlite};
 
 use crate::fence::Fence;
-use crate::model::{BLOCK, Block, block_row, blocks, clip, json, written};
+use crate::model::{self, Block, block_row, blocks, clip, json, written};
 use crate::read::{books_with_pages, line_with};
 
 const WORDS: usize = 12;
@@ -167,10 +167,11 @@ impl<P: Ports<Sqlite>> Asked<'_, P> {
 
     fn in_a_line(&mut self, reader: &str, wanted: &str, found: &mut Vec<Found>) -> Result<()> {
         let mut statement = self.db.prepare_cached(&format!(
-            "SELECT {BLOCK}, {PAGE} FROM notebook_block_search s CROSS JOIN notebook_block b ON b.row=s.rowid
+            "SELECT {}, {PAGE} FROM notebook_block_search s CROSS JOIN notebook_block b ON b.row=s.rowid
              CROSS JOIN notebook_page p ON p.id=b.page_id
              WHERE notebook_block_search MATCH ? AND p.principal_id=? AND p.deleted_at IS NULL AND {OPEN}
-             ORDER BY s.rank"
+             ORDER BY s.rank",
+            model::BLOCK
         ))?;
         let mut rows = statement.query([wanted, reader, &self.shut])?;
         let mut seen = 0;

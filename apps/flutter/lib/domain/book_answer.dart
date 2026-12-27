@@ -98,6 +98,7 @@ class BookAnswer {
     if (question != requested) {
       throw const FormatException('Different question');
     }
+    final limit = upTo;
     for (final moment in moments) {
       final chapter = moment['chapter'] as int;
       final start = moment['start'] as int;
@@ -105,8 +106,7 @@ class BookAnswer {
       final href = moment['href'] as String;
       final quote = moment['quote'] as String;
       if (chapter < 1 ||
-          upTo == null ||
-          chapter > upTo! ||
+          limit != null && chapter > limit ||
           start < 0 ||
           end <= start ||
           href.trim().isEmpty ||

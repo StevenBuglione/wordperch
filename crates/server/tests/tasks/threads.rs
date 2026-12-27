@@ -163,6 +163,7 @@ async fn a_message_is_answered_once_at_a_time() {
                 scope: None,
                 line: None,
                 depends: None,
+                drew_on: Vec::new(),
             })
         })
     });
@@ -232,6 +233,7 @@ async fn a_message_past_the_longest_is_refused_and_one_at_it_is_kept_whole() {
                 scope: None,
                 line: None,
                 depends: None,
+                drew_on: Vec::new(),
             })
         })
     });
