@@ -20,7 +20,7 @@ typedef TvMoreActs = ({
   ListenController? voice,
 });
 
-Future<void> showTvMore(
+Future<bool> showTvMore(
   BuildContext context,
   LibrarySession session,
   String title,
@@ -32,6 +32,7 @@ Future<void> showTvMore(
     (_) => _TvMore(session, title, views, acts),
   );
   chosen?.call();
+  return chosen != null;
 }
 
 class _TvMore extends StatefulWidget {

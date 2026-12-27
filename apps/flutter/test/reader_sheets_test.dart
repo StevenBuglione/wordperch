@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
+import 'support/couch.dart';
 import 'support/phone_tour.dart';
 import 'support/player_tour.dart';
 import 'support/reads_aloud.dart';
+import 'support/tv_sofa.dart';
 
 const _sheets = ['X-Ray', 'Contents', 'Find in book', 'Themes & Settings'];
 const _bare = FakeViewPadding(top: 24, bottom: 16);
@@ -144,6 +146,63 @@ void main() {
       }
     });
   });
+
+  for (final way in ReadingWay.values) {
+    testWidgets('a remote closes each panel over ${way.name} in one step and '
+        '${way == ReadingWay.page ? 'is back on its button' : 'Play waits'}', (
+      tester,
+    ) async {
+      final voice = Voice(tester);
+      await TvSofa.run(tester, (sofa) async {
+        await sofa.open();
+        final tv = sofa.controls, couch = Couch(tester);
+        tv.setMode(way);
+        await sofa.tour.settle();
+        final at = (tv.r.section, tv.r.offset);
+        bool covered() {
+          final page = find.byType(ReadingPage, skipOffstage: false);
+          return ModalRoute.of(tester.element(page))?.isCurrent != true;
+        }
+
+        await sofa.press(LogicalKeyboardKey.contextMenu);
+        expect(couch.lit, hasLength(1));
+        for (final panel in const [
+          'Contents',
+          'Ask',
+          'X-Ray',
+          'Themes & Settings',
+          'More',
+        ]) {
+          for (var i = 0; i < 9 && couch.lit.single != panel; i++) {
+            await sofa.press(LogicalKeyboardKey.arrowRight);
+          }
+          expect(couch.lit, [panel], reason: way.name);
+          await sofa.press(LogicalKeyboardKey.select);
+          await sofa.tour.settle(20);
+          expect(covered(), isTrue, reason: '$panel opens');
+          await couch.back();
+          await sofa.tour.settle(20);
+          expect(covered(), isFalse, reason: '$panel closes');
+          expect(find.byType(ReadingPage), findsOneWidget);
+          expect((tv.r.section, tv.r.offset), at, reason: panel);
+          expect(tv.playing || voice.said.isNotEmpty, isFalse, reason: panel);
+          if (way == ReadingWay.page) {
+            expect(couch.lit, [panel], reason: 'back from $panel');
+          } else {
+            expect(couch.lit, isEmpty, reason: 'back from $panel');
+            await sofa.press(LogicalKeyboardKey.contextMenu);
+          }
+        }
+        if (way == ReadingWay.page) return;
+        await sofa.press(LogicalKeyboardKey.escape);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pump();
+        expect(tv.playing, isTrue);
+        tv.pause();
+        await sofa.tour.settle();
+      });
+    });
+  }
 }
 
 String _focused() {
