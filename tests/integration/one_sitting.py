@@ -104,6 +104,13 @@ def notebook(look):
     look.sees("Got it", label="a card with its answer")
     look.page.go_back()
     look.page.wait_for_timeout(1_500)
+    look.tap("^All highlights and notes")
+    look.tap("^There is one step more")
+    look.sees("On this passage", "Read passage", label="the saved explanation")
+    look.page.go_back()
+    look.page.wait_for_timeout(1_500)
+    look.page.go_back()
+    look.page.wait_for_timeout(1_500)
     look.tap("^The ninth of March")
     look.sees("The day Casimir didn’t come back", "Perpetua", label="a Notes page with a link")
 

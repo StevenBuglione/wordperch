@@ -14,6 +14,8 @@ MUSIC, FILMS = "wordperch-music-files", "wordperch-video-files"
 ALMANAC, HIDDEN, LOW = almanac.TITLE, "The Orchard Clock", "Low Water"
 # Home shows "Catch me up" for the book read last, after three weeks away and an hour of reading. So Alex has read nothing since.
 AWAY = 23
+# What Explain would have said about a sentence of the first chapter, on the words of a card. Written by hand.
+EXPLAINED = ("thirty-one of them", "There is one step more than Mara remembers. She counted them as a child, holding someone’s sleeve, and there had been thirty.")
 
 
 def password():
@@ -131,7 +133,7 @@ def finished(desk):
 
 
 def gate(desk):
-    """The book with music, cards, a quiz and a page with a table."""
+    """The book with music, cards, a saved explanation and a page with a table."""
     desk.read(LANTERN, 4, days=AWAY + 3)
     first = words.chapters_of_night(1)[0][1]
     desk.note(LANTERN, "found one more than there should have been", "She counts to feel safe. Who tied it?", 1)
@@ -141,6 +143,7 @@ def gate(desk):
                                ("two books", "How many books does the harbour master keep?", "Two. One is open to everyone."),
                                ("thirty-one of them", "How many steps go down to the water?", "Thirty-one. When Mara was a child there were thirty.")):
         desk.note(LANTERN, quote, f"{front}\n\n{back}\n\n#flashcard")
+    desk.note(LANTERN, EXPLAINED[0], f"{EXPLAINED[1]}\n\n#explanation")
     desk.page("The river gate", [
         dict(kind="heading", text="What I know so far"),
         dict(kind="paragraph", text="Somebody oils the gate at night. The harbour master knows, and he won’t say who it is."),
