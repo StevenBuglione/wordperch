@@ -3609,6 +3609,7 @@ class ReaderStrings {
   String marketNotReviewed(Object? v1) => _language == 'es' ? "WordPerch no ha revisado este complemento. Procede de $v1." : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ ĥåšñ’ţ ŕéʋîéŵéđ ţĥîš þļûĝîñ. Îţ çöɱéš ƒŕöɱ $v1. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "WordPerch hasn’t reviewed this plugin. It comes from $v1.";
   String get marketNotReviewedFile => _language == 'es' ? "WordPerch no ha revisado este complemento." : kDebugMode && _language == 'en-XA' ? "⟦ŴöŕđÞéŕçĥ ĥåšñ’ţ ŕéʋîéŵéđ ţĥîš þļûĝîñ. ŏñé ţŵŏ ţĥŕ⟧" : "WordPerch hasn’t reviewed this plugin.";
   String get marketOff => _language == 'es' ? "Desactivado" : kDebugMode && _language == 'en-XA' ? "⟦Öƒƒ ŏ⟧" : "Off";
+  String get marketOffNote => _language == 'es' ? "Este complemento está desactivado." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þļûĝîñ îš ţûŕñéđ öƒƒ. ŏñé ţŵŏ⟧" : "This plugin is turned off.";
   String get marketOther => _language == 'es' ? "Más" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ŏ⟧" : "More";
   String get marketPaysNobody => _language == 'es' ? "Es gratis" : kDebugMode && _language == 'en-XA' ? "⟦Îţ’š ƒŕéé ŏñé⟧" : "It’s free";
   String get marketPaysOwner => _language == 'es' ? "Tú, por todas las personas de tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ýöû, ƒöŕ éʋéŕýöñé öñ ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţĥ⟧" : "You, for everyone on your server";

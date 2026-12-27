@@ -22,6 +22,7 @@ import 'parts.dart';
 import 'progress.dart';
 import 'release_review.dart';
 import 'sign_in_after.dart';
+import 'voice_service_page.dart';
 
 class PluginItemPage extends StatefulWidget {
   const PluginItemPage(
@@ -260,6 +261,20 @@ class _PluginItemPageState extends State<PluginItemPage> {
           w.marketCustom,
           () => unawaited(_addItsFile(live)),
           quiet: true,
+        ),
+      if (item.state == MarketplaceState.off) ...[
+        MarketButton(
+          w.marketTurnOn,
+          live.changing ? null : () => unawaited(_switch(item, live)),
+        ),
+        const SizedBox(height: 12),
+        _Line(w.marketOffNote),
+      ] else if (item.isVoiceService && item.isInstalled)
+        MarketButton(
+          w.adminVoiceConnect,
+          () => unawaited(
+            openPreference<void>(context, VoiceServicePage(shop.api)),
+          ),
         ),
       if (item.isAi && item.isInstalled) ..._signedIn(context, item),
     ];

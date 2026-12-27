@@ -3311,6 +3311,10 @@
     "en": "It asks to",
     "es": "Pide permiso para"
   },
+  "marketOffNote": {
+    "en": "This plugin is turned off.",
+    "es": "Este complemento está desactivado."
+  },
   "marketNeedsNote": {
     "en": "This plugin is off until you allow what it asks for.",
     "es": "Este complemento está desactivado hasta que le des permiso."
