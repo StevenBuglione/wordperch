@@ -73,7 +73,7 @@ class _SetupPageState extends State<SetupPage> {
       if (popped &&
           state.step == 'recover' &&
           !state.busy &&
-          state.problem == null) {
+          state.failure == null) {
         widget.onCancelRecovery?.call();
       }
     },
@@ -151,30 +151,30 @@ class _SetupPageState extends State<SetupPage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (setupSteps.containsKey(step)) ...[
+                            if (setupSteps.contains(step)) ...[
                               Wrap(
                                 spacing: 16,
                                 runSpacing: 8,
                                 children: [
-                                  for (final item in setupSteps.entries)
+                                  for (final item in setupSteps)
                                     Semantics(
-                                      selected: step == item.key,
+                                      selected: step == item,
                                       child: text(
-                                        '${state.status(item.key) == 'done' ? '✓ ' : ''}${item.value}',
+                                        '${state.status(item) == 'done' ? '✓ ' : ''}${setupStepName(context.words, item)}',
                                         narrow ? 13 : onPhone(context, 15, 16),
-                                        bold: item.key == step,
-                                        color: item.key == step ? gold : muted,
+                                        bold: item == step,
+                                        color: item == step ? gold : muted,
                                       ),
                                     ),
                                 ],
                               ),
                               gap(30),
                             ],
-                            if (state.problem != null) ...[
+                            if (state.failure case final failure?) ...[
                               Semantics(
                                 liveRegion: true,
                                 child: Text(
-                                  state.problem!,
+                                  setupProblem(context.words, failure),
                                   style: TextStyle(
                                     color: Tones.of(context).notice,
                                   ),
@@ -306,15 +306,15 @@ class _StepState extends State<_Step> {
         result.addAll([
           ...heading(
             context.words.setupWelcomeTitle,
-            'Set up your household’s reading server in this browser.',
+            context.words.connectSetupAbout,
           ),
           for (final line in [
-            'Become the owner with a code from your server',
-            'Create your account',
-            'Add your books',
-            'See what it found',
-            'Invite the people you read with',
-            'Open your first book',
+            context.words.setupWelcomeLineOwner,
+            context.words.setupPhoneAccount,
+            context.words.serverAddBooks,
+            context.words.setupWelcomeLinePreview,
+            context.words.setupWelcomeLineInvite,
+            context.words.setupReadTitle,
           ].indexed)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -382,7 +382,7 @@ class _StepState extends State<_Step> {
           ] else ...[
             ...heading(
               context.words.setupConnectKavitaTitle,
-              'Connect an existing library. WordPerch leaves the original books in place.',
+              context.words.connectSetupExisting,
             ),
             field(context.words.setupKavitaAddress, address: true),
             gap(12),
@@ -405,12 +405,12 @@ class _StepState extends State<_Step> {
           ...heading(
             context.words.clientLibraryPreview,
             empty
-                ? 'No books found. Check the libraries available to this account.'
+                ? context.words.connectSetupNoBooks
                 : [
-                    if (count == null)
-                      'Kavita is connected'
+                    if (count is! int)
+                      context.words.setupPreviewConnected
                     else
-                      '$count books',
+                      context.words.settingsBooks(count, count),
                     if (libraries.isNotEmpty) libraries,
                   ].join(' · '),
           ),
@@ -421,7 +421,12 @@ class _StepState extends State<_Step> {
               title: Text(title.toString()),
             ),
           if (count is int && titles.isNotEmpty && count > titles.length)
-            Text('And ${count - titles.length} more'),
+            Text(
+              context.words.setupPreviewMore(
+                count - titles.length,
+                count - titles.length,
+              ),
+            ),
           gap(18),
           if (empty)
             primary(context.words.setupCheckAgain, s.check)
@@ -474,7 +479,7 @@ class _StepState extends State<_Step> {
           ...heading(
             context.words.setupReadTitle,
             signedIn
-                ? 'Pick a book from your library.'
+                ? context.words.connectSetupPick
                 : context.words.signInAbout,
           ),
           primary(
@@ -489,12 +494,12 @@ class _StepState extends State<_Step> {
         result.addAll([
           ...heading(
             context.words.setupReadyTitle,
-            'You can come back to any steps you skipped.',
+            context.words.connectSetupSkipped,
           ),
           for (final row in s.steps)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(setupSteps[row['id']] ?? ''),
+              title: Text(setupStepName(context.words, row['id'] as String)),
               trailing: row['state'] == 'skipped'
                   ? TextButton(
                       onPressed: () => s.move('resume', row['id'] as String),
@@ -521,7 +526,7 @@ class _StepState extends State<_Step> {
           ),
         ]);
       default:
-        if (s.problem != null) {
+        if (s.failure != null) {
           result.add(primary(context.words.commonTryAgain, s.refresh));
         }
     }
@@ -531,3 +536,12 @@ class _StepState extends State<_Step> {
     );
   }
 }
+
+String setupStepName(ReaderStrings w, String step) => switch (step) {
+  'owner' => w.setupStepOwner,
+  'library' => w.setupStepLibrary,
+  'preview' => w.setupStepPreview,
+  'invite' => w.setupStepInvite,
+  'read' => w.setupStepRead,
+  _ => '',
+};

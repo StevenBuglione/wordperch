@@ -25,6 +25,7 @@ import 'settings/heading.dart';
 import 'settings/version.dart';
 import 'setup_page.dart';
 import 'sign_in_help.dart';
+import 'sign_in_words.dart';
 
 class AccessPage extends StatefulWidget {
   const AccessPage(
@@ -51,8 +52,10 @@ class AccessPage extends StatefulWidget {
 
 class _AccessPage extends State<AccessPage> {
   late final Entrance entry = widget.entry;
-  late String? problem = widget.access.takeResult(
-    entry.oidc ?? 'your identity provider',
+  late String? problem = signInResult(
+    shownWords,
+    widget.access.takeResult(),
+    entry.oidc ?? shownWords.connectProviderUnnamed,
   );
   final name = TextEditingController(), password = TextEditingController();
   final perched = GlobalKey<PerchPageState>();

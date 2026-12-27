@@ -8,38 +8,53 @@ import '../components.dart';
 import '../i18n/language.dart';
 import 'copy.dart';
 
-const scopeNames = {
-  'library:read': 'Read your library',
-  'notes:read': 'Read your notes',
-  'notes:write': 'Add and change notes',
-  'progress:read': 'Read your progress',
+Map<String, String> scopeNames(ReaderStrings w) => {
+  'library:read': w.adminKeyScopeLibraryRead,
+  'notes:read': w.adminKeyScopeNotesRead,
+  'notes:write': w.adminKeyScopeNotesWrite,
+  'progress:read': w.adminKeyScopeProgressRead,
 };
 
 extension GrantLabels on ReaderGrant {
-  String get title => switch (this) {
-    ReaderGrant.app => 'Reading apps',
-    ReaderGrant.agent => 'AI agents',
-    ReaderGrant.script => 'API keys',
+  String title(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.settingsReadingApps,
+    ReaderGrant.agent => w.settingsAgents,
+    ReaderGrant.script => w.settingsApiKeys,
   };
-  String get secretLabel => switch (this) {
-    ReaderGrant.app => 'Password',
-    ReaderGrant.agent => 'Token',
-    ReaderGrant.script => 'Key',
+  String secretLabel(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.settingsPassword,
+    ReaderGrant.agent => w.settingsToken,
+    ReaderGrant.script => w.settingsKey,
   };
-  String get creation => switch (this) {
-    ReaderGrant.app => 'Add a reading app',
-    ReaderGrant.agent => 'Add an agent',
-    ReaderGrant.script => 'Make a key',
+  String secretFor(ReaderStrings w, String name) => switch (this) {
+    ReaderGrant.app => w.settingsPasswordFor(name),
+    ReaderGrant.agent => w.settingsTokenFor(name),
+    ReaderGrant.script => w.settingsApiKeyFor(name),
   };
-  String get fallback => switch (this) {
-    ReaderGrant.app => 'Reading app',
-    ReaderGrant.agent => 'AI agent',
-    ReaderGrant.script => 'Script',
+  String creation(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.settingsAddReadingApp,
+    ReaderGrant.agent => w.settingsAddAgent,
+    ReaderGrant.script => w.settingsMakeAKey,
   };
-  String get placeholder => switch (this) {
-    ReaderGrant.app => 'Kitchen tablet',
-    ReaderGrant.agent => 'Desk assistant',
-    ReaderGrant.script => 'Journal sync',
+  String make(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.settingsMakePassword,
+    ReaderGrant.agent => w.settingsMakeToken,
+    ReaderGrant.script => w.settingsMakeKey,
+  };
+  String revocation(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.connectRevokePassword,
+    ReaderGrant.agent => w.settingsRevokeToken,
+    ReaderGrant.script => w.settingsRevokeKey,
+  };
+  String fallback(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.settingsReadingAppDefault,
+    ReaderGrant.agent => w.settingsAgentDefault,
+    ReaderGrant.script => w.settingsApiKeyDefaultName,
+  };
+  String placeholder(ReaderStrings w) => switch (this) {
+    ReaderGrant.app => w.connectExampleApp,
+    ReaderGrant.agent => w.connectExampleAgent,
+    ReaderGrant.script => w.connectExampleScript,
   };
 }
 
@@ -68,7 +83,9 @@ class _GrantFormState extends State<GrantForm> {
   }
 
   Future<void> create() async {
-    final name = label.text.trim().isEmpty ? kind.fallback : label.text.trim();
+    final name = label.text.trim().isEmpty
+        ? kind.fallback(context.words)
+        : label.text.trim();
     final Json body = {'label': name};
     if (kind == ReaderGrant.agent) body['allowChanges'] = allow;
     if (kind == ReaderGrant.script) {
@@ -82,7 +99,9 @@ class _GrantFormState extends State<GrantForm> {
         return toast(context, context.words.settingsApiKeyNoLibraries);
       }
       body.addAll({
-        'scopes': scopeNames.keys.where(scopes.contains).toList(),
+        'scopes': scopeNames(
+          context.words,
+        ).keys.where(scopes.contains).toList(),
         'libraries': all ? null : chosen,
         'expiresInDays': days,
       });
@@ -95,8 +114,8 @@ class _GrantFormState extends State<GrantForm> {
         setState(() => allow = false);
         await revealOnce(
           context,
-          '${kind.secretLabel} for $name',
-          kind.secretLabel,
+          kind.secretFor(context.words, name),
+          kind.secretLabel(context.words),
           once.secret,
           login: once.login,
         );
@@ -106,77 +125,79 @@ class _GrantFormState extends State<GrantForm> {
   }
 
   @override
-  Widget build(BuildContext context) => AccountGroup(kind.creation, [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: TextField(
-        controller: label,
-        maxLength: 60,
-        decoration: InputDecoration(
-          labelText: context.words.settingsName,
-          hintText: kind.placeholder,
-          counterText: '',
+  Widget build(BuildContext context) =>
+      AccountGroup(kind.creation(context.words), [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: TextField(
+            controller: label,
+            maxLength: 60,
+            decoration: InputDecoration(
+              labelText: context.words.settingsName,
+              hintText: kind.placeholder(context.words),
+              counterText: '',
+            ),
+            onSubmitted: (_) => create(),
+          ),
         ),
-        onSubmitted: (_) => create(),
-      ),
-    ),
-    if (kind == ReaderGrant.agent)
-      SwitchListTile.adaptive(
-        value: allow,
-        onChanged: (v) => setState(() => allow = v),
-        title: Text(context.words.settingsAllowChanges),
-        subtitle: Text(context.words.clientLetsTheAgentMakeChanges),
-      ),
-    if (kind == ReaderGrant.script) ...[
-      for (final entry in scopeNames.entries) _choice(entry, scopes),
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(context.words.settingsExpires),
-            Wrap(
-              spacing: 8,
+        if (kind == ReaderGrant.agent)
+          SwitchListTile.adaptive(
+            value: allow,
+            onChanged: (v) => setState(() => allow = v),
+            title: Text(context.words.settingsAllowChanges),
+            subtitle: Text(context.words.clientLetsTheAgentMakeChanges),
+          ),
+        if (kind == ReaderGrant.script) ...[
+          for (final entry in scopeNames(context.words).entries)
+            _choice(entry, scopes),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final entry in const <int?, String>{
-                  30: '30 days',
-                  90: '90 days',
-                  365: '1 year',
-                  null: 'No expiry',
-                }.entries)
-                  ChoiceChip(
-                    label: FitLine(Text(entry.value)),
-                    selected: days == entry.key,
-                    onSelected: (_) => setState(() => days = entry.key),
-                  ),
+                Text(context.words.settingsExpires),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in <int?, String>{
+                      30: context.words.settingsApiKeyDays_30,
+                      90: context.words.settingsApiKeyDays_90,
+                      365: context.words.settingsApiKeyYear,
+                      null: context.words.settingsApiKeyNoExpiry,
+                    }.entries)
+                      ChoiceChip(
+                        label: FitLine(Text(entry.value)),
+                        selected: days == entry.key,
+                        onSelected: (_) => setState(() => days = entry.key),
+                      ),
+                  ],
+                ),
               ],
             ),
+          ),
+          if (widget.snapshot.libraries.length > 1) ...[
+            SwitchListTile.adaptive(
+              title: Text(context.words.settingsAllLibraries),
+              subtitle: Text(context.words.settingsApiKeyLibrariesNote),
+              value: all,
+              onChanged: (v) => setState(() => all = v),
+            ),
+            if (!all)
+              for (final entry in widget.snapshot.libraries.entries)
+                _choice(entry, libraries),
           ],
+        ],
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: create,
+              child: Text(kind.make(context.words)),
+            ),
+          ),
         ),
-      ),
-      if (widget.snapshot.libraries.length > 1) ...[
-        SwitchListTile.adaptive(
-          title: Text(context.words.settingsAllLibraries),
-          subtitle: Text(context.words.settingsApiKeyLibrariesNote),
-          value: all,
-          onChanged: (v) => setState(() => all = v),
-        ),
-        if (!all)
-          for (final entry in widget.snapshot.libraries.entries)
-            _choice(entry, libraries),
-      ],
-    ],
-    Padding(
-      padding: const EdgeInsets.all(16),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: OutlinedButton(
-          onPressed: create,
-          child: Text('Make ${kind.field}'),
-        ),
-      ),
-    ),
-  ]);
+      ]);
   Widget _choice(MapEntry<String, String> entry, Set<String> selected) =>
       SwitchListTile.adaptive(
         title: Text(entry.value),

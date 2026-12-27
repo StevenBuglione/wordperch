@@ -118,7 +118,7 @@ class _PhoneActivityPageState extends State<PhoneActivityPage> {
       key: ValueKey(job.id),
       leading: large ? null : _Mark(job),
       subtitle: job.status == 'done'
-          ? job.ended(ago(job.finished! ~/ 1000))
+          ? job.ended(ago(context.words, job.finished! ~/ 1000))
           : job.detail(now),
       trailing: large ? null : act,
       below: large ? act : null,
