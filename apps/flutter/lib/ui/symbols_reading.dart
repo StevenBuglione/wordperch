@@ -55,7 +55,7 @@ void drawContents(SymbolPen pen) {
 
 void drawFind(SymbolPen pen) => pen
   ..ring(10.8, 10.8, 6.3)
-  ..line(15.4, 15.4, 19.9, 19.9);
+  ..line(15.4, 15.4, 19.9, 19.9, weight: 1.35);
 
 void drawTextSize(SymbolPen pen) =>
     pen.add(decodeVector([interAa]), ink: SymbolInk.solid, weight: .1);

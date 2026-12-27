@@ -13,7 +13,9 @@ class WpGlyph extends Icon {
     super.color,
     super.semanticLabel,
     super.textDirection,
+    this.stem,
   });
+  final SymbolWeight? stem;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +49,7 @@ class WpGlyph extends Icon {
               symbol,
               ink.withValues(alpha: ink.a * (theme.opacity ?? 1)),
               rtl,
+              weight: stem,
             ),
           ),
         ),
@@ -56,7 +59,7 @@ class WpGlyph extends Icon {
 }
 
 class _GlyphPainter extends SymbolPaint {
-  _GlyphPainter(this.symbol, this.color, this.mirror);
+  _GlyphPainter(this.symbol, this.color, this.mirror, {super.weight});
   final WpSymbol symbol;
   final Color color;
   final bool mirror;
@@ -74,5 +77,8 @@ class _GlyphPainter extends SymbolPaint {
 
   @override
   bool shouldRepaint(_GlyphPainter old) =>
-      old.symbol != symbol || old.color != color || old.mirror != mirror;
+      old.symbol != symbol ||
+      old.color != color ||
+      old.mirror != mirror ||
+      old.weight != weight;
 }
