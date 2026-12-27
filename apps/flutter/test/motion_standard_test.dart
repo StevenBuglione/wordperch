@@ -309,20 +309,24 @@ void main() {
         });
       });
 
-      testWidgets('two quick taps open the book once', (tester) async {
-        await PhoneTour.run(tester, screen: window, (tour) async {
-          final tile = await _find(tour, from);
-          await tester.tapAt(tile.center);
-          await tester.pump(const Duration(milliseconds: 40));
-          await tester.tapAt(tile.center);
-          await tour.settle();
-          expect(_covers, findsWidgets);
-          await tester.binding.handlePopRoute();
-          await tour.settle();
-          expect(_covers, findsNothing);
-          expect(tester.getRect(_tile.first), tile);
+      for (final wait in const [0, 40]) {
+        testWidgets('two taps $wait ms apart open the book once', (
+          tester,
+        ) async {
+          await PhoneTour.run(tester, screen: window, (tour) async {
+            final tile = await _find(tour, from);
+            await tester.tapAt(tile.center);
+            if (wait > 0) await tester.pump(Duration(milliseconds: wait));
+            await tester.tapAt(tile.center);
+            await tour.settle();
+            expect(_covers, findsWidgets);
+            await tester.binding.handlePopRoute();
+            await tour.settle();
+            expect(_covers, findsNothing);
+            expect(tester.getRect(_tile.first), tile);
+          });
         });
-      });
+      }
 
       for (final milliseconds in const [48, 160, 280]) {
         testWidgets('Back after $milliseconds ms turns the cover round where '

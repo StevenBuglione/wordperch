@@ -1147,7 +1147,21 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
   }
 
+  bool _stillOpens(CatalogBook book) => switch (routes?.above.lastOrNull) {
+    ModalRoute(
+      isCurrent: true,
+      :final animation?,
+      :final offstage,
+      settings: RouteSettings(
+        arguments: ReaderLocation(key: 'book', :final id),
+      ),
+    ) =>
+      id == book.id && (offstage || !animation.isCompleted),
+    _ => false,
+  };
+
   void open(CatalogBook book, [OverReader? over]) {
+    if (_stillOpens(book)) return;
     final size = displayOf(context);
     final source = size.mobile ? routes?.collection : null;
     final localDock = GlobalKey();
