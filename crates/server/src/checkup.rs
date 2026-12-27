@@ -95,36 +95,6 @@ fn held_up(rules: &ImageRules) -> Option<Problem> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn podman_without_image_rules_is_not_called_ready() {
-        let home = tempfile::tempdir().unwrap();
-        let places = image_rules::places(&|name| (name == "HOME").then(|| home.path().display().to_string()));
-        let own = home.path().join(".config/containers/policy.json");
-        assert_eq!(places.first(), Some(&own));
-        let places = [own.clone()];
-
-        let missing = held_up(&image_rules::look(&places)).unwrap();
-        assert!(missing.message.contains("policy.json"), "{}", missing.message);
-        assert!(missing.cause.contains("containers-common"), "{}", missing.cause);
-        assert_eq!(missing.fix.as_deref(), Some(image_rules::WRITE));
-
-        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
-        std::fs::write(&own, r#"{"default":[{"type":"insecureAcceptAnything"}]}"#).unwrap();
-        assert!(held_up(&image_rules::look(&places)).is_none());
-
-        for broken in ["", "{}", r#"{"default":[]}"#] {
-            std::fs::write(&own, broken).unwrap();
-            let problem = held_up(&image_rules::look(&places)).unwrap();
-            assert!(problem.message.contains(&own.display().to_string()));
-            assert_eq!(problem.fix, None);
-        }
-    }
-}
-
 pub(crate) fn records() -> Result<Option<Kept>, String> {
     let folders = Folders::from_env().map_err(|error| error.to_string())?;
     if !folders.state.join(wordperch_telemetry_api::FILE).exists() {
@@ -227,4 +197,34 @@ fn is_backing_up(store: &Store) -> Result<bool, String> {
         }
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn podman_without_image_rules_is_not_called_ready() {
+        let home = tempfile::tempdir().unwrap();
+        let places = image_rules::places(&|name| (name == "HOME").then(|| home.path().display().to_string()));
+        let own = home.path().join(".config/containers/policy.json");
+        assert_eq!(places.first(), Some(&own));
+        let places = [own.clone()];
+
+        let missing = held_up(&image_rules::look(&places)).unwrap();
+        assert!(missing.message.contains("policy.json"), "{}", missing.message);
+        assert!(missing.cause.contains("containers-common"), "{}", missing.cause);
+        assert_eq!(missing.fix.as_deref(), Some(image_rules::WRITE));
+
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, r#"{"default":[{"type":"insecureAcceptAnything"}]}"#).unwrap();
+        assert!(held_up(&image_rules::look(&places)).is_none());
+
+        for broken in ["", "{}", r#"{"default":[]}"#] {
+            std::fs::write(&own, broken).unwrap();
+            let problem = held_up(&image_rules::look(&places)).unwrap();
+            assert!(problem.message.contains(&own.display().to_string()));
+            assert_eq!(problem.fix, None);
+        }
+    }
 }
