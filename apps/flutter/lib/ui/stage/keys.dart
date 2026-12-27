@@ -12,11 +12,13 @@ class StageKeys extends StatefulWidget {
     this.press,
     this.turn,
     this.radius = UiCorner.cell,
+    this.room = 0,
     super.key,
   });
+  static const aroundName = 8.0;
   final VoidCallback? press;
   final ValueChanged<int>? turn;
-  final double radius;
+  final double radius, room;
   final Widget child;
 
   @override
@@ -24,6 +26,7 @@ class StageKeys extends StatefulWidget {
 }
 
 class _StageKeysState extends State<StageKeys> {
+  static const _line = 2.0;
   bool lit = false;
 
   void _focused(bool on) {
@@ -69,7 +72,11 @@ class _StageKeysState extends State<StageKeys> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(widget.radius),
           border: lit && reached
-              ? Border.all(color: Tones.of(context).accent, width: 2)
+              ? Border.all(
+                  color: Tones.of(context).accent,
+                  width: _line,
+                  strokeAlign: BorderSide.strokeAlignInside + widget.room,
+                )
               : null,
         ),
         child: widget.child,
