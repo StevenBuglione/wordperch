@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use rusqlite::Connection;
 
 use crate::StoreError;
@@ -26,15 +28,22 @@ pub fn sealed_columns() -> impl Iterator<Item = (&'static str, &'static str)> {
 
 const LOCK: i64 = 5;
 
-pub fn locks_used(db: &Connection) -> Result<Vec<Vec<u8>>, StoreError> {
-    let found = db
-        .prepare(
-            "SELECT DISTINCT substr(wrapped_key,1,?1) FROM reader_vault_key
-             UNION SELECT substr(ciphertext,1,?1) FROM server_secret",
-        )?
+pub fn every_lock_opens(db: &Connection, opens: impl Fn(&[u8]) -> bool) -> Result<bool, StoreError> {
+    let secrets: Vec<Vec<u8>> = db
+        .prepare("SELECT DISTINCT substr(ciphertext,1,?1) FROM server_secret")?
         .query_map([LOCK], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
-    Ok(found)
+    let mut readers: BTreeMap<String, bool> = BTreeMap::new();
+    let mut statement = db.prepare(
+        "SELECT principal_id, substr(wrapped_key,1,?1) FROM reader_vault_key
+         UNION SELECT principal_id, substr(wrapped_key,1,?1) FROM reader_vault_key_before",
+    )?;
+    let kept = statement.query_map([LOCK], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)))?;
+    for key in kept {
+        let (reader, lock) = key?;
+        *readers.entry(reader).or_default() |= opens(&lock);
+    }
+    Ok(secrets.iter().all(|lock| opens(lock)) && readers.values().all(|one_opens| *one_opens))
 }
 
 pub fn holds_sealed_data(db: &Connection) -> Result<bool, StoreError> {

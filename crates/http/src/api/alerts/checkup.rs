@@ -3,7 +3,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use wordperch_accounts_api::owner::Owner as _;
-use wordperch_crypto::tink::{self, Aead};
+use wordperch_crypto::tink;
 use wordperch_jobs_api::alerts::{AlertKind, Alerts as _, Finding as Alert};
 use wordperch_manager_api::{Check, Code, Finding, Problem};
 use wordperch_store::{Look, look, now};
@@ -124,15 +124,11 @@ fn key(file: Option<&Path>, db: &Connection) -> wordperch_store::Result<Finding>
     let Ok(aead) = tink::read_key(path) else {
         return broken(Code::KeyRefused, format!("The server can't use its key, {shown}."));
     };
-    if opens_everything(&aead, db)? {
+    if wordperch_store::every_lock_opens(db, |lock| aead.may_open(lock))? {
         Ok(Finding::good(Check::Key, "The key fits the database."))
     } else {
         broken(Code::KeyWrong, format!("The key in {shown} doesn't fit the database."))
     }
-}
-
-fn opens_everything(aead: &Aead, db: &Connection) -> wordperch_store::Result<bool> {
-    Ok(wordperch_store::locks_used(db)?.iter().all(|lock| aead.may_open(lock)))
 }
 
 async fn library<S: Services>(config: &ApiConfig, reader: &str, shelves: &[Shelf]) -> Finding {
