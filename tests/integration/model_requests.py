@@ -86,12 +86,13 @@ def which(method, url):
     return next((request for request, (sent, form) in WATCHED.items() if sent == method and form.fullmatch(path)), None)
 
 
-def _stays_here(request, body):
+def _stays_here(request, sent):
     """Whether this Study request only reads or writes on the server."""
     if not request.endswith("/books/{id}/study"):
         return False
     try:
-        asked = json.loads(body or "{}")
+        # Read as bytes, and only here: other requests carry pictures and files.
+        asked = json.loads(sent.post_data_buffer or b"{}")
     except ValueError:
         return False
     return asked.get("mode") in QUIET_STUDY or asked.get("choice") == "source"
@@ -106,7 +107,7 @@ class Watch:
         self.every.append(self)
 
     def on(self, context):
-        context.on("request", lambda request: self._note(request.method, request.url, request.post_data))
+        context.on("request", lambda request: self._note(request.method, request.url, request))
         context.on("page", self._calls)
         for page in context.pages:
             self._calls(page)
@@ -114,9 +115,9 @@ class Watch:
     def _calls(self, page):
         page.on("websocket", lambda socket: self._note("GET", socket.url))
 
-    def _note(self, method, url, body=None):
+    def _note(self, method, url, sent=None):
         request = which(method, url)
-        if request and request not in _expected and not _stays_here(request, body):
+        if request and request not in _expected and not _stays_here(request, sent):
             self.unasked.append(request)
 
     def check(self):

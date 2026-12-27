@@ -37,7 +37,9 @@ class Opened:
         self.heard[event] = heard
 
     def sends(self, method, path, body=None):
-        self.heard["request"](mock.Mock(method=method, url="http://127.0.0.1:1/api/v2/" + path, post_data=body))
+        sent = mock.Mock(method=method, url="http://127.0.0.1:1/api/v2/" + path, post_data_buffer=body and body.encode())
+        type(sent).post_data = mock.PropertyMock(side_effect=UnicodeDecodeError("utf-8", b"\x9b", 0, 1, "a picture"))
+        self.heard["request"](sent)
 
     def add_init_script(self, script):
         self.scripts.append(script)
