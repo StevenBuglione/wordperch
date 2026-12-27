@@ -1731,7 +1731,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                     ),
                   )
                 : null,
-            heldWidth: _asksHere ? WideColumn.words : null,
+            heldWidth: _asksHere ? WideColumn.talk : null,
             held: _asksHere
                 ? AskField(hub.desk)
                 : player == null

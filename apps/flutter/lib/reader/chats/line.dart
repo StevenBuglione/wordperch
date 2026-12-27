@@ -226,6 +226,7 @@ class FoundWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
+    final tall = displayOf(context).roomy ? 1.36 : 1.28;
     final shown = windowed(line, words);
     final spots = foundIn(shown, words);
     if (spots.isEmpty) {
@@ -234,7 +235,7 @@ class FoundWords extends StatelessWidget {
         size,
         book: !displayOf(context).mobile,
         color: muted,
-        height: 1.28,
+        height: tall,
         lines: lines,
       );
     }
@@ -242,7 +243,7 @@ class FoundWords extends StatelessWidget {
       size,
       book: !displayOf(context).mobile,
       color: tone.secondary,
-      height: 1.28,
+      height: tall,
     );
     final loud = quiet.copyWith(
       color: tone.ink,
