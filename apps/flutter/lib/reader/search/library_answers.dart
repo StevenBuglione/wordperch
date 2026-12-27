@@ -6,6 +6,7 @@ import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/films.dart';
 import '../../kit.dart';
+import '../../ui/key_turn.dart';
 import '../../ui/wp_glyph.dart';
 import '../collection_page.dart' show showGroup;
 import '../collections/shelf_index.dart' show openShelf;
@@ -32,31 +33,36 @@ class LibraryAnswers extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: find,
-    builder: (context, _) => SliverMainAxisGroup(
-      slivers: [
-        ...switch (find) {
-          LibraryFind(:final found?) => _answers(context, found),
-          LibraryFind(:final problem?) => [
-            _box(
-              Notice(
-                problem is ApiFailure && problem.unavailable
-                    ? context.words.serverUnreachable
-                    : humanError(problem),
-                retry: find.refresh,
+    builder: (context, _) => KeyTurns(
+      child: SliverMainAxisGroup(
+        slivers: [
+          ...switch (find) {
+            LibraryFind(:final found?) => _answers(context, found),
+            LibraryFind(:final problem?) => [
+              KeyTurn(
+                0,
+                child: _box(
+                  Notice(
+                    problem is ApiFailure && problem.unavailable
+                        ? context.words.serverUnreachable
+                        : humanError(problem),
+                    retry: find.refresh,
+                  ),
+                ),
               ),
-            ),
-          ],
-          _ => [
-            _box(
-              const Padding(
-                padding: EdgeInsets.only(top: 40),
-                child: Center(child: CircularProgressIndicator.adaptive()),
+            ],
+            _ => [
+              _box(
+                const Padding(
+                  padding: EdgeInsets.only(top: 40),
+                  child: Center(child: CircularProgressIndicator.adaptive()),
+                ),
               ),
-            ),
-          ],
-        },
-        if (!find.waiting) _box(_everywhere(context)),
-      ],
+            ],
+          },
+          if (!find.waiting) KeyTurn(2, child: _box(_everywhere(context))),
+        ],
+      ),
     ),
   );
 
@@ -74,9 +80,12 @@ class LibraryAnswers extends StatelessWidget {
           ),
         ),
       if (found.empty)
-        _box(_Nothing(find, found))
+        KeyTurn(0, child: _box(_Nothing(find, found)))
       else ...[
-        _box(_Names(session, open, found, key: ValueKey(found.term))),
+        KeyTurn(
+          0,
+          child: _box(_Names(session, open, found, key: ValueKey(found.term))),
+        ),
         if (found.books.isNotEmpty) ...[
           _box(
             Padding(
@@ -89,7 +98,10 @@ class LibraryAnswers extends StatelessWidget {
               ),
             ),
           ),
-          CoverGrid(session, found.books, open, framed: true),
+          KeyTurn(
+            1,
+            child: CoverGrid(session, found.books, open, framed: true),
+          ),
           if (found.cursor != null)
             _box(_More(find, key: ValueKey(found.books.length))),
         ],

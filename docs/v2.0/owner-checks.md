@@ -41,6 +41,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
 - #409 (Watch films from folders on every device): Play a film, move 10 seconds each way, turn on subtitles and lock the phone. Check the lock screen pauses and resumes it, and that Continue Watching returns to the same place.
 - #409 (Watch films from folders on every device): In Library, open Films & Series and tap the clock. Check Watch History lists that film and a tap opens its page.
+- #432 (Search the library from the Library page on every display): With VoiceOver, open Library, double-tap "Search your library" and type part of a title. The number of books is said by itself. Swiping right from the field goes through authors and series, then the books, then "Look for … in books, notes and chats". Words that aren't there give "No matches for …", said once.
 
 ## iPad
 
