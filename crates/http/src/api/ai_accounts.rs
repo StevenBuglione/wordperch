@@ -1,8 +1,10 @@
+mod handoff;
 mod history;
 #[cfg(test)]
 mod tests;
 
 use crate::hosts::{Accounts, Entry};
+use handoff::{handed, handoff, redeem};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::{Status, Vault as _};
@@ -506,59 +508,6 @@ async fn cancel<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str, f
     let (reader, _) = signer(api, parts).await?;
     entry(api, provider).await?.connections.cancel_sign_in(&reader, flow);
     Ok(no_content())
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Handoff {
-    reference: String,
-    expires_at: i64,
-}
-
-async fn asking<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String, Surface), Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_some() {
-        signer(api, parts).await
-    } else if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
-        Ok((reader(api, parts, true).await?, Surface::Tv))
-    } else {
-        Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")))
-    }
-}
-
-async fn handoff<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, parts))?;
-    let (reader, surface) = asking(api, parts).await?;
-    let reference = entry(api, provider).await?.connections.handoff(&reader, surface)?;
-    Ok(ok(&Handoff {
-        reference: reference.reference,
-        expires_at: reference.expires_at,
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Redeem {
-    reference: String,
-}
-
-async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, &call.parts))?;
-    let (reader, surface) = signer(api, &call.parts).await?;
-    let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
-    let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
-    Ok(ok(&Started::from(pending)))
-}
-
-async fn handed<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
-    guarded(trusted(api, &call.parts))?;
-    let (reader, _) = asking(api, &call.parts).await?;
-    let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
-    Ok(ok(&Account {
-        provider: entry.id.to_string(),
-        state: entry.connections.handed(&reader, &input.reference),
-    }))
 }
 
 fn disclosed(shown: Option<&Disclosure>, agreement: Agreement) -> Option<Disclosed> {
