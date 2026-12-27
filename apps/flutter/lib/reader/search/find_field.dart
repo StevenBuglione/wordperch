@@ -90,13 +90,20 @@ class _FindFieldState extends State<FindField> {
             onSubmitted: (words) => find.type(words, now: true),
             decoration: searchLook(
               context,
-              hint: Text(
-                widget.hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: searchType(
-                  context,
-                ).copyWith(color: Tones.of(context).secondary),
+              hint: SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(_size) * 1.26,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    widget.hint,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: searchType(
+                      context,
+                    ).copyWith(color: Tones.of(context).secondary),
+                  ),
+                ),
               ),
               clear: find.input.text.isEmpty ? null : _clear,
             ),
