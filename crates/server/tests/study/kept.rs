@@ -80,6 +80,7 @@ fn a_paragraph_is_kept_once_as_a_note_or_a_card() {
         reader: "ann",
         book: "b1",
         edition: "e1",
+        language: Language::English,
     };
     let save = |block: i32, format: &str| Save {
         operation_id: OP.into(),
@@ -120,6 +121,49 @@ fn a_paragraph_is_kept_once_as_a_note_or_a_card() {
                 None,
                 8
             )));
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_kept_paragraph_is_titled_in_the_readers_language_and_an_earlier_one_keeps_its_words() {
+    let (_dir, store) = store();
+    let recap = page(json!({
+        "mode": "recap", "upTo": 1, "person": "Mara",
+        "sources": [{"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}],
+        "blocks": [{"kind": "Meaning", "sources": [0], "text": "She wakes early.", "ai": true}]
+    }));
+    let english = kept::Kept {
+        reader: "ann",
+        book: "b1",
+        edition: "e1",
+        language: Language::English,
+    };
+    let spanish = kept::Kept {
+        language: Language::Spanish,
+        ..english
+    };
+    let save = |format: &str| Save {
+        operation_id: OP.into(),
+        block: 0,
+        format: format.into(),
+    };
+    store
+        .write(|tx| {
+            let body = |id: &str| {
+                tx.query_row("SELECT body FROM reader_note WHERE id=?", [id], |r| {
+                    r.get::<_, String>(0)
+                })
+            };
+            let note = kept::save_paragraph::<Domains>(tx, &spanish, &recap, &save("note"), None, 5)?;
+            let title = body(&note)?;
+            assert!(title.starts_with("She wakes early.\n\nResumen de"), "{title}");
+            assert!(title.ends_with(", siguiendo a Mara\n\n#recap"), "{title}");
+            let card = kept::save_paragraph::<Domains>(tx, &english, &recap, &save("card"), None, 6)?;
+            let again = kept::save_paragraph::<Domains>(tx, &spanish, &recap, &save("card"), None, 7)?;
+            assert_eq!(again, card, "one card, whatever the language is now");
+            assert!(body(&card)?.starts_with("What does this passage mean?"));
             Ok::<_, Error>(())
         })
         .unwrap();

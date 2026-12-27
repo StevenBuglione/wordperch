@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../domain/figures.dart';
+
 part 'messages.g.dart';
 
 const readerLocales = [
@@ -33,6 +35,7 @@ typedef Worded = String Function(ReaderStrings w);
 
 extension SourceLanguage on ReaderStrings {
   bool get asWritten => _language == 'en';
+  String figures(String written) => figuresIn(_language, written);
 }
 
 extension ReaderCopy on BuildContext {

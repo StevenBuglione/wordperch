@@ -37,7 +37,7 @@ class ListenRate extends StatelessWidget {
       final rate = player.rate;
       final label = rate == rate.roundToDouble()
           ? '${rate.round()}×'
-          : '${rate.toStringAsFixed(1)}×';
+          : context.words.figures('${rate.toStringAsFixed(1)}×');
       return QuietCapsule(
         label,
         name: '${context.words.readerGesturesPlaybackSpeed}, $label',

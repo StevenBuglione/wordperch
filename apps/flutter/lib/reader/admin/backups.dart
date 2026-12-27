@@ -355,7 +355,7 @@ class _BackupsPageState extends State<BackupsPage>
         _date(backup.at),
         subtitle:
             '${backupOrigin(context.words, backup.origin)} · '
-            '${fileSize(backup.bytes)}',
+            '${context.words.figures(fileSize(backup.bytes))}',
         onTap: _busy ? null : () => _open(backup),
       ),
   ], title: context.words.backupsSaved);

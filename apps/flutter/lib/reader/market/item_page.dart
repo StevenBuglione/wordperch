@@ -482,7 +482,7 @@ class _Terms extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final program = item.program;
-    final size = megabytes(item.size);
+    final size = w.figures(megabytes(item.size));
     return Column(
       children: [
         _Line(

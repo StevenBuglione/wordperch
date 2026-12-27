@@ -35,7 +35,7 @@ Said _fitted(ReaderStrings words, Arrival arrival, FitChange change) {
     FitKind.series => _around(
       number == null
           ? words.addingToSeries(_mark)
-          : words.addingToSeriesNumber(_mark, volume(number)),
+          : words.addingToSeriesNumber(_mark, words.figures(volume(number))),
       change.name,
       GroupType.series,
       change.id,
@@ -158,7 +158,7 @@ RecordLine recordLine(
   );
   final number = choice.number;
   final title = volumes && number != null
-      ? words.addingFactSeriesBook(choice.name, volume(number))
+      ? words.addingFactSeriesBook(choice.name, words.figures(volume(number)))
       : choice.name;
   final unclear = others.any(
     (one) => same(one, (it) => '${it.name}\n${it.author}\n${it.year}'),

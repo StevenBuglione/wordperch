@@ -2,7 +2,9 @@ import '../../domain/ai_problems.dart';
 import '../../domain/model_usage.dart';
 import '../i18n/language.dart';
 
-String get tooLong => shownWords.aiProblemTooLong(groupedCount(longestMessage));
+String get tooLong => shownWords.aiProblemTooLong(
+  shownWords.figures(groupedCount(longestMessage)),
+);
 String get aiTurnedOff => shownWords.aiProblemTurnedOff;
 String get aiNotOnThisTv => shownWords.tvAiOff;
 

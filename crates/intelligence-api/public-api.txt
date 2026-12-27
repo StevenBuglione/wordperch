@@ -656,7 +656,7 @@ study::settings::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown
 study::settings::trait SettingsCalls< D : Db , I : Hosts < D > >
 study::settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn state < C : Config < D > > (db : & D :: Conn , reader : & str , display : bool , book : Option < & str > , models : & [ModelOption] , now : i64 ,) -> Result < Value , D :: Failure >
 study::settings::trait SettingsCalls< D : Db , I : Hosts < D > >::fn update (db : & D :: Conn , reader : & str , change : & Change , models : & [ModelOption] , now : i64) -> Result < () , D :: Failure >
-study::store::# [derive (Debug , Clone , Copy)] pub struct Kept < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
+study::store::# [derive (Debug , Clone , Copy)] pub struct Kept < 'a > { pub reader : & 'a str , pub book : & 'a str , pub edition : & 'a str , pub language : Language , }
 study::store::trait StoreCalls< D : Db , I : Hosts < D > >
 study::store::trait StoreCalls< D : Db , I : Hosts < D > >::fn load (db : & D :: Conn , reader : & str , book : & str , edition : & str) -> Result < StudyHistory , D :: Failure >
 study::store::trait StoreCalls< D : Db , I : Hosts < D > >::fn quiz_completed < C : Config < D > > (db : & D :: Conn , reader : & str , session : & str , book : & str , page : & StudyPage , now : i64 ,) -> Result < () , D :: Failure >

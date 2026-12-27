@@ -37,7 +37,7 @@ class BackupDetails extends StatelessWidget {
         PhoneGroup(
           [
             PhoneRow(w.backupsMade, value: backupOrigin(w, backup.origin)),
-            PhoneRow(w.backupsSize, value: fileSize(backup.bytes)),
+            PhoneRow(w.backupsSize, value: w.figures(fileSize(backup.bytes))),
           ],
           elevated: true,
           footer: [

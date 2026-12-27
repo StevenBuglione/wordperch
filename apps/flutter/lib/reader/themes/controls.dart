@@ -305,7 +305,7 @@ class BrightnessRow extends StatelessWidget {
               low: 12,
               high: 100,
               divisions: 22,
-              say: (v) => '${v.round()}%',
+              say: (v) => context.words.readerPercent(v.round()),
               change: (v) => edit.light(v.round()),
             ),
           ),

@@ -182,6 +182,7 @@ class ListLine extends StatelessWidget {
     this.name, {
     required this.run,
     this.detail,
+    this.detailLines = 1,
     this.leading,
     this.trailing,
     this.chosen = false,
@@ -190,6 +191,7 @@ class ListLine extends StatelessWidget {
   });
   final String name;
   final String? detail;
+  final int detailLines;
   final Widget? leading, trailing;
   final bool chosen;
   final VoidCallback run;
@@ -257,7 +259,7 @@ class ListLine extends StatelessWidget {
           PhoneText.second.size,
           color: tone.coverCaption,
           tracking: -.2,
-          lines: 1,
+          lines: detailLines,
         ),
       ],
     ],

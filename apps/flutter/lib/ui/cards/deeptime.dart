@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/figures.dart';
 import '../motion.dart';
 import '../scene/scene_view.dart';
 import '../scene/spec.dart';
@@ -167,10 +168,7 @@ class _DeepTimeState extends State<DeepTime> {
                       Text(
                         done
                             ? widget.last
-                            : spanCount(
-                                mixed(widget.from, widget.to, at),
-                                widget.count,
-                              ),
+                            : _span(mixed(widget.from, widget.to, at)),
                         style: type(
                           44,
                           weight: FontWeight.w700,
@@ -242,8 +240,12 @@ class _DeepTimeState extends State<DeepTime> {
 
   String _range(Fields e) => e['end'] == null
       ? ''
-      : '${spanCount(e.number('start'), widget.count)} to '
-            '${spanCount(e.number('end'), widget.count)}';
+      : '${_span(e.number('start'))} to ${_span(e.number('end'))}';
+
+  String _span(double value) => figuresIn(
+    Localizations.localeOf(context).languageCode,
+    spanCount(value, widget.count),
+  );
 }
 
 class _Backdrop extends StatelessWidget {
