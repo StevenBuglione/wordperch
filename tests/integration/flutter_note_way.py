@@ -15,6 +15,7 @@ from uuid import uuid4
 from browser import expect, sync_playwright
 from flutter_notes_tab import until
 from flutter_reader import button, click, focus_field, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 NOTES = [
@@ -141,6 +142,7 @@ def verify(browser, screens=None):
 
             before = texts()
             page.route(re.compile("/me/notebook/way(/|$)"), able)
+            asks_a_model("POST /api/v2/me/notebook/way/trial")
             page.route("**/me/notebook/way/trial", lambda route: asked(route) if route.request.method == "POST" else able(route))
             click(page, WORDS.commonBack)
             page.wait_for_timeout(700)

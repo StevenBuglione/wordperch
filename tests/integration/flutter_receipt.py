@@ -3,6 +3,7 @@ import json
 from browser import expect, sync_playwright
 
 from flutter_reader import NOTE, button, choose_tab, click, older_notes, open_reader, reading_server
+from model_requests import asks_a_model
 from wording import WORDS
 
 
@@ -37,6 +38,7 @@ def verify(engine, width, height):
                 click(page, label)
             older_notes(page)
             click(page, NOTE)
+            asks_a_model("POST /api/v2/books/{id}/intelligence/run")
             choose_tab(page, WORDS.aiFeatureExplain)
             expect(button(page, WORDS.studyAboutAnswer)).to_be_visible()
             assert not reads

@@ -12,6 +12,7 @@ from browser import expect, sync_playwright
 import intelligence_demo as demo
 from flutter_reader import NOTE, accessible, button, choose_tab, click, older_notes
 from study_fixture import EVIDENCE, SILENT_SPEECH
+from model_requests import asks_a_model
 from wording import WORDS
 
 MEANING = "The promise matters to Jory."
@@ -80,6 +81,7 @@ def exercise(browser, wp, book, reader, chapter, *, local_voice=True):
         *before, last = response.text().splitlines()
         route.fulfill(response=response, body="\n".join([*before, json.dumps(explained(json.loads(last), chapter))]) + "\n")
 
+    asks_a_model("POST /api/v2/books/{id}/intelligence/run")
     page.route("**/intelligence/run", answer)
     page.route("**/intelligence/restore", answer)
     with closing(page.context):

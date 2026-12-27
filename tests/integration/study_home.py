@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_reader import accessible, note_errors
 import intelligence_demo as demo
 from tv_study import CHAPTER, EXPLANATION, RECAP, seed
+from model_requests import asks_a_model
 from wording import WORDS
 
 
@@ -219,6 +220,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             ink = demo.painted(page, picker.bounding_box(), lambda lit: .03 < lit < .11)
             assert .03 < ink < .11, ("Connect an AI account not painted", ink)
 
+        asks_a_model("POST /api/v2/books/{id}/intelligence/run")
         with page.expect_response("**/books/*/intelligence/run") as explained:
             activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
         assert explained.value.ok
