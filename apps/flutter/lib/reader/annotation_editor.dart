@@ -340,7 +340,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   static const _sendsForLateLetters = 1;
 
   Future<void> save() async {
-    if (saving || !await _wordsArrived() || !mounted) return;
+    if (saving) return;
+    _keepDraft();
+    if (!await _wordsArrived() || !mounted) return;
     if (_unready case final why?) return toast(context, why);
     setState(() => saving = true);
     try {
