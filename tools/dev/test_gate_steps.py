@@ -21,7 +21,7 @@ LINTS = ["fmt --all", "xtask comments", "ratchet", "xtask contract", "xtask dart
          "wordperch-address-tests", "build --check", "test_plugin_kit.py", "hakari verify"]
 TESTS = ["nextest run", "test --workspace --doc", "test_storage_servers.py"]
 APP = ["catalog check", "flutter_catalog.py --check", "format", "dart-lints", "layers.dart", "glass.dart", "symbols.dart",
-       "haptics.dart", "scrolls.dart", "leaving.dart", "flutter-tests"]
+       "spoken.dart", "haptics.dart", "scrolls.dart", "leaving.dart", "flutter-tests"]
 
 
 class GateSteps(unittest.TestCase):

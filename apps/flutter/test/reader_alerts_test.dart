@@ -10,6 +10,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show InboxItem;
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
+import 'package:wordperch_playground/reader/alert_words.dart';
 
 News item(int at, {String kind = 'book', bool read = false}) => News(
   InboxItem.fromJson({
@@ -28,7 +29,7 @@ class _Phone implements AlertDevice {
   @override
   String get form => 'phone';
   @override
-  String get service => 'test';
+  AlertRoute get route => AlertRoute.push;
   @override
   bool get background => true;
   @override
@@ -190,6 +191,7 @@ void main() {
     alerts = DeviceAlerts(
       ReaderAccount(api),
       'reader',
+      wording: reminderWords,
       locate: () async => phone,
       clock: () => now,
       read: (keys) async => Map.of(local),

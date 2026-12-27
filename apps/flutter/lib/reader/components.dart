@@ -24,86 +24,85 @@ export '../ui/adaptive.dart';
 export 'navigation.dart';
 
 String humanError(Object e) {
+  final w = shownWords;
   if (e is StorageFailure) {
-    return 'Couldn’t save this change. Check device storage and try again.';
+    return w.notesNotSaved;
   }
   if (e is FilesRefused) return e.reason;
   if (e is PluginRefusal) return e.detail;
   if (e is ApiFailure) {
     if (e.code == 'not_in_this_app') {
-      return 'Do this on your server’s web page.';
+      return w.problemNotInApp;
     }
     if (aiProblem(e.code) case final String problem) return problem;
     if (e.code == 'reading_app_limit') {
-      return 'You have 20 reading apps. Revoke one you no longer use first.';
+      return w.settingsReadingAppLimit;
     }
     if (e.code == 'agent_token_limit') {
-      return 'You have 10 agent tokens. Revoke one you no longer use first.';
+      return w.settingsAgentLimit;
     }
     if (e.code == 'api_key_limit') {
-      return 'You have 20 live keys. Revoke one you no longer use first.';
+      return w.settingsApiKeyLimit;
     }
-    if (_accountProblem(e.code) case final String problem) return problem;
+    if (_accountProblem(e.code, w) case final String problem) return problem;
     if (e.code == 'no_library') {
-      return 'This account has no library yet. Add books or connect a library first.';
+      return w.problemNoLibrary;
     }
-    if (e.code == 'borrower_has_book') return 'They can already open it.';
-    if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
+    if (e.code == 'borrower_has_book') return w.libraryMenuBorrowerHasBook;
+    if (e.code == 'loan_age_limit') return w.problemAgeLimit;
     if (e.code == 'lending_off') {
-      return 'Your server’s owner has turned lending off.';
+      return w.clientYourServerSOwnerHasTurnedLending;
     }
     if (e.code == 'installation_key_required') {
-      return 'Your server can’t open its key. Its messages say what to fix.';
+      return w.problemServerKey;
     }
     if (e.code == 'audio_unplayable') {
-      return 'This file won’t play here. Try another chapter.';
+      return w.problemAudio;
     }
     if (e.code == 'audiobook_changed') {
-      return 'This audiobook was just updated. Try again in a few minutes.';
+      return w.problemAudiobookChanged;
     }
     if (e.code == 'file_exists') {
-      return 'A book with this file name is already there.';
+      return w.problemFileExists;
     }
     if (e.code == 'unexpected_file_type') {
-      return 'That file won’t work here. Choose a different one.';
+      return w.problemFileType;
     }
-    if (e.status == 413) return 'That file is too large.';
+    if (e.status == 413) return w.problemFileSize;
     if (e.libraryRejected) {
-      return 'The library declined this key. Check the account or enter a new key.';
+      return w.problemLibraryKey;
     }
     if (e.code == 'upstream_version') {
-      return 'This library version isn’t supported.';
+      return w.problemLibraryVersion;
     }
     if (e.code == 'library_plugin_off') {
-      return 'The plugin this library needs is turned off or isn’t installed. The person who runs your server can turn it on under Plugins.';
+      return w.problemLibraryPlugin;
     }
     if (e.code == 'upstream_unavailable') {
-      return 'The library is offline. Try again in a moment.';
+      return w.problemLibraryOffline;
     }
     if (e.code == 'admin_account_protected') {
-      return 'This is the admin’s own account. Change its password in Settings.';
+      return w.problemAdminAccount;
     }
-    if (e.signedOut) return 'Sign in again to continue.';
-    if (e.status == 403) return 'This account doesn’t have access.';
-    if (e.status == 429) return 'Please wait a moment before trying again.';
+    if (e.signedOut) return w.problemSignedOut;
+    if (e.status == 403) return w.problemNoAccess;
+    if (e.status == 429) return w.problemTooFast;
     if (e.status == 409 || e.status == 412) {
-      return 'This changed on another device. Review the latest version.';
+      return w.problemChangedElsewhere;
     }
     if (e.unavailable) {
-      return 'Can’t reach your server. Check the connection and try again.';
+      return w.problemUnreachable;
     }
-    if (e.status == 404) return 'This item is no longer in your library.';
+    if (e.status == 404) return w.problemItemGone;
   }
-  return 'That didn’t work. Please try again.';
+  return w.problemUnknown;
 }
 
-String? _accountProblem(String code) => switch (code) {
-  'app_update_required' => 'Update the app to keep using this server.',
-  'library_account_in_use' =>
-    'Another reader here already uses that Kavita account.',
-  'last_sign_in_method' => 'Keep at least one way to sign in.',
-  'admin_account_protected' =>
-    'This is the admin’s own account. Get a code on the server computer first.',
+String? _accountProblem(String code, ReaderStrings w) => switch (code) {
+  'app_update_required' => w.problemUpdateApp,
+  'library_account_in_use' => w.kavitaInUse,
+  'last_sign_in_method' => w.problemLastSignIn,
+  'admin_account_protected' => w.problemAdminCode,
   _ => null,
 };
 
