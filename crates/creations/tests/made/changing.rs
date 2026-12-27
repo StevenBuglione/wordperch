@@ -143,12 +143,11 @@ fn lengths_and_days_are_said_the_way_people_say_them() {
             let mut asked = asked(&chosen, &kept, Because::Time);
             asked.language = language;
             let ran = Made::run(&creation, "pick", &asked, &library, None::<&crate::library::Stand>).unwrap();
-            assert!(
-                ran.changes
-                    .contains(&Change::Message(format!("Today: The Time Machine, about {words}."))),
-                "{:?}",
-                ran.changes
-            );
+            let said = ran.changes.iter().find_map(|change| match change {
+                Change::Message { text, .. } => Some(text.as_str()),
+                _ => None,
+            });
+            assert_eq!(said, Some(format!("Today: The Time Machine, about {words}.").as_str()));
         }
     }
     let days = [

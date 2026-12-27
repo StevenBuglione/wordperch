@@ -114,6 +114,18 @@ pub struct Due {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Happened {
+    pub seq: i64,
+    pub helper: String,
+    pub principal: String,
+    pub rule: String,
+    pub kind: String,
+    pub subject: String,
+    pub book: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct First {
     pub rule: String,
     pub at: i64,
@@ -129,6 +141,7 @@ pub enum Fate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cause {
     Time(Due),
+    Event(Happened),
     Press { rule: String, operation: String },
 }
 
@@ -168,6 +181,7 @@ pub enum Settled {
     Before {
         run: String,
     },
+    Quiet,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,12 +200,19 @@ pub enum Undo {
     Done,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Because {
+    Time,
+    Event,
+    Press,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub id: String,
     pub version: i64,
     pub rule: String,
-    pub pressed: bool,
+    pub because: Because,
     pub day: i64,
     pub at: i64,
     pub ended: Ended,
@@ -263,6 +284,10 @@ pub trait Helpers<D: Db> {
     fn kept(db: &D::Conn, id: &str) -> Result<Kept, D::Failure>;
 
     fn due(db: &D::Conn, now: i64, most: usize) -> Result<Vec<Due>, D::Failure>;
+
+    fn happened(db: &D::Conn, now: i64, most: usize) -> Result<Vec<Happened>, D::Failure>;
+
+    fn heard(db: &D::Conn, happened: &Happened) -> Result<(), D::Failure>;
 
     fn fate(db: &D::Conn, due: &Due, now: i64) -> Result<Fate, D::Failure>;
 

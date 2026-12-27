@@ -18,7 +18,11 @@ class SampleHelpers {
     'sunday-pick': 'Sunday pick',
     'morning-line': 'A line for the morning',
     'nearly-done': 'Nearly done',
+    'reading-order': 'Read in order',
+    'writers-i-like': 'More by writers I like',
   };
+  static Iterable<String> get all => _names.keys;
+
   static const _days = {
     'every-day': 'day',
     'friday': 'Friday',
@@ -46,6 +50,7 @@ class SampleHelpers {
       'choices.evening': '180',
       'choices.shelf': '',
       if (example == 'morning-line') 'time': '07:30',
+      if (example == 'reading-order') 'choices.shelf': 'collection-rainy',
       ...chosen,
     }, example == 'sunday-pick' ? 1 : 0);
     return _kept[kept.id] = kept;
@@ -212,6 +217,18 @@ class SampleHelpers {
       'books': <Json>[],
       'quote': {'text': quote, 'book': _book(1)},
     },
+    'reading-order' => {
+      'books': [
+        if (!_asks(one))
+          for (var i = 2; i < 7; i++) _book(i),
+      ],
+    },
+    'writers-i-like' => {
+      'books': [
+        for (var i = 5; i < 8; i++)
+          _book(i, day: one.id.isEmpty ? null : _when[i - 5]),
+      ],
+    },
     _ => {
       'books': [for (var i = 0; i < 4; i++) _book(i, place: true)],
     },
@@ -287,6 +304,18 @@ class SampleHelpers {
           _says('.'),
         ],
         'morning-line' => [_says('On Home, you see the latest one.')],
+        'writers-i-like' => [
+          _says('On Home, you see the last '),
+          _count(one, 'latest', _seen),
+          _says('.'),
+        ],
+        'reading-order' => [
+          _says('On Home, you see up to '),
+          _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
+          _says(' books from '),
+          _orderShelf(one),
+          _says(' you haven’t finished.'),
+        ],
         _ => [
           _says('On Home, you see up to '),
           _count(one, 'latest', _seen),
@@ -307,8 +336,37 @@ class SampleHelpers {
     },
   ];
 
+  List<Json> _noticed(_Kept one) => one.example == 'writers-i-like'
+      ? [
+          _says(
+            'When a book is added by the same author as one you’ve finished, it sends you a message.',
+          ),
+        ]
+      : [
+          _says('When you finish a book from '),
+          _orderShelf(one),
+          _says(', it picks '),
+          _count(one, 'next', const {'1': 'the next one', '2': 'the next two'}),
+          _says(' you haven’t started and sends you a message.'),
+        ];
+
+  bool _asks(_Kept one) =>
+      one.example == 'reading-order' && one.chosen['choices.shelf']!.isEmpty;
+
+  Json _orderShelf(_Kept one) => _word(
+    _asks(one) ? 'Which collection?' : _shelf(one.chosen['choices.shelf']!),
+    'choices.shelf',
+    'Which collection',
+    one.chosen['choices.shelf']!,
+    'collection',
+    lost: _asks(one),
+    collections: _collections,
+  );
+
   List<Json> _sentences(_Kept one) => [
-    if (one.example != 'nearly-done')
+    if (one.example case 'reading-order' || 'writers-i-like')
+      {'words': _noticed(one)}
+    else if (one.example != 'nearly-done')
       {
         'words': switch (one.example) {
           'sunday-pick' => [
@@ -415,7 +473,11 @@ class SampleHelpers {
               ? 'Which collection now?'
               : one.example == 'sunday-pick'
               ? 'Next one Sunday at 4 pm'
-              : 'On your Home',
+              : switch (one.example) {
+                  'reading-order' => 'When you finish a book',
+                  'writers-i-like' => 'This Sunday',
+                  _ => 'On your Home',
+                },
           'books': _pictured(one),
           if (one.example == 'morning-line') 'quote': quote,
         },
@@ -435,6 +497,14 @@ class SampleHelpers {
   List<Object?> _pictured(_Kept one) => switch (one.example) {
     'sunday-pick' => [for (var i = 0; i < 3; i++) _book(one.picked + 1 + i)],
     'nearly-done' => [_book(0, place: true)],
+    'reading-order' => [
+      if (one.id.isNotEmpty)
+        for (var i = 2; i < 5; i++) _book(i),
+    ],
+    'writers-i-like' => [
+      if (one.id.isNotEmpty)
+        for (var i = 5; i < 8; i++) _book(i),
+    ],
     _ => const [],
   };
 
@@ -444,14 +514,12 @@ class SampleHelpers {
       ? 'on'
       : 'paused';
 
-  static const _may = {
-    'sunday-pick':
-        'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.',
-    'morning-line':
-        'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.',
-    'nearly-done':
-        'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.',
-  };
+  static const _seesBooks =
+      'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.';
+
+  static String _may(String example) => example == 'morning-line'
+      ? 'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.'
+      : _seesBooks;
 
   Json _preview(String example, Map<String, String> chosen) {
     final one = _Kept('', example, {
@@ -470,6 +538,7 @@ class SampleHelpers {
       'title': switch (example) {
         'sunday-pick' => 'Your first Sunday',
         'morning-line' => 'Your first morning',
+        'writers-i-like' => 'It would have found',
         _ => 'Right now',
       },
       'card': example == 'sunday-pick'
@@ -481,7 +550,7 @@ class SampleHelpers {
         'fits': 7,
         'fitsWords': 'one of 7 that fit',
       },
-      'may': _may[example],
+      'may': _may(example),
       'fingerprint': 'sample',
     };
   }
@@ -493,13 +562,14 @@ class SampleHelpers {
     'icon': 'moon',
     'state': _state(one),
     'onTv': one.onTv,
-    if (one.example == 'sunday-pick') 'messages': one.messages,
+    if (one.example != 'nearly-done' && one.example != 'morning-line')
+      'messages': one.messages,
     'sentences': _sentences(one),
     'also': _also(one),
     'card': _card(one),
     'before': one.example == 'sunday-pick' ? 'Sundays before' : 'Before',
     if (one.example == 'sunday-pick') 'next': 'Sunday at 4 pm',
-    'may': _may[one.example],
+    'may': _may(one.example),
   };
 
   Json _history(_Kept one) => {

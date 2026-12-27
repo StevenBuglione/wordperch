@@ -1,4 +1,4 @@
-use wordperch_helpers_api::{Cause, Due, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, limits};
+use wordperch_helpers_api::{Because, Cause, Due, Edit, Ended, Helpers as _, Outcome, Refused, Settled, State, Undo, limits};
 
 use crate::{DAY, FRIDAY_NOON, Kept, LINE, PICK, books, fresh, keep, next, picked, press, settle};
 
@@ -19,7 +19,7 @@ fn a_press_happens_once_and_can_be_taken_back() {
     assert_eq!(repeat, Settled::Before { run: run.clone() });
     assert_eq!(books(&db, &pick), ["b1", "b2"]);
     let runs = Kept::runs(&db, "alice", &pick.id).unwrap();
-    assert_eq!((runs.len(), runs[0].undo, runs[0].pressed), (2, Undo::Possible, true));
+    assert_eq!((runs.len(), runs[0].undo, runs[0].because), (2, Undo::Possible, Because::Press));
     assert_eq!(runs[0].books, ["b2"]);
     let undo = |reader: &str| Kept::undo(&db, reader, &pick.id, &run, FRIDAY_NOON + 3).unwrap();
     assert_eq!(undo("bob"), Err(Refused::Gone));
@@ -78,7 +78,7 @@ fn three_failures_in_a_row_stop_it_and_a_new_word_starts_it() {
         let due = next(&db, &line);
         match settle(&db, &line, &Cause::Time(due.clone()), outcome, due.at).unwrap() {
             Settled::Now { stopped, .. } => stopped,
-            Settled::Before { .. } => panic!("it had not run"),
+            Settled::Before { .. } | Settled::Quiet => panic!("it had not run"),
         }
     };
     let failed = || Outcome::Failed;

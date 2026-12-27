@@ -7,7 +7,7 @@ use wordperch_creations_api::run::{Because, Change, Kept, Language, Sentence, Sh
 use wordperch_creations_api::{Creations as _, Need};
 
 use crate::library::{MadeUp, SUNDAY, Stand, asked, book, pressed, row, text};
-use crate::{FILES, made};
+use crate::{FILES, made, message};
 
 const NOBODY: Option<&Stand> = None;
 
@@ -130,7 +130,7 @@ fn a_card_comes_back_later_each_time_it_is_known() {
     };
     step("keep", Because::Event(event), &mut kept);
     let changes = step("ask", Because::Time, &mut kept);
-    assert!(changes.contains(&Change::Message("Words to try again: 1.".to_owned())));
+    assert!(changes.contains(&message("Words to try again: 1.", None)));
     let card = kept["cards"][0].clone();
     step("knew", pressed(Some(card), &[]), &mut kept);
     assert_eq!(kept["cards"][0].get("due"), Some(&Value::Day(SUNDAY + 7)));
@@ -222,7 +222,7 @@ fn the_next_book_follows_only_a_book_from_the_list() {
     };
     assert_eq!(
         finish("b4"),
-        [Change::Message("Next on your list: The Turn of the Screw.".to_owned())]
+        [message("Next in your collection: The Turn of the Screw.", Some("b3"))]
     );
     assert_eq!(finish("b2"), []);
 }
@@ -247,9 +247,11 @@ fn a_new_book_counts_only_when_its_writer_is_known() {
         .unwrap()
         .changes
     };
+    let found = add("b7");
+    assert!(matches!(&found[0], Change::Put { list, .. } if list == "found"));
     assert_eq!(
-        add("b7"),
-        [Change::Message("New from Sheridan Le Fanu: Uncle Silas.".to_owned())]
+        found[1..],
+        [message("New from Sheridan Le Fanu: Uncle Silas.", Some("b7"))]
     );
     assert_eq!(add("b2"), []);
 }

@@ -3,7 +3,7 @@ use wordperch_creations_api::format::{Creation, Every, Piece, Point, When};
 use wordperch_creations_api::run::{Around, Language};
 
 use super::phrase::Tongue;
-use super::tongue;
+use super::{happening, tongue};
 use crate::needs::needs;
 
 enum Rhythm {
@@ -50,6 +50,18 @@ fn first(creation: &Creation, tongue: &dyn Tongue, language: Language) -> String
         (Rhythm::Never, Language::English) => "Right now".to_owned(),
         (Rhythm::Never, Language::Spanish) => "Ahora mismo".to_owned(),
     }
+}
+
+fn waits(creation: &Creation, tongue: &dyn Tongue) -> String {
+    let mut whens = creation.rules.iter().flat_map(|rule| &rule.when);
+    let kind = whens.find_map(|when| match when {
+        When::Event { kind, .. } => Some(kind),
+        When::Time { .. } | When::Press { .. } => None,
+    });
+    let words = kind.map_or("", |kind| tongue.phrase(happening(kind)));
+    let mut letters = words.chars();
+    let first: String = letters.next().map_or_default(|first| first.to_uppercase().collect());
+    format!("{first}{}", letters.as_str())
 }
 
 fn before(creation: &Creation, tongue: &dyn Tongue, language: Language) -> String {
@@ -128,6 +140,9 @@ pub(crate) fn around(around: Around<'_>, language: Language) -> String {
         (Around::First(creation), _) => first(creation, tongue, language),
         (Around::Before(creation), _) => before(creation, tongue, language),
         (Around::May(creation), _) => may(creation, language),
+        (Around::Waits(creation), _) => waits(creation, tongue),
+        (Around::Found, Language::English) => "It would have found".to_owned(),
+        (Around::Found, Language::Spanish) => "Habría encontrado".to_owned(),
         (Around::Stopped, Language::English) => "It stopped: it didn’t work three times in a row.".to_owned(),
         (Around::Stopped, Language::Spanish) => "Se ha detenido: no ha funcionado tres veces seguidas.".to_owned(),
     }

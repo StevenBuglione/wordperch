@@ -262,7 +262,7 @@ pub(crate) fn chosen_words(
 ) -> BTreeMap<String, String> {
     let tongue = tongue(language);
     let words = creation.choices.iter().filter_map(|choice| {
-        if lost.contains(&choice.id) {
+        if lost.contains(&choice.id) && chosen.contains_key(&choice.id) {
             let now = tongue.phrase(Phrase::WhichNow).replace("{}", &choice.label);
             return Some((choice.id.clone(), now));
         }

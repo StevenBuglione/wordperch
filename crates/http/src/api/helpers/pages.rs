@@ -9,7 +9,7 @@ use wordperch_creations_api::format::{Deed, Place};
 use wordperch_creations_api::library::{Assistant, Drafted, Value};
 use wordperch_creations_api::run::{Because, Kept, Language, Ran, Screen};
 use wordperch_creations_api::{Creation, Creations as _};
-use wordperch_helpers_api::{Chosen, Due, Ended, Helper, Helpers as _, State, Undo};
+use wordperch_helpers_api::{Because as Began, Chosen, Due, Ended, Helper, Helpers as _, State, Undo};
 use wordperch_store::{Connection, Error, Result, now};
 
 use super::library::Own;
@@ -290,7 +290,9 @@ impl Opened {
         let line = match state {
             t::HelperState::Waiting => here.question(said, &lost)?,
             t::HelperState::Stopped | t::HelperState::Paused => None,
-            t::HelperState::On => newest.or_else(|| due.as_ref().map(|due| here.moment(zone, due.at))),
+            t::HelperState::On => newest
+                .or_else(|| due.as_ref().map(|due| here.moment(zone, due.at)))
+                .or_else(|| here.waits(said.creation)),
         };
         if bare(&card)
             && let Some(due) = &due
@@ -353,7 +355,10 @@ impl Opened {
         let mut kept = Kept::new();
         let ran = first.as_ref().map(|first| ahead(&here, said, &first.rule, &mut kept));
         let ran = ran.transpose()?.unwrap_or_default();
+        let found = first.is_none() && here.lately(said, &mut kept)?;
+        let lost = lost(&here.own, said);
         let mut card = here.card(said, &kept, Screen::Own)?;
+        card.empty = card.empty.filter(|_| lost.is_empty());
         card.books.iter_mut().for_each(|book| book.day = None);
         let others = ran.others.iter().filter_map(|row| match row.get("book") {
             Some(Value::Book(book)) => Some((book.clone(), None)),
@@ -362,12 +367,12 @@ impl Opened {
         if !card.books.is_empty() {
             card.books.extend(here.books(others.collect())?);
         }
-        let (sentences, also) = here.sentences(said, &[])?;
+        let (sentences, also) = here.sentences(said, &lost)?;
         Ok(t::HelperPreview {
             example: asked.example.clone(),
             sentences,
             also,
-            title: here.first(said.creation),
+            title: if found { here.found() } else { here.first(said.creation) },
             card,
             fits: first.and_then(|_| i64::try_from(ran.fits).ok()),
             fits_words: here.one_of(ran.fits),
@@ -387,7 +392,7 @@ impl Opened {
         for run in S::Helpers::runs(db, &helper.principal, id)? {
             runs.push(t::HelperRun {
                 when: here.moment(&zone, run.at),
-                pressed: run.pressed,
+                pressed: run.because == Began::Press,
                 ended: match run.ended {
                     Ended::Done => t::HelperRunEnded::Done,
                     Ended::Nothing => t::HelperRunEnded::Nothing,

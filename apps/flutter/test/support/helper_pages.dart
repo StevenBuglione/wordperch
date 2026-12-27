@@ -22,7 +22,13 @@ PhonePage _helpers(
   await tour.steps(then);
 });
 
-const _all = ['sunday-pick', 'morning-line', 'nearly-done'];
+const _all = [
+  'sunday-pick',
+  'morning-line',
+  'nearly-done',
+  'reading-order',
+  'writers-i-like',
+];
 
 final helperPages = [
   _helpers('Helpers to try', const []),
@@ -34,6 +40,16 @@ final helperPages = [
     open: 'Sunday pick',
     then: ['Which day: Sunday'],
   ),
+  _helpers('A collection to choose', const [], open: 'Read in order'),
+  _helpers(
+    'A collection chosen',
+    const [],
+    open: 'Read in order',
+    then: ['Rainy days, 6 books'],
+  ),
+  _helpers('New books to notice', const [], open: 'More by writers'),
+  _helpers('A reading order', _all, open: 'Read in order'),
+  _helpers('Writers to follow', _all, open: 'More by writers'),
   _helpers('A Sunday pick', _all, open: 'Sunday pick'),
   _helpers('A line for the morning', _all, open: 'A line'),
   _helpers('Nearly done', _all, open: 'Nearly done'),

@@ -90,6 +90,15 @@ pub(super) fn only_remembers(rule: &Rule, then: &Then) -> bool {
         .any(|work| matches!(&work.does, Does::Matching { list, wanted: false, .. } if of_list(list)))
 }
 
+pub(super) fn told_and_shown(creation: &Creation, rule: &Rule, then: &Then) -> bool {
+    let Deed::Put { list, .. } = &then.does else {
+        return false;
+    };
+    let told = |other: &Then| matches!(other.does, Deed::Message { .. }) && other.each == then.each;
+    let mut looks = creation.shows.iter().flat_map(|show| &show.look);
+    rule.then.iter().any(told) && looks.any(|look| look.from == Source::List(list.clone()))
+}
+
 pub(super) fn only_from(rule: &Rule) -> Option<&str> {
     let works = &rule.work;
     let guard = rule.then.first()?.only_if.as_ref()?;

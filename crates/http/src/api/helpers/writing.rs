@@ -13,6 +13,7 @@ use wordperch_helpers_api::{Cause, Clock, Edit, Helper, Helpers as _, New, Outco
 use wordperch_store::{Connection, Error, Result, now};
 
 use super::pages::{INVALID, Made, ahead, allowed, bare, fingerprint, made, page_of, zone};
+use super::told::lost;
 use super::{Opened, asking, opened};
 use crate::Services;
 use crate::api::Api;
@@ -70,6 +71,9 @@ fn kept<S: Services>(db: &Connection, opened: &Opened, asked: &t::HelperKeep) ->
     let zone = zone::<S>(db, principal)?;
     let here = opened.here::<S>(db, &zone, zone.day_of(now));
     let made = made::<S>(&asked.example, opened.language)?.turned(&asked.changes, &here.own, opened.language)?;
+    if !lost(&here.own, made.said()).is_empty() {
+        return Err(Error::Failure(INVALID));
+    }
     if fingerprint(&made) != asked.fingerprint {
         return Err(Error::Failure("helper_changed"));
     }

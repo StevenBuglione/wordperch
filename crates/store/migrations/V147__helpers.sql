@@ -57,14 +57,14 @@ CREATE TABLE helper_row (
 ) STRICT;
 CREATE INDEX helper_row_book ON helper_row(principal_id, book_id);
 
--- Each time it ran. 'operation' names the due day or the press, so that neither happens twice.
+-- Each time it ran. 'operation' names the due day, the press or what happened, so that none counts twice.
 CREATE TABLE helper_run (
     id TEXT PRIMARY KEY,
     helper_id TEXT NOT NULL REFERENCES helper(id) ON DELETE CASCADE,
     principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
     version INTEGER NOT NULL,
     rule TEXT NOT NULL,
-    because TEXT NOT NULL CHECK (because IN ('time', 'press')),
+    because TEXT NOT NULL CHECK (because IN ('time', 'press', 'event')),
     operation TEXT NOT NULL,
     day INTEGER NOT NULL,
     at INTEGER NOT NULL,

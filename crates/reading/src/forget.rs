@@ -115,7 +115,8 @@ const BY_BOOK: [&str; 14] = [
     "notebook_page",
 ];
 
-const BY_BOOK_AFTER: [&str; 17] = [
+const BY_BOOK_AFTER: [&str; 18] = [
+    "helper_event",
     "helper_run_row",
     "helper_run",
     "helper_row",
@@ -190,7 +191,9 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 108] = [
+const PERSONAL: [&str; 110] = [
+    "helper_event",
+    "helper_waits",
     "helper_run_row",
     "helper_run",
     "helper_row",

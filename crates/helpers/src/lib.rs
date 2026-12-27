@@ -1,4 +1,5 @@
 mod archive;
+mod events;
 mod examples;
 mod keeping;
 mod lists;
@@ -14,7 +15,7 @@ use rusqlite::Connection;
 use wordperch_creations_api::run::{Kept, Language};
 use wordperch_creations_api::{Creation, Creations};
 use wordperch_helpers_api::{
-    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Helper, New, Reader, Run, Settle, Settled, Usage,
+    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Happened, Helper, New, Reader, Run, Settle, Settled, Usage,
     Version,
 };
 use wordperch_store::{Result, Sqlite};
@@ -110,6 +111,16 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     #[inline]
     fn due(db: &Connection, now: i64, most: usize) -> Result<Vec<Due>> {
         running::due(db, now, most)
+    }
+
+    #[inline]
+    fn happened(db: &Connection, now: i64, most: usize) -> Result<Vec<Happened>> {
+        events::happened(db, now, most)
+    }
+
+    #[inline]
+    fn heard(db: &Connection, happened: &Happened) -> Result<()> {
+        events::heard(db, happened)
     }
 
     #[inline]

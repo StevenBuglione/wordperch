@@ -13,11 +13,11 @@ impl Shelves {
         .unwrap()
     }
 
-    async fn at(&self, now: i64) {
+    pub(super) async fn at(&self, now: i64) {
         round(&self.stocked.linked.house.server, now).await.unwrap();
     }
 
-    async fn messages(&self) -> Vec<Value> {
+    pub(super) async fn messages(&self) -> Vec<Value> {
         let inbox = self.done("GET", "me/inbox?helpers=true", Value::Null).await;
         let all = inbox["items"].as_array().unwrap().iter();
         all.filter(|item| item["kind"] == "helper").cloned().collect()

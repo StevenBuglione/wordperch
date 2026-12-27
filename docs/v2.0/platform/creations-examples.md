@@ -495,9 +495,9 @@ Copies side by side. You choose which to keep.
 
 When you finish one, the next in your list is ready.
 
-> When you finish a book from **Which list?**, it picks **the next one** you haven’t started and sends you a message.
+> When you finish a book from **Which collection?**, it picks **the next one** you haven’t started and sends you a message.
 >
-> On Home, you see up to **twelve** books from **Which list?** you haven’t finished.
+> On Home, you see up to **twelve** books from **Which collection?** you haven’t finished.
 
 **Needs:** the books you can open, what you read, a message.
 
@@ -506,7 +506,7 @@ When you finish one, the next in your list is ready.
   "format": 1,
   "name": "Read in order",
   "icon": "list",
-  "choices": {"shelf": {"label": "Which list", "kind": "collection"}},
+  "choices": {"shelf": {"label": "Which collection", "kind": "collection"}},
   "rules": [
     {
       "id": "next",
@@ -519,7 +519,7 @@ When you finish one, the next in your list is ready.
         {"as": "left", "keep": {"of": "order", "where": [{"field": "state", "is": "not-started"}]}},
         {"as": "next", "first": {"of": "left", "count": 1}}
       ],
-      "then": [{"if": "ours", "for": "next", "message": {"text": "Next on your list: {row.title}."}}]
+      "then": [{"if": "ours", "for": "next", "message": {"text": "Next in your collection: {row.title}."}}]
     }
   ],
   "shows": [
@@ -536,7 +536,7 @@ When you finish one, the next in your list is ready.
         }
       ],
       "parts": [{"covers": {"books": "left", "numbered": true}}],
-      "empty": "You've read the whole list."
+      "empty": "You've read the whole collection."
     }
   ]
 }

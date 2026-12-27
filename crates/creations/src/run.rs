@@ -60,7 +60,10 @@ fn deed(env: &Env<'_>, does: &Deed) -> Result<Option<Change>, Stopped> {
             })
         }
         Deed::Message { .. } if matches!(env.asked.because, Because::Press(_)) => None,
-        Deed::Message { text } => Some(Change::Message(env.text(text)?)),
+        Deed::Message { text } => Some(Change::Message {
+            text: env.text(text)?,
+            book: env.book(),
+        }),
         Deed::Join { books, keep } => {
             let keep = env.text(keep)?;
             let books = joined(env, books, &keep);

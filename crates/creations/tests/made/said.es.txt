@@ -7,6 +7,7 @@ year-of-books
   En su página ves los libros que has terminado en [el último año].
 writers-i-like
   Cuando se añade un libro del mismo autor que uno que has terminado, te envía un mensaje.
+  En Inicio ves los últimos [seis].
 waited-long
   En Inicio ves hasta [cinco] libros que no has empezado, añadidos hace más de [seis meses].
 sunday-pick
@@ -32,5 +33,5 @@ found-twice
   Cuando tocas «Keep this one», reúne en ese los libros con el mismo título y autor.
   En su página ves tus libros con el mismo título y autor, uno al lado del otro.
 reading-order
-  Cuando terminas un libro de [¿Which list?], elige [el siguiente] que no has empezado y te envía un mensaje.
-  En Inicio ves hasta [doce] libros de [¿Which list?] que no has terminado.
+  Cuando terminas un libro de [¿Which collection?], elige [el siguiente] que no has empezado y te envía un mensaje.
+  En Inicio ves hasta [doce] libros de [¿Which collection?] que no has terminado.

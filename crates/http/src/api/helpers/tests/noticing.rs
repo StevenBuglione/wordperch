@@ -1,0 +1,142 @@
+use serde_json::{Value, json};
+use wordperch_library::events::{BOOK_ADDED, BOOK_FINISHED, Event, emit, emit_to_all};
+use wordperch_store::now;
+
+use super::{PATH, Shelves, ids, turned, words};
+use crate::api::browse::tests::stocked::{PLAIN, Stocked, Volume};
+
+const LIST: &str = "ghost-stories";
+
+fn on_the_list() -> Value {
+    json!([{ "place": "choices.shelf", "value": LIST }])
+}
+
+impl Shelves {
+    async fn with_a_list() -> Self {
+        let shelves = Self::new().await;
+        let books = ["carmilla", "the-lifted-veil", "persuasion"];
+        shelves.stocked.shelve(LIST, "manual", &books);
+        shelves
+    }
+
+    fn finishes(&self, book: &str) {
+        let stocked = &self.stocked;
+        stocked.finish(&stocked.ada, book, now());
+        let event = Event {
+            principal: &stocked.ada,
+            kind: BOOK_FINISHED,
+            subject: book,
+            book,
+            data: "{}",
+        };
+        emit(&stocked.linked.house.db, event, now()).unwrap();
+    }
+
+    fn arrives(&self, book: &str) {
+        emit_to_all(&self.stocked.linked.house.db, BOOK_ADDED, book, book, now()).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn finishing_a_book_from_the_list_brings_the_next_one() {
+    let shelves = Shelves::with_a_list().await;
+    let page = shelves.keep("reading-order", on_the_list(), 1).await;
+    assert_eq!(ids(&page["card"]), ["carmilla", "the-lifted-veil", "persuasion"]);
+    shelves.finishes("middlemarch");
+    shelves.at(now()).await;
+    assert_eq!(shelves.count("helper_run"), 0);
+    shelves.finishes("carmilla");
+    shelves.at(now()).await;
+    shelves.at(now()).await;
+    let told = shelves.messages().await;
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0]["body"], "Next in your collection: the lifted veil.");
+    assert_eq!(told[0]["bookId"], "the-lifted-veil");
+    let own = format!("{PATH}/{}", page["id"].as_str().unwrap());
+    let page = shelves.done("GET", &own, Value::Null).await;
+    assert_eq!(ids(&page["card"]), ["the-lifted-veil", "persuasion"]);
+    let history = shelves.done("GET", &format!("{own}/history"), Value::Null).await;
+    let runs = history["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 1);
+    assert_eq!(
+        (&runs[0]["pressed"], &runs[0]["told"], &runs[0]["message"]),
+        (&json!(false), &json!(true), &told[0]["body"])
+    );
+}
+
+#[tokio::test]
+async fn a_list_is_asked_for_before_it_is_kept_and_again_once_it_is_gone() {
+    let shelves = Shelves::with_a_list().await;
+    shelves.stocked.run(
+        "INSERT INTO reader_shelf(id,principal_id,kind,name,rules,sort,position,created_at,updated_at)
+         SELECT 'smart-list',principal_id,'smart','Smart','{}','title',2,1,1 FROM reader_shelf",
+        [],
+    );
+    let preview = shelves.preview("reading-order", json!([])).await;
+    let turn = turned(&preview, "choices.shelf");
+    assert_eq!(turn["lost"], true);
+    assert_eq!(preview["card"].get("empty"), None);
+    assert!(words(&preview["sentences"][0]).contains("Which collection?"));
+    let options = turn["options"].as_array().unwrap();
+    assert_eq!(options.len(), 1);
+    assert_eq!((&options[0]["value"], &options[0]["count"]), (&json!(LIST), &json!(3)));
+    let asked = json!({
+        "operationId": "00000000-0000-4000-8000-000000000009", "example": "reading-order", "changes": [],
+        "fingerprint": preview["fingerprint"], "zone": super::ZONE,
+    });
+    assert_eq!(shelves.ask("POST", PATH, asked).await.0, 400);
+    let page = shelves.keep("reading-order", on_the_list(), 1).await;
+    assert_eq!(page["state"], "on");
+    let own = format!("{PATH}/{}", page["id"].as_str().unwrap());
+    shelves.stocked.run("DELETE FROM reader_shelf_book", []);
+    shelves.stocked.run("DELETE FROM reader_shelf WHERE id=?", [LIST]);
+    let page = shelves.done("GET", &own, Value::Null).await;
+    assert_eq!(page["state"], "waiting");
+    shelves.finishes("carmilla");
+    shelves.finishes("persuasion");
+    shelves.at(now()).await;
+    assert_eq!(shelves.messages().await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_new_book_by_a_writer_they_finished_is_noticed_and_shown_beforehand() {
+    let gaskell: &[(i64, &str)] = &[(1, "Elizabeth Gaskell")];
+    let eliot: &[(i64, &str)] = &[(2, "George Eliot")];
+    let volumes: Vec<Volume<'_>> = [("cranford", gaskell), ("ruth", gaskell), ("romola", eliot)]
+        .into_iter()
+        .zip(1..)
+        .map(|((id, writers), series)| Volume {
+            id,
+            series: (series, id),
+            writers,
+            ..PLAIN
+        })
+        .collect();
+    let shelves = Shelves {
+        stocked: Stocked::with(&volumes).await,
+    };
+    let before = shelves.preview("writers-i-like", json!([])).await;
+    assert_eq!((&before["title"], ids(&before["card"]).len()), (&json!("Right now"), 0));
+    assert!(before["card"]["empty"].is_string());
+    shelves.finishes("cranford");
+    let preview = shelves.preview("writers-i-like", json!([])).await;
+    assert_eq!(preview["title"], "It would have found");
+    assert_eq!(ids(&preview["card"]).len(), 1);
+    assert_eq!(
+        words(&preview["sentences"][0]),
+        "When a book is added by the same author as one you’ve finished, it sends you a message."
+    );
+    let page = shelves.keep("writers-i-like", json!([]), 1).await;
+    assert_eq!(ids(&page["card"]).len(), 0);
+    let list = shelves.done("GET", PATH, Value::Null).await;
+    assert_eq!(list["helpers"][0]["line"], "When a book is added");
+    for book in ["ruth", "romola", "not-theirs"] {
+        shelves.arrives(book);
+    }
+    shelves.at(now()).await;
+    let told = shelves.messages().await;
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0]["body"], "New from Elizabeth Gaskell: ruth.");
+    assert_eq!(shelves.count("helper_run"), 1);
+    assert_eq!(shelves.count("helper_event"), 0);
+}

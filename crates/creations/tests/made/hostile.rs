@@ -37,7 +37,10 @@ fn a_title_that_looks_like_an_instruction_stays_a_title() {
     assert_eq!(ran.changes.len(), 2);
     assert_eq!(
         ran.changes[1],
-        Change::Message(format!("Today: {title}, about an hour."))
+        Change::Message {
+            text: format!("Today: {title}, about an hour."),
+            book: Some("b1".to_owned()),
+        }
     );
 }
 
