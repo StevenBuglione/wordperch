@@ -50,23 +50,30 @@ impl Grant {
     }
 }
 
-pub(super) fn keep(from: &Connection, to: &Transaction<'_>, access: Access) -> rusqlite::Result<bool> {
+pub(super) fn known(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<HashSet<String>> {
     let here: HashSet<String> = names(from.prepare("SELECT id FROM library_reader")?)?;
-    let known: HashSet<String> = names(to.prepare("SELECT id FROM library_reader")?)?
+    Ok(names(to.prepare("SELECT id FROM library_reader")?)?
         .intersection(&here)
         .cloned()
-        .collect();
+        .collect())
+}
+
+pub(super) fn keep(
+    from: &Connection,
+    to: &Transaction<'_>,
+    (access, known): (Access, &HashSet<String>),
+) -> rusqlite::Result<bool> {
     let mut complete = true;
     if access == Access::AsBackedUp && !known.is_empty() && has_table(to, "video_sources")? {
         complete &= keep_sources(from, to)?;
     }
     for list in &LISTS {
         if has_table(to, list.table)? {
-            complete &= keep_list(from, to, list, (access, &known))?;
+            complete &= keep_list(from, to, list, (access, known))?;
         }
     }
     if has_table(to, "offline_access")? {
-        complete &= keep_refusals(from, to, &known)?;
+        complete &= keep_refusals(from, to, known)?;
     }
     Ok(complete)
 }

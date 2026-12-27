@@ -1,5 +1,6 @@
 use super::super::*;
 use super::added::{PATH, text, volume};
+use super::covers::photo;
 use super::joined;
 
 impl Server {
@@ -37,17 +38,27 @@ fn a_book_made_private_since_the_backup_stays_private_after_a_restore() {
     server.shows(&bea, &diary, "everyone");
     let book = text(&diary["book"], "id").to_owned();
     server.until("everyone sees it", || server.sees(&carl, &book) == [true; 4]);
+    server.chooses(&bea, &book, &photo(300, 450));
+    let picture = server.cover(&bea, &book).body;
+    assert!(server.cover(&carl, &book).body == picture, "everyone sees its cover");
     let shared = server.back_up();
 
     server.shows(&bea, &diary, "private");
     server.until("only its reader sees it", || server.sees(&carl, &book) == [false; 4]);
+    assert_eq!(server.cover(&carl, &book).status, 404);
     assert_eq!(server.restore(&shared)["state"], "done");
     assert_eq!(server.sees(&carl, &book), [false; 4], "right after the restore");
+    assert_eq!(server.cover(&carl, &book).status, 404);
     server.until("its reader still has it", || server.sees(&bea, &book) == [true; 4]);
     assert_eq!(
         server.sees(&carl, &book),
         [false; 4],
         "and once the library was read again"
+    );
+    assert_eq!(server.cover(&carl, &book).status, 404);
+    assert!(
+        server.cover(&bea, &book).body == picture,
+        "its reader has the same cover"
     );
     let item = server.ask("GET", &format!("{PATH}/{}", text(&diary, "id")), Some(&bea), None);
     assert_eq!(item.body["audience"], "private");
