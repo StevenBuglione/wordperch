@@ -196,7 +196,7 @@ pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::S
     Ok(())
 }
 
-const PERSONAL: [&str; 121] = [
+const PERSONAL: [&str; 122] = [
     "helper_event",
     "helper_waits",
     "helper_run_shelf",
@@ -284,6 +284,7 @@ const PERSONAL: [&str; 121] = [
     "oidc_sign_in",
     "reader_credential",
     "reader_vault_key",
+    "reader_vault_key_before",
     "reading_app_download",
     "reading_app_password",
     "agent_activity",

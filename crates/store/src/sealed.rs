@@ -2,8 +2,9 @@ use rusqlite::Connection;
 
 use crate::StoreError;
 
-const SEALED: [(&str, &str, &str); 14] = [
+const SEALED: [(&str, &str, &str); 15] = [
     ("reader_vault_key", "wrapped_key", "TRUE"),
+    ("reader_vault_key_before", "wrapped_key", "TRUE"),
     ("reader_credential", "ciphertext", "TRUE"),
     ("library_reader", "key_ciphertext", "key_in_vault=0"),
     ("library_member", "owner_link", "length(owner_link)>0"),

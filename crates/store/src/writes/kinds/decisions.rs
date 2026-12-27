@@ -42,6 +42,7 @@ const EXCEPTIONS: &[Exception] = &[
             "reader_session",
             "reader_sign_in_email",
             "reader_vault_key",
+            "reader_vault_key_before",
             "reading_app_password",
             "session_device",
             "signed_out_session",
