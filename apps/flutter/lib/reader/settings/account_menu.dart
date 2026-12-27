@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'account_action.dart';
@@ -12,9 +13,8 @@ Future<AccountAction?> chooseAccountAction(
   String name, {
   required bool tv,
 }) {
-  return showGeneralDialog<AccountAction>(
+  return showSpokenPanel<AccountAction>(
     context: context,
-    barrierDismissible: true,
     barrierColor: Colors.black38,
     barrierLabel: context.words.commonClose,
     transitionDuration: motion(context, 240),

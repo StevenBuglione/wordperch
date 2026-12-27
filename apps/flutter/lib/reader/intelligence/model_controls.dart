@@ -37,7 +37,8 @@ class ModelControls extends StatefulWidget {
 class _ModelControlsState extends State<ModelControls> {
   ModelSettings? current;
   bool saving = false, loading = true;
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   @override
   void initState() {
     super.initState();
@@ -58,7 +59,7 @@ class _ModelControlsState extends State<ModelControls> {
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          notice = humanError(e);
+          noticeSaid = (_) => humanError(e);
           loading = false;
           current = null;
         });
@@ -77,7 +78,7 @@ class _ModelControlsState extends State<ModelControls> {
     }
     setState(() {
       saving = true;
-      notice = null;
+      noticeSaid = null;
     });
     try {
       final next = await widget.store.save(current!, changes, reset: reset);
@@ -86,7 +87,7 @@ class _ModelControlsState extends State<ModelControls> {
       return true;
     } on Object catch (e) {
       if (mounted) {
-        notice = humanError(e);
+        noticeSaid = (_) => humanError(e);
         await reload();
       }
       return false;

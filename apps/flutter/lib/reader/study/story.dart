@@ -9,6 +9,7 @@ import '../../data/study.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -433,7 +434,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       () {
                         audio.pause();
                         unawaited(
-                          showDialog<void>(
+                          showSpokenDialog<void>(
                             context: context,
                             builder: (_) => AnswerReceipt(
                               ModelUsage(widget.study.api, widget.study.reader),

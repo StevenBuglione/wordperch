@@ -158,7 +158,8 @@ class AskController extends ChangeNotifier {
   }
 
   Json? thread;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   CatalogBook? book;
   String? project;
   List<Json> messages = [];
@@ -272,7 +273,7 @@ class AskController extends ChangeNotifier {
     includeBook = saved.includeBook;
     _picked = saved._picked;
     _last = saved._last;
-    error = null;
+    errorSaid = null;
     draft.value = saved.draft;
     _publish();
     if (_opening case final id?) unawaited(load(id, update: true));
@@ -299,7 +300,7 @@ class AskController extends ChangeNotifier {
     includeBook = true;
     draft.clear();
     _last = null;
-    error = null;
+    errorSaid = null;
     _publish();
   }
 
@@ -313,7 +314,7 @@ class AskController extends ChangeNotifier {
     ++_generation;
     _poll?.cancel();
     busy = true;
-    error = null;
+    errorSaid = null;
     _publish();
     try {
       final next = await remote.change(
@@ -325,7 +326,7 @@ class AskController extends ChangeNotifier {
       _picked = null;
       _catalog?.use(model.id);
     } on Object catch (e) {
-      error = humanError(e);
+      errorSaid = (_) => humanError(e);
     } finally {
       busy = false;
       if (!_closed && responding) _schedule();
@@ -364,7 +365,7 @@ class AskController extends ChangeNotifier {
       messages = [];
     }
     _poll?.cancel();
-    error = null;
+    errorSaid = null;
     if (!update) {
       busy = true;
       _publish();
@@ -382,7 +383,7 @@ class AskController extends ChangeNotifier {
       _apply(page, version);
     } on Object catch (e) {
       if (current == _generation) {
-        error = humanError(e);
+        errorSaid = (_) => humanError(e);
         if (!_closed && responding) _schedule();
       }
     } finally {
@@ -409,12 +410,12 @@ class AskController extends ChangeNotifier {
       return;
     }
     if (prompt.length > longestMessage) {
-      error = tooLong;
+      errorSaid = (_) => tooLong;
       _publish();
       return;
     }
     busy = true;
-    error = null;
+    errorSaid = null;
     _publish();
     try {
       if (model.free && !await consent()) return;
@@ -473,13 +474,13 @@ class AskController extends ChangeNotifier {
       final page = await remote.load(id);
       if (!_closed) _apply(page, before);
     } on Object catch (e) {
-      error = switch (e is ApiFailure ? e.code : '') {
-        'ai_project_not_found' => shownWords.aiSendNoProject,
+      errorSaid = (w) => switch (e is ApiFailure ? e.code : '') {
+        'ai_project_not_found' => w.aiSendNoProject,
         'permission_denied' => aiTurnedOff,
-        'ai_model_required' => shownWords.aiSendNoModel,
+        'ai_model_required' => w.aiSendNoModel,
         'ai_message_too_long' => tooLong,
-        'ai_thread_busy' => shownWords.aiSendBusy,
-        'ai_thread_mode_unsupported' => shownWords.aiSendUnsupported,
+        'ai_thread_busy' => w.aiSendBusy,
+        'ai_thread_mode_unsupported' => w.aiSendUnsupported,
         _ => humanError(e),
       };
     } finally {
@@ -509,7 +510,7 @@ class AskController extends ChangeNotifier {
         if (!_closed) _apply(page, version);
       }
     } on Object catch (e) {
-      error = humanError(e);
+      errorSaid = (_) => humanError(e);
     } finally {
       busy = false;
       if (!_closed && responding) _schedule();

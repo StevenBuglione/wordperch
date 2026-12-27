@@ -58,7 +58,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
   late Future<Json> pending = load();
   Json? draft;
   bool saving = false, dirty = false;
-  String? failure;
+  Retold? failureSaid;
+  String? get failure => failureSaid?.call(shownWords);
   Map<String, String> get path => {'id': widget.id};
   Future<Json> load() =>
       widget.api.get(Operation.adminReaderPermissions, path: path);
@@ -70,7 +71,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     if (saving) return;
     setState(() {
       saving = true;
-      failure = null;
+      failureSaid = null;
     });
     try {
       final result = await holdPage(
@@ -88,7 +89,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       }
       pending = Future.value(result);
     } on Object catch (e) {
-      failure = humanError(e);
+      failureSaid = (_) => humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);
     }

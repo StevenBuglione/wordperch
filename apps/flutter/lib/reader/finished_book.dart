@@ -46,7 +46,8 @@ class _FinishedBook extends State<FinishedBook> {
   late Future<Json> result = widget.session.catalog.details(widget.id);
   String? rating;
   bool busy = true, later = false;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
   @override
   void initState() {
     super.initState();
@@ -55,11 +56,11 @@ class _FinishedBook extends State<FinishedBook> {
 
   Future<void> marks({bool finish = false, String? choice}) async {
     final remote = widget.session.browse;
-    message = null;
+    messageSaid = null;
     try {
       if (finish && !await widget.session.finish(widget.id, over: true)) {
         later = true;
-        if (mounted) message = context.words.libraryFinishedLater;
+        if (mounted) messageSaid = (w) => w.libraryFinishedLater;
         return;
       }
       final values = choice != null
@@ -73,8 +74,7 @@ class _FinishedBook extends State<FinishedBook> {
       if (finish || choice != null) widget.session.refresh();
     } on Object catch (e) {
       if (!mounted) return;
-      final words = context.words;
-      message = finish
+      messageSaid = (words) => finish
           ? words.libraryFinishedMarkFailed(humanError(e))
           : choice != null
           ? words.libraryFinishedRatingFailed(humanError(e))

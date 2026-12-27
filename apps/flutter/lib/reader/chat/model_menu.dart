@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/conversations.dart';
 import '../../kit.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -44,7 +45,7 @@ Future<Model?> openModels(
       ),
     );
   }
-  return showDialog<Model>(
+  return showSpokenDialog<Model>(
     context: context,
     builder: (c) => Dialog(
       backgroundColor: Tones.of(c).raised,

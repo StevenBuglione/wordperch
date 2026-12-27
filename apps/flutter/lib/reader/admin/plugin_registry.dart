@@ -126,7 +126,7 @@ class PluginRegistries extends StatelessWidget {
           );
           return null;
         } on Object catch (e) {
-          return humanError(e);
+          return (_) => humanError(e);
         }
       },
     );

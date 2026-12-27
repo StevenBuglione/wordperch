@@ -19,7 +19,7 @@ String? ownerVoiceRefusal(ReaderStrings w, String code) => switch (code) {
   _ => null,
 };
 
-Future<({bool on, String? problem})> turnOnOwnerVoice(
+Future<({bool on, Retold? problem})> turnOnOwnerVoice(
   ReaderStrings w,
   VoiceDesk desk,
   OwnerVoice voice,
@@ -30,22 +30,23 @@ Future<({bool on, String? problem})> turnOnOwnerVoice(
       await desk.turnOn(voice);
       return (on: true, problem: null);
     } on ApiFailure catch (failure) {
-      final refused = ownerVoiceRefusal(w, failure.code);
-      if (refused != null) return (on: false, problem: refused);
+      if (ownerVoiceRefusal(w, failure.code) != null) {
+        return (
+          on: false,
+          problem: (ReaderStrings w) => ownerVoiceRefusal(w, failure.code),
+        );
+      }
       if (reopened || failure.code != 'owner_required') rethrow;
     }
     final door = AdminDoor(desk.api);
     final result = await door.reopen(
       w.adminOwnerVoiceConfirm(voice.name_),
       () => password(
-        (given) async => doorProblem(w, await door.openWithPassword(given)),
+        (given) async => doorSaid(await door.openWithPassword(given)),
       ),
     );
     if (result != DoorResult.opened) {
-      return (
-        on: false,
-        problem: result == null ? null : doorProblem(w, result),
-      );
+      return (on: false, problem: result == null ? null : doorSaid(result));
     }
   }
 }

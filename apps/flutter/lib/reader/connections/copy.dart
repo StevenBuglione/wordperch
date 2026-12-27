@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/readable_text.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -60,7 +61,7 @@ Future<void> revealOnce(
   String value, {
   String? login,
   String? help,
-}) => showDialog<void>(
+}) => showSpokenDialog<void>(
   context: context,
   barrierDismissible: false,
   builder: (c) => AlertDialog(

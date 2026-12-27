@@ -99,7 +99,8 @@ class BookSearch extends ChangeNotifier {
   StreamSubscription<BookHit>? _request;
   String _words = '';
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
 
   String get words => _words;
   bool get asked => _words.length >= 2;
@@ -116,7 +117,7 @@ class BookSearch extends ChangeNotifier {
     _pause?.cancel();
     unawaited(_request?.cancel());
     hits.clear();
-    error = null;
+    errorSaid = null;
     busy = asked;
     notifyListeners();
     if (busy) _pause = Timer(const Duration(milliseconds: 350), _search);
@@ -131,7 +132,7 @@ class BookSearch extends ChangeNotifier {
             notifyListeners();
           },
           onError: (Object e) {
-            error = humanError(e);
+            errorSaid = (_) => humanError(e);
             busy = false;
             notifyListeners();
           },

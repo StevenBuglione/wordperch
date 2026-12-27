@@ -312,13 +312,14 @@ class TvTurnPage extends StatefulWidget {
 
 class _TvTurnPageState extends State<TvTurnPage> {
   bool _busy = false;
-  String? _problem;
+  Retold? _problemSaid;
+  String? get _problem => _problemSaid?.call(shownWords);
 
   Future<void> _answer({required bool yes}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
-      _problem = null;
+      _problemSaid = null;
     });
     try {
       await holdPage(
@@ -333,7 +334,7 @@ class _TvTurnPageState extends State<TvTurnPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _problem = humanError(e);
+        _problemSaid = (_) => humanError(e);
       });
     }
   }

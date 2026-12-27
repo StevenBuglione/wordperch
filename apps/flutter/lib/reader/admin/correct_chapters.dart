@@ -50,7 +50,8 @@ class _CorrectChaptersState extends State<CorrectChapters> {
   CorrectedChapters? _shown;
   AudiobookDetails? _book;
   Recording? _recording;
-  String? _problem;
+  Retold? _problemSaid;
+  String? get _problem => _problemSaid?.call(shownWords);
   bool _busy = false, _changed = false;
   int? _chapter;
 
@@ -106,11 +107,11 @@ class _CorrectChaptersState extends State<CorrectChapters> {
   }
 
   Future<void> _load() async {
-    setState(() => _problem = null);
+    setState(() => _problemSaid = null);
     try {
       _book = await widget.session.recordings.details(widget.id);
     } on Object catch (failure) {
-      if (mounted) setState(() => _problem = humanError(failure));
+      if (mounted) setState(() => _problemSaid = (_) => humanError(failure));
       return;
     }
     if (!mounted) return;
@@ -137,7 +138,7 @@ class _CorrectChaptersState extends State<CorrectChapters> {
         return _load();
       }
       if (_shown == null) {
-        _problem = humanError(failure);
+        _problemSaid = (_) => humanError(failure);
       } else {
         toast(context, humanError(failure));
       }

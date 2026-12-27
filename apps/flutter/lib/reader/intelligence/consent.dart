@@ -88,13 +88,14 @@ class _ConsentPanelState extends State<ConsentPanel> {
   late final t = widget.terms;
   late int request = t.bounds.request, day = t.bounds.day;
   bool saving = false, stale = false;
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   SpendBounds get selected => SpendBounds(request, day);
   Future<void> save({bool withdraw = false}) async {
     if (saving || stale || (!withdraw && !t.changed(selected))) return;
     setState(() {
       saving = true;
-      notice = null;
+      noticeSaid = null;
     });
     try {
       await holdPage(
@@ -111,7 +112,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
         setState(() {
           saving = false;
           stale = true;
-          notice = shownWords.aiConsentReopen(humanError(e));
+          noticeSaid = (w) => w.aiConsentReopen(humanError(e));
         });
       }
     }

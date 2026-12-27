@@ -63,7 +63,8 @@ class _LiveAgreementState extends State<LiveAgreement> {
   Completer<bool>? entering;
   PasswordCheck? check;
   bool busy = false, checking = false, shown = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -75,12 +76,12 @@ class _LiveAgreementState extends State<LiveAgreement> {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     try {
       await work();
     } on Object catch (error) {
-      problem = humanError(error);
+      problemSaid = (_) => humanError(error);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -93,7 +94,7 @@ class _LiveAgreementState extends State<LiveAgreement> {
       voice = null;
       return _ask();
     }
-    problem = done.problem;
+    problemSaid = done.problem;
     final now = await desk.refresh();
     voice =
         now.agents.where((agent) => agent.id == shown.id).firstOrNull?.turnOn ??
@@ -114,18 +115,18 @@ class _LiveAgreementState extends State<LiveAgreement> {
     if (typed.text.isEmpty || checking || entering == null) return;
     setState(() {
       checking = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? refusal;
+    Retold? refusal;
     try {
       refusal = await check!(typed.text);
     } on Object catch (error) {
-      refusal = humanError(error);
+      refusal = (_) => humanError(error);
     }
     if (!mounted) return;
     setState(() {
       checking = false;
-      problem = refusal;
+      problemSaid = refusal;
       if (refusal != null) return;
       typed.clear();
       entering?.complete(true);

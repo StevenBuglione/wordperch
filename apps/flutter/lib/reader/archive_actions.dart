@@ -35,26 +35,27 @@ class ArchiveActions extends StatefulWidget {
 
 class _ArchiveActions extends State<ArchiveActions> {
   bool busy = false;
-  String? message;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
 
   Future<void> restore() async {
     if (busy) return;
     setState(() {
       busy = true;
-      message = null;
+      messageSaid = null;
     });
     try {
       final file = await picker.pickArchive();
       if (!mounted || file == null) return;
       final result = await ReaderExports(widget.session.api).restore(file);
       if (!mounted) return;
-      message = importReport(shownWords, result);
+      messageSaid = (w) => importReport(w, result);
       widget.session.refresh();
       await widget.onChange?.call();
     } on Object catch (e) {
-      message = switch (e) {
-        ApiFailure(code: 'invalid_archive') => shownWords.settingsImportInvalid,
-        ApiFailure(status: 413) => shownWords.libraryExportTooLarge,
+      messageSaid = (w) => switch (e) {
+        ApiFailure(code: 'invalid_archive') => w.settingsImportInvalid,
+        ApiFailure(status: 413) => w.libraryExportTooLarge,
         _ => humanError(e),
       };
     } finally {

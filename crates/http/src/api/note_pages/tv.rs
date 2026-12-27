@@ -16,7 +16,7 @@ use super::super::book::with_book;
 use super::super::catalog::Reader;
 use super::super::mcp::visible;
 use super::super::reading::signed_in;
-use super::super::support::query;
+use super::super::support::{language, query};
 use super::{put_back, unnumbered};
 use crate::{Ports, Services};
 
@@ -114,7 +114,10 @@ async fn open_page<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &Reade
 }
 
 async fn books<S: Services>(api: &Arc<Api<S>>, parts: &Parts, reader: &Reader) -> Result<Response, Stop> {
-    let read = |db: &Connection, grant: &Grant, _: i64| S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis());
+    let language = language(parts);
+    let read = move |db: &Connection, grant: &Grant, _: i64| {
+        S::Notebook::home::<Ports<S>>(db, &grant.id, now_millis(), language)
+    };
     let mut home: NotebookHome = personal(api, parts, true, false, read).await?;
     let about = match &home.worth_knowing {
         Some(insight) => page(api, parts, insight.page.clone())

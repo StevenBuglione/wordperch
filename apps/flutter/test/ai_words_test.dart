@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/activity.dart';
 import 'package:wordperch_playground/reader/chat/chat_words.dart';
@@ -23,6 +25,8 @@ ActivityJob _job(
   'provider': ?provider,
   ...also,
 });
+
+const _api = '../../crates/http/src/api';
 
 void main() {
   test('activity is told in the reader’s language', () {
@@ -100,16 +104,65 @@ void main() {
   });
 
   test('a job is named in the reader’s language', () {
-    String named(ReaderStrings w, String title) => ActivityJob({
-      'title': title,
-      'kind': 'word',
-      'status': 'completed',
-    }).title(w);
+    String named(ReaderStrings w, String title, {String kind = 'word'}) =>
+        ActivityJob({
+          'title': title,
+          'kind': kind,
+          'status': 'completed',
+        }).title(w);
     expect(named(_en, 'Translate “barge”'), 'Translate “barge”');
     expect(named(_es, 'Translate “barge”'), 'Traducir «barge»');
     expect(named(_es, 'Define “barge”'), 'Definir «barge»');
     expect(named(_es, 'Word'), _es.aiFeatureWords);
     expect(named(_es, 'The barge at dawn'), 'The barge at dawn');
+    for (final (kind, said, spanish) in [
+      ('tidy', 'Tidy notes on ', 'Ordenar las notas de '),
+      ('tidy', 'One page for ', 'Una sola página para '),
+      ('tidy', 'Trying a rule on ', 'Probar una regla en '),
+      ('tidy', 'Trying a layout on ', 'Probar un diseño en '),
+      ('recap', 'Catch up on ', 'Ponerte al día con '),
+      ('quiz', 'Test me on ', 'Ponerte a prueba con '),
+    ]) {
+      expect(named(_es, '${said}Dracula', kind: kind), '${spanish}Dracula');
+      expect(named(_en, '${said}Dracula', kind: kind), '${said}Dracula');
+    }
+    expect(
+      named(_es, 'Finding the place of “Emma”', kind: 'other'),
+      'Buscar el lugar de «Emma»',
+    );
+    expect(
+      named(_es, 'Finding out which book “Emma” is', kind: 'other'),
+      'Averiguar qué libro es «Emma»',
+    );
+    expect(
+      named(_es, 'Catch up on chapter 3', kind: 'ask'),
+      'Catch up on chapter 3',
+      reason: 'a question stays in the reader’s own words',
+    );
+  });
+
+  test('every title the server gives a job has Spanish words', () {
+    final given = {
+      for (final path in [
+        'catch_up/making.rs',
+        'test_me/judging.rs',
+        'adding/looking/advice/matching.rs',
+        'adding/looking/advice/naming.rs',
+      ])
+        for (final m in RegExp(
+          r'title: format!\("([^"]+)"',
+        ).allMatches(File('$_api/$path').readAsStringSync()))
+          m[1]!.replaceAll('{}', 'Emma'),
+      for (final m in RegExp(
+        r'&str = "((?:One page|Trying)[^"]+)"',
+      ).allMatches(File('$_api/tidying/filing.rs').readAsStringSync()))
+        '${m[1]} Emma',
+    };
+    expect(given, hasLength(7));
+    for (final title in given) {
+      final job = ActivityJob({'title': title, 'kind': 'tidy'});
+      expect(job.title(_es), isNot(title), reason: title);
+    }
   });
 
   test('what a model costs is told in Spanish', () {

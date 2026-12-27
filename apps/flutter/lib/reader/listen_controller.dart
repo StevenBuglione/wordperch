@@ -71,8 +71,9 @@ class ListenController extends ChangeNotifier
   bool _closed = false, ended = false, _reciting = false;
   @override
   bool playing = false;
+  Retold? errorSaid;
   @override
-  String? error;
+  String? get error => errorSaid?.call(shownWords);
   bool Function({required bool stops})? atEnd;
   @override
   bool get canPause => playing || remaining > 0;
@@ -176,7 +177,7 @@ class ListenController extends ChangeNotifier
     if (track.text != r.text) {
       track = NarrationTrack(r.text);
       ended = false;
-      error = null;
+      errorSaid = null;
     }
     if (!playing) preview();
   }
@@ -307,7 +308,7 @@ class ListenController extends ChangeNotifier
       if (resume) await _play();
     } on Object catch (e) {
       if (!current(turn)) return;
-      error = humanError(e);
+      errorSaid = (_) => humanError(e);
       _notify();
     }
   }
@@ -317,7 +318,7 @@ class ListenController extends ChangeNotifier
     pause();
     r.seek(offset);
     ended = false;
-    error = null;
+    errorSaid = null;
     preview();
     if (resume) {
       unawaited(_play(carriesOn: heard));
@@ -451,7 +452,7 @@ class ListenController extends ChangeNotifier
     _still();
     _await(carriesOn: heard);
     ended = false;
-    error = null;
+    errorSaid = null;
     _notify();
     try {
       final href = r.href, source = r.text;
@@ -493,7 +494,7 @@ class ListenController extends ChangeNotifier
         if (!ok) {
           _still();
           playing = false;
-          error = shownWords.readerNoVoice;
+          errorSaid = (w) => w.readerNoVoice;
           _notify();
           return;
         }
@@ -539,7 +540,7 @@ class ListenController extends ChangeNotifier
       if (current(turn)) {
         _still();
         playing = false;
-        error = humanError(e);
+        errorSaid = (_) => humanError(e);
       }
     }
     if (current(turn)) _notify();
@@ -571,7 +572,7 @@ class ListenController extends ChangeNotifier
       }
     } on Object catch (e) {
       if (current(turn)) {
-        error = humanError(e);
+        errorSaid = (_) => humanError(e);
         _notify();
       }
     }

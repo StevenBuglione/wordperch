@@ -46,7 +46,8 @@ class _ChatsState extends State<Chats> {
   bool writing = false;
   List<Json>? rows;
   Map<String, Json> tasks = {};
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   int now = DateTime.now().millisecondsSinceEpoch;
   @override
   void initState() {
@@ -103,7 +104,7 @@ class _ChatsState extends State<Chats> {
       setState(() {
         rows = next;
         tasks = jobs;
-        error = null;
+        errorSaid = null;
         now = DateTime.now().millisecondsSinceEpoch;
       });
       if (live) {
@@ -116,7 +117,7 @@ class _ChatsState extends State<Chats> {
         });
       }
     } on Object catch (e) {
-      if (version == request) setState(() => error = humanError(e));
+      if (version == request) setState(() => errorSaid = (_) => humanError(e));
     }
   }
 

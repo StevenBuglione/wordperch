@@ -38,7 +38,8 @@ class NewAdmin extends StatefulWidget {
 class _NewAdminState extends State<NewAdmin> {
   late bool possible = widget.kind != BiometricKind.none || widget.password;
   bool busy = false, late = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -54,28 +55,29 @@ class _NewAdminState extends State<NewAdmin> {
     if (busy) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     final w = context.words;
     NewAdminResult? result;
-    String? failure;
+    Retold? failure;
     try {
       result = await widget.door.linkAfterCode(password: widget.password);
     } on ApiFailure catch (e) {
       late = const {'admin_code_needed', 'owner_required'}.contains(e.code);
-      failure = late
+      final ended = late;
+      failure = (w) => ended
           ? w.newAdminLate
           : e.code == 'admin_linked_elsewhere'
           ? w.adminLinkElsewhere
           : humanError(e);
     } on Object catch (e) {
-      failure = humanError(e);
+      failure = (_) => humanError(e);
     }
     if (!mounted) return;
     if (result == null || result == NewAdminResult.needsBiometrics) {
       setState(() {
         busy = false;
-        problem = failure;
+        problemSaid = failure;
         if (result != null) possible = false;
       });
       if (!possible) _fromTheTop();

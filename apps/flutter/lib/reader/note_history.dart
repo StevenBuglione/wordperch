@@ -6,6 +6,7 @@ import '../data/notes.dart';
 import '../kit.dart';
 import '../ui/leave_page.dart';
 import '../ui/readable_text.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -28,7 +29,7 @@ Future<bool> confirmNote(
       destructive: destructive,
     );
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(title(c.words)),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api/calls.g.dart';
 import '../../data/api/models.g.dart'
     show FolderEdit, FolderEntry, FolderMetadata, FolderScan;
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'pick_one.dart';
@@ -31,7 +32,7 @@ Future<String?> chooseFolder(BuildContext c, OwnerSectionState page) async {
       for (final option in options) option: option,
     });
   }
-  return showDialog<String>(
+  return showSpokenDialog<String>(
     context: c,
     builder: (context) => SimpleDialog(
       title: Text(context.words.adminFolderChoose),

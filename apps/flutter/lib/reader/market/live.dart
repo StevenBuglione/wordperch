@@ -61,7 +61,8 @@ class LiveState<T extends Object> extends State<Live<T>>
     with KeepsFresh<Live<T>> {
   Timer? _timer;
   T? _value;
-  String? _failure;
+  Retold? _failureSaid;
+  String? get _failure => _failureSaid?.call(shownWords);
   bool changing = false;
   int _turn = 0;
 
@@ -81,7 +82,7 @@ class LiveState<T extends Object> extends State<Live<T>>
     final before = _value;
     setState(() {
       _value = value;
-      _failure = null;
+      _failureSaid = null;
     });
     widget.seen?.call(before, value);
     if (widget.busy?.call(value) ?? false) _again(const Duration(seconds: 1));
@@ -107,7 +108,7 @@ class LiveState<T extends Object> extends State<Live<T>>
       if (e is ApiFailure && e.code == 'owner_required') {
         const OwnerExpired().dispatch(context);
       }
-      setState(() => _failure = humanError(e));
+      setState(() => _failureSaid = (_) => humanError(e));
       if (_value != null) _again(const Duration(seconds: 5));
     }
   }

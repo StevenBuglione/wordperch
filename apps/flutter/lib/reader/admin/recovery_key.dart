@@ -33,7 +33,8 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
   final _end = TextEditingController();
   late bool _saved = widget.shown == null;
   bool _busy = false;
-  String? _problem;
+  Retold? _problemSaid;
+  String? get _problem => _problemSaid?.call(shownWords);
 
   @override
   void dispose() {
@@ -54,13 +55,13 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
     if (_busy || _end.text.trim().length < _length) return;
     setState(() {
       _busy = true;
-      _problem = null;
+      _problemSaid = null;
     });
     try {
       await holdPage(context, () => widget.confirm(_end.text.trim()));
       if (mounted) leavePage(context, RecoveryKeyEnd.confirmed);
     } on Object catch (e) {
-      if (mounted) setState(() => _problem = copyRefusal(context.words, e));
+      if (mounted) setState(() => _problemSaid = (w) => copyRefusal(w, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -97,7 +98,7 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
           filled: false,
           contentPadding: EdgeInsets.zero,
         ),
-        onChanged: (_) => setState(() => _problem = null),
+        onChanged: (_) => setState(() => _problemSaid = null),
         onSubmitted: (_) => _confirm(),
       ),
     ),

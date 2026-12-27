@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../kit.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/typography.dart' show dialogWords;
 import 'components.dart';
 import 'i18n/language.dart';
@@ -50,7 +51,7 @@ Future<bool> _agreed(BuildContext context, Uri address) async {
         ) ??
         false;
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(words.addressOpen),

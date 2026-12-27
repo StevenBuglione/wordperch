@@ -92,8 +92,9 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
         return null;
       } on ApiFailure catch (e, trace) {
         return switch (e.code) {
-          'admin_needs_password' => w.adminLinkNeedsPassword,
-          'admin_linked_elsewhere' => w.adminLinkElsewhere,
+          'admin_needs_password' =>
+            (ReaderStrings w) => w.adminLinkNeedsPassword,
+          'admin_linked_elsewhere' => (ReaderStrings w) => w.adminLinkElsewhere,
           _ => Error.throwWithStackTrace(e, trace),
         };
       }

@@ -7,6 +7,7 @@ import '../ui/filling_column.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'floating_action.dart';
 import 'i18n/language.dart';
 import 'settings/form_sheet.dart';
 import 'settings/heading.dart';
@@ -263,41 +264,55 @@ class _ExportPage extends State<ExportPage> {
     ];
     if (phone) {
       final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+      final floating = display.roomy;
+      Widget page(BuildContext context, double room) => CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          const SliverToBoxAdapter(child: HeadingRoom()),
+          FillingColumn(
+            maxWidth: 720,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              6,
+              16,
+              8 + MediaQuery.paddingOf(context).bottom,
+            ),
+            children: [
+              ...groups,
+              const Spacer(),
+              if (busy) const LinearProgressIndicator(),
+              if (!typing) ...[
+                gap(4),
+                text(
+                  summary,
+                  16,
+                  color: muted,
+                  align: TextAlign.center,
+                  lines: 2,
+                  phone: PhoneText.second,
+                ),
+                gap(8),
+                if (floating) gap(room) else action,
+              ],
+            ],
+          ),
+        ],
+      );
       return PreferencePage.flowing(
         w.settingsExport,
-        (context) => CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            const SliverToBoxAdapter(child: HeadingRoom()),
-            FillingColumn(
-              maxWidth: 720,
-              padding: EdgeInsets.fromLTRB(
-                16,
-                6,
-                16,
-                8 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                ...groups,
-                const Spacer(),
-                if (busy) const LinearProgressIndicator(),
-                if (!typing) ...[
-                  gap(4),
-                  text(
-                    summary,
-                    16,
-                    color: muted,
-                    align: TextAlign.center,
-                    lines: 2,
-                    phone: PhoneText.second,
-                  ),
-                  gap(8),
-                  action,
-                ],
-              ],
-            ),
-          ],
-        ),
+        (context) => floating
+            ? FloatingAction(
+                action: typing ? null : action,
+                page: page,
+                maxWidth: 720 - 32,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  0,
+                  16,
+                  8 + MediaQuery.paddingOf(context).bottom,
+                ),
+              )
+            : page(context, 0),
       );
     }
     return PreferencePage(

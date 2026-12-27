@@ -602,7 +602,7 @@ class ChatDesk extends ChangeNotifier {
     final item = outgoing;
     if (item == null || chat.busy) return;
     outgoing = null;
-    chat.error = null;
+    chat.errorSaid = null;
     attachments = [...item.attachments, ...attachments];
     if (item.text.isNotEmpty) {
       draft.value = TextEditingValue(
@@ -731,9 +731,9 @@ class ChatDesk extends ChangeNotifier {
       _resend();
       return true;
     }
-    final problem = chat.error;
+    final problem = chat.errorSaid;
     if (_moments[from] case final saved?) _show(from, saved);
-    chat.error = problem;
+    chat.errorSaid = problem;
     _publish();
     return false;
   }

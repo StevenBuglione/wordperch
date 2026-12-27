@@ -95,7 +95,8 @@ class _WordState extends State<_Word> {
   Future<Json>? translation;
   int tab = 0;
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     help.dispose();
@@ -122,7 +123,7 @@ class _WordState extends State<_Word> {
       );
       if (mounted) done('saved');
     } on Object catch (e) {
-      if (mounted) setState(() => error = humanError(e));
+      if (mounted) setState(() => errorSaid = (_) => humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
     }
