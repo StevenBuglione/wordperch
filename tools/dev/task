@@ -7,7 +7,8 @@
 
 Worktrees go to WORDPERCH_TASKS, default ../wordperch-tasks next to this repository. Each one gets
 the Android SDK link (.android-sdk) the release and device tools expect. --claim takes the issue with tools/dev/board
-first: it must be Ready, and nobody else may hold it. See docs/contributing/parallel-work.md.
+first: it must be Ready, and nobody else may hold it. A clone without an address of its own for commits gets the one your
+earlier commits use. See docs/contributing/parallel-work.md.
 """
 import argparse
 import json
@@ -19,6 +20,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools/git-hooks"))
+import addresses  # noqa: E402
+
 TASKS = Path(os.environ.get("WORDPERCH_TASKS", REPO.parent / "wordperch-tasks"))
 
 
@@ -49,6 +53,20 @@ def claim(number):
         sys.exit(1)
 
 
+def setting(*words):
+    return run("git", "config", *words, check=False)
+
+
+def keeps_the_address():
+    """A new clone falls back to the computer's own address, which may not be the one meant for public commits."""
+    if setting("--local", "user.email"):
+        return
+    address = addresses.usual(setting("user.name"))
+    if address and setting("user.email").casefold() != address:
+        run("git", "config", "--local", "user.email", address)
+        print("This clone now uses the address of your earlier commits.")
+
+
 def start(arg):
     existing = task_dirs(arg.issue)
     if existing:
@@ -63,6 +81,7 @@ def start(arg):
         claim(arg.issue)
     TASKS.mkdir(parents=True, exist_ok=True)
     run("git", "fetch", "--quiet", "origin", "main")
+    keeps_the_address()
     run("git", "worktree", "add", "--quiet", "-b", branch, str(path), "origin/main")
     # The release and device tools expect the pinned SDK at .android-sdk. The Nix store already holds it after the
     # first build.
