@@ -18,6 +18,8 @@ mod links;
 mod opened;
 #[path = "common/readers.rs"]
 mod readers;
+#[path = "brought_back/sourced.rs"]
+mod sourced;
 
 use std::collections::BTreeSet;
 use std::fs;

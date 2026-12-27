@@ -13,13 +13,13 @@ const REMOVED_LINK: &str = "
     INSERT INTO notebook_pair SELECT 'pair-2',principal_id,page_id,'b9',book_id,source,'',other_page_id,'b9',other_book_id,
         other_source,'','',places,created_at,1700009000000 FROM notebook_pair WHERE id='pair-1'";
 
-struct Again<'a> {
+pub(super) struct Again<'a> {
     trip: &'a Trip,
     store: Store,
 }
 
 impl<'a> Again<'a> {
-    fn after(trip: &'a Trip, meanwhile: &str) -> Self {
+    pub(super) fn after(trip: &'a Trip, meanwhile: &str) -> Self {
         trip.back().writes.unwrap();
         fs::create_dir(trip.at("kept")).unwrap();
         fs::copy(trip.at("writes.json"), trip.at("kept/writes.json")).unwrap();
@@ -40,15 +40,15 @@ impl<'a> Again<'a> {
         trip.at("kept").join(WITHOUT_WRITES)
     }
 
-    fn returned(&self) -> Returned {
+    pub(super) fn returned(&self) -> Returned {
         return_left_out(&self.store, &self.trip.at("kept")).unwrap()
     }
 
-    fn db(&self) -> Connection {
+    pub(super) fn db(&self) -> Connection {
         open(&self.trip.at("again"))
     }
 
-    fn says(&self, sql: &str) -> String {
+    pub(super) fn says(&self, sql: &str) -> String {
         asked(&self.db(), sql)
     }
 }
