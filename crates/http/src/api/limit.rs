@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
-use super::support::private_json;
+use super::support::error;
 
 #[derive(Debug)]
 pub(crate) struct Bucket {
@@ -49,10 +49,7 @@ impl Bucket {
         };
         if tokens == 0 {
             *state = Some((tokens, start));
-            let mut reply = private_json(
-                StatusCode::TOO_MANY_REQUESTS,
-                &serde_json::json!({ "code": "request_rate_limited" }),
-            );
+            let mut reply = error(StatusCode::TOO_MANY_REQUESTS, "request_rate_limited");
             reply
                 .headers_mut()
                 .insert(header::RETRY_AFTER, seconds(self.period_ms - (now - start)));
