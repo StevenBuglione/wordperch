@@ -56,6 +56,21 @@ The installed household server wasn't changed or tested.
 python3 tests/integration/agent_engine.py --busybox <static busybox> <podman> [<podman> ...]
 ```
 
+### Without a working Podman, and through an update
+
+On December 27, 2026 `server_manager.py --programs-only` passed on Debian 12, Ubuntu 24.04 and Fedora 45. It installed the packaged server of build 288 (`ec5520066`) in x86-64 virtual machines on an AMD Ryzen 9 5900X.
+
+| System | Kernel | Podman |
+| --- | --- | --- |
+| Debian 12 | 6.1.0-59 | 6.1.4, added from nixpkgs |
+| Ubuntu 24.04 | 6.8.0-155 | 6.1.4, added from nixpkgs |
+| Fedora 45 | 7.2.11 | 6.1.3, its own |
+
+- **Reading.** A page was read and the new place kept before Podman was there (Debian and Ubuntu; Fedora brings its own), and after a start with a Podman that never answers or always fails. With those two a page took 1.0 to 2.8 seconds. Each time the owner was told that Podman is missing or isn't ready.
+- **Signed in.** A stand-in program was installed and signed in to, and answered from its container. It answered with the same sign-in, from the same volumes, after `wordperch update` to a candidate of build 289 (`aeba49570`, with a newer database), after a power cut and after `wordperch rollback`.
+
+The program and its account were made up, so this says nothing about a vendor's own sign-in. Podman from a distribution's own packages was used only on Fedora. In the gate, `whole_server.rs` starts the real server program with a missing, a failing and a silent Podman and reads a book from it.
+
 ## The sandbox
 
 Every agent container has:

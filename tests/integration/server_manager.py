@@ -21,6 +21,8 @@ the updates at night and the people who may not ask for one, on a clock it moves
 of their own, so they need openssl, as a whole run does. --journey-only runs one server's whole life from setup to
 uninstall, with one person's reading kept through all of it. --releases-only installs with the one-line command from a
 page of releases inside the machine, updates from it and reads everything that was sent (#347). It never uses --newer.
+--programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
+and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
 --household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
@@ -49,6 +51,7 @@ import server_household
 import server_journey
 import server_mixed
 import server_nights
+import server_programs
 import server_releases
 import server_requests
 import server_secure
@@ -349,6 +352,9 @@ def bundles(args, work):
         return {name: (bundle.result(), number) for name, number, bundle in made}, {}
     if args.mixed_only:
         return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
+    if args.programs_only:
+        args.newer_database = newer["database"]["newest"] > build["database"]["newest"]
+        return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
     made = {
         "one": (args.bundle, first),
@@ -524,6 +530,10 @@ def check(system, args, files, bad):
                 with told(system, "updated a household from its own checkout, with a phone"):
                     server_household.check(machine, wp, files, args.commits, args.tree, told, begun)
                 return
+            if args.programs_only:
+                with told(system, "read without a sandbox, and kept an AI sign-in through an update, a power cut and going back"):
+                    server_programs.check(machine, wp, files, ORCHARD, args.newer_database)
+                return
             if args.nights_only:
                 with told(system, "updated at night, waited for a reader and refused who may not ask"):
                     machine.run("loginctl enable-linger ada", user="root")
@@ -616,6 +626,7 @@ def main():
     parser.add_argument("--releases-only", action="store_true", help="check only installing and updating from releases")
     parser.add_argument("--nights-only", action="store_true", help="check only updates at night and who may ask for one")
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
+    parser.add_argument("--programs-only", action="store_true", help="check only reading without a sandbox and AI sign-ins through an update")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
     parser.add_argument("--household-only", action="store_true", help="check only tools/release/household, with a stand-in for its Mac and iPhone")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
