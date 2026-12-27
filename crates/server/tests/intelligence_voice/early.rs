@@ -26,7 +26,7 @@ async fn agent(world: &World) -> Arc<dyn VoiceAgent> {
     Arc::new(world.provider.voice().await.in_band())
 }
 
-async fn until(what: &str, done: impl Fn() -> bool) {
+pub(crate) async fn until(what: &str, done: impl Fn() -> bool) {
     let began = Instant::now();
     while !done() {
         assert!(began.elapsed() < PATIENCE, "{what}");

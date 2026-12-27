@@ -8,6 +8,7 @@ use wordperch_contract::types::{
 };
 use wordperch_core::language::Language;
 use wordperch_intelligence_api::voice::purpose::Purpose;
+use wordperch_intelligence_api::voice::session::Lost;
 use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_store::{Error, now};
@@ -232,6 +233,17 @@ pub(super) async fn server<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Agen
     Ok(held.as_ref().map(|(_, _, agent)| Arc::clone(agent)))
 }
 
+pub(super) fn lost<S: Services>(
+    db: &rusqlite::Connection,
+    session: &str,
+    reader: &str,
+    agent: &str,
+) -> wordperch_store::Result<Option<Lost>> {
+    let lost = crate::api::access::lost::<S>(db, session, reader)?;
+    let gone = agent == SERVER && S::VoiceChoices::service(db)?.is_none();
+    Ok(lost.or_else(|| gone.then_some(Lost::Voice)))
+}
+
 pub(super) async fn everyone<S: Services>(api: &Arc<Api<S>>, reader: Option<&str>) -> Result<Vec<Agent>, Stop> {
     let mut agents = crate::api::ai_accounts::accounts(api).await?.voices().await;
     agents.extend(server(api).await?);
@@ -420,6 +432,29 @@ mod tests {
             (Some(VoiceProblem::Off), Some(&waiting("far")))
         );
         assert!(listed.pick(Some("far")).is_none(), "it can't be talked to yet");
+    }
+
+    #[test]
+    fn a_running_call_is_lost_once_the_owners_voice_service_is_disconnected() {
+        use crate::api::ai::space::tests::world::{ANN, World, cookie_of};
+        type Choices = <crate::Tested as Services>::VoiceChoices;
+        let world = World::new();
+        let calling = |session: &str, agent: &str| lost::<crate::Tested>(&world.db, session, ANN, agent).unwrap();
+        let signed_in = cookie_of(ANN);
+        let service = wordperch_voice_api::Service {
+            address: "ws://10.0.0.9/v1".into(),
+            ..wordperch_voice_api::Service::default()
+        };
+        Choices::save(&world.db, &service, wordperch_voice_api::KeyChange::Keep, 5).unwrap();
+        assert_eq!(calling(&signed_in, SERVER), None);
+        Choices::forget(&world.db).unwrap();
+        assert_eq!(calling(&signed_in, SERVER), Some(Lost::Voice));
+        assert_eq!(
+            calling(&signed_in, "another-voice"),
+            None,
+            "every other voice looks for itself"
+        );
+        assert_eq!(calling("nobody", SERVER), Some(Lost::SignIn));
     }
 
     #[test]

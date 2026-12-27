@@ -15,11 +15,12 @@ pub const NOTES_FULL: &str = "notebook_full";
 pub const NOTES_WAITED: &str = "notebook_notes_waited";
 pub const NOTES_DAILY: &str = "notebook_daily_notes";
 
-pub const RETRYABLE: [&str; 15] = [
+pub const RETRYABLE: [&str; 16] = [
     NOTES_UNUSABLE,
     NOTES_CHANGED,
     NOTES_MOVED_BACK,
     "provider_not_allowed",
+    "ai_provider_not_found",
     "local_provider_unavailable",
     "provider_outcome_unknown",
     "server_restarted",

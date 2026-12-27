@@ -2,6 +2,7 @@ mod begun;
 mod flows;
 mod leaving;
 mod noting;
+mod offered;
 mod settling;
 mod standing_by;
 
@@ -19,6 +20,7 @@ use crate::settings;
 pub use begun::Begun;
 use begun::{Flow, Handoff, Open};
 use noting::NotedFn;
+pub use offered::{GLANCE, NOT_OFFERED, OfferedFn};
 use settling::Settling;
 use wordperch_accounts_api::vault::Noted;
 use wordperch_intelligence_api::tasks::problems::EMPTY;
@@ -38,6 +40,7 @@ pub type ClockFn = Arc<dyn Fn() -> i64 + Send + Sync>;
 pub struct ReaderProviders {
     provider: Arc<dyn AccountProvider>,
     operator: Option<OperatorFn>,
+    offered: OfferedFn,
     precheck: PrecheckFn,
     explain: ExplainFn,
     now: ClockFn,
@@ -65,6 +68,7 @@ impl ReaderProviders {
         Self {
             provider,
             operator: None,
+            offered: Arc::new(|| true),
             precheck: Arc::new(|_| None),
             explain: Arc::new(|_, reason| reason),
             now: Arc::new(super::now),
@@ -427,6 +431,9 @@ impl ReaderProviders {
         settling: &mut Settling<'_>,
     ) -> Result<TaskResult> {
         let cancelled = self.code("cancelled");
+        if !self.offered(reader) {
+            return Err(Error::Failure(NOT_OFFERED));
+        }
         settling.receipt.sending().await?;
         settling.recorded = true;
         if running.is_stopped() {
@@ -440,12 +447,14 @@ impl ReaderProviders {
         let (sender, mut names) = tokio::sync::mpsc::unbounded_channel::<String>();
         let bounded = bounded(request.clone(), settling, sender);
         let run = self.provider.run(bounded);
-        tokio::pin!(run);
+        let withdrawn = self.withdrawn(reader);
+        tokio::pin!(run, withdrawn);
         let ran = loop {
             tokio::select! {
                 ran = &mut run => break ran,
                 Some(id) = names.recv() => settling.receipt.reference(&id),
                 () = running.stopped() => return Err(cancelled),
+                () = &mut withdrawn => return Err(Error::Failure(NOT_OFFERED)),
             }
         };
         while let Ok(id) = names.try_recv() {
