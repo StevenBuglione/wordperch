@@ -16228,6 +16228,7 @@ final class NotePageCard {
     required this.id,
     required this.title,
     required this.kind,
+    this.kindCanChange,
     this.book,
     this.chapter,
     this.chapterTitle,
@@ -16244,6 +16245,7 @@ final class NotePageCard {
     id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     kind: switch (json['kind']) { final v? => v as String, _ => throw const FormatException('kind') },
+    kindCanChange: switch (json['kindCanChange']) { null => null, final v => v as bool },
     book: switch (json['book']) { null => null, final v => v as String },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
     chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
@@ -16259,6 +16261,7 @@ final class NotePageCard {
   final String id;
   final String title;
   final String kind;
+  final bool? kindCanChange;
   final String? book;
   final int? chapter;
   final String? chapterTitle;
@@ -16274,6 +16277,7 @@ final class NotePageCard {
     'id': id,
     'title': title,
     'kind': kind,
+    if (kindCanChange != null) 'kindCanChange': kindCanChange!,
     if (book != null) 'book': book!,
     if (chapter != null) 'chapter': chapter!,
     if (chapterTitle != null) 'chapterTitle': chapterTitle!,
