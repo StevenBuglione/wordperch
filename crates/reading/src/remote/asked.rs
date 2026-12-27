@@ -7,6 +7,7 @@ use super::{Request, is_uuid};
 const PLAIN: [&str; 4] = ["pause", "play", "next", "previous"];
 const TURNS: [&str; 5] = ["next", "previous", "back", "forward", "settle"];
 const WAYS: [&str; 3] = ["pages", "focus", "listen"];
+const GOES_ON: &str = "listen:on";
 const KEYS: [&str; 8] = ["up", "down", "left", "right", "ok", "hold", "back", "home"];
 const TURN_SECONDS: i64 = 3;
 const CHANGE_SECONDS: i64 = 10;
@@ -23,7 +24,7 @@ pub fn opens(action: &str) -> Option<&str> {
     let (book, way) = rest
         .split_once(':')
         .map_or((rest, None), |(book, way)| (book, Some(way)));
-    (is_uuid(book) && way.is_none_or(|way| WAYS.contains(&way))).then_some(book)
+    (is_uuid(book) && way.is_none_or(|way| way == GOES_ON || WAYS.contains(&way))).then_some(book)
 }
 
 fn number(text: &str, range: std::ops::RangeInclusive<u32>) -> bool {
@@ -84,7 +85,11 @@ pub fn skill(action: &str) -> Option<&'static str> {
             .split_once(':')
             .is_some_and(|(id, text)| field(id) && utf16::utf16_len(text) <= LONGEST_TEXT)
             .then_some("text"),
-        ("open", Some(_)) => (opens(action).is_some() && action.matches(':').count() == 2).then_some("open"),
+        ("open", Some(rest)) => match rest.split_once(':') {
+            Some((_, GOES_ON)) => opens(action).map(|_| "goes-on"),
+            Some(_) => opens(action).map(|_| "open"),
+            None => None,
+        },
         _ => None,
     }
 }
@@ -191,6 +196,16 @@ mod tests {
         assert_eq!(opens("pause"), None);
         assert_eq!(skill(&format!("open:{BOOK}:focus")), Some("open"));
         assert_eq!(skill(&format!("open:{BOOK}")), None);
+    }
+
+    #[test]
+    fn a_book_that_was_playing_goes_on_where_the_tv_knows_how() {
+        assert_eq!(opens(&format!("open:{BOOK}:listen:on")), Some(BOOK));
+        assert_eq!(skill(&format!("open:{BOOK}:listen:on")), Some("goes-on"));
+        assert_eq!(skill(&format!("open:{BOOK}:listen")), Some("open"));
+        assert_eq!(opens(&format!("open:{BOOK}:focus:on")), None);
+        assert_eq!(skill(&format!("open:{BOOK}:listen:off")), None);
+        assert_eq!(skill("open:nope:listen:on"), None);
     }
 
     #[test]
