@@ -421,29 +421,10 @@ fn keep_created<S: Services>(
 }
 
 pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(), Stop> {
-    let (g, l, c, scheduled) = (
-        reader.grant.clone(),
-        reader.linked.clone(),
-        reader.connection.clone(),
-        reader.scheduled,
-    );
-    let still = api
-        .db(move |store| {
-            store.read(|db| {
-                if scheduled {
-                    S::AccountsUpstream::still_current(db, &l, &c)
-                } else {
-                    Ok(S::AccountsReader::still_current(db, &g, &c, now())?
-                        && (!c.starts_with("member-") || S::AccountsUpstream::still_current(db, &l, &c)?))
-                }
-            })
-        })
-        .await?;
-    if still {
-        Ok(())
-    } else {
-        Err(Stop::Fail(Error::Failure("sign_in_required")))
-    }
+    let reader = reader.clone();
+    Ok(api
+        .db(move |store| store.read(|db| super::prepare::require_current::<S>(db, &reader)))
+        .await?)
 }
 
 #[derive(Serialize)]
@@ -517,9 +498,7 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let drafts = api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 let drafts = S::LibraryNotes::drafts(db, &g.id)?;
                 let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
                 let seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, db, &books)?
@@ -549,9 +528,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 let mine = S::LibrarySuggestions::noted_books(tx, &g.id)?;
                 let seen = S::LibraryCatalogQuery::view_visible_books(&view, tx, &mine)?;
                 let books: HashSet<String> = seen
@@ -579,9 +556,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 let borrowed = borrowed_books::<S>(tx, &g.id, &view, now)?;
                 let device = S::AccountsDevices::id_of(tx, &g.digest)?;
                 S::ReadingInbox::inbox(tx, &g.id, device.as_deref(), language, now, &mut |ids: &[String]| {

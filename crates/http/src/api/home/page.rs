@@ -364,9 +364,7 @@ fn device_name<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store
 fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Result<Home> {
     let principal = &ask.reader.grant.id;
     let now = now();
-    if !S::AccountsReader::still_current(tx, &ask.reader.grant, &ask.reader.connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    S::AccountsReader::require_current(tx, &ask.reader.grant, &ask.reader.connection, now)?;
     let every = if ask.source.ready() {
         super::curated::every::<S>(state, tx, ask.keeps)?
     } else {

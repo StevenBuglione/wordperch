@@ -184,9 +184,7 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let report = api
         .db(move |store| {
             store.write(|tx| {
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(tx, &g, &c, now)?;
                 let here = Here {
                     visible: &visible,
                     editions: &editions,

@@ -55,6 +55,11 @@ impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     }
 
     #[inline]
+    fn require_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<()> {
+        super::require_current(db, grant, connection, now)
+    }
+
+    #[inline]
     fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
         super::signed_in(store, token, display, now)
     }

@@ -69,9 +69,7 @@ fn listed<S: Services>(
     (skip, take): (usize, usize),
 ) -> wordperch_store::Result<Listing> {
     let reader = asked.reader;
-    if !super::super::prepare::still::<S>(db, reader)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    super::super::prepare::require_current::<S>(db, reader)?;
     let shelf = own_shelf::<S>(db, reader, id)?;
     if !asked.is_ready {
         return Err(Error::Failure("catalog_not_ready"));

@@ -11,9 +11,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_library_api::{loans::Loans as _, offline::Offline as _, works::Works as _};
 use wordperch_reading_api::prepared::Prepared as _;
-use wordperch_store::{Error, now};
+use wordperch_store::now;
 
-use super::{Purpose, ReadingCopy, lock, prepare, still};
+use super::{Purpose, ReadingCopy, lock, prepare, require_current};
 
 pub(super) async fn offline_copy<S: Services>(
     api: &Arc<Api<S>>,
@@ -26,9 +26,7 @@ pub(super) async fn offline_copy<S: Services>(
     let copy = api
         .db(move |store| {
             store.write(|tx| {
-                if !still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                require_current::<S>(tx, &reader)?;
                 let now = now();
                 S::LibraryLoans::expire(tx, now)?;
                 let Some(title) = S::LibraryOffline::title(tx, &reader.grant.id, &book, now)? else {

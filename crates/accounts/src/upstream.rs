@@ -9,6 +9,9 @@ use zeroize::Zeroizing;
 
 use crate::reader::{NATIVE, active_connection, column_bytes, native_access};
 use crate::vault::{self, Slot};
+pub(crate) const KEY_REJECTED: &str = "upstream_key_rejected";
+pub(crate) const RELINKED: &str = "upstream_unavailable";
+
 use crate::{Error, Result};
 pub use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 
@@ -99,6 +102,21 @@ pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Resu
         )
         .optional()?
         .is_some())
+}
+
+pub fn require_current(db: &Connection, linked: &Linked, connection: &str) -> Result<()> {
+    if still_current(db, linked, connection)? {
+        return Ok(());
+    }
+    Err(Error::Failure(if refused(db, &linked.id, connection)? {
+        KEY_REJECTED
+    } else if !connection.starts_with("member-") {
+        "sign_in_required"
+    } else if members::scheduled(db, &linked.id, connection)?.is_some() {
+        RELINKED
+    } else {
+        "no_library"
+    }))
 }
 
 pub fn key(
@@ -227,12 +245,12 @@ pub fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<(
     Ok(())
 }
 
-pub fn was_refused(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+pub(crate) fn refused(db: &Connection, reader: &str, connection: &str) -> Result<bool> {
     let slot = members::slot(connection);
     Ok(db
         .query_row_cached(
             "SELECT 1 FROM reader_credential WHERE principal_id=? AND kind=? AND provider=? AND state='needs_relink'",
-            params![linked.id, slot.kind, slot.provider],
+            params![reader, slot.kind, slot.provider],
             |_| Ok(()),
         )
         .optional()?
