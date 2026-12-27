@@ -204,7 +204,7 @@
     <string name="address_checking">Comprobando la dirección</string>
     <string name="address_checking_note">Una dirección nueva puede tardar unos minutos en funcionar en todas partes.</string>
     <string name="address_open_tailscale">Abrir Tailscale</string>
-    <string name="address_stop">Parar</string>
+    <string name="address_stop">Detener</string>
     <string name="address_yours">La dirección de tu servidor</string>
     <string name="address_copy">Copiar la dirección</string>
     <string name="address_open">Abrir esta dirección</string>

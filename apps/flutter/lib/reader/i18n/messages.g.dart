@@ -224,7 +224,7 @@ class ReaderStrings {
   String get addressSignedIn => _language == 'es' ? "Sesión de Tailscale" : kDebugMode && _language == 'en-XA' ? "⟦Ţåîļšçåļé šîĝñ-îñ ŏñé ţ⟧" : "Tailscale sign-in";
   String get addressStarting => _language == 'es' ? "Empezando" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţîñĝ ŏñ⟧" : "Starting";
   String get addressStartingNote => _language == 'es' ? "Esta página continúa sola." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåĝé çöñţîñûéš ƀý îţšéļƒ. ŏñé ţŵŏ ţ⟧" : "This page continues by itself.";
-  String get addressStop => _language == 'es' ? "Parar" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ŏ⟧" : "Stop";
+  String get addressStop => _language == 'es' ? "Detener" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ŏ⟧" : "Stop";
   String get addressTerms => _language == 'es' ? "Condiciones de Let’s Encrypt" : kDebugMode && _language == 'en-XA' ? "⟦Ļéţ’š Éñçŕýþţ’š ţéŕɱš ŏñé ţŵ⟧" : "Let’s Encrypt’s terms";
   String get addressTitle => _language == 'es' ? "Dirección segura" : kDebugMode && _language == 'en-XA' ? "⟦Šéçûŕé åđđŕéšš ŏñé⟧" : "Secure address";
   String get addressTrouble => _language == 'es' ? "La dirección no funciona" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé åđđŕéšš îšñ’ţ ŵöŕķîñĝ ŏñé ţŵŏ⟧" : "The address isn’t working";
@@ -3069,7 +3069,7 @@ class ReaderStrings {
   String get musicSelect => _language == 'es' ? "Elegir" : kDebugMode && _language == 'en-XA' ? "⟦Šéļéçţ ŏñ⟧" : "Select";
   String get musicSilent => _language == 'es' ? "La música no responde. Inténtalo dentro de un momento." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ɱûšîç îšñ’ţ åñšŵéŕîñĝ. Ţŕý åĝåîñ îñ å ɱöɱéñţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "The music isn’t answering. Try again in a moment.";
   String get musicSomeChapters => _language == 'es' ? "Otra música en algunos capítulos" : kDebugMode && _language == 'en-XA' ? "⟦Đîƒƒéŕéñţ ɱûšîç ƒöŕ šöɱé çĥåþţéŕš ŏñé ţŵŏ ţĥ⟧" : "Different music for some chapters";
-  String get musicStop => _language == 'es' ? "Parar" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ŏ⟧" : "Stop";
+  String get musicStop => _language == 'es' ? "Detener" : kDebugMode && _language == 'en-XA' ? "⟦Šţöþ ŏ⟧" : "Stop";
   String get musicTakeSeveral => _language == 'es' ? "Toca los capítulos o desliza el dedo por los círculos para elegir varios." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ çĥåþţéŕš, öŕ đŕåĝ đöŵñ ţĥé çîŕçļéš ţö ţåķé šéʋéŕåļ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Tap chapters, or drag down the circles to take several.";
   String get musicTapChapter => _language == 'es' ? "Toca un capítulo para elegir su música." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ å çĥåþţéŕ ţö çĥööšé îţš ɱûšîç. ŏñé ţŵŏ ţĥ⟧" : "Tap a chapter to choose its music.";
   String get musicThisPhone => _language == 'es' ? "Este teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þĥöñé ŏñé⟧" : "This phone";
