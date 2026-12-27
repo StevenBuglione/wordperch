@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -56,7 +57,11 @@ TextEditingValue _value(String text, {bool composing = false}) =>
           : TextRange.empty,
     );
 
-Future<void> _typeLikeAPhone(WidgetTester tester, {bool word = false}) async {
+Future<void> _typeLikeAPhone(
+  WidgetTester tester, {
+  bool word = false,
+  Duration late = Duration.zero,
+}) async {
   await tester.tap(
     find.byType(af.AppFlowyEditor).hitTestable(),
     warnIfMissed: false,
@@ -67,11 +72,12 @@ Future<void> _typeLikeAPhone(WidgetTester tester, {bool word = false}) async {
       .textInputService;
   expect(service.attached, isTrue);
   final value = _value(' $_before$_typed', composing: word);
-  af.Debounce.debounce(
+  void arrives() => af.Debounce.debounce(
     service.debounceKey,
     Manuscript.held,
     () => service.updateEditingValue(value),
   );
+  late == Duration.zero ? arrives() : Timer(late, arrives);
 }
 
 void main() {
@@ -124,6 +130,24 @@ void main() {
       variant: _phones,
     );
   }
+
+  testWidgets(
+    'Save keeps a letter that reaches the app just after it',
+    (tester) async {
+      final kept = _Kept();
+      await PhoneTour.run(tester, screen: _screen, replies: kept.replies, (
+        tour,
+      ) async {
+        await tour.show(AnnotationEditor(tour.session.notes, draft: _draft()));
+        await _typeLikeAPhone(tester, late: const Duration(milliseconds: 40));
+        await tester.tap(find.text('Save').hitTestable());
+        await tour.settle(8);
+        expect(kept.bodies, ['$_before$_typed']);
+      });
+    },
+    semanticsEnabled: false,
+    variant: _phones,
+  );
 
   testWidgets(
     'Back asks about letters typed a moment before it',
