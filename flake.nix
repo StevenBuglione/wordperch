@@ -644,6 +644,10 @@
           LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
           GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
           LIBGL_ALWAYS_SOFTWARE = "1";
+          # WebKit stops at the first sound when it can't find its decoders, and the reader tries silent ones as it starts.
+          GST_PLUGIN_SYSTEM_PATH_1_0 = pkgs.lib.makeSearchPathOutput "out" "lib/gstreamer-1.0" (
+            with pkgs.gst_all_1; [ gstreamer gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav ]
+          );
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {

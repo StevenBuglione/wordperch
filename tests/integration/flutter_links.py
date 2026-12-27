@@ -15,7 +15,7 @@ READY = "/api/v2/me/ai/ready"
 
 
 def verify(engine, width, height):
-    errors, questions, asked, allowed = [], [], [], {("POST", THREADS)}
+    errors, questions, asked, allowed = [], [], [], {("POST", THREADS), ("POST", READY)}
     with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed, service_workers="block")
         stand_in_account(page, allowed, questions)

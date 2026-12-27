@@ -46,7 +46,8 @@ def verify(engine, width, height):
             click(page, WORDS.notesUnpin)
             click(page, WORDS.notesBackToList)
             click(page, WORDS.notesNewNote)
-            click(page, "The Lantern")
+            # A wide window lists the books with notes beside this page, so the first button may be one of those.
+            page.get_by_role("button", name="The Lantern", exact=True).last.click()
             # Empty Flutter fields include the localized hint in their accessible name.
             field = page.get_by_role("textbox", name=re.compile("^Thought(?: Write a thought or add a #tag)?$"))
             focus_field(page, field)
@@ -75,8 +76,8 @@ def verify(engine, width, height):
             assert payload["body"] == text
             assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
             click(page, "#return")
-            # The browser's hidden autofill inputs come first in the page, so find the field by where it lives.
-            search = page.locator("flt-semantics-host").get_by_role("textbox").first
+            # A wide window keeps the list's own field beside this one, so ask for the page's field by its name.
+            search = page.get_by_role("textbox", name=re.compile("^" + re.escape(WORDS.notesSearch)))
             expect(search).to_be_visible()
             focus_field(page, search)
             expect(search).to_have_value("#return")
