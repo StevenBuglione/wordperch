@@ -21,6 +21,7 @@ builder with neither, their tests are named as not run. tools/dev/flutter-gate r
 ones, and tools/dev/main-gate the --clone and --daily ones and, in two parts, the --browser ones.
 """
 import argparse
+import ast
 from concurrent.futures import ThreadPoolExecutor
 from fnmatch import fnmatchcase
 import os
@@ -147,6 +148,9 @@ class Tests:
                 # One that also needs a phone or a container still can't run here, and its reason says so.
                 if name in self.opens_browser and not reason.startswith("needs "):
                     yield f"{name} opens a browser, which the gate has. List it under pages or daily in {TABLE}."
+        for name in {name for group in ("server", *PAGES) for name in self.table.get(group, [])} & set(self.all):
+            if name.endswith(".py") and only_defines((self.root / name).read_text()):
+                yield f"{name} does nothing when it is run, so it would always pass. Is it a helper in {TABLE}?"
         for name, key in self.lost_words():
             yield f"{name} looks for WORDS.{key}, which the app no longer has. Follow the page as it is now."
         for pattern, reason in self.reasons:
@@ -174,6 +178,12 @@ def sealed(home):
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "wordperch/go"
     return {**kept, "HOME": home, "WORDPERCH_TEST": "1", "GOCACHE": str(cache), "GOPATH": f"{home}/go",
             "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=readonly", "GOPROXY": "off", "CGO_ENABLED": "0"}
+
+
+def only_defines(source):
+    """Whether running this Python file would do nothing, because it only imports, defines and names things."""
+    return all(isinstance(part, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.ClassDef, ast.Assign, ast.AnnAssign))
+               or isinstance(part, ast.Expr) and isinstance(part.value, ast.Constant) for part in ast.parse(source).body)
 
 
 def python(name):

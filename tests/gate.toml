@@ -56,7 +56,6 @@ pages = [
 daily = [
   "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
-  "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
   "tests/integration/flutter_activity.py",
   "tests/integration/flutter_alerts.py",
@@ -170,6 +169,7 @@ files = [
   "tests/integration/android_emulator.py",
   "tests/integration/app_versions.py",
   "tests/integration/browser.py",
+  "tests/integration/contract_reader.py",
   "tests/integration/flutter_signin.swift",
   "tests/integration/intelligence_demo.py",
   "tests/integration/model_requests.py",

@@ -63,7 +63,7 @@ class TestFilesTests(unittest.TestCase):
 
     def test_a_check_that_opens_a_browser_cannot_be_left_to_a_person(self):
         name = "tests/integration/reader_check.py"
-        self.write(name, "from browser import expect, sync_playwright\n")
+        self.write(name, "from browser import expect, sync_playwright\nsync_playwright()\n")
         self.table(f'[[by_hand]]\nwhy = "takes long"\nfiles = ["{name}"]\n')
         code, output = self.call("check")
         self.assertEqual(1, code)
@@ -71,6 +71,16 @@ class TestFilesTests(unittest.TestCase):
         for table in (f'daily = ["{name}"]\n', f'[[by_hand]]\nwhy = "needs a container engine"\nfiles = ["{name}"]\n'):
             self.table(table)
             self.assertEqual(0, self.call("check")[0])
+
+    def test_a_listed_check_that_does_nothing_when_run_is_refused(self):
+        name = "tests/integration/flutter_tide.py"
+        self.table(f'daily = ["{name}"]\n')
+        self.write(name, "def verify():\n    pass\n")
+        code, output = self.call("check")
+        self.assertEqual(1, code)
+        self.assertIn(f"{name} does nothing when it is run", output)
+        self.write(name, "def verify():\n    pass\n\n\nif __name__ == \"__main__\":\n    verify()\n")
+        self.assertEqual((0, True), (self.call("check")[0], "0 problems" in self.call("check")[1]))
 
     def test_a_check_that_looks_for_words_the_app_dropped_is_refused(self):
         self.write("tools/i18n/flutter_catalog.py", "def strings():\n    return {'libraryStart': {'values': 'Start'}}\n")
@@ -127,7 +137,7 @@ class TestFilesTests(unittest.TestCase):
 
     def test_a_check_that_cannot_run_here_is_named_and_fails_the_gate(self):
         self.write("tests/integration/fox.py", "import sys\nprint('no Firefox here')\nsys.exit(77)\n")
-        self.write("tests/integration/page.py", "")
+        self.write("tests/integration/page.py", "print('read')\n")
         self.table('reader = ["tests/integration/fox.py", "tests/integration/page.py"]\n')
         code, output = self.call("run", "--reader")
         self.assertEqual(code, 0, output)
