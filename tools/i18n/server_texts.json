@@ -98,6 +98,7 @@
     "crates/manager/": "Printed in a terminal by the installer and the wordperch command.",
     "crates/mcp-api/": "Read by the AI, not by a person.",
     "crates/mcp/": "Read by the AI, not by a person.",
+    "crates/notebook/src/telling.rs": "Both languages stand in this file or in the one beside it.",
     "crates/notebook/src/tidy/ask.rs": "Read by the AI, not by a person.",
     "crates/notebook/src/way/ask.rs": "Read by the AI, not by a person.",
     "crates/notebook/src/whole/ask.rs": "Read by the AI, not by a person.",
