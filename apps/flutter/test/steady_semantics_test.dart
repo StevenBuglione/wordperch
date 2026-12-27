@@ -134,13 +134,35 @@ void main() {
     expect(_readOut(tester).join(), contains('After'));
   });
 
+  testWidgets('a title is told to the phone as a heading', (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            Semantics(header: true, child: const Text('A title')),
+            Semantics(
+              header: true,
+              headingLevel: 4,
+              child: const Text('A small title'),
+            ),
+            Semantics(container: true, child: const Text('Only words')),
+          ],
+        ),
+      ),
+    );
+    expect(binding.headings, containsPair('A title', 2));
+    expect(binding.headings, containsPair('A small title', 4));
+    expect(binding.headings, containsPair('Only words', 0));
+  });
+
   test('SteadySemantics is deleted once Flutter needs no help', () {
     expect(
       FlutterVersion.version,
       startsWith('3.50.'),
       reason:
           'If this Flutter has the fix from flutter/flutter#192724, delete '
-          'SteadySemantics. If not, name its version here.',
+          '_SteadyOwner. If not, name its version here.',
     );
   });
 }

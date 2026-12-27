@@ -17,7 +17,7 @@ bool _excerpt(String broken) =>
     broken.contains('is cut off') && broken.lastIndexOf('"') - 1 > _longestName;
 
 void main() {
-  SteadyTestBinding.ensureInitialized();
+  final binding = SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
   final names = [for (final page in phonePages) page.name];
@@ -75,18 +75,26 @@ void main() {
   }
 
   for (final page in notebook) {
-    testWidgets('${page.name} can be read out: every control has a name', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await see(tester, page, (tour) async {
-        await down(
-          tour,
-          (_) => expectLater(tester, meetsGuideline(labeledTapTargetGuideline)),
+    testWidgets(
+      '${page.name} can be read out: it has a heading and every control a name',
+      (tester) async {
+        binding.headings.clear();
+        final semantics = tester.ensureSemantics();
+        await see(tester, page, (tour) async {
+          await down(
+            tour,
+            (_) =>
+                expectLater(tester, meetsGuideline(labeledTapTargetGuideline)),
+          );
+        });
+        expect(
+          binding.headings.entries.where((said) => said.value > 0),
+          isNotEmpty,
+          reason: 'no heading',
         );
-      });
-      semantics.dispose();
-    });
+        semantics.dispose();
+      },
+    );
 
     testWidgets('${page.name} keeps its words whole at the largest size', (
       tester,
