@@ -24,6 +24,15 @@ class TopVeil {
         : full * (share - ends / 2);
   }
 
+  static double under(
+    double foot, {
+    required double clock,
+    required double shown,
+  }) {
+    final needed = foot - holds;
+    return needed > clock ? clock + (needed - clock) * shown : clock;
+  }
+
   static double arrived(double above) =>
       _eased(((above - waits) / (arrives - waits)).clamp(0.0, 1.0));
 
