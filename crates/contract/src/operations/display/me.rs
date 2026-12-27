@@ -392,7 +392,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             summary: None,
             description: None,
             needs: Needs::Permission(Permission::ReadOwn),
-            parameters: &[],
+            parameters: &[Parameter {
+                name: "helpers",
+                location: Location::Query,
+                required: Some(false),
+                description: Some(
+                    "The app knows news of the kind `helper`. Without it a helper's message comes as `admin`",
+                ),
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "boolean"}"#),
+            }],
             body: None,
             responses: &[
                 reply(

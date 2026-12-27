@@ -49,6 +49,12 @@ pub struct Reader {
         description = "True until this reader has a WordPerch username and password of their own"
     )]
     pub finish_account: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "True where this reader can have helpers. Left out once an administrator turned them off"
+    )]
+    pub helpers: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -147,7 +153,7 @@ pub struct ReaderPlugins {
 #[serde(rename_all = "camelCase")]
 pub struct ReaderPreferences {
     #[wire(
-        description = "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
+        description = "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray, notify.admin and notify.helpers are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); voice.talk is on or off; ui.language is device, en, es or en-XA (the pseudo-locale)."
     )]
     pub values: BTreeMap<String, String>,
 }

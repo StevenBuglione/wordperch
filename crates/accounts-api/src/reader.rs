@@ -39,6 +39,8 @@ pub struct Profile {
     pub username: Option<String>,
     #[serde(rename = "finishAccount", skip_serializing_if = "Option::is_none")]
     pub finish_account: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub helpers: Option<bool>,
     pub permissions: ReaderPermissions,
 }
 

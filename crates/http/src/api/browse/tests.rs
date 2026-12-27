@@ -10,7 +10,7 @@ pub(in crate::api) mod linked;
 mod older;
 mod printed;
 mod signed_out;
-mod stocked;
+pub(in crate::api) mod stocked;
 mod whole_covers;
 
 use super::rank::{first_max, most};

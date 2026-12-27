@@ -38,7 +38,7 @@ fn walk() -> Walk {
     assert_eq!(number(&migrations()[0].version), 1);
     let versions: BTreeSet<u64> = migrations().iter().map(|m| number(&m.version)).collect();
     assert!(
-        readers::HISTORY.iter().all(|(at, _)| versions.contains(at)),
+        readers::history().all(|(at, _)| versions.contains(at)),
         "every seeded schema exists"
     );
     let mut expected = BTreeMap::new();
@@ -108,7 +108,7 @@ fn every_table_is_checked_or_says_why_not() {
         .collect();
     assert!(
         missing.is_empty(),
-        "Seed each new table in readers::HISTORY and add a fact, or give the reason in coverage::NOT_READER_DATA: {missing:?}"
+        "Seed each new table in readers::history and add a fact, or give the reason in coverage::NOT_READER_DATA: {missing:?}"
     );
     assert_eq!(
         unchecked.difference(&tables).count(),

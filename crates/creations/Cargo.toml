@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-creations"
+description = "What people make for themselves, as data: reads, checks, describes, tries and runs it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
+wordperch-creations-api = { path = "../creations-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-creations-api = { path = "../creations-api", features = ["contract"] }

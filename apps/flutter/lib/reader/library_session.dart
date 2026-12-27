@@ -21,6 +21,7 @@ import '../data/cover_line.dart';
 import '../data/cover_size.dart';
 import '../data/discovery.dart';
 import '../data/films.dart';
+import '../data/helpers.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
 import '../data/notebook.dart';
@@ -201,6 +202,7 @@ class LibrarySession extends ChangeNotifier {
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
+  late final helpers = HelperDesk(api, changed: () => unawaited(lookAgain()));
   late final notebook = Notebook(notes);
   PageDesk? _pageDesk;
   PageDesk get pages => _pageDesk ??= PageDesk(
@@ -233,7 +235,7 @@ class LibrarySession extends ChangeNotifier {
   final readingSpot = ValueNotifier<ReadingSpot?>(null);
   final resumeShown = ValueNotifier<String?>(null);
   bool hasOpenedBook = false, phoneResume = false;
-  void Function(CatalogBook book)? readBook;
+  void Function(CatalogBook book)? readBook, showBook;
   ValueChanged<String>? searchFor;
   bool Function()? endFind;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
@@ -300,6 +302,7 @@ class LibrarySession extends ChangeNotifier {
   Discovery? _filled;
   Arrival? _arriving;
   Arrival? get arriving => _arriving;
+  String? _language;
   bool _asking = false;
   bool get asking => _asking;
 
@@ -307,11 +310,20 @@ class LibrarySession extends ChangeNotifier {
     if (_home case final existing?) return existing;
     _asking = true;
     return _show(
-      Discovery.load(api).onError<ApiFailure>((_, _) {
+      Discovery.load(api, language: _language).onError<ApiFailure>((_, _) {
         _arriving = Arrival.slow;
         return _filled!;
       }, test: (e) => e.unavailable && _filled != null),
     );
+  }
+
+  void speak(String language, int wpm) {
+    helpers.speak(language, wpm);
+    final before = _language;
+    _language = language;
+    if (before != null && before != language && _home != null) {
+      unawaited(lookAgain());
+    }
   }
 
   Future<bool> _unsent(ReadingSpot? spot) async {
@@ -355,7 +367,7 @@ class LibrarySession extends ChangeNotifier {
     final before = _home;
     final Discovery found;
     try {
-      found = await Discovery.load(api);
+      found = await Discovery.load(api, language: _language);
     } on Object catch (_) {
       return;
     }
@@ -387,6 +399,9 @@ class LibrarySession extends ChangeNotifier {
       if (request == _home && !_disposed) {
         if (result.hasBooks) _filled = result;
         unawaited(_shelve(result));
+        if (result.helpers?.cards.isNotEmpty ?? false) {
+          unawaited(helpers.keepTime());
+        }
         _readingOrder = List.unmodifiable({
           ?result.featured?.id,
           for (final book in result.reading) book.id,
@@ -532,6 +547,7 @@ class LibrarySession extends ChangeNotifier {
     _disposed = true;
     elsewhere.close();
     _adding?.dispose();
+    helpers.dispose();
     music.dispose();
     trailers.dispose();
     films.dispose();

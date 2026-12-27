@@ -47,6 +47,7 @@ fn item(id: &str, kind: &str, at: i64) -> Item {
         unread: true,
         waits_for: None,
         device_id: None,
+        helper_id: None,
     }
 }
 

@@ -28,6 +28,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.video => Icons.movie_outlined,
     OwnerPlace.address => Icons.public_rounded,
     OwnerPlace.updates => Icons.refresh,
+    OwnerPlace.helpers => Icons.lightbulb_outline,
   };
 
   String title(ReaderStrings w) => switch (this) {
@@ -51,6 +52,7 @@ extension OwnerPlaceLook on OwnerPlace {
     OwnerPlace.video => w.screenVideo,
     OwnerPlace.address => w.addressTitle,
     OwnerPlace.updates => w.adminUpdates,
+    OwnerPlace.helpers => w.helpersTitle,
   };
 
   ReaderLocation location(ReaderStrings w) =>

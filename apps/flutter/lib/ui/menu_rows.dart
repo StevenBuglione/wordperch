@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ class MenuRows<T> extends StatelessWidget {
     this.enter,
     this.turned,
     this.heading,
+    this.atChosen = false,
     super.key,
   });
   final List<GlassMenuItem<T>?> items;
@@ -31,6 +33,7 @@ class MenuRows<T> extends StatelessWidget {
   final void Function(GlassMenuItem<T> item, BuildContext row)? enter;
   final Animation<double>? turned;
   final String? heading;
+  final bool atChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +79,12 @@ class MenuRows<T> extends StatelessWidget {
           ],
           ?parent?.body,
           for (final item in rows)
-            if (item == null) _Rule(look) else _row(look, item),
+            if (item == null)
+              _Rule(look)
+            else if (atChosen && (item.checked ?? false))
+              _InView(_row(look, item))
+            else
+              _row(look, item),
         ],
       ),
     );
@@ -164,6 +172,27 @@ class MenuRows<T> extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _InView extends StatefulWidget {
+  const _InView(this.child);
+  final Widget child;
+
+  @override
+  State<_InView> createState() => _InViewState();
+}
+
+class _InViewState extends State<_InView> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(Scrollable.ensureVisible(context, alignment: .5));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _Line extends StatelessWidget {

@@ -109,7 +109,11 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     others: Others,
 ) -> Result<File> {
     let o = options_checked(options)?;
-    let Others { notebook, recordings } = others;
+    let Others {
+        notebook,
+        recordings,
+        helpers,
+    } = others;
     let mut names = archive::Names::new(db);
     let full = archive::archive::<L>(db, principal, now)?;
     let full = archive::Archive { recordings, ..full };
@@ -118,6 +122,7 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         None => full,
     };
     archive.notebook = notebook.archived;
+    archive.helpers = helpers;
     let archive_json = archive::pretty(&archive).map_err(failed)?;
     let stem = match &o.book {
         Some(book) => format!(
