@@ -188,6 +188,11 @@ async fn a_collection_someone_shares_is_read_and_never_written_to() {
         [&shelves.stocked.ada],
     );
     shelves.stocked.run(
+        "INSERT INTO reader_account(principal_id,username,password_hash,recovery_verifier,changed_at,legacy_sign_in)
+         VALUES('someone-else','mae','made-up',randomblob(32),1,0)",
+        [],
+    );
+    shelves.stocked.run(
         "INSERT INTO reader_shelf(id,principal_id,kind,name,shared,position,created_at,updated_at)
          VALUES('maes-books','someone-else','collection','Mae',1,1,1,1)",
         [],
@@ -198,6 +203,7 @@ async fn a_collection_someone_shares_is_read_and_never_written_to() {
     };
     assert_eq!((offered("reading-order").await, offered("keep-finished").await), (2, 1));
     let theirs = json!([{ "place": "choices.shelf", "value": "maes-books" }]);
-    let preview = shelves.preview("keep-finished", theirs).await;
-    assert_eq!(turned(&preview, "choices.shelf")["lost"], true);
+    let asked = json!({ "example": "keep-finished", "changes": theirs, "zone": super::ZONE });
+    let (status, body) = shelves.ask("POST", &format!("{PATH}/preview"), asked).await;
+    assert_eq!((status, &body["code"]), (422, &json!("invalid_helper")));
 }
