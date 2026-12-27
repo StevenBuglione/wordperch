@@ -82,12 +82,16 @@ class DiscoveryView extends StatelessWidget {
       failure: (e) => Arrived(
         child: session.api.isDisplay && CouchFailure.silent(e)
             ? Unreached(session.api, session.refresh)
-            : e is ApiFailure && (e.libraryRejected || e.unavailable)
-            ? HomeStatus(session, failed: true, reconnect: e.libraryRejected)
+            : e is ApiFailure && (_refused(e) || e.unavailable)
+            ? HomeStatus(session, failed: true, reconnect: _refused(e))
             : Notice(humanError(e), retry: session.refresh),
       ),
     ),
   );
+
+  bool _refused(ApiFailure failure) =>
+      failure.libraryRejected ||
+      failure.code == 'no_library' && session.reader.libraryAvailable;
 
   Widget _shelves(BuildContext context, Discovery home) {
     final d = displayOf(context), book = home.featured;
