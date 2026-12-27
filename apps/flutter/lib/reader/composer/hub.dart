@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/free_models.dart';
+import '../../data/reading_models.dart';
 import '../../domain/chat_attachment.dart';
 import '../../kit.dart';
 import '../chat/phone_sheet.dart';
@@ -12,6 +13,7 @@ import '../chat/terms.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../intelligence/accounts.dart';
+import '../intelligence/missing_account.dart';
 import '../library_session.dart';
 import '../live/talk.dart';
 import '../phone_chrome.dart';
@@ -98,6 +100,13 @@ class ChatHub {
 
   Future<void> connect() async {
     desk.focus.unfocus();
+    final chat = desk.chat, models = chat.models;
+    final picked = desk.unconnected
+        ? null
+        : chat.selected?.id.account ??
+              models?.missing(chat.thread, mode: chat.mode);
+    if (picked != null && await _choosesAnother(picked)) return;
+    if (!context.mounted) return;
     final w = context.words;
     final reason = desk.unconnected
         ? '${w.composerNeedsAccount} ${w.composerWithoutAccount}'
@@ -113,6 +122,29 @@ class ChatHub {
       ),
     );
     await desk.chat.refreshModels();
+  }
+
+  Future<bool> _choosesAnother(String picked) async {
+    final ModelSettings known;
+    try {
+      known = await ReadingModels(session.api, session.reader.id).read();
+    } on Object catch (_) {
+      return false;
+    }
+    if (!known.isMissing(picked) || !context.mounted) return false;
+    final name = known.find(picked)?.service;
+    final another = await showPanel<bool>(
+      context,
+      Builder(
+        builder: (panel) => MissingAccount(
+          name,
+          choose: () => Navigator.pop(panel, true),
+          reset: null,
+        ),
+      ),
+    );
+    if ((another ?? false) && context.mounted) await models(context);
+    return true;
   }
 
   Future<void> models(BuildContext button) async {

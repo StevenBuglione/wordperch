@@ -147,33 +147,23 @@ impl Threads {
             return Ok(threads);
         }
         let mine = accounts(db)?;
-        let known = |choice: &Option<ModelChoice>| choice.as_ref().is_some_and(|c| mine.ids.contains(&c.account));
-        if threads.iter().all(|t| known(&t.choice)) {
+        if threads.iter().all(|t| t.choice.is_some()) {
             return Ok(threads);
         }
-        let picked = chosen(db, reader)?;
-        let fallback = mine
-            .settings_default
-            .clone()
-            .filter(|d| mine.ids.contains(d))
-            .or_else(|| mine.ids.first().cloned())
-            .map(ModelChoice::account);
-        let last = picked
-            .into_iter()
-            .map(|(_, choice)| choice)
-            .find(|c| mine.ids.contains(&c.account))
-            .or(fallback);
+        let mut used = chosen(db, reader)?.into_iter().map(|(_, choice)| choice);
+        let known = |choice: &ModelChoice| mine.ids.contains(&choice.account);
+        let picked = mine.settings_default.clone().filter(|d| d.starts_with(ACCOUNT_PREFIX));
+        let default = if let Some(picked) = picked {
+            used.next().filter(known).or(Some(ModelChoice::account(picked)))
+        } else {
+            used.find(known)
+                .or_else(|| mine.ids.first().cloned().map(ModelChoice::account))
+        };
         Ok(threads
             .into_iter()
-            .map(|t| {
-                if known(&t.choice) {
-                    t
-                } else {
-                    Thread {
-                        choice: last.clone(),
-                        ..t
-                    }
-                }
+            .map(|t| Thread {
+                choice: t.choice.or_else(|| default.clone()),
+                ..t
             })
             .collect())
     }

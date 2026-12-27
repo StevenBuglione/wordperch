@@ -158,9 +158,7 @@ fn account_problem(reason: &str) -> Option<&'static str> {
         "openrouter_spend_limits_required" => {
             "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
         }
-        "intelligence_account_required" => {
-            "The AI account you chose for this isn’t offered by your server any more. Choose another in Settings, under Intelligence. Nothing was sent."
-        }
+        "intelligence_account_required" => "The AI account you chose isn’t connected any more. Nothing was sent.",
         "remote_provider_consent_required" => {
             "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. Nothing was sent."
         }

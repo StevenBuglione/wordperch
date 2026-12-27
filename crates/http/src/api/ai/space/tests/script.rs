@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 
 use serde_json::{Value, json};
@@ -78,6 +78,13 @@ pub(in crate::api) struct Script {
     pub(in crate::api) reached: Notify,
     pub(in crate::api) hold: Mutex<Option<std::sync::mpsc::Receiver<()>>>,
     pub(in crate::api) release: Mutex<Option<std::sync::mpsc::Sender<()>>>,
+    pub(in crate::api) standing: Mutex<HashMap<String, Standing>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::api) enum Standing {
+    SignedOut,
+    Starting,
 }
 
 struct Scripted {
@@ -186,7 +193,20 @@ impl AccountProvider for Scripted {
     }
 
     fn status<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
-        Box::pin(async { Ok(AccountStatus::Connected) })
+        let standing = self
+            .script
+            .standing
+            .lock()
+            .unwrap()
+            .get(self.declaration.id.as_ref())
+            .copied();
+        Box::pin(async move {
+            match standing {
+                Some(Standing::SignedOut) => Ok(AccountStatus::SignedOut),
+                Some(Standing::Starting) => Err(Failure::new(Problem::Unavailable)),
+                None => Ok(AccountStatus::Connected),
+            }
+        })
     }
 
     fn begin_sign_in<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
