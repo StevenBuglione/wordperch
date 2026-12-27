@@ -271,7 +271,10 @@ fi
         self.assertEqual("FAIL", self.last_line().split()[0])
 
     def test_what_no_busy_machine_causes_is_never_repeated(self):
-        for mode, words in (("rust-check-lints", "its lints failed"), ("review-format", "more than the app's tests failed")):
+        for mode, words in (("rust-check-lints", "its lints failed"), ("review-format", "more than the app's tests failed"),
+                            ("rust-ship", "its ship lane failed"), ("native", "its android lane failed"),
+                            ("missing-native", "its android lane failed"), ("reader", "its reader lane failed"),
+                            ("rust-conformance-build", "its build lane failed")):
             with self.subTest(mode=mode):
                 self.refuses(self.failed_once(mode), words)
 

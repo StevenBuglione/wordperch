@@ -9,7 +9,7 @@
 #
 # --again is for a failure that may be the busy machine's. It needs a last record of exactly that commit that is a FAIL
 # with named lanes. It repeats those, and the browser and coverage steps that had no turn because of them. It refuses a
-# second repeat, and a failure of the lints, the format or the analysis, which no machine can cause. Its record says what
+# second repeat, and a failure of the lints, the format, the analysis or a build, which no machine can cause. Its record says what
 # was repeated and what failed first, and both outputs stay:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | [<lanes that failed again>, ]repeated: <lanes> | first run <time> failed: <lanes>
 #
@@ -79,7 +79,8 @@ plan_repeat() {
   for name in $failed; do
     case $name in
       lints) refuse "its lints failed, which no busy machine causes" ;;
-      build|rust|ship|flutter|android|reader|server|compare|files|perf) lanes+=("$name") ;;
+      build|ship|android|reader) refuse "its $name lane failed, which only builds, and no busy machine causes that" ;;
+      rust|flutter|server|compare|files|perf) lanes+=("$name") ;;
       clone|browser|coverage) ;;
       *) refuse "its record names no lane but \"$failed\"" ;;
     esac
@@ -97,7 +98,7 @@ plan_repeat() {
   ! grep -q "^main-gate: the app's tests failed in a browser$" "$first" || turns+=" app"
   if (( ${#lanes[@]} )) || grep -q '^main-gate: the web reader failed in a browser$' "$first"; then
     turns+=" builder reader"
-    [[ " ${lanes[*]} " == *" reader "* ]] || lanes+=(reader)
+    lanes+=(reader)
     [[ " $failed " == *" browser "* ]] || repeated+=" browser"
     git -C "$repo" grep -q -e '--only LANE' "$wanted" -- tools/dev/flutter-gate ||
       refuse "its own tools/dev/flutter-gate can't run single lanes yet"
