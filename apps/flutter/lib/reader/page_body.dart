@@ -86,8 +86,33 @@ class _PageBody extends State<PageBody> {
     );
   }
 
+  ({(String, int, int) page, ReadRange words})? _left;
+
+  ReadRange? _again((String, int, int) page) {
+    final left = _left;
+    if (left == null) return null;
+    final (href, start, end) = left.page;
+    final at = widget.reader.offset;
+    if (href != page.$1 || at < start || at >= end) {
+      _left = null;
+      return null;
+    }
+    if (left.page != page) return null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_left == left) _left = null;
+    });
+    return left.words;
+  }
+
   void _outgrow() {
-    if (_selection == null) return;
+    final picked = _selection, page = selectedPage;
+    if (picked == null) return;
+    if (page != null && picked.isValid && !picked.isCollapsed) {
+      _left = (
+        page: page,
+        words: (start: page.$2 + picked.start, end: page.$2 + picked.end),
+      );
+    }
     _selection = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) selection = _selection;
@@ -95,6 +120,7 @@ class _PageBody extends State<PageBody> {
   }
 
   void letGo() {
+    _left = null;
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
@@ -243,12 +269,14 @@ class _PageBody extends State<PageBody> {
                 _outgrow();
                 selectedPage = visible;
               }
+              final again = selection == null ? _again(visible) : null;
               if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
                 if (_turner.currentState case final turner? when turns) {
                   return turner.turn(next: next);
                 }
                 widget.turned?.call();
+                _left = null;
                 if (selection != null) setState(() => selection = null);
                 if (next) {
                   if (page.end < r.text.length) {
@@ -410,6 +438,7 @@ class _PageBody extends State<PageBody> {
                 actions: actions,
                 copy: (from, to) =>
                     copyPassage(context, r.text, picks(), from, to),
+                again: again,
               );
               Widget passage(
                 int section,

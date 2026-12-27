@@ -8,10 +8,10 @@ import 'support/phone_tour.dart';
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  for (final (window, screen, beside) in const [
-    ('a phone', Size(402, 874), false),
-    ('an upright tablet', Size(834, 1194), true),
-    ('a tablet on its side', Size(1194, 834), true),
+  for (final (window, screen) in const [
+    ('a phone', Size(402, 874)),
+    ('an upright tablet', Size(834, 1194)),
+    ('a tablet on its side', Size(1194, 834)),
   ]) {
     for (final panel in const ['Add note', 'Look up', 'Ask', 'Explain']) {
       testWidgets('Back from $panel on picked words finds the page as it was '
@@ -56,8 +56,12 @@ void main() {
           expect(find.byType(ReadingPage), findsOneWidget);
           expect((r.section, r.offset, r.visiblePage), place);
           expect(r.playing, isFalse);
-          final repaged = beside && const {'Ask', 'Explain'}.contains(panel);
-          if (!repaged) expect(picked(), words);
+          expect(picked(), words);
+          expect(r.openOver.any, isTrue);
+          await tester.binding.handlePopRoute();
+          await tour.settle(20);
+          expect(r.openOver.any, isFalse);
+          expect(find.byType(ReadingPage), findsOneWidget);
         });
       });
     }

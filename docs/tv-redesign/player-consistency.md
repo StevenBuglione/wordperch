@@ -106,7 +106,7 @@ With the row showing, Left and Right move along it.
 - **Read on your TV.** The TV carries on aloud only when the book was playing on the phone at that moment, and otherwise it opens the book paused at its place, with Play in focus when its way is Listen.
 - **Continue Watching.** A tap on a film there means "go on watching" and plays it.
 - **The next chapter.** After you have started a book, Focus and Listen go on into the next chapter as described under [Focus on a phone](ux-lockdown-handoff.md#focus-on-a-phone).
-- **Place.** Changing mode keeps the exact word, and going back to Page returns to the same page. Closing a sheet, a note or an answer returns to the same place. Words that were picked stay picked, except where Ask or Explain opened beside the page on a tablet and the page was laid out again.
+- **Place.** Changing mode keeps the exact word, and going back to Page returns to the same page. Closing a sheet, a note or an answer returns to the same place. Words that were picked stay picked. Where Ask or Explain opens beside the page on a tablet and lays it out again, they are picked again once the page is back.
 
 ## Interaction count
 
