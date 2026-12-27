@@ -54,6 +54,7 @@ pages = [
 
 # The other checks of those pages. tools/dev/main-gate runs them once a day.
 daily = [
+  "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
   "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
@@ -76,9 +77,9 @@ daily = [
   "tests/integration/flutter_independent_accounts.py",
   "tests/integration/flutter_install.py",
   "tests/integration/flutter_language.py",
+  "tests/integration/flutter_large_library.py",
   "tests/integration/flutter_layout.py",
   "tests/integration/flutter_letters.py",
-  "tests/integration/flutter_large_library.py",
   "tests/integration/flutter_library_recovery.py",
   "tests/integration/flutter_listen.py",
   "tests/integration/flutter_loans.py",
@@ -116,6 +117,7 @@ daily = [
   "tests/integration/flutter_voice.py",
   "tests/integration/note_suggestions.py",
   "tests/integration/opening_memory.py",
+  "tests/integration/opening_page.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",

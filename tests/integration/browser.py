@@ -2,12 +2,17 @@
 
 Every check starts its browsers here, so a result names the browser it came from. CHROME_BIN, WEBKIT_BIN and
 FIREFOX_BIN choose the program for each engine; without them Playwright uses its own. After each launch the browser
-runs a script that tells the engines apart by what they can do, and a check stops if another engine answers.
+runs a script that tells the engines apart by what they can do, and a check stops if another engine answers. No browser
+started here can reach this computer's speakers (tools/dev/silent.py).
 
 Server checks share this code and run in the gate, where Playwright isn't installed.
 """
 import os
+from pathlib import Path
 import sys
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "tools/dev"))
+from silent import silenced  # noqa: E402  Before Playwright starts anything.
 
 try:
     from playwright.async_api import async_playwright as _async_playwright, expect as async_expect
@@ -99,10 +104,8 @@ def _show_newest(browser, asked, prepared):
 def _options(name, options):
     program = os.environ.get(PROGRAMS[name])
     # On a full computer a browser took more than 90 s to start. Only one that never comes is a fault.
-    if name == "chromium":
-        # Checks run on computers where people listen.
-        options = {**options, "args": [*(options.get("args") or ()), "--mute-audio"]}
-    return {"timeout": 600_000, **options, "executable_path": options.get("executable_path") or program or None}
+    return {"timeout": 600_000, **options, "executable_path": options.get("executable_path") or program or None,
+            "env": silenced(options.get("env"))}
 
 
 def _confirm(name, answered, version):
