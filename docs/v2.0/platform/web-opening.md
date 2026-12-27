@@ -31,7 +31,7 @@ The app's start comes before the scene. Measured on 27 December 2026 with build 
 | SwiftShader, which draws where there is no graphics chip, first visit | 1.16 s (12) | 1.75 s (6) | 1.25 s (6) |
 | the same, return visit | 1.11 s (12) | 1.72 s (6) | 1.14 s (6) |
 
-On the NVIDIA card the scene was never turned away: the four pictures took 8 to 30 ms, and in one visit 207 ms and then 5 ms. SwiftShader took 55 ms or more.
+On the NVIDIA card the scene was never turned away: the four pictures took 8 to 30 ms, and in one visit 207 ms and then 5 ms. SwiftShader took 51 ms or more, also the second time.
 
 A test has to say what draws. A sandbox that hides `/dev/nvidia*` leaves a browser with software, although its settings ask for the card.
 
