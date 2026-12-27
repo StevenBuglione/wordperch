@@ -157,6 +157,17 @@ pub mod video_artwork {
     });
 }
 
+pub mod video_subtitles {
+    wasmtime::component::bindgen!({
+        world: "video-subtitles-host",
+        path: "../../plugins/draft",
+        exports: { default: async },
+        with: {
+            "wordperch:draft/video-types": super::video::wordperch::draft::video_types,
+        },
+    });
+}
+
 pub mod folders {
     wasmtime::component::bindgen!({
         world: "folders-host",

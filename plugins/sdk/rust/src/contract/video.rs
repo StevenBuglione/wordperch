@@ -4,7 +4,7 @@ use super::{Checked, Finding};
 use crate::Plugin;
 use crate::draft::video::{
     FILE, Item, Kind, LONGEST_ID, LONGEST_SUMMARY, LONGEST_TITLE, Listed, MOST_ITEMS, MOST_LISTED, PicturePlace, Video,
-    VideoArtwork, VideoDetails, VideoFailure, VideoFile,
+    VideoArtwork, VideoDetails, VideoFailure, VideoFile, VideoSubtitles,
 };
 use crate::manifest::{VIDEO, VideoPart};
 use crate::test_host::TestHost;
@@ -294,6 +294,50 @@ where
     Ok(())
 }
 
+pub fn every_subtitle_file_can_be_opened<P>(host: fn() -> TestHost<P>) -> Checked
+where
+    P: Plugin + Video + VideoSubtitles + Default,
+{
+    let host = host();
+    declares(&host, VideoPart::Subtitles, "SUBTITLES")?;
+    let items = described(&host)?;
+    let ids = all_ids(&host)?;
+    let found = host.subtitles(&ids).or_else(|failure| {
+        wrong(
+            &format!("subtitles() failed for ids the catalogue listed: {failure:?}"),
+            "Leave out an item without subtitles beside it.",
+        )
+    })?;
+    if found.iter().all(|one| one.files.is_empty()) {
+        return wrong(
+            "nothing has subtitles beside it, so none can be checked",
+            "Put an .srt file beside a film in the test host's folder.",
+        );
+    }
+    for one in &found {
+        let item = items.iter().find(|item| item.id == one.id);
+        for file in &one.files {
+            let made_for = |item: &Item| item.versions.iter().any(|version| version.id == file.version);
+            if !item.is_some_and(made_for) {
+                return wrong(
+                    &format!(
+                        "subtitles() names a version '{}' that '{}' doesn't have",
+                        file.version, one.id
+                    ),
+                    "Return the id of one of the item's versions.",
+                );
+            }
+            if !host.holds(&file.place.folder, &file.place.path, &file.place.stamp) {
+                return wrong(
+                    &format!("subtitles() names a file for '{}' that isn't in the folder", one.id),
+                    "Return the folder, path and stamp exactly as the walk gave them.",
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 #[macro_export]
 macro_rules! video_contract {
     ($host:ident, file $(, $part:ident)*) => {
@@ -320,6 +364,11 @@ macro_rules! __video_part_contract {
     ($host:ident, artwork) => {
         $crate::__contract_tests! { video_artwork_contract, "video", $host, $crate::contract::video;
             every_picture_can_be_opened,
+        }
+    };
+    ($host:ident, subtitles) => {
+        $crate::__contract_tests! { video_subtitles_contract, "video", $host, $crate::contract::video;
+            every_subtitle_file_can_be_opened,
         }
     };
 }

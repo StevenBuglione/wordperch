@@ -1848,8 +1848,8 @@ final class ApiCalls {
     return _decode(() => ShelfBook.fromJson(_json(reply) as Json));
   }
 
-  Future<ReadingCopy> prepareBook({required String id, String? opening, String? reader}) async {
-    final reply = await api.call(Operation.prepareBook, path: {'id': id}, query: {'opening': ?opening}, reader: reader);
+  Future<ReadingCopy> prepareBook({required String id, String? copy, String? opening, String? reader}) async {
+    final reply = await api.call(Operation.prepareBook, path: {'id': id}, query: {'copy': ?copy, 'opening': ?opening}, reader: reader);
     return _decode(() => ReadingCopy.fromJson(_json(reply) as Json));
   }
 
@@ -3036,6 +3036,10 @@ final class ApiCalls {
   Future<VideoSubtitles> playSubtitles({required String part, String? ticket, String? reader}) async {
     final reply = await api.call(Operation.playSubtitles, path: {'part': part}, query: {'ticket': ?ticket}, reader: reader);
     return _decode(() => VideoSubtitles.fromJson(_json(reply) as Json));
+  }
+
+  Future<Reply> playSubtitleFile({required String part, required String track, String? ticket, String? reader}) async {
+    return api.call(Operation.playSubtitleFile, path: {'part': part, 'track': track}, query: {'ticket': ?ticket}, reader: reader);
   }
 
   Future<VideoShelf> displayVideo({String? kind, String? query, String? order, String? after, int? limit, String? reader}) async {

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use wordperch_content::contents::{Contents, Entry};
-use wordperch_reading_api::printed::Stretch;
+use wordperch_reading_api::printed::{Stretch, whole_chapters};
 
 use super::super::Api;
 use super::super::prepare::contents::{self, Named, Place};
@@ -22,16 +22,16 @@ pub(super) async fn name<S: Services>(api: &Arc<Api<S>>, detail: &mut BookDetail
         });
     }
     let printed = contents::printed(api, &edition).await;
-    detail.printed_chapters = printed.iter().filter_map(start).collect();
+    detail.printed_chapters = whole_chapters(&printed).into_iter().filter_map(start).collect();
     say_printed(&edition, printed, &mut detail.book);
 }
 
-fn start(stretch: &Stretch) -> Option<PrintedStart> {
-    let title = stretch.title.clone().filter(|_| stretch.starts)?;
+fn start(stretch: Stretch) -> Option<PrintedStart> {
+    let title = stretch.title.filter(|_| stretch.starts)?;
     Some(PrintedStart {
         title,
         number: stretch.number,
-        href: stretch.href.clone(),
+        href: stretch.href,
         offset: stretch.offset,
         listed: stretch.listed,
     })

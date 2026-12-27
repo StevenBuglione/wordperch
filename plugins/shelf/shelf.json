@@ -169,7 +169,8 @@
       ],
       "know": [
         "It finds MP4, M4V, MOV, WebM and MKV files. MP4 plays everywhere.",
-        "Name a film's folder like Tide (2020) and put trailer.mp4, poster.jpg and fanart.jpg inside. An .nfo file adds what it is about."
+        "Name a film's folder like Tide (2020) and put trailer.mp4, poster.jpg and fanart.jpg inside. An .nfo file adds what it is about.",
+        "Subtitles beside a film are found too: name them like Tide (2020).en.srt, or put them in a folder called Subs."
       ],
       "sees": [
         "The names of the files in the folders you choose, and what .nfo files beside your films say. It can't change them, and nothing leaves your server."

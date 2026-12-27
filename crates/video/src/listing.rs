@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use wordperch_video_api::{
     Changes, ClipKind, Description, Entry, Failure, File, Item, Kind, MOST_ITEMS, MOST_OF_A_SOURCE, Picture, Source,
+    Subtitles,
 };
 
 async fn rows(source: &dyn Source) -> Result<BTreeMap<String, String>, Failure> {
@@ -43,16 +44,26 @@ async fn files(source: &dyn Source, item: &Item) -> Result<Vec<File>, Failure> {
     Ok(files)
 }
 
-type Told = BTreeMap<String, (Option<Description>, Vec<Picture>)>;
+#[derive(Default)]
+struct More {
+    description: Option<Description>,
+    pictures: Vec<Picture>,
+    subtitles: Vec<Subtitles>,
+}
+
+type Told = BTreeMap<String, More>;
 
 async fn told(source: &dyn Source, asked: &[String]) -> Result<Told, Failure> {
     let mut told = Told::new();
     for one in source.details(asked).await? {
         let id = one.id.clone();
-        told.entry(id).or_default().0 = Some(one);
+        told.entry(id).or_default().description = Some(one);
     }
     for one in source.artwork(asked).await? {
-        told.entry(one.id).or_default().1 = one.pictures;
+        told.entry(one.id).or_default().pictures = one.pictures;
+    }
+    for one in source.subtitles(asked).await? {
+        told.entry(one.id).or_default().subtitles = one.files;
     }
     Ok(told)
 }
@@ -70,12 +81,13 @@ pub(crate) async fn gather(source: &dyn Source, known: &BTreeMap<String, String>
         for item in items {
             gone.remove(&item.id);
             let files = files(source, &item).await?;
-            let (description, pictures) = told.remove(&item.id).unwrap_or_default();
+            let more = told.remove(&item.id).unwrap_or_default();
             entries.push(Entry {
                 item,
                 files,
-                description,
-                pictures,
+                description: more.description,
+                pictures: more.pictures,
+                subtitles: more.subtitles,
             });
         }
     }

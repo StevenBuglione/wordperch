@@ -8266,6 +8266,12 @@
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {
+            "name": "copy",
+            "in": "query",
+            "description": "One of the book's copies, to read that one from now on. Without it, the copy last read opens, or the first in the order of the libraries.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
             "name": "opening",
             "in": "query",
             "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
@@ -13861,7 +13867,7 @@
       ],
       "get": {
         "operationId": "playSubtitles",
-        "summary": "The subtitles inside what is playing, whole.",
+        "summary": "The subtitles inside what is playing and in files beside it, whole.",
         "parameters": [
           {
             "name": "ticket",
@@ -13875,6 +13881,48 @@
           "200": {
             "description": "Every track whose text can be read",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoSubtitles"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/play/{part}/subtitles/{track}": {
+      "parameters": [
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "track",
+          "in": "path",
+          "required": true,
+          "description": "The file, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "playSubtitleFile",
+        "summary": "One file with subtitles beside what is playing, as WebVTT.",
+        "description": "SubRip files and older text encodings are changed to WebVTT in UTF-8.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtitles",
+            "content": {"text/vtt": {"schema": {"type": "string", "format": "binary"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -16254,7 +16302,7 @@
       },
       "AdminHome": {
         "type": "object",
-        "required": ["ai", "aiAvailable", "holidays", "themes", "dates", "today", "tomorrow"],
+        "required": ["ai", "aiAvailable", "themes", "dates", "today", "tomorrow"],
         "properties": {
           "ai": {"type": "boolean", "description": "Always false. Home never asks an AI."},
           "aiAvailable": {"type": "boolean", "description": "Always false. Home never asks an AI."},
@@ -16262,7 +16310,7 @@
           "pinned": {"type": ["string", "null"]},
           "holidays": {
             "type": "boolean",
-            "description": "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do."
+            "description": "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do. A server from before this left it out and can't change it."
           },
           "themes": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeTheme"}},
           "dates": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeDate"}},
@@ -16283,7 +16331,7 @@
       },
       "AdminHomeDate": {
         "type": "object",
-        "required": ["id", "title", "starts", "ends", "words", "yearly", "off"],
+        "required": ["id", "title", "starts", "ends", "words", "off"],
         "properties": {
           "id": {"type": "string"},
           "title": {"type": "string"},
@@ -16296,7 +16344,7 @@
           },
           "yearly": {
             "type": "boolean",
-            "description": "Whether it comes back every year. The dates are those of the first time."
+            "description": "Whether it comes back every year. The dates are those of the first time. Left out by a server from before this, where no date does."
           },
           "off": {"type": "boolean"}
         }
@@ -18716,6 +18764,21 @@
           }
         }
       },
+      "BookCopy": {
+        "type": "object",
+        "required": ["id", "library"],
+        "properties": {
+          "id": {"type": "string", "description": "Send it as copy when preparing the book, to read this one."},
+          "library": {"type": "string", "description": "The library's name."},
+          "format": {"type": "string", "description": "epub, pdf or comic, when the library says so."},
+          "bytes": {
+            "type": "integer",
+            "description": "The size of the file, known once the server has fetched it.",
+            "minimum": 0,
+            "format": "int64"
+          }
+        }
+      },
       "BookDetail": {
         "type": "object",
         "required": ["book", "canRead", "sections", "enrichments", "notes"],
@@ -18747,6 +18810,15 @@
           "ownCover": {
             "$ref": "#/components/schemas/BookOwnCover",
             "description": "The cover someone chose for the book, and what is beneath it. Absent on a display."
+          },
+          "copies": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookCopy"},
+            "description": "The copies this reader can read, the one Read opens first. Left out when there is no choice."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only someone who read it still finds it, with their notes."
           }
         }
       },
@@ -18834,6 +18906,11 @@
             "description": "Up to 60 highlights, notes and questions no page has used yet, newest first."
           },
           "scrapCount": {"type": "integer"},
+          "unnumbered": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/NoteUnnumbered"},
+            "description": "Where the chapters without a number stand that these pages, questions and scraps name. Absent when they name none."
+          },
           "next": {
             "type": "string",
             "description": "Send it back as before for older scraps; absent when these are the last."
@@ -19911,7 +19988,8 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "As for ReadingCopy."
-          }
+          },
+          "placeElsewhere": {"$ref": "#/components/schemas/PlaceElsewhere", "description": "As for ReadingCopy."}
         }
       },
       "DisplayCandidate": {"$ref": "#/components/schemas/DisplayDevice"},
@@ -19923,6 +20001,11 @@
           "title": {"type": "string"},
           "bookTitle": {"type": "string"},
           "chapter": {"type": "string"},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "body": {"type": "string"},
           "createdAt": {"type": "integer"},
           "kind": {"type": "string"},
@@ -22946,6 +23029,17 @@
           "layout": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
         }
       },
+      "NoteUnnumbered": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": {"type": "string", "description": "The chapter's name in the book's own table of contents."},
+          "after": {
+            "type": "integer",
+            "description": "The number of the last numbered chapter before it. Absent when it comes before them all."
+          }
+        }
+      },
       "NotebookBook": {
         "type": "object",
         "required": ["book", "title", "pages", "notes", "updatedAt"],
@@ -23265,6 +23359,11 @@
         }
       },
       "PersonRole": {"type": "string", "enum": ["admin", "reader"]},
+      "PlaceElsewhere": {
+        "type": "object",
+        "required": ["href", "offset"],
+        "properties": {"href": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}}
+      },
       "PluginChange": {
         "type": "object",
         "required": ["kind", "id", "name", "icon", "to", "how", "at", "canGoBack"],
@@ -24053,6 +24152,11 @@
           "quote": {"type": "string"},
           "body": {"type": "string"},
           "chapter": {"type": ["integer", "null"]},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"},
           "placement": {"type": ["string", "null"]},
@@ -24319,6 +24423,10 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "The reader's place was in another edition of this book and its text isn't in this one word for word: it opens at the section with the same title, else at the start, and the reader is told \"Your place was in another edition\" (#188)."
+          },
+          "placeElsewhere": {
+            "$ref": "#/components/schemas/PlaceElsewhere",
+            "description": "Where the reader last was, when that was in another copy, its passage isn't in this one and this one has an older place of its own. Ask which of the two they want. This is the start of the section with the same title."
           }
         }
       },
@@ -24676,7 +24784,15 @@
             "description": "Names the track while the film is open: letters, digits and hyphens, 40 at most."
           },
           "name": {"type": ["string", "null"]},
-          "language": {"type": ["string", "null"]}
+          "language": {"type": ["string", "null"]},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
         }
       },
       "RestoreStatus": {
@@ -25832,6 +25948,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only Search says so, to someone who read it."
           }
         }
       },
@@ -26993,6 +27113,11 @@
             "minimum": 1
           },
           "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "subtitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoSubtitleFile"},
+            "description": "The files with subtitles beside the film, for a player that finds the ones inside it by itself."
+          },
           "next": {"$ref": "#/components/schemas/VideoCard", "description": "The episode after this one."}
         }
       },
@@ -27050,14 +27175,47 @@
           "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
         }
       },
+      "VideoSubtitleFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "address"],
+        "properties": {
+          "id": {"type": "string", "description": "The id of the same track among all subtitles."},
+          "address": {
+            "type": "string",
+            "description": "Where it is as WebVTT, below the server's address, with the ticket of what plays."
+          },
+          "language": {"type": "string", "description": "A tag such as en or pt-BR."},
+          "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
+        }
+      },
       "VideoSubtitleTrack": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "lines"],
         "properties": {
           "id": {"type": "string"},
-          "language": {"type": "string", "description": "The file's own code, usually three letters."},
+          "language": {
+            "type": "string",
+            "description": "The file's own code, usually three letters, or a tag such as pt-BR."
+          },
           "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          },
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/VideoLine"}}
         }
       },

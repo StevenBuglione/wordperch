@@ -165,13 +165,66 @@ fn a_place_found_word_for_word_opens_there_without_a_message() {
         let carried = open(db, "book", new, NOW + 1);
         assert!(!carried.lost_place);
         assert_eq!(place(db, new), Some(at("chapter-2.xhtml", 12)));
+    });
+}
+
+fn long_ago(db: &Connection, edition: &str) {
+    db.execute(
+        "UPDATE reading_checkpoint SET saved_at=saved_at-600 WHERE edition_id=?",
+        [edition],
+    )
+    .unwrap();
+}
+
+#[test]
+fn going_back_to_a_copy_follows_the_newest_place_by_its_passage() {
+    check(|db, old, new| {
+        open(db, "book", old, NOW);
+        read_to(db, old, "old-2.xhtml", 12);
+        long_ago(db, old);
         read_to(db, new, "watch.xhtml", 11);
+        let carried = open(db, "book", old, NOW + 1);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
+        assert_eq!(place(db, old), Some(at("old-4.xhtml", 11)));
+        let revision = position::checkpoint(db, "ann", old).unwrap().unwrap().revision;
         open(db, "book", old, NOW + 2);
         assert_eq!(
-            place(db, old),
-            Some(at("old-2.xhtml", 12)),
-            "an edition with its own place keeps it"
+            position::checkpoint(db, "ann", old).unwrap().unwrap().revision,
+            revision,
+            "opening it again moves nothing"
         );
+    });
+}
+
+#[test]
+fn an_older_place_in_another_copy_never_moves_the_newest_one() {
+    check(|db, old, new| {
+        read_to(db, new, "watch.xhtml", 11);
+        long_ago(db, new);
+        read_to(db, old, "old-2.xhtml", 12);
+        let carried = open(db, "book", old, NOW);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
+        assert_eq!(place(db, old), Some(at("old-2.xhtml", 12)));
+    });
+}
+
+#[test]
+fn a_newer_place_not_found_is_told_and_moves_nothing_until_the_reader_chooses() {
+    check(|db, old, new| {
+        read_to(db, new, "watch.xhtml", 11);
+        long_ago(db, new);
+        read_to(db, old, "old-2.xhtml", 65);
+        for again in 0..2 {
+            let carried = open(db, "book", new, NOW + again);
+            assert!(carried.lost_place);
+            let there = carried.elsewhere.unwrap();
+            assert_eq!((there.href.as_str(), there.offset), ("chapter-2.xhtml", 0));
+            assert_eq!(place(db, new), Some(at("watch.xhtml", 11)));
+        }
+        read_to(db, new, "watch.xhtml", 12);
+        long_ago(db, old);
+        let carried = open(db, "book", new, NOW + 9);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
     });
 }
 
@@ -427,4 +480,36 @@ fn notes_left_before_editions_were_remembered_stay_left() {
         .collect::<rusqlite::Result<_>>()
         .unwrap();
     assert_eq!(left, [("new".to_owned(), None)]);
+}
+
+fn long_chapter(words: &str) -> Vec<(String, String)> {
+    let told: Vec<String> = (0..400).map(|n| format!("{words} number {n}.")).collect();
+    vec![("one.xhtml".to_owned(), format!("The Harbor\n{}", told.join("\n")))]
+}
+
+#[test]
+fn two_places_in_one_chapter_are_asked_about_only_when_a_page_apart() {
+    let shelf = shelf();
+    shelf
+        .store
+        .write(|db| {
+            let here = stored(db, "here", "book", &long_chapter("The tide came in, count"));
+            let there = stored(db, "there", "book", &long_chapter("La marea subio otra vez, cuenta"));
+            read_to(db, &here, "one.xhtml", 1000);
+            long_ago(db, &here);
+            read_to(db, &there, "one.xhtml", 9000);
+            let carried = open(db, "book", &here, NOW);
+            let asked = carried.elsewhere.unwrap();
+            assert_eq!(asked.href, "one.xhtml");
+            assert!((6000..9000).contains(&asked.offset), "{}", asked.offset);
+            assert_eq!(place(db, &here), Some(at("one.xhtml", 1000)));
+
+            read_to(db, &here, "one.xhtml", asked.offset + 1700);
+            long_ago(db, &here);
+            let near = open(db, "book", &here, NOW + 1);
+            assert_eq!((near.lost_place, near.elsewhere), (true, None));
+            assert_eq!(place(db, &here), Some(at("one.xhtml", asked.offset + 1700)));
+            Ok::<_, Error>(())
+        })
+        .unwrap();
 }

@@ -128,6 +128,7 @@ class CatalogBook {
         _ => null,
       },
       estimate = book['estimate'] == true,
+      unavailable = book['unavailable'] == true,
       percent = book['progressPercent'] as int? ?? 0;
 
   CatalogBook.shelf(wire.ShelfBook book)
@@ -158,6 +159,7 @@ class CatalogBook {
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
+      unavailable = book.unavailable ?? false,
       percent = book.progressPercent ?? 0;
 
   CatalogBook.home(wire.HomeBook book)
@@ -192,6 +194,7 @@ class CatalogBook {
       startedIn = book.startedIn,
       recording = RecordedCopy.of(book.recording),
       estimate = book.estimate ?? false,
+      unavailable = false,
       percent = book.progressPercent;
   final BorrowedCopy? loan;
   final RecordedCopy? recording;
@@ -218,7 +221,7 @@ class CatalogBook {
   final int percent;
   final String? startedIn, chapterTitle;
   int? get chapterSaid => saidNumber(chapter, chapterTitle);
-  final bool estimate;
+  final bool estimate, unavailable;
   int? get share => startedIn == null && percent > 0 ? percent : null;
 }
 

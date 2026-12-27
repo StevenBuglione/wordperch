@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api.dart';
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
 import '../data/diagnostics/reports.dart';
@@ -53,6 +54,7 @@ import 'music/dock.dart';
 import 'music/reading_music.dart';
 import 'note_handoff.dart';
 import 'notes/writing.dart';
+import 'other_copy_place.dart';
 import 'over_reader.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
@@ -514,7 +516,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           downloads: widget.session.downloads,
           offline: widget.session.offline,
           waiting: widget.session.waiting,
-        );
+        ).onError<ApiFailure>((failure, trace) {
+          widget.session.tellGone(widget.book.id, gone: true);
+          Error.throwWithStackTrace(failure, trace);
+        }, test: (failure) => failure.code == 'book_not_found');
     if (widget.startListening && !r.original) {
       r.focus = false;
       r.listening = true;
@@ -600,6 +605,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           (_) => DeviceReports.of(widget.session.api)?.bookOpened(took.elapsed),
         );
       }
+      final asks =
+          r.edition.placeElsewhere != null &&
+          widget.resume == null &&
+          widget.href == null;
       setState(() {
         reader = r;
         _returned = _returns(r);
@@ -613,6 +622,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               );
         carried =
             r.edition.placeNotice != null &&
+            !asks &&
             widget.resume == null &&
             widget.href == null;
       });
@@ -622,15 +632,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (displayOf(context).mobile &&
           returning == null &&
           widget.href == null &&
+          !asks &&
           !carried) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && reader == r) offerLibraryPlace(context, r, load);
         });
       }
-      if (returning == null && widget.href == null) {
+      if (asks || returning == null && widget.href == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && reader == r) {
-            unawaited(settleUnsentPlace(context, r, load));
+            unawaited(
+              asks
+                  ? settleOtherCopy(context, r, load)
+                  : settleUnsentPlace(context, r, load),
+            );
           }
         });
       }

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use wordperch_core::db::Db;
 
-use crate::{Description, Failure, File, Item, Picture, Section, Source};
+use crate::{Description, Failure, File, Item, Picture, Section, Source, Subtitles};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -10,6 +10,7 @@ pub struct Entry {
     pub files: Vec<File>,
     pub description: Option<Description>,
     pub pictures: Vec<Picture>,
+    pub subtitles: Vec<Subtitles>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

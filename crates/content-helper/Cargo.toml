@@ -18,6 +18,8 @@ name = "wordperch-content-helper"
 path = "src/main.rs"
 
 [dependencies]
+# Subtitles beside a film, which are often in the encoding of an older computer.
+encoding_rs = "0.8.44"
 # Pages are encoded here, next to pdfium, so a drawn page never crosses the pipe as raw pixels.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 # Tags, lengths and embedded covers of the owner's music (#113), read here because the files are untrusted.

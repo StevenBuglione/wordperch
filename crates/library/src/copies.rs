@@ -1,5 +1,7 @@
+mod held;
 mod service;
 
+pub use held::{gone, held, last_read};
 use rusqlite::{Connection, OptionalExtension as _, params};
 pub use wordperch_library_api::copies::Copy;
 use wordperch_store::CachedReads as _;
@@ -30,11 +32,12 @@ pub fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<
         LEFT JOIN library_priority p ON p.connection_id=COALESCE(m.connection_id,c.connection_id)
         LEFT JOIN library_copy_edition ce ON ce.copy_id=c.id
         LEFT JOIN reading_checkpoint cp ON cp.edition_id=ce.edition_id AND cp.principal_id=?2
+        LEFT JOIN reader_open_edition op ON op.edition_id=ce.edition_id AND op.principal_id=?2
         WHERE (c.work_id=?1 OR c.work_id IN (SELECT alias FROM work_alias WHERE work_id=?1)) AND c.missing_since IS NULL
         AND NOT EXISTS(SELECT 1 FROM private_copy own WHERE own.id=c.id AND own.owner_id IS NOT ?2)
         AND (?3 IS NULL OR ce.edition_id=?3 OR
         (c.work_id=(SELECT series_id FROM reading_edition WHERE id=?3) AND NOT EXISTS(SELECT 1 FROM library_copy_edition WHERE edition_id=?3)))
-        GROUP BY c.id ORDER BY COALESCE(b.recorded,0),MAX(cp.saved_at) DESC, COALESCE(p.rank,m.position,0),c.linked_at,c.id")?
+        GROUP BY c.id ORDER BY COALESCE(b.recorded,0),MAX(MAX(COALESCE(cp.saved_at,0),COALESCE(op.opened_at,0))) DESC, COALESCE(p.rank,m.position,0),c.linked_at,c.id")?
         .query_map(params![crate::works::canonical(db,work)?,principal,edition],|r|Ok(Copy{id:r.get(0)?,work:r.get(1)?,series:r.get(2)?,chapter:r.get(3)?,connection:r.get(4)?}))?.collect()
 }
 
