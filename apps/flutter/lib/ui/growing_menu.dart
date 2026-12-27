@@ -16,6 +16,7 @@ import 'glass_surface.dart';
 import 'growing_glass.dart';
 import 'haptics.dart';
 import 'menu_give.dart';
+import 'menu_keyboard.dart';
 import 'menu_motion.dart';
 import 'menu_placement.dart';
 import 'menu_source.dart';
@@ -37,6 +38,15 @@ class MenuRoute<T> extends RawDialogRoute<T> {
        );
   final Duration opening, closing;
   final MenuMotion? motion;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => MenuKeyboard(
+    child: super.buildPage(context, animation, secondaryAnimation),
+  );
 
   @override
   Simulation? createSimulation({required bool forward}) {

@@ -119,6 +119,13 @@ def verify(engine, width, height):
             expect(button(page, "Select notes")).to_be_visible()
             page.keyboard.press("Escape")
             expect(button(page, "Select notes")).to_have_count(0)
+            # The page behind may lose the keyboard. The menu takes it all the same.
+            for _ in range(3 if width > 600 else 0):
+                page.keyboard.press("Escape")
+                click(page, "Notebook tools")
+                expect(button(page, "Select notes")).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(button(page, "Select notes")).to_have_count(0)
             assert not errors, errors
             print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
         except Exception:
