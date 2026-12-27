@@ -10,7 +10,6 @@ use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::study::{
     Progress, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page, source_only_question,
 };
-use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
 
 use wordperch_store::now;
@@ -54,7 +53,6 @@ pub(super) async fn plan_page<S: Services>(
         &sources,
         None,
         Progress::new(&history.summary(), history.record.complete).numbered(reading.numbered),
-        compose,
     );
     if let Some(original) = original {
         compares_with::<S>(original, &sources, reading.up_to, edition)?;

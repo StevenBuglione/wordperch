@@ -88,6 +88,36 @@ pub struct Chapter {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chapters {
+    pub version: String,
+    pub revision: u32,
+    pub chapters: Vec<Chapter>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Correction<'a> {
+    Title { chapter: u32, title: &'a str },
+    Start { chapter: u32, start_ms: i64 },
+    Remove { chapter: u32 },
+    Undo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Edit<'a> {
+    pub version: &'a str,
+    pub revision: u32,
+    pub correction: Correction<'a>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Corrected {
+    Done(Chapters),
+    Changed,
+    Refused,
+    NotFound,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Audiobook {
     pub listed: Listed,
     pub about: Option<String>,
@@ -172,6 +202,8 @@ pub trait Audiobooks<D: Db> {
     fn restore(tx: &D::Tx<'_>, asked: Asked<'_>, kept: &[Kept], now: i64) -> Result<Restored, D::Failure>;
     fn is_one(db: &D::Conn, id: &str) -> Result<bool, D::Error>;
     fn audiobook(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Audiobook>, D::Failure>;
+    fn chapters(db: &D::Conn, id: &str) -> Result<Option<Chapters>, D::Failure>;
+    fn correct(tx: &D::Tx<'_>, id: &str, edit: Edit<'_>, now: i64) -> Result<Corrected, D::Failure>;
     fn part(db: &D::Conn, asked: Asked<'_>, id: &str, part: u32) -> Result<Option<StoredPart>, D::Failure>;
     fn cover(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Stored>, D::Failure>;
     fn music(db: &D::Conn, asked: Asked<'_>, id: &str) -> Result<Option<Chosen>, D::Failure>;

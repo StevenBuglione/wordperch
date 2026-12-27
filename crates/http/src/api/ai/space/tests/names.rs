@@ -3,7 +3,7 @@ use rusqlite::params;
 use serde_json::{Value, json};
 
 use super::script::{Step, say};
-use super::world::{ANN, BOOK, World};
+use super::world::{ANN, BOOK, World, text_of};
 
 const PEOPLE: &str = "Who’s who so far? Just the people I’ve met.";
 
@@ -207,6 +207,35 @@ async fn a_preview_is_never_data_or_an_error() {
     let thread = world.chat(ANN).await;
     world.ask(ANN, &thread, "Who rang?", vec![Step::Nothing]).await;
     assert_eq!(listed(&world, &thread).await.1, "Ask · No answer yet");
+}
+
+#[tokio::test]
+async fn a_chat_saved_with_an_openui_card_opens_with_everything_it_had() {
+    let world = World::new();
+    world.read(ANN, "e1", "one", 4_000);
+    let program = "root = Stack([Summary(), Trail()])";
+    let answer = json!({"question": "Who rang?", "title": "The bell", "facts": ["Jory rang it."], "openUi": program, "components": ["Summary", "Trail"]});
+    let saved = json!([
+        {"type": "text", "text": "The bell\n• Jory rang it."},
+        {"type": "openui", "program": program, "components": ["Summary", "Trail"]},
+        {"type": "citation", "label": "Chapter 1", "chapter": 1, "quote": "Mara walked past the stones", "href": "one", "start": 8, "end": 35, "n": null},
+        {"type": "card", "kind": "ask", "data": answer},
+    ]);
+    legacy(&world, "a", "Who rang?", "The bell");
+    parts(&world, "a", &saved, "The bell\n• Jory rang it.");
+    let opened = world.get(ANN, "me/ai/threads/a").await;
+    assert_eq!(opened["messages"][1]["parts"], saved, "{opened}");
+    let steps = vec![
+        Step::Call("list_chats", json!({})),
+        Step::Call("read_chat", json!({"chat": "c1", "message": 2})),
+        say(&["Jory did."]),
+    ];
+    let other = world.chat(ANN).await;
+    world.ask(ANN, &other, "Did we talk about this?", steps).await;
+    let told = world.last_told();
+    assert!(told.to_string().contains("Jory rang it."), "{told}");
+    let next = world.ask(ANN, "a", "Why?", vec![say(&["To warn them."])]).await;
+    assert!(text_of(&next).contains("To warn them."), "{next}");
 }
 
 #[tokio::test]

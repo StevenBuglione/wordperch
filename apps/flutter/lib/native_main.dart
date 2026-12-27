@@ -17,13 +17,13 @@ import 'data/native_session.dart';
 import 'data/offline/book_files_host.dart';
 import 'data/offline/kept_covers.dart';
 import 'data/offline/platform_store.dart';
+import 'data/offline/sound_files_host.dart';
 import 'data/offline/storage.dart';
 import 'data/reach.dart';
 import 'data/reader_link.dart';
 import 'data/this_device.dart';
 import 'data/tv_people.dart';
 import 'kit.dart';
-import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'native/code_scanner.dart';
 import 'native/installation.dart';
@@ -71,6 +71,7 @@ void main() {
           removeSaved: () async {
             await reports.signedOut();
             await DeviceFiles().clear();
+            await DeviceSounds().clear();
             await forgetKeptCovers();
             await forgetAddingFiles();
             await PlatformReports().clear();
@@ -152,7 +153,6 @@ class _NativeReader extends State<NativeReader> {
     address,
     client: widget.transport(),
     isDisplay: tv,
-    personal: accountPreview(address, tv: tv),
     cookies: cookies ?? NativeSession(address.origin, installations.vault),
     device: thisDevice(tv: tv),
     watch: widget.reports,

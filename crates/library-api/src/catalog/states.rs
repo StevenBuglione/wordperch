@@ -11,6 +11,13 @@ pub struct BookState {
     pub recency: i64,
     pub started_in: Option<String>,
     pub estimate: bool,
+    pub words: Option<WordCount>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WordCount {
+    pub whole: i32,
+    pub left: i32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -77,6 +84,16 @@ pub struct Position {
     pub words_left: i32,
     pub words: i32,
     pub chapter_words_left: Option<i32>,
+}
+
+impl Position {
+    #[must_use]
+    pub fn word_count(&self) -> Option<WordCount> {
+        (self.words > 0).then_some(WordCount {
+            whole: self.words,
+            left: self.words_left,
+        })
+    }
 }
 
 pub type OrderedStates = (HashMap<String, BookState>, Vec<String>);

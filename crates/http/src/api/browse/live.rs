@@ -101,6 +101,7 @@ pub(super) async fn shelf<S: Services>(
             syncing: first.syncing,
             arriving: first.arriving,
             arriving_from: first.from,
+            silent_for_a_while: first.silent_for_a_while,
             letters: None,
         });
     }
@@ -152,6 +153,7 @@ pub(super) async fn kavita_shelf<S: Services>(
         syncing: first.syncing,
         arriving: first.arriving,
         arriving_from: first.from,
+        silent_for_a_while: first.silent_for_a_while,
         letters: None,
     })
 }

@@ -15,7 +15,7 @@ use wordperch_server::Domains;
 use support::store::{Open, store};
 use wordperch_intelligence::assistant::models::{self, Runner};
 use wordperch_intelligence::gate::{self, Gated, Outcome, Receipt};
-use wordperch_intelligence::rules::ask::{self, ANSWER_LAYOUTS, Asked, Draft as AskDraft, DraftMoment, UNANSWERED};
+use wordperch_intelligence::rules::ask::{self, Asked, Draft as AskDraft, DraftMoment, Layout, UNANSWERED};
 use wordperch_intelligence::rules::scope::{Passage, Scope};
 use wordperch_intelligence::tasks::model::{Event, Status, TaskKind};
 use wordperch_intelligence::tasks::store::{Start, Tasks};
@@ -348,7 +348,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
         .answer::<Domains, _>(&choice, "ask", &asked.brief, None, Some(OP))
         .await
         .unwrap();
-    assert_eq!(draft.open_ui.as_deref(), Some(ANSWER_LAYOUTS[1]));
+    assert_eq!(draft.layout, Some(Layout::TrailSummary));
     assert_eq!(
         draft.moments,
         [DraftMoment {

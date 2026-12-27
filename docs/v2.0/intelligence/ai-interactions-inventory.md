@@ -4,6 +4,8 @@ This is every AI process WordPerch can start, recorded on 2026-12-14 against `ma
 
 **Update · December 17, 2026.** Rows 9, 13 and 14 and the in-memory `RuntimeBroker` actions were removed with the device-side runtime in [#260](https://github.com/StevenBuglione/wordperch/issues/260). Their file references below describe the code at 1cfd3d38. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17).
 
+**Update · December 26, 2026.** OpenUI and its parser are removed ([#228](https://github.com/StevenBuglione/wordperch/issues/228)), and A2UI is the only card format ([#312](https://github.com/StevenBuglione/wordperch/issues/312)). What this page says about OpenUI describes December 14. Saved chats keep [their old parts](ai-tasks.md#conversations).
+
 #211 redesigns these into one chat engine with visible activity, and that redesign has to cover every row below. The rows describe the server and clients at that commit; the code they name has since been replaced. The current task store is described in [AI tasks](ai-tasks.md).
 
 ## Summary

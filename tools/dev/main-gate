@@ -4,6 +4,9 @@
 #
 #   tools/dev/main-gate [machine]          # keep checking each new main commit (default machine: venus)
 #   tools/dev/main-gate --once [machine]   # check the current main commit, then stop
+#   tools/dev/main-gate --commit REV [machine]   # check a commit before it is pushed, then stop
+#
+# A commit that passed with --commit and becomes main unchanged is not checked again.
 #
 # One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
@@ -13,11 +16,12 @@
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
-once=
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+once= wanted=
 case ${1:-} in
   -h|--help) usage; exit 0 ;;
   --once) once=1; shift ;;
+  --commit) once=1; wanted=${2:?main-gate: --commit needs a commit}; shift 2 ;;
   -*) echo "main-gate: unknown option $1" >&2; usage >&2; exit 2 ;;
 esac
 machine=${1:-venus}
@@ -27,13 +31,20 @@ home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
 log=$home/main-gate.log
 clone=$home/main-gate-clone.out
+browser=$home/main-gate-browser.out
 covered=$home/main-gate-coverage   # touched when the coverage floors last held
-opened=$home/main-gate-pages       # touched when the daily page checks last passed
+paged=$home/main-gate-pages        # touched when the daily page checks last passed
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
 flock -n 9 || { echo "main-gate: another gate is already running (see $home/main-gate.lock)" >&2; exit 75; }
 git -C "$repo" fetch -q origin main || exit 1
+if [[ -n $wanted ]]; then
+  wanted=$(git -C "$repo" rev-parse --verify --quiet "$wanted^{commit}") ||
+    { echo "main-gate: no such commit here" >&2; exit 2; }
+  git -C "$repo" merge-base --is-ancestor FETCH_HEAD "$wanted" ||
+    { echo "main-gate: that commit doesn't contain main, so it couldn't be pushed" >&2; exit 2; }
+fi
 [[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main || exit 1
 # Use the tracked source at this commit, never leftover files in a remote build directory.
 receipt='^WordPerch Flutter checks passed$'
@@ -65,7 +76,7 @@ check_coverage() {
 # The remaining checks that open the web reader in a browser, on the same terms as the coverage. They use the reader and
 # the server the gate has just built there.
 check_pages() {
-  [[ -x $gate/tools/dev/test-files && -z $(find "$opened" -mmin -1440 2>/dev/null) ]] || return 0
+  [[ -x $gate/tools/dev/test-files && -z $(find "$paged" -mmin -1440 2>/dev/null) ]] || return 0
   grep -q '^daily = ' "$gate/tests/gate.toml" || return 0
   local seen=$home/main-gate-pages.out
   if ! (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/rust-gate pages-daily) >"$seen" 2>&1; then
@@ -74,7 +85,7 @@ check_pages() {
     return 1
   fi
   cat "$seen"
-  grep -q '^PAGES NOT CHECKED' "$seen" || touch "$opened"
+  grep -q '^PAGES NOT CHECKED' "$seen" || touch "$paged"
 }
 # The built web reader comes back here at the end. Without room for it the whole run would be lost.
 least=${MAIN_GATE_MIN_FREE_GB:-5}
@@ -88,11 +99,18 @@ has_room() {
 }
 check_commit() {
   # The tests that need this clone's history run here meanwhile; a commit from before tools/dev/test-files has none.
-  local beside= status=0
+  # So do the browser tests that need no built reader, unless the commit is from before they could be run by themselves.
+  local beside= app= opened=--browser status=0
   : >"$clone"
+  : >"$browser"
   if [[ -x $gate/tools/dev/test-files ]]; then
     (cd "$gate" && tools/dev/test-files run --clone) >"$clone" 2>&1 &
     beside=$!
+    if grep -q -- --app-browser "$gate/tools/dev/test-files"; then
+      opened=--reader
+      (cd "$gate" && tools/dev/test-files run --app-browser) >"$browser" 2>&1 &
+      app=$!
+    fi
   fi
   # Builders have no browser, so the web reader the builder made comes back and is opened here.
   local reader=apps/flutter/build/reader
@@ -100,10 +118,15 @@ check_commit() {
   mkdir -p "$gate/$reader"
   (cd "$gate" && tools/dev/remote run "$machine" --back "$reader" -- tools/dev/flutter-gate) || status=1
   if [[ $status == 0 && -x $gate/tools/dev/test-files ]] &&
-     ! (cd "$gate" && tools/dev/test-files run --browser); then
+     ! (cd "$gate" && tools/dev/test-files run "$opened"); then
     echo 'main-gate: the web reader failed in a browser'
     status=1
   fi
+  if [[ -n $app ]] && ! wait "$app"; then
+    echo "main-gate: the app's tests failed in a browser" >>"$browser"
+    status=1
+  fi
+  cat "$browser"
   if [[ -n $beside ]] && ! wait "$beside"; then
     echo 'main-gate: the tests in the clone failed' >>"$clone"
     status=1
@@ -117,13 +140,14 @@ check_commit() {
 }
 while :; do
   git -C "$gate" fetch -q origin main || exit 1
-  head=$(git -C "$gate" rev-parse --verify FETCH_HEAD) || exit 1
+  head=${wanted:-$(git -C "$gate" rev-parse --verify FETCH_HEAD)} || exit 1
   if [[ $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
     if ! has_room; then
       [[ -z $once ]] || exit 1
       sleep 60
       continue
     fi
+    git -C "$gate" cat-file -e "$head^{commit}" 2>/dev/null || git -C "$gate" fetch -q "$repo" "$head" || exit 1
     git -C "$gate" checkout -q --detach "$head" || exit 1
     has_checks || exit 1
     out=$home/main-gate-${head:0:8}.out
@@ -135,7 +159,7 @@ while :; do
     fi
     failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
-    ! grep -q '^main-gate: the web reader failed in a browser$' "$out" || failed="${failed:+$failed }browser"
+    ! grep -Eq "^main-gate: the (web reader|app's tests) failed in a browser$" "$out" || failed="${failed:+$failed }browser"
     ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
     ! grep -q '^main-gate: the daily page checks failed$' "$out" || failed="${failed:+$failed }pages-daily"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||

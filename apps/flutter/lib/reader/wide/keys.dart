@@ -9,6 +9,8 @@ import '../../ui/reader_sheet.dart';
 import '../destinations.dart';
 import '../i18n/language.dart';
 import '../primary_bar.dart';
+import 'arrows.dart';
+import 'find_field.dart';
 import 'room.dart';
 
 typedef WideKey = ({
@@ -57,6 +59,22 @@ class TabKey extends ShortcutActivator {
   String debugDescribeKeys() => shown;
 }
 
+class SlashKey extends ShortcutActivator {
+  const SlashKey();
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      event is KeyDownEvent &&
+      event.character == '/' &&
+      !state.isMetaPressed &&
+      !state.isControlPressed &&
+      !state.isAltPressed &&
+      !ArrowReach.writing(FocusManager.instance.primaryFocus?.context);
+
+  @override
+  String debugDescribeKeys() => '/';
+}
+
 List<WideKey> wideKeys(
   BuildContext context,
   PrimaryBar nav, {
@@ -81,6 +99,15 @@ List<WideKey> wideKeys(
           commandKey(LogicalKeyboardKey.keyK),
         ],
         run: find,
+      ),
+    if (nav.search case final find?)
+      (
+        name: words.wideShortcutFilter,
+        shown: '/',
+        keys: const [SlashKey()],
+        run: () {
+          if (!FindField.reach()) find();
+        },
       ),
     if (foldable)
       (
@@ -152,6 +179,11 @@ class _WideKeysState extends State<WideKeys> {
     }
   }
 
+  KeyEventResult _press(FocusNode node, KeyEvent event) =>
+      FocusManager.instance.primaryFocus == node && ArrowReach.enter(event)
+      ? KeyEventResult.handled
+      : KeyEventResult.ignored;
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
@@ -164,6 +196,7 @@ class _WideKeysState extends State<WideKeys> {
       child: FocusScope(
         node: _scope,
         autofocus: !_writing,
+        onKeyEvent: _press,
         child: widget.child,
       ),
     ),

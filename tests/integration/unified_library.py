@@ -263,7 +263,9 @@ def check(wp, invite, owner, state, a, b):
     home = wp.request("home", session=alice)[0]
     assert "North" in str(home) and "South" in str(home), str(home)[:500]
     filtered = wp.request("home?query=South", session=alice)[0]
-    assert b.name in str(filtered) and a.name not in str(filtered), str(filtered)[:380]
+    # A library that is still being read is named in the notice, whatever Home is filtered by.
+    found = {name: value for name, value in filtered.items() if name != "arrivingFrom"}
+    assert b.name in str(found) and a.name not in str(found), str(found)
     for member, instance in [(first, a), (second, b)]:
         person = "@" + member[7:] + "/1"
         author = wp.request("authors/" + quote(person, safe=""), session=alice)[0]

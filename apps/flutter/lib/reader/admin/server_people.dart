@@ -14,6 +14,7 @@ import '../server/person_bird.dart';
 import '../server/settings_list.dart';
 import '../settings/fresh.dart';
 import '../settings/heading.dart';
+import '../settings/pane.dart';
 import 'common.dart';
 import 'person_page.dart';
 import 'place.dart';
@@ -37,47 +38,48 @@ class ServerPeople extends StatelessWidget {
       final here = all.where((r) => r['active'] == true).length;
       final unnamed = withoutUsername(all);
       final invited = (data['invited'] as List? ?? const []).cast<String>();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LedgeCard(
-            HomeMoment.clock,
-            art: PeopleOnLine(perchPalette(context).dark, here, invited.length),
-            picture: here == 0
-                ? w.clientNoReadersYet
-                : w.serverPeoplePicture(here),
-            words: CardWords(
-              here == 0
-                  ? w.clientNoReadersYet
-                  : w.serverPeopleCount(
-                      here,
-                      MaterialLocalizations.of(context).formatDecimal(here),
-                    ),
-              note:
-                  _invited(context, invited) ??
-                  (here < 2 ? w.serverInviteNote : null),
-            ),
+      final card = LedgeCard(
+        HomeMoment.clock,
+        art: PeopleOnLine(perchPalette(context).dark, here, invited.length),
+        picture: here == 0 ? w.clientNoReadersYet : w.serverPeoplePicture(here),
+        words: CardWords(
+          here == 0
+              ? w.clientNoReadersYet
+              : w.serverPeopleCount(
+                  here,
+                  MaterialLocalizations.of(context).formatDecimal(here),
+                ),
+          note:
+              _invited(context, invited) ??
+              (here < 2 ? w.serverInviteNote : null),
+        ),
+      );
+      final offer = AdminLinkOffer(devices);
+      final lines = _PeopleLines(api, devices, () => open(OwnerPlace.feedback));
+      final invite = SettingsGroup([
+        ListAction(
+          w.readerInviteTitle,
+          Icons.person_add_alt,
+          () => inviteAccount(context, page),
+        ),
+      ]);
+      final readers = [
+        if (all.isNotEmpty)
+          SettingsGroup(
+            title: SettingsPane.holds(context) ? null : w.adminReaders,
+            footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
+            indent: ListMeasure.start + 36 + ListMeasure.beside,
+            [
+              for (final (i, reader) in all.indexed)
+                _person(context, page, reader, i),
+            ],
           ),
-          AdminLinkOffer(devices),
-          _PeopleLines(api, devices, () => open(OwnerPlace.feedback)),
-          SettingsGroup([
-            ListAction(
-              w.readerInviteTitle,
-              Icons.person_add_alt,
-              () => inviteAccount(context, page),
-            ),
-          ]),
-          if (all.isNotEmpty)
-            SettingsGroup(
-              title: w.adminReaders,
-              footer: unnamed == 0 ? null : w.readersUnnamed(unnamed),
-              indent: ListMeasure.start + 36 + ListMeasure.beside,
-              [
-                for (final (i, reader) in all.indexed)
-                  _person(context, page, reader, i),
-              ],
-            ),
-        ],
+      ];
+      return PaneFlow(
+        [card, offer, lines, invite, ...readers],
+        head: [card],
+        first: [...readers, invite],
+        second: [lines, offer],
       );
     },
   );
@@ -171,7 +173,7 @@ class _PeopleLinesState extends State<_PeopleLines>
     final w = context.words;
     return SettingsGroup([
       SettingsLine(
-        OwnerPlace.feedback.title(w, phone: true),
+        OwnerPlace.feedback.title(w),
         leading: const LiveTile(ServerPlace.messages),
         badge: _unread,
         open: widget.openMessages,

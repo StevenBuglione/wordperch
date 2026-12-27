@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/data/location.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/live/talk.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -11,48 +10,14 @@ import 'package:wordperch_playground/reader/voice/scope.dart';
 import 'package:wordperch_playground/studio/chat_preview/live.dart';
 
 import 'support/phone_tour.dart';
-
-class _Browser implements BrowserHistory {
-  final entries = <(int, ReaderLocation)>[];
-  int at = -1;
-  HistoryEvent? _changed;
-
-  ReaderLocation get place => entries[at].$2;
-
-  @override
-  void listen(HistoryEvent? change) => _changed = change;
-
-  @override
-  void replace(int depth, ReaderLocation location) {
-    if (at < 0) {
-      entries.add((depth, location));
-      at = 0;
-    }
-    entries[at] = (depth, location);
-  }
-
-  @override
-  void push(int depth, ReaderLocation location) {
-    entries
-      ..removeRange(at + 1, entries.length)
-      ..add((depth, location));
-    at++;
-  }
-
-  @override
-  void go(int steps) {
-    at += steps;
-    final (depth, location) = entries[at];
-    scheduleMicrotask(() => _changed?.call(depth, location));
-  }
-}
+import 'support/sample_browser.dart';
 
 enum _Under { home, chats, book }
 
 class _Call {
   _Call(this.tour, this.browser, this.under);
   final PhoneTour tour;
-  final _Browser browser;
+  final SampleBrowser browser;
   final _Under under;
 
   static Future<void> over(
@@ -60,7 +25,7 @@ class _Call {
     _Under under,
     Future<void> Function(_Call call) body,
   ) async {
-    final browser = _Browser();
+    final browser = SampleBrowser();
     await PhoneTour.run(
       tester,
       screen: const Size(402, 874),

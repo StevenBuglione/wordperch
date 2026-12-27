@@ -5,9 +5,10 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::Connection;
 use tokio::time::Instant;
-use wordperch_accounts_api::display::Display as _;
+use wordperch_accounts_api::display::{Display as _, Lent};
 use wordperch_contract::types::{
-    DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteHandoff, RemoteScreen, RemoteScreens,
+    DisplayPhone, DisplayStateInput, DisplayWaiting, RemoteCommand, RemoteFilm, RemoteHandoff, RemoteScreen,
+    RemoteScreens, RemoteTrack,
 };
 use wordperch_reading_api::remote::{Now, Remote as _, Report, Request};
 use wordperch_store::Error;
@@ -26,7 +27,8 @@ const TV_WAITS: u64 = 15;
 const PHONE_WAITS: u64 = 25;
 const STATE_BYTES: usize = 16_384;
 const LAPSES: i64 = 21;
-const TAKES: [&str; 3] = ["showing", "handoff", "card"];
+const MOST_TRACKS: usize = 24;
+const TAKES: [&str; 4] = ["showing", "handoff", "card", "film"];
 const HANDED: [&str; 6] = ["note", "draft", "chat", "list", "source", "problem"];
 const AIMED: [&str; 3] = ["note", "draft", "chat"];
 
@@ -86,8 +88,9 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     let tv = api.live.tv(&device, &reader.grant.id);
     let mut seen = tv.line.version();
     let id = device.clone();
-    let mut waiting = in_edition(api, &reader, move |db, user, now| {
-        S::ReadingRemote::hold(db, &id, user, after.as_deref(), now)
+    let (mut waiting, mut ai) = in_edition(api, &reader, move |db, user, now| {
+        let waiting = S::ReadingRemote::hold(db, &id, user, after.as_deref(), now)?;
+        Ok((waiting, S::AccountsDisplay::lends_ai(db, &id)?))
     })
     .await?;
     let started = Instant::now();
@@ -104,10 +107,15 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
             }
             seen = tv.line.version();
             let id = device.clone();
-            waiting = act(api, token.clone(), true, false, move |db, grant, now| {
-                S::ReadingRemote::waiting(db, &id, &grant.id, now)
+            let lent;
+            (waiting, lent) = act(api, token.clone(), true, false, move |db, grant, now| {
+                let waiting = S::ReadingRemote::waiting(db, &id, &grant.id, now)?;
+                Ok((waiting, S::AccountsDisplay::lends_ai(db, &id)?))
             })
             .await?;
+            if std::mem::replace(&mut ai, lent) != lent {
+                break;
+            }
         }
     }
     let reply = DisplayWaiting {
@@ -115,6 +123,8 @@ pub(super) async fn commands<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
         server: api.live.boot().to_owned(),
         takes: TAKES.map(str::to_owned).to_vec(),
         changed: Some(api.live.mark(&line)),
+        ai: ai.map(Lent::any),
+        ai_by_use: ai.map(Lent::by_use),
     };
     Ok(waited(ok(&reply), started.elapsed()))
 }
@@ -148,6 +158,25 @@ fn handed(handoff: &RemoteHandoff) -> bool {
         && (handoff.target.is_none() || AIMED.contains(&handoff.kind.as_str()))
 }
 
+fn tracks(all: &[RemoteTrack]) -> bool {
+    let short = |text: &Option<String>| text.as_ref().is_none_or(|text| text.len() <= 400);
+    all.len() <= MOST_TRACKS
+        && all
+            .iter()
+            .all(|one| named(&one.id) && short(&one.name) && short(&one.language))
+}
+
+fn filmed(film: &RemoteFilm) -> bool {
+    marked(&film.work)
+        && film.title.len() <= 2_000
+        && film.series.as_ref().is_none_or(|series| series.len() <= 2_000)
+        && film.position_ms >= 0
+        && film.duration_ms.is_none_or(|length| length >= 0)
+        && tracks(&film.sounds)
+        && tracks(&film.subtitles)
+        && [&film.sound, &film.subtitle].into_iter().flatten().all(|id| named(id))
+}
+
 fn small(state: &DisplayStateInput) -> bool {
     let fits = |text: &Option<String>, most: usize| text.as_deref().is_none_or(|text| text.len() <= most);
     let field = state
@@ -157,6 +186,8 @@ fn small(state: &DisplayStateInput) -> bool {
     field
         && state.showing.as_deref().is_none_or(marked)
         && state.handoff.as_ref().is_none_or(handed)
+        && state.film.is_some() == (state.mode == "film")
+        && state.film.as_ref().is_none_or(filmed)
         && fits(&state.title, 2_000)
         && fits(&state.chapter, 2_000)
         && state.can.len() <= 24
@@ -229,11 +260,15 @@ pub(super) async fn near<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resul
     }))
 }
 
+type Wished = (bool, bool, Lent, Option<bool>);
+
 struct Screens {
     reader: String,
     seen: u64,
     all: Vec<Now>,
     first: Vec<String>,
+    lending: Vec<(String, Lent)>,
+    by_use: bool,
     lapses: Option<i64>,
 }
 
@@ -253,10 +288,12 @@ fn screens<S: Services>(db: &Connection, reader: &str, seen: u64, now: i64) -> w
         seen,
         all,
         first: S::AccountsDisplay::asking_first(db, reader)?,
+        lending: S::AccountsDisplay::lending_ai(db, reader)?,
+        by_use: S::AccountsDisplay::pays_by_use(db, reader)?,
     })
 }
 
-fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first): (bool, bool)) -> RemoteScreen {
+fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first, ai, ai_by_use): Wished) -> RemoteScreen {
     let state = state.filter(|state| now.live && state.book_id == now.book_id);
     let state = state.as_deref();
     let shown = now.live;
@@ -283,12 +320,15 @@ fn screen(now: Now, state: Option<Arc<DisplayStateInput>>, (asks, ask_first): (b
         field: state.and_then(|s| s.field.clone()),
         showing: state.and_then(|s| s.showing.clone()),
         handoff: state.and_then(|s| s.handoff.clone()),
+        film: state.and_then(|s| s.film.clone()),
         passage: now.passage.filter(|_| shown),
         passage_start: now.passage_start.filter(|_| shown).map(i64::from),
         passage_end: now.passage_end.filter(|_| shown).map(i64::from),
         updated_at: now.updated_at,
         asks,
         ask_first,
+        ai: Some(ai.any()),
+        ai_by_use,
     }
 }
 
@@ -334,7 +374,10 @@ pub(super) async fn devices<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Re
             let all = found.all.into_iter().zip(asked).map(|(now, asks)| {
                 let state = api.live.state(&now.device_id, &found.reader);
                 let first = found.first.contains(&now.device_id);
-                screen(now, state, (asks, first))
+                let lent = found.lending.iter().find(|(id, _)| *id == now.device_id);
+                let ai = lent.map_or(Lent::Nothing, |(_, lent)| *lent);
+                let by_use = found.by_use.then_some(ai.by_use());
+                screen(now, state, (asks, first, ai, by_use))
             });
             let reply = RemoteScreens {
                 version,

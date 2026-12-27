@@ -16,3 +16,11 @@ Future<Map<String, String>> read(List<String> keys) async {
 
 Future<void> write(Map<String, String?> changes) =>
     _channel.invokeMethod<void>('writeDisplay', changes);
+
+Future<void> leaveOutOfBackup(String folder) async {
+  if (!Platform.isIOS) return;
+  try {
+    await _channel.invokeMethod<void>('leaveOutOfBackup', folder);
+  } on PlatformException catch (_) {
+  } on MissingPluginException catch (_) {}
+}

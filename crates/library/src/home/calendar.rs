@@ -1,5 +1,9 @@
 use super::date::Date;
-pub use wordperch_library_api::home::calendar::OwnerDate;
+pub use wordperch_library_api::home::calendar::{DateDraft, OwnerDate};
+
+pub const HOLIDAYS: [&str; 5] = ["halloween", "thanksgiving", "holiday", "new-year", "valentines"];
+
+const GENERAL: [&str; 6] = ["book", "books", "club", "reading", "week", "month"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Window {
@@ -34,6 +38,7 @@ pub struct Active {
     pub title: String,
     pub why: String,
     pub words: Vec<String>,
+    pub any: bool,
     pub accent: &'static str,
     pub lead: bool,
     pub window: Window,
@@ -170,8 +175,10 @@ impl Theme {
         Window { from, peak, to }
     }
 
-    pub fn why(&self, window: &Window) -> String {
+    pub fn why(&self, window: &Window, day: Date) -> String {
         match self.id {
+            "holiday" if day > Date::of(window.to.year(), 12, 25) => "It's still the holidays".into(),
+            "new-year" if day > Date::of(window.to.year(), 1, 1) => "It's a new year".into(),
             "halloween" => "Halloween is on October 31".into(),
             "thanksgiving" => format!("Thanksgiving is on {}", window.to.month_day()),
             "holiday" => "Christmas is on December 25".into(),
@@ -207,27 +214,53 @@ pub fn upcoming(theme: &Theme, day: Date) -> Window {
         .unwrap_or_else(|| theme.window(y + 1))
 }
 
+fn wanted(date: &OwnerDate) -> Vec<String> {
+    if !date.words.is_empty() {
+        return date.words.clone();
+    }
+    date.title
+        .split(|c: char| !c.is_alphabetic())
+        .map(str::to_lowercase)
+        .filter(|w| w.len() > 3 && w.is_ascii() && !GENERAL.contains(&w.as_str()))
+        .collect()
+}
+
+fn occurrence(date: &OwnerDate, day: Date) -> Option<Window> {
+    let window = |from: Date| Window {
+        from,
+        peak: Some(from),
+        to: from.after(date.ends.0 - date.starts.0),
+    };
+    let first = window(date.starts);
+    if !date.yearly || first.covers(day) {
+        return first.covers(day).then_some(first);
+    }
+    [day.year(), day.year() - 1]
+        .into_iter()
+        .filter(|year| *year > date.starts.year())
+        .map(|year| window(date.starts.in_year(year)))
+        .find(|w| w.covers(day))
+}
+
 pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
     let mut out: Vec<Active> = owner
         .iter()
-        .filter(|d| !off.contains(&d.id) && day >= d.starts && day <= d.ends)
-        .map(|d| Active {
+        .filter(|d| !off.contains(&d.id))
+        .filter_map(|d| occurrence(d, day).map(|w| (d, w)))
+        .map(|(d, w)| Active {
             id: d.id.clone(),
             tag: None,
             title: d.title.clone(),
-            why: if d.starts == d.ends {
-                format!("On {}", d.starts.month_day())
+            why: if w.from == w.to {
+                format!("On {}", w.from.month_day())
             } else {
-                format!("Until {}", d.ends.month_day())
+                format!("Until {}", w.to.month_day())
             },
-            words: d.words.clone(),
+            words: wanted(d),
+            any: d.words.is_empty(),
             accent: "ink",
             lead: true,
-            window: Window {
-                from: d.starts,
-                peak: Some(d.starts),
-                to: d.ends,
-            },
+            window: w,
         })
         .collect();
     let mut calendar: Vec<Active> = THEMES
@@ -238,8 +271,9 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
                 id: t.id.into(),
                 tag: Some(t.tag),
                 title: t.title.into(),
-                why: t.why(&w),
+                why: t.why(&w, day),
                 words: t.words(),
+                any: false,
                 accent: t.accent,
                 lead: w.leads(day),
                 window: w,
@@ -259,7 +293,8 @@ pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
             tag: None,
             title: d.title.clone(),
             why: PINNED.into(),
-            words: d.words.clone(),
+            words: wanted(d),
+            any: d.words.is_empty(),
             accent: "ink",
             lead: false,
             window: Window {
@@ -275,8 +310,9 @@ pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
         id: t.id.into(),
         tag: Some(t.tag),
         title: t.title.into(),
-        why: if w.covers(day) { t.why(&w) } else { PINNED.into() },
+        why: if w.covers(day) { t.why(&w, day) } else { PINNED.into() },
         words: t.words(),
+        any: false,
         accent: t.accent,
         lead: false,
         window: w,
@@ -341,6 +377,61 @@ mod tests {
         let new_year = active(day("2027-01-03"), &[], &["winter".to_owned()]);
         assert_eq!(new_year[0].id, "new-year");
         assert_eq!(upcoming(&THEMES[0], day("2026-12-18")).from.to_string(), "2027-10-01");
+    }
+
+    #[test]
+    fn a_line_never_speaks_of_a_past_day_as_ahead() {
+        let line = |on: &str, id: &str| {
+            let shown = active(day(on), &[], &[]);
+            shown.into_iter().find(|a| a.id == id).map(|a| a.why)
+        };
+        for (on, id, why) in [
+            ("2026-12-24", "holiday", Some("Christmas is on December 25")),
+            ("2026-12-25", "holiday", Some("Christmas is on December 25")),
+            ("2026-12-26", "holiday", Some("It's still the holidays")),
+            ("2026-12-27", "holiday", None),
+            ("2026-12-31", "new-year", Some("A new year begins on January 1")),
+            ("2027-01-01", "new-year", Some("A new year begins on January 1")),
+            ("2027-01-02", "new-year", Some("It's a new year")),
+            ("2027-01-10", "new-year", Some("It's a new year")),
+            ("2027-01-11", "new-year", None),
+            ("2026-10-31", "halloween", Some("Halloween is on October 31")),
+            ("2026-11-01", "halloween", None),
+            ("2026-11-27", "thanksgiving", None),
+            ("2027-02-15", "valentines", None),
+        ] {
+            assert_eq!(line(on, id).as_deref(), why, "{id} on {on}");
+        }
+        let pin = pinned("holiday", day("2026-12-26"), &[]).map(|a| a.why);
+        assert_eq!(pin.as_deref(), Some("It's still the holidays"));
+    }
+
+    #[test]
+    fn a_yearly_date_comes_back_and_a_single_one_does_not() {
+        let date = |starts: &str, ends: &str, yearly| OwnerDate {
+            id: "date-0000abcd".into(),
+            title: "Ada's birthday".into(),
+            starts: day(starts),
+            ends: day(ends),
+            words: Vec::new(),
+            yearly,
+        };
+        let why = |d: &OwnerDate, on: &str| {
+            let shown = active(day(on), std::slice::from_ref(d), &[]);
+            shown.into_iter().find(|a| a.tag.is_none()).map(|a| a.why)
+        };
+        let birthday = date("1990-05-04", "1990-05-04", true);
+        assert_eq!(why(&birthday, "2026-05-04").as_deref(), Some("On May 4"));
+        assert_eq!(why(&birthday, "2026-05-05"), None);
+        assert_eq!(why(&birthday, "1989-05-04"), None, "not before the first one");
+        assert_eq!(why(&date("2025-05-04", "2025-05-04", false), "2026-05-04"), None);
+        let leap = date("2024-02-29", "2024-02-29", true);
+        assert_eq!(why(&leap, "2027-02-28").as_deref(), Some("On February 28"));
+        assert_eq!(why(&leap, "2028-02-28"), None);
+        let over_new_year = date("2024-12-30", "2025-01-02", true);
+        assert_eq!(why(&over_new_year, "2027-01-02").as_deref(), Some("Until January 2"));
+        assert_eq!(why(&over_new_year, "2027-01-03"), None);
+        assert_eq!(wanted(&birthday), ["birthday"]);
     }
 
     #[test]

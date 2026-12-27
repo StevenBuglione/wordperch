@@ -16,7 +16,7 @@ use super::super::super::account::{Call, Stop, ok, personal};
 use super::super::super::{Api, catalog};
 use super::super::details::{self, own};
 use super::super::shown::{self, at};
-use super::{Source, fields, fitting, may_leave, named, settle, sources};
+use super::{Source, fields, fitting, keep_years, may_leave, named, settle, sources};
 use crate::Services;
 
 const INVALID: Error = Error::Failure("invalid_answer");
@@ -110,6 +110,7 @@ pub(in crate::api::adding) async fn leave<S: Services>(
         }
         S::SourceBooks::leave(db, named(&listed.entry))?;
         S::Adding::looked_up(db, &listed.entry, &[], now)?;
+        keep_years::<S>(db, &listed.entry, &[], now)?;
         fitting::lift::<S>(
             db,
             &listed.entry,

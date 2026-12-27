@@ -113,7 +113,7 @@
       ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),
       accessibility:[['solidOn','Drag Reduce transparency on','before:accessibility'],['solidOff','Drag Reduce transparency off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
-      admin:(model.reviewLayouts[id] ? model.ownerReview : model.serverReview)?.map(([id,label,scene])=>[id,label,'before:'+scene]),
+      admin:model.serverReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
       listen:[['reverse','Reverse a pull'],['cancel','Cancel during a pull'],
         ['release','Release from a partial pull','kit:mini'],['expand','Tap to expand','kit:listen'],
         ['shrink','Tap to minimize','kit:mini'],['lift','Swipe up from the mini player','kit:listen'],

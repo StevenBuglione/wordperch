@@ -11,11 +11,25 @@ external JSPromise<JSAny?> _lock(JSFunction work);
 @JS('wordperchQueues.send')
 external JSPromise<JSAny?> _send(JSString kind, JSFunction work);
 
+Future<void> _asked(
+  JSPromise<JSAny?> Function(void Function(Object, StackTrace) failed) ask,
+) async {
+  (Object, StackTrace)? failure;
+  try {
+    await ask((error, trace) => failure = (error, trace)).toDart;
+  } on Object catch (error, trace) {
+    failure ??= (const StorageFailure(), trace);
+  }
+  if (failure case (final error, final trace)) {
+    Error.throwWithStackTrace(error, trace);
+  }
+}
+
 class PlatformStore implements QueueStore {
   @override
-  Future<void> access(List<String> keys, Mutation change) async {
-    await _lock(
-      () {
+  Future<void> access(List<String> keys, Mutation change) => _asked((failed) {
+    void mutate() {
+      try {
         final local = web.window.localStorage;
         String? read(String key) => local.getItem('wordperch.$key');
         final before = {for (final key in keys) key: read(key)};
@@ -31,14 +45,28 @@ class PlatformStore implements QueueStore {
           }
           if (read(key) != next) throw const StorageFailure();
         }
-      }.toJS,
-    ).toDart;
-  }
+      } on Object catch (error, trace) {
+        failed(error, trace);
+        rethrow;
+      }
+    }
+
+    return _lock(mutate.toJS);
+  });
 
   @override
-  Future<void> sendInTurn(String kind, Future<void> Function() work) async {
-    await _send(kind.toJS, (() => work().toJS).toJS).toDart;
-  }
+  Future<void> sendInTurn(String kind, Future<void> Function() work) =>
+      _asked((failed) {
+        Future<void> turn() async {
+          try {
+            await work();
+          } on Object catch (error, trace) {
+            failed(error, trace);
+          }
+        }
+
+        return _send(kind.toJS, (() => turn().toJS).toJS);
+      });
 
   @override
   void Function() listen(void Function(String key) changed) {

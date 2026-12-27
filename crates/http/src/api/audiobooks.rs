@@ -1,3 +1,4 @@
+pub(super) mod chapters;
 pub(super) mod covers;
 mod places;
 pub(super) mod scanning;
@@ -97,12 +98,14 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 #[derive(Debug)]
 pub(super) struct State {
     listeners: Arc<Semaphore>,
+    asked: scanning::Asked,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
             listeners: Arc::new(Semaphore::new(MOST_LISTENERS)),
+            asked: scanning::Asked::default(),
         }
     }
 }
@@ -160,12 +163,16 @@ pub(super) async fn asking<S: Services, T: Send + 'static>(
         .await?)
 }
 
-async fn opened<S: Services>(api: &Arc<Api<S>>, stored: Stored) -> Result<(std::fs::File, String), Stop> {
+async fn opened<S: Services>(api: &Arc<Api<S>>, stored: Stored) -> Result<Option<(std::fs::File, String)>, Stop> {
     let files = api.library_files();
     Ok(api
         .db(move |store| {
             let folder = store.read(|db| S::FolderAudio::audio_folder(db, files.job(&stored.connection)))?;
-            S::FolderAudio::audio_file(&folder, &stored.path)
+            match S::FolderAudio::audio_file(&folder, &stored.path) {
+                Ok(found) => Ok(Some(found)),
+                Err(Error::Failure(_)) => Ok(None),
+                Err(error) => Err(error),
+            }
         })
         .await?)
 }
@@ -213,6 +220,15 @@ fn shown(book: domain::Listed) -> Audiobook {
     }
 }
 
+fn shown_chapter(chapter: domain::Chapter) -> AudiobookChapter {
+    AudiobookChapter {
+        title: chapter.title,
+        part: chapter.part,
+        start_ms: chapter.start_ms,
+        end_ms: chapter.end_ms,
+    }
+}
+
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     let page = Page {
@@ -246,15 +262,6 @@ async fn one<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: S
                 length_ms: part.length_ms,
             })
             .collect(),
-        chapters: book
-            .chapters
-            .into_iter()
-            .map(|chapter| AudiobookChapter {
-                title: chapter.title,
-                part: chapter.part,
-                start_ms: chapter.start_ms,
-                end_ms: chapter.end_ms,
-            })
-            .collect(),
+        chapters: book.chapters.into_iter().map(shown_chapter).collect(),
     }))
 }

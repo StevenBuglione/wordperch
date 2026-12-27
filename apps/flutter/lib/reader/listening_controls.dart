@@ -59,6 +59,9 @@ class ListeningControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words, p = player, ink = Tones.of(context).ink;
+    final line = p.renewing
+        ? w.readerListenRecordingUpdated
+        : p.chapterIn(w) ?? '';
     final dim = ink.withValues(alpha: .77);
     final fast = motion(context, 180);
     final d = displayOf(context);
@@ -127,7 +130,7 @@ class ListeningControls extends StatelessWidget {
         ),
         if (expanded > .5 || MediaQuery.textScalerOf(context).scale(1) < 1.35)
           text(
-            p.chapterIn(w) ?? '',
+            line,
             onPhone(context, 17, portrait ? 19 : 18) -
                 (onPhone(context, 0, 2) + collapse) * mini,
             tracking: -.35,
@@ -163,7 +166,7 @@ class ListeningControls extends StatelessWidget {
         Expanded(
           child: switch (contents) {
             final open? when portrait => Press(
-              '$title, ${p.chapterIn(w) ?? ''}. ${w.readerContents}',
+              '$title, $line. ${w.readerContents}',
               open,
               titles,
               radius: 8,

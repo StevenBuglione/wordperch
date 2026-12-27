@@ -134,6 +134,7 @@ impl AccountRoute {
             charge: self.charge.to_owned(),
             paid: self.paid(),
             free_terms: self.free_terms,
+            by_use: self.declaration().payer == wordperch_providers_api::PAID_BY_USE && !model.ends_with(":free"),
             provider: self.provider(reader, model),
             recipient: self.declaration().recipient.to_string(),
         }

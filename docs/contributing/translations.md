@@ -30,8 +30,10 @@ tools/i18n/catalog pseudo
 python3 tools/i18n/flutter_catalog.py
 tools/i18n/catalog check
 python3 tools/i18n/flutter_catalog.py --check
-(cd apps/flutter && flutter test test/reader_language_test.dart)
+(cd apps/flutter && flutter test test/front_words_test.dart)
 ```
+
+`tools/dev/flutter-review check` runs both checks first, so a missing translation stops it before any test starts.
 
 ## Adding a language
 

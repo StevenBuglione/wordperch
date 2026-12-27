@@ -1,7 +1,7 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-print-in-tests = true
-doc-valid-idents = ["OpenAPI", "OpenID", "OpenCode", "OpenRouter", "OpenUI", "WordPerch", "WebAssembly", "JavaScript", "SQLite", "WebSockets", "ETag", "ETags", "SHA-256", "PostgreSQL", "TypeScript", "ChatGPT", "KEPUB", "..",]
+doc-valid-idents = ["OpenAPI", "OpenID", "OpenCode", "OpenRouter", "WordPerch", "WebAssembly", "JavaScript", "SQLite", "WebSockets", "ETag", "ETags", "SHA-256", "PostgreSQL", "TypeScript", "ChatGPT", "KEPUB", "..",]
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 too-many-lines-threshold = 80

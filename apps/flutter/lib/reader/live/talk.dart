@@ -83,8 +83,11 @@ class LiveTalk extends ChangeNotifier
   late final motion = LiveMotion(colors);
   (VoiceAgentInfo, String?)? trying;
 
+  bool _disposing = false;
+
   @override
   void notifyListeners() {
+    if (_disposing) return;
     DeviceReports.of(desk.session.api)?.over = on.value && expanded
         ? 'live_voice'
         : null;
@@ -757,6 +760,7 @@ class LiveTalk extends ChangeNotifier
 
   @override
   void dispose() {
+    _disposing = true;
     desk.chat.removeListener(_look);
     _back.close();
     gone();

@@ -104,6 +104,15 @@ class Conversations {
       api.get(Operation.stopReaderAiThread, path: {'id': id}, reader: reader);
   Future<ChatModels> models() async =>
       ChatModels(await ApiCalls(api).readerAiModels(reader: reader));
+  Future<void> ready(ModelId chosen) async {
+    if (api.isDisplay) return;
+    try {
+      await ApiCalls(api).readyMeAi(body: _choice(chosen), reader: reader);
+    } on Object catch (_) {
+      return;
+    }
+  }
+
   Future<List<ModelId>> favorite(List<ModelId> favorites) async {
     final result = await api.get(
       Operation.readerAiModelFavorites,

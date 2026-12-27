@@ -1,6 +1,8 @@
 use super::{ImageFacts, LedgerEntry, RecipeImages};
 use crate::Error;
+use crate::recipes::ImageRecipe;
 use crate::recipes::supplied::plugin_key;
+use crate::updates::Helper;
 
 fn brought(facts: &ImageFacts) -> bool {
     facts.signed.as_ref().is_some_and(|signed| plugin_key(&signed.key))
@@ -12,6 +14,21 @@ impl RecipeImages {
             return false;
         };
         matches!(self.runtime.image(&entry.current).await, Err(Error::Refused(_)))
+    }
+
+    pub async fn has_another_helper(&self, recipe: &ImageRecipe, helper: &Helper) -> bool {
+        let entry = self.ledger.get(&recipe.program);
+        let same = |facts: &ImageFacts| {
+            facts.version == recipe.version && facts.sha256 == recipe.sha256 && facts.signed == recipe.signed
+        };
+        if !entry.as_ref().and_then(LedgerEntry::running).is_some_and(same) {
+            return false;
+        }
+        let Some(image) = self.current(&recipe.program).await else {
+            return false;
+        };
+        let labels = self.runtime.labels(&image).await;
+        labels.is_ok_and(|labels| labels.get(helper.label) != Some(&helper.sha256))
     }
 
     fn distrusts(&self, facts: &ImageFacts) -> bool {

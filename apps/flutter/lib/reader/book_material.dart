@@ -7,9 +7,14 @@ import '../kit.dart';
 import '../ui/expand_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
+import 'book_year.dart';
 import 'components.dart';
+import 'front/about_sheet.dart';
+import 'front/series_order.dart';
 import 'i18n/language.dart';
 import 'i18n/language_names.dart';
+import 'notes/placed.dart';
+import 'wide/book_facts.dart';
 
 class BookSynopsis extends StatelessWidget {
   const BookSynopsis(
@@ -26,6 +31,17 @@ class BookSynopsis extends StatelessWidget {
   Widget build(BuildContext context) {
     final summary = (detail.about['summary'] as String?)?.trim();
     if (summary == null || summary.isEmpty) return const SizedBox.shrink();
+    if (SeriesOrder.before(detail) case final earlier?) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+        child: HiddenBlurb(
+          detail.book.title,
+          summary,
+          earlier: earlier,
+          size: PhoneText.body,
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: AnimatedSize(
@@ -141,11 +157,12 @@ class BookInformation extends StatelessWidget {
     final languages = languageNames(w);
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
+    final above = FactsAbove.of(context);
     Widget fact(String label, Widget child) {
       if (phone) {
         final stacked =
             MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
-            MediaQuery.sizeOf(context).width < 350;
+            MediaQuery.sizeOf(context).width < (told ? 300 : 350);
         final title = text(label, 16, color: muted, phone: PhoneText.second);
         return Container(
           constraints: const BoxConstraints(minHeight: 50),
@@ -231,16 +248,26 @@ class BookInformation extends StatelessWidget {
       spacing: phone ? 0 : 8,
       children: [
         if (!told) ...[
-          text(
-            about['summary'] as String? ?? w.libraryBookNoDescription,
-            phone ? 18 : 16,
-            height: phone ? 1.38 : 1.5,
-            tracking: phone ? -.25 : 0,
-            phone: PhoneText.body,
-          ),
+          switch ((about['summary'] as String?, SeriesOrder.before(detail))) {
+            (final summary?, final earlier?) => HiddenBlurb(
+              detail.book.title,
+              summary,
+              earlier: earlier,
+              size: PhoneText.body,
+            ),
+            (final summary, _) => text(
+              summary ?? w.libraryBookNoDescription,
+              phone ? 18 : 16,
+              height: phone ? 1.38 : 1.5,
+              tracking: phone ? -.25 : 0,
+              phone: PhoneText.body,
+            ),
+          },
           gap(phone ? 22 : 2),
         ],
-        if (people.isNotEmpty)
+        if (above && people.length < 2)
+          const SizedBox.shrink()
+        else if (people.isNotEmpty)
           fact(
             w.libraryBookFactAuthors(people.length),
             Wrap(
@@ -258,9 +285,10 @@ class BookInformation extends StatelessWidget {
                 ? text(seriesName, phone ? 17 : 14)
                 : link(seriesName, series!),
           ),
-        if (about['year'] case final year?)
-          fact(w.libraryBookFactPublished, text('$year', phone ? 17 : 14)),
-        if (detail.genres.isNotEmpty)
+        for (final year in yearFacts(context, detail))
+          if (!above || year.name != w.addingFactFirstPublished)
+            fact(year.name, text(year.value, phone ? 17 : 14)),
+        if (detail.genres.length > (above ? 1 : 0))
           fact(
             w.libraryBookFactGenres,
             text(detail.genres.join(', '), phone ? 17 : 14),
@@ -312,7 +340,10 @@ class BookNotes extends StatelessWidget {
         for (final note in detail.notes)
           Builder(
             builder: (c) {
-              final chapter = note['chapter'] as String? ?? '';
+              final chapter = placeLabel(
+                c.words,
+                note['chapter'] as String? ?? '',
+              );
               final quote = note['quote'] as String?;
               final raw = note['body'] as String? ?? '';
               final words = raw == quote ? null : noteWords(raw);

@@ -37,11 +37,17 @@ fn found(part: Part, state: PartState, message: impl Into<String>) -> PartFound 
     }
 }
 
-fn counted(books: usize) -> String {
-    match books {
+fn counted(books: usize, audiobooks: bool) -> String {
+    let said = match books {
+        0 if audiobooks => return "audiobooks".to_owned(),
         0 => "no books yet".to_owned(),
         1 => "1 book".to_owned(),
         many => format!("{many} books"),
+    };
+    if audiobooks {
+        format!("{said} and audiobooks")
+    } else {
+        said
     }
 }
 
@@ -276,9 +282,13 @@ impl<H: Host> Installer<H> {
         })?;
         let said = self.ask(&["admin", "books", shown])?;
         match serde_json::from_str(&said).map_err(|error| crate::record::unreadable("the server's answer", &error))? {
-            BooksAnswer::Added { name, books } => Ok(Some(format!(
+            BooksAnswer::Added {
+                name,
+                books,
+                audiobooks,
+            } => Ok(Some(format!(
                 "{name} is connected, with {}. They appear within a few minutes.",
-                counted(books)
+                counted(books, audiobooks)
             ))),
             BooksAnswer::Already { name } => Ok(Some(format!("{name} is connected."))),
             BooksAnswer::Refused(problem) => Err(problem),

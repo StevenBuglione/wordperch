@@ -4,7 +4,7 @@ mod patterns;
 mod quality;
 
 pub use super::ask::{Challenge, StudySource};
-pub use guide::{Compose, Progress, build_study_page, source_only_question, supported_study_text};
+pub use guide::{Progress, build_study_page, source_only_question, supported_study_text};
 pub use history::{Answered, StudyHistory};
 pub use quality::passed;
 

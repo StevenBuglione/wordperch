@@ -15,7 +15,7 @@ use wordperch_agents::recipes::book::Recipes;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::TarEntry;
-use wordperch_agents::updates::HarnessPlan;
+use wordperch_agents::updates::{HarnessPlan, Helper};
 use wordperch_harness_api::{AccountState, Harnesses, Loaded};
 
 use super::containers::{ClaudeContainers, Program, Step};
@@ -314,7 +314,14 @@ pub fn plan_with(
     Some(HarnessPlan {
         recipe: build.recipe,
         source: build.source,
-        layout: layout(libraries, platform, PathBuf::from(trust), launcher),
+        layout: layout(libraries, platform, PathBuf::from(trust), Arc::clone(&launcher)),
+        helper: Arc::new(move || {
+            let sha256 = wordperch_agents::sha256(&launcher().ok()?);
+            Some(Helper {
+                label: LAUNCH_LABEL,
+                sha256,
+            })
+        }),
         smoke: qualification(
             runtime.clone(),
             install,

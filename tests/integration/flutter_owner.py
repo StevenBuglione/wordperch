@@ -3,7 +3,7 @@ import re
 
 from browser import expect, sync_playwright
 
-from flutter_reader import administration, accessible, button, click, reading_server, scroll_to
+from flutter_reader import accessible, administration, button, click, reading_server
 from wording import WORDS
 
 
@@ -19,82 +19,102 @@ def verify(browser, width, height):
         accessible(page)
         administration(page)
 
-        def see(text):
-            page.wait_for_function("""name => [...document.querySelectorAll('flt-semantics')].some(
-                node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
+        def heading(name):
+            return page.get_by_role("heading", name=name, exact=True).first
 
-        advanced = {"Sign-in": "Company sign-in and groups", "AI and X-Ray": "AI programs and services", "Jobs": "Activity",
-                    "API keys": "API keys", "Custom plugins": "Custom plugins", "Settings": "Server details"}
-        places = {"Readers and devices": "People", "Settings": "Server settings"}
+        def row(name):
+            return page.get_by_role("button", name=re.compile(f"^{re.escape(name)}(\\s|$)")).last
 
-        def visit(section, label):
-            name = advanced.get(section, places.get(section, section))
-            inner = page.get_by_role("button", name=re.compile(f"^{re.escape(name)}( [0-9N]|$)")).first
-            for _ in range(3):
-                if inner.count():
-                    break
-                if section in advanced and button(page, WORDS.phoneAdvanced).count():
-                    click(page, WORDS.phoneAdvanced)
-                    break
-                click(page, WORDS.commonBack)
-                page.wait_for_timeout(600)
-            inner.click()
-            page.wait_for_timeout(350)
-            see(label)
+        def visit(name, *shown):
+            """Opens a page of Your server or of Advanced and leaves it there."""
+            row(name).click()
+            expect(heading(name)).to_be_visible()
+            for part in shown:
+                expect(part).to_be_visible()
 
-        see("People")
-        see("Finish setting up your server")
-        click(page, WORDS.clientIMDone)
-        expect(button(page, WORDS.clientIMDone)).to_have_count(0)
-        assert wp.request("admin/setup", session=owner)[0]["dismissed"] is True
-        visit("Libraries", "Your libraries")
-        visit("Readers and devices", "Invite someone")
-        click(page, "reader")
-        click(page, WORDS.adminPermissions)
-        see(WORDS.adminPermissionsAllLibraries)
-        download = page.get_by_role("switch", name="Download books")
-        expect(download).to_be_checked()
-        download.click()
-        click(page, WORDS.clientSavePermissions)
-        expect(download).to_have_count(0)
+        def leave():
+            """One page back. A page takes no Back while it still slides in or away."""
+            page.wait_for_timeout(700)
+            click(page, WORDS.commonBack)
+            page.wait_for_timeout(700)
+
+        def back(name):
+            """One page back, then up to its title, which scrolls away with the drawing above the rows."""
+            leave()
+            page.mouse.move(width / 2, height / 2)
+            page.mouse.wheel(0, -2000)
+            expect(heading(name)).to_be_visible()
+
         def admin(path):
             return wp.request("admin/" + path, session=owner)[0]
 
+        home, advanced = WORDS.phoneYourServer, WORDS.phoneAdvanced
+        expect(heading("Finish setting up your server")).to_be_visible()
+        click(page, "I’m done")
+        expect(button(page, "I’m done")).to_have_count(0)
+        assert admin("setup")["dismissed"] is True
+
+        visit(WORDS.adminPlaceLibraries, heading("Add a library"), button(page, "Add, Your own files"))
+        back(home)
+        visit(WORDS.serverPeople, button(page, "Invite someone"))
+        row("reader").click()
+        row("Permissions").click()
+        download = page.get_by_role("switch", name="Download books")
+        expect(download).to_be_checked()
+        download.click()
+        click(page, "Save permissions")
+        expect(download).to_have_count(0)
         reader = admin("readers")["readers"][0]["id"]
         permissions = admin(f"readers/{reader}/permissions")["permissions"]
         assert permissions["download"] is False and permissions["metadata"] is True
-        visit("Sign-in", "Add provider")
-        visit("AI and X-Ray", "Add or remove an AI")
-        visit("Plugins", "ChatGPT")
-        scroll_to(page, page.get_by_text("open Advanced, then Custom plugins", exact=False).first)
-        visit("Custom plugins", "Install plugin")
-        see("Add registry")
-        visit("Backups", "Back up now")
-        click(page, WORDS.commonBack)
-        page.get_by_role("button", name=re.compile("^Updates")).first.click()
-        see("hasn’t looked for a new version yet")
-        page.keyboard.press("Escape")
-        page.wait_for_timeout(700)
-        visit("Jobs", "Activity")
-        visit("API keys", "Make key")
-        visit("Settings", "System health")
-        visit("Readers and devices", "Messages from readers")
-        click(page, WORDS.serverMessages)
-        see("No feedback yet.")
+        for _ in range(4):
+            if heading(WORDS.serverPeople).count():
+                break
+            leave()
+            page.mouse.wheel(0, -2000)
+            page.wait_for_timeout(700)
+        expect(heading(WORDS.serverPeople)).to_be_visible()
+        row(WORDS.serverMessages).click()
+        expect(page.get_by_text("No feedback yet.")).to_be_visible()
+        leave()
+        back(home)
+        visit(WORDS.adminPlacePlugins, row("ChatGPT"))
+        back(home)
+        visit(WORDS.backupsTitle, button(page, "Back up now"))
+        back(home)
+        visit(WORDS.adminUpdates)
+        back(home)
+        visit(WORDS.diagnosticsProblems, button(page, "Save a file"))
+        back(home)
+        visit(advanced)
+        visit(WORDS.serverCompanySignIn, button(page, "Add provider"))
+        back(advanced)
+        visit(WORDS.adminPlaceApiKeys, button(page, "Make key"))
+        back(advanced)
+        visit(WORDS.serverAiPrograms, row("Add or remove an AI"))
+        back(advanced)
+        visit(WORDS.marketCustom, button(page, "Install plugin"), button(page, "Add registry"))
+        back(advanced)
+        visit(WORDS.serverActivity)
+        back(advanced)
+        visit(WORDS.serverDetails, heading("System health"))
+        back(advanced)
+
         guest = browser.new_page(viewport={"width": width, "height": height})
         code = "synthetic-code-" * 3
         guest.goto(wp.origin + "/reader/?invite=wp-" + code[:43])
         accessible(guest)
-        expect(guest.get_by_role("textbox", name=WORDS.joinCode)).to_be_visible()
+        expect(guest.get_by_role("textbox", name="Invitation code")).to_be_visible()
         assert "synthetic-code" not in guest.url and "Kavita" not in guest.locator("body").aria_snapshot()
-        expect(guest.get_by_role("button", name=WORDS.phoneYourServer)).to_have_count(0)
+        expect(guest.get_by_role("button", name="Your server")).to_have_count(0)
         guest.context.close()
         assert not errors, errors
         page.context.close()
-        print(browser.browser_type.name, "owner navigation and Home setting passed", flush=True)
+        print(browser.browser_type.name, browser.version, "owner navigation passed at", width, height, flush=True)
 
 
 if __name__ == "__main__":
+    expect.set_options(timeout=20000)
     with sync_playwright() as pw, pw.chromium.launch() as chrome, pw.webkit.launch() as webkit:
         verify(chrome, 1440, 900)
         verify(webkit, 402, 874)

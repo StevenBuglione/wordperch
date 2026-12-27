@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/ui/cover_lift.dart';
 
+import 'support/front_library.dart';
 import 'support/phone_tour.dart';
 
 const phone = Size(402, 874);
@@ -123,5 +126,51 @@ void main() {
       await tour.tap('Book actions');
       expect(find.text('Report a book issue'), findsOneWidget);
     }, screen: phone);
+  });
+
+  testWidgets('A replaced cover can be shown as it is and drawn again', (
+    tester,
+  ) async {
+    final chosen = <Object?>[];
+    http.Response detail(http.BaseRequest _) => http.Response(
+      jsonEncode({
+        'book': {
+          ...FrontServer.book(3),
+          'id': 'test',
+          'coverPath': '/api/v2/books/test/cover',
+          'coverState': chosen.lastOrNull == true ? 'original' : 'replaced',
+        },
+        'canRead': true,
+        'sections': <Object>[],
+        'contents': <Object>[],
+        'enrichments': <Object>[],
+        'notes': <Object>[],
+        'shared': false,
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+
+    await PhoneTour.run(
+      tester,
+      (tour) async {
+        await tour.visit(['book', 'test']);
+        await tour.steps(['Book actions', 'Use the original cover']);
+        expect(chosen, [true]);
+        await tour.steps(['Book actions', 'Use the drawn cover']);
+        expect(chosen, [true, false]);
+        await tour.tap('Book actions');
+        expect(find.text('Use the original cover'), findsOneWidget);
+      },
+      screen: phone,
+      replies: {
+        'GET books/test/detail': detail,
+        'PUT me/books/test/cover': (http.BaseRequest request) {
+          final body = jsonDecode((request as http.Request).body) as Map;
+          chosen.add(body['original']);
+          return http.Response('', 204);
+        },
+      },
+    );
   });
 }

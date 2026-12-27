@@ -9,6 +9,7 @@ import '../../../kit.dart';
 import '../../../ui/couch/grid.dart';
 import '../../../ui/couch/lane.dart';
 import '../../../ui/couch/standing.dart';
+import '../../book_year.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../reading_time.dart';
@@ -27,7 +28,7 @@ import 'poster.dart';
 import 'shelf_page.dart';
 import 'shelved.dart';
 
-CouchGrid _grid(
+CouchGrid shelvedGrid(
   BuildContext context,
   ShelvedLook look, {
   required Object memory,
@@ -62,10 +63,7 @@ String? posterFacts(BuildContext context, CatalogBook book) {
   final words = context.words;
   final minutes = readingMinutes(context, book);
   final facts = [
-    ?switch (book.firstPublished ?? book.year) {
-      final year? when year > 0 => '$year',
-      _ => null,
-    },
+    ?firstYear(context, book),
     if (minutes != null && minutes >= 60)
       words.adminUptimeHours((minutes / 60).round(), (minutes / 60).round())
     else if (minutes != null && minutes > 0)
@@ -115,7 +113,7 @@ class FeedShelf extends StatelessWidget {
           child: SizedBox(height: 420, child: CouchWaiting()),
         );
       }
-      return _grid(
+      return shelvedGrid(
         context,
         ShelvedLook.books,
         memory: memory,
@@ -196,7 +194,7 @@ class GroupShelf extends StatelessWidget {
       : bookCount(context, one.count ?? one.covers.length);
 
   @override
-  Widget build(BuildContext context) => _grid(
+  Widget build(BuildContext context) => shelvedGrid(
     context,
     _look,
     memory: memory,
@@ -236,7 +234,7 @@ class CollectionShelf extends StatelessWidget {
   final CouchGridHandle? handle;
 
   @override
-  Widget build(BuildContext context) => _grid(
+  Widget build(BuildContext context) => shelvedGrid(
     context,
     ShelvedLook.groups,
     memory: 'collections',

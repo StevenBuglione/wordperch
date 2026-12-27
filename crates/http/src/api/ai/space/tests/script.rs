@@ -11,7 +11,8 @@ use wordperch_providers::readers::ReaderProviders;
 use wordperch_providers_api::task::{Citation, Draft, TaskRequest, TaskResult};
 use wordperch_providers_api::turns::{ToolFn, Turns as _, Used};
 use wordperch_providers_api::{
-    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, PAID_BY_USE, Problem,
+    SignIn,
 };
 
 use super::super::super::super::Api;
@@ -25,6 +26,8 @@ pub(in crate::api) enum Step {
     Think(Vec<&'static str>),
     Private(&'static str),
     OwnNotes,
+    TakenBack,
+    OnlyPlans,
     Held(&'static str, Value),
     Fill(Value),
     Hang,
@@ -71,6 +74,7 @@ fn whole(request: &TaskRequest) -> String {
 pub(in crate::api) struct Script {
     pub(in crate::api) steps: Mutex<VecDeque<Step>>,
     pub(in crate::api) asked: Mutex<Vec<Asked>>,
+    pub(in crate::api) readied: Mutex<Vec<String>>,
     pub(in crate::api) told: Mutex<Vec<Value>>,
     pub(in crate::api) token: Mutex<String>,
     pub(in crate::api) reached: Notify,
@@ -130,6 +134,17 @@ impl Scripted {
                     .unwrap();
                 String::new()
             }
+            step @ (Step::TakenBack | Step::OnlyPlans) => {
+                let store = self.api.upgrade().unwrap().store().unwrap();
+                let left = i64::from(matches!(step, Step::OnlyPlans)) * 2;
+                store
+                    .write(|tx| {
+                        tx.execute("UPDATE display_device SET own_ai=?", [left])
+                            .map_err(wordperch_store::Error::from)
+                    })
+                    .unwrap();
+                String::new()
+            }
             Step::Hang => {
                 self.script.reached.notify_one();
                 std::future::pending().await
@@ -183,6 +198,11 @@ impl AccountProvider for Scripted {
 
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async { Ok(Disconnection::Removed) })
+    }
+
+    fn stand_by(&self, reader: &str) {
+        let readied = format!("{} for {reader}", self.declaration.id);
+        self.script.readied.lock().unwrap().push(readied);
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
@@ -273,7 +293,7 @@ pub(in crate::api) fn entry(id: &'static str, prose: bool, script: &Arc<Script>,
             id: id.into(),
             label: id.into(),
             recipient: "this test".into(),
-            payer: "local".into(),
+            payer: if id == "paid" { PAID_BY_USE } else { "local" }.into(),
             tasks: ["ask", "explain", "recap", "quiz", "xray"].map(capability).to_vec(),
             cost: "Nothing".into(),
             data_handling: "Nothing leaves".into(),

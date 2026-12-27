@@ -218,7 +218,14 @@ impl SetupFacts {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum BooksAnswer {
-    Added { name: String, books: usize },
-    Already { name: String },
+    Added {
+        name: String,
+        books: usize,
+        #[serde(default)]
+        audiobooks: bool,
+    },
+    Already {
+        name: String,
+    },
     Refused(Problem),
 }

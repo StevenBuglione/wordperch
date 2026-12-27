@@ -191,6 +191,22 @@ transcript lines mean.
 `points` to agree to. The server refuses everyone except the reader who turned it on with
 `PUT /api/v2/admin/voice/owner/{agent}`, records which points were agreed to and turns the voice off if they change.
 
+### How a new helper reaches an installed program
+
+The helper ships with the server and is copied into the program's image,
+whose label records its checksum. When a server starts and its own helper has another checksum, it builds the image again
+from the vendor's file it already verified. It downloads that same file again only if the saved one is gone. The admin does
+nothing, and Claude's launcher is brought the same way.
+
+- The program's version, download and plugin must be the installed ones. If a newer version waits for the admin, the helper
+  comes with that update.
+- If someone is using the program, the server tries again every 15 minutes. A running talk or chat keeps its image.
+- The new image must pass its check first. If it fails, the working image stays, and the server tries again a day later or
+  at its next start.
+- Sign-ins, answers to the vendor and voice permissions aren't in the image, so they stay.
+- An admin who went back to the image before keeps it until they choose **Update**.
+- With `WORDPERCH_AGENT_UPDATES=manual` nothing is rebuilt by itself. **Update** brings the helper.
+
 ### How much of the plan is used
 
 Some programs say how full the signed-in plan is. A translator can pass that on with a second, optional interface, [`plugins/wit/plan.wit`](../../../plugins/wit/plan.wit):
@@ -229,8 +245,8 @@ plain message, and the server's log gets the page's name and the check that fail
 A button with the focus may lose its brackets: Antigravity shows `[Done]` as ` Done ` in reverse. So the server tells the
 helper to look for `button` and `others` by the word inside the brackets. If the focus can't be confirmed, a newer helper
 also reports what each key changed, and the server logs it as `after down box-changed other-signed`. The names are `box`,
-`other` and `button`, with `gone`, `changed` or `signed`. An installed program keeps the helper its image was built with
-([#365](https://github.com/StevenBuglione/wordperch/issues/365)), so an older one logs only the failed check.
+`other` and `button`, with `gone`, `changed` or `signed`. Until an installed program has
+[the newer helper](#how-a-new-helper-reaches-an-installed-program), it logs only the failed check.
 
 | State | Meaning |
 | --- | --- |

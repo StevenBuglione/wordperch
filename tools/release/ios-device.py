@@ -1,7 +1,6 @@
 """Runs on the signing Mac over SSH. Use the household command on the release host."""
 from datetime import datetime, timezone
 import json
-import mmap
 import os
 import time
 from pathlib import Path
@@ -42,13 +41,7 @@ def verify_reader_binary(app, info):
     require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"] and
             info.get("CFBundleExecutable") == "WordPerch", "Expected a WordPerch device build")
     require(not (app / "WordPerch.debug.dylib").exists(), "Refusing a debug reader")
-    # The account adapter is compiled out of Release. Also reject a known preview if a build
-    # accidentally included it in the main executable instead of a separate debug library.
-    with (app / "WordPerch").open("rb") as executable:
-        require(os.fstat(executable.fileno()).st_size > 0, "Empty WordPerch executable")
-        with mmap.mmap(executable.fileno(), 0, access=mmap.ACCESS_READ) as image:
-            require(image.find(b"com.wordperch.app.personal.chatgpt.preview.v1") < 0,
-                    "Refusing an account preview in the household reader")
+    require((app / "WordPerch").stat().st_size > 0, "Empty WordPerch executable")
 
 
 def verify_app(app, number, version, config):

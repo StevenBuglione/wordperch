@@ -22,6 +22,7 @@ import '../wide/parts.dart';
 import 'book_shelf.dart';
 import 'cover_faces.dart';
 import 'empty_shelf.dart';
+import 'home_sections.dart';
 import 'library_shelf.dart';
 import 'parts.dart';
 import 'seated_cover.dart';
@@ -196,6 +197,15 @@ class SearchStartState extends State<SearchStart> with Rereads<SearchStart> {
                 _BrowseTile(widget.session, one, cover, () => _group(one)),
             ]),
           ],
+          if (found != null && !small && displayOf(context).abreast) ...[
+            gap(44),
+            HomeShelf(
+              widget.session,
+              words.libraryRecentlyAddedHeading,
+              found.books,
+              widget.open,
+            ),
+          ],
         ],
       ),
     );
@@ -284,13 +294,15 @@ class _BrowseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = group.count ?? 0;
-    final name = text(
+    final tall = largeText(context);
+    Widget name(double room) => WholeWords(
       group.name,
       PhoneText.body.size,
+      room: room,
       weight: FontWeight.w600,
       height: 1.16,
       tracking: -.4,
-      lines: largeText(context) ? 4 : 2,
+      lines: tall ? 4 : 2,
     );
     final number = text(
       grouped(context, count),
@@ -311,7 +323,7 @@ class _BrowseTile extends StatelessWidget {
         radius: UiCorner.lifted,
         fill: tint,
         padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
-        child: largeText(context)
+        child: tall
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: 12,
@@ -320,7 +332,10 @@ class _BrowseTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 6,
-                      children: [name, number],
+                      children: [
+                        name(pageRoom(context, cover == null ? 28 : 114)),
+                        number,
+                      ],
                     ),
                   ),
                   ?picture,
@@ -331,7 +346,7 @@ class _BrowseTile extends StatelessWidget {
                 width: double.infinity,
                 child: Stack(
                   children: [
-                    name,
+                    LayoutBuilder(builder: (_, box) => name(box.maxWidth)),
                     PositionedDirectional(start: 0, bottom: 0, child: number),
                     PositionedDirectional(
                       end: 0,

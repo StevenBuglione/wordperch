@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart' show Json;
@@ -25,13 +27,24 @@ class PictureCard extends StatefulWidget {
 }
 
 class _PictureCardState extends State<PictureCard> {
-  final show = StageShow();
+  StageShow show = StageShow();
   final anchors = StageAnchors();
 
   @override
   void initState() {
     super.initState();
     show.apply(StageEvent.fromJson(widget.moment));
+  }
+
+  @override
+  void didUpdateWidget(PictureCard old) {
+    super.didUpdateWidget(old);
+    if (identical(old.moment, widget.moment) ||
+        jsonEncode(old.moment) == jsonEncode(widget.moment)) {
+      return;
+    }
+    show.dispose();
+    show = StageShow()..apply(StageEvent.fromJson(widget.moment));
   }
 
   @override
@@ -57,6 +70,7 @@ class _PictureCardState extends State<PictureCard> {
             widget.moment['title'] as String? ??
             keptSource(context, widget.moment),
         plain: plain,
+        clip: Clip.antiAlias,
         open: () => openKept(context, [widget.moment], widget.colors, 0),
         child: _told(
           context,

@@ -6,7 +6,7 @@ import '../../data/api/models.g.dart' as wire;
 import '../../data/arrival.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
-import '../../data/offline/saved_copy.dart';
+import '../../data/offline/kept_item.dart';
 import '../library_session.dart';
 
 typedef ShelfTile = ({int count, List<CoverRef> books});
@@ -31,7 +31,9 @@ class LibraryShelf {
     this.partial = false,
     this.away,
     this.missed = const {},
+    this.first,
   });
+  final ShelfPage? first;
   final List<CatalogBook> newest;
   final int total;
   final Json? syncing;
@@ -58,6 +60,7 @@ class LibraryShelf {
     collections: collections,
     arriving: late,
     partial: partial,
+    first: first,
   );
 
   LibraryShelf keeping(LibraryShelf? before) {
@@ -92,6 +95,7 @@ class LibraryShelf {
       partial: partial,
       away: away,
       missed: late,
+      first: first,
     );
   }
 
@@ -124,6 +128,7 @@ class LibraryShelf {
         syncing: page.syncing,
         arriving: late,
         partial: page.books.isNotEmpty,
+        first: page,
       );
       if (page.books.isEmpty) return found;
       early?.call(found);
@@ -160,6 +165,7 @@ class LibraryShelf {
       authors: authorsFirst(authors ?? const []).take(rows).toList(),
       collections: (collections ?? const []).take(rows).toList(),
       missed: missed,
+      first: page,
     );
   }
 
@@ -213,7 +219,7 @@ class LibraryShelf {
   static Future<Map<String, ShelfTile>> _tiles(
     LibrarySession session,
     List<String> states,
-    List<SavedEntry> kept,
+    List<KeptItem> kept,
     void Function(Object) Function(String part) misses,
   ) async {
     final pages = await Future.wait([
@@ -235,11 +241,11 @@ class LibraryShelf {
     };
   }
 
-  static Future<List<SavedEntry>> _kept(LibrarySession session) async {
-    final books = session.downloads?.books;
-    if (books == null || session.api.isDisplay) return const [];
+  static Future<List<KeptItem>> _kept(LibrarySession session) async {
+    final kept = session.downloads;
+    if (kept == null || session.api.isDisplay) return const [];
     return [
-      for (final entry in await _quietly(books.list()) ?? const <SavedEntry>[])
+      for (final entry in await _quietly(kept.items()) ?? const <KeptItem>[])
         if (!entry.automatic) entry,
     ]..sort((a, b) => b.date.compareTo(a.date));
   }

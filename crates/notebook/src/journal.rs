@@ -8,7 +8,7 @@ use wordperch_notebook_api::{Asked, Ports};
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::model::{clip, written};
-use crate::printed::{OF_BLOCK, OF_PAGE};
+use crate::printed::{self, OF_BLOCK, OF_PAGE, TITLE_OF_BLOCK, TITLE_OF_PAGE};
 use crate::read::{self, Only, after, cursor};
 
 const RECENT: usize = 12;
@@ -84,7 +84,9 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
 fn questions(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<NoteQuestion>> {
     Ok(db
         .prepare_cached(&format!(
-            "SELECT p.id, p.title, b.id, b.text, coalesce({OF_BLOCK}, {OF_PAGE})
+            "SELECT p.id, p.title, b.id, b.text, coalesce({OF_BLOCK}, {OF_PAGE}),
+                CASE WHEN {OF_BLOCK} IS NOT NULL THEN {TITLE_OF_BLOCK} WHEN {OF_PAGE} IS NOT NULL THEN {TITLE_OF_PAGE}
+                    ELSE coalesce({TITLE_OF_BLOCK}, {TITLE_OF_PAGE}) END
              FROM notebook_page p JOIN notebook_block b ON b.page_id=p.id AND b.kind='prompt'
              WHERE p.principal_id=?1 AND p.deleted_at IS NULL AND p.kind<>'book'
                 AND p.book_id IN (SELECT value FROM json_each(?2)) AND trim(coalesce(b.fields->>'$.answer', ''))='' AND NOT EXISTS
@@ -100,6 +102,7 @@ fn questions(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<Note
                     block: r.get(2)?,
                     text: clip(&r.get::<_, String>(3)?, SAID),
                     chapter: r.get(4)?,
+                    chapter_title: r.get(5)?,
                 })
             },
         )?
@@ -119,6 +122,7 @@ fn noted(note: Note) -> NoteScrap {
         quote: note.quote,
         text: note.body,
         chapter: note.chapter.map(i64::from),
+        chapter_title: None,
         href: placed.then_some(note.href),
         start: placed.then(|| i64::from(note.start)),
         end: placed.then(|| i64::from(note.end)),
@@ -134,6 +138,7 @@ fn asked(asked: Asked) -> NoteScrap {
         quote: String::new(),
         text: asked.text,
         chapter: asked.chapter,
+        chapter_title: None,
         href: asked.href,
         start: asked.start,
         end: None,
@@ -157,6 +162,19 @@ fn filed(db: &Connection, reader: &str, scraps: &[NoteScrap]) -> Result<HashSet<
 fn gathered(notes: Vec<Note>, questions: Vec<Asked>) -> Vec<NoteScrap> {
     let questions = questions.into_iter().map(asked);
     notes.into_iter().map(noted).chain(questions).collect()
+}
+
+fn named<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: &str, scraps: &mut [NoteScrap]) -> Result<()> {
+    let Some(here) = P::here(db, reader, book)? else {
+        return Ok(());
+    };
+    for scrap in scraps {
+        if let (Some(href), Some(start)) = (&scrap.href, scrap.start) {
+            let (number, title) = printed::chapter(db, &here.edition, href, start)?;
+            scrap.chapter_title = title.filter(|_| scrap.chapter.is_none_or(|told| Some(told) == number));
+        }
+    }
+    Ok(())
 }
 
 fn unfiled(db: &Connection, reader: &str, mut scraps: Vec<NoteScrap>) -> Result<Vec<NoteScrap>> {
@@ -190,6 +208,7 @@ pub(crate) fn journal<P: Ports<Sqlite>>(
         .last()
         .filter(|_| more)
         .map(|last| cursor(last.created_at, &last.id));
+    named::<P>(db, reader, &work, &mut scraps)?;
     let only = Only {
         books: Some(&books),
         ..Only::default()

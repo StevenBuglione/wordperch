@@ -90,6 +90,7 @@ struct Shared {
     released: Condvar,
     waiting: Mutex<usize>,
     stopped: AtomicBool,
+    away: AtomicBool,
 }
 
 #[derive(Debug)]
@@ -127,6 +128,10 @@ impl LargeKavita {
 
     pub fn restrict(&self, limit: Option<Restriction>) {
         *lock(&self.shared.limit) = limit;
+    }
+
+    pub fn go_away(&self, away: bool) {
+        self.shared.away.store(away, Ordering::SeqCst);
     }
 
     pub fn take_calls(&self) -> BTreeMap<String, usize> {
@@ -204,6 +209,9 @@ impl Shared {
             return self.control(asked);
         }
         self.count(key, &asked.route);
+        if self.away.load(Ordering::SeqCst) {
+            return status(503);
+        }
         let Some(reader) = key.and_then(|key| Reader::of(key, *lock(&self.limit))) else {
             return status(401);
         };

@@ -12,8 +12,6 @@ use super::patterns::{
 use super::{Challenge, StudyBlock, StudyDraft, StudyLine, StudyPage, StudyRecord, StudyRequest, StudySource};
 use wordperch_core::utf16;
 
-pub type Compose = fn(&[&str], &[&str]) -> Option<(Vec<usize>, Vec<usize>)>;
-
 fn split(r: &Regex, text: &[u16], limit: usize) -> Vec<Vec<u16>> {
     let mut found = r.find_all(text);
     if limit > 0 {
@@ -241,9 +239,8 @@ pub fn build_study_page(
     sources: &[StudySource],
     draft: Option<&StudyDraft>,
     progress: Progress<'_>,
-    compose: Compose,
 ) -> StudyPage {
-    let build = |d: Option<&StudyDraft>| compose_study_page(request, up_to, sources, d, progress, compose);
+    let build = |d: Option<&StudyDraft>| compose_study_page(request, up_to, sources, d, progress);
     let Some(draft) = draft else {
         return build(None);
     };
@@ -528,7 +525,6 @@ fn compose_study_page(
     sources: &[StudySource],
     draft: Option<&StudyDraft>,
     progress: Progress<'_>,
-    compose: Compose,
 ) -> StudyPage {
     let Progress {
         record,
@@ -557,7 +553,7 @@ fn compose_study_page(
     let asked = source_only_question(request, sources);
     let items = draft.map(|d| d.items.as_slice());
     let approved = approved_lines(request, sources, items.unwrap_or_default());
-    let (blocks, questions) = if request.mode == "quiz" {
+    (page.blocks, page.questions) = if request.mode == "quiz" {
         let count = usize::try_from(request.count).unwrap_or(0);
         let standing = Standing {
             weak: &record.weak,
@@ -578,15 +574,6 @@ fn compose_study_page(
     } else {
         (cards(request, sources, items, &approved, asked), Vec::new())
     };
-    let kinds: Vec<&str> = blocks.iter().map(|b| b.kind.as_str()).collect();
-    let asks: Vec<&str> = questions.iter().map(|q| q.kind.as_str()).collect();
-    let (block_order, question_order) =
-        compose(&kinds, &asks).unwrap_or_else(|| ((0..blocks.len()).collect(), (0..questions.len()).collect()));
-    page.blocks = block_order.into_iter().filter_map(|i| blocks.get(i).cloned()).collect();
-    page.questions = question_order
-        .into_iter()
-        .filter_map(|i| questions.get(i).cloned())
-        .collect();
     if !page.questions.is_empty() {
         page.requested = Some(request.count);
     } else if page.blocks.is_empty() && items.is_none() {

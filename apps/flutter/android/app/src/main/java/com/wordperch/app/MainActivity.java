@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
-import io.flutter.embedding.android.TransparencyMode;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
@@ -25,12 +24,7 @@ public class MainActivity extends FlutterActivity {
     private MusicBridge music;
     private ParagraphBridge paragraphs;
     private FilmBridge film;
-
-    @NonNull
-    @Override
-    public TransparencyMode getTransparencyMode() {
-        return FilmBridge.Companion.wanted(this) ? TransparencyMode.transparent : super.getTransparencyMode();
-    }
+    private WatchBridge watch;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -47,12 +41,12 @@ public class MainActivity extends FlutterActivity {
     private DiagnosticsBridge diagnostics;
     private LockBridge lock;
     private NetworkBridge network;
+    private DownloadBridge downloads;
     private ReachBridge reach;
     private ScreenBridge screen;
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
-    private Runnable detachAccounts;
 
     @Override
     protected void onNewIntent(@NonNull Intent intent) {
@@ -86,6 +80,7 @@ public class MainActivity extends FlutterActivity {
         if (voice != null) voice.stop();
         if (lock != null) lock.stopped();
         if (film != null) film.stopped();
+        if (watch != null) watch.stopped();
         super.onStop();
     }
 
@@ -109,6 +104,8 @@ public class MainActivity extends FlutterActivity {
         audio = null;
         if (music != null) music.dispose();
         music = null;
+        if (watch != null) watch.dispose();
+        watch = null;
         if (film != null) film.dispose();
         film = null;
         if (paragraphs != null) paragraphs.dispose();
@@ -117,6 +114,8 @@ public class MainActivity extends FlutterActivity {
         lock = null;
         if (network != null) network.dispose();
         network = null;
+        if (downloads != null) downloads.dispose();
+        downloads = null;
         if (reach != null) reach.dispose();
         reach = null;
         if (screen != null) screen.dispose();
@@ -131,8 +130,6 @@ public class MainActivity extends FlutterActivity {
         alerts = null;
         if (inbox != null) inbox.setMethodCallHandler(null);
         inbox = null;
-        if (detachAccounts != null) detachAccounts.run();
-        detachAccounts = null;
         super.cleanUpFlutterEngine(engine);
     }
 
@@ -156,7 +153,7 @@ public class MainActivity extends FlutterActivity {
     }
 
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed|reader)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]waiting[.]https?://.{1,1024}[.]display[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(adding[.]shown[.]https?://.{1,1024}[.]reader[.].{1,512}|alerts[.](device|reader|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|ui[.]language|signIn[.]openings|welcomed|ai[.]seen|live[.]met|serverName|search[.](recent|found)|chat[.](drafts|place|unread)([.]https?://.{1,1024}[.](reader|display)[.].{1,512})?|notebook[.](hint|unsent|page|steps)[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|notebook[.]pins[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|mode|ask[.]pane|ask[.]pins[.]https?://.{1,1024}[.]reader[.].{1,512}[.].{1,512}|home[.](rows|shape)|appearance[.]v1|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|recordings|placesListed|reader|dropped)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]waiting[.]https?://.{1,1024}[.]display[.].{1,512}|reader[.]way|reader[.]focusVoice|reader[.]holdHints|reader[.]tvMenu|reader[.]focusStyle[.][0-9a-f]{64}|reader[.]wpm|reader[.](mode|offered)[.].{1,512}[.].{1,512}|listen[.](voice|rate|recordedRate)|music[.]volume|reader[.]themes|reader[.](theme|shade|bold|textScale|font|spacing|paragraphs|indent|hyphens|letters|words|margins|layout|turn|pages|columns|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont|focusTried)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override
@@ -164,7 +161,6 @@ public class MainActivity extends FlutterActivity {
         super.configureFlutterEngine(engine);
         DiagnosticsBridge.watch(getApplicationContext());
         diagnostics = new DiagnosticsBridge(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
-        detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
         dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
         inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");
@@ -178,6 +174,7 @@ public class MainActivity extends FlutterActivity {
         biometrics = new BiometricsBridge(this, engine.getDartExecutor().getBinaryMessenger());
         lock = new LockBridge(this, engine.getDartExecutor().getBinaryMessenger());
         network = new NetworkBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        downloads = new DownloadBridge(this, engine.getDartExecutor().getBinaryMessenger());
         reach = new ReachBridge(this, engine.getDartExecutor().getBinaryMessenger());
         screen = new ScreenBridge(this, engine.getDartExecutor().getBinaryMessenger());
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
@@ -186,6 +183,7 @@ public class MainActivity extends FlutterActivity {
         audio = new AudioBridge(engine.getDartExecutor().getBinaryMessenger());
         music = new MusicBridge(this, engine.getDartExecutor().getBinaryMessenger());
         film = new FilmBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        watch = new WatchBridge(this, engine.getDartExecutor().getBinaryMessenger(), film);
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api.dart';
-import '../data/audiobooks.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -18,6 +17,7 @@ import '../ui/menu_look.dart';
 import '../ui/riding_title.dart';
 import '../ui/small_title.dart';
 import '../ui/top_row.dart';
+import 'admin/correct_chapters.dart';
 import 'admin/recorded_match.dart';
 import 'artwork.dart';
 import 'book_actions.dart';
@@ -49,12 +49,14 @@ import 'phone_book_panel.dart';
 import 'plugins/views.dart';
 import 'portrait_dock.dart';
 import 'primary_bar.dart';
+import 'recording_keep.dart';
 import 'remote_screen.dart';
 import 'rereads.dart';
 import 'screen/row.dart';
 import 'search_groups.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'watch/phone_rows.dart';
 import 'wide/book.dart';
 import 'wide/book_page.dart';
 import 'wide/parts.dart';
@@ -107,10 +109,9 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     final found = await session.catalog.details(widget.book.id);
     var details = Details.fromJson(found);
     if (details.book case CatalogBook(recorded: true, :final recording?)) {
-      final shelf = AudiobookShelf(session.api, session.reader.id);
       details = RecordedDetails.of(
         found,
-        await shelf.details(recording.id),
+        await session.recordings.details(recording.id),
         rate,
       );
     }
@@ -175,10 +176,8 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
-    if (widget.book.recorded && !widget.session.api.isDisplay) {
-      unawaited(
-        widget.session.access.standing().then((held) => admin = held.manages),
-      );
+    if (widget.book.recording != null) {
+      unawaited(correctsChapters(widget.session).then((may) => admin = may));
     }
   }
 
@@ -187,6 +186,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   });
   @override
   void dispose() {
+    widget.session.removeListener(refresh);
     chapterTimer?.cancel();
     answers.dispose();
     scroll.dispose();
@@ -244,6 +244,11 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
 
   bool admin = false;
   bool get joins => admin && now.recorded && !widget.session.offline;
+  String? get corrects => switch (now.recording) {
+    final copy? when admin && copy.playable && !widget.session.offline =>
+      copy.id,
+    _ => null,
+  };
 
   Future<void> join() async {
     final session = widget.session;
@@ -266,6 +271,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           icon: Icons.link,
           open: () => unawaited(join()),
         ),
+      if (corrects case final recording?)
+        (
+          name: context.words.libraryChaptersCorrect,
+          icon: Icons.format_list_numbered,
+          open: () => unawaited(
+            openChapterCorrections(context, widget.session, recording),
+          ),
+        ),
     ];
     final chosen = trigger != null && (d.mobile || d.couch)
         ? await showGlassPopover<Object>(
@@ -275,7 +288,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             width: d.couch ? 560 : MenuLook.widthOf(context),
             builder: (_) => BookActions(
               widget.session,
-              widget.book,
+              now,
               compact: true,
               answers: answers,
               shared: shared,
@@ -284,12 +297,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           )
         : await showPanel<Object>(
             context,
-            BookActions(
-              widget.session,
-              widget.book,
-              shared: shared,
-              doors: entries,
-            ),
+            BookActions(widget.session, now, shared: shared, doors: entries),
           );
     if (!mounted) return;
     setState(() => menuRevision++);
@@ -600,6 +608,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
   List<Widget> beside(Details v) {
     final session = widget.session;
     return [
+      if (!session.offline) PhoneFilmsOfBook(session, v.book.id, widget.open),
       if (booksIn(v.series, 'books') case final series when series.isNotEmpty)
         BookShelf(
           session,
@@ -615,6 +624,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           widget.open,
           seeAll: session.offline ? null : showSeries(v),
           seriesBook: v.book.id,
+          fromEdge: true,
         ),
       Builder(
         builder: (context) => Column(
@@ -653,7 +663,11 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
     }
     if (displayOf(source).couch) return BookGuide(v);
     final id = v.series['id'];
-    final kept = v.canRead && v.book.loan == null && session.downloads != null
+    final kept =
+        v.canRead &&
+            !v.book.recorded &&
+            v.book.loan == null &&
+            session.downloads != null
         ? KeepBook(
             session.downloads!,
             v.book,
@@ -662,11 +676,24 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             key: ValueKey((v.book.id, menuRevision)),
           )
         : null;
+    final downloads = session.downloads;
+    final keeps =
+        downloads != null &&
+            v.book.loan == null &&
+            (v.book.recording?.playable ?? false)
+        ? KeepRecording(
+            downloads,
+            v.book,
+            keep: answers.heard,
+            look: told ? KeepLook.card : KeepLook.phone,
+            key: ValueKey(('heard', v.book.id)),
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 28,
       children: [
-        if (!told) ?kept,
+        if (!told) ...[?kept, ?keeps],
         BookInformation(
           v,
           told: told,
@@ -681,7 +708,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                   providerId(id),
                 ),
         ),
-        if (told) ?kept,
+        if (told) ...[?kept, ?keeps],
         if (v.opens &&
             v.book.loan == null &&
             !session.offline &&
@@ -780,6 +807,10 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
           whole: wholeChapters,
           showWhole: () => setState(() => wholeChapters = true),
         ),
+        if (!session.offline)
+          SliverToBoxAdapter(
+            child: PhoneFilmsOfBook(session, v.book.id, widget.open),
+          ),
         if (series.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(

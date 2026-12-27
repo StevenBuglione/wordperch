@@ -1,4 +1,4 @@
-use super::{Connection, CoverState, Due, HashMap, Judged, Printed, Seen, View};
+use super::{Connection, CoverState, Cut, Due, HashMap, Judged, Printed, Seen, Shown, View};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::cover_checks::CoverChecks<Sqlite> for crate::Library {
@@ -15,6 +15,16 @@ impl wordperch_library_api::cover_checks::CoverChecks<Sqlite> for crate::Library
     #[inline]
     fn ever_seen(db: &Connection, view: &View) -> rusqlite::Result<bool> {
         super::ever_seen(db, view)
+    }
+
+    #[inline]
+    fn perhaps_cut(db: &Connection, view: &View) -> rusqlite::Result<Vec<Cut>> {
+        super::perhaps_cut(db, view)
+    }
+
+    #[inline]
+    fn all_shown(db: &Connection) -> rusqlite::Result<Vec<Shown>> {
+        super::all_shown(db)
     }
 
     #[inline]

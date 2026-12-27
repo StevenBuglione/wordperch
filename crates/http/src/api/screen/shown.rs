@@ -4,10 +4,10 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::{BookFilm, BookScreen, BookTrailer, BookTrailers, ScreenKind};
 use wordperch_library_api::catalog::query::QueryCalls as _;
-use wordperch_video_api::Trailers as _;
+use wordperch_video_api::{Films as _, Trailers as _};
 
 use super::links::{relation, subjects};
-use super::{Watcher, ages};
+use super::{Watcher, ages, wire};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Stop, ok};
@@ -26,16 +26,22 @@ pub(super) async fn of_book<S: Services>(
     let (upstream, view, _) = view(api, &reader).await?;
     let mut watcher = Watcher::unlimited(api, &reader).await?;
     watcher.ages = ages(upstream.age, display);
+    watcher.shared = display;
     let book = book.to_owned();
     let films = api
         .db(move |store| {
             store.read(|db| {
                 let subjects = subjects::<S>(db, &view, &reader.connection, &book)?;
-                S::Video::films(db, watcher.viewer(), &subjects.all())
+                let films = S::Video::films(db, watcher.viewer(), &subjects.all())?;
+                let shown = films.into_iter().map(|film| {
+                    let card = S::Video::card(db, watcher.viewer(), &film.work)?;
+                    Ok((film, card))
+                });
+                shown.collect::<wordperch_store::Result<Vec<_>>>()
             })
         })
         .await?;
-    let films = films.into_iter().map(|film| BookFilm {
+    let films = films.into_iter().map(|(film, card)| BookFilm {
         work: film.work,
         kind: if film.series {
             ScreenKind::Series
@@ -46,6 +52,8 @@ pub(super) async fn of_book<S: Services>(
         year: film.year.map(i64::from),
         relation: relation(film.relation),
         trailer: film.trailer,
+        watchable: card.is_some(),
+        pictures: card.map_or_else(Vec::new, wire::pictures),
     });
     Ok(ok(&BookScreen { films: films.collect() }))
 }
@@ -63,6 +71,7 @@ pub(super) async fn trailers<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> R
     }
     let (upstream, view, _) = view(api, &reader).await?;
     watcher.ages = ages(upstream.age, true);
+    watcher.shared = true;
     let books = api
         .db(move |store| {
             store.read(|db| {

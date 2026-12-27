@@ -6,6 +6,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore, watch};
 use wordperch_contract::types::DisplayStateInput;
 use wordperch_reading_api::remote::Report;
 
+use super::lent::Asked;
 use super::near::Phones;
 use super::turn::Asks;
 use crate::api::changes::Change;
@@ -88,6 +89,7 @@ pub(in crate::api) struct Live {
     tvs: Mutex<HashMap<String, Arc<Tv>>>,
     pub(super) phones: Phones,
     pub(super) asks: Asks,
+    pub(super) lent: Asked,
 }
 
 impl std::fmt::Debug for Live {
@@ -111,6 +113,7 @@ impl Default for Live {
             tvs: Mutex::default(),
             phones: Phones::default(),
             asks: Asks::default(),
+            lent: Asked::default(),
         }
     }
 }

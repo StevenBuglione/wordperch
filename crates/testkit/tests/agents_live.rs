@@ -1,17 +1,22 @@
 #![expect(clippy::expect_used, reason = "tests fail by panicking")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use tokio::io::AsyncReadExt as _;
 use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::Env;
+use wordperch_agents::images::{ImageLayout, LayoutFn, MemoryLedger, ProgramSource, RecipeImages};
 use wordperch_agents::process::ContainerProcess;
+use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::runtime::{AgentRuntime, CLAIMED, Earlier, ImageBuild, Installation, Released};
 use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::service::Engines;
+use wordperch_agents::sha256;
 use wordperch_agents::tar::{self, TarEntry};
+use wordperch_agents::updates::{BusyFn, HarnessPlan, Helper, ImageUpdates};
 
 const PROBE: &str = "id -u; grep -E '^Cap(Prm|Eff|Bnd)|^NoNewPrivs|^Seccomp:' /proc/self/status; \
     ls /sys/class/net; cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max; \
@@ -32,19 +37,26 @@ fn live_env() -> Env {
     })
 }
 
-async fn image(runtime: &AgentRuntime, tag: &str, labels: &BTreeMap<String, String>) -> String {
-    let shell = std::fs::read(setting("WORDPERCH_LIVE_BUSYBOX")).expect("a static busybox");
+fn shell() -> Vec<u8> {
+    std::fs::read(setting("WORDPERCH_LIVE_BUSYBOX")).expect("a static busybox")
+}
+
+fn commands(shell: &[u8]) -> Vec<TarEntry> {
     let mut files = vec![TarEntry::new("bin", None, 0o755).expect("an entry")];
     for name in [
         "sh", "id", "grep", "ls", "cat", "touch", "find", "chmod", "chown", "sleep",
     ] {
-        files.push(TarEntry::new(&format!("bin/{name}"), Some(shell.clone()), 0o755).expect("an entry"));
+        files.push(TarEntry::new(&format!("bin/{name}"), Some(shell.to_vec()), 0o755).expect("an entry"));
     }
     files.push(TarEntry::new("profile", None, 0o755).expect("an entry"));
     files.push(TarEntry::new("work", None, 0o755).expect("an entry"));
+    files
+}
+
+async fn image(runtime: &AgentRuntime, tag: &str, labels: &BTreeMap<String, String>) -> String {
     let build = ImageBuild {
         tag,
-        files: &files,
+        files: &commands(&shell()),
         user: "1000:1000",
         entrypoint: &["/bin/sh".to_owned(), "-c".to_owned()],
         labels,
@@ -192,7 +204,7 @@ async fn a_private_podman_runs_a_sandboxed_program_and_keeps_its_sign_in() {
     engines.stop().await;
     let socket = Path::new(&setting("WORDPERCH_LIVE_RUNTIME_DIR")).join(format!(
         "wordperch-podman-{}/podman.sock",
-        &wordperch_agents::sha256(identity.as_bytes())[..12]
+        &sha256(identity.as_bytes())[..12]
     ));
     assert!(!socket.exists(), "the private socket is gone");
 
@@ -295,4 +307,115 @@ async fn two_servers_on_one_podman_leave_each_other_alone() {
     assert_eq!(ours.release(&image).await.expect("a release"), Released::Busy);
     assert_eq!(ours.sweep().await.expect("a sweep"), 1, "the proxy");
     first.stop().await;
+}
+
+const HELPER: &str = "dev.wordperch.test.helper";
+const HELPER_FILE: &str = "/bin/helper";
+
+fn saying(words: &str) -> Vec<u8> {
+    format!("#!/bin/sh\necho {words}\n").into_bytes()
+}
+
+async fn helper_says(runtime: &AgentRuntime, image: &str) -> String {
+    let mut run = Run::new(Role::Agent, image, &[HELPER_FILE], "claude");
+    run.environment.insert("PATH".to_owned(), "/bin".to_owned());
+    let process = runtime.start(&run).await.expect("the helper starts");
+    let mut said = String::new();
+    let mut out = process.stdout().expect("standard output");
+    out.read_to_string(&mut said).await.expect("the helper's words");
+    process.wait().await;
+    said.trim().to_owned()
+}
+
+fn made_up_program(runtime: &AgentRuntime, helper: &'static str) -> HarnessPlan {
+    let (program, digest) = (shell(), sha256(&saying(helper)));
+    let labelled = digest.clone();
+    let layout: LayoutFn = Arc::new(move |program: &[u8]| {
+        let mut files = commands(program);
+        files.push(TarEntry::new(&HELPER_FILE[1..], Some(saying(helper)), 0o755).map_err(|e| e.0)?);
+        let mut layout = ImageLayout::new(files, vec!["/bin/sh".to_owned(), "-c".to_owned()]);
+        layout.labels.insert(HELPER.to_owned(), labelled.clone());
+        Ok(layout)
+    });
+    let runtime = runtime.clone();
+    HarnessPlan {
+        recipe: ImageRecipe {
+            program: "claude".to_owned(),
+            version: "1.0.0".to_owned(),
+            sha256: sha256(&program),
+            revision: "same".to_owned(),
+            base_image: None,
+            signed: None,
+        },
+        source: ProgramSource::Bytes(program),
+        layout,
+        smoke: Arc::new(move |image| {
+            let runtime = runtime.clone();
+            Box::pin(async move {
+                let said = helper_says(&runtime, &image).await;
+                (said != helper).then_some(said).into_iter().collect()
+            })
+        }),
+        helper: Arc::new(move || {
+            Some(Helper {
+                label: HELPER,
+                sha256: digest.clone(),
+            })
+        }),
+        unmanaged: false,
+    }
+}
+
+fn server_with(images: &Arc<RecipeImages>, plan: HarnessPlan) -> ImageUpdates {
+    let busy: BusyFn = Arc::new(|_| Box::pin(async { false }));
+    let plans = Arc::new(move || vec![plan.clone()]);
+    ImageUpdates::new(Arc::clone(images), plans, busy, Arc::new(SystemTime::now)).only_when_allowed()
+}
+
+#[tokio::test]
+#[ignore = "needs a real Podman; run tests/integration/agent_engine.py"]
+async fn an_installed_program_gets_a_new_helper_and_can_go_back() {
+    if std::env::var("WORDPERCH_LIVE_REFUSAL").is_ok() {
+        return;
+    }
+    let env = live_env();
+    let engines = Engines::system(&env, &format!("helper {}", std::process::id())).await;
+    let installation = Installation::named("helper").expect("an id");
+    let runtime = AgentRuntime::new(engines.detect().await, &[3; 32], &installation).expect("a runtime");
+    let ledger = Arc::new(MemoryLedger::default());
+    let images = Arc::new(RecipeImages::new(runtime.clone(), ledger, BTreeSet::new()));
+    let (older, newer) = (made_up_program(&runtime, "older"), made_up_program(&runtime, "newer"));
+
+    let installed = server_with(&images, older.clone()).check_now("claude").await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let first = images.current("claude").await.expect("the program is installed");
+    assert_eq!(helper_says(&runtime, &first).await, "older");
+    assert_eq!(
+        run(&runtime, &first, "read go; echo sign-in > /profile/token").await,
+        ""
+    );
+
+    server_with(&images, older).mend().await;
+    assert_eq!(images.current("claude").await.as_ref(), Some(&first), "nothing is new");
+
+    server_with(&images, newer.clone()).mend().await;
+    let second = images.current("claude").await.expect("the program stays installed");
+    assert_ne!(second, first);
+    assert_eq!(helper_says(&runtime, &second).await, "newer");
+    assert_eq!(
+        run(&runtime, &second, "read go; cat /profile/token").await,
+        "sign-in\n",
+        "the reader's sign-in is still there"
+    );
+
+    images.rollback("claude").await.expect("the older image is kept");
+    server_with(&images, newer).mend().await;
+    assert_eq!(
+        images.current("claude").await.as_ref(),
+        Some(&first),
+        "the owner went back"
+    );
+    assert_eq!(helper_says(&runtime, &first).await, "older");
+    runtime.remove_volume("claude", "alice").await.expect("signed out");
+    engines.stop().await;
 }

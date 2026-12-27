@@ -9,6 +9,7 @@ import '../data/pairing.dart';
 import '../data/remote.dart';
 import 'book_keep.dart';
 import 'library_session.dart';
+import 'recording_keep.dart';
 
 typedef PairedScreen = ({String id, String name});
 
@@ -24,6 +25,7 @@ class BookMenuAnswers extends ChangeNotifier {
   List<PairedScreen> screens = const [];
   final _heard = <String, RemoteNow?>{};
   BookKeep? keep;
+  RecordingKeep? heard;
 
   bool get _asks => !session.offline && !session.api.isDisplay;
   bool get _text => !book.recorded;
@@ -49,6 +51,11 @@ class BookMenuAnswers extends ChangeNotifier {
       }
     } else {
       unawaited(keep!.look());
+    }
+    if (heard == null) {
+      heard = RecordingKeep.of(session.downloads, book)?..addListener(_tell);
+    } else {
+      unawaited(heard!.look());
     }
     if (!_asks) {
       loansKnown = true;
@@ -98,6 +105,7 @@ class BookMenuAnswers extends ChangeNotifier {
   void dispose() {
     _closed = true;
     keep?.dispose();
+    heard?.dispose();
     super.dispose();
   }
 }

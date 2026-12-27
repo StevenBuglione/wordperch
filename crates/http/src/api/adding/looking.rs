@@ -11,9 +11,10 @@ use wordperch_folders_api::NATIVE;
 use wordperch_folders_api::adding::{Adding as _, Listed, Sought};
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::events::Events as _;
+use wordperch_library_api::first_published::{FirstPublished as _, Learned};
 use wordperch_library_api::fitting::{Lifted, Placing as _};
 use wordperch_plugins_api::host::Host as _;
-use wordperch_sources_api::books::{Book, Books as _, Heard, Known, Said};
+use wordperch_sources_api::books::{Book, BookFinding, Books as _, Heard, Known, Said};
 use wordperch_sources_api::records::Identifier;
 use wordperch_sources_api::source::{Answer, Introduction};
 use wordperch_sources_api::{Ask, Sources as _, Subject};
@@ -260,6 +261,22 @@ fn takes_something_away(before: &Deciding, after: &Deciding) -> bool {
         || (before.3.is_some() && before.3 != after.3)
 }
 
+fn keep_years<S: Services>(db: &Connection, entry: &str, found: &[BookFinding], now: i64) -> Result<()> {
+    let Some((_, book)) = S::LibraryCopies::listed(db, NATIVE, entry)? else {
+        return Ok(());
+    };
+    for (origin, _) in S::SourceBooks::names(db)? {
+        let told = found.iter().find(|finding| finding.source == origin);
+        let learned = Learned {
+            book: &book,
+            origin: &origin,
+            year: told.and_then(|finding| finding.record.first_published),
+        };
+        S::LibraryFirstPublished::keep_first_published(db, learned, now)?;
+    }
+    Ok(())
+}
+
 fn settle<S: Services>(db: &Connection, listed: &Listed, sources: &[&Introduction], now: i64) -> Result<bool> {
     let entry = listed.entry.as_str();
     if S::Adding::metadata(db, entry)?.is_none() {
@@ -274,10 +291,9 @@ fn settle<S: Services>(db: &Connection, listed: &Listed, sources: &[&Introductio
     let was_looking = looked.is_none_or(|lookup| lookup.known == Known::Looking);
     let may_ask = placed.as_ref().is_none_or(|placed| !placed.asked && !placed.undone);
     let known = S::SourceBooks::settle(db, named(entry), sources, may_ask, now)?;
-    let found: Vec<_> = S::SourceBooks::found(db, named(entry))?
-        .into_iter()
-        .map(fields::written)
-        .collect();
+    let found = S::SourceBooks::found(db, named(entry))?;
+    keep_years::<S>(db, entry, &found, now)?;
+    let found: Vec<_> = found.into_iter().map(fields::written).collect();
     let before = deciding::<S>(db, entry)?;
     let changed = S::Adding::looked_up(db, entry, &found, now)?;
     if changed && takes_something_away(&before, &deciding::<S>(db, entry)?) {

@@ -31,23 +31,36 @@ void main() {
     WidgetTester tester,
     HomeReturn returning,
     Future<void> Function(PhoneTour tour, List<TalkReason> said, List<int> read)
-    body,
-  ) => PhoneTour.run(tester, screen: const Size(402, 874), (tour) async {
-    final said = <TalkReason>[], read = <int>[];
-    await tour.show(
-      Center(
-        child: ReturnCard(
-          tour.session,
-          tour.book,
-          returning,
-          read: () => read.add(1),
-          talk: said.add,
+    body, {
+    List<String>? purposes,
+  }) => PhoneTour.run(
+    tester,
+    screen: const Size(402, 874),
+    replies: {
+      if (purposes != null)
+        'me/voice': {
+          'account': 'Simulated',
+          'available': true,
+          'purposes': purposes,
+        },
+    },
+    (tour) async {
+      final said = <TalkReason>[], read = <int>[];
+      await tour.show(
+        Center(
+          child: ReturnCard(
+            tour.session,
+            tour.book,
+            returning,
+            read: () => read.add(1),
+            talk: said.add,
+          ),
         ),
-      ),
-    );
-    await tour.settle(20);
-    await body(tour, said, read);
-  });
+      );
+      await tour.settle(20);
+      await body(tour, said, read);
+    },
+  );
 
   testWidgets('it says where and when, and each part does its own thing', (
     tester,
@@ -65,6 +78,35 @@ void main() {
       await tester.tap(find.text('Let me try first'));
       await tour.settle(20);
       expect(said.last.purpose.wire, 'remember');
+    });
+  });
+
+  testWidgets('without a voice that can recap there is nothing to start', (
+    tester,
+  ) async {
+    await card(tester, purposes: [], _after(43), (tour, said, read) async {
+      expect(find.text('You stopped in Chapter 23'), findsOneWidget);
+      expect(find.text('Talk me back in'), findsNothing);
+      await tester.longPress(find.text('You stopped in Chapter 23'));
+      await tour.settle(20);
+      expect(find.text('Let me try first'), findsNothing);
+      expect(said, isEmpty);
+    });
+  });
+
+  testWidgets('a voice that only recaps doesn’t offer to listen first', (
+    tester,
+  ) async {
+    await card(tester, purposes: ['catchUp'], _after(43), (
+      tour,
+      said,
+      read,
+    ) async {
+      await tester.longPress(find.text('Talk me back in'));
+      await tour.settle(20);
+      expect(find.text('Let me try first'), findsNothing);
+      await tester.tap(find.text('Talk me back in'));
+      expect(said.last.purpose.wire, 'catchUp');
     });
   });
 

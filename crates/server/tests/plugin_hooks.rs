@@ -84,6 +84,7 @@ fn highlight(id: &str, quote: &str) -> Event {
             note: String::new(),
             href: "c1.xhtml".into(),
             chapter: Some(1),
+            chapter_name: None,
         }),
         quiz: None,
         text_withheld: false,

@@ -90,6 +90,7 @@ import 'tv/two_places.dart';
 import 'tv_controls.dart';
 import 'tv_places.dart';
 import 'two_places.dart';
+import 'unsent_place.dart';
 import 'voice/deeds.dart';
 import 'voice/talk.dart';
 import 'wide/room.dart';
@@ -624,6 +625,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           !carried) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && reader == r) offerLibraryPlace(context, r, load);
+        });
+      }
+      if (returning == null && widget.href == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && reader == r) {
+            unawaited(settleUnsentPlace(context, r, load));
+          }
         });
       }
       if (carried && !displayOf(context).mobile) {

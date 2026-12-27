@@ -11,7 +11,7 @@ use wordperch_agents::libraries::Companions;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::tar::{self, TarEntry};
-use wordperch_agents::updates::HarnessPlan;
+use wordperch_agents::updates::{HarnessPlan, no_helper};
 
 use super::containers::CodexContainers;
 use super::{BINARY, LABEL};
@@ -127,6 +127,7 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
             Arc::clone(&hosting.prepare),
             Arc::clone(&hosting.proxy),
         ),
+        helper: no_helper(),
         unmanaged: false,
     })
 }

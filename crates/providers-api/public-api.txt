@@ -8,11 +8,14 @@
 accounts::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Answer { Waiting , Given (bool) , Passed (bool) , Elsewhere , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Asked { pub version : String , pub vendor : String , pub points : Vec < String > , pub links : Vec < (String , String) > , pub label : String , pub about : String , pub reach : String , pub answer : Answer , }
 accounts::# [derive (Debug , Clone , PartialEq , Eq)] pub struct OwnerVoice { pub id : String , pub name : String , pub vendor : String , pub reason : String , pub points : Vec < String > , pub version : String , pub reader : Option < String > , }
+accounts::impl < A >Setup < '_ , A > : std :: fmt :: Debug
+accounts::impl < A >Setup < '_ , A >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : Clone
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P > : std :: fmt :: Debug
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn clone (& self) -> Self
 accounts::impl < D : Db , P : Hosts < D > >Entry < D , P >::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
 accounts::pub struct Entry < D : Db , P : Hosts < D > > { pub id : Text , pub label : Text , pub domain : Text , pub connections : Arc < P :: ReaderProviders > , pub method : & 'static str , pub slot : Option < wordperch_accounts_api :: vault :: Slot > , pub not_for : NotForFn , pub harness : Option < Text > , pub cost : Option < Text > , pub data_handling : Option < Text > , }
+accounts::pub struct Setup < 'a , A > { pub openrouter_api : String , pub turns : Arc < dyn crate :: turns :: Turns > , pub earlier : Option < & 'a A > , }
 accounts::pub type NotForFn = Arc < dyn Fn (& str) -> Option < & 'static str > + Send + Sync > ;
 accounts::trait Accounts< D : Db , P : Hosts < D > >
 accounts::trait Accounts< D : Db , P : Hosts < D > >::fn allow_owner_voice (& self , id : & str , reader : & str , agreed : & str) -> Result < () , D :: Failure >
@@ -43,6 +46,7 @@ codex::trait CodexProvider< D : Db , P : Hosts < D > >
 codex::trait CodexProvider< D : Db , P : Hosts < D > >::fn models (& self , reader : & str) -> Vec < (String , String) >
 codex::trait CodexProvider< D : Db , P : Hosts < D > >::fn status < 'a > (& 'a self , reader : & 'a str ,) -> impl Future < Output = Result < crate :: AccountStatus , crate :: Failure > > + Send + 'a
 const OWNER_PAYS: & str
+const PAID_BY_USE: & str
 const READER_PAYS: & str
 contract::# [derive (Debug)] pub struct Bench { declaration : Declaration , answer : Result < TaskResult , Failure > , }
 contract::async fn a_handoff_is_redeemed_once_by_its_own_reader < D , P > (connect : Connect < D , P >) -> Result < () , String > where D : Db , P : Hosts < D > , D :: Failure : Debug ,
@@ -72,7 +76,7 @@ gate::# [derive (Debug , Clone , Copy , PartialEq , Eq , Deserialize)] # [serde 
 gate::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Usage { pub input_units : Option < i64 > , pub output_units : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub estimated : bool , pub reference : Option < String > , pub model : Option < String > , pub plan : Option < Plan > , }
 gate::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , # [serde (deserialize_with = "known_label")] pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default , deserialize_with = "known_model")] pub model : Option < String > , # [serde (default , deserialize_with = "known_carrier")] pub via : Option < String > , # [serde (default)] pub free : bool , # [serde (default)] pub plan : Option < Plan > , }
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Finished (Usage) , Rejected (Usage) , Reconciled (Usage) , Refused , Unsent , Unknown , }
-gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Route { pub id : String , pub charge : String , pub paid : bool , pub free_terms : bool , pub provider : TaskProvider , pub recipient : String , }
+gate::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Route { pub id : String , pub charge : String , pub paid : bool , pub free_terms : bool , pub by_use : bool , pub provider : TaskProvider , pub recipient : String , }
 gate::trait Account< D : Db >
 gate::trait Account< D : Db >::fn run < 'a > (& 'a self , reader : & 'a str , request : TaskRequest , receipt : & 'a dyn Receipt < D > ,) -> Pin < Box < dyn Future < Output = Result < TaskResult , D :: Failure > > + Send + 'a > >
 gate::trait Receipt< D : Db >
@@ -116,6 +120,7 @@ readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handoff (& self ,
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn run (& self , reader : & str , request : TaskRequest , receipt : & dyn Receipt < D > ,) -> impl Future < Output = Result < TaskResult , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn stand_by (& self , reader : & str)
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn status (& self , reader : & str) -> impl Future < Output = Result < AccountStatus , D :: Failure > > + Send
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn usage (& self , reader : & str , reference : & str) -> impl Future < Output = Option < Usage > > + Send
 routes::const ACCOUNT_PREFIX: & str
@@ -168,6 +173,7 @@ trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -
 trait AccountProvider::fn declaration (& self) -> & Declaration
 trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
 trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
+trait AccountProvider::fn stand_by (& self , _reader : & str)
 trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
 trait AccountProvider::fn usage < 'a > (& 'a self , _reader : & 'a str , _reference : & 'a str ,) -> BoxFuture < 'a , Result < Option < gate :: Usage > , Failure > >
 trait Hosts< D : Db >

@@ -4,6 +4,7 @@ import 'symbol_pen.dart';
 import 'symbols_controls.dart';
 import 'symbols_places.dart';
 import 'symbols_reading.dart';
+import 'symbols_shelves.dart';
 import 'symbols_signs.dart';
 import 'symbols_things.dart';
 
@@ -42,6 +43,8 @@ enum WpSymbol {
   skipBack(drawSkipBack),
   skipAhead(drawSkipAhead),
   stop(drawStop),
+  back10(drawBack10),
+  ahead10(drawAhead10),
   back15(drawBack15),
   ahead15(drawAhead15),
   ahead30(drawAhead30),
@@ -84,6 +87,10 @@ enum WpSymbol {
   homeFilled(drawHomeFilled),
   library(drawLibrary),
   libraryFilled(drawLibraryFilled),
+  series(drawSeries),
+  seriesFilled(drawSeriesFilled),
+  author(drawAuthor),
+  authorFilled(drawAuthorFilled),
   chats(drawChats),
   chatsFilled(drawChatsFilled),
   settings(drawSettings),
@@ -106,6 +113,7 @@ enum WpSymbol {
   phone(drawPhone),
   tablet(drawTablet),
   tv(drawTv),
+  tvOff(drawTvOff),
   devices(drawDevices),
   remote(drawRemote),
   heart(drawHeart),
@@ -132,6 +140,7 @@ enum WpSymbol {
   captions(drawCaptions),
   image(drawImage),
   film(drawFilm),
+  calendar(drawCalendar),
   file(drawFile),
   fileUp(drawFileUp),
   note(drawNote),
@@ -210,6 +219,8 @@ enum WpSymbol {
     bookmark => bookmarkFilled,
     home => homeFilled,
     library => libraryFilled,
+    series => seriesFilled,
+    author => authorFilled,
     chats => chatsFilled,
     notebook => notebookFilled,
     settings => settingsFilled,

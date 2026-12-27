@@ -491,3 +491,6 @@ pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
 }
+
+#[cfg(test)]
+mod tests;

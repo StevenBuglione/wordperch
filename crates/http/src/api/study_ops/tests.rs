@@ -77,6 +77,7 @@ fn account() -> wordperch_intelligence_api::study::operations::Account {
         charge: "unknown".into(),
         paid: true,
         free_terms: false,
+        by_use: true,
         provider,
         recipient: "openrouter".into(),
     };

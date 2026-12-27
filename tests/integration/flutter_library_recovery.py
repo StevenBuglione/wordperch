@@ -46,7 +46,7 @@ def check(browser, wp, invitation, owner, server):
     accessible(page)
     button(page, WORDS.accessLibraryConnect).wait_for()
     expect(button(page, "Connect your Kavita account")).to_have_count(0)
-    expect(button(page, WORDS.clientAdministration)).to_have_count(0)
+    expect(button(page, WORDS.phoneYourServer)).to_have_count(0)
     click(page, WORDS.accessLibraryConnect)
     click(page, "Connect library")
     submit(page, path, "synthetic-invalid", 401)

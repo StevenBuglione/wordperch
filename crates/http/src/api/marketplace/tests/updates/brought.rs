@@ -98,7 +98,7 @@ async fn agents(home: &Home, vendor: &Vendor, engine: &FakeEngine, plugins: Host
     let trust_store = state.join("trust.crt");
     std::fs::write(&trust_store, b"synthetic trust store").unwrap();
     let env: Env = Arc::new(move |name: &str| {
-        let folder = trust_store.parent().unwrap().join("no-helpers");
+        let folder = trust_store.parent().unwrap().join("helpers");
         match name {
             "WORDPERCH_AGENT_TRUST_STORE" => Some(trust_store.display().to_string()),
             "WORDPERCH_AGENT_HELPERS" => Some(folder.display().to_string()),
@@ -126,7 +126,14 @@ async fn agents(home: &Home, vendor: &Vendor, engine: &FakeEngine, plugins: Host
 
 impl Brought {
     async fn by(older: Arc<[u8]>) -> Self {
+        Box::pin(Self::by_a_server_with(older, None)).await
+    }
+
+    async fn by_a_server_with(older: Arc<[u8]>, terminal: Option<&[u8]>) -> Self {
         let (home, vendor) = (Home::new(), Vendor::start());
+        if let Some(terminal) = terminal {
+            put_terminal(&home, terminal);
+        }
         for version in [OLDER_PROGRAM, VERSION] {
             let path = format!("/vendor/agent-{version}");
             vendor.registry.set_file(&path, file_of(version).as_bytes());
@@ -412,4 +419,12 @@ async fn trying_again_on_the_plugins_own_page_prepares_the_program() {
         .await;
     assert_eq!(state(&page), "INSTALLED", "{page}");
     assert!(brought.answers().await);
+}
+
+fn put_terminal(home: &Home, bytes: &[u8]) {
+    let folder = home.state.path().join("helpers");
+    std::fs::create_dir_all(&folder).unwrap();
+    for architecture in ["amd64", "arm64"] {
+        std::fs::write(folder.join(format!("terminal-linux-{architecture}")), bytes).unwrap();
+    }
 }

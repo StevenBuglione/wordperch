@@ -124,3 +124,28 @@ fn a_book_can_be_read_into_memory() {
     }
     assert_eq!(book, b"one two");
 }
+
+#[test]
+fn a_part_says_where_it_belongs_in_its_book() {
+    let placed = |said: &str| Placed::read(said).map(|at| (at.start, at.size, at.whole));
+    assert_eq!(placed("bytes 5-9/20"), Some((5, 5, 20)));
+    assert_eq!(placed(" bytes 0-0/1 "), Some((0, 1, 1)));
+    for odd in [
+        "",
+        "bytes */20",
+        "bytes 5-9/*",
+        "bytes 9-5/20",
+        "bytes 5-20/20",
+        "5-9/20",
+        "bytes -1-5/20",
+    ] {
+        assert_eq!(placed(odd), None, "{odd}");
+    }
+    assert_eq!(Span::Last(10).asked(), "bytes=-10");
+    assert_eq!(Span::From(5, 5).asked(), "bytes=5-9");
+    let at = Placed::read("bytes 5-9/20").unwrap();
+    assert!(at.answers(Span::From(5, 5)) && at.answers(Span::From(5, 50)));
+    assert!(!at.answers(Span::From(4, 5)) && !at.answers(Span::From(5, 4)) && !at.answers(Span::Last(5)));
+    let end = Placed::read("bytes 15-19/20").unwrap();
+    assert!(end.answers(Span::Last(5)) && !end.answers(Span::Last(4)));
+}

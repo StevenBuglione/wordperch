@@ -200,6 +200,20 @@ void main() {
     expect(card('10m'), findsWidgets);
   });
 
+  testWidgets('A book says when it first came out, never the edition’s year', (
+    tester,
+  ) async {
+    final (couch, _) = await open(tester, _book());
+    await couch.settle();
+    expect(find.textContaining('1999'), findsNothing);
+    final known = _book();
+    (known['book'] as Json)['firstPublished'] = 1861;
+    final (later, _) = await open(tester, known);
+    await later.settle();
+    expect(find.textContaining('1861'), findsWidgets);
+    expect(find.textContaining('1999'), findsNothing);
+  });
+
   testWidgets('Details lists only what is known about the book', (
     tester,
   ) async {

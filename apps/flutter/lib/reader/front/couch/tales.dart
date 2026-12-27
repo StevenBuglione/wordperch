@@ -10,6 +10,7 @@ import '../../book_overview.dart';
 import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
+import '../series_order.dart';
 
 class BookTale {
   const BookTale(
@@ -24,7 +25,7 @@ class BookTale {
   });
   factory BookTale.of(CatalogBook book) => BookTale(
     book,
-    year: book.firstPublished ?? book.year,
+    year: book.firstPublished,
     words: book.words,
     series: book.series,
     number: book.number,
@@ -41,7 +42,7 @@ class BookTale {
           .whereType<String>()
           .take(2)
           .toList(),
-      year: known.firstPublished ?? book.firstPublished ?? known.year,
+      year: known.firstPublished ?? book.firstPublished,
       words: book.words ?? known.words,
       series: known.series,
       number: known.number,
@@ -51,13 +52,11 @@ class BookTale {
     final about = details.about, series = details.series;
     return BookTale(
       book,
-      about: _plain(about['summary']),
+      about: SeriesOrder.before(details) == null
+          ? _plain(about['summary'])
+          : null,
       genres: details.genres.take(2).toList(),
-      year:
-          details.book.firstPublished ??
-          book.firstPublished ??
-          details.book.year ??
-          about['year'] as int?,
+      year: details.book.firstPublished ?? book.firstPublished,
       words: about['words'] as int? ?? details.book.words ?? book.words,
       series: series['name'] as String? ?? details.book.series,
       number: series['number'] as num? ?? details.book.number,

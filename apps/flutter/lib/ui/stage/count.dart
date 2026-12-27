@@ -150,7 +150,10 @@ class _CountPictureState extends State<CountPicture>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _drawn(context, box.maxHeight));
+
+  Widget _drawn(BuildContext context, double stage) {
     final scope = StageScope.of(context);
     final look = scope.look;
     final count = growth.after(time);
@@ -167,7 +170,7 @@ class _CountPictureState extends State<CountPicture>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.line case final line?) ...[
-            KeptLine(line),
+            KeptLine(line, stage: stage),
             const SizedBox(height: 18),
           ],
           Padding(
@@ -200,6 +203,8 @@ class _CountPictureState extends State<CountPicture>
                           '${time.round()}',
                           widget.unit,
                         ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: look.detail(),
                 ),
               ],
@@ -249,6 +254,8 @@ class _CountPictureState extends State<CountPicture>
                           ? scope.copy.manyPoint(say(unit), widget.many)
                           : scope.copy.onePoint(widget.one),
                       key: ValueKey(unit),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: look.small(),
                     ),
                   ),

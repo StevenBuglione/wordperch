@@ -4,12 +4,13 @@ import '../../../data/discovery.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_overview.dart';
+import '../../book_year.dart';
 import '../../couch/rows.dart';
 import '../../i18n/language.dart';
 import '../../i18n/language_names.dart';
 import '../parts.dart' show grouped;
 
-typedef BookFactLine = ({String name, String value});
+typedef BookFactLine = YearFact;
 
 List<BookFactLine> factLines(BuildContext context, Details details) {
   final words = context.words, about = details.about;
@@ -26,8 +27,7 @@ List<BookFactLine> factLines(BuildContext context, Details details) {
         value: writers.join(', '),
       ),
     if (series != null) (name: words.libraryBookFactSeries, value: series),
-    if (about['year'] case final year?)
-      (name: words.libraryBookFactPublished, value: '$year'),
+    ...yearFacts(context, details),
     if (details.genres.isNotEmpty)
       (name: words.libraryBookFactGenres, value: details.genres.join(', ')),
     if (about['language'] case final String code)

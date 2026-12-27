@@ -12,6 +12,9 @@ mod crossing;
 #[path = "sessions/setup.rs"]
 mod setup;
 
+#[path = "sessions/lent.rs"]
+mod lent;
+
 use rusqlite::{Connection, params};
 use wordperch_accounts::owner::{self, Claim};
 use wordperch_accounts::{display, reader};
@@ -39,6 +42,14 @@ fn store() -> (tempfile::TempDir, Store) {
     let store = Store::open(&path).unwrap();
     (dir, store)
 }
+
+const NOTHING: display::Wishes = display::Wishes {
+    ask_first: false,
+    ai: display::Lending {
+        on: false,
+        by_use: None,
+    },
+};
 
 const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -312,7 +323,7 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
         Err(wordperch_accounts::Error::Failure("display_pairing_pending"))
     ));
     store
-        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, false, now))
+        .write(|tx| display::approve(tx, "r1", &code.id, &code.code, NOTHING, now))
         .unwrap();
     let (first, token) = store
         .write(|tx| display::redeem(tx, &code.id, &code.proof, now))

@@ -285,6 +285,47 @@ class _BlurbState extends State<_Blurb> {
   );
 }
 
+class HiddenBlurb extends StatelessWidget {
+  const HiddenBlurb(
+    this.title,
+    this.words, {
+    required this.earlier,
+    this.session,
+    this.book,
+    this.size = PhoneText.second,
+    super.key,
+  });
+  final String title, words, earlier;
+  final LibrarySession? session;
+  final CatalogBook? book;
+  final PhoneText size;
+
+  @override
+  Widget build(BuildContext context) {
+    final show = context.words.libraryShowDescription;
+    return Press(
+      '$show, $title',
+      () => unawaited(
+        showBlurb(
+          context,
+          title,
+          words,
+          session: session,
+          book: book,
+          earlier: earlier,
+        ),
+      ),
+      Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        alignment: AlignmentDirectional.centerStart,
+        child: text(show, size.size, color: quiet(context), tracking: -.2),
+      ),
+      radius: UiCorner.small,
+      grow: false,
+    );
+  }
+}
+
 class _Fact extends StatelessWidget {
   const _Fact(this.label, this.lines, {this.open});
   final String label;

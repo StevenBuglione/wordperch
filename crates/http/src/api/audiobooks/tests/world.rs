@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use wordperch_content::audio::{Answer, AudioFormat};
 use wordperch_content::audiobook::Recording;
 use wordperch_content::helper::{Helper, JobResult, Limits, Reply};
-use wordperch_folders_api::Folders as _;
+use wordperch_folders_api::{Files, Folders as _};
 use wordperch_library_api::members::Members as _;
 use wordperch_store::now;
 
@@ -123,6 +123,12 @@ esac
     )
 }
 
+fn connected(tx: &rusqlite::Transaction<'_>, files: &Files, name: &str) -> wordperch_store::Result<String> {
+    let id = <Tested as Services>::LibraryMembers::register(tx, name, name, "folder", now())?;
+    <Tested as Services>::Folders::connect(tx, files.job(&id), name, false)?;
+    Ok(id)
+}
+
 impl World {
     pub(super) async fn new() -> Self {
         let state = tempfile::tempdir().unwrap();
@@ -138,13 +144,7 @@ impl World {
         let folder = files.root.join("Listening");
         fs::create_dir_all(&folder).unwrap();
         let store = server.store().unwrap();
-        let library = store
-            .write(|tx| {
-                let id = <Tested as Services>::LibraryMembers::register(tx, "Listening", "Listening", "folder", now())?;
-                <Tested as Services>::Folders::connect(tx, files.job(&id), "Listening", false)?;
-                Ok::<_, wordperch_store::Error>(id)
-            })
-            .unwrap();
+        let library = store.write(|tx| connected(tx, &files, "Listening")).unwrap();
         let world = Self {
             api: Arc::new(server),
             library,
@@ -161,6 +161,33 @@ impl World {
         let path = self.folder.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
+    }
+
+    pub(super) fn take(&self, path: &str) {
+        fs::remove_file(self.folder.join(path)).unwrap();
+    }
+
+    pub(super) fn connect(&self, name: &str, path: &str, bytes: &[u8]) {
+        let files = self.api.library_files();
+        let path = files.root.join(name).join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+        self.api
+            .store()
+            .unwrap()
+            .write(|tx| connected(tx, &files, name))
+            .unwrap();
+    }
+
+    pub(super) async fn renewed(&self, old: &Value) -> (String, Value) {
+        for _ in 0..200 {
+            let (id, book) = self.book().await;
+            if book["version"] != old["version"] {
+                return (id, book);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        panic!("the library was not looked at again");
     }
 
     pub(super) async fn scan(&self) {

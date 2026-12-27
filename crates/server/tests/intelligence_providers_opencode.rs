@@ -9,6 +9,7 @@ mod support {
 }
 
 mod opencode_harness {
+    mod beside;
     mod blank;
     mod image;
     mod refusals;

@@ -113,7 +113,10 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final offered = access?.canLink == true || forgotten;
+    final plain = kind == BiometricKind.none && displayOf(context).roomy;
+    final offered = plain
+        ? access?.canLink == true && access?.password == true
+        : access?.canLink == true || forgotten;
     return widget.builder(
       context,
       !ready
@@ -121,7 +124,9 @@ class _AdminDevicesScope extends State<AdminDevicesScope> {
           : (
               offer: offered
                   ? (
-                      title: w.adminLinkOffer(biometricName(w, kind)),
+                      title: plain
+                          ? w.wideAdminOffer
+                          : w.adminLinkOffer(biometricName(w, kind)),
                       note: byCode ? w.newAdminNewCode : w.adminLinkNote,
                       run: link,
                     )
@@ -148,48 +153,6 @@ class AdminLinkOffer extends StatelessWidget {
       ),
     ]),
   };
-}
-
-class AdminDevicesAround extends StatelessWidget {
-  const AdminDevicesAround(this.devices, this.child, {super.key});
-  final AdminDevices? devices;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final offer = devices?.offer;
-    final overview = KeyedSubtree(
-      key: const ValueKey('overview'),
-      child: child,
-    );
-    final rows = PhoneGroup(
-      [
-        if (offer != null)
-          PhoneRow(
-            offer.title,
-            leading: const PreferenceIcon('identity', Icons.shield_outlined),
-            tint: Tones.of(context).accent,
-            disclosure: false,
-            onTap: offer.run,
-          ),
-        PhoneRow(
-          context.words.adminTrustedDevices,
-          leading: const PreferenceIcon('devices', Icons.phone_iphone),
-          onTap: devices?.open,
-        ),
-      ],
-      indent: 62,
-      footer: offer?.note,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: devices == null
-          ? [overview]
-          : offer == null
-          ? [overview, rows]
-          : [rows, overview],
-    );
-  }
 }
 
 class TrustedDevicesPage extends StatefulWidget {

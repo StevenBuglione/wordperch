@@ -6,9 +6,11 @@ import '../../../data/catalog.dart';
 import '../../../data/discovery.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/bands.dart';
+import '../../../ui/couch/button.dart';
 import '../../../ui/couch/panel.dart';
 import '../../book_actions.dart';
 import '../../book_overview.dart';
+import '../../book_year.dart';
 import '../../components.dart';
 import '../../i18n/language.dart';
 import '../../library_session.dart';
@@ -16,7 +18,9 @@ import '../../listening/recorded_line.dart';
 import '../../plugins/views.dart';
 import '../../reading_spot.dart';
 import '../../shelves.dart';
+import '../../watch/couch_rows.dart';
 import '../parts.dart';
+import '../series_order.dart';
 import 'chapter_place.dart';
 import 'chapters.dart';
 import 'covers.dart';
@@ -180,7 +184,7 @@ class _CouchBookState extends State<CouchBook> {
           ...tale.genres,
         ],
         second: (context, tale) => [
-          if (tale.year case final year?) '$year',
+          if (tale.year case final year?) yearName(context, year),
           if (tale.words case final count?)
             words.composerPastedWords(grouped(context, count)),
           if (shown.recording case final copy?)
@@ -217,13 +221,13 @@ class _CouchBookState extends State<CouchBook> {
       if (visit != null && author != null)
         (
           name: words.libraryBookBy(author),
-          icon: Icons.person_outline,
+          icon: Icons.history_edu_outlined,
           open: () => visit(author),
         ),
       if (series != null)
         (
           name: BookTale.heading(words, details.series['name'] as String?),
-          icon: Icons.collections_bookmark_outlined,
+          icon: Icons.auto_awesome_motion_outlined,
           open: series,
         ),
       (
@@ -266,6 +270,7 @@ class _CouchBookState extends State<CouchBook> {
           ),
           between,
         ],
+        if (!session.offline) CouchFilmsOfBook(session, book.id, widget.open),
         if (series.length > 1) ...[
           BookLane(
             session,
@@ -315,15 +320,27 @@ class _Dusk extends StatelessWidget {
   );
 }
 
-class _About extends StatelessWidget {
+class _About extends StatefulWidget {
   const _About(this.words, this.details);
   final String words;
   final Details details;
 
   @override
-  Widget build(BuildContext context) => CouchPages(
-    child: Column(
+  State<_About> createState() => _AboutState();
+}
+
+class _AboutState extends State<_About> {
+  late final String? _earlier = SeriesOrder.before(details);
+  late bool _shown = _earlier == null;
+
+  Details get details => widget.details;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final pages = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         text(
           details.book.title,
@@ -337,8 +354,24 @@ class _About extends StatelessWidget {
           text(facts, 26, color: Tones.of(context).coverCaption),
         ],
         gap(30),
-        text(words, CouchSize.body, height: 1.48),
+        text(
+          _shown ? widget.words : words.libraryGivesAway(_earlier),
+          CouchSize.body,
+          height: 1.48,
+        ),
+        if (!_shown) ...[
+          gap(30),
+          CouchButton(
+            words.libraryShowDescription,
+            Icons.visibility_outlined,
+            () => setState(() => _shown = true),
+            first: true,
+          ),
+        ],
       ],
-    ),
-  );
+    );
+    return _shown
+        ? CouchPages(child: pages)
+        : Padding(padding: CouchPages.edges, child: pages);
+  }
 }

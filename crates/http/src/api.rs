@@ -105,6 +105,7 @@ mod upkeep;
 pub use tv::live::Closing;
 pub use upkeep::{Restart, Upkeep, command_here};
 mod voice;
+mod whole_covers;
 mod writer;
 
 use crate::Services;
@@ -205,6 +206,7 @@ pub struct Api<S: Services> {
     adding: adding::Checking,
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     silent: catalog::Silent,
+    reached: catalog::Reached,
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     prepare: prepare::State,
@@ -279,6 +281,7 @@ impl<S: Services> Api<S> {
             adding: adding::Checking::default(),
             format_checked: Arc::default(),
             silent: catalog::Silent::default(),
+            reached: catalog::Reached::default(),
             access_written: std::sync::Mutex::default(),
             live_writers: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),

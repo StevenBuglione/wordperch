@@ -307,3 +307,51 @@ async fn a_book_added_to_a_folder_is_checked_too() {
                    WHERE l.connection_id='native-folders' AND c.verdict='none'";
     assert_eq!(ada.house.count(without), 1, "the orchard has no cover");
 }
+
+#[tokio::test]
+async fn neither_the_check_nor_a_readers_choice_changes_the_file() {
+    let programs = tempfile::tempdir().unwrap();
+    let ada = Linked::checked_by(Some(answering(programs.path(), &found(Verdict::Blank)))).await;
+    let store = ada.house.server.store().unwrap();
+    let files = ada.house.server.library_files();
+    let file = files.root.join("Attic/tide.epub");
+    let book =
+        wordperch_testkit::book::illustrated("<dc:title>The Tide Table</dc:title>", "A gate stands in the river.");
+    fs::create_dir_all(files.root.join("Attic")).unwrap();
+    fs::write(&file, &book).unwrap();
+    let written = fs::metadata(&file).unwrap().modified().unwrap();
+    let connection = store
+        .write(|tx| <Tested as Services>::LibraryMembers::register(tx, "Attic", "Attic", "folder", now()))
+        .unwrap();
+    let job = files.job(&connection);
+    store
+        .write(|tx| <Tested as Services>::Folders::connect(tx, job, "Attic", false))
+        .unwrap();
+    <Tested as Services>::Folders::scan(&store, job, 10, now()).unwrap();
+    checked(&ada).await;
+    ended(&ada, 2).await;
+    let id = ada.id_of("books", "The Tide Table").await;
+    let state = async || {
+        let reply = ada
+            .house
+            .call("GET", &format!("books/{id}"), &ada.cookie, Value::Null)
+            .await;
+        reply.body["coverState"].clone()
+    };
+    assert_eq!(state().await, "replaced");
+    for (original, shown) in [(true, "original"), (false, "replaced")] {
+        let saved = ada
+            .house
+            .call(
+                "PUT",
+                &format!("me/books/{id}/cover"),
+                &ada.cookie,
+                json!({"original": original}),
+            )
+            .await;
+        assert_eq!(saved.status, 204, "{}", saved.body);
+        assert_eq!(state().await, shown);
+        assert_eq!(fs::read(&file).unwrap(), book);
+        assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), written);
+    }
+}

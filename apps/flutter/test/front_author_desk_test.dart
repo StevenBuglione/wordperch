@@ -26,6 +26,8 @@ const _found = {
   'kind': 'source',
   'name': 'Wikipedia',
   'licence': 'CC BY-SA 4.0',
+  'creator': 'A. Photographer',
+  'link': 'https://example.org/mae',
 };
 
 class _Pictures extends FilePicker {
@@ -198,6 +200,32 @@ Future<void> _hold(WidgetTester tester, PhoneTour tour, Finder on) async {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
+  testWidgets(
+    'A picture opens its maker, its licence and the page it is from',
+    (tester) async {
+      final opened = <Object?>[];
+      final desk = _Desk(biography: 'found', portrait: 'found', admin: false);
+      await _open(tester, desk, (tour) async {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          (call) async {
+            opened.add((call.arguments as Map)['url']);
+            return true;
+          },
+        );
+        await tester.tap(find.byType(RoundPortrait).first);
+        await tour.settle();
+        final sources = find.text('A. Photographer\nCC BY-SA 4.0\nWikipedia');
+        expect(sources, findsNWidgets(2));
+        for (final source in [sources.last, sources.first]) {
+          await tester.tap(source);
+          await tour.settle();
+        }
+        expect(opened, ['https://example.org/mae', 'https://example.org/mae']);
+      });
+    },
+  );
+
   testWidgets('an admin holds the portrait to change what is shown', (
     tester,
   ) async {
@@ -238,7 +266,10 @@ void main() {
     await _open(tester, desk, (tour) async {
       await _hold(tester, tour, find.byType(RoundPortrait));
       expect(find.text('Choose a picture'), findsNothing);
-      expect(find.text('CC BY-SA 4.0\nWikipedia'), findsNWidgets(2));
+      expect(
+        find.text('A. Photographer\nCC BY-SA 4.0\nWikipedia'),
+        findsNWidgets(2),
+      );
       expect(find.byType(AuthorChangeButton), findsNothing);
     });
   });

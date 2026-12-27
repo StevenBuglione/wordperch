@@ -126,8 +126,12 @@ pub(crate) struct Book {
 }
 
 impl Book {
-    fn new(archive: ZipFile) -> Self {
+    pub(crate) fn new(archive: ZipFile) -> Self {
         Self { archive, spent: 0 }
+    }
+
+    pub(crate) fn missing(&self) -> Option<std::ops::Range<u64>> {
+        self.archive.missing()
     }
 
     pub(crate) fn entries(&self) -> &[Entry] {
@@ -205,6 +209,11 @@ pub struct CatalogFields {
 
 pub fn position(text: &str) -> Option<f64> {
     package::position(text)
+}
+
+pub(crate) fn cover(book: &mut Book) -> Option<Vec<u8>> {
+    let entry = package::catalog(book).ok()?.cover?;
+    package::image(book, &entry).ok().flatten().map(|(bytes, _)| bytes)
 }
 
 pub fn catalog(path: &Path) -> Result<CatalogFields, Failure> {

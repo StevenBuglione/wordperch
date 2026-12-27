@@ -1,6 +1,6 @@
 # Outside sources
 
-An outside source is a plugin that looks up people or books somewhere else, such as Open Library or Wikipedia. Today sources fill an author's page: a biography, a portrait and the years ([#372](https://github.com/StevenBuglione/wordperch/issues/372)). Books use the same contract ([#374](https://github.com/StevenBuglione/wordperch/issues/374)), but nothing looks one up yet.
+An outside source is a plugin that looks up people or books somewhere else, such as Open Library or Wikipedia. Today sources fill an author's page: a biography, a portrait and the years ([#372](https://github.com/StevenBuglione/wordperch/issues/372)). They also look up books that readers add themselves, to say which book a file is and to fill in what it leaves out ([Added books](added-books.md), [#374](https://github.com/StevenBuglione/wordperch/issues/374)). Books from a connected library aren't looked up.
 
 Each server asks the sources itself. Nothing passes through the project or a service it runs.
 
@@ -111,7 +111,9 @@ A backup holds the records, the order and an admin's choices. Portraits from a s
 
 - `crates/plugins/tests/facts.rs`: a real plugin package against a server on this computer. People and books, redirects, the key, limits, and turning it off.
 - `crates/http/src/api/people/tests/agreed.rs`: a plugin that came installed and approved, or was updated by a command, asks nothing until an admin turns it on.
-- `crates/sources/src/tests.rs`: matching, licences, pacing, order and repeats.
+- `crates/net/src/outside/tests.rs`: which addresses a request may go to, the key, limits, and the time between two requests.
+- `crates/sources/src/tests.rs`: matching, licences, rests after a failure, the limit for a day, order and repeats.
+- `apps/flutter/test/front_author_desk_test.dart`: a picture opens its maker, its licence and the page it is from.
 - `crates/http/src/api/people/tests/outside.rs`: an author's page filled from two sources, private books, an admin's choice, and a source that is down.
 - `crates/http/src/api/adding/tests/looking.rs`: added books looked up, and no request for one that a reader keeps private from AI.
 - [`wordperch-plugins/plugins/openlibrary`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/openlibrary) and [`wordperch-plugins/plugins/wikipedia`](https://github.com/StevenBuglione/wordperch-plugins/tree/main/plugins/wikipedia): tests on hand-written replies in the shape of the public APIs.

@@ -341,7 +341,7 @@ class _CollectionPage extends State<CollectionPage>
                       return Center(
                         child: action(
                           entry.value,
-                          Icons.collections_bookmark_outlined,
+                          Icons.auto_awesome_motion_outlined,
                           () => showGroup(
                             context,
                             widget.session,

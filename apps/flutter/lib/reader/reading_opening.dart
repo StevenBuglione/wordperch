@@ -43,7 +43,9 @@ Future<ReadingSession> openReading(
     throw const ApiFailure(409, 'edition_changed');
   }
   final progress = Progress(api, edition.id, reader);
-  final place = saved == null ? await progress.current() : saved.place;
+  final place = saved == null
+      ? await progress.current()
+      : _first(saved.place, unnamed: saved.unnamed);
   final r = ReadingSession(
     id,
     editions,
@@ -71,6 +73,17 @@ Future<ReadingSession> openReading(
     rethrow;
   }
 }
+
+Checkpoint? _first(Checkpoint? place, {required bool unnamed}) =>
+    place == null || !unnamed
+    ? place
+    : (
+        href: place.href,
+        offset: place.offset,
+        revision: 0,
+        device: place.device,
+        at: place.at,
+      );
 
 Future<Checkpoint?> _left(
   WaitingPlaces? waiting,

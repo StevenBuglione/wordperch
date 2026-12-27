@@ -150,6 +150,10 @@ impl Program for StandIn {
                 .stdout(&format!("If the browser didn't open, visit: {URL}\n"))
                 .stdout("Paste code here if prompted > ")
                 .input()
+        } else if has("--print") && !lock(&self.signed_in).contains(&volume) {
+            let refused = json!({"type": "result", "session_id": "s-5eedc000", "subtype": "success", "is_error": true,
+                "result": "Failed to authenticate. API Error: 401"});
+            Transcript::new(1).input().stdout(&format!("{refused}\n"))
         } else if has("--print") {
             self.explain(&arguments)
         } else {
@@ -188,6 +192,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
     let times = Times {
         status: Duration::from_secs(5),
+        early: Duration::from_secs(3),
         sign_out: Duration::from_secs(5),
         address: Duration::from_secs(5),
         submit: Duration::from_secs(5),

@@ -10,6 +10,7 @@ use wordperch_voice_api::{
     Abilities, About, Behind, Codes, Obstacle, Opened, Payer, Pending, Refusal, Talking, VoiceAgent,
 };
 
+use super::early::Purpose;
 use super::run::{arguments, told};
 use super::webrtc::{PendingWebRtc, WebRtcSession};
 use super::{CodexFailure, CodexProvider, PROVIDER, Step, failure};
@@ -292,7 +293,7 @@ impl VoiceAgent for CodexVoice {
     }
 
     fn stand_by(&self, reader: &str) {
-        self.provider.0.stand_by(reader);
+        self.provider.0.stand_by(reader, Purpose::Call);
     }
 
     fn open<'a>(&'a self, reader: &'a str, talk: Conversation, behind: Option<Behind>) -> Pending<'a, Opened> {

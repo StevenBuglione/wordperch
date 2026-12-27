@@ -33,7 +33,6 @@ const PURE: &[&str] = &[
     "wordperch-contract",
     "wordperch-crypto",
     "wordperch-content",
-    "wordperch-openui",
 ];
 const PURE_MAY_USE: &[&str] = &["wordperch-core", "wordperch-wire-derive", "workspace-hack"];
 const IO: &[&str] = &[

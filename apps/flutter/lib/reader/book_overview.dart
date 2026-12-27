@@ -7,6 +7,7 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import '../ui/named_line.dart';
 import 'book_labels.dart';
+import 'book_year.dart';
 import 'chapter_name.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -54,14 +55,13 @@ extension BookSummary on Details {
   String facts(BuildContext context) {
     final w = context.words;
     final genre = genres.firstOrNull;
-    final m = book.recorded
-        ? null
-        : StyleScope.pace(context).minutes(book.words, book.minutes);
+    final m = StyleScope.pace(context).minutes(book.words, book.minutes);
     final h = m == null ? 0 : (m + 30) ~/ 60;
     final kind = [
       if (genre != null) genre[0].toUpperCase() + genre.substring(1),
-      if (about['year'] != null) about['year'],
+      ?firstYear(context, book),
     ].join(', ');
+    if (book.recorded) return kind;
     final length = [
       if (count case final n?) w.libraryChapterCount(n, n),
       if (m != null)

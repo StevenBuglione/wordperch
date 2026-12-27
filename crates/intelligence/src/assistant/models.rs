@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::rules::ask::{
-    ANSWER_LAYOUTS, AskAnswer, Brief, Draft as AskDraft, DraftMoment, Pending, Prose, STOPPED, UNANSWERED,
+    AskAnswer, Brief, Draft as AskDraft, DraftMoment, Layout, Pending, Prose, STOPPED, UNANSWERED,
 };
 use crate::rules::words::WordDraft;
 use rusqlite::Connection;
@@ -14,7 +14,7 @@ use crate::preferences;
 use wordperch_intelligence_api::assistant::models::{Chat, Filled, Form, TIDY};
 
 use crate::tasks::model::TaskProvider;
-use wordperch_providers_api::task::{AnswerForm, Draft, TaskRequest, TaskResult, Turn};
+use wordperch_providers_api::task::{Draft, TaskRequest, TaskResult, Turn};
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
@@ -257,9 +257,7 @@ impl Runner<'_> {
                 because,
                 moments: moments(citations),
                 follow_ups,
-                open_ui: form
-                    .and_then(|f| ANSWER_LAYOUTS.get(layout(f)))
-                    .map(|l| (*l).to_owned()),
+                layout: form.map(Layout::from),
             }),
             Draft::Entity {
                 name,
@@ -274,7 +272,7 @@ impl Runner<'_> {
                 because: description,
                 moments: moments(citations),
                 follow_ups: Vec::new(),
-                open_ui: None,
+                layout: None,
             }),
             Draft::Explanation { .. }
             | Draft::Question { .. }
@@ -418,17 +416,6 @@ fn moments(citations: Vec<wordperch_providers_api::task::Citation>) -> Vec<Draft
         .collect()
 }
 
-const fn layout(form: AnswerForm) -> usize {
-    match form {
-        AnswerForm::SummarySources => 0,
-        AnswerForm::TrailSummary => 1,
-        AnswerForm::Recall => 2,
-        AnswerForm::Compare => 3,
-        AnswerForm::TrailPractice => 4,
-        AnswerForm::SourcesPractice => 5,
-    }
-}
-
 pub fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Result<AskAnswer> {
     let draft = match drafted {
         Ok(draft) => Some(draft),
@@ -438,7 +425,7 @@ pub fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Resu
         Err(_) => None,
     };
     pending
-        .finish(Ok(draft), strict, wordperch_openui::answer)
+        .finish(Ok(draft), strict)
         .map_err(|_| Error::Failure(UNANSWERED))
 }
 

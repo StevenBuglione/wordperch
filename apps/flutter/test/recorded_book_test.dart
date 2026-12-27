@@ -244,17 +244,125 @@ void main() {
   ) async {
     ear.loads = false;
     await play(t, book);
+    await t.pump();
     expect(book.playing, isFalse);
     expect(book.error, contains('won’t play here'));
+    expect(ear.sounds.length, 2, reason: 'it is tried twice, not for ever');
     ear.loads = true;
     await play(t, book);
     expect((book.playing, book.error), (true, null));
-    ear.signal(MusicSignal.failed);
+    ear
+      ..loads = false
+      ..signal(MusicSignal.failed);
+    await t.pump();
     await t.pump();
     await t.pump();
     expect(book.playing, isFalse);
     expect(book.error, contains('won’t play here'));
   });
+
+  for (final web in [false, true]) {
+    final server = AudiobookServer();
+    recorded('A file that was just updated plays by itself once it is read, '
+        '${web ? 'on the web' : 'in the app'}', (t, book, ear) async {
+      await play(t, book);
+      ear.hear(12);
+      server.renews = true;
+      ear.loads = !web;
+      ear.signal(MusicSignal.failed);
+      await t.pump();
+      await t.pump();
+      expect((book.renewing, book.playing, book.error), (true, true, null));
+      await t.pump(RecordedBook.lookAgain * 3);
+      expect((book.renewing, book.error), (true, null));
+      server
+        ..renews = false
+        ..version = 'v2'
+        ..title = 'The Night Ferry, again';
+      ear.loads = true;
+      await t.pump(RecordedBook.lookAgain);
+      await t.pump();
+      expect((book.renewing, book.playing, book.error), (false, true, null));
+      expect((book.title, ear.at), ('The Night Ferry, again', 12.0));
+    }, on: server);
+  }
+
+  for (final (what, version) in [('same', 'v1'), ('new', 'v2')]) {
+    final quick = AudiobookServer();
+    recorded('A changed file that is read at once plays, $what version', (
+      t,
+      book,
+      ear,
+    ) async {
+      await play(t, book);
+      ear.hear(12);
+      quick.version = version;
+      final before = ear.sounds.length;
+      ear.signal(MusicSignal.failed);
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      expect(ear.sounds.length, before + 1);
+      expect((book.playing, book.error, ear.at), (true, null, 12.0));
+      ear.signal(MusicSignal.failed);
+      for (var i = 0; i < 6; i++) {
+        await t.pump();
+      }
+      expect(ear.sounds.length, before + (version == 'v1' ? 1 : 2));
+    }, on: quick);
+  }
+
+  final touched = AudiobookServer();
+  recorded('An update that changes nothing goes on as well', (
+    t,
+    book,
+    ear,
+  ) async {
+    touched.renews = true;
+    ear.loads = false;
+    await play(t, book);
+    expect(book.renewing, isTrue);
+    touched.renews = false;
+    ear.loads = true;
+    await t.pump(RecordedBook.lookAgain);
+    await t.pump();
+    expect((book.renewing, book.playing, book.error), (false, true, null));
+  }, on: touched);
+
+  final paused = AudiobookServer();
+  recorded('Pausing while an update is read leaves it paused', (
+    t,
+    book,
+    ear,
+  ) async {
+    paused.renews = true;
+    ear.loads = false;
+    await play(t, book);
+    book.pause();
+    expect(book.renewing, isFalse);
+    paused.renews = false;
+    ear.loads = true;
+    await t.pump(RecordedBook.patience);
+    expect((book.playing, book.error), (false, null));
+    await play(t, book);
+    expect((book.playing, book.error), (true, null));
+  }, on: paused);
+
+  final slow = AudiobookServer()..renews = true;
+  recorded('An update that takes too long says when to come back', (
+    t,
+    book,
+    ear,
+  ) async {
+    ear.loads = false;
+    await play(t, book);
+    await t.pump(RecordedBook.patience);
+    for (var i = 0; i < 100 && book.renewing; i++) {
+      await t.pump(RecordedBook.lookAgain);
+    }
+    expect((book.renewing, book.playing), (false, false));
+    expect(book.error, contains('just updated'));
+  }, on: slow);
 
   final gone = AudiobookServer();
   recorded('A lost connection is named as one', (t, book, ear) async {
@@ -320,6 +428,47 @@ void main() {
       'device': 'Kitchen phone',
     });
     expect(server.saves.last.headers['WordPerch-Reader'], 'alice');
+  });
+
+  recorded('Only a recording that ran to its end goes on', (
+    t,
+    book,
+    ear,
+  ) async {
+    final after = <HeardRest?>[];
+    book.afterwards = after.add;
+    await play(t, book);
+    await book.goToChapter(2);
+    await t.pump();
+    await t.pump();
+    book.setTimer(-1);
+    ear.hear(39.9);
+    await t.pump(second);
+    expect(book.playing, isFalse);
+    expect(after, isEmpty);
+
+    await play(t, book);
+    await book.goToChapter(2);
+    await t.pump();
+    await t.pump();
+    book.setTimer(30);
+    ear.signal(MusicSignal.ended);
+    expect(book.playing, isFalse);
+    expect(after.single?.choice, 30);
+    expect(book.sleep, 0);
+  });
+
+  recorded('A timer goes over to the next recording', (t, book, ear) async {
+    await play(t, book);
+    book.restLike((
+      choice: 30,
+      at: DateTime.now().add(const Duration(minutes: 2)),
+    ));
+    expect(book.sleep, 30);
+    await t.pump(const Duration(minutes: 1));
+    expect(book.playing, isTrue);
+    await t.pump(const Duration(minutes: 1));
+    expect((book.playing, book.sleep), (false, 0));
   });
 }
 

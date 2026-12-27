@@ -243,7 +243,7 @@ class _Suggestion extends StatelessWidget {
           spacing: 14 * scale,
           children: [
             WpGlyph(
-              author ? Icons.person_outline : Icons.search,
+              author ? Icons.history_edu_outlined : Icons.search,
               size: 22 * scale,
               color: muted,
             ),

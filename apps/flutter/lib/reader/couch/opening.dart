@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../domain/chat_models.dart';
+import '../../domain/lent_ai.dart';
 import '../../kit.dart';
 import '../../speech/dictation.dart';
 import '../artwork.dart';
@@ -9,12 +10,16 @@ import '../ask_controller.dart';
 import '../chat/message.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'ai_off.dart';
 import 'ask_bar.dart';
 import 'panes.dart';
 import 'phone_input.dart';
 import 'rows.dart';
 
 extension AskingFromTheCouch on AskController {
+  bool mayAsk(LentAi lent) =>
+      lent.any && (lent.byUse || !(selected?.costs ?? false));
+
   bool get canAsk {
     if (models == null) return true;
     final Model? model = selected;
@@ -109,6 +114,8 @@ class CouchOpening extends StatelessWidget {
                       ),
                       focusNode: first,
                     )
+                  : !chat.mayAsk(session.lentAi)
+                  ? CouchAiOff(byUse: session.lentAi.any, focusNode: first)
                   : CouchAsk(
                       about,
                       ideas: book == null

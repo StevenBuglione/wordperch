@@ -76,7 +76,7 @@ assistant::turns::trait TurnsCalls< D : Db , I : Hosts < D > >::fn run_turn < C 
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq , serde :: Deserialize)] # [serde (deny_unknown_fields)] pub struct Favorites { # [serde (default)] pub favorites : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Models { pub accounts : Vec < ModelAccount > , pub defaults : Vec < (String , ModelChoice) > , pub favorites : Vec < ModelChoice > , pub recent : Vec < ModelChoice > , }
 catalog::# [derive (Debug , Clone , Default)] pub struct Inputs < 'a > { pub options : & 'a [ModelOption] , pub settings : Option < & 'a Preferences > , pub automatic : Option < & 'a str > , pub chosen : & 'a [(String , ModelChoice)] , pub recent : & 'a [ModelChoice] , pub choosers : & 'a [String] , pub listed : Option < & 'a HashMap < String , Vec < Model > > > , pub open_router : & 'a [Model] , }
-catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub models : Vec < Model > , }
+catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ModelAccount { pub id : String , pub provider : String , pub label : String , pub monogram : String , pub account : Option < String > , pub cost_line : String , pub privacy_line : String , pub free : bool , pub by_use : bool , pub models : Vec < Model > , }
 catalog::const PAID_OFF: & str
 catalog::fn account (option : & ModelOption) -> ModelAccount
 catalog::fn capitalized (text : & str) -> String
@@ -153,7 +153,7 @@ gate::trait Held< D : Db , I : Hosts < D > >
 gate::trait Held< D : Db , I : Hosts < D > >::fn task (& self) -> & Arc < I :: Handle >
 gate::trait Library< D : Db >
 gate::trait Library< D : Db >::fn book_title < 'a > (& 'a self , reader : & 'a str , book : & 'a str ,) -> Pin < Box < dyn Future < Output = Result < String , D :: Failure > > + Send + 'a > >
-gate::trait Library< D : Db >::fn evidence (& self , db : & D :: Conn) -> Result < () , D :: Failure >
+gate::trait Library< D : Db >::fn evidence (& self , db : & D :: Conn , route : & Route) -> Result < () , D :: Failure >
 generation::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Overflow ;
 generation::const MAX_REPLY: usize
 generation::const OVERFLOW: & str
@@ -196,7 +196,7 @@ returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn standing (about 
 returning::trait ReturningCalls< D : Db , I : Hosts < D > >::fn whole < C : Config < D > > (db : & D :: Conn , whose : Whose < '_ >) -> Result < bool , D :: Failure >
 rules::ahead::# [derive (Debug , Clone , Copy , Default , PartialEq , Eq)] pub enum Writing { # [default] Unreadable , Nothing , Latin , Other , WithoutCapitals , Chinese , Japanese , WithoutSpaces , }
 rules::ahead::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Word < 'a > { pub at : usize , pub said : & 'a str , pub opens : bool , }
-rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , forms : Arc < Forms > , }
+rules::ahead::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Ahead { pub names : HashSet < String > , pub capital_nouns : bool , pub runs : Arc < HashSet < u64 > > , pub writing : Writing , pub size : usize , forms : Arc < Forms > , }
 rules::ahead::# [derive (Debug , Clone , Default)] pub struct Met { words : HashSet < String > , aside : HashSet < String > , runs : HashSet < u64 > , forms : Arc < Forms > , up_to : i32 , }
 rules::ahead::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Past { Chapter (i32) , Words , Name (String) , Script (Option < String >) , Unsure (Option < String >) , Form (String) , Stranger (String) , }
 rules::ahead::const RUN: usize
@@ -210,7 +210,7 @@ rules::ahead::impl Met::fn named (& self , text : & str) -> bool
 rules::ahead::impl Met::fn new (read : & [& str] , said : & [& str] , up_to : Option < i32 >) -> Self
 rules::ahead::impl Met::fn setting_aside (mut self , words : & [& str]) -> Self
 rules::ahead::impl Past::fn word (& self) -> Option < & str >
-rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct Draft { pub title : String , pub subtitle : String , pub facts : Vec < String > , pub because : String , pub moments : Vec < DraftMoment > , pub follow_ups : Vec < String > , pub open_ui : Option < String > , }
+rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct Draft { pub title : String , pub subtitle : String , pub facts : Vec < String > , pub because : String , pub moments : Vec < DraftMoment > , pub follow_ups : Vec < String > , # [serde (skip)] pub layout : Option < Layout > , }
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Prose { pub text : String , pub reasoning : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct DraftMoment { pub excerpt : i32 , pub label : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct AskAnswer { pub question : String , pub book_title : String , pub up_to : Option < i32 > , pub title : String , pub subtitle : Option < String > , pub facts : Vec < String > , pub because : Option < String > , pub moments_label : String , pub moments : Vec < AskMoment > , pub note : Option < AskNote > , pub chapters : Vec < i32 > , pub used_note : bool , pub follow_ups : Vec < String > , pub written : bool , pub empty : Option < String > , pub parts : Vec < AskPart > , pub open_ui : Option < String > , pub components : Vec < String > , # [serde (skip)] pub prose : Option < String > , # [serde (skip)] pub reasoning : Option < String > , }
@@ -219,19 +219,18 @@ rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct A
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub question : String , pub previous : Option < String > , pub about : Option < String > , pub known : Option < String > , pub excerpts : Vec < String > , }
 rules::ask::# [derive (Debug , Clone)] pub enum Asked { Done (Box < AskAnswer >) , Pending (Box < Pending >) , }
 rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , trusting : bool , pointing : bool , numbered : bool , }
-rules::ask::compose::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool , blocks : Blocks ,) -> Result < AskAnswer , String >
+rules::ask::compose::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool) -> Result < AskAnswer , String >
 rules::ask::compose::impl Pending::fn pointing (self) -> Self
 rules::ask::compose::impl Pending::fn prose (self , reply : Result < Prose , String >) -> Result < AskAnswer , String >
 rules::ask::compose::impl Pending::fn trusting (self) -> Self
 rules::ask::compose::impl Pending::fn without_model (self) -> AskAnswer
-rules::ask::const ANSWER_LAYOUTS: [& str ; 6]
 rules::ask::const STOPPED: & str
 rules::ask::const UNANSWERED: & str
 rules::ask::fn ask (scope : & Scope , question : & str , previous : Option < & str >) -> Asked
 rules::ask::fn explain_note (scope : & Scope , note_id : & str , question : & str) -> Asked
 rules::ask::impl AskAnswer::fn new (question : & str , up_to : Option < i32 > , title : impl Into < String >) -> Self
-rules::ask::pub type Blocks = fn (Option < & str >) -> Vec < String > ;
 rules::ask::pub use claims :: sentences ;
+rules::ask::pub use layout :: Layout ;
 rules::ask::pub use model :: for_model ;
 rules::ask::pub use parts :: { AskBar , AskEntry , AskPart , AskTab , NameStat , built_parts , name_stats } ;
 rules::ask::pub use plan :: { Intent , Plan , PlannedQuiz , QuizItem , plan_passages , plan_quiz , plan_reading } ;
@@ -307,6 +306,7 @@ rules::pages::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Chap
 rules::pages::# [derive (Debug , Clone , Default)] pub struct Pages { starts : Vec < usize > , chapters : BTreeMap < (i32 , bool) , ChapterSize > , whole : usize , }
 rules::pages::# [derive (Debug , Clone , PartialEq)] pub struct Slice { pub chapter : i32 , pub at : f64 , pub much : f64 , }
 rules::pages::impl Pages::fn chapters (& self) -> impl Iterator < Item = & ChapterSize >
+rules::pages::impl Pages::fn left (& self , ahead : usize) -> f64
 rules::pages::impl Pages::fn new (scope : & Scope) -> Self
 rules::pages::impl Pages::fn of (& self , scope : & Scope , names : & BookNames , wanted : impl Fn (& str) -> bool) -> Vec < Slice >
 rules::pages::impl Pages::fn place (& self , scope : & Scope , passage : usize , at : usize) -> Option < (i32 , f64) >
@@ -395,7 +395,7 @@ rules::study::impl StudyRequest : Default
 rules::study::impl StudyRequest::fn default () -> Self
 rules::study::impl StudyRequest::fn excerpt_count (& self , page : & StudyPage) -> usize
 rules::study::impl StudyRequest::fn sources (& self) -> super :: ask :: SourceRequest
-rules::study::pub use guide :: { Compose , Progress , build_study_page , source_only_question , supported_study_text } ;
+rules::study::pub use guide :: { Progress , build_study_page , source_only_question , supported_study_text } ;
 rules::study::pub use history :: { Answered , StudyHistory } ;
 rules::study::pub use quality :: passed ;
 rules::study::pub use super :: ask :: { Challenge , StudySource } ;
@@ -549,7 +549,6 @@ study::cache::trait Cache< D : Db , I : Hosts < D > >
 study::cache::trait Cache< D : Db , I : Hosts < D > >::fn forget (& self , reader : & str , book : Option < & str >)
 study::cache::trait Cache< D : Db , I : Hosts < D > >::fn get (& self , key : & str) -> Option < StudyDraft >
 study::cache::trait Cache< D : Db , I : Hosts < D > >::fn put (& self , key : & str , reader : & str , book : & str , draft : StudyDraft)
-study::fn compose (blocks : & [& str] , questions : & [& str]) -> Option < (Vec < usize > , Vec < usize >) >
 study::model::fn lines (items : Vec < StudyItem >) -> StudyDraft
 study::model::fn partial (task : & TaskRequest , draft : & Draft) -> Option < StudyDraft >
 study::model::fn task_request (reader : & str , request : & StudyRequest , sources : & [StudySource] , weak : & [String]) -> TaskRequest
@@ -661,7 +660,7 @@ tasks::model::impl TaskProvider : Wire
 tasks::model::impl TaskProvider::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Tasks : Wire
 tasks::model::impl Tasks::fn wire (& self , mode : Mode) -> Value
-tasks::model::message::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] quote : Option < String > , # [serde (default)] before : Option < String > , # [serde (default)] after : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , # [serde (default)] origin : Option < String > , # [serde (default)] thread : Option < String > , # [serde (default)] message_id : Option < String > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
+tasks::model::message::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] chapter_title : Option < String > , # [serde (default)] quote : Option < String > , # [serde (default)] before : Option < String > , # [serde (default)] after : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , # [serde (default)] origin : Option < String > , # [serde (default)] thread : Option < String > , # [serde (default)] message_id : Option < String > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Action { pub id : String , pub contract : String , pub title : String , pub preview : String , pub confirm_label : String , # [serde (default = "proposed")] pub state : String , # [serde (default)] pub undo_until : Option < i64 > , # [serde (default)] pub result : Option < String > , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq)] pub struct Message { pub id : String , pub thread : String , pub role : Role , pub parts : Vec < Part > , pub context : Vec < Context > , pub task : Option < String > , pub provider : Option < TaskProvider > , pub sent : Option < Sent > , pub elapsed_ms : Option < i64 > , pub scope : Option < Scope > , pub created_at : i64 , }
 tasks::model::message::impl Action : Wire
@@ -709,6 +708,8 @@ tasks::problems::const NOTES_UNUSABLE: & str
 tasks::problems::const NOTES_WAITED: & str
 tasks::problems::const RETRYABLE: [& str ; 15]
 tasks::problems::const STOPPED: & str
+tasks::problems::const TV_BY_USE_OFF: & str
+tasks::problems::const TV_OFF: & str
 tasks::problems::const UNUSABLE: & str
 tasks::problems::fn explained (mut task : Task) -> Task
 tasks::problems::fn outcome (reason : & str) -> Status

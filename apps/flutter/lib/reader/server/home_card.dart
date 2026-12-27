@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../perch/look.dart';
+import '../settings/pane.dart';
 import '../settings/route.dart';
+import '../wide/settings_pill.dart';
 import 'balanced.dart';
 import 'director.dart';
 import 'ledge.dart';
@@ -34,7 +36,69 @@ class CardWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final told = note?.split('\n\n') ?? const [];
+    final told = note?.split('\n\n') ?? const <String>[];
+    if (SettingsPane.holds(context)) {
+      return LayoutBuilder(
+        builder: (context, box) =>
+            _started(tones, told, abreast: PillsBeside.fit(context, box)),
+      );
+    }
+    return _stacked(tones, told);
+  }
+
+  Widget _started(Tones tones, List<String> told, {required bool abreast}) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PillsBeside(
+              abreast: abreast,
+              pills: [
+                if (later case final words?) PillButton(words, putOff),
+                if (action case final words?)
+                  PillButton(words, act, main: true),
+              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Semantics(
+                    header: true,
+                    liveRegion: true,
+                    child: Text(
+                      title,
+                      style: type(
+                        22,
+                        weight: FontWeight.w700,
+                        tracking: -.5,
+                        height: 1.2,
+                        color: tones.ink,
+                      ),
+                    ),
+                  ),
+                  for (final line in [...told, ?since])
+                    Semantics(
+                      liveRegion: share != null,
+                      child: Text(
+                        line,
+                        style: type(
+                          15,
+                          tracking: -.15,
+                          height: 1.34,
+                          color: tones.secondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (share case final done?) CardProgress(title, done),
+          ],
+        ),
+      );
+
+  Widget _stacked(Tones tones, List<String> told) {
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, later == null ? 20 : 6),
       child: Column(
@@ -200,7 +264,7 @@ class SceneCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: ListMeasure.between),
+    padding: EdgeInsets.only(bottom: ListMeasure.after(context)),
     child: SettingsCard(
       child: LayoutBuilder(
         builder: (context, room) => Stack(
@@ -267,7 +331,7 @@ class LedgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: ListMeasure.between),
+    padding: EdgeInsets.only(bottom: ListMeasure.after(context)),
     child: SettingsCard(
       child: LayoutBuilder(
         builder: (context, room) => _card(

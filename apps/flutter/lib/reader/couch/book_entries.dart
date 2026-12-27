@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/notebook/journal.dart';
 import '../../domain/notebook/note_page.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook/search.dart' show pageIcon;
 import '../notebook/titles.dart';
+import '../notes/placed.dart';
 import 'jacket.dart';
 import 'notes.dart' show CouchEntry, previewOf;
 import 'on_phone.dart';
@@ -30,7 +32,7 @@ Widget pageRow(
         words.pagesWhole
       else ...[
         ?place,
-        if (card.chapter case final chapter?) words.liveChapter(chapter),
+        ?chapterSpoken(words, card.chapter, card.chapterTitle),
       ],
       sayDay(context, card.changed),
     ].join('  ·  '),
@@ -79,7 +81,7 @@ class _KeptNote extends StatelessWidget {
     },
     where: [
       if (covers != null && note.book.isNotEmpty) note.book,
-      if (note.location.isNotEmpty) note.location,
+      if (note.location.isNotEmpty) note.placeIn(context.words),
       if (note.time > 1000000)
         MaterialLocalizations.of(context).formatMediumDate(
           DateTime.fromMillisecondsSinceEpoch(note.time * 1000),
@@ -128,7 +130,7 @@ List<Widget> bookEntries(
       couchLabel(
         one.chapter == null
             ? words.pagesNoPlace
-            : words.liveChapter(one.chapter!),
+            : chapterSpoken(words, one.chapter, one.title)!,
       ),
     for (final page in one.pages) row(page),
     for (final question in one.questions)

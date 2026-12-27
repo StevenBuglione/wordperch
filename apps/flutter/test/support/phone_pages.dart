@@ -50,6 +50,7 @@ import 'adding_door.dart';
 import 'address_pages.dart';
 import 'author_sources.dart';
 import 'backup_pages.dart';
+import 'chapter_desk.dart';
 import 'film_pages.dart';
 import 'front_library.dart';
 import 'kavita_move.dart';
@@ -857,6 +858,7 @@ final phonePages = <PhonePage>[
   ...addressPages,
   ...updatePages,
   ...pluginPages,
+  ...chapterPages,
   ...filmPages,
   _server('Messages', 'feedback'),
   _music('Music on the server', (t) => t.visit(['admin', 'music'])),
@@ -935,7 +937,9 @@ const unopened = <String, String>{
   'CouchActivity': _tv,
   'CouchNews': _tv,
   'CouchCards': _tv,
+  'CouchFilm': _tv,
   'CouchPage': _tv,
+  'CouchLibraryFind': _tv,
   'CouchSettings': _tv,
   'CouchSheet': _tv,
   'CouchTalkPage': _tv,
@@ -946,8 +950,9 @@ const unopened = <String, String>{
   'AccessibilityPage': _wide,
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,
-  'DeviceAccountRow': _device,
   'HomeSettings': _wide,
+  'PhonePlayer':
+      'Fills the screen with the film and has no bars. watch_test.dart opens it',
   'PerchAddressHelp':
       'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,
@@ -956,6 +961,12 @@ const unopened = <String, String>{
   'CollectionPage': _wide,
   '_Detail': _wide,
   'WideBook': _wide,
+  'WideLibrary': _wide,
+  'WideGroups': _wide,
+  'WideNotebook': _wide,
+  'FoundBeside': _wide,
   'WideNested': _wide,
-  'WideSettings': _wide,
+  'SettingsFrame': _wide,
+  'WideAccount': _wide,
+  'WideTheme': _wide,
 };

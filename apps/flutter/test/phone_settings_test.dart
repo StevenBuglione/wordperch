@@ -17,6 +17,7 @@ const pageFiles = {
   SettingsRow.account: [
     '$settings/phone_account_page.dart',
     '$settings/phone_data.dart',
+    'lib/reader/account_advanced.dart',
   ],
   SettingsRow.theme: ['$settings/phone_theme.dart'],
   SettingsRow.intelligence: ['$settings/phone_ai.dart'],
@@ -24,6 +25,13 @@ const pageFiles = {
   SettingsRow.library: ['$settings/phone_library.dart'],
   SettingsRow.help: ['$settings/phone_help.dart', '$settings/diagnostics.dart'],
 };
+
+const wide = 'lib/reader/wide';
+const wideFiles = {
+  SettingsRow.account: ['$wide/settings_account.dart'],
+  SettingsRow.theme: ['$wide/settings_theme.dart'],
+};
+const searchFile = '$wide/settings_find.dart';
 
 const placeFiles = {
   OwnerPlace.overview: [
@@ -44,12 +52,13 @@ const placeFiles = {
   ],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: [
-    '$admin/libraries.dart',
+    '$admin/server_libraries.dart',
     '$admin/lending.dart',
     '$admin/author_sources.dart',
     '$admin/tidy_up.dart',
   ],
   OwnerPlace.music: ['$admin/music.dart'],
+  OwnerPlace.specialDays: ['$admin/special_days.dart'],
   OwnerPlace.video: ['$admin/video.dart'],
   OwnerPlace.plugins: [
     '$market/plugins_page.dart',
@@ -186,18 +195,27 @@ void main() {
   });
 
   test('every setting is mounted once, on the page of its own row', () {
-    final mounted = <String, List<String>>{};
+    final mounted = <String, Set<String>>{};
     for (final path in readerSources()) {
+      if (path == searchFile) continue;
       for (final use in RegExp(
         r'PhoneSetting\.(\w+)',
       ).allMatches(source(path))) {
-        (mounted[use[1]!] ??= []).add(path);
+        (mounted[use[1]!] ??= {}).add(path);
       }
     }
     for (final setting in PhoneSetting.values) {
-      final places = mounted[setting.name] ?? const [];
+      final (large, places) = (
+        mounted[setting.name]?.where((path) => path.startsWith(wide)) ??
+            const <String>[],
+        mounted[setting.name]?.where((path) => !path.startsWith(wide)) ??
+            const <String>[],
+      );
       expect(places, hasLength(1), reason: setting.name);
       expect(pageFiles[setting.row], contains(places.single));
+      for (final path in large) {
+        expect(wideFiles[setting.row], contains(path), reason: setting.name);
+      }
     }
   });
 
@@ -269,12 +287,12 @@ void main() {
       ('ai', OwnerPlace.intelligence),
       ('intelligence', OwnerPlace.intelligence),
       ('jobs', OwnerPlace.jobs),
-      ('home', OwnerPlace.advanced),
+      ('home', OwnerPlace.specialDays),
       ('settings', OwnerPlace.settings),
       ('feedback', OwnerPlace.feedback),
       ('nothing-here', OwnerPlace.overview),
     ]) {
-      expect(OwnerPlace.fromPath(path).onPhone, place, reason: path);
+      expect(OwnerPlace.fromPath(path), place, reason: path);
     }
     final reachable = {
       OwnerPlace.overview,
@@ -283,9 +301,8 @@ void main() {
       ...OwnerPlace.inPeople,
     };
     for (final place in OwnerPlace.values) {
-      expect(reachable, contains(place.onPhone), reason: place.name);
+      expect(reachable, contains(place), reason: place.name);
     }
-    expect(OwnerPlace.wide, hasLength(11));
   });
 
   test('every admin task has a page on the phone that performs it', () {
@@ -294,7 +311,6 @@ void main() {
         path.startsWith('$market/') ||
         path.startsWith('lib/data/') && !path.startsWith('lib/data/api');
     for (final task in AdminTask.values) {
-      expect(task.place.onPhone, task.place, reason: task.name);
       final code = [
         for (final entry in placeFiles[task.place]!)
           for (final path in reach(entry, into: within)) source(path),
@@ -314,7 +330,6 @@ void main() {
   test('an admin request without a phone task is noticed', () {
     final covered = {
       for (final task in AdminTask.values) ...task.operations,
-      ...removedFromPhone,
       ...replacedByPlugins.keys,
     };
     final adminOnly = {

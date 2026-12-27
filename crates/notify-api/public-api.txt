@@ -104,11 +104,11 @@ sender::impl Options::fn read (var : & impl Fn (& str) -> Option < String > , pu
 sender::trait Sender< D : Db >
 sender::trait Sender< D : Db >::fn send (options : & Options , device : & Device , message : & Message , vapid : & VapidKey , now : i64 ,) -> impl :: core :: future :: Future < Output = (Outcome , Option < String >) > + Send
 targets::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Event { pub id : String , pub kind : String , pub at : i64 , pub book : Book , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < Chapter > , # [serde (skip_serializing_if = "Option::is_none")] pub highlight : Option < Highlight > , # [serde (skip_serializing_if = "Option::is_none")] pub quiz : Option < Quiz > , pub text_withheld : bool , }
+targets::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Highlight { pub id : String , pub quote : String , pub note : String , pub href : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub chapter_name : Option < String > , }
 targets::# [derive (Debug , Clone , Serialize)] pub struct Book { pub id : String , pub title : String , pub authors : Vec < String > , }
-targets::# [derive (Debug , Clone , Serialize)] pub struct Chapter { pub href : String , # [serde (skip_serializing_if = "Option::is_none")] pub number : Option < i32 > , }
-targets::# [derive (Debug , Clone , Serialize)] pub struct Highlight { pub id : String , pub quote : String , pub note : String , pub href : String , # [serde (skip_serializing_if = "Option::is_none")] pub chapter : Option < i32 > , }
+targets::# [derive (Debug , Clone , Serialize)] pub struct Chapter { pub href : String , # [serde (skip_serializing_if = "Option::is_none")] pub number : Option < i32 > , # [serde (skip_serializing_if = "Option::is_none")] pub name : Option < String > , }
 targets::# [derive (Debug , Clone , Serialize)] pub struct Quiz { pub correct : i32 , pub total : i32 , }
-targets::# [derive (Debug , Clone)] pub struct Note { pub quote : String , pub body : String , pub chapter : Option < i32 > , }
+targets::# [derive (Debug , Clone)] pub struct Note { pub quote : String , pub body : String , pub chapter : Option < String > , }
 targets::const NOTE_CHARS: usize
 targets::const QUOTE_CHARS: usize
 targets::trait Targets< D : Db >

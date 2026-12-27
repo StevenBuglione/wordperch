@@ -289,7 +289,7 @@ async def menu_motion(page, display, args, checks, model):
         await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
         width, height = page.viewport_size["width"], page.viewport_size["height"]
         await swipe_pair(page, display, args, (width / 2, height * .2), (61, 156), ("pullCancel", "pullClose"),
-                         ("Close X-Ray", "Minimize"), vertical=True, scene="listenXray")
+                         ("Close X-Ray", "Reading mode"), vertical=True, scene="listenXray")
         await page.clock.resume()
     if "profile" in checks:
         avatar = {"phone": (362, 84), "small": (320, 58), "landscape": (778, 27)}[display]
@@ -764,9 +764,11 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
 
 async def phone_listening_guide(page, display, initial, args):
     assert {"More", "Close X-Ray", "Play", "Previous sentence", "Next sentence"} <= set(initial["controls"])
+    # A phone's player has round buttons in its corners. A larger screen has a grip that minimizes it.
+    player = "Reading mode" if display in ("phone", "small", "landscape") else "Minimize"
     for step, expected in (
         ("scope", "Book"), ("book", "Close X-Ray"), ("person", "Back to X-Ray"),
-        ("back", "Close X-Ray"), ("dismiss", "Minimize"), ("tools", "Sleep timer"), ("return", "Close X-Ray"),
+        ("back", "Close X-Ray"), ("dismiss", player), ("tools", "Sleep timer"), ("return", "Close X-Ray"),
     ):
         name = f"{display}-listenXray-{step}"
         current = await sample_step(page, "listenGuide/" + step, name, args.output)
@@ -834,8 +836,6 @@ async def phone_admin(page, display, initial, args, steps):
         await sample_step(page, "ownerReview/" + step, name, args.output)
         back = ("Close administration", "Back")
         expected, absent = back if scene == "admin" else reversed(back)
-        if step == "invite":
-            expected, absent = "Cancel", "Close administration"
         for _ in range(20):
             state = await command(page, "probe")
             if expected in state["controls"] and absent not in state["controls"]:
@@ -1144,8 +1144,7 @@ async def display_check(browser, model, display, args, limit):
                         state = await open_screen(page, args.url, display, scene)
                         await phone_preferences(page, display, state, args, model["formReview"])
                     if scene == "admin" and args.motion and reader_tours:
-                        plan = "ownerReview" if display in model["reviewLayouts"] else "serverReview"
-                        await phone_admin(page, display, state, args, model[plan])
+                        await phone_admin(page, display, state, args, model["serverReview"])
                     if scene == "profile" and args.motion and phone_forms:
                         await phone_account(page, display, state, args)
                     if scene == "person" and args.motion and reader_tours:

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:wordperch_playground/reader/admin/server_home.dart';
 import 'package:wordperch_playground/reader/inbox.dart';
 import 'package:wordperch_playground/reader/navigation.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
@@ -14,10 +15,13 @@ import 'package:wordperch_playground/reader/settings/phone_theme.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/typefaces.dart';
 import 'package:wordperch_playground/reader/wide/settings.dart';
+import 'package:wordperch_playground/reader/wide/settings_index.dart';
 
 import 'support/phone_tour.dart';
+import 'support/sample_browser.dart';
 
 const _phone = Size(402, 874);
+const _narrow = Size(680, 900);
 const _side = Size(1194, 834), _up = Size(834, 1194), _web = Size(1440, 900);
 
 Future<void> _in(
@@ -34,6 +38,11 @@ Future<void> _in(
 
 Finder _row(String name) =>
     find.descendant(of: find.byType(SettingsIndex), matching: find.text(name));
+
+final _search = find.descendant(
+  of: find.byType(SettingsIndex),
+  matching: find.byType(TextField),
+);
 
 void main() {
   setUpAll(PhoneTour.loadFonts);
@@ -171,43 +180,22 @@ void main() {
     await openOn(_phone, () async => expect(on(), isTrue));
   });
 
-  for (final (window, scale) in const [
-    (Size(1000, 800), 1.0),
-    (_side, 1.0),
-    (_side, 1.9),
-    (_web, 1.0),
-    (Size(1920, 1080), 1.0),
-  ]) {
-    testWidgets('the book bar keeps to the page at $window, $scale', (
+  for (final window in const [Size(1000, 800), _up, _side, _web]) {
+    testWidgets('no book bar and no tabs lie over settings at $window', (
       tester,
     ) async {
-      await _in(tester, window, scale: scale, (tour) async {
-        final bar = tester.getRect(
+      await _in(tester, window, (tour) async {
+        expect(find.byType(SettingsIndex), findsOneWidget);
+        expect(
           find.byWidgetPredicate((part) => part is ShelfPlayer).hitTestable(),
+          findsNothing,
         );
-        final list = tester.getRect(find.byType(SettingsIndex));
-        final page = tester.getRect(find.byType(PhoneAccountPage));
-        expect(bar.left, greaterThan(list.right));
-        expect(bar.right, lessThanOrEqualTo(page.right));
-        expect(bar.center.dx, moreOrLessEquals(page.center.dx, epsilon: 1));
-        await tester.scrollUntilVisible(
-          _row('Help'),
-          120,
-          scrollable: find
-              .descendant(
-                of: find.byType(SettingsIndex),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
-        await tour.settle(10);
-        expect(_row('Help').hitTestable(), findsOneWidget);
       });
     });
   }
 
-  testWidgets('an upright iPad has one column and a way back', (tester) async {
-    await _in(tester, _up, (tour) async {
+  testWidgets('a narrow window has one column and a way back', (tester) async {
+    await _in(tester, _narrow, (tour) async {
       expect(find.byType(PhoneAccountPage), findsNothing);
       await tester.tap(_row('Theme & text'));
       await tour.settle(20);
@@ -216,6 +204,60 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Back').hitTestable());
       await tour.settle(20);
       expect(_row('Devices').hitTestable(), findsOneWidget);
+    });
+  });
+
+  Future<void> look(WidgetTester tester, PhoneTour tour, String words) async {
+    await tester.enterText(_search, words);
+    await tour.settle(6);
+  }
+
+  testWidgets('the search finds pages by the words people use', (tester) async {
+    await _in(tester, _web, (tour) async {
+      for (final (words, page) in const [
+        ('dark', 'Theme & text'),
+        ('PASSWORD', 'Account'),
+        ('offline', 'Library & downloads'),
+        ('restore', 'Backups'),
+      ]) {
+        await look(tester, tour, words);
+        expect(_row(page), findsOneWidget, reason: words);
+        expect(_row('Help'), findsNothing, reason: words);
+      }
+      await look(tester, tour, 'zebra');
+      expect(_row('No setting is called “zebra”.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Enter opens the first setting found and Escape clears', (
+    tester,
+  ) async {
+    await _in(tester, _web, (tour) async {
+      await tester.tap(_search);
+      await look(tester, tour, 'text size');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tour.settle(40);
+      expect(find.byType(PhoneThemePage), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(6);
+      expect(tester.widget<TextField>(_search).controller!.text, isEmpty);
+      expect(find.byType(WideSettings), findsOneWidget);
+      expect(_row('Help'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tour.settle(20);
+      expect(find.byType(WideSettings), findsNothing);
+    });
+  });
+
+  testWidgets('a found server page opens under Your server', (tester) async {
+    await _in(tester, _web, (tour) async {
+      await look(tester, tour, 'backups');
+      await tester.tap(_row('Backups'));
+      await tour.settle(40);
+      final address = ReaderNavigation.of(
+        tester.element(find.byType(WideSettings)),
+      )!.address.hash;
+      expect(address, '#/admin/backups');
     });
   });
 
@@ -244,7 +286,7 @@ void main() {
       await tester.tap(_row('Your server'));
       await tour.settle(20);
       expect(find.byType(OwnerPage), findsOneWidget);
-      tester.view.physicalSize = _up;
+      tester.view.physicalSize = _narrow;
       await tour.settle(20);
       expect(find.byType(OwnerPage), findsOneWidget);
       expect(_row('Devices').hitTestable(), findsNothing);
@@ -261,7 +303,7 @@ void main() {
     )!.address.hash;
     await _in(tester, _side, path: const ['admin', 'plugins'], (tour) async {
       expect(address(), '#/admin/plugins');
-      tester.view.physicalSize = _up;
+      tester.view.physicalSize = _narrow;
       await tour.settle(20);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tour.settle(20);
@@ -275,7 +317,47 @@ void main() {
     });
   });
 
-  for (final window in [_side, _up]) {
+  testWidgets('a server address opened again keeps the list and its history', (
+    tester,
+  ) async {
+    final browser = SampleBrowser();
+    await PhoneTour.run(
+      tester,
+      screen: _web,
+      path: const ['admin', 'readers'],
+      history: browser,
+      browser: true,
+      (tour) async {
+        await tour.settle(40);
+        expect(find.byType(SettingsIndex), findsOneWidget);
+        expect(browser.place.hash, '#/admin/readers');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServerHome),
+            matching: find.text('Libraries'),
+          ),
+        );
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin/libraries');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(ServerHome),
+            matching: find.text('Backups'),
+          ),
+        );
+        await tour.settle(40);
+        expect(browser.place.hash, '#/admin/backups');
+      },
+    );
+  });
+
+  for (final window in [_side, _up, _narrow]) {
     testWidgets('large letters fit at $window', (tester) async {
       await _in(tester, window, scale: 1.9, (tour) async {
         expect(tester.takeException(), isNull);

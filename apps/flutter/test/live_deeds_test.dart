@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/live/stage.dart';
 import 'package:wordperch_playground/reader/notes/writing.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
@@ -27,8 +28,9 @@ void main() {
 
   Future<void> calling(
     WidgetTester tester,
-    Future<void> Function(PhoneTour tour, VoiceDeeds deeds) body,
-  ) async {
+    Future<void> Function(PhoneTour tour, VoiceDeeds deeds) body, {
+    bool fromTheChat = false,
+  }) async {
     VoiceDeeds? during;
     await PhoneTour.run(
       tester,
@@ -50,6 +52,10 @@ void main() {
         await tour.show(ReadingPage(tour.session, book, null));
         await tour.settle(40);
         await tour.tap('More');
+        if (fromTheChat) {
+          await tour.tap('Ask');
+          await tour.settle(20);
+        }
         await tour.tap('Talk');
         await tour.settle(40);
         expect(find.byType(LiveStage), findsOneWidget);
@@ -121,6 +127,30 @@ void main() {
       expect(shown('Save').hitTestable(), findsOneWidget);
       expect(shown('Cancel').hitTestable(), findsOneWidget);
       await photograph(tour, 'live-note-passage');
+    });
+  });
+
+  testWidgets('a page can close during its call with the chat underneath', (
+    tester,
+  ) async {
+    await calling(tester, fromTheChat: true, (tour, deeds) async {
+      deeds.asked(
+        VoiceQuestion(
+          id: 'n1',
+          action: 'note',
+          place: VoicePlace(
+            href: deeds.hands.place.href,
+            offset: deeds.hands.place.offset,
+          ),
+          words: 'Mara knew about the second map all along',
+        ),
+      );
+      await tour.settle(20);
+      expect(find.byType(Composer, skipOffstage: false), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+      expect(find.byType(LiveStage), findsNothing);
+      expect(deeds.latest?.state, isNot(DeedState.asks));
     });
   });
 }

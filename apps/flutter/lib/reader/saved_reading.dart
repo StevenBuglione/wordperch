@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import '../data/api.dart';
+import '../data/offline/downloads.dart';
 import '../data/progress.dart';
+import '../data/reading_journal.dart';
 import 'reading_session.dart';
 
 class SavedReading {
@@ -36,11 +38,46 @@ class SavedReading {
     );
   }
 
+  Future<bool> _unnamed(Downloads storage) async =>
+      r.editions.saved?.unnamed == true &&
+      (await storage.books.open(r.bookId))?.unnamed == true;
+
+  Future<bool> _keepUnsent(
+    Downloads storage,
+    Location place, {
+    bool unnamed = false,
+  }) async {
+    final local = (
+      href: place.href,
+      offset: place.offset,
+      revision: r.journal.revision,
+      device: null,
+      at: null,
+    );
+    if (!await storage.books.place(
+      r.bookId,
+      r.edition.id,
+      local,
+      waiting: true,
+      unnamed: unnamed,
+    )) {
+      return false;
+    }
+    unsent = true;
+    if (place == (href: r.href, offset: r.offset)) r.changed = false;
+    return true;
+  }
+
   Future<bool> save() async {
     r.stopped.follow();
     if (!r.changed || r.stopped.lookingBack) return true;
     final journal = r.journal, storage = r.downloads;
     final place = (href: r.href, offset: r.offset);
+    if (storage != null && await _unnamed(storage)) {
+      if (!await _keepUnsent(storage, place, unnamed: true)) return false;
+      unawaited(storage.sendPlaces());
+      return true;
+    }
     final waiting = r.waiting;
     await waiting?.keep(
       r.bookId,
@@ -55,23 +92,7 @@ class SavedReading {
     } on ApiFailure catch (e) {
       if (waiting != null && e.unavailable) return true;
       if (storage == null || !e.unavailable) rethrow;
-      final local = (
-        href: place.href,
-        offset: place.offset,
-        revision: journal.revision,
-        device: null,
-        at: null,
-      );
-      if (!await storage.books.place(
-        r.bookId,
-        r.edition.id,
-        local,
-        waiting: true,
-      )) {
-        rethrow;
-      }
-      unsent = true;
-      if (place == (href: r.href, offset: r.offset)) r.changed = false;
+      if (!await _keepUnsent(storage, place)) rethrow;
       return true;
     }
     if (ok) {

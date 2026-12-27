@@ -259,3 +259,22 @@ async fn a_reading_cut_short_never_looks_whole() {
     let reply = world.reads("ann").await;
     assert!(axum::body::to_bytes(reply.into_body(), usize::MAX).await.is_err());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_voice_its_owner_pays_for_is_heard_on_a_tv_without_the_readers_account() {
+    let world = World::with(&[]).await;
+    world.agrees().await;
+    let store = world.api.store().unwrap();
+    store
+        .write(|tx| {
+            tx.execute("UPDATE display_device SET own_ai=0", [])
+                .map_err(wordperch_store::Error::from)
+        })
+        .unwrap();
+    let listed = json_of(world.sends("tv", "GET", "display/me/speech", &Value::Null).await).await;
+    assert_eq!(listed["speakers"][0]["allowed"], json!(true), "{listed}");
+    assert_eq!(listed["speakers"][0].get("notOnThisTv"), None);
+    world.service.replies(Reply::Audio);
+    world.service.finishes();
+    world.reads("tv").await;
+}

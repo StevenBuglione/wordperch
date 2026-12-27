@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../admin/correct_chapters.dart';
 import '../artwork.dart' show BookLight;
 import '../components.dart';
 import '../device_style.dart';
@@ -29,6 +30,7 @@ import 'heard_elsewhere.dart';
 import 'heard_jacket.dart';
 import 'heard_refused.dart';
 import 'heard_words.dart';
+import 'recorded_book.dart';
 
 class HeardPage extends StatefulWidget {
   const HeardPage(
@@ -73,7 +75,35 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
         _meet();
       });
     book.addListener(_meet);
+    if (book is RecordedBook && book.refusal == null) {
+      unawaited(
+        correctsChapters(widget.session).then((may) {
+          if (mounted && may) setState(() => _corrects = true);
+        }),
+      );
+    }
   }
+
+  bool _corrects = false;
+
+  void _tools(BuildContext anchor) => unawaited(
+    listenTools(
+      anchor,
+      book,
+      book.title,
+      close: widget.close,
+      reading: [
+        if (_corrects)
+          (
+            context.words.libraryChaptersCorrect,
+            Icons.format_list_numbered,
+            () => unawaited(
+              openChapterCorrections(context, widget.session, book.id),
+            ),
+          ),
+      ],
+    ),
+  );
 
   bool _asking = false;
   HeardElsewhere? _unanswered;
@@ -216,6 +246,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
               close: widget.close,
               leave: _leave,
               chapters: _chapters,
+              tools: _tools,
             ),
           ],
         ),
@@ -266,23 +297,20 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             title: book.title,
             credit: book.credit(context.words),
             bookLeft: cornered ? null : book.bookLeft(context.words),
-            more: cornered
-                ? null
-                : (anchor) => unawaited(
-                    listenTools(anchor, book, book.title, close: widget.close),
-                  ),
+            more: cornered ? null : _tools,
             contents: _chapters,
             short: layout.short && !layout.landscape,
             gapY: layout.gapY,
           );
+    final said = switch (book.error) {
+      final error? => Notice(error, retry: book.toggle),
+      null => Center(child: cover),
+    };
     final body = layout.landscape
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                width: math.min(box.maxWidth * .36, 260),
-                child: Center(child: cover),
-              ),
+              SizedBox(width: math.min(box.maxWidth * .36, 260), child: said),
               SizedBox(width: box.maxWidth * .045),
               SizedBox(
                 width: math.min(348, box.maxWidth * .49),
@@ -297,16 +325,7 @@ class _HeardPageState extends State<HeardPage> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (book.error case final error?)
-                  SizedBox(
-                    height: layout.height,
-                    child: Notice(error, retry: book.toggle),
-                  )
-                else
-                  SizedBox(
-                    height: layout.height,
-                    child: Center(child: cover),
-                  ),
+                SizedBox(height: layout.height, child: said),
                 SizedBox(height: layout.gapY),
                 if (route != null &&
                     flight != null &&

@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Run every Flutter test of the app in several groups side by side, split by whole files.
+
+    tools/dev/flutter-tests                 # what tools/dev/flutter-review check runs
+    tools/dev/flutter-tests --groups 1      # one group after another machine's trouble with several
+    tools/dev/flutter-tests --record        # also write down which files take long (flutter-test-times.json)
+
+One `flutter test` compiles its files one after another, so most of a large machine waits for the compiler. Each group is
+a `flutter test` of its own, in its own copy of the app: two in one folder would write the same assets and compiled files.
+A file is never split, because a test may count what the other tests in its file did. The files with a shader over live
+content (the `impeller` tag) are one more group, with the options they need.
+
+Afterwards it compares what ran with the files in apps/flutter/test. A file that no group ran, or that ran twice, fails.
+Only a file for a browser isn't expected here: tools/dev/test-files says which part of the gate runs it.
+"""
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = "apps/flutter"
+TIMES = "tools/dev/flutter-test-times.json"
+TAG = "@Tags(['impeller'])"
+SHADERS = "shaders"
+ELSEWHERE = re.compile(r"^@TestOn\((?!'vm'\))", re.MULTILINE)
+# Seconds on the gate's builder while the gate runs. A file that isn't in the list of long ones takes about the first.
+USUAL = 10.0
+LONG = 30.0
+# What Flutter makes while it works. Each copy keeps its own, so the next run starts from them.
+MADE = ("/build", "/.dart_tool/flutter_build", "/.dart_tool/hooks_runner")
+
+
+def test_files(app):
+    """Every file `flutter test` finds and has something to run in, and those of them that also need the shaders."""
+    texts = {path.relative_to(app).as_posix(): path.read_text() for path in sorted((app / "test").rglob("*_test.dart"))}
+    here = {name: text for name, text in texts.items() if not ELSEWHERE.search(text)}
+    return list(here), [name for name, text in here.items() if TAG in text]
+
+
+def split(files, count, times):
+    """The files in `count` groups that take about as long as each other. Each begins with its longest files."""
+    groups = [[] for _ in range(count)]
+    taken = [0.0] * count
+    for name in sorted(files, key=lambda name: (-times.get(name, USUAL), name)):
+        least = taken.index(min(taken))
+        groups[least].append(name)
+        taken[least] += times.get(name, USUAL)
+    return [group for group in groups if group]
+
+
+def copy(root, name):
+    """A folder with the app's files copied and everything around the app linked, for tests that read ../../docs."""
+    place = root / APP / "build/tests" / name
+    (place / APP).mkdir(parents=True, exist_ok=True)
+    for folder, inside, own in ((root, place, "apps"), (root / "apps", place / "apps", "flutter")):
+        wanted = {entry.name for entry in folder.iterdir()} - {own}
+        for entry in inside.iterdir():
+            if entry.is_symlink() and entry.name not in wanted:
+                entry.unlink()
+        for entry in wanted:
+            if not (inside / entry).is_symlink():
+                (inside / entry).symlink_to(folder / entry)
+    left_out = [f"--exclude={made}" for made in MADE]
+    subprocess.run(["rsync", "-a", "--delete", "--checksum", *left_out, f"{root / APP}/", f"{place / APP}/"], check=True)
+    return place / APP
+
+
+def heard(report, app):
+    """What a group's report says: each file that ran, how long it took, how many tests, and what failed."""
+    files, tests, failed, loading = {}, {}, [], {}
+    if not report.is_file():
+        return {}, 0, 0, []
+    ran = skipped = 0
+    for line in report.read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        kind = event.get("type")
+        if kind == "suite":
+            path = Path(event["suite"]["path"])
+            name = path.relative_to(app).as_posix() if path.is_absolute() else path.as_posix()
+            files[event["suite"]["id"]] = [name, 0.0]
+        elif kind == "testStart":
+            test = event["test"]
+            tests[test["id"]] = (test["suiteID"], test["name"], event["time"])
+        elif kind == "testDone":
+            suite, name, began = tests[event["testID"]]
+            spent = (event["time"] - began) / 1000
+            if suite in files:
+                files[suite][1] += spent
+            if event["result"] != "success":
+                failed.append(f"{files.get(suite, ['?'])[0]}: {name}")
+            elif not event["hidden"]:
+                skipped += event["skipped"]
+                ran += not event["skipped"]
+    return {name: spent for name, spent in files.values()}, ran, skipped, failed
+
+
+def run(root, name, files, options, jobs):
+    app = copy(root, name)
+    report, log = (root / APP / "build/tests" / f"{name}.{kind}" for kind in ("json", "log"))
+    report.unlink(missing_ok=True)
+    started = time.monotonic()
+    with log.open("wb") as out:
+        code = subprocess.run(["flutter", "test", "--no-pub", f"--concurrency={jobs}", f"--file-reporter=json:{report}",
+                               *options, *files], cwd=app, stdin=subprocess.DEVNULL, stdout=out,
+                              stderr=subprocess.STDOUT).returncode
+    return name, files, code, time.monotonic() - started, log, *heard(report, app)
+
+
+def record(root, spent):
+    long = {name: round(seconds) for name, seconds in sorted(spent.items()) if seconds >= LONG}
+    (root / TIMES).write_text(json.dumps(long, indent=2) + "\n")
+    print(f"flutter-tests: {len(long)} files take {LONG:.0f} seconds or more")
+
+
+def main():
+    cores = os.cpu_count() or 1
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--groups", type=int, default=max(1, min(4, cores // 8)))
+    parser.add_argument("--record", action="store_true")
+    options = parser.parse_args()
+    if options.groups < 1:
+        parser.error("--groups must be 1 or more")
+    app = ROOT / APP
+    every, shaders = test_files(app)
+    if not every:
+        sys.exit("flutter-tests: no tests found")
+    times = json.loads((ROOT / TIMES).read_text()) if (ROOT / TIMES).is_file() else {}
+    groups = split(every, options.groups, times)
+    jobs = max(1, cores // len(groups))
+    work = [(str(number), files, ["--exclude-tags", "impeller"]) for number, files in enumerate(groups, 1)]
+    if shaders:
+        work.append((SHADERS, shaders, ["--enable-impeller", "--run-skipped", "--tags", "impeller"]))
+    problems, spent, times_run, total = [], {}, Counter(), 0
+    with ThreadPoolExecutor(len(work)) as pool:
+        done = list(pool.map(lambda group: run(ROOT, *group, jobs), work))
+    for name, files, code, seconds, log, seen, ran, skipped, failed in done:
+        print(f"\n== flutter-tests: group {name}", flush=True)
+        sys.stdout.buffer.write(log.read_bytes())
+        sys.stdout.buffer.flush()
+        note = f", {skipped} skipped" if skipped else ""
+        print(f"== flutter-tests: group {name}: {ran} tests in {len(seen)} files{note} took {seconds:.0f}s", flush=True)
+        total += ran
+        problems += [f"group {name}: {test}" for test in failed]
+        if code and not failed:
+            problems.append(f"group {name}: flutter test ended with {code}")
+        times_run.update(list(seen))
+        # A file whose every test needs the shaders has nothing left for its first group.
+        problems += [f"group {name}: {file} didn't run" for file in files
+                     if file not in seen and (name == SHADERS or file not in shaders)]
+        if name != SHADERS:
+            spent.update(seen)
+    problems += [f"{file} ran {times_run[file]} times" for file in every
+                 if not 1 <= times_run[file] <= 1 + (file in shaders)]
+    print(f"flutter-tests: {total} tests in {sum(file in times_run for file in every)} of {len(every)} files, "
+          f"in {len(work)} groups")
+    if problems:
+        print("flutter-tests: failed:\n" + "\n".join(f"  {problem}" for problem in problems), file=sys.stderr)
+        return 1
+    if options.record:
+        record(ROOT, spent)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

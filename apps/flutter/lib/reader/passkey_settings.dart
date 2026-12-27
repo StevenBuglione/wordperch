@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/wordperch_accounts.dart';
 import '../kit.dart';
+import '../ui/takes_keyboard.dart';
 import 'components.dart';
 import 'phone_sign_in.dart';
 import 'settings/phone_rows.dart';
@@ -86,15 +87,20 @@ class _PasskeySettingsState extends State<PasskeySettings> {
       ),
       gap(18),
       PhoneGroup([
-        TextField(
-          controller: password,
-          enabled: !busy,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: const [AutofillHints.password],
-          decoration: phoneCredential(context, 'WordPerch password'),
-          onSubmitted: (_) => submit(),
+        TakesKeyboard(
+          ready: !busy,
+          builder: (focus) => TextField(
+            focusNode: focus,
+            controller: password,
+            enabled: !busy,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            decoration: phoneCredential(context, 'WordPerch password'),
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => submit(),
+          ),
         ),
       ]),
       if (notice case final message?)

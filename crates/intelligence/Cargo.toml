@@ -27,7 +27,6 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-content = { path = "../content" }
 wordperch-signals = { path = "../signals" }
 wordperch-core = { path = "../core" }
-wordperch-openui = { path = "../openui" }
 wordperch-store = { path = "../store" }
 wordperch-providers-api = { path = "../providers-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

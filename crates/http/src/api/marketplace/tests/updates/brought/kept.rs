@@ -126,3 +126,37 @@ async fn a_night_update_keeps_the_voice_allowed() {
     assert_eq!(brought.page().await["installed"], newest());
     assert_eq!(brought.hers(&ann).await, hers);
 }
+
+async fn terminal_of(host: &AgentHost, program: &str) -> Option<String> {
+    let image = host.images.verified(program).await.ok()?.image;
+    let labels = host.runtime.as_ref()?.labels(&image).await.ok()?;
+    labels.get("dev.wordperch.terminal.sha256").cloned()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_server_brings_its_terminal_to_an_installed_program_and_keeps_what_the_reader_gave() {
+    let brought = Box::pin(Brought::by_a_server_with(package(|_| {}), Some(b"first"))).await;
+    let World {
+        home, vendor, engine, ..
+    } = &brought.world;
+    let first = Some(sha256(b"first"));
+    assert_eq!(terminal_of(&brought.world.host, &brought.program).await, first);
+    let (ann, volume) = Box::pin(brought.talking()).await;
+    let (hers, installation) = (brought.hers(&ann).await, brought.installation());
+    let downloads = brought.downloads();
+
+    put_terminal(home, b"second");
+    let restarted = agents(home, vendor, engine, brought.plugins.clone()).await;
+    let second = Some(sha256(b"second"));
+    for _ in 0..500 {
+        if terminal_of(&restarted, &brought.program).await == second {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(terminal_of(&restarted, &brought.program).await, second);
+    assert_eq!(brought.downloads(), downloads, "the saved download is used again");
+    assert!(engine.has_volume(&volume), "she is still signed in");
+    assert_eq!(brought.hers(&ann).await, hers);
+    assert_eq!(brought.installation(), installation);
+}

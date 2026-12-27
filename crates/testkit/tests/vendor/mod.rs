@@ -119,6 +119,7 @@ pub(crate) fn plans(smoke: SmokeFn) -> PlanSource {
             recipe: build.recipe,
             source: build.source,
             smoke: Arc::clone(&smoke),
+            helper: wordperch_agents::updates::no_helper(),
             unmanaged: false,
         }]
     })

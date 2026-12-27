@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 use wordperch_folders_api::NATIVE;
@@ -57,11 +58,13 @@ pub(in crate::api) struct FirstSync {
     pub(in crate::api) arriving: Option<Arriving>,
     pub(in crate::api) from: Vec<String>,
     pub(in crate::api) syncing: Option<Value>,
+    pub(in crate::api) silent_for_a_while: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::api) enum Reach {
     Answered,
+    Asked,
     Silent,
     PluginOff,
 }
@@ -80,6 +83,7 @@ struct Awaited {
     state: Option<SyncState>,
     resting: bool,
     reach: Reach,
+    silent_for_a_while: bool,
 }
 
 impl Awaited {
@@ -90,6 +94,7 @@ impl Awaited {
     fn arriving(&self) -> Arriving {
         match self.reach {
             Reach::Answered => {}
+            Reach::Asked => return Arriving::Loading,
             Reach::Silent => return Arriving::Slow,
             Reach::PluginOff => return Arriving::Failed,
         }
@@ -124,6 +129,10 @@ fn first_sync(sources: &[Awaited], several: bool) -> FirstSync {
             .map(|source| source.connection.clone())
             .collect(),
         syncing: (total > 0).then(|| json!({"done": done, "total": total})),
+        silent_for_a_while: arriving == Some(Arriving::Slow)
+            && missing()
+                .filter(|source| source.arriving() == Arriving::Slow)
+                .all(|source| source.silent_for_a_while),
     }
 }
 
@@ -148,6 +157,7 @@ async fn read<S: Services>(
                             state: S::LibraryCatalogSync::state(db, &p, &connection)?,
                             resting: state.silent.of(&connection).is_some(),
                             reach,
+                            silent_for_a_while: state.reached.silent_for_a_while(&connection, Instant::now()),
                             connection,
                         })
                     })
@@ -222,6 +232,7 @@ mod tests {
             state,
             resting: false,
             reach: Reach::Answered,
+            silent_for_a_while: false,
         }
     }
 
@@ -302,6 +313,21 @@ mod tests {
         assert_eq!(first_sync(&[answered(), answered()], true).from, Vec::<String>::new());
         let both = [silent("north"), silent("west"), answered()];
         assert_eq!(first_sync(&both, true).from, ["north", "west"]);
+    }
+
+    #[test]
+    fn a_library_still_being_asked_is_loading_and_a_silent_one_says_so_after_a_while() {
+        let left_out = |reach, silent_for_a_while| Awaited {
+            reach,
+            silent_for_a_while,
+            ..source(Some(state(Some(5), 8, None)))
+        };
+        assert_eq!(alone(left_out(Reach::Asked, false)).arriving, Some(Arriving::Loading));
+        assert!(!alone(left_out(Reach::Silent, false)).silent_for_a_while);
+        assert!(alone(left_out(Reach::Silent, true)).silent_for_a_while);
+        let both = [left_out(Reach::Silent, true), left_out(Reach::Silent, false)];
+        assert!(!first_sync(&both, true).silent_for_a_while);
+        assert!(!alone(left_out(Reach::Answered, true)).silent_for_a_while);
     }
 
     #[test]

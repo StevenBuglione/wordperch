@@ -41,6 +41,25 @@ fn own_page(db: &rusqlite::Connection) {
     );
 }
 
+fn other_page(db: &rusqlite::Connection) {
+    by_hand(
+        db,
+        Step::Make(NewPage {
+            id: None,
+            title: "The bell".into(),
+            kind: None,
+            book: Some(LANTERN.into()),
+            layout: None,
+            blocks: Vec::new(),
+            places: Vec::new(),
+        }),
+    );
+}
+
+fn links(spoken: &Spoken) -> Vec<String> {
+    page(spoken).links.into_iter().map(|link| link.title).collect()
+}
+
 fn page(spoken: &Spoken) -> NotePage {
     <Tested as Services>::Notebook::page(&spoken.world.db, "r1", PAGE).unwrap()
 }
@@ -195,6 +214,33 @@ async fn lines_move_and_go_when_the_reader_says_so() {
     let (_, told) = spoken.writes("change_page", changes).await;
     assert_eq!((&told["done"], &told["onScreen"]), (&json!(true), &json!(true)));
     assert_eq!(texts(&spoken), ["Jory rang the bell.", "Mara knew."]);
+}
+
+#[tokio::test]
+async fn a_link_the_reader_asks_for_is_on_the_open_page_before_the_agent_says_so() {
+    let mut spoken = on_the_page().await;
+    other_page(&spoken.world.db);
+    spoken.reader_says("Link this page to the one about the bell.").await;
+    spoken.agent(WorkState::Started).await;
+    let listed = asks(&spoken, "list_pages", json!({})).await;
+    let pages = listed["pages"].as_array().unwrap();
+    let bell = pages.iter().find(|page| page["title"] == "The bell").unwrap()["page"].clone();
+    let (wrote, told) = spoken.writes("link_pages", json!({"to": bell})).await;
+    assert_eq!(
+        (&told["done"], &told["onScreen"]),
+        (&json!(true), &json!(true)),
+        "{told}"
+    );
+    assert_eq!(wrote["revision"], page(&spoken).page.revision);
+    assert_eq!(links(&spoken), ["The bell"]);
+    spoken.agent(WorkState::Finished).await;
+
+    spoken.reader_says("Undo that.").await;
+    spoken.agent(WorkState::Started).await;
+    let (_, undone) = spoken.writes("undo_page_change", json!({})).await;
+    assert_eq!(undone["undone"], true, "{undone}");
+    assert_eq!(links(&spoken), Vec::<String>::new());
+    assert_eq!(texts(&spoken), ["Mara is hiding something."]);
 }
 
 #[tokio::test]

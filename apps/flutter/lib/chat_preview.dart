@@ -17,6 +17,7 @@ import 'reader/chats/stage.dart';
 import 'reader/composer/desk.dart';
 import 'reader/composer/dock.dart';
 import 'reader/composer/extras.dart';
+import 'reader/couch/talk.dart';
 import 'reader/device_style.dart';
 import 'reader/dock_scroll.dart';
 import 'reader/listen_view.dart';
@@ -37,6 +38,7 @@ import 'studio/chat_preview/speech.dart';
 import 'studio/chat_preview/stage/books.dart';
 import 'studio/chat_preview/stage/scripts.dart';
 import 'studio/chat_preview/stage/voice.dart';
+import 'studio/chat_preview/television.dart';
 import 'studio/chat_preview/thinking/scripts.dart';
 import 'studio/library.dart';
 import 'studio/sample_chapter.dart';
@@ -62,6 +64,13 @@ Future<void> _start() async {
     SteadyBinding.ensureInitialized();
     final style = DeviceStyle(await ReadingSettings.open(null));
     final owner = query['owner'] == 'on';
+    final tv = query['view'] == 'tv';
+    final screen = switch (query['view']) {
+      'tv' => const Size(1920, 1080),
+      'tablet' => const Size(1194, 834),
+      'web' => const Size(1440, 900),
+      _ => null,
+    };
     final library = StudioLibrary('standard', antigravity: owner);
     final server = ChatPreviewState()
       ..change(slow: query['state'] == 'loading')
@@ -71,14 +80,14 @@ Future<void> _start() async {
           SampleHistory.many;
     late final ChatPreviewClient client;
     final look = PreviewLook(
-      width: double.tryParse(query['w'] ?? '') ?? 402,
-      height: double.tryParse(query['h'] ?? '') ?? 874,
+      width: double.tryParse(query['w'] ?? '') ?? screen?.width ?? 402,
+      height: double.tryParse(query['h'] ?? '') ?? screen?.height ?? 874,
       scale: double.tryParse(query['scale'] ?? '') ?? 1,
       still: query['motion'] == 'reduced',
     );
     final app = GlobalKey();
     final api = library.open(
-      tv: false,
+      tv: tv,
       wrap: (inner) => client = ChatPreviewClient(
         inner,
         server,
@@ -88,44 +97,47 @@ Future<void> _start() async {
     );
     if (owner) client.own();
     final talks = PreviewTalks(() => library.books);
-    final steps = PreviewSteps(app, server, client, talks, style, look);
-    runApp(
-      PreviewFrame(
-        look: look,
-        bare: query.containsKey('frame'),
-        style: style,
-        paper: () => style.settings.appearance == Appearance.paper,
-        steps: steps.all,
-        child: ListenableBuilder(
-          listenable: style,
-          child: ChatExtras(
-            pick: previewFile,
-            thinking: ValueNotifier(ThinkingLevel.balanced),
-            saveTalk: client.saveTalk,
-            child: VoiceScope(
-              (agent, deeds, audio) => switch (stageScripts[steps.script]) {
-                final script? => steps.staged = StagedConversation(
-                  script,
-                  agent,
-                  canTouch: query['taps'] != 'none',
-                ),
-                _ => talks.create(agent, deeds, audio),
-              },
-              audio: talks.sound,
-              child: ReaderApplication(
-                api,
-                key: app,
-                style: style,
-                startPath: [query['start'] ?? 'ask'],
-                navigate: (_) {},
-              ),
+    final steps = PreviewSteps(app, server, client, talks, style, look, tv: tv);
+    final reader = ListenableBuilder(
+      listenable: style,
+      child: ChatExtras(
+        pick: previewFile,
+        thinking: ValueNotifier(ThinkingLevel.balanced),
+        saveTalk: client.saveTalk,
+        child: VoiceScope(
+          (agent, deeds, audio) => switch (stageScripts[steps.script]) {
+            final script? => steps.staged = StagedConversation(
+              script,
+              agent,
+              canTouch: query['taps'] != 'none',
             ),
+            _ => talks.create(agent, deeds, audio),
+          },
+          audio: talks.sound,
+          child: ReaderApplication(
+            api,
+            key: app,
+            style: style,
+            startPath: [query['start'] ?? 'ask', if (tv) 'test'],
+            navigate: (_) {},
           ),
-          builder: (_, child) => child!,
         ),
       ),
+      builder: (_, child) => child!,
     );
-    if (!query.containsKey('start')) await steps.settled();
+    runApp(
+      screen != null
+          ? PreviewScreen(look: look, child: reader)
+          : PreviewFrame(
+              look: look,
+              bare: query.containsKey('frame'),
+              style: style,
+              paper: () => style.settings.appearance == Appearance.paper,
+              steps: steps.all,
+              child: reader,
+            ),
+    );
+    if (!tv && !query.containsKey('start')) await steps.settled();
     if (query['state'] case final String name when name != 'loading') {
       await steps.show(name);
     }
@@ -149,8 +161,10 @@ class PreviewSteps {
     this.client,
     this.talks,
     this.style,
-    this.look,
-  );
+    this.look, {
+    this.tv = false,
+  });
+  final bool tv;
   final ChatPreviewClient client;
   final PreviewTalks talks;
   final GlobalKey root;
@@ -261,6 +275,11 @@ class PreviewSteps {
   );
 
   ChatDesk? get desk => stage?.rooms.desk;
+
+  CouchTalkState? _television() => _find(
+    (element) => element.widget is CouchTalk,
+    (element) => (element as StatefulElement).state as CouchTalkState,
+  );
 
   ChatSearch? get search => _find(
     (element) => element.widget is ChatsPage,
@@ -457,6 +476,7 @@ class PreviewSteps {
       timeDilation = double.parse(name.substring(4));
       return;
     }
+    if (tv) return thinkOnTelevision(_television, server, name);
     final chat = desk;
     if (chat == null) return;
     if (name.startsWith('stage-')) {

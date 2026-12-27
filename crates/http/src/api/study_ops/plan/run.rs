@@ -12,7 +12,6 @@ use wordperch_intelligence_api::study::store::StoreCalls as _;
 use rusqlite::Connection;
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{Progress, StudyDraft, StudyHistory, StudyPage, build_study_page};
-use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::problems::UNUSABLE;
 use wordperch_providers_api::task as gate_task;
 
@@ -64,7 +63,6 @@ pub(in crate::api::study_ops) async fn start<S: Services>(
                 &work.sources,
                 Some(draft),
                 Progress::new(&summary, work.history.record.complete).numbered(work.numbered),
-                compose,
             )
         },
     );
@@ -230,7 +228,6 @@ pub(super) async fn show<S: Services>(
         &work.sources,
         Some(partial),
         Progress::new(&summary, complete).numbered(work.numbered),
-        compose,
     );
     let count = frame.blocks.iter().filter(|b| b.ai).count();
     if count <= shown {

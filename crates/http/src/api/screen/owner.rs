@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::response::Response;
-use wordperch_contract::types::{AdminVideo, AdminVideoSource, VideoReaders};
+use wordperch_contract::types::{AdminVideo, AdminVideoSection, AdminVideoSource, VideoReaders};
 use wordperch_store::now;
 use wordperch_video_api::Access as _;
 
@@ -17,12 +17,20 @@ pub(super) async fn sources<S: Services>(api: &Arc<Api<S>>) -> Result<Response, 
     let mut sources = Vec::new();
     for found in installed(api, None).await? {
         let id = found.id.clone();
-        let readers = api.db(move |store| store.read(|db| S::Video::viewers(db, &id))).await?;
+        let (readers, sections) = api
+            .db(move |store| store.read(|db| Ok((S::Video::viewers(db, &id)?, S::Video::admitted(db, &id)?))))
+            .await?;
+        let sections = sections.into_iter().map(|one| AdminVideoSection {
+            id: one.section.id,
+            name: one.section.name,
+            readers: one.readers,
+        });
         sources.push(AdminVideoSource {
             folders: plugins::folders(api, &found.id).await?,
             id: found.id,
             name: found.name,
             readers,
+            sections: sections.collect(),
         });
     }
     Ok(ok(&AdminVideo { sources }))
@@ -37,7 +45,16 @@ pub(super) async fn readers<S: Services>(api: &Arc<Api<S>>, call: &mut Call, sou
     if installed(api, None).await?.iter().all(|found| found.id != source) {
         return Err(not_found());
     }
-    api.db(move |store| store.write(|tx| S::Video::allow(tx, &source, &asked.readers, now())))
+    let known = api
+        .db(move |store| {
+            store.write(|tx| match &asked.section {
+                Some(section) => S::Video::admit(tx, &source, section, &asked.readers, now()),
+                None => S::Video::allow(tx, &source, &asked.readers, now()).map(|()| true),
+            })
+        })
         .await?;
+    if !known {
+        return Err(not_found());
+    }
     sources(api).await
 }

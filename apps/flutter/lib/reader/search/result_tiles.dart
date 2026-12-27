@@ -9,11 +9,13 @@ import '../../kit.dart';
 import '../../ui/cover_lift.dart';
 import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
+import '../book_year.dart';
 import '../components.dart';
 import '../cover_press.dart';
 import '../cover_slot.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/placed.dart';
 
 class MatchTile extends StatelessWidget {
   const MatchTile(
@@ -148,7 +150,7 @@ class BookMatch extends StatelessWidget {
     final number = book.volumeNumber;
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
-    final year = !best ? book.year?.toString() : null;
+    final year = best ? null : firstYear(context, book);
     final detail = [
       if (phone && book.author != null)
         [book.author!, ?year].join(' · ')
@@ -207,8 +209,8 @@ class GroupMatch extends StatelessWidget {
     ].join(featured ? ' · ' : ', ');
     final fallback = WpGlyph(
       group.type == GroupType.series
-          ? Icons.collections_bookmark_outlined
-          : Icons.person_outline,
+          ? Icons.auto_awesome_motion_outlined
+          : Icons.history_edu_outlined,
       color: muted,
     );
     final room = featured
@@ -333,19 +335,13 @@ class NoteMatch extends StatelessWidget {
         words = noteWords(note['body'] as String? ?? '');
     final body = previewed(withoutGaps(words.front)),
         answer = previewed(withoutGaps(words.back));
-    final chapter = note['chapter']?.toString() ?? '';
+    final chapter = notePlace(w, note);
     final label = switch (note['kind']) {
       'highlight' => w.librarySearchYourHighlight,
       'note' => w.librarySearchYourNote,
       _ => w.librarySearchStudyNote,
     };
-    final details = [
-      label,
-      if (chapter.isNotEmpty &&
-          !chapter.contains('/') &&
-          !chapter.contains('.htm'))
-        chapter,
-    ].join(', ');
+    final details = [label, if (chapter.isNotEmpty) chapter].join(', ');
     final title = body.isNotEmpty
         ? body
         : quote ?? note['title'] as String? ?? label;

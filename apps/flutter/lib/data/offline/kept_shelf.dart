@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import '../../domain/recording.dart';
+import '../../speech/music_output.dart';
+import '../api.dart';
+import '../api/models.g.dart';
+import '../audiobooks.dart';
+import 'kept_recordings.dart';
+
+class KeptShelf extends AudiobookShelf {
+  KeptShelf(
+    super.api,
+    super.reader,
+    this.kept, {
+    this.patience = const Duration(seconds: 4),
+  });
+  final KeptRecordings kept;
+  final Duration patience;
+
+  Future<KeptRecording?> _whole(String id) async {
+    try {
+      return await kept.whole(id);
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _quietly(Future<void> Function() keep) async {
+    try {
+      await keep();
+    } on Object catch (_) {}
+  }
+
+  Future<AudiobookDetails> fresh(String id) => super.details(id);
+
+  @override
+  Future<AudiobookDetails> details(String id) async {
+    final mine = await _whole(id);
+    if (mine == null) return super.details(id);
+    try {
+      final now = await _asked(id, mine).timeout(patience);
+      await _quietly(() => kept.learn(now));
+      return now;
+    } on ApiFailure catch (failure) {
+      if (!failure.unavailable) rethrow;
+      return await kept.details(id) ?? (throw failure);
+    } on TimeoutException catch (_) {
+      return await kept.details(id) ?? super.details(id);
+    }
+  }
+
+  Future<AudiobookDetails> _asked(String id, KeptRecording mine) async {
+    if (mine.waiting) await send(id);
+    return super.details(id);
+  }
+
+  @override
+  Future<Uint8List?> cover(String id, int size) async =>
+      await super.cover(id, size) ?? await kept.cover(id);
+
+  @override
+  MusicSound sound(String id, int part, String version) =>
+      KeptSound(kept, id, part, version, super.sound(id, part, version));
+
+  @override
+  Future<PlaceKept> keep(
+    String id, {
+    required String version,
+    required RecordedPlace place,
+    required int revision,
+    required String key,
+  }) async {
+    Future<PlaceKept> ask(int revision, String key) => super.keep(
+      id,
+      version: version,
+      place: place,
+      revision: revision,
+      key: key,
+    );
+    final mine = await _whole(id);
+    if (mine == null) return ask(revision, key);
+    var here = mine.version == version;
+    if (here) {
+      try {
+        await kept.stay(id, place, revision);
+      } on Object catch (_) {
+        here = false;
+      }
+    }
+    try {
+      var reply = await ask(revision, key);
+      final there = reply.place;
+      if (!reply.saved && there != null && _ours(mine, there)) {
+        reply = await ask(there.revision, operationId());
+      }
+      if (reply.saved) await _quietly(() => kept.sent(id, reply.place));
+      return reply;
+    } on ApiFailure catch (failure) {
+      if (!here || !failure.unavailable) rethrow;
+      await _quietly(() => kept.doubted(id, place));
+      return (
+        saved: true,
+        place: AudiobookPlace(
+          part: place.part,
+          atMs: place.at,
+          revision: revision,
+          savedAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        ),
+      );
+    }
+  }
+
+  bool _ours(KeptRecording mine, AudiobookPlace there) =>
+      mine.doubt != null && AudiobookJournal.at(there) == mine.doubt;
+
+  Future<void> send(String id) async {
+    final mine = await kept.whole(id);
+    final here = mine?.place;
+    if (mine == null || here == null || !mine.waiting) return;
+    final there = await place(id);
+    if (there != null &&
+        there.revision != mine.revision &&
+        !_ours(mine, there) &&
+        Recording.beyond(AudiobookJournal.at(there), here)) {
+      return kept.sent(id, there);
+    }
+    Future<PlaceKept> ask(String version, RecordedPlace at) => super.keep(
+      id,
+      version: version,
+      place: at,
+      revision: there?.revision ?? 0,
+      key: operationId(),
+    );
+    try {
+      final reply = await ask(mine.version, here);
+      if (reply.saved) await _settled(id, here, reply.place);
+    } on ApiFailure catch (failure) {
+      if (failure.code != 'audiobook_changed') rethrow;
+      final now = await super.details(id);
+      final old = await kept.details(id);
+      final part = old == null
+          ? null
+          : sameFile(old.parts, here.part, now.parts);
+      if (part == null) return kept.sent(id, there);
+      final reply = await ask(now.version, (part: part, at: here.at));
+      if (reply.saved) await _settled(id, here, reply.place);
+    }
+  }
+
+  Future<void> _settled(
+    String id,
+    RecordedPlace sent,
+    AudiobookPlace? there,
+  ) async {
+    if ((await kept.whole(id))?.place == sent) await kept.sent(id, there);
+  }
+
+  Future<int> sendAll() async {
+    var sent = 0;
+    for (final one in await kept.list()) {
+      if (!one.waiting) continue;
+      try {
+        await send(one.id);
+        sent++;
+      } on ApiFailure catch (failure) {
+        if (failure.unavailable) return sent;
+        if (failure.status == 404) await kept.sent(one.id, null);
+      }
+    }
+    return sent;
+  }
+}
+
+class KeptSound implements MusicSound {
+  KeptSound(this._kept, this._id, this._part, this._version, this._streamed);
+  final KeptRecordings _kept;
+  final String _id, _version;
+  final int _part;
+  final MusicSound _streamed;
+  bool _here = false;
+
+  @override
+  Uri get address => _streamed.address;
+
+  @override
+  Future<({int length, String type})> open() async =>
+      await _found() ?? await _streamed.open();
+
+  Future<({int length, String type})?> _found() async {
+    try {
+      final kept = await _kept.whole(_id);
+      if (kept == null || kept.version != _version) return null;
+      final part = (await _kept.details(_id))?.parts.elementAtOrNull(_part);
+      if (part == null ||
+          await _kept.files.length(_id, '$_part') != part.bytes) {
+        return null;
+      }
+      _here = true;
+      return (length: part.bytes, type: part.mediaType);
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Uint8List> read(int from, int count) => _here
+      ? _kept.files.read(_id, '$_part', from, count)
+      : _streamed.read(from, count);
+
+  @override
+  void close() => _streamed.close();
+}

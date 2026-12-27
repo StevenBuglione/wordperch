@@ -52,6 +52,7 @@ mixin HeardBook implements Listenable {
   bool get canPause;
   bool get preparing;
   bool get keepsPlaying => canPause;
+  bool get renewing => false;
   String? get error;
   HeardRefusal? get refusal => null;
   int get leftOut => 0;

@@ -11,6 +11,12 @@ pub(super) struct Claim {
     pub(super) made: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Purpose {
+    Answer,
+    Call,
+}
+
 type Kept = Arc<Mutex<Option<OwnedMutexGuard<()>>>>;
 
 #[derive(Default)]
@@ -62,7 +68,7 @@ impl Inner {
         tokio::time::timeout(limit, waiting).await.ok()
     }
 
-    pub(super) fn stand_by(self: &Arc<Self>, reader: &str) {
+    pub(super) fn stand_by(self: &Arc<Self>, reader: &str, purpose: Purpose) {
         let Ok(guard) = self.step_of(reader).try_lock_owned() else {
             return;
         };
@@ -73,7 +79,7 @@ impl Inner {
         lock(&self.early.0).insert(reader.to_owned(), Arc::clone(&kept));
         let (inner, reader) = (Arc::clone(self), reader.to_owned());
         tokio::spawn(async move {
-            if inner.prepare_home(&reader).await {
+            if inner.prepare_home(&reader, purpose).await {
                 *slot = Some(guard);
                 drop(slot);
                 tokio::time::sleep(inner.times.unused).await;
@@ -86,8 +92,8 @@ impl Inner {
         });
     }
 
-    async fn prepare_home(&self, reader: &str) -> bool {
-        let allowed = matches!(self.vault.voice(reader).await, Ok(None));
+    async fn prepare_home(&self, reader: &str, purpose: Purpose) -> bool {
+        let allowed = purpose == Purpose::Answer || matches!(self.vault.voice(reader).await, Ok(None));
         if !allowed || self.vault.state(reader).await.as_deref() != Some("linked") {
             return false;
         }
@@ -96,7 +102,7 @@ impl Inner {
         };
         let (made, ()) = tokio::join!(containers.stand_by(reader), self.hosting.desk.stand_by(PROVIDER));
         if let Err(problem) = &made {
-            tracing::warn!(%problem, "a call's home could not be prepared early");
+            tracing::warn!(%problem, "ChatGPT's home could not be prepared early");
             drop(containers.remove_volume(reader).await);
         }
         made.is_ok()

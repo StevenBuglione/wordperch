@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/collection_page.dart';
 import 'package:wordperch_playground/reader/front/book_words.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
 import 'package:wordperch_playground/reader/front/series_rows.dart';
+import 'package:wordperch_playground/reader/wide/beside.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
@@ -97,7 +98,7 @@ void main() {
   });
 
   for (final (others, said) in [(1, true), (0, false)]) {
-    testWidgets('$others series besides the ones begun', (tester) async {
+    testWidgets('$others series listed besides the ones begun', (tester) async {
       await PhoneTour.run(
         tester,
         screen: _window,
@@ -112,9 +113,13 @@ void main() {
         (tour) async {
           await tour.visit(['series']);
           await tour.settle(30);
-          expect(find.byType(OpenSeries), findsOneWidget);
-          expect(find.text('All series'), said ? findsOneWidget : findsNothing);
-          expect(find.byType(SeriesRow), said ? findsWidgets : findsNothing);
+          expect(find.byType(OpenSeries), said ? findsNothing : findsOneWidget);
+          expect(
+            find.byWidgetPredicate(
+              (one) => one is ListLine && one.name == 'The Quiet Coast',
+            ),
+            said ? findsOneWidget : findsNothing,
+          );
         },
       );
     });

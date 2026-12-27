@@ -13,7 +13,6 @@ import 'adding/profile_words.dart';
 import 'components.dart';
 import 'export_page.dart';
 import 'i18n/language.dart';
-import 'intelligence/departure.dart';
 import 'library_session.dart';
 import 'session_host.dart';
 import 'settings/heading.dart';
@@ -66,11 +65,7 @@ class _ArchiveActions extends State<ArchiveActions> {
   }
 
   Future<void> remove() async {
-    if (busy ||
-        !await reviewOnExit(context, widget.session, Departure.delete) ||
-        !mounted) {
-      return;
-    }
+    if (busy) return;
     final body = await deleteProfileWords(context, widget.session);
     if (!mounted ||
         !await confirmChange(

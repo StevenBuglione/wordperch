@@ -259,6 +259,7 @@ pub fn with_sources(mut answer: Answer, ledger: &Ledger) -> Answer {
     let sources = ledger.used.iter().map(|used| Part::Citation {
         label: CHAT_LABEL.to_owned(),
         chapter: None,
+        chapter_title: None,
         quote: None,
         before: None,
         after: None,

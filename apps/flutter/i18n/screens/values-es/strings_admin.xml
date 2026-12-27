@@ -1,14 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Las páginas de administración del servidor, para su propietario (#139). Borrador automático: necesita revisión. -->
 <resources>
-    <string name="admin_place_overview">Vista general</string>
     <string name="admin_place_libraries">Bibliotecas</string>
-    <string name="admin_place_readers">Lectores y dispositivos</string>
-    <string name="admin_place_home">Inicio</string>
-    <string name="admin_place_ai">IA y X-Ray</string>
     <string name="admin_place_plugins">Complementos</string>
-    <string name="admin_place_feedback">Comentarios</string>
-    <string name="admin_place_settings">Ajustes</string>
 
     <string name="admin_owner_session_ended">Tu sesión de propietario terminó. Vuelve a iniciar sesión como propietario.</string>
     <string name="admin_cant_reach_server">No se puede conectar con tu servidor</string>
@@ -63,10 +57,6 @@
 
     <string name="admin_attention_no_library">No hay ninguna biblioteca conectada</string>
     <string name="admin_attention_connect">Conectar</string>
-    <plurals name="admin_attention_plugins_waiting">
-        <item quantity="one">%1$s complemento espera tu aprobación</item>
-        <item quantity="other">%1$s complementos esperan tu aprobación</item>
-    </plurals>
     <string name="admin_attention_plugins_detail">Revisa lo que pide hacer cada uno antes de que se ejecute.</string>
     <string name="admin_attention_review">Revisar</string>
     <string name="admin_attention_disk_full">El disco está casi lleno</string>
@@ -115,8 +105,6 @@
     </plurals>
     <string name="admin_connect_kavita">Conectar Kavita</string>
     <string name="admin_connected_to_kavita">Conectado a Kavita %1$s.</string>
-    <string name="admin_replace_kavita">Reemplazar Kavita</string>
-    <string name="admin_replace_review_new">Revisar la nueva biblioteca</string>
     <string name="admin_replace_key">Auth Key de administrador</string>
     <plurals name="admin_replace_summary">
         <item quantity="one">Kavita %1$s, %2$s biblioteca</item>
@@ -391,15 +379,8 @@
     <string name="admin_send_reply">Enviar respuesta</string>
 
     <string name="admin_while_kavita_down">Mientras Kavita no funciona</string>
-    <string name="admin_offline_copies">Copias sin conexión</string>
-    <string name="admin_offline_note">Se usan %1$s de %2$d GB. Sin conexión a Kavita, los lectores pueden leer los libros guardados y el siguiente de cada serie. El servidor elimina primero las copias que llevan más tiempo sin leerse. Conserva los libros en curso.</string>
-    <string name="admin_offline_limit">%1$d GB</string>
-    <string name="admin_lending">Préstamos</string>
     <string name="admin_lending_toggle">Los lectores pueden prestar libros</string>
     <string name="admin_lending_note">Un lector puede prestar un libro que solo él puede abrir a otra persona de aquí durante 21 días, renovable una vez. Quien lo recibe lo lee en tu servidor y no puede descargarlo. Al desactivar esto terminan todos los préstamos; quienes los recibieron conservan sus notas y sus posiciones.</string>
-    <string name="admin_server_settings">Ajustes del servidor</string>
-    <string name="admin_server">Servidor</string>
-    <string name="admin_signing_in">Inicio de sesión</string>
     <string name="admin_covers_toggle">Mostrar portadas de la biblioteca antes de iniciar sesión</string>
     <string name="admin_covers_note">Desactivado por defecto. Al activarlo, cualquiera que abra el inicio de sesión o la vinculación de TV verá portadas de libros que todos los lectores de este servidor pueden abrir. Si no, se muestran clásicos.</string>
     <string name="admin_covers_note_count">Cualquiera que abra el inicio de sesión o la vinculación de TV verá hasta %1$d portadas de la biblioteca. Desactiva para mostrar clásicos.</string>
@@ -418,18 +399,13 @@
     <string name="admin_home_freeze">Congelar el diseño de hoy</string>
     <string name="admin_home_frozen">Inicio mantiene las filas temáticas del %1$s hasta que desactives esto.</string>
     <string name="admin_home_freeze_detail">Mantener las filas temáticas de hoy en lugar de cambiarlas cada día.</string>
-    <string name="admin_home_preview">Vista previa</string>
     <string name="admin_home_today">Hoy</string>
-    <string name="admin_home_tomorrow">Mañana</string>
     <string name="admin_home_holidays">Festividades y temporadas</string>
     <string name="admin_column_theme">Tema</string>
     <string name="admin_column_shows">Se muestra</string>
     <string name="admin_show_named">Mostrar %1$s</string>
-    <string name="admin_home_your_dates">Tus fechas</string>
     <string name="admin_home_dates_empty">Añade una fecha, como una reunión del club de lectura o una festividad propia. Su fila aparece durante todo su periodo, con libros cuyos géneros o etiquetas coinciden con sus palabras.</string>
     <string name="admin_home_date_added">Se añadió %1$s.</string>
-    <string name="admin_pin">Fijar</string>
-    <string name="admin_unpin">Desfijar</string>
     <string name="admin_pin_named">Fijar %1$s</string>
     <string name="admin_unpin_named">Desfijar %1$s</string>
     <string name="admin_edition_frozen">Congelado</string>
@@ -443,13 +419,10 @@
     <string name="admin_date_from">Desde, 2026-12-20</string>
     <string name="admin_date_to">Hasta, 2026-12-22</string>
     <string name="admin_date_words">Géneros o etiquetas que muestra, por ejemplo Misterio, Acogedor</string>
-    <string name="admin_add_date">Añadir fecha</string>
 
     <!-- Added with main's admin pages (merged into #139). -->
 
     <!-- Places main added to the side bar -->
-    <string name="admin_place_sign_in">Inicio de sesión</string>
-    <string name="admin_place_jobs">Tareas</string>
     <string name="admin_place_api_keys">Claves de API</string>
 
     <!-- Libraries (#186) -->
@@ -475,8 +448,6 @@
     <string name="admin_remove_library">Quitar biblioteca</string>
     <string name="admin_library_move_up">Subir %1$s</string>
     <string name="admin_library_move_down">Bajar %1$s</string>
-    <string name="admin_enable">Activar</string>
-    <string name="admin_disable">Desactivar</string>
     <string name="admin_reader_accounts">Los lectores usan sus propias cuentas</string>
     <string name="admin_reader_accounts_on">Cada lector vincula su cuenta de %1$s en Ajustes y ve solo lo que esta permite.</string>
     <string name="admin_reader_accounts_off">Cada lector que permitas ve %1$s a través de tu cuenta.</string>
@@ -611,7 +582,6 @@
     <string name="admin_backup_queued">Copia de seguridad en cola</string>
     <string name="admin_back_up_now">Hacer copia de seguridad ahora</string>
     <string name="admin_backup_queued_note">Hay una copia de seguridad en cola. Se guarda en una carpeta nueva dentro de la carpeta de copias de seguridad del servidor.</string>
-    <string name="admin_jobs_attention">Necesitan atención</string>
     <string name="admin_jobs_open">En curso y en espera</string>
     <string name="admin_jobs_open_empty">No hay nada en marcha. Las sincronizaciones empiezan cuando los lectores abren WordPerch, y las páginas de un PDF se preparan cuando un lector lo abre.</string>
     <string name="admin_jobs_finished">Terminadas esta semana</string>

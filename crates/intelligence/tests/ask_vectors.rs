@@ -8,8 +8,8 @@ use sha2::{Digest, Sha256};
 use wordperch_core::reading::units;
 use wordperch_intelligence::assistant::answers::{ask_parts, word_parts};
 use wordperch_intelligence::rules::ask::{
-    self, AskAnswer, Asked, Draft, Prose, ask_passages, ask_position, ask_subjects, ask_terms, built_parts, name_stats,
-    plan_passages, plan_reading,
+    self, AskAnswer, Asked, Draft, Layout, Prose, ask_passages, ask_position, ask_subjects, ask_terms, built_parts,
+    name_stats, plan_passages, plan_reading,
 };
 use wordperch_intelligence::rules::scope::{Note, Passage, Scope};
 use wordperch_intelligence::rules::words::{Dictionary, Lookup, WordDraft, WordInput, WordLocation, WordLookup};
@@ -98,10 +98,20 @@ fn answer(result: Result<AskAnswer, String>) -> Value {
     }
 }
 
+fn drafted(v: &Value) -> Draft {
+    let written = v["openUi"].as_str();
+    Draft {
+        layout: Layout::ALL
+            .into_iter()
+            .find(|layout| Some(layout.text_for_older_apps()) == written),
+        ..serde_json::from_value(v.clone()).unwrap()
+    }
+}
+
 fn finished(asked: &Asked, draft: Result<Option<Draft>, String>, strict: bool) -> Result<AskAnswer, String> {
     match asked {
         Asked::Done(a) => Ok(a.as_ref().clone()),
-        Asked::Pending(p) => p.as_ref().clone().finish(draft, strict, wordperch_openui::answer),
+        Asked::Pending(p) => p.as_ref().clone().finish(draft, strict),
     }
 }
 
@@ -163,7 +173,7 @@ fn check_question(scope: &Scope, v: &Value, at: &str) {
     );
     assert_eq!(brief(&asked), v["brief"], "{}", what("brief"));
     for (n, d) in v["drafts"].as_array().unwrap().iter().enumerate() {
-        let draft: Draft = serde_json::from_value(d["draft"].clone()).unwrap();
+        let draft = drafted(&d["draft"]);
         check(
             &answer(finished(&asked, Ok(Some(draft.clone())), false)),
             &d["answer"],
@@ -214,7 +224,7 @@ fn check_note(scope: &Scope, v: &Value, at: &str) {
     };
     assert_eq!(excerpts, v["brief"], "{}", what("brief"));
     if let Some(d) = v.get("draft") {
-        let draft: Draft = serde_json::from_value(d.clone()).unwrap();
+        let draft = drafted(d);
         check(
             &answer(finished(&asked, Ok(Some(draft)), false)),
             &v["written"],
@@ -363,20 +373,5 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
             assert_eq!(person, p["person"], "{at} person {}", p["name"]);
         }
         drop(name_stats(&scope));
-    }
-}
-
-#[test]
-fn answer_layouts_are_shown() {
-    for layout in ask::ANSWER_LAYOUTS {
-        assert!(!wordperch_openui::answer(Some(layout)).is_empty(), "{layout}");
-    }
-    for evidence in ["Compare", "Trail", "Sources"] {
-        let layout = format!("root = Stack([Summary(), {evidence}()])");
-        assert_eq!(
-            wordperch_openui::answer(Some(&layout)),
-            ["Summary", evidence],
-            "{layout}"
-        );
     }
 }

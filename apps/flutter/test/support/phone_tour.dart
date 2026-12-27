@@ -128,6 +128,7 @@ class PhoneTour {
     Map<String, String> settings = const {},
     bool store = storeBuild,
     bool tv = false,
+    bool browser = false,
     Widget Function(Widget app, StudioLibrary library)? around,
     ChatPreviewState? chats,
     DeviceReports? reports,
@@ -187,6 +188,7 @@ class PhoneTour {
         style: DeviceStyle(await ReadingSettings.open(null)),
         navigate: (_) {},
         startPath: path,
+        browser: browser,
         history: history,
       );
       await tester.pumpWidget(around?.call(app, library) ?? app);

@@ -93,11 +93,13 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
       ..draft.addListener(_typed);
     speech.words.addListener(_refresh);
     widget.live?.addListener(_refresh);
+    desk.shown();
   }
 
   @override
   void dispose() {
     desk
+      ..hidden()
       ..removeListener(_refresh)
       ..moved.removeListener(_left)
       ..draft.removeListener(_typed);
@@ -622,47 +624,53 @@ class ComposerState extends State<Composer> with TickerProviderStateMixin {
   Widget _field(BuildContext context) {
     final tone = Tones.of(context);
     final style = _style(context);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
-        const SingleActivator(LogicalKeyboardKey.enter, control: true): _send,
-        const SingleActivator(LogicalKeyboardKey.escape): _escape,
-        if (_enterSends)
-          const SingleActivator(LogicalKeyboardKey.enter): _enter,
-      },
-      child: TextField(
-        controller: desk.draft,
-        focusNode: desk.focus,
-        onTapOutside: (_) {},
-        scrollController: scroll,
-        maxLines: null,
-        expands: true,
-        textAlignVertical: TextAlignVertical.top,
-        style: style,
-        strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-        cursorColor: tone.accent,
-        cursorWidth: 2,
-        cursorRadius: const Radius.circular(2),
-        textCapitalization: TextCapitalization.sentences,
-        keyboardType: TextInputType.multiline,
-        textInputAction: TextInputAction.newline,
-        inputFormatters: [
-          TextInputFormatter.withFunction((before, after) {
-            final words = pastedInto(before.text, after.text);
-            if (words == null) return after;
-            scheduleMicrotask(() => desk.attach(ChatAttachment.pasted(words)));
-            return before;
-          }),
-        ],
-        decoration: InputDecoration(
-          isCollapsed: true,
-          filled: false,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          hintText: _hint,
-          hintMaxLines: 1,
-          hintStyle: style.copyWith(color: hintInk(context)),
+    return Semantics(
+      key: ValueKey(desk.moved.value),
+      container: true,
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter, meta: true): _send,
+          const SingleActivator(LogicalKeyboardKey.enter, control: true): _send,
+          const SingleActivator(LogicalKeyboardKey.escape): _escape,
+          if (_enterSends)
+            const SingleActivator(LogicalKeyboardKey.enter): _enter,
+        },
+        child: TextField(
+          controller: desk.draft,
+          focusNode: desk.focus,
+          onTapOutside: (_) {},
+          scrollController: scroll,
+          maxLines: null,
+          expands: true,
+          textAlignVertical: TextAlignVertical.top,
+          style: style,
+          strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+          cursorColor: tone.accent,
+          cursorWidth: 2,
+          cursorRadius: const Radius.circular(2),
+          textCapitalization: TextCapitalization.sentences,
+          keyboardType: TextInputType.multiline,
+          textInputAction: TextInputAction.newline,
+          inputFormatters: [
+            TextInputFormatter.withFunction((before, after) {
+              final words = pastedInto(before.text, after.text);
+              if (words == null) return after;
+              scheduleMicrotask(
+                () => desk.attach(ChatAttachment.pasted(words)),
+              );
+              return before;
+            }),
+          ],
+          decoration: InputDecoration(
+            isCollapsed: true,
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            hintText: _hint,
+            hintMaxLines: 1,
+            hintStyle: style.copyWith(color: hintInk(context)),
+          ),
         ),
       ),
     );

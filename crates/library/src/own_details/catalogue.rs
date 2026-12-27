@@ -18,7 +18,12 @@ pub(super) struct Name {
     pub(super) sort: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub(super) struct Numbered {
+    pub(super) number: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct Row {
     pub(super) title: String,
     pub(super) summary: Option<String>,
@@ -26,14 +31,14 @@ pub(super) struct Row {
     pub(super) language: Option<String>,
     pub(super) writers: Vec<Writer>,
     pub(super) only: Option<Name>,
+    pub(super) place: Option<Numbered>,
 }
 
 pub(super) struct Listed {
     row: i64,
-    connection: String,
+    pub(super) connection: String,
     pub(super) upstream: String,
     chapter: String,
-    pub(super) number: Option<f64>,
     pub(super) series: Option<String>,
     pub(super) library: String,
     pub(super) isbn: Option<String>,
@@ -53,7 +58,7 @@ impl Name {
 
 pub(super) fn listed(db: &Connection, copy: &str) -> rusqlite::Result<Option<Listed>> {
     db.prepare_cached(
-        "SELECT b.rowid,b.connection_id,b.upstream_series,b.upstream_chapter,b.number,s.name,COALESCE(m.name,?2),b.isbn13
+        "SELECT b.rowid,b.connection_id,b.upstream_series,b.upstream_chapter,s.name,COALESCE(m.name,?2),b.isbn13
          FROM library_copy c JOIN catalog_book b ON b.connection_id=c.connection_id AND b.upstream_series=c.upstream_series
             AND b.copy_id=c.id
          JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
@@ -64,16 +69,14 @@ pub(super) fn listed(db: &Connection, copy: &str) -> rusqlite::Result<Option<Lis
     .query_row([copy, FIRST_LIBRARY], |row| {
         let chapter: String = row.get(3)?;
         let alone = chapter == WHOLE_SERIES;
-        let (number, series): (Option<f64>, String) = (row.get(4)?, row.get(5)?);
         Ok(Listed {
             row: row.get(0)?,
             connection: row.get(1)?,
             upstream: row.get(2)?,
             chapter,
-            number: number.filter(|_| !alone),
-            series: (!alone).then_some(series),
-            library: row.get(6)?,
-            isbn: row.get(7)?,
+            series: (!alone).then_some(row.get(4)?),
+            library: row.get(5)?,
+            isbn: row.get(6)?,
         })
     })
     .optional()
@@ -108,13 +111,14 @@ pub(super) fn row(db: &Connection, listed: &Listed) -> Result<Row> {
         .collect::<rusqlite::Result<_>>()?;
     let only = only_name(db, listed)?;
     Ok(db
-        .prepare_cached("SELECT title,summary,release_year,language FROM catalog_book WHERE rowid=?")?
+        .prepare_cached("SELECT title,summary,release_year,language,number FROM catalog_book WHERE rowid=?")?
         .query_row([listed.row], |row| {
             Ok(Row {
                 title: row.get(0)?,
                 summary: row.get(1)?,
                 year: row.get(2)?,
                 language: row.get(3)?,
+                place: Some(Numbered { number: row.get(4)? }),
                 writers,
                 only,
             })
@@ -134,13 +138,16 @@ fn person(db: &Connection, connection: &str, name: &str, found: &[Writer]) -> ru
 
 pub(super) fn write(db: &Connection, listed: &Listed, row: &Row, renamed: Option<&Vec<Writer>>) -> Result<()> {
     db.execute(
-        "UPDATE catalog_book SET title=?,sort_title=?,summary=?,release_year=?,language=? WHERE rowid=?",
+        "UPDATE catalog_book SET title=?,sort_title=?,summary=?,release_year=?,language=?,number=CASE WHEN ? THEN ? ELSE number END
+         WHERE rowid=?",
         params![
             row.title,
             sort_key(&row.title),
             row.summary,
             row.year,
             row.language,
+            row.place.is_some(),
+            row.place.and_then(|place| place.number),
             listed.row
         ],
     )?;

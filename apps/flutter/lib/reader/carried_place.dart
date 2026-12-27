@@ -110,10 +110,10 @@ class _CarriedPlaceState extends State<CarriedPlace> {
             child: Semantics(
               liveRegion: true,
               container: true,
-              child: Material(
-                type: MaterialType.transparency,
-                child: GlassSurface(
-                  radius: 26,
+              child: GlassSurface(
+                radius: 26,
+                child: Material(
+                  type: MaterialType.transparency,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 6, 8),
                     child: Column(

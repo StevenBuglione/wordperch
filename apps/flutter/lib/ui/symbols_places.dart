@@ -93,7 +93,7 @@ final _gear = <Corner>[
       ),
 ];
 
-String _shoulders(double left, double top, double right, double bottom) {
+String shoulders(double left, double top, double right, double bottom) {
   final mid = (left + right) / 2, wide = (right - left) / 2;
   final a = top + (bottom - top) * .73, bend = wide * .57;
   return 'M$left $a C$left ${top + 1.6} ${mid - bend} $top $mid $top '
@@ -103,21 +103,21 @@ String _shoulders(double left, double top, double right, double bottom) {
 
 void drawPerson(SymbolPen pen) => pen
   ..ring(12, 7.6, 4)
-  ..trace(_shoulders(4.4, 14.5, 19.6, 20.8));
+  ..trace(shoulders(4.4, 14.5, 19.6, 20.8));
 
 void drawPersonFilled(SymbolPen pen) => pen
   ..dot(12, 7.6, 4.9)
-  ..trace(_shoulders(4.4, 14.9, 19.6, 20.8), ink: SymbolInk.solid);
+  ..trace(shoulders(4.4, 14.9, 19.6, 20.8), ink: SymbolInk.solid);
 
 void drawPeople(SymbolPen pen) => pen
   ..ring(8.7, 8.4, 3.5)
-  ..trace(_shoulders(2.2, 14.8, 15.2, 20.2))
+  ..trace(shoulders(2.2, 14.8, 15.2, 20.2))
   ..trace('M14.9 5.2A3.5 3.5 0 0 1 14.9 11.6')
   ..trace('M17.4 14.9C20 15.2 21.8 16.6 21.8 18.6Q21.8 20.2 20.2 20.2H18.8');
 
 void _personBeside(SymbolPen pen) => pen
   ..ring(9.4, 7.8, 3.8)
-  ..trace(_shoulders(2.4, 14.5, 16.4, 20.6));
+  ..trace(shoulders(2.4, 14.5, 16.4, 20.6));
 
 void drawPersonAdd(SymbolPen pen) {
   _personBeside(pen);

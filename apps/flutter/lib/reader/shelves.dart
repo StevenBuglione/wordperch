@@ -7,6 +7,7 @@ import '../domain/home_rows.dart';
 import '../domain/home_shape.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'book_year.dart';
 import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
@@ -264,8 +265,9 @@ class BookShelf extends StatefulWidget {
     this.seeAll,
     this.seriesBook,
     this.doubleRow = false,
+    this.fromEdge = false,
   });
-  final bool upNext, flush, linkJackets, authorShelf;
+  final bool fromEdge, upNext, flush, linkJackets, authorShelf;
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
@@ -293,7 +295,9 @@ class _BookShelf extends State<BookShelf> {
     final stride = width + gap;
     final extent = edge * 2 + books.length * stride - gap - viewport;
     if (index <= 0 || extent <= 0) return 0;
-    return (edge + index * stride - (viewport - width) / 2).clamp(0.0, extent);
+    final middle = edge + index * stride - (viewport - width) / 2;
+    final from = widget.fromEdge ? (middle / stride).floor() * stride : middle;
+    return from.clamp(0.0, extent);
   }
 
   @override
@@ -348,7 +352,7 @@ class _BookShelf extends State<BookShelf> {
         : scale.scale(labelSize) * 2.85 + 12;
     String? bylineFor(CatalogBook book) {
       if (!widget.authorShelf) return book.author;
-      final year = book.year?.toString();
+      final year = firstYear(context, book);
       final number = book.volumeNumber;
       if (book.series == null || number == null) return year;
       final volume = context.words.libraryVolumeNumber(number);
@@ -380,6 +384,7 @@ class _BookShelf extends State<BookShelf> {
           height,
           book.volumeNumber ?? '${i + 1}',
           selected: selected,
+          fromEdge: widget.fromEdge,
         );
         return Align(
           alignment: AlignmentDirectional.topStart,

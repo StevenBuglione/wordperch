@@ -47,7 +47,7 @@ impl Library<wordperch_store::Sqlite> for Open {
         Box::pin(async { Ok("The Lantern".to_owned()) })
     }
 
-    fn evidence(&self, _db: &Connection) -> Result<(), Error> {
+    fn evidence(&self, _db: &Connection, _route: &wordperch_intelligence_api::gate::Route) -> Result<(), Error> {
         Ok(())
     }
 }

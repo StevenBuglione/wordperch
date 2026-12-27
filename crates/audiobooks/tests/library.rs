@@ -10,12 +10,14 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 use wordperch_audiobooks::Audiobooks;
 use wordperch_audiobooks_api::{
-    Asked, Audiobook, Audiobooks as _, Guard, Listed, NewPlace, Page, Report, Saved, State, Told,
+    Asked, Audiobook, Audiobooks as _, Corrected, Correction, Edit, Guard, Listed, NewMusic, NewPlace, Page, Report,
+    Saved, State, Told,
 };
 use wordperch_content::audio::AudioFormat;
-use wordperch_content::audiobook::Recording;
+use wordperch_content::audiobook::{Mark, Recording};
 use wordperch_folders_api::audio::{Audio, AudioFile};
 use wordperch_folders_api::{Files, Job};
+use wordperch_reading_api::music::{Choice, Kind};
 use wordperch_store::{Result, Sqlite, Store, migrations};
 
 const PAGE: Page = Page { offset: 0, limit: 50 };
@@ -166,6 +168,30 @@ impl Home {
         self.store
             .write(|tx| Audiobooks::save(tx, asked(&books), &book.listed.id, place, 200))
             .unwrap()
+    }
+
+    fn correct(&self, revision: u32, correction: Correction<'_>) -> Corrected {
+        let book = self.only();
+        let edit = Edit {
+            version: &book.version,
+            revision,
+            correction,
+        };
+        self.store
+            .write(|tx| Audiobooks::correct(tx, &book.listed.id, edit, 200))
+            .unwrap()
+    }
+
+    fn shown(&self) -> Vec<(String, u32, i64, Option<i64>)> {
+        let told = |chapter: wordperch_audiobooks_api::Chapter| {
+            (
+                chapter.title.unwrap_or_default(),
+                chapter.part,
+                chapter.start_ms,
+                chapter.end_ms,
+            )
+        };
+        self.only().chapters.into_iter().map(told).collect()
     }
 }
 
@@ -362,4 +388,195 @@ fn a_protected_book_is_listed_and_takes_no_place() {
     assert_eq!(book.listed.state, State::Protected);
     assert_eq!(book.parts, []);
     assert_eq!(home.save(&book, 0, 0, first("operation-0000001")), Saved::NotFound);
+}
+
+fn marked() -> Recording {
+    let mark = |title: &str, start_ms, end_ms| Mark {
+        title: Some(title.to_owned()),
+        start_ms,
+        end_ms: Some(end_ms),
+    };
+    Recording {
+        marks: vec![
+            mark("Dawn", 0, 20_000),
+            mark("Noon", 20_000, 40_000),
+            mark("Dusk", 40_000, 60_000),
+        ],
+        ..chapter(1)
+    }
+}
+
+fn row(title: &str, part: u32, start: i64, end: i64) -> (String, u32, i64, Option<i64>) {
+    (title.to_owned(), part, start, Some(end))
+}
+
+fn done(home: &Home, revision: u32, correction: Correction<'_>) -> Option<u32> {
+    let Corrected::Done(now) = home.correct(revision, correction) else {
+        return None;
+    };
+    Some(now.revision)
+}
+
+fn with_marks() -> Home {
+    let home = Home::new();
+    home.put("Tide.m4b", &marked());
+    home.scan();
+    home
+}
+
+const MIDDAY: Correction<'_> = Correction::Title {
+    chapter: 1,
+    title: " Midday ",
+};
+
+const LATER: Correction<'_> = Correction::Start {
+    chapter: 1,
+    start_ms: 25_000,
+};
+
+#[test]
+fn a_correction_is_made_once_and_only_where_it_fits() {
+    let home = with_marks();
+    assert_eq!(done(&home, 0, MIDDAY), Some(1));
+    assert_eq!(home.correct(0, MIDDAY), Corrected::Changed);
+    for start_ms in [0, 40_000, -5] {
+        let odd = Correction::Start { chapter: 1, start_ms };
+        assert_eq!(home.correct(1, odd), Corrected::Refused, "{start_ms}");
+    }
+    assert_eq!(done(&home, 1, LATER), Some(2));
+    let moved = [
+        row("Dawn", 0, 0, 25_000),
+        row("Midday", 0, 25_000, 40_000),
+        row("Dusk", 0, 40_000, 60_000),
+    ];
+    assert_eq!(home.shown(), moved);
+}
+
+#[test]
+fn removed_chapters_leave_their_time_to_the_ones_beside_them() {
+    let home = with_marks();
+    let remove = |chapter| Correction::Remove { chapter };
+    assert_eq!(done(&home, 0, remove(0)), Some(1));
+    assert_eq!(done(&home, 1, remove(1)), Some(2));
+    assert_eq!(home.shown(), [row("Noon", 0, 0, 60_000)]);
+    assert_eq!(home.correct(2, remove(0)), Corrected::Refused);
+    assert_eq!(home.correct(2, remove(7)), Corrected::Refused);
+}
+
+#[test]
+fn corrections_are_taken_back_one_by_one() {
+    let home = with_marks();
+    let mut seen = vec![home.shown()];
+    let removed = [0, 1].map(|chapter| Correction::Remove { chapter });
+    for (revision, correction) in (0..).zip([MIDDAY, LATER].into_iter().chain(removed)) {
+        assert_eq!(done(&home, revision, correction), Some(revision + 1));
+        seen.push(home.shown());
+    }
+    seen.pop();
+    for (revision, before) in (1..=4).rev().zip(seen.into_iter().rev()) {
+        assert_eq!(done(&home, revision, Correction::Undo), Some(revision - 1));
+        assert_eq!(home.shown(), before);
+    }
+    assert_eq!(done(&home, 0, Correction::Undo), Some(0));
+}
+
+#[test]
+fn a_chapter_title_is_a_line_of_text() {
+    let home = Home::new();
+    home.put("Tide.m4b", &marked());
+    home.scan();
+    let long = "a".repeat(301);
+    for title in ["", "  ", "two\nlines", long.as_str()] {
+        let odd = Correction::Title { chapter: 0, title };
+        assert_eq!(home.correct(0, odd), Corrected::Refused, "{title:?}");
+    }
+}
+
+#[test]
+fn corrected_chapters_follow_their_file() {
+    let home = Home::new();
+    home.put("Tide/2.mp3", &chapter(2));
+    home.put("Tide/3.mp3", &chapter(3));
+    home.scan();
+    let second = Correction::Title {
+        chapter: 1,
+        title: "The Storm",
+    };
+    assert!(matches!(home.correct(0, second), Corrected::Done(_)));
+    assert_eq!(
+        home.correct(1, Correction::Remove { chapter: 1 }),
+        Corrected::Refused,
+        "a file always has a chapter"
+    );
+    home.put("Tide/1.mp3", &chapter(1));
+    fs::rename(home.path("Tide/3.mp3"), home.path("Tide/last.mp3")).unwrap();
+    home.scan();
+    assert_eq!(home.shown()[2], row("The Storm", 2, 0, 60_000));
+    let away = home.dir.path().join("away");
+    fs::rename(home.path("Tide"), &away).unwrap();
+    home.scan();
+    assert_eq!(home.listed(), []);
+    fs::rename(&away, home.path("Back")).unwrap();
+    home.scan();
+    assert_eq!(home.shown()[2], row("The Storm", 2, 0, 60_000));
+}
+
+#[test]
+fn music_stays_with_its_chapter_when_another_is_removed() {
+    let home = Home::new();
+    home.put("Tide.m4b", &marked());
+    home.scan();
+    let book = home.only();
+    let quiet = Choice {
+        kind: Kind::None,
+        source: String::new(),
+        item: String::new(),
+        title: String::new(),
+    };
+    let chapters = ["heard:2".to_owned()];
+    let change = NewMusic {
+        on: None,
+        chapters: Some(&chapters),
+        choice: Some(Some(&quiet)),
+    };
+    let books = ["books".to_owned()];
+    let music = || {
+        let read = |db: &Connection| Audiobooks::music(db, asked(&books), &book.listed.id);
+        let chosen = home.store.read(read).unwrap().unwrap();
+        chosen
+            .chapters
+            .into_iter()
+            .map(|(chapter, _)| chapter)
+            .collect::<Vec<_>>()
+    };
+    home.store
+        .write(|tx| Audiobooks::choose_music(tx, asked(&books), &book.listed.id, change, 200))
+        .unwrap();
+    assert_eq!(music(), ["heard:2"]);
+    home.correct(0, Correction::Remove { chapter: 0 });
+    assert_eq!(music(), ["heard:1"]);
+    home.correct(1, Correction::Remove { chapter: 1 });
+    assert_eq!(music(), [""; 0]);
+    home.correct(2, Correction::Undo);
+    home.correct(1, Correction::Undo);
+    assert_eq!(music(), ["heard:2"]);
+}
+
+#[test]
+fn numbers_that_only_count_the_chapters_are_not_shown() {
+    let home = Home::new();
+    let mut told = marked();
+    for (number, mark) in (1..).zip(&mut told.marks) {
+        mark.title = mark.title.take().map(|title| format!("{number:02} {title}"));
+    }
+    home.put("Tide.m4b", &told);
+    home.scan();
+    let titles = || home.shown().into_iter().map(|chapter| chapter.0).collect::<Vec<_>>();
+    assert_eq!(titles(), ["Dawn", "Noon", "Dusk"]);
+    let title = Correction::Title {
+        chapter: 0,
+        title: "01 First light",
+    };
+    assert!(matches!(home.correct(0, title), Corrected::Done(_)));
+    assert_eq!(titles(), ["01 First light", "Noon", "Dusk"]);
 }

@@ -7,7 +7,7 @@ import 'package:wordperch_playground/reader/library_notice.dart';
 void main() {
   const words = ReaderStrings('en');
   String title(Arriving state, [List<String> from = const []]) =>
-      arrivingTitle(words, Arrival(state, from));
+      arrivingTitle(words, Arrival(state, from: from));
 
   test('an only library is yours, and one of several is named', () {
     expect(title(Arriving.slow), 'Your library is slow to answer');
@@ -26,13 +26,17 @@ void main() {
 
   test('two answers that say the same are equal', () {
     expect(
-      Arrival.of(Arriving.slow, ['North']),
-      Arrival.of(Arriving.slow, ['North']),
+      Arrival.of(Arriving.slow, ['North'], null),
+      Arrival.of(Arriving.slow, ['North'], null),
     );
     expect(
-      Arrival.of(Arriving.slow, ['North']),
-      isNot(Arrival.of(Arriving.slow, ['South'])),
+      Arrival.of(Arriving.slow, ['North'], null),
+      isNot(Arrival.of(Arriving.slow, ['South'], null)),
     );
-    expect(Arrival.of(null, ['North']), isNull);
+    expect(Arrival.of(null, ['North'], null), isNull);
+    expect(
+      Arrival.of(Arriving.slow, ['North'], true),
+      isNot(Arrival.of(Arriving.slow, ['North'], false)),
+    );
   });
 }

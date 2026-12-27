@@ -163,3 +163,45 @@ async fn a_home_that_cannot_be_filled_is_replaced() {
     assert_eq!(count(&world, "POST /volumes/create"), 2);
     assert_eq!(world.engine.containers(), 0, "the container that waited for it is gone");
 }
+
+async fn chat_readied(world: &World) {
+    world.provider.stand_by("ann");
+    until("a home is made", || {
+        containers(world, "wp/prepare:test") > 0 && world.engine.containers() == 0
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_open_chat_and_a_call_share_the_one_home_that_waits() {
+    let world = world().await;
+    world.link().await;
+    chat_readied(&world).await;
+    agent(&world).await.stand_by("ann");
+    world.provider.stand_by("ann");
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert_eq!(count(&world, "POST /volumes/create"), 1);
+    assert_eq!(containers(&world, "wp/codex:test"), 0, "the program hasn't started");
+    assert!(world.engine.inputs().is_empty(), "the sign-in isn't in it");
+    assert!(world.turns.opened().is_empty(), "no tools token was given out");
+    over(connected(&world).await).await;
+    assert_eq!(count(&world, "POST /volumes/create"), 1, "the call took it");
+}
+
+#[tokio::test]
+async fn a_chat_is_readied_where_calls_are_off_and_never_for_a_reader_who_is_signed_out() {
+    let world = world().await;
+    world.provider.stand_by("ann");
+    quiet(&world).await;
+    world.link().await;
+    world.provider.stand_by("bob");
+    quiet(&world).await;
+    run(
+        &world.store,
+        "UPDATE server_setting SET value='false' WHERE name='ai.codex_voice'",
+    );
+    chat_readied(&world).await;
+    assert_eq!(world.engine.volumes().len(), 1);
+    world.provider.disconnect("ann").await.unwrap();
+    assert_eq!(world.engine.volumes(), Vec::<String>::new());
+}

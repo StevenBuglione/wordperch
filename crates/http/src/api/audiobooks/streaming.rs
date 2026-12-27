@@ -12,7 +12,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use wordperch_audiobooks_api::Audiobooks as _;
 use wordperch_store::Error;
 
-use super::{asking, changed, media_type, no_audiobook, opened};
+use super::{asking, changed, media_type, no_audiobook, opened, scanning};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
@@ -119,10 +119,12 @@ pub(super) async fn part<S: Services>(
     })
     .await?;
     let stored = found.ok_or_else(no_audiobook)?;
-    let (file, stamp) = opened(api, stored.file).await?;
-    if stamp != stored.stamp {
+    let library = stored.file.connection.clone();
+    let found = opened(api, stored.file).await?;
+    let Some((file, stamp)) = found.filter(|(_, stamp)| *stamp == stored.stamp) else {
+        scanning::look_now(api, library);
         return Err(changed());
-    }
+    };
     let size = file.metadata().map_err(internal)?.len();
     let tag = format!("\"{stamp}\"");
     let (status, span) = span(parts, &tag, size);

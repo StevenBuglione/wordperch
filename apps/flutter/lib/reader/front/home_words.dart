@@ -78,6 +78,8 @@ String? homeWhy(BuildContext context, String? why) {
   }
   return switch (why) {
     "It's back-to-school season" => words.librarySeasonItIsSchool,
+    "It's still the holidays" => words.librarySeasonItIsHolidays,
+    "It's a new year" => words.librarySeasonItIsNewYear,
     "It's winter" => words.librarySeasonItIsWinter,
     "It's spring" => words.librarySeasonItIsSpring,
     "It's summer" => words.librarySeasonItIsSummer,

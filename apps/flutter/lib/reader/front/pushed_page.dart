@@ -7,6 +7,7 @@ import '../collection_chrome.dart';
 import '../landscape_dock.dart';
 import '../phone_chrome.dart';
 import '../portrait_dock.dart';
+import '../wide/beside.dart';
 import '../wide/nested.dart';
 
 class PushedPage extends StatefulWidget {
@@ -23,7 +24,9 @@ class _PushedPageState extends State<PushedPage> {
   @override
   Widget build(BuildContext context) {
     final child = EasedText(KeyedSubtree(key: _kept, child: widget.child));
-    if (WideBody.of(context) != null) return child;
+    if (WideBody.of(context) != null || BesideList.of(context) != null) {
+      return child;
+    }
     final around = MediaQuery.of(context);
     final edge = around.padding;
     final short = displayOf(context).short;
