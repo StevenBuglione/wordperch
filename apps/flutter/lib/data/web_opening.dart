@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'drawn_by_web.dart';
 import 'page_opening.dart';
 
 extension type _Opening(JSObject _) implements JSObject {
@@ -22,7 +23,7 @@ class WebOpening implements PageOpening {
   };
 
   @override
-  bool get plain => _page.plain;
+  bool get plain => _page.plain || drawnByProcessor;
 
   @override
   double get clock => _page.clock();

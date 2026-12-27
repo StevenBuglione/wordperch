@@ -67,7 +67,10 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
   }
 
   Future<void> _turn(BuildContext word, HelperTurn turn) async {
-    final value = await chooseWord(word, widget.session, turn);
+    await _turned(turn, await chooseWord(word, widget.session, turn));
+  }
+
+  Future<void> _turned(HelperTurn turn, String? value) async {
     if (value == null || value == turn.now || !mounted) return;
     await _look(changedTo(_changes, turn.place, value));
   }
@@ -141,6 +144,7 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
 
   Widget _shown(BuildContext context, HelperPreview preview, double status) {
     final first = preview.card.books.firstOrNull ?? preview.card.quote?.book;
+    final asks = lostWord(preview.sentences.followedBy(preview.also));
     return GroupLight(
       widget.session,
       first == null ? null : coverOf(first),
@@ -161,7 +165,9 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
                   PhoneChrome.clearanceOf(context),
             ),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: asks == null
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Promise(widget.session, preview),
@@ -175,7 +181,14 @@ class _HelperPreviewPageState extends State<HelperPreviewPage> {
                     ],
                   ),
                 ),
-                _foot(context, preview),
+                if (asks != null)
+                  CollectionRows(
+                    widget.session,
+                    asks,
+                    (value) => unawaited(_turned(asks, value)),
+                  )
+                else
+                  _foot(context, preview),
               ],
             ),
           ),

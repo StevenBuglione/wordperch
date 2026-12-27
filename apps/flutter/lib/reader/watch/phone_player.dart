@@ -16,10 +16,12 @@ import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/clear.dart' show Measured;
-import 'film_on_tv.dart';
-import 'film_outside.dart';
+import 'film_run.dart';
 import 'film_screen.dart';
+import 'film_seat.dart';
+import 'film_stage.dart';
 import 'next_card.dart';
+import 'picture.dart';
 import 'play_on_tv.dart';
 import 'round_key.dart';
 import 'seek_line.dart';
@@ -30,7 +32,7 @@ class PhonePlayer extends StatefulWidget {
   const PhonePlayer(
     this.session,
     this.card,
-    this.watching, {
+    this.run, {
     this.trailer = false,
     this.beginning = false,
     this.from,
@@ -38,7 +40,7 @@ class PhonePlayer extends StatefulWidget {
   });
   final LibrarySession session;
   final VideoCard card;
-  final Watching watching;
+  final FilmRun run;
   final bool trailer, beginning;
   final Duration? from;
 
@@ -46,15 +48,10 @@ class PhonePlayer extends StatefulWidget {
   State<PhonePlayer> createState() => _PhonePlayerState();
 }
 
-class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
-  Watching get watching => widget.watching;
+class _PhonePlayerState extends State<PhonePlayer> {
+  Watching get watching => widget.run.watching;
   final _node = FocusNode(debugLabel: 'the film');
-  late final _outside = FilmOutside(
-    FilmOnTv(watching, resume: () => unawaited(watching.resume())),
-    widget.session.films,
-    widget.session.sounding,
-  );
-  bool _shown = true, _away = false;
+  bool _shown = true;
   Timer? _rest;
   bool _held = false;
   final _footHeight = ValueNotifier<double>(0);
@@ -65,18 +62,12 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    widget.session.sounding
-      ..hush()
-      ..addListener(_yield);
     watching.addListener(_changed);
-    unawaited(
-      watching.start(
-        widget.card,
-        trailer: widget.trailer,
-        beginning: widget.beginning,
-        at: widget.from,
-      ),
+    widget.run.start(
+      widget.card,
+      trailer: widget.trailer,
+      beginning: widget.beginning,
+      from: widget.from,
     );
     _wait();
   }
@@ -84,39 +75,17 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _outside.speak(context.words);
+    widget.run.speak(context.words);
   }
 
   @override
   void dispose() {
-    _outside.dispose();
-    widget.session.sounding.removeListener(_yield);
-    WidgetsBinding.instance.removeObserver(this);
     _rest?.cancel();
-    watching
-      ..removeListener(_changed)
-      ..dispose();
+    watching.removeListener(_changed);
+    widget.run.close();
     _node.dispose();
     _footHeight.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _away = false;
-      case AppLifecycleState.hidden || AppLifecycleState.paused:
-        if (_away) return;
-        _away = true;
-        unawaited(watching.pause());
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        return;
-    }
-  }
-
-  void _yield() {
-    if (widget.session.sounding.on) unawaited(watching.pause());
   }
 
   void _changed() {
@@ -187,23 +156,26 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     child: ToneScope(
       Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.dark,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.transparent,
         body: Focus(
           focusNode: _node,
           autofocus: true,
           onKeyEvent: _key,
           child: ListenableBuilder(
             listenable: watching,
-            builder: (context, _) => Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _tap,
-                  child: FilmScreen(watching.player),
-                ),
-                ..._over(context),
-              ],
+            builder: (context, _) => FilmStage(
+              shape: FilmFace.shapeOf(watching.player),
+              picture: FilmFace(watching.player),
+              still: FilmPicture.wide(
+                widget.session.films,
+                watching.card ?? widget.card,
+                width: FilmFrame.drawn,
+              ),
+              touch: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _tap,
+              ),
+              over: _over(context),
             ),
           ),
         ),
@@ -238,7 +210,9 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     }
     if (watching.over && next != null) {
       return [
-        const IgnorePointer(child: ColoredBox(color: Color(0xb3000000))),
+        const IgnorePointer(
+          child: BesideGlass(ColoredBox(color: Color(0xb3000000))),
+        ),
         Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(24, top + 60, 24, edge.bottom + 24),
@@ -265,7 +239,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     final low = edge.bottom + (wide ? 10.0 : 22.0);
     return [
       if (state == FilmState.opening || state == FilmState.waiting)
-        const IgnorePointer(child: FilmWaits(44)),
+        const IgnorePointer(child: BesideGlass(FilmWaits(44))),
       IgnorePointer(
         ignoring: !_shown,
         child: ExcludeSemantics(
@@ -309,7 +283,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
             child: child!,
           ),
           child: IgnorePointer(
-            child: Center(child: FilmLine(line, wide ? 22 : 19)),
+            child: BesideGlass(Center(child: FilmLine(line, wide ? 22 : 19))),
           ),
         ),
     ];

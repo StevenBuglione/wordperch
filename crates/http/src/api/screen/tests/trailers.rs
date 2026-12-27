@@ -138,6 +138,7 @@ async fn a_link_outlives_its_plugin_and_finds_the_trailer_when_it_returns() {
         std::fs::rename(world.films().join(name), world.films().join("Moved").join(name)).unwrap();
     }
     world.install().await;
+    world.choose().await;
     let found = async {
         while world.get(TV, TRAILERS).await == json!({"books": []}) {
             index::everything(&world.api).await.ok().unwrap();

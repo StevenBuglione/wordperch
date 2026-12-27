@@ -27,6 +27,9 @@ class HelperPicture extends StatelessWidget {
     'sunday-pick': (Color(0xff7b5bd6), Color(0xff35267a)),
     'morning-line': (Color(0xffe59a4f), Color(0xffa3482f)),
     'nearly-done': (Color(0xff4b6a9b), Color(0xff22334f)),
+    'reading-order': (Color(0xff3f9c8a), Color(0xff1d4f52)),
+    'writers-i-like': (Color(0xffc75b7a), Color(0xff6b2747)),
+    'keep-finished': (Color(0xff7f9a48), Color(0xff3b4f26)),
   };
   static const _plain = (Color(0xff6c6f7c), Color(0xff33353f));
 
@@ -53,8 +56,15 @@ class HelperPicture extends StatelessWidget {
                 session,
                 covers.first,
               ),
+              'reading-order' when covers.isNotEmpty => _InOrder(
+                session,
+                covers,
+              ),
               _ when covers.isNotEmpty => _Fan(session, covers),
               'nearly-done' => const _Mark(Icons.schedule),
+              'reading-order' => const _Mark(Icons.library_books_outlined),
+              'writers-i-like' => const _Mark(Icons.person_outline),
+              'keep-finished' => const _Mark(Icons.bookmark_border),
               _ => const _Mark(Icons.lightbulb_outline),
             },
           ),
@@ -111,6 +121,27 @@ class _Fan extends StatelessWidget {
       if (books.length > 2) _side(books[2], 1),
       SeatedCover(session, books.first, 112),
     ],
+  );
+}
+
+class _InOrder extends StatelessWidget {
+  const _InOrder(this.session, this.books);
+  final LibrarySession session;
+  final List<CoverRef> books;
+
+  static const _heights = [92.0, 68.0, 50.0];
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 9,
+      children: [
+        for (final (at, book) in books.take(_heights.length).indexed)
+          SeatedCover(session, book, _heights[at], widest: _heights[at] * .72),
+      ],
+    ),
   );
 }
 

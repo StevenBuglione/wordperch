@@ -3,7 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 from browser import expect, sync_playwright
-from flutter_reader import NOTE_ROW, accessible, button, click, focus_field, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, NOTE_ROW, accessible, button, click, focus_field, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -16,7 +16,7 @@ def verify(engine, width, height):
                 click(page, label)
             if width < 845:
                 older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
 
             def record(request):
                 path = urlsplit(request.url).path
@@ -40,7 +40,7 @@ def verify(engine, width, height):
             accessible(page)
             if width < 845:
                 older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             expect(button(page, "Unpin note")).to_be_visible()
             click(page, "Unpin note")
             if width < 845:

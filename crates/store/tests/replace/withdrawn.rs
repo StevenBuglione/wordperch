@@ -1,6 +1,6 @@
 use super::*;
 
-const LATER: &str = "wordperch-20261222-030000-nightly";
+pub(super) const LATER: &str = "wordperch-20261222-030000-nightly";
 
 fn key(install: &Install, id: &str) {
     install.sql(&format!(

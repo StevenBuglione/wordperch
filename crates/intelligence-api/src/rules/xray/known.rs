@@ -52,7 +52,7 @@ impl<'a> Known<'a> {
 
     pub(super) fn first_numbered(&self, entry: &Entry<'_>) -> i32 {
         let mut chapters = entry.mentions.iter().filter_map(|one| Some(self.passage(one)?.chapter));
-        chapters.find(|&chapter| chapter > 0).unwrap_or(0)
+        chapters.find(|&chapter| self.numbered && chapter > 0).unwrap_or(0)
     }
 
     fn first_printed(&self, entry: &Entry<'_>) -> Option<i32> {

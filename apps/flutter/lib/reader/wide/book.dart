@@ -49,6 +49,8 @@ class WideBook extends StatelessWidget {
   final bool whole;
   final Key? jacketKey;
 
+  static const _above = 78.0;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Tones.of(context).navigationCanvas,
@@ -83,7 +85,7 @@ class WideBook extends StatelessWidget {
               detail,
               scroll: scroll,
               status: PhoneChrome.statusOf(context),
-              above: 78,
+              above: _above,
               below: PhoneChrome.clearanceOf(context) + 32,
               chapters: chapters,
               beside: beside,
@@ -95,6 +97,12 @@ class WideBook extends StatelessWidget {
               writer: writer,
               jacketKey: jacketKey,
             ),
+          ),
+          waiting: WideBookWaiting(
+            session,
+            book,
+            above: _above,
+            jacketKey: jacketKey,
           ),
           retry: retry,
         ),

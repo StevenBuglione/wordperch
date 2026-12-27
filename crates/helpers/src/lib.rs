@@ -1,10 +1,12 @@
 mod archive;
+mod events;
 mod examples;
 mod keeping;
 mod lists;
 mod naming;
 mod running;
 mod schedule;
+mod shelving;
 mod stored;
 mod wording;
 
@@ -14,8 +16,8 @@ use rusqlite::Connection;
 use wordperch_creations_api::run::{Kept, Language};
 use wordperch_creations_api::{Creation, Creations};
 use wordperch_helpers_api::{
-    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Helper, New, Reader, Run, Settle, Settled, Usage,
-    Version,
+    Allowed, Archived, Chosen, Clock, Door, Due, Edit, Fate, First, Happened, Helper, New, Reader, Run, Settle,
+    Settled, Undone, Usage, Version,
 };
 use wordperch_store::{Result, Sqlite};
 use workspace_hack as _;
@@ -118,6 +120,16 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     }
 
     #[inline]
+    fn happened(db: &Connection, now: i64, most: usize) -> Result<Vec<Happened>> {
+        events::happened(db, now, most)
+    }
+
+    #[inline]
+    fn heard(db: &Connection, happened: &Happened) -> Result<()> {
+        events::heard(db, happened)
+    }
+
+    #[inline]
     fn fate(db: &Connection, due: &Due, now: i64) -> Result<Fate> {
         running::fate(db, due, now)
     }
@@ -153,7 +165,7 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     }
 
     #[inline]
-    fn undo(db: &Connection, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Vec<String>>> {
+    fn undo(db: &Connection, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Undone>> {
         running::undo::<C>(db, principal, id, run, now)
     }
 

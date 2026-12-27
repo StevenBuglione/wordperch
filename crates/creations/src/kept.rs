@@ -69,7 +69,7 @@ pub(crate) fn keep(creation: &Creation, kept: &mut Kept, changes: &[Change]) -> 
                     });
                 }
             }
-            Change::Message(_) | Change::Join { .. } | Change::Send { .. } => {}
+            Change::Message { .. } | Change::Join { .. } | Change::Shelve { .. } | Change::Send { .. } => {}
         }
     }
     before

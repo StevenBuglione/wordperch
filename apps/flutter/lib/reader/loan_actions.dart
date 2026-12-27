@@ -30,6 +30,23 @@ String loanLabel(BuildContext context, BookLoans? loans) {
 String borrowedUntil(BuildContext context, BorrowedCopy loan) => context.words
     .libraryBookBorrowedUntil(loan.lender, _date(context, loan.dueAt));
 
+String? borrowedLine(BuildContext context, CatalogBook book) =>
+    switch (book.loan) {
+      final loan? => borrowedUntil(context, loan),
+      null => null,
+    };
+
+String? loanStanding(BuildContext context, CatalogBook book) =>
+    switch (book.loan) {
+      final loan? => context.words.libraryBookLoanShort(
+        loan.lender,
+        MaterialLocalizations.of(context).formatShortMonthDay(
+          DateTime.fromMillisecondsSinceEpoch(loan.dueAt * 1000),
+        ),
+      ),
+      null => null,
+    };
+
 class LoanLine extends StatelessWidget {
   const LoanLine(this.loan, {super.key});
   final BorrowedCopy loan;

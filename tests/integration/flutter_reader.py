@@ -13,7 +13,10 @@ from wording import WORDS
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
 # A note in a list: its own first words, then its chapter and book.
-NOTE_ROW = re.compile(r"^(.* )?Chapter 1\s+(·\s+)?The Lantern$", re.S)
+# The sample note in the list of all notes: its own first words and its book. The sample book prints no
+# chapter names, so the row has none. A chapter's file name there is a fault.
+NOTE = "Who agreed to keep the lantern lit?"
+NOTE_ROW = re.compile(rf"^{re.escape(NOTE)}\s+The Lantern$")
 
 
 def either(*names):
@@ -37,7 +40,7 @@ def button(page, name):
     if name == WORDS.libraryStart:
         # The first page of a book that was never opened, wherever it stands: its own page, Home or the welcome.
         return page.get_by_role("button", name=either(WORDS.libraryStart, WORDS.libraryStartReading)).first
-    if name == "Chapter 1 The Lantern":
+    if name == NOTE:
         return page.get_by_role("button", name=NOTE_ROW).first
     return page.get_by_role("button", name=name, exact=True).first
 
@@ -327,7 +330,7 @@ def verify():
                 click(page, WORDS.commonClose)
             click(page, WORDS.appTabNotes)
             older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             click(page, WORDS.notesEditNote)
             question = page.get_by_role("textbox", name=WORDS.notesKindQuestion, exact=True)
             question.click()
@@ -342,7 +345,7 @@ def verify():
                 expect(field).to_have_value(re.compile("Remember this"))
                 click(page, WORDS.commonSave)
                 click(page, WORDS.notesBackToList)
-                expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+                expect(button(page, NOTE)).to_be_visible()
             else:
                 field.click()
                 expect(field).to_have_value(re.compile("Remember this"))

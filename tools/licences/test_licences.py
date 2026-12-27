@@ -6,6 +6,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"
 import sealed_tests  # noqa: E402,F401
 import json
 from pathlib import Path
+import re
 import tarfile
 import tempfile
 import unittest
@@ -167,6 +168,41 @@ class Reader(Folder):
             licences.reader(self.root / "stage")
         self.put("cache/bidi/LICENSE", "Copyright Bidi")
         licences.reader(self.root / "stage")
+
+
+class Assets(unittest.TestCase):
+    """What the app names in its pubspec, before anything is built."""
+
+    def shipped(self):
+        app = licences.HERE.parents[1] / "apps/flutter"
+        words = (app / "pubspec.yaml").read_text().partition("\nflutter:\n")[2]
+        named = re.findall(r"^\s*- (?:asset: )?((?:assets|shaders)/\S*)$", words, re.M)
+        self.assertTrue({"assets/", "assets/inter.ttf", "shaders/glass.frag"} <= set(named), named)
+        for name in named:
+            self.assertTrue((app / name).exists(), name)
+            found = sorted((app / name).iterdir()) if name.endswith("/") else [app / name]
+            # tools/dev/flutter-reader leaves the review's pictures out.
+            yield from (file.relative_to(app).as_posix() for file in found
+                        if file.is_file() and not (name == "assets/" and file.suffix == ".jpg"))
+
+    def test_every_asset_has_a_rule(self):
+        rules = licences.parts()["notices"]
+        paths = [f"web/assets/{path}" for path in self.shipped()]
+        self.assertEqual([], [path for path in paths if licences.rule_of(path, rules) is None])
+
+    def test_the_bundle_takes_out_what_the_web_check_skips(self):
+        bundle = (licences.HERE.parent / "release/bundle").read_text()
+        self.assertEqual(sorted(licences.LEFT_OUT), sorted(re.findall(r"-name '([^']+)'", bundle)))
+
+
+class Web(Folder):
+    def test_a_built_reader_needs_a_rule_for_every_file(self):
+        for path in ("index.html", "main.dart.js", "main.dart.js.map", "canvaskit/wimp.wasm", "assets/assets/quiet.ogg"):
+            self.put(path)
+        licences.web(self.root)
+        self.put("assets/assets/loud.ogg")
+        with self.assertRaisesRegex(licences.Missing, "^web/assets/assets/loud.ogg is in no part"):
+            licences.web(self.root)
 
 
 class Bundle(Folder):

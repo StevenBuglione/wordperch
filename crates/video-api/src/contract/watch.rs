@@ -54,6 +54,14 @@ where
         held("going", V::going(self.tx, self.viewer(reader, None), 20))
     }
 
+    fn last(&self, reader: &str) -> Result<Option<i64>, String> {
+        let viewer = self.viewer(reader, None);
+        let first = self.going(reader)?;
+        first.first().map_or(Ok(None), |card| {
+            held("last watched", V::last_watched(self.tx, viewer, card))
+        })
+    }
+
     fn watch(&self, work: &str, at_ms: u64, now: i64) -> Result<(), String> {
         let report = Report {
             play: &format!("play-{now}"),
@@ -162,6 +170,7 @@ where
     let place = bench.going(READER)?.remove(0).place.ok_or("the place is kept")?;
     assert_eq!((place.at_ms, place.said_by.as_deref()), (HOUR / 2, Some("Tablet")));
     assert_eq!(bench.going(OTHER_READER)?, Vec::new(), "a place is one reader's own");
+    assert_eq!((bench.last(READER)?, bench.last(OTHER_READER)?), (Some(20), None));
 
     bench.keep_only(&[])?;
     assert_eq!(bench.going(READER)?, Vec::new(), "there is nothing to play");
@@ -217,6 +226,11 @@ where
     assert_eq!(seen.next.as_ref(), Some(&one.work), "it starts at the beginning");
     bench.watch(&one.work, HOUR, 10)?;
     assert_eq!(titles(&bench.going(READER)?), ["Part 2"]);
+    assert_eq!(
+        bench.last(READER)?,
+        Some(10),
+        "the next episode carries the last one on"
+    );
     let next = held("after", V::after(tx, mine, &one.work))?.map(|card| card.work);
     assert_eq!(next.as_ref(), Some(&two.work));
     bench.watch(&two.work, HOUR, 20)?;

@@ -5,7 +5,7 @@ use wordperch_helpers_api::{Allowed, Clock, Door, Due, Edit, Helper, New, Reader
 use wordperch_store::{CachedReads as _, Error, Result, uuid};
 
 use crate::schedule::{self, DAY, Next, Timed};
-use crate::{stored, wording};
+use crate::{events, stored, wording};
 
 const HELPER: &str =
     "id, principal_id, example, name, icon, file, chosen, version, state, on_tv, messages, created_at, changed_at";
@@ -162,10 +162,12 @@ pub(crate) fn another_day(db: &Connection, due: &Due, now: i64) -> Result<()> {
 fn plan<C: Creations>(db: &Connection, helper: &Helper, now: i64) -> Result<()> {
     db.execute("DELETE FROM helper_due WHERE helper_id=?", [&helper.id])?;
     if helper.state != State::On {
-        return Ok(());
+        return events::rest(db, &helper.id);
     }
+    let creation = read::<C>(helper)?;
+    events::wait(db, helper, &creation)?;
     let clock = schedule::clock(reader(db, &helper.principal)?.zone.as_deref());
-    for timed in timed::<C>(helper)? {
+    for timed in schedule::times(&creation, &helper.chosen) {
         set_due(db, helper, &timed, schedule::after(&timed, &clock, now))?;
     }
     Ok(())
@@ -310,7 +312,7 @@ fn save(db: &Connection, helper: &Helper) -> Result<()> {
 pub(crate) fn stop(db: &Connection, helper: &str) -> Result<()> {
     db.execute("UPDATE helper SET state='stopped' WHERE id=?", [helper])?;
     db.execute("DELETE FROM helper_due WHERE helper_id=?", [helper])?;
-    Ok(())
+    events::rest(db, helper)
 }
 
 fn reword<C: Creations>(helper: &mut Helper, file: &str, chosen: &wordperch_helpers_api::Chosen) -> bool {

@@ -4,14 +4,14 @@ use rusqlite::{Connection, OptionalExtension as _, Row as Found, params};
 use wordperch_creations_api::Creations;
 use wordperch_creations_api::run::{Before, Change};
 use wordperch_helpers_api::{
-    Allowed, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, State, Undo, Usage,
-    limits,
+    Allowed, Because, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, Shelved, State,
+    Undo, Undone, Usage, limits,
 };
 use wordperch_store::{CachedReads as _, Result, uuid};
 
 use crate::keeping::{self, one, reader};
 use crate::schedule::{self, DAY};
-use crate::{lists, stored};
+use crate::{events, lists, shelving, stored};
 
 fn read_due(row: &Found<'_>) -> rusqlite::Result<Due> {
     Ok(Due {
@@ -56,6 +56,10 @@ pub(crate) fn later(db: &Connection, principal: &str, look_at: i64) -> Result<()
         "UPDATE helper_due SET look_at=?1 WHERE principal_id=?2 AND look_at<?1",
         params![look_at, principal],
     )?;
+    db.execute(
+        "UPDATE helper_event SET look_at=?1 WHERE principal_id=?2 AND look_at<?1",
+        params![look_at, principal],
+    )?;
     Ok(())
 }
 
@@ -78,7 +82,9 @@ struct Written {
     ended: Ended,
     message: Option<String>,
     told: bool,
+    about: Option<String>,
     before: Before,
+    shelved: Vec<Shelved>,
 }
 
 const fn ended_name(ended: Ended) -> &'static str {
@@ -91,13 +97,17 @@ const fn ended_name(ended: Ended) -> &'static str {
     }
 }
 
-fn said(changes: &[Change]) -> Option<String> {
-    let texts = changes.iter().filter_map(|change| match change {
-        Change::Message(text) => Some(text.as_str()),
-        Change::Put { .. } | Change::Set { .. } | Change::Join { .. } | Change::Send { .. } => None,
+fn said(changes: &[Change]) -> (Option<String>, Option<String>) {
+    let messages = changes.iter().filter_map(|change| match change {
+        Change::Message { text, book } => Some((text.as_str(), book.as_ref())),
+        Change::Put { .. } | Change::Set { .. } | Change::Join { .. } | Change::Shelve { .. } | Change::Send { .. } => {
+            None
+        }
     });
-    let text = texts.collect::<Vec<&str>>().join("\n");
-    (!text.is_empty()).then_some(text)
+    let (texts, books): (Vec<&str>, Vec<Option<&String>>) = messages.unzip();
+    let text = texts.join("\n");
+    let book = books.into_iter().flatten().next().cloned();
+    ((!text.is_empty()).then_some(text), book)
 }
 
 fn touched(before: &Before) -> BTreeSet<String> {
@@ -121,7 +131,9 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, 
         ended,
         message: None,
         told: false,
+        about: None,
         before: Before::default(),
+        shelved: Vec::new(),
     };
     let pressed = matches!(settle.cause, Cause::Press { .. });
     let changes = match &settle.outcome {
@@ -143,13 +155,19 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, 
     let mut kept = lists::kept(db, &helper.id)?;
     let before = C::keep(&keeping::read::<C>(helper)?, &mut kept, changes);
     lists::write_changed(db, &helper.id, &helper.principal, &kept, &touched(&before))?;
-    let message = said(changes);
+    let (message, about) = said(changes);
+    let shelved = shelving::shelved(changes);
     let told = !pressed && message.is_some() && told_on(db, &helper.id, day)? < helper.messages;
     Ok(Written {
         ended: Ended::Done,
         message,
         told,
+        about: book(&before)
+            .map(str::to_owned)
+            .or(about)
+            .or_else(|| shelved.first().map(|one| one.book.clone())),
         before,
+        shelved,
     })
 }
 
@@ -189,29 +207,66 @@ fn book(before: &Before) -> Option<&str> {
         .find_map(|swapped| stored::book(swapped.after.as_ref()?))
 }
 
+struct Named<'a> {
+    rule: &'a str,
+    because: &'static str,
+    operation: String,
+    day: i64,
+}
+
+fn named<'a>(db: &Connection, settle: &Settle<'a>) -> Result<Named<'a>> {
+    Ok(match settle.cause {
+        Cause::Time(due) => Named {
+            rule: &due.rule,
+            because: "time",
+            operation: format!("time:{}:{}:{}", due.rule, due.nth, due.at),
+            day: due.day,
+        },
+        Cause::Event(happened) => Named {
+            rule: &happened.rule,
+            because: "event",
+            operation: format!("event:{}:{}:{}", happened.rule, happened.kind, happened.subject),
+            day: today(db, settle.principal, settle.now)?,
+        },
+        Cause::Press { rule, operation } => Named {
+            rule,
+            because: "press",
+            operation: format!("press:{operation}"),
+            day: today(db, settle.principal, settle.now)?,
+        },
+    })
+}
+
 pub(crate) fn settle<C: Creations>(db: &Connection, settle: &Settle<'_>) -> Result<Allowed<Settled>> {
     let Some(helper) = one(db, settle.principal, settle.helper)? else {
         return Ok(Err(Refused::Gone));
     };
-    let (rule, because, operation, day) = match settle.cause {
-        Cause::Time(due) => (
-            &due.rule,
-            "time",
-            format!("time:{}:{}:{}", due.rule, due.nth, due.at),
-            due.day,
-        ),
-        Cause::Press { rule, operation } => {
-            let day = today(db, settle.principal, settle.now)?;
-            (rule, "press", format!("press:{operation}"), day)
-        }
-    };
+    let Named {
+        rule,
+        because,
+        operation,
+        day,
+    } = named(db, settle)?;
     let sql = "SELECT id FROM helper_run WHERE helper_id=? AND operation=?";
     let before = db.query_row_cached(sql, [&helper.id, &operation], |row| row.get(0));
-    if let Some(run) = before.optional()? {
+    let before = before.optional()?;
+    let refused = match before {
+        Some(_) => None,
+        None => refused(db, &helper, settle, day)?,
+    };
+    if let Cause::Event(happened) = settle.cause
+        && refused != Some(Refused::Changed)
+    {
+        events::heard(db, happened)?;
+    }
+    if let Some(run) = before {
         return Ok(Ok(Settled::Before { run }));
     }
-    if let Some(refused) = refused(db, &helper, settle, day)? {
+    if let Some(refused) = refused {
         return Ok(Err(refused));
+    }
+    if matches!((settle.cause, &settle.outcome), (Cause::Event(_), Outcome::Ran(changes)) if changes.is_empty()) {
+        return Ok(Ok(Settled::Quiet));
     }
     let written = written::<C>(db, &helper, settle, day)?;
     let run = uuid()?;
@@ -232,10 +287,11 @@ pub(crate) fn settle<C: Creations>(db: &Connection, settle: &Settle<'_>) -> Resu
             ended_name(written.ended),
             written.message,
             written.told,
-            book(&written.before)
+            written.about
         ],
     )?;
     lists::remember(db, &run, &helper.principal, &written.before)?;
+    shelving::remember(db, &run, &helper.principal, &written.shelved)?;
     if let Cause::Time(due) = settle.cause {
         advance::<C>(db, &helper, due, settle.now)?;
     }
@@ -249,7 +305,7 @@ pub(crate) fn settle<C: Creations>(db: &Connection, settle: &Settle<'_>) -> Resu
     let message = written.message.filter(|_| written.told).map(|body| Message {
         title: helper.name.clone(),
         body,
-        book: book(&written.before).map(str::to_owned),
+        book: written.about,
     });
     Ok(Ok(Settled::Now { run, message, stopped }))
 }
@@ -263,7 +319,11 @@ fn read_run(row: &Found<'_>) -> rusqlite::Result<Run> {
         id: row.get(0)?,
         version: row.get(1)?,
         rule: row.get(2)?,
-        pressed: because == "press",
+        because: match because.as_str() {
+            "time" => Because::Time,
+            "event" => Because::Event,
+            _ => Because::Press,
+        },
         day: row.get(4)?,
         at: row.get(5)?,
         ended: match ended.as_str() {
@@ -288,6 +348,7 @@ pub(crate) fn runs(db: &Connection, principal: &str, helper: &str) -> Result<Vec
     let mut found = db.prepare_cached(
         "SELECT id, version, rule, because, day, at, ended, message, told, undone_at IS NOT NULL,
             EXISTS(SELECT 1 FROM helper_run_row w WHERE w.run_id=helper_run.id)
+                OR EXISTS(SELECT 1 FROM helper_run_shelf s WHERE s.run_id=helper_run.id)
          FROM helper_run WHERE helper_id=? AND principal_id=? ORDER BY at DESC, rowid DESC",
     )?;
     let all = found.query_map([helper, principal], read_run)?;
@@ -299,6 +360,11 @@ pub(crate) fn runs(db: &Connection, principal: &str, helper: &str) -> Result<Vec
     for run in &mut all {
         let found = books.query_map([&run.id], |row| row.get(0))?;
         run.books = found.collect::<rusqlite::Result<_>>()?;
+        for one in shelving::remembered(db, &run.id)? {
+            if !run.books.contains(&one.book) {
+                run.books.push(one.book);
+            }
+        }
     }
     Ok(all)
 }
@@ -309,12 +375,12 @@ pub(crate) fn undo<C: Creations>(
     helper: &str,
     run: &str,
     now: i64,
-) -> Result<Allowed<Vec<String>>> {
+) -> Result<Allowed<Undone>> {
     let sql = "SELECT undone_at IS NOT NULL FROM helper_run WHERE id=? AND helper_id=? AND principal_id=?";
     let undone = db.query_row_cached(sql, [run, helper, principal], |row| row.get::<_, bool>(0));
     match undone.optional()? {
         None => return Ok(Err(Refused::Gone)),
-        Some(true) => return Ok(Ok(Vec::new())),
+        Some(true) => return Ok(Ok(Undone::default())),
         Some(false) => {}
     }
     let before = lists::remembered(db, run)?;
@@ -323,7 +389,10 @@ pub(crate) fn undo<C: Creations>(
     let left = C::undo(&mut kept, before);
     lists::write_changed(db, helper, principal, &kept, &changed)?;
     db.execute("UPDATE helper_run SET undone_at=? WHERE id=?", params![now, run])?;
-    Ok(Ok(left))
+    Ok(Ok(Undone {
+        left,
+        shelved: shelving::remembered(db, run)?,
+    }))
 }
 
 pub(crate) fn usage(db: &Connection, since: i64) -> Result<Usage> {

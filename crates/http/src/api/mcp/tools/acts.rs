@@ -108,6 +108,7 @@ async fn typed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant) -> Result<Type
 
 fn told(answer: &Value) -> String {
     let chapter = answer.get("listedChapter").and_then(Value::as_i64);
+    let named = answer.get("chapterName").and_then(Value::as_str);
     let state = answer.get("state").and_then(Value::as_str).unwrap_or_default();
     match (state, chapter) {
         ("asking", _) => "Asked you first".to_owned(),
@@ -118,7 +119,7 @@ fn told(answer: &Value) -> String {
         ("dismissed", _) => "Left as it was".to_owned(),
         ("edge", _) => "Nowhere further to go".to_owned(),
         (_, Some(chapter)) => format!("Done, in chapter {chapter}"),
-        _ => "Done".to_owned(),
+        _ => named.map_or_else(|| "Done".to_owned(), |name| format!("Done, in {name}")),
     }
 }
 
@@ -148,4 +149,26 @@ pub(super) async fn act<S: Services>(
         json: answer.to_string(),
         count: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_chapter_is_told_by_its_printed_number_or_else_by_its_name() {
+        for (more, said) in [
+            (json!({"listedChapter": 4}), "Done, in chapter 4"),
+            (json!({"chapterName": "The Ferry"}), "Done, in The Ferry"),
+            (json!({"chapterName": "a later chapter"}), "Done, in a later chapter"),
+            (json!({}), "Done"),
+        ] {
+            let mut answer = json!({"state": "done"});
+            let fields = answer.as_object_mut().unwrap();
+            fields.extend(more.as_object().unwrap().clone());
+            assert_eq!(told(&answer), said);
+        }
+    }
 }

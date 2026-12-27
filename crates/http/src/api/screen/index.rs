@@ -22,22 +22,26 @@ pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 }
 
 async fn watch<S: Services>(api: Weak<Api<S>>) -> Option<()> {
-    let mut seen = None;
+    let (mut seen, mut films) = (None, 0);
     let look = Arc::clone(&api.upgrade()?.screen.look);
     loop {
-        let change = api.upgrade()?.plugin_host().await?.next_change(seen);
+        let host = api.upgrade()?.plugin_host().await?;
+        let (change, moved) = (host.next_change(seen), host.next_films(films));
+        drop(host);
         tokio::select! {
             next = change => { seen = Some(next?); }
+            next = moved => { films = next?; }
             () = look.notified() => {}
             () = tokio::time::sleep(EVERY) => {}
         }
+        let began = Instant::now();
         if let Err(stop) = everything(&api.upgrade()?).await {
             tracing::warn!(
                 why = said(&stop),
                 "what the video plugins have could not be put in order"
             );
         }
-        tokio::time::sleep(BETWEEN_LOOKS).await;
+        tokio::time::sleep(BETWEEN_LOOKS.max(began.elapsed())).await;
     }
 }
 

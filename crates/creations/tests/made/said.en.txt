@@ -7,6 +7,7 @@ year-of-books
   On its page, you see the books you finished in the last [year].
 writers-i-like
   When a book is added by the same author as one you’ve finished, it sends you a message.
+  On Home, you see the last [six].
 waited-long
   On Home, you see up to [five] books you haven’t started, added more than [six months] ago.
 sunday-pick
@@ -32,5 +33,8 @@ found-twice
   When you tap “Keep this one”, it joins the books with the same title and author into that one.
   On its page, you see your books with the same title and author, side by side.
 reading-order
-  When you finish a book from [Which list?], it picks [the next one] you haven’t started and sends you a message.
-  On Home, you see up to [twelve] books from [Which list?] you haven’t finished.
+  When you finish a book from [Which collection?], it picks [the next one] you haven’t started and sends you a message.
+  On Home, you see up to [twelve] books from [Which collection?] you haven’t finished.
+keep-finished
+  When you finish a book, it goes into [Which collection?].
+  On Home, you see up to [twelve] books from [Which collection?].
