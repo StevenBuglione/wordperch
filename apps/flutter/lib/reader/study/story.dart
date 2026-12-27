@@ -26,16 +26,20 @@ import 'phone_page.dart';
 import 'place.dart';
 import 'save.dart';
 
-const _lenses = {
-  'meaning': 'Meaning',
-  'simple': 'Simplify',
-  'context': 'Earlier',
-  'people': 'Motives',
-  'reason': 'Reasoning',
-  'analogy': 'Imagery',
-  'terms': 'Terms',
+Map<String, String> _lenses(ReaderStrings w) => {
+  'meaning': w.studyLensMeaning,
+  'simple': w.studyLensSimple,
+  'context': w.studyLensContext,
+  'people': w.studyLensPeople,
+  'reason': w.studyLensReason,
+  'analogy': w.studyLensAnalogy,
+  'terms': w.studyLensTerms,
 };
-const _depths = {'quick': 'Quick', 'standard': 'Story', 'deep': 'Deep'};
+Map<String, String> _depths(ReaderStrings w) => {
+  'quick': w.studyDepthQuick,
+  'standard': w.studyDepthStandard,
+  'deep': w.studyDepthDeep,
+};
 
 class StudyStory extends StatefulWidget {
   const StudyStory(
@@ -243,15 +247,17 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
         final detail = block['kind'] == 'Detail', source = sourceOf(block);
         final value = audio.lines[cursor];
         final label = detail
-            ? 'AI-selected detail'
+            ? w.studyStatusDetail
             : block['ai'] == true
-            ? (explain ? 'AI explanation' : 'AI recap')
+            ? (explain ? w.studyStatusAiExplanation : w.studyStatusAiRecap)
             : explain
-            ? 'Source passage'
-            : 'From your reading';
+            ? w.studyStatusSource
+            : w.studyFromYourReading;
         final serif = block['ai'] != true || !displayOf(context).mobile;
         final mark = audio.word;
-        final scope = inBook ? _scope(request, page.upTo, compact: w) : '';
+        final scope = inBook
+            ? _scope(w, request, page.upTo, compact: true)
+            : '';
         final origin = scope.isEmpty
             ? label
             : detail || block['ai'] == true
@@ -330,10 +336,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             children: [
               if (explain)
                 Options(
-                  _lenses,
+                  _lenses(w),
                   lens,
                   (s) => change({...request, 'lens': s}),
-                  semantics: const {'context': 'Explain earlier context'},
+                  semantics: {'context': w.studyLensContextLabel},
                 )
               else ...[
                 if (inBook)
@@ -353,7 +359,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       ),
                       Flexible(
                         child: text(
-                          _scope(request, page.upTo),
+                          _scope(w, request, page.upTo),
                           15,
                           color: muted,
                           lines: 1,
@@ -362,7 +368,11 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     ],
                   )
                 else ...[
-                  text(_scope(request, page.upTo), tv ? 22 : 15, color: muted),
+                  text(
+                    _scope(w, request, page.upTo),
+                    tv ? 22 : 15,
+                    color: muted,
+                  ),
                   gap(6),
                   text(
                     widget.title,
@@ -384,7 +394,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   )
                 else
                   Options(
-                    _depths,
+                    _depths(w),
                     request['depth'] as String? ?? 'standard',
                     (s) => change({...request, 'depth': s}),
                   ),
@@ -526,7 +536,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                           plan,
                           i,
                           'note',
-                          explain ? 'Save explanation' : 'Save moment',
+                          explain ? w.studySaveExplanation : w.studySaveMoment,
                           widget.kept,
                           key: ValueKey('note$i'),
                         ),
@@ -536,7 +546,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                             plan,
                             i,
                             'card',
-                            'Make flashcard',
+                            w.studyMakeFlashcard,
                             widget.kept,
                             key: ValueKey('card$i'),
                           ),
@@ -547,7 +557,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
               ],
               if (page.withheld > 0)
                 text(
-                  '${page.withheld} unsupported lines left out.',
+                  w.studyLeftOut(page.withheld, page.withheld),
                   tv ? 21 : 14,
                   color: muted,
                   phone: PhoneText.second,
@@ -590,19 +600,21 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     );
   }
 
-  String _scope(Json r, int? end, {ReaderStrings? compact}) {
+  String _scope(ReaderStrings w, Json r, int? end, {bool compact = false}) {
     final chapter = r['chapter'],
         person = r['person'],
         from = r['from'] as int?;
     return [
       if (from != null)
-        'Since you last read${end != null && end > from ? ' · Chapters $from–$end' : ''}'
+        end != null && end > from
+            ? w.studySinceLastReadChapters(from, end)
+            : w.libraryHomeSinceLastRead
       else if (chapter != null)
-        compact?.studyChapter(chapter) ?? 'Chapter $chapter'
-      else if (compact != null && end != null)
-        compact.tvReaderUpToChapter(end)
-      else if (compact == null && person == null)
-        'Previously in',
+        w.studyChapter(chapter)
+      else if (compact && end != null)
+        w.tvReaderUpToChapter(end)
+      else if (!compact && person == null)
+        w.studyPreviouslyIn,
       ?person,
     ].join(' · ');
   }

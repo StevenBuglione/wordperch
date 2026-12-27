@@ -81,7 +81,7 @@ class _ComparisonState extends State<Comparison> {
       }
     } on StudyFailed catch (e) {
       if (mounted) {
-        setState(() => problem = '${e.message} Your original is still here.');
+        setState(() => problem = shownWords.studyCompareStill(e.message));
       }
     } on Object catch (e) {
       if (mounted) {
@@ -89,12 +89,10 @@ class _ComparisonState extends State<Comparison> {
         setState(
           () => problem = switch (e is ApiFailure ? e.code : '') {
             'intelligence_confirmation_required' =>
-              'Not compared. Your original is still here.',
-            'intelligence_limit_spend' =>
-              'Comparing would pass your spending limit. Your original is still here.',
-            _ when known != null => '$known Your original is still here.',
-            _ =>
-              'Couldn’t verify a second answer. Your original is still here.',
+              shownWords.studyCompareNotCompared,
+            'intelligence_limit_spend' => shownWords.studyCompareSpend,
+            _ when known != null => shownWords.studyCompareStill(known),
+            _ => shownWords.studyCompareFailed,
           },
         );
       }
@@ -259,7 +257,7 @@ class _AnswerState extends State<_Answer> {
                 widget.plan,
                 i,
                 'note',
-                'Save to Notes',
+                context.words.studySaveToNotes,
                 widget.kept,
                 key: ValueKey(i),
               ),
@@ -276,7 +274,7 @@ class _Cost extends StatelessWidget {
   final ValueChanged<bool> answer;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final tv = displayOf(context).couch, w = context.words;
     final shared = plan.billing == sharedProgram;
     final credit =
         !shared &&
@@ -287,32 +285,38 @@ class _Cost extends StatelessWidget {
         currency = plan.cost?['currency'] as String?;
     final service = plan.recipient;
     final button = shared
-        ? 'Compare with $service'
+        ? w.optionsCompareWith(service)
         : !credit
-        ? 'Uses your $service plan'
+        ? w.studyCompareUsesPlan(service)
         : currency == null
-        ? 'Compare on your $service account'
+        ? w.studyCompareOnAccount(service)
         : estimate != null
         ? (estimate > 0 && estimate < 50
-              ? 'Compare for under ${spendText(50, currency)}'
-              : 'Compare for ~${spendText(estimate, currency)}')
+              ? w.studyCompareForUnder(spendText(50, currency))
+              : w.studyCompareForAbout(spendText(estimate, currency)))
         : ceiling != null
-        ? 'Compare for up to ${spendText(ceiling, currency)}'
-        : 'Compare on your $service account';
+        ? w.studyCompareForUpTo(spendText(ceiling, currency))
+        : w.studyCompareOnAccount(service);
     final pays = shared
-        ? 'Your server’s owner provides it, so it costs you nothing.'
+        ? w.studyComparePaysOwner
         : !credit
-        ? 'It counts toward your $service plan’s limits.'
+        ? w.studyComparePaysPlan(service)
         : ceiling != null && currency != null
-        ? 'Your $service credits pay for it, never more than ${spendText(ceiling, currency)} with your first answer.'
-        : 'Your $service account pays for it at its own rates.';
+        ? w.studyComparePaysCredits(service, spendText(ceiling, currency))
+        : w.studyComparePaysAccount(service);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        text('Compare with ${plan.answerLabel}?', tv ? 29 : 20, bold: true),
+        text(
+          w.studyCompareWith('${plan.answerLabel}'),
+          tv ? 29 : 20,
+          bold: true,
+        ),
         gap(12),
         text(
-          'Sends the same passages to $service${shared ? '' : ' on your account'}. $pays Your first answer isn’t asked again.',
+          shared
+              ? w.studyCompareDetailShared(service, pays)
+              : w.studyCompareDetail(service, pays),
           tv ? 23 : 16,
           height: 1.4,
           phone: PhoneText.body,

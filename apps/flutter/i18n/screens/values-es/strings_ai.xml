@@ -425,4 +425,25 @@
     <string name="ai_look_answered_done">Hizo lo que respondiste</string>
     <string name="ai_look_yours_stayed">Lo cambiaste antes, así que se quedaron tus palabras</string>
     <string name="ai_look_unchanged">Todavía no ha cambiado nada</string>
+    <string name="ai_usage_reported">Costo informado · %1$s</string>
+    <string name="ai_usage_unknown">Costo desconocido · %1$s</string>
+    <string name="ai_usage_plan">Mira %1$s para ver las solicitudes hechas con tu plan de ChatGPT.</string>
+    <string name="ai_usage_day_spent">Has usado %1$s solicitudes de IA en las últimas 24 horas. Tus libros, notas y fuentes siguen funcionando.</string>
+    <string name="ai_usage_month_spent">Has usado %1$s solicitudes de IA en los últimos 30 días. Tus libros, notas y fuentes siguen funcionando.</string>
+    <string name="ai_usage_day_near">Has usado %1$s de %2$s solicitudes de IA de las últimas 24 horas.</string>
+    <string name="ai_usage_month_near">Has usado %1$s de %2$s solicitudes de IA de los últimos 30 días.</string>
+    <string name="ai_usage_over">Otra solicitud podría superar tu límite de gasto diario.</string>
+    <string name="ai_usage_close">Estás cerca de tu límite de gasto diario.</string>
+    <string name="ai_receipt_compared">Comparada con la respuesta de %1$s</string>
+    <string name="ai_receipt_unconfirmed">%1$s todavía no ha confirmado esta solicitud.</string>
+    <string name="ai_receipt_unchecked">No se pudo comprobar ese recibo.</string>
+    <string name="ai_consent_unchecked">No se pudo comprobar. Inténtalo de nuevo.</string>
+    <string name="ai_consent_reopen">%1$s Vuelve a abrirlo para ver tus límites actuales.</string>
+    <string name="ai_model_automatic">Automático · %1$s</string>
+    <plurals name="ai_model_overrides">
+        <item quantity="one">%1$d excepción</item>
+        <item quantity="other">%1$d excepciones</item>
+    </plurals>
+    <string name="ai_model_everywhere">Todas las funciones usan %1$s, salvo que elijas otro modelo en Por función.</string>
+    <string name="ai_model_by_default">Las funciones usan tu modelo predeterminado, salvo que elijas otro en Por función.</string>
 </resources>

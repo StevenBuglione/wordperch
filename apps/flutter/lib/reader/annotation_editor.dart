@@ -259,8 +259,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (await canLeave() && mounted) leavePage(context, false);
   }
 
-  Future<void> option(String name) async {
-    if (name == 'History') {
+  Future<void> option(NoteOption chosen) async {
+    if (chosen == NoteOption.history) {
       if (dirty) {
         toast(context, context.words.clientSaveThisNoteBeforeOpeningItsHistory);
         return;
@@ -275,7 +275,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           mounted) {
         leavePage(context, true);
       }
-    } else if (name == 'Delete') {
+    } else if (chosen == NoteOption.delete) {
       if (!await confirmNote(
             context,
             context.words.clientDeleteThisNote,
@@ -481,18 +481,18 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                         icon: const WpGlyph(Icons.undo),
                       ),
                       if (widget.original != null && !saving)
-                        GlassMenuButton<String>(
+                        GlassMenuButton<NoteOption>(
                           label: context.words.notesNoteOptions,
                           choose: option,
                           width: 520,
                           items: [
                             GlassMenuItem(
-                              'History',
+                              NoteOption.history,
                               context.words.clientVersionHistory,
                               Icons.history,
                             ),
                             GlassMenuItem(
-                              'Delete',
+                              NoteOption.delete,
                               context.words.clientDeleteNote,
                               Icons.delete_outline,
                               destructive: true,
@@ -577,6 +577,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                     displayOf(context),
                                     scroll,
                                     plainHint: format.hint(context.words),
+                                    headingHint: context.words.pagesHintHeading,
                                     focus: fieldFocus,
                                     autoFocus:
                                         autoFocus && format == EntryFormat.note,

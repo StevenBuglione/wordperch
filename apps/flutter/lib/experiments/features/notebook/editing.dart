@@ -343,3 +343,21 @@ class _ChooseState extends State<ChooseNote> {
     );
   }
 }
+
+extension on BlockKind {
+  String get label => switch (this) {
+    BlockKind.paragraph => 'Paragraph',
+    BlockKind.heading => 'Heading',
+    BlockKind.list => 'List',
+    BlockKind.ordered => 'Numbered list',
+    BlockKind.checklist => 'Checklist',
+    BlockKind.callout => 'Callout',
+    BlockKind.divider => 'Divider',
+    BlockKind.passage => 'Book passage',
+    BlockKind.link => 'Link to note',
+    BlockKind.character => 'Link to character',
+    BlockKind.table => 'Table',
+    BlockKind.research => 'Research view',
+    BlockKind.prompt => 'Study question',
+  };
+}

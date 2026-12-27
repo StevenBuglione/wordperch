@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/note_overlay.dart';
 import 'package:wordperch_playground/data/offline/notes.dart';
+import 'package:wordperch_playground/data/offline/replay.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/reader/components.dart' show humanError;
 
@@ -83,7 +84,7 @@ void main() {
       await queue.change('b', 'n', 'local', 1, 'old');
       expect(queue.waiting.single['input'], {...input, 'body': 'local'});
       expect(queue.overBook('b', []).single['body'], 'local');
-      final row = queue.overNotebook([]).single;
+      final row = queue.overNotebook([], (chapter) => '$chapter').single;
       expect(row['kind'], 'note');
       expect(row['href'], 'c.xhtml#1');
       await queue.delete('b', 'n', 'local');
@@ -125,7 +126,7 @@ void main() {
       expect(queue.waiting.single['kind'], 'delete');
       expect(queue.overBook('b', [annotation]), isEmpty);
       respond = (v) async => throw const ApiFailure(404, 'note_not_found');
-      final alerts = <String>[];
+      final alerts = <QueueNotice>[];
       queue.notice = alerts.add;
       await queue.send();
       expect(queue.waiting, isEmpty);
@@ -134,7 +135,7 @@ void main() {
   );
   test('notes on a book that can’t be opened wait for it, hold up nothing '
       'else and go once', () async {
-    final alerts = <String>[];
+    final alerts = <QueueNotice>[];
     queue.notice = alerts.add;
     var open = false;
     final sent = <String>[];
@@ -152,7 +153,7 @@ void main() {
     expect(queue.waiting.map((op) => op['id']), ['n', 'second']);
     expect(sent, hasLength(1));
     expect(queue.pending, isFalse);
-    expect(alerts, [startsWith('Notes on a book you can’t open right now')]);
+    expect(alerts, [(trouble: QueueTrouble.notesClosed, count: 1)]);
 
     await queue.reload();
     await pumpEventQueue();

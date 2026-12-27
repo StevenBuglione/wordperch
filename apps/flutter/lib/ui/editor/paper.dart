@@ -1,22 +1,20 @@
 import 'dart:convert';
 
 enum BlockKind {
-  paragraph('Paragraph'),
-  heading('Heading'),
-  list('List'),
-  ordered('Numbered list'),
-  checklist('Checklist'),
-  callout('Callout'),
-  divider('Divider'),
-  passage('Book passage'),
-  link('Link to note'),
-  character('Link to character'),
-  table('Table'),
-  research('Research view'),
-  prompt('Study question');
+  paragraph,
+  heading,
+  list,
+  ordered,
+  checklist,
+  callout,
+  divider,
+  passage,
+  link,
+  character,
+  table,
+  research,
+  prompt;
 
-  const BlockKind(this.label);
-  final String label;
   bool get custom => index >= passage.index;
 }
 

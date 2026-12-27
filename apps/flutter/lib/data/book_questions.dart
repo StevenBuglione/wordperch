@@ -4,19 +4,20 @@ import '../domain/book_answer.dart';
 import 'api.dart';
 import 'api/models.g.dart' show AskRequest;
 
-const passageQuestion =
-    'Explain the first passage in plain language. Why does it matter?';
-
 class BookQuestions {
   const BookQuestions(this.api, this.reader, this.book);
   final Api api;
   final String reader, book;
 
-  Future<BookAnswer> explain(String note, Completer<void> stop) {
+  Future<BookAnswer> explain(
+    String note,
+    String question,
+    Completer<void> stop,
+  ) {
     if (note.isEmpty || note.length > 256) {
       throw const ApiFailure(400, 'invalid_question');
     }
-    return _send(AskRequest(question: passageQuestion, noteId: note), stop);
+    return _send(AskRequest(question: question, noteId: note), stop);
   }
 
   Future<BookAnswer> ask(

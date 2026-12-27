@@ -2,6 +2,18 @@ import 'dart:async';
 
 import 'storage.dart';
 
+enum QueueTrouble {
+  noteUnsaved,
+  noteWaiting,
+  noteChanged,
+  notesClosed,
+  notesRefused,
+  cardsWaiting,
+  cardChanged,
+}
+
+typedef QueueNotice = ({QueueTrouble trouble, int count});
+
 abstract class Replay {
   final _events = StreamController<void>.broadcast();
   Stream<void> get events => _events.stream;
@@ -10,8 +22,8 @@ abstract class Replay {
   int _delay = 2;
   Timer? _retry;
   void Function()? _cancel;
-  void Function(String message)? notice;
-  String get storageMessage;
+  void Function(QueueNotice notice)? notice;
+  QueueTrouble get unstored;
   bool get pending;
   Future<void> send();
   void changes() {
@@ -32,7 +44,7 @@ abstract class Replay {
       changes();
       sync();
     } on StorageFailure {
-      if (active && pending) notice?.call(storageMessage);
+      if (active && pending) notice?.call((trouble: unstored, count: 1));
     }
   }
 
@@ -51,7 +63,7 @@ abstract class Replay {
     try {
       await storage.drain(send);
     } on Object catch (_) {
-      if (active) notice?.call(storageMessage);
+      if (active) notice?.call((trouble: unstored, count: 1));
     } finally {
       _busy = false;
       if (active && pending) {

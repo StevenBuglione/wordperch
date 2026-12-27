@@ -9,8 +9,8 @@ String get aiNotOnThisTv => shownWords.tvAiOff;
 String? aiRefusal(String code) =>
     code == 'permission_denied' ? aiTurnedOff : aiProblem(code);
 
-String? aiProblem(String code) {
-  final w = shownWords;
+String? aiProblem(String code, [ReaderStrings? words]) {
+  final w = words ?? shownWords;
   return switch (code) {
     'tv_ai_off' || 'tv_ai_by_use_off' => aiNotOnThisTv,
     'ai_project_full' => w.aiProjectLimit,
@@ -84,9 +84,9 @@ String? _named(ReaderStrings w, String code) {
 }
 
 String told(ReaderStrings w, String? code, String message) =>
-    w.asWritten || code == null ? message : _told(w, code);
+    w.asWritten || code == null ? message : _told(w, code) ?? message;
 
-String _told(ReaderStrings w, String code) => switch (code) {
+String? _told(ReaderStrings w, String code) => switch (code) {
   'permission_denied' => w.aiProblemTurnedOff,
   'ai_message_too_long' => tooLong,
   'server_restarted' => w.aiToldRestarted,
@@ -113,5 +113,6 @@ String _told(ReaderStrings w, String code) => switch (code) {
   'sign_in_required' => w.aiToldSignIn,
   'codex_voice_off' => w.aiToldVoiceOff,
   'codex_voice_unavailable' => w.aiToldVoiceUnavailable,
-  _ => aiProblem(code) ?? w.aiToldServer,
+  'server_error' => w.aiToldServer,
+  _ => aiProblem(code, w),
 };

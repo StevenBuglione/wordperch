@@ -425,4 +425,25 @@
     <string name="ai_look_answered_done">Did what you answered</string>
     <string name="ai_look_yours_stayed">You changed it first, so your words stayed</string>
     <string name="ai_look_unchanged">Nothing is changed yet</string>
+    <string name="ai_usage_reported">Reported cost · %1$s</string>
+    <string name="ai_usage_unknown">Cost unknown · %1$s</string>
+    <string name="ai_usage_plan">Check %1$s for requests made with your ChatGPT plan.</string>
+    <string name="ai_usage_day_spent">You’ve used %1$s AI requests in the last 24 hours. Your books, notes and sources still work.</string>
+    <string name="ai_usage_month_spent">You’ve used %1$s AI requests in the last 30 days. Your books, notes and sources still work.</string>
+    <string name="ai_usage_day_near">You’ve used %1$s of %2$s AI requests for the last 24 hours.</string>
+    <string name="ai_usage_month_near">You’ve used %1$s of %2$s AI requests for the last 30 days.</string>
+    <string name="ai_usage_over">Another request could exceed your daily spending limit.</string>
+    <string name="ai_usage_close">You’re close to your daily spending limit.</string>
+    <string name="ai_receipt_compared">Compared with the answer from %1$s</string>
+    <string name="ai_receipt_unconfirmed">%1$s still hasn’t confirmed this request.</string>
+    <string name="ai_receipt_unchecked">Couldn’t check that receipt.</string>
+    <string name="ai_consent_unchecked">Couldn’t check. Try again.</string>
+    <string name="ai_consent_reopen">%1$s Reopen to check your latest limits.</string>
+    <string name="ai_model_automatic">Automatic · %1$s</string>
+    <plurals name="ai_model_overrides">
+        <item quantity="one">%1$d override</item>
+        <item quantity="other">%1$d overrides</item>
+    </plurals>
+    <string name="ai_model_everywhere">Every feature uses %1$s unless you choose another model under By feature.</string>
+    <string name="ai_model_by_default">Features use your default model unless you choose another under By feature.</string>
 </resources>

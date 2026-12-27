@@ -76,7 +76,9 @@ void main() {
     );
     expect(job.detail(_en, 0), said);
     expect(job.detail(_es, 0), _es.aiToldNotesFull);
-    expect(told(_es, 'something_new', said), _es.aiToldServer);
+    expect(told(_es, 'server_error', said), _es.aiToldServer);
+    expect(told(_es, 'something_new', said), said);
+    expect(told(_es, 'claude_busy', said), _es.aiProblemBusy('Claude'));
     expect(told(_es, null, said), said);
   });
 

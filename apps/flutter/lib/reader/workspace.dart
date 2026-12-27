@@ -80,6 +80,7 @@ import 'notebook/doors.dart';
 import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
+import 'notes/queue_words.dart';
 import 'notes/writing.dart';
 import 'over_reader.dart';
 import 'player_pull.dart';
@@ -745,8 +746,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
-    session.resumePending((message) {
-      if (mounted) toast(context, message);
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();

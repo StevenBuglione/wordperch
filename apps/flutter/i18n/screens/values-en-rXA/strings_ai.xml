@@ -403,4 +403,25 @@
     <string name="ai_look_answered_done">⟦Đîđ ŵĥåţ ýöû åñšŵéŕéđ ŏñé ţŵ⟧</string>
     <string name="ai_look_yours_stayed">⟦Ýöû çĥåñĝéđ îţ ƒîŕšţ, šö ýöûŕ ŵöŕđš šţåýéđ ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="ai_look_unchanged">⟦Ñöţĥîñĝ îš çĥåñĝéđ ýéţ ŏñé ţŵŏ⟧</string>
+    <string name="ai_usage_reported">⟦Ŕéþöŕţéđ çöšţ · %1$s ŏñé ţ⟧</string>
+    <string name="ai_usage_unknown">⟦Çöšţ ûñķñöŵñ · %1$s ŏñé⟧</string>
+    <string name="ai_usage_plan">⟦Çĥéçķ %1$s ƒöŕ ŕéǫûéšţš ɱåđé ŵîţĥ ýöûŕ ÇĥåţĜÞŢ þļåñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_usage_day_spent">⟦Ýöû’ʋé ûšéđ %1$s ÅÎ ŕéǫûéšţš îñ ţĥé ļåšţ 24 ĥöûŕš. Ýöûŕ ƀööķš, ñöţéš åñđ šöûŕçéš šţîļļ ŵöŕķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="ai_usage_month_spent">⟦Ýöû’ʋé ûšéđ %1$s ÅÎ ŕéǫûéšţš îñ ţĥé ļåšţ 30 đåýš. Ýöûŕ ƀööķš, ñöţéš åñđ šöûŕçéš šţîļļ ŵöŕķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="ai_usage_day_near">⟦Ýöû’ʋé ûšéđ %1$s öƒ %2$s ÅÎ ŕéǫûéšţš ƒöŕ ţĥé ļåšţ 24 ĥöûŕš. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="ai_usage_month_near">⟦Ýöû’ʋé ûšéđ %1$s öƒ %2$s ÅÎ ŕéǫûéšţš ƒöŕ ţĥé ļåšţ 30 đåýš. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
+    <string name="ai_usage_over">⟦Åñöţĥéŕ ŕéǫûéšţ çöûļđ éхçééđ ýöûŕ đåîļý šþéñđîñĝ ļîɱîţ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</string>
+    <string name="ai_usage_close">⟦Ýöû’ŕé çļöšé ţö ýöûŕ đåîļý šþéñđîñĝ ļîɱîţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="ai_receipt_compared">⟦Çöɱþåŕéđ ŵîţĥ ţĥé åñšŵéŕ ƒŕöɱ %1$s ŏñé ţŵŏ ţ⟧</string>
+    <string name="ai_receipt_unconfirmed">⟦%1$s šţîļļ ĥåšñ’ţ çöñƒîŕɱéđ ţĥîš ŕéǫûéšţ. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="ai_receipt_unchecked">⟦Çöûļđñ’ţ çĥéçķ ţĥåţ ŕéçéîþţ. ŏñé ţŵŏ⟧</string>
+    <string name="ai_consent_unchecked">⟦Çöûļđñ’ţ çĥéçķ. Ţŕý åĝåîñ. ŏñé ţŵŏ⟧</string>
+    <string name="ai_consent_reopen">⟦%1$s Ŕéöþéñ ţö çĥéçķ ýöûŕ ļåţéšţ ļîɱîţš. ŏñé ţŵŏ ţĥŕ⟧</string>
+    <string name="ai_model_automatic">⟦Åûţöɱåţîç · %1$s ŏñé⟧</string>
+    <plurals name="ai_model_overrides">
+        <item quantity="one">⟦%1$d öʋéŕŕîđé ŏñé⟧</item>
+        <item quantity="other">⟦%1$d öʋéŕŕîđéš ŏñé⟧</item>
+    </plurals>
+    <string name="ai_model_everywhere">⟦Éʋéŕý ƒéåţûŕé ûšéš %1$s ûñļéšš ýöû çĥööšé åñöţĥéŕ ɱöđéļ ûñđéŕ Ɓý ƒéåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <string name="ai_model_by_default">⟦Ƒéåţûŕéš ûšé ýöûŕ đéƒåûļţ ɱöđéļ ûñļéšš ýöû çĥööšé åñöţĥéŕ ûñđéŕ Ɓý ƒéåţûŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧</string>
 </resources>

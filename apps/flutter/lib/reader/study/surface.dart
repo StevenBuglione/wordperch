@@ -181,19 +181,16 @@ class _StudySurfaceState extends State<StudySurface> {
             e is ApiFailure &&
             e.code == 'intelligence_account_required';
         error = canRestore
-            ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
+            ? shownWords.studyUnavailableOutage
             : restore != null
-            ? 'This answer expired or couldn’t be verified. No new request was sent to a model.'
+            ? shownWords.studyUnavailableExpired
             : switch (e is ApiFailure ? e.code : '') {
                 'permission_denied' => aiTurnedOff,
                 'intelligence_confirmation_required' =>
-                  'This model needs approval before it can use your passages.',
-                'intelligence_conflict' =>
-                  'Your reading or model settings changed. Start again to use the latest version.',
-                'study_unchecked' =>
-                  'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
-                'provider_grant_required' =>
-                  'Your AI settings changed. You can still review the original passages, or start again.',
+                  shownWords.studyErrorConfirmation,
+                'intelligence_conflict' => shownWords.studyErrorConflict,
+                'study_unchecked' => shownWords.studyErrorUnproven,
+                'provider_grant_required' => shownWords.studyErrorSettings,
                 _ => humanError(e),
               };
       });
@@ -353,8 +350,8 @@ class _StudySurfaceState extends State<StudySurface> {
               returning != null
                   ? context.words.clientReopeningYourReview
                   : switch (request['mode']) {
-                      'recap' => 'Looking at what you’ve read…',
-                      _ => 'Reading your passage…',
+                      'recap' => context.words.studyRecapLooking,
+                      _ => context.words.studyReadingPassage,
                     },
               size,
               color: muted,

@@ -11,20 +11,18 @@ import '../data/offline/storage.dart';
 import '../domain/note_facts.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
+import 'i18n/language.dart';
 
 enum NoteFilter {
-  all('All notes'),
-  note('Notes'),
-  highlight('Highlights'),
-  question('Questions'),
-  quote('Quotes'),
-  pinned('Pinned'),
-  study('Study'),
-  due('Due for review'),
-  unplaced('Needs a passage');
-
-  const NoteFilter(this.label);
-  final String label;
+  all,
+  note,
+  highlight,
+  question,
+  quote,
+  pinned,
+  study,
+  due,
+  unplaced,
 }
 
 class NotebookIndex extends ChangeNotifier {
@@ -46,6 +44,9 @@ class NotebookIndex extends ChangeNotifier {
       }
     });
   }
+  static String _named(int? chapter) => chapter == null
+      ? shownWords.notesKindHighlight
+      : shownWords.notesChapter(chapter);
   final Notebook repository;
   late final pins = NotePins(
     platformStore(),
@@ -75,7 +76,8 @@ class NotebookIndex extends ChangeNotifier {
   final _remote = <String, Json>{};
   void _project() {
     final visible =
-        repository.notes.queue?.overNotebook(_remote.values) ?? _remote.values;
+        repository.notes.queue?.overNotebook(_remote.values, _named) ??
+        _remote.values;
     catalog = NoteCatalog(visible);
     notifyListeners();
   }

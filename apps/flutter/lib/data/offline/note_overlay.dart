@@ -31,7 +31,10 @@ extension NoteOverlay on NoteQueue {
     return notes.values.toList();
   }
 
-  List<Json> overNotebook(Iterable<Json> remote) {
+  List<Json> overNotebook(
+    Iterable<Json> remote,
+    String Function(int? chapter) named,
+  ) {
     final entries = {
       for (final n in remote)
         if (!removed.contains(n['id'])) n['id'] as String: n,
@@ -53,15 +56,13 @@ extension NoteOverlay on NoteQueue {
             'kind': kind,
         };
       } else if (insert) {
-        final chapter = item['chapter'] == null
-            ? null
-            : 'Chapter ${item['chapter']}';
+        final chapter = item['chapter'] as int?;
         entries[id] = {
           'id': id,
           'bookId': item['bookId'],
-          'title': chapter ?? 'Highlight',
+          'title': named(chapter),
           'bookTitle': titles[item['bookId']] ?? '',
-          'chapter': chapter ?? item['href'],
+          'chapter': chapter == null ? item['href'] : named(chapter),
           'body': body,
           'kind': kind,
           'quote': item['quote'],

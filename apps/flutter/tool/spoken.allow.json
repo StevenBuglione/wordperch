@@ -73,6 +73,9 @@
       "docker compose exec wordperch wordperch {}": "a command to type",
       "./start {}": "a command to type"
     },
+    "lib/domain/model_usage.dart": {
+      "{} UTC": "a time zone’s name"
+    },
     "lib/domain/model_words.dart": {
       "(?:picks|chooses|selects) (?:the|a|your) model": "looked for in a provider’s own text",
       "more (?:of your )?(?:usage|limits?)|(?:usage|limits?) (?:\\S+ ){0,3}faster|higher usage": "looked for in a provider’s own text"
@@ -99,6 +102,14 @@
       "Summary": "names of parts in a card’s format",
       "Flashcard": "names of parts in a card’s format",
       "root = Stack([{}])": "names of parts in a card’s format"
+    },
+    "lib/domain/proposal/validation.dart": {
+      "Link": "a part’s name in the model’s own format",
+      "Title": "a part’s name in the model’s own format",
+      "Tag": "a part’s name in the model’s own format",
+      "Summary": "a part’s name in the model’s own format",
+      "Flashcard": "a part’s name in the model’s own format",
+      "Layout": "a part’s name in the model’s own format"
     },
     "lib/domain/reading_question.dart": {
       "Selected passage": "sent to the server with the question, not shown"
@@ -213,6 +224,13 @@
       "Connections": "kinds of block the server names",
       "Highlights": "kinds of block the server names"
     },
+    "lib/reader/study/story.dart": {
+      "Detail": "a part’s kind in the server’s answer",
+      "Evidence": "a part’s kind in the server’s answer"
+    },
+    "lib/reader/thinking/words.dart": {
+      "{} the book{}": "the server’s own text, looked for in its answers"
+    },
     "lib/reader/typefaces.dart": {
       "Han": "the name of a script, never shown"
     },
@@ -265,34 +283,5 @@
       "Rose": "names used only by the archived Playground"
     }
   },
-  "left": {
-    "lib/data/book_questions.dart": 1,
-    "lib/data/offline/cards.dart": 2,
-    "lib/data/offline/note_overlay.dart": 2,
-    "lib/data/offline/notes.dart": 6,
-    "lib/domain/model_usage.dart": 32,
-    "lib/domain/proposal/validation.dart": 6,
-    "lib/domain/spending.dart": 3,
-    "lib/reader/annotation_editor.dart": 2,
-    "lib/reader/debrief.dart": 4,
-    "lib/reader/intelligence/consent.dart": 12,
-    "lib/reader/intelligence/free_options.dart": 2,
-    "lib/reader/intelligence/model_controls.dart": 4,
-    "lib/reader/intelligence/model_overview.dart": 8,
-    "lib/reader/intelligence/recent_activity.dart": 3,
-    "lib/reader/intelligence/usage_section.dart": 9,
-    "lib/reader/note_handoff.dart": 1,
-    "lib/reader/note_review.dart": 8,
-    "lib/reader/notebook_index.dart": 9,
-    "lib/reader/notes/writing_bar.dart": 2,
-    "lib/reader/study/answer_receipt.dart": 5,
-    "lib/reader/study/comparison.dart": 20,
-    "lib/reader/study/models.dart": 3,
-    "lib/reader/study/note_tabs.dart": 4,
-    "lib/reader/study/story.dart": 26,
-    "lib/reader/study/surface.dart": 8,
-    "lib/ui/editor/accessible_page.dart": 1,
-    "lib/ui/editor/manuscript_view.dart": 2,
-    "lib/ui/editor/paper.dart": 13
-  }
+  "left": {}
 }

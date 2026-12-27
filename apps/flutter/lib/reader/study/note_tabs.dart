@@ -34,8 +34,10 @@ class NoteTabs extends StatefulWidget {
   State<NoteTabs> createState() => _NoteTabsState();
 }
 
+enum _NoteTab { note, explain, practice }
+
 class _NoteTabsState extends State<NoteTabs> {
-  String tab = 'Note';
+  _NoteTab tab = _NoteTab.note;
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
@@ -47,17 +49,17 @@ class _NoteTabsState extends State<NoteTabs> {
         book != null &&
         placedPassage(n) &&
         !anchoredElsewhere(n);
-    final active = !allowed && tab == 'Explain' ? 'Note' : tab;
-    void choose(String name) {
+    final active = !allowed && tab == _NoteTab.explain ? _NoteTab.note : tab;
+    void choose(_NoteTab name) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => tab = name);
     }
 
     final w = context.words;
     final labels = {
-      'Note': w.notesTabNote,
-      if (allowed) 'Explain': w.notesTabExplain,
-      'Practice': w.notesTabPractice,
+      _NoteTab.note: w.notesTabNote,
+      if (allowed) _NoteTab.explain: w.notesTabExplain,
+      _NoteTab.practice: w.notesTabPractice,
     };
     final segments = widget.reading && displayOf(context).mobile;
     final strip = Padding(
@@ -72,7 +74,7 @@ class _NoteTabsState extends State<NoteTabs> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: GlassSurface(
-                  child: ReaderSegments<String>(
+                  child: ReaderSegments<_NoteTab>(
                     tabs: true,
                     values: labels,
                     selected: active,
@@ -91,11 +93,14 @@ class _NoteTabsState extends State<NoteTabs> {
       fit: StackFit.expand,
       children: [
         Offstage(
-          offstage: active != 'Note',
-          child: ExcludeFocus(excluding: active != 'Note', child: widget.child),
+          offstage: active != _NoteTab.note,
+          child: ExcludeFocus(
+            excluding: active != _NoteTab.note,
+            child: widget.child,
+          ),
         ),
-        if (active == 'Practice') _Practice(n),
-        if (active == 'Explain')
+        if (active == _NoteTab.practice) _Practice(n),
+        if (active == _NoteTab.explain)
           StudySurface(
             widget.session,
             book!,
@@ -103,7 +108,7 @@ class _NoteTabsState extends State<NoteTabs> {
             {'mode': 'explain', 'noteId': n['id']},
             note: n,
             key: ValueKey((n['id'], n['revision'])),
-            onClose: () => choose('Note'),
+            onClose: () => choose(_NoteTab.note),
           ),
       ],
     );
@@ -119,7 +124,7 @@ class _NoteTabsState extends State<NoteTabs> {
   }
 }
 
-(String, String) recallPrompt(Json item) {
+(String, String) recallPrompt(ReaderStrings w, Json item) {
   final entry = StudyEntry.parse(item['body'] as String? ?? '');
   if (entry.format != EntryFormat.note) {
     return (entry.front.trim(), entry.back.trim());
@@ -141,7 +146,7 @@ class _NoteTabsState extends State<NoteTabs> {
   }
   return (
     best == null
-        ? 'What did you save here?'
+        ? w.notesRecallFallback
         : headline.replaceRange(best.start, best.end, '_____'),
     headline,
   );
@@ -159,7 +164,7 @@ class _PracticeState extends State<_Practice> {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    final (prompt, answer) = recallPrompt(widget.item);
+    final (prompt, answer) = recallPrompt(context.words, widget.item);
     final phone = displayOf(context).mobile;
     final recall =
         phone &&

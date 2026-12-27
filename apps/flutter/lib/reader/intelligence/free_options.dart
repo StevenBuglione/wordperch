@@ -74,7 +74,7 @@ class FreeOptions extends StatelessWidget {
               ),
               SettingsItem(
                 context.words.settingsFreeModel,
-                detail: state.freeModel ?? 'Server’s choice',
+                detail: state.freeModel ?? context.words.settingsServersChoice,
                 disclose: true,
                 onTap: () async {
                   final name = await showPanel<String>(
@@ -133,7 +133,7 @@ class _FreeNameState extends State<_FreeName> {
           decoration: InputDecoration(
             hintText: context.words.settingsFreeModelHint,
             errorText: name.isNotEmpty && !valid
-                ? 'A free model’s name ends in :free.'
+                ? context.words.settingsFreeModelInvalid
                 : null,
           ),
         ),
