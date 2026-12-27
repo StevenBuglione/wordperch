@@ -83,7 +83,7 @@ typedef _Words = ({
 const _spanish = (
   language: 'es',
   library: 'Biblioteca',
-  search: 'Busca en tu biblioteca',
+  search: 'Buscar libros',
   author: 'Autor',
   books: '20 libros',
   few: '5 libros',
