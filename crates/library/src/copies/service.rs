@@ -16,6 +16,11 @@ impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn several(db: &Connection, work: &str, principal: &str) -> rusqlite::Result<bool> {
+        super::several(db, work, principal)
+    }
+
+    #[inline]
     fn last_read(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<Vec<String>> {
         super::last_read(db, principal, work)
     }

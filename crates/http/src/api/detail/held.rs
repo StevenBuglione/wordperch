@@ -59,13 +59,6 @@ fn told(copies: Vec<Held>, libraries: &[(String, String)], silent: &[(String, St
 }
 
 pub(super) async fn copies<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<Vec<BookCopy>, Stop> {
-    let (principal, id) = (reader.grant.id.clone(), book.to_owned());
-    let several = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCopies::candidates(db, &id, &principal, None)?.len() > 1)))
-        .await?;
-    if !several {
-        return Ok(Vec::new());
-    }
     let upstream = combined(api, reader).await?;
     let missed: Vec<String> = upstream
         .missed
