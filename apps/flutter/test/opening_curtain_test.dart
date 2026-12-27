@@ -49,7 +49,7 @@ Widget _curtain(_Page page, Widget child, {bool signIn = false}) =>
       ),
     );
 
-Widget _warming(_Page page, List<WarmStep> steps, {bool library = true}) =>
+Widget _warming(_Page? page, List<WarmStep> steps, {bool library = true}) =>
     Directionality(
       textDirection: TextDirection.ltr,
       child: QuietWarmUp(
@@ -202,6 +202,22 @@ void main() {
     expect(page.steps.last, 'pages');
     await _pass(tester, 3000);
     expect(page.steps, hasLength(6), reason: 'nothing is left to do');
+  });
+
+  testWidgets('an app without an opening does only what a page asks for', (
+    tester,
+  ) async {
+    final done = <String>[];
+    WarmStep step(String name) => WarmStep(name, () async {
+      done.add(name);
+      return true;
+    });
+    await tester.pumpWidget(_warming(null, [step('menu')]));
+    QuietWarmUp.of(tester.element(find.text('Home')))!.ask(step('pages'));
+    await _pass(tester, 700);
+    expect(done, isEmpty);
+    await _pass(tester, 2000);
+    expect(done, ['pages']);
   });
 
   testWidgets('nothing is warmed without the graphics chip', (tester) async {

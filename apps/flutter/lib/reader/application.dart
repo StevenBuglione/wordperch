@@ -160,7 +160,7 @@ class _ReaderApplication extends State<ReaderApplication>
       handOver: perch.takeOver,
       child: QuietWarmUp(opening, child: child),
     ),
-    _ => child,
+    _ => QuietWarmUp(null, child: child),
   };
 
   Widget _edged(Color canvas, Widget child) {

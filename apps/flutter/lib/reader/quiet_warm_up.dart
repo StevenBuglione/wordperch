@@ -20,7 +20,7 @@ class QuietWarmUp extends StatefulWidget {
     this.steps = warmUpSteps,
     super.key,
   });
-  final PageOpening opening;
+  final PageOpening? opening;
   final List<WarmStep> steps;
   final Widget child;
 
@@ -38,7 +38,7 @@ class QuietWarmUp extends StatefulWidget {
 
 class _QuietWarmUpState extends State<QuietWarmUp> implements QuietWork {
   late final List<WarmStep> _left = [
-    if (!widget.opening.plain) ...widget.steps,
+    if (widget.opening case final opening? when !opening.plain) ...widget.steps,
   ];
   Timer? _rest;
   int _turn = 0;
@@ -88,7 +88,7 @@ class _QuietWarmUpState extends State<QuietWarmUp> implements QuietWork {
     if (page.library && !_begun) {
       _begun = true;
       unawaited(
-        widget.opening.gone.then((_) {
+        (widget.opening?.gone ?? Future<void>.value()).then((_) {
           _open = true;
           _after(QuietWarmUp.firstRest);
         }),
@@ -113,7 +113,7 @@ class _QuietWarmUpState extends State<QuietWarmUp> implements QuietWork {
     if (!mounted || turn != _turn) return;
     _turn++;
     if (done) _left.remove(step);
-    widget.opening.warmed(step.name, spent.elapsedMilliseconds);
+    widget.opening?.warmed(step.name, spent.elapsedMilliseconds);
     _after(QuietWarmUp.between);
   }
 
