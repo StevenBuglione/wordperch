@@ -243,6 +243,7 @@ void main() {
         await tour.tester.tap(find.text('Remove').last);
         await tour.settle();
         expect(find.text('The Night Ferry'), findsNothing);
+        expect(find.text('0 KB'), findsOne);
         expect((phone.sounds as MemorySounds).kept, isEmpty);
       }),
     );
