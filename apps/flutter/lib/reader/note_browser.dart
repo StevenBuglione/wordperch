@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/glass_menu.dart';
 import '../ui/hint_ink.dart';
 import '../ui/menu_look.dart';
+import '../ui/worded_end.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -33,7 +34,7 @@ class NoteSearch extends StatelessWidget {
       index.query('');
     }
 
-    return Row(
+    final field = Row(
       spacing: 6,
       children: [
         Expanded(
@@ -90,6 +91,7 @@ class NoteSearch extends StatelessWidget {
           circle(w.notesClearSearch, Icons.close, clear, size: tv ? 64 : 44),
       ],
     );
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child: field);
   }
 }
 
@@ -279,8 +281,9 @@ class NoteBrowser extends StatelessWidget {
     final reviews = session.notebook.reviews?.storage.items.length ?? 0;
     final count = index.visible.length,
         multiple = index.catalog.sources.length > 1;
-    Widget filter(String label, bool books, bool on) => Expanded(
-      child: Builder(
+    final stacked = stacksRows(context);
+    Widget filter(String label, bool books, bool on) {
+      final shown = Builder(
         builder: (anchor) => Press(
           label,
           () => filters(anchor, books),
@@ -300,9 +303,15 @@ class NoteBrowser extends StatelessWidget {
           ),
           menu: true,
         ),
-      ),
-    );
-    final choices = Row(
+      );
+      return stacked ? shown : Expanded(child: shown);
+    }
+
+    final choices = Flex(
+      direction: stacked ? Axis.vertical : Axis.horizontal,
+      crossAxisAlignment: stacked
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       spacing: tv ? 14 : 8,
       children: [
         if (multiple)

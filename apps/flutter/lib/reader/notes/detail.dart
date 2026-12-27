@@ -9,6 +9,7 @@ import '../../domain/study_entry.dart';
 import '../../kit.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../answers/prose.dart';
 import '../chat/answer_text.dart';
@@ -146,7 +147,7 @@ class NoteDetail extends StatelessWidget {
                       ? 13
                       : onPhone(context, 13, 14),
                   color: muted,
-                  lines: 1,
+                  lines: stacksRows(context) ? 2 : 1,
                 ),
                 if (note.author.isNotEmpty)
                   text(
@@ -213,7 +214,12 @@ class NoteDetail extends StatelessWidget {
                         if (d.roomy)
                           const Spacer()
                         else
-                          Expanded(child: RidingTitle(named)),
+                          Expanded(
+                            child: MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.4,
+                              child: RidingTitle(named),
+                            ),
+                          ),
                         if (d.mobile)
                           GlassSurface(
                             child: Row(
@@ -373,7 +379,7 @@ class NoteContent extends StatelessWidget {
                       ?reason,
                     ].join('  ·  '),
                     14 * k,
-                    lines: 1,
+                    lines: stacksRows(context) ? 3 : 1,
                     color: muted,
                     phone: PhoneText.note,
                   ),

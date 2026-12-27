@@ -38,6 +38,7 @@ import 'package:wordperch_playground/reader/lock/password_pages.dart';
 import 'package:wordperch_playground/reader/music/picker.dart';
 import 'package:wordperch_playground/reader/note_comparison.dart';
 import 'package:wordperch_playground/reader/notebook.dart';
+import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/notes/passage_picker.dart';
 import 'package:wordperch_playground/reader/pairing.dart';
 import 'package:wordperch_playground/reader/passkey_settings.dart';
@@ -200,9 +201,21 @@ PhonePage _page(String name, {String? line, List<String> then = const []}) =>
       await tour.visit(['notebook']);
       await tour.tap('Why Mara trusts the map');
       if (line != null) {
-        final words = find.textContaining(line, findRichText: true).first;
+        final words = find.textContaining(line, findRichText: true);
+        if (words.evaluate().isEmpty) {
+          final page = find.descendant(
+            of: find.byType(NotePageView),
+            matching: find.byType(Scrollable),
+          );
+          await tour.tester.scrollUntilVisible(
+            words,
+            200,
+            scrollable: page.first,
+          );
+          await tour.settle();
+        }
         await tour.tester.tapAt(
-          tour.tester.getTopLeft(words) + const Offset(20, 10),
+          tour.tester.getTopLeft(words.first) + const Offset(20, 10),
         );
         await tour.settle();
       }
