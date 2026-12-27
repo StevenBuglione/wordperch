@@ -1,4 +1,7 @@
-"""Play a drawn film in the web reader: subtitles, seeking, and going on where it stopped in another browser.
+"""Play a drawn film in the web reader: its subtitles, seeking, and going on where it stopped in another browser.
+
+One language is inside the film. The others are in files beside it: one in an older encoding, one only for the parts
+in another language.
 
 flutter_films.py PLUGIN [PICTURES]: Chromium starts the film and WebKit goes on, then the other way round. PLUGIN is the
 Video Files package plugins/draft/allowed.sha256 names, since only that one may use the interface for films while it is
@@ -41,11 +44,30 @@ def until(what, look, seconds=20):
         time.sleep(.1)
 
 
+def spanish_rows():
+    """A subtitle file as older programs wrote them: Windows line ends, and accents in the encoding of its country."""
+    for at in range(0, LENGTH, 5):
+        yield from (str(at // 5 + 1), f"00:{at // 60:02}:{at % 60:02},000 --> 00:{at // 60:02}:{at % 60 + 4:02},900",
+                    f"<i>Mañana, línea {at}.</i>", "")
+
+
+def french_rows():
+    """Lines for the parts in another language only, as WebVTT with a place on the picture."""
+    yield from ("WEBVTT", "")
+    for at in range(0, LENGTH, 5):
+        yield from (f"{at // 60:02}:{at % 60:02}.000 --> {at // 60:02}:{at % 60 + 4:02}.900 line:10%",
+                    f"<v Anna>Déjà la ligne {at}.", "")
+
+
 def set_up(wp, owner, package):
     """One film in a folder, seen through the plugin, for the reader."""
     films = Path(wp.env["WORDPERCH_SHARED_DIR"]) / "Films"
     films.mkdir(parents=True, exist_ok=True)
     shutil.copy(FILM, films / f"{NAME} (2021).mp4")
+    beside = films / "Subs" / f"{NAME} (2021).es.srt"
+    beside.parent.mkdir(exist_ok=True)
+    beside.write_bytes("\r\n".join(spanish_rows()).encode("windows-1252"))
+    (films / f"{NAME} (2021).fr.forced.vtt").write_text("\n".join(french_rows()))
     wp.request("admin/plugin-developer", method="PUT", session=owner, body={"on": True})
     plugins = Path(wp.env["WORDPERCH_PLUGINS_DIR"])
     plugins.mkdir(exist_ok=True)
@@ -156,13 +178,13 @@ class Screen:
     def words_in(self, language):
         self.page.get_by_role("checkbox", name=language).click()
 
-    def says_what_plays(self):
+    def says_what_plays(self, row=r"Row (\d+)\."):
         """The row under the picture belongs to the five seconds the film is in."""
         def look():
-            rows = re.findall(r"Row \d+\.", self.page.locator("body").aria_snapshot())
+            rows = re.findall(row, self.page.locator("body").aria_snapshot())
             said = rows[-1] if rows else None
             at = self.film()["at"]
-            return said and abs(int(said[4:-1]) - at // 5 * 5) <= (5 if at % 5 < 1 or at % 5 > 4 else 0) and said
+            return said and abs(int(said) - at // 5 * 5) <= (5 if at % 5 < 1 or at % 5 > 4 else 0) and said
         return until("shown the subtitles of this moment", look)
 
     def turn(self):
@@ -192,6 +214,15 @@ def goes_on(starts, follows, wp, work, size, pictures):
         first.words_in("English")
         line = first.says_what_plays()
         first.shot("subtitles")
+        first.shown()
+        click(first.page, "Subtitles")
+        first.words_in("Spanish")
+        first.says_what_plays(r"Mañana, línea (\d+)\.")
+        first.shot("subtitles-from-a-file")
+        first.shown()
+        click(first.page, "Subtitles")
+        first.words_in("English")
+        line = first.says_what_plays()
 
         before = first.film()["at"]
         first.page.keyboard.press("ArrowRight")
@@ -237,6 +268,12 @@ def goes_on(starts, follows, wp, work, size, pictures):
         second.shot("goes-on")
         second.turn()
         second.shot("turned")
+        second.shown()
+        click(second.page, "Subtitles")
+        second.shot("subtitles-menu-again")
+        second.words_in("French · Only other languages")
+        second.says_what_plays(r"Déjà la ligne (\d+)\.")
+        second.shot("forced-subtitles-from-a-file")
         second.shown()
         click(second.page, "Subtitles")
         second.words_in("English")
