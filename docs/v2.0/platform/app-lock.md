@@ -34,7 +34,7 @@ The rules are in [the lock's domain model](../../../apps/flutter/lib/domain/app_
 
 ## Checks
 
-`tests/integration/flutter_app_lock.py` walks through the lock on an Android emulator with a fingerprint, a throwaway server and made-up books. It passed on December 27, 2026, on Android 16 with the app from 7c62f132d.
+`tests/integration/flutter_app_lock.py` walks through the lock on an Android emulator with a fingerprint, a throwaway server and made-up books. It passed on December 27, 2026, on Android 16 with the app from 7c62f132d. That run was on another computer than the one the test usually starts its emulator on, because the emulator program itself crashes there. The crash is ours to solve and has nothing to do with the app.
 
 - Without a fingerprint on the phone, none is offered. With one, it can be turned on after the password and a touch.
 - A new start asks once. Another finger is refused. After **Cancel** nothing asks again by itself, and the password opens the app.
