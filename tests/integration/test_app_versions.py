@@ -32,6 +32,7 @@ APP = "apps/flutter/lib"
 FIRST = "500fab1085e62e418ab8193f48123de700fb9adc"
 UPDATES = "apps/flutter/test/server_updates_test.dart"
 RECEIPTS = ("apps/flutter/test/plugin_receipt_test.dart", "a server that gave no receipt is sent none")
+SPECIAL_DAYS = ("apps/flutter/test/special_days_page_test.dart", "a server from before says it needs an update")
 HANDLED = {
     "GET /api/v2/admin/server-update: answer ServerUpdate.install may be managed, which the other side doesn't know":
         (UPDATES, "an install this app has no word for shows the version alone"),
@@ -39,6 +40,9 @@ HANDLED = {
         (UPDATES, "a server from before Updates shows its version and no button"),
     "GET /api/v2/me/ai/tasks/events: answer AiTaskEvent.type may be changed, which the other side doesn't know":
         ("apps/flutter/test/unknown_task_event_test.dart", "an event this app has no word for is skipped"),
+    "POST /api/v2/admin/home/dates: request AdminHomeDateInput.words is needed but may be left out": SPECIAL_DAYS,
+    "POST /api/v2/admin/home/dates: request AdminHomeDateInput.words may be null, not only array":
+        SPECIAL_DAYS,
     "POST /api/v2/admin/marketplace/{id}/get: request MarketplaceGet.receipt is refused": RECEIPTS,
     "POST /api/v2/admin/plugin-updates/{kind}/{id}/update: request MarketplaceGet.receipt is refused": RECEIPTS,
 }

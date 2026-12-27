@@ -151,6 +151,8 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Add a day'), findsNothing);
+        expect(find.text('Every year'), findsNothing);
+        expect(server.sent, isEmpty);
       },
     );
   });

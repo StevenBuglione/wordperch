@@ -15,8 +15,10 @@ pub struct AdminHome {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub pinned: Option<String>,
+    #[serde(default)]
     #[wire(
-        description = "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do."
+        optional,
+        description = "Whether Halloween, Thanksgiving, the winter holidays, New Year and Valentine's Day show on Home. The seasons always do. A server from before this left it out and can't change it."
     )]
     pub holidays: bool,
     pub themes: Vec<AdminHomeTheme>,
@@ -60,7 +62,11 @@ pub struct AdminHomeDate {
     pub ends: String,
     #[wire(description = "Genres or tags of the books that fit. When empty, the title says which books fit.")]
     pub words: Vec<String>,
-    #[wire(description = "Whether it comes back every year. The dates are those of the first time.")]
+    #[serde(default)]
+    #[wire(
+        optional,
+        description = "Whether it comes back every year. The dates are those of the first time. Left out by a server from before this, where no date does."
+    )]
     pub yearly: bool,
     pub off: bool,
 }
