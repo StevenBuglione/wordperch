@@ -49,6 +49,8 @@ pub trait Host {
     fn is_port_free(&self, port: u16) -> bool;
     fn free_port(&self) -> io::Result<u16>;
     fn free_space(&self, folder: &Path) -> io::Result<u64>;
+    fn read(&self, url: &str, limit: u64) -> Result<Vec<u8>, String>;
+    fn download(&self, url: &str, sha256: &str, limit: u64, to: &Path) -> Result<(), String>;
     fn pause(&self, time: Duration);
     fn passed(&self, _step: Step, _point: &'static str) {}
 }
@@ -324,6 +326,14 @@ impl Host for System {
     fn free_space(&self, folder: &Path) -> io::Result<u64> {
         let found = rustix::fs::statvfs(folder)?;
         Ok(found.f_bavail.saturating_mul(found.f_frsize))
+    }
+
+    fn read(&self, url: &str, limit: u64) -> Result<Vec<u8>, String> {
+        crate::web::read(url, limit)
+    }
+
+    fn download(&self, url: &str, sha256: &str, limit: u64, to: &Path) -> Result<(), String> {
+        crate::web::download(url, sha256, limit, to)
     }
 
     #[expect(

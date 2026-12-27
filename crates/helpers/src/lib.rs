@@ -50,6 +50,11 @@ impl<C: Creations> wordperch_helpers_api::Helpers<Sqlite> for Helpers<C> {
     }
 
     #[inline]
+    fn off(db: &Connection, principal: &str) -> Result<bool> {
+        keeping::off(db, principal)
+    }
+
+    #[inline]
     fn turn_server(db: &Connection, off: bool) -> Result<()> {
         keeping::turn_server(db, off)
     }

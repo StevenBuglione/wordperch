@@ -79,6 +79,12 @@ pub(crate) fn server_off(db: &Connection) -> Result<bool> {
     Ok(db.query_row_cached(sql, [], |row| row.get(0))?)
 }
 
+pub(crate) fn off(db: &Connection, principal: &str) -> Result<bool> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM helper_server WHERE off=1)
+        OR EXISTS(SELECT 1 FROM helper_reader WHERE principal_id=? AND off=1)";
+    Ok(db.query_row_cached(sql, [principal], |row| row.get(0))?)
+}
+
 pub(crate) fn turn_server(db: &Connection, off: bool) -> Result<()> {
     db.execute(
         "INSERT INTO helper_server(id, off) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET off=excluded.off",

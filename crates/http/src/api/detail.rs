@@ -8,6 +8,7 @@ use std::sync::Arc;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::text::Text as _;
+use wordperch_library_api::copies::Copies as _;
 use wordperch_reading_api::evidence::Evidence as _;
 
 use axum::extract::Request;
@@ -157,17 +158,28 @@ async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, bo
         }
         other => other?,
     };
-    let copies = held::copies(api, &reader, &book).await?;
     let own_cover = if display {
         None
     } else {
         Some(own_cover::of(api, parts, &reader.grant.id, &book, detail.place.clone()).await?)
     };
     let admin = !display && access::of(parts).is_ok_and(|who| who.may::<S>(Permission::OpenAdministration));
-    let shared = admin
-        && api
-            .db(move |store| store.read(|db| shared::is_shared::<S>(db, &book)))
-            .await?;
+    let (principal, id) = (reader.grant.id.clone(), book.clone());
+    let (shared, several) = api
+        .db(move |store| {
+            store.read(|db| {
+                Ok((
+                    admin && shared::is_shared::<S>(db, &id)?,
+                    S::LibraryCopies::several(db, &id, &principal)?,
+                ))
+            })
+        })
+        .await?;
+    let copies = if several {
+        held::copies(api, &reader, &book).await?
+    } else {
+        Vec::new()
+    };
     Ok(ok(&Shown {
         detail,
         shared,

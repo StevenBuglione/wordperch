@@ -2,6 +2,7 @@
 
 mod home;
 pub(crate) mod old;
+pub(crate) mod page;
 pub(crate) mod person;
 pub(crate) mod tailnet;
 
@@ -453,6 +454,14 @@ impl Host for Computer {
 
     fn free_port(&self) -> io::Result<u16> {
         Ok(4000)
+    }
+
+    fn read(&self, url: &str, limit: u64) -> Result<Vec<u8>, String> {
+        wordperch_manager::web::read(url, limit)
+    }
+
+    fn download(&self, url: &str, sha256: &str, limit: u64, to: &Path) -> Result<(), String> {
+        wordperch_manager::web::download(url, sha256, limit, to)
     }
 
     fn free_space(&self, _: &Path) -> io::Result<u64> {
