@@ -75,10 +75,10 @@ Did something go wrong? [Tell us](https://github.com/StevenBuglione/wordperch/is
 | Places on another browser, reading without a connection | [Interrupted edits](../contributing/flutter-client.md#interrupted-edits-and-study-reviews), [offline](platform/offline.md#limits) | – |
 | AI stays off until it is turned on | [Support by device](intelligence/support.md#what-each-account-can-do) | The owner's two answers about plans ([#69](https://github.com/StevenBuglione/wordperch/issues/69), [#170](https://github.com/StevenBuglione/wordperch/issues/170)) may add a sentence |
 | Debian 12, Ubuntu 24.04 and Fedora 45 | [Server manager](platform/server-manager.md#where-the-code-is), in virtual machines | – |
-| One command installs it | Tried with a stand-in release page, last on Ubuntu 24.04 ([#344](https://github.com/StevenBuglione/wordperch/issues/344#issuecomment-8119624654)) | **Not true until the release is signed and uploaded.** Then try it once from GitHub |
+| One command installs it | Tried with a stand-in release page, last on Ubuntu 24.04 ([#344](https://github.com/StevenBuglione/wordperch/issues/344#issuecomment-8119624654)) | **Not true until the release is signed and uploaded.** Then try it once from GitHub itself ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) |
 | A secure address with Tailscale | [One real account](platform/server-address.md#checking-and-updating-it), with a browser. No phone | – |
 | Updating and going back | [Rehearsals](WP-10-OPERATIONS.md#rehearsal-with-two-versions), and from the app on an emulator ([#346](https://github.com/StevenBuglione/wordperch/issues/346#issuecomment-8119625301)) | – |
 | Whom the server contacts | [Recorded in a virtual machine](platform/server-manager.md#what-a-server-contacts-by-itself) | The record is in round 291, not on `main` yet |
 | What we don't know yet | [Release readiness](release-readiness.md) | Take a line out when the owner's sitting has shown it |
 
-`deploy/whats-new/0.1.0.txt` is what the app shows under "What's new". Today it holds four lines about the icon on an iPhone's Home Screen, written for the server that already runs. Someone who installs WordPerch for the first time has no older icon, so it needs new lines before the bundles are built.
+The app shows [its own short list](../../deploy/whats-new/0.1.0.txt) under **Your server → Updates**. It says what to do first, for someone who installs WordPerch for the first time.

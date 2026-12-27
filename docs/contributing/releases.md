@@ -50,23 +50,13 @@ Checked on December 27, 2026. Nothing on the release PR was changed. **Don't mer
 
 **Its list is not the first release's.** Release Please looks back 500 commits. The PR names 201 changes, all from the last day, out of about 2,500 since the start. Raising `commit-search-depth` doesn't help: the whole list would have about 500,000 characters, and a GitHub release holds 125,000.
 
-### Stop the closing words
-
-No setting changes the word. Newer versions write ", refs", which closes nothing. Our pinned action, 5.0.2, names such a version in its package file, but the program it ships was built from an older one (17.6.1). In 5.0.3 and later the shipped program has the change.
-
-1. The owner allows `googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc` (5.0.4) under **Settings → Actions → General**, beside the current one.
-2. Change the pin in [the workflow](../../.github/workflows/release-please.yml) and push it to `main`. That run writes the PR's text again.
-3. Check that GitHub would close nothing, with the command below. Then take the old action off the list.
-
-Rewriting old commits isn't needed. `Refs #80` stays the right footer. To write only for people, name the issue in the middle of a sentence: only a footer counts.
-
-This was read in the code of both versions, and the change was tried on a copy of the PR's text. The new version hasn't run here.
-
 ### On the day
 
+The PR's text is replaced right before the merge. That removes the closing words and the list at once, and needs no change of settings.
+
 1. Stop pushing to `main` until the release is out. Each push writes the PR's text again and undoes step 2.
-2. Put [the notes for readers](../v2.0/first-release-notes.md) into the PR's text in place of the list. Keep the first line, both `---` lines, the line below the second one, and the heading `## 0.1.0 (date)` as they are. Release Please finds the version in that heading and makes the release's text from what stands between the two lines. Without step 1 of the part above, this is also what removes the closing words.
-3. Ask GitHub what it would close. The answer has to be `0`:
+2. Put [the notes for readers](../v2.0/first-release-notes.md) into the PR's text in place of the list. Keep the first line, both `---` lines, the line below the second one, and the heading `## 0.1.0 (date)` as they are. Release Please finds the version in that heading and makes the release's text from what stands between the two lines.
+3. Ask GitHub what it would close. **The answer has to be `0`. With any other answer, don't merge:**
 
    ```sh
    gh api graphql -f query='{repository(owner:"StevenBuglione",name:"wordperch"){pullRequest(number:1){closingIssuesReferences(first:1){totalCount}}}}' --jq .data.repository.pullRequest.closingIssuesReferences.totalCount
@@ -82,7 +72,19 @@ This was read in the code of both versions, and the change was tried on a copy o
 
 `/release-notes` on each server shows `CHANGELOG.md`, which still holds the generated list. To show the notes there too, change that file on the PR's branch in step 2, before the checks run on its last commit.
 
-Not tried: editing the text and merging, because that would be the release itself.
+The new text was tried on a copy: the version is still found, and no closing words are left. Editing the PR and merging it weren't tried, because that would be the release itself.
+
+### After the first release
+
+No setting changes the word. Newer versions write ", refs", which closes nothing. Our pinned action, 5.0.2, names such a version in its package file, but the program it ships was built from an older one (17.6.1). In 5.0.3 and later the shipped program has the change. Until we use one of those, every release PR needs steps 1 to 4.
+
+1. The owner allows `googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc` (5.0.4) under **Settings → Actions → General**, beside the current one.
+2. Change the pin in [the workflow](../../.github/workflows/release-please.yml) and push it to `main`.
+3. Check the next release PR with the command above. Then take the old action off the list.
+
+This was read in the code of both versions. The new one hasn't run here.
+
+Rewriting old commits isn't needed, and `Refs #80` stays the right footer.
 
 ## Say what's new
 

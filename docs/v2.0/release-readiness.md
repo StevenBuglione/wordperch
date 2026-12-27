@@ -23,7 +23,7 @@ The server is close: it installs, updates, goes back and restores without losing
 - Whether the licence texts and the archive of sources may be published with the release ([#347](https://github.com/StevenBuglione/wordperch/issues/347)).
 - Whether asking to join and signing in with Google, Microsoft or GitHub can wait ([#336](https://github.com/StevenBuglione/wordperch/issues/336), [#335](https://github.com/StevenBuglione/wordperch/issues/335)).
 - One sitting with an iPhone, the TV and a computer, estimated at 52 minutes for the part that has to be done.
-- Allowing the newer Release Please, and then the yes to [merge](../contributing/releases.md#merge-the-first-release).
+- The yes to [merge the release PR](../contributing/releases.md#merge-the-first-release).
 
 **Nobody has it, as far as we know:** a real Android phone, an iPad, an Android tablet, a Raspberry Pi or other ARM computer, Firefox on Windows or a Mac, Safari on a Mac, or a fluent Spanish reader. The [notes for the first release](first-release-notes.md) say so for each.
 
@@ -146,8 +146,7 @@ Release Please is still the only GitHub Action.
 | Risk | When | Who | Issue |
 | --- | --- | --- | --- |
 | There is nothing to download: no release key and no published bundle | Before | The owner makes the key, signs and approves | [#347](https://github.com/StevenBuglione/wordperch/issues/347), [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
-| Merging the release PR as it stands closes 17 unfinished issues, and its list has only the last day's changes | Before | The owner allows a newer Release Please, the team does the rest ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
-| What the app says is new in 0.1.0 is about an older icon on the iPhone, which a new person doesn't have | Before | The team writes new lines | [#347](https://github.com/StevenBuglione/wordperch/issues/347) |
+| Merging the release PR as it stands closes 17 unfinished issues, and its list has only the last day's changes | Before | The team replaces its text right before the merge and checks that nothing would be closed ([the safe way](../contributing/releases.md#merge-the-first-release)) | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | Nobody has read on a real iPhone, in the app and in Safari, and written down what happened | Before | Someone with an iPhone, about an hour | [#4](https://github.com/StevenBuglione/wordperch/issues/4), [#6](https://github.com/StevenBuglione/wordperch/issues/6) |
 | Issues that are neither done nor put off. On December 13 the owner decided to wait for that | Before | The owner says what can wait | [#86](https://github.com/StevenBuglione/wordperch/issues/86) |
 | A person with a screen reader may meet a page they can't use | Before, one short walk. Otherwise say so | Someone with VoiceOver or TalkBack | [#7](https://github.com/StevenBuglione/wordperch/issues/7), [#31](https://github.com/StevenBuglione/wordperch/issues/31) |
@@ -173,7 +172,8 @@ Release Please is still the only GitHub Action.
 2. The restore on another computer is repeated with this server.
 3. Someone spends an hour with an iPhone and writes down the result: one book in Page, Focus and Listen, a call, turning the phone, Safari and the Home Screen, then ten minutes with VoiceOver.
 4. The owner answers the open questions, says which issues can wait, and makes the release key.
-5. The release PR no longer closes issues, and has the [notes for readers](first-release-notes.md).
-6. #86 repeats the checks on the last commit. This page then gets that commit, its date and a new recommendation.
+5. #86 repeats the checks on the last commit. This page then gets that commit, its date and a new recommendation.
+6. The release PR gets the [notes for readers](first-release-notes.md) as its text, GitHub answers that it would close nothing, and the owner says yes.
+7. After the signed files are uploaded, the one-line command installs WordPerch once from GitHub itself.
 
 **For 1.0: put it off.** It also needs a real Android phone, iPad and TV with its remote, screen readers on each, and a signed update on each. Those are the open criteria of [#294](https://github.com/StevenBuglione/wordperch/issues/294), [#253](https://github.com/StevenBuglione/wordperch/issues/253) and [#7](https://github.com/StevenBuglione/wordperch/issues/7).
