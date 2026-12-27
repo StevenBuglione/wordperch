@@ -8,7 +8,7 @@ use wordperch_notebook_api::{Asked, Ports};
 use wordperch_store::{Connection, Error, Result, Sqlite};
 
 use crate::model::{clip, written};
-use crate::printed::{self, OF_BLOCK, OF_PAGE};
+use crate::printed::{self, OF_BLOCK, OF_PAGE, TITLE_OF_BLOCK, TITLE_OF_PAGE};
 use crate::read::{self, Only, after, cursor};
 
 const RECENT: usize = 12;
@@ -82,12 +82,11 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
 }
 
 fn questions(db: &Connection, reader: &str, books: &[String]) -> Result<Vec<NoteQuestion>> {
-    let (own, page) = (printed::title_of_block(), printed::title_of_page());
     Ok(db
         .prepare_cached(&format!(
             "SELECT p.id, p.title, b.id, b.text, coalesce({OF_BLOCK}, {OF_PAGE}),
-                CASE WHEN {OF_BLOCK} IS NOT NULL THEN {own} WHEN {OF_PAGE} IS NOT NULL THEN {page}
-                    ELSE coalesce({own}, {page}) END
+                CASE WHEN {OF_BLOCK} IS NOT NULL THEN {TITLE_OF_BLOCK} WHEN {OF_PAGE} IS NOT NULL THEN {TITLE_OF_PAGE}
+                    ELSE coalesce({TITLE_OF_BLOCK}, {TITLE_OF_PAGE}) END
              FROM notebook_page p JOIN notebook_block b ON b.page_id=p.id AND b.kind='prompt'
              WHERE p.principal_id=?1 AND p.deleted_at IS NULL AND p.kind<>'book'
                 AND p.book_id IN (SELECT value FROM json_each(?2)) AND trim(coalesce(b.fields->>'$.answer', ''))='' AND NOT EXISTS

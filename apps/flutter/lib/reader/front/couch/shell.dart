@@ -15,6 +15,7 @@ import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../primary_bar.dart';
 import '../../session_host.dart';
+import 'home_window.dart';
 
 typedef CouchDoor = ({Destination item, Widget page});
 
@@ -111,7 +112,10 @@ class CouchShell extends StatelessWidget {
       hint: device?.menuLearned == false ? words.couchBackForMenu : null,
       learned: device?.learnMenu,
       light: (tab, atTop) => tab == Destination.home
-          ? FilmWindow(child: CouchSky(veil: atTop ? 0 : 1))
+          ? HomeWindow(
+              session.trailers,
+              child: FilmWindow(child: CouchSky(veil: atTop ? 0 : 1)),
+            )
           : null,
       dock: player,
     );

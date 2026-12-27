@@ -84,6 +84,7 @@ impl Household {
             relay: Arc::new(|| Box::pin(async { Err(wordperch_agents::Error::refused("no relay")) })),
             keys: keys::Keys::of::<wordperch_accounts::Accounts>(),
             settings: Settings::of::<Intelligence>(),
+            begun: wordperch_providers::readers::Begun::default(),
         };
         let env = |name: &str| {
             let found = environment.iter().find(|(known, _)| *known == name);

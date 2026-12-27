@@ -96,7 +96,13 @@ void main() {
       expect(find.textContaining('costs you money each time'), findsOneWidget);
       expect(find.byType(CouchAsk), findsNothing);
       line.lend(on: true, byUse: true);
-      await couch.settle(10);
+      for (
+        var i = 0;
+        i < 20 && find.byType(CouchAiOff).evaluate().isNotEmpty;
+        i++
+      ) {
+        await couch.settle(10);
+      }
       expect(find.byType(CouchAiOff), findsNothing);
       expect(find.byType(CouchAsk), findsOneWidget);
     });

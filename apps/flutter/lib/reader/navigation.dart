@@ -146,6 +146,7 @@ class ReaderNavigation extends NavigatorObserver {
     web.replace(_depth, addresses.last);
   }
 
+  (int?, ReaderLocation)? _askedMeanwhile;
   Future<void>? _pendingClose;
   void deferClose(Future<void> operation) {
     if (_handling) _pendingClose = operation;
@@ -172,7 +173,10 @@ class ReaderNavigation extends NavigatorObserver {
       _sync();
       return;
     }
-    if (_handling) return;
+    if (_handling) {
+      _askedMeanwhile = (target, requested);
+      return;
+    }
     _handling = true;
     try {
       if (target != null && target < _depth) {
@@ -209,7 +213,13 @@ class ReaderNavigation extends NavigatorObserver {
       }
     } finally {
       _handling = false;
-      _sync();
+      final next = _askedMeanwhile;
+      _askedMeanwhile = null;
+      if (next case (final target, final requested) when !_closed) {
+        await _pop(target, requested);
+      } else {
+        _sync();
+      }
     }
   }
 }

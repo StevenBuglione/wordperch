@@ -937,6 +937,7 @@ const unopened = <String, String>{
   'CouchActivity': _tv,
   'CouchNews': _tv,
   'CouchCards': _tv,
+  'CouchFilm': _tv,
   'CouchPage': _tv,
   'CouchLibraryFind': _tv,
   'CouchSettings': _tv,
@@ -950,6 +951,8 @@ const unopened = <String, String>{
   'ConnectedAccounts': _wide,
   'CustomPluginsPage': _wide,
   'HomeSettings': _wide,
+  'PhonePlayer':
+      'Fills the screen with the film and has no bars. watch_test.dart opens it',
   'PerchAddressHelp':
       'Shown before a server is chosen. perch_server_test.dart opens it',
   'ReadingSettingsPage': _wide,

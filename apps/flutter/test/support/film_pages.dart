@@ -1,3 +1,4 @@
+import 'films.dart';
 import 'phone_pages.dart';
 
 const _film = {
@@ -20,6 +21,8 @@ const Map<String, Object> _linked = {
         'year': 2021,
         'relation': 'adaptation',
         'trailer': true,
+        'watchable': true,
+        'pictures': <Object>[],
       },
     ],
   },
@@ -42,7 +45,19 @@ const Map<String, Object> _linked = {
       {
         'id': 'wordperch-video-files',
         'name': 'Video files',
-        'readers': <Object>[],
+        'readers': ['owner', 'user'],
+        'sections': [
+          {
+            'id': 'films',
+            'name': 'Films',
+            'readers': ['owner', 'user'],
+          },
+          {
+            'id': 'grown-ups',
+            'name': 'For grown-ups',
+            'readers': ['owner'],
+          },
+        ],
       },
     ],
   },
@@ -54,7 +69,19 @@ PhonePage _page(String name, [List<String> then = const []]) =>
       await tour.steps(['Details', 'Film or series', ...then]);
     }, replies: _linked);
 
+PhonePage _watch(String name, [List<String> then = const []]) =>
+    PhonePage(name, (tour) async {
+      await tour.visit(['library']);
+      await tour.tap('Films & Series');
+      for (final step in then) {
+        await tour.tapStarting(step);
+      }
+    }, replies: FilmServer().replies);
+
 final filmPages = [
+  _watch('Films and series'),
+  _watch('A film', ['The Lamp Room']),
+  _watch('A series', ['The Brass Hour']),
   _page('The film of a book'),
   _page('Find the film of a book', ['Choose another']),
   _page('Type in the film of a book', ['Choose another', 'Type it in']),

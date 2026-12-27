@@ -438,7 +438,7 @@ class RecordedBook extends ChangeNotifier
         if (_interrupted) toggle();
       case MusicSignal.unplugged:
         pause();
-      case MusicSignal.pause:
+      case MusicSignal.pause || MusicSignal.lost:
         _answer(plays: false);
       case MusicSignal.play:
         _answer(plays: true);

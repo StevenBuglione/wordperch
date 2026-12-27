@@ -175,6 +175,8 @@ void drawForward(SymbolPen pen) => pen
     (13.1, 17.3, 1),
   ], ink: SymbolInk.solid);
 
+void drawAhead10(SymbolPen pen) => _seconds(pen, 1, interTen);
+void drawBack10(SymbolPen pen) => _seconds(pen, -1, interTen);
 void drawAhead15(SymbolPen pen) => _seconds(pen, 1, interFifteen);
 void drawBack15(SymbolPen pen) => _seconds(pen, -1, interFifteen);
 void drawAhead30(SymbolPen pen) => _seconds(pen, 1, interThirty);

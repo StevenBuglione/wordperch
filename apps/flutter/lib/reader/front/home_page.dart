@@ -23,6 +23,7 @@ import '../page_top.dart';
 import '../phone_chrome.dart';
 import '../returning/home_card.dart';
 import '../shelves.dart';
+import '../watch/phone_rows.dart';
 import '../wide/arrows.dart';
 import '../wide/home.dart';
 import '../wide/home_beside.dart';
@@ -292,6 +293,11 @@ class _FrontHomeState extends State<FrontHome> {
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);
 
+  Widget _watching(BuildContext context) {
+    final row = PhoneWatching(session, widget.details);
+    return displayOf(context).abreast ? WideRow(row, bleeds: true) : row;
+  }
+
   Widget? _return() {
     final (book, returning) = (home.featured, home.returning);
     if (book == null || returning == null || !home.canRead) return null;
@@ -379,6 +385,7 @@ class _FrontHomeState extends State<FrontHome> {
                       listen: home.canRead ? widget.listen : null,
                     ),
                   ?_return(),
+                  if (!home.offline && !session.offline) _watching(context),
                   if (displayOf(context).abreast)
                     WideSections(
                       _wide(context, {for (final part in beside) part.id}),

@@ -393,6 +393,7 @@ fn alike(server: &Server, path: &str) -> (server::Reply, server::Reply) {
 #[test]
 fn a_client_that_takes_gzip_reads_the_same_replies_in_fewer_bytes() {
     let server = Server::started(BOOKS);
+    server.covers_checked();
     let unpacked = |reply: &server::Reply| {
         let mut plain = Vec::new();
         GzDecoder::new(reply.body.as_slice()).read_to_end(&mut plain).unwrap();
