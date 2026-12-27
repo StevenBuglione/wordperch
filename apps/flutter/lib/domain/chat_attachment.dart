@@ -1,6 +1,6 @@
 import 'wire_values.dart';
 
-enum AttachmentKind { passage, highlight, book, photo, file, paste }
+enum AttachmentKind { passage, highlight, picture, book, photo, file, paste }
 
 class ChatAttachment {
   const ChatAttachment({
@@ -10,6 +10,7 @@ class ChatAttachment {
     this.body,
     this.book,
     this.chapter,
+    this.from,
   });
 
   factory ChatAttachment.quote(String words, {String? book, int? chapter}) =>
@@ -40,6 +41,7 @@ class ChatAttachment {
       body: json['body'] as String?,
       book: json['book'] as String?,
       chapter: json['chapter'] as int?,
+      from: json['from'] as String?,
     );
   }
 
@@ -58,7 +60,7 @@ class ChatAttachment {
 
   final AttachmentKind kind;
   final String title;
-  final String? scope, body, book;
+  final String? scope, body, book, from;
   final int? chapter;
 
   bool get quoted =>
@@ -74,6 +76,14 @@ class ChatAttachment {
           'upToChapter': ?chapter,
           'quote': body,
         }
+      : kind == AttachmentKind.picture && body != null
+      ? {
+          'kind': 'note',
+          'label': scope ?? title,
+          'book': ?book,
+          'quote': body,
+          'locator': ?from,
+        }
       : kind == AttachmentKind.book && book != null
       ? {'kind': 'book', 'label': title, 'book': book}
       : null;
@@ -85,6 +95,7 @@ class ChatAttachment {
     'body': ?body,
     'book': ?book,
     'chapter': ?chapter,
+    'from': ?from,
   };
 }
 

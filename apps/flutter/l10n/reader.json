@@ -5831,6 +5831,18 @@
     "en": "Changed above",
     "es": "Cambiado arriba"
   },
+  "pagesPictureOn": {
+    "en": "Picture on “%1$s”",
+    "es": "Imagen de «%1$s»"
+  },
+  "pagesReplaceOn": {
+    "en": "Replace the picture on “%1$s”",
+    "es": "Reemplazar la imagen de «%1$s»"
+  },
+  "pagesKeepBoth": {
+    "en": "Keep both on “%1$s”",
+    "es": "Guardar las dos en «%1$s»"
+  },
   "pagesTalkAbout": {
     "en": "Let’s talk about my notes on “%1$s”.",
     "es": "Hablemos de mis notas sobre «%1$s»."

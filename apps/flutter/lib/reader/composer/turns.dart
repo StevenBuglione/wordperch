@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/task_feed.dart';
 import '../../domain/chat_answer.dart';
+import '../../domain/chat_attachment.dart';
 import '../../domain/chat_shelf.dart' show startsNewDay;
 import '../../domain/task_state.dart' show taskRunning;
 import '../../domain/thinking.dart';
@@ -17,6 +18,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/cover_tint.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/keyboard_drag.dart';
+import '../../ui/wp_glyph.dart';
 import '../answers/answer.dart';
 import '../answers/passage.dart';
 import '../answers/prose.dart';
@@ -234,7 +236,16 @@ class _TurnsState extends State<Turns> {
             bodyText(messages[i]),
             quotes: [
               for (final part in items(messages[i], 'context'))
-                if (part['quote'] case final String quote) quote,
+                if (part case {
+                  'quote': final String quote,
+                  'kind': final kind,
+                } when kind != 'note')
+                  quote,
+            ],
+            notes: [
+              for (final part in items(messages[i], 'context'))
+                if (part case {'kind': 'note', 'label': final String label})
+                  label,
             ],
           )
         else
@@ -410,13 +421,14 @@ class ReaderWords extends StatelessWidget {
   const ReaderWords(
     this.words, {
     this.quotes = const [],
+    this.notes = const [],
     this.day,
     this.foot,
     super.key,
   });
   final DateTime? day;
   final String words;
-  final List<String> quotes;
+  final List<String> quotes, notes;
   final Widget? foot;
 
   @override
@@ -456,6 +468,18 @@ class ReaderWords extends StatelessWidget {
                 color: muted,
                 lines: 4,
                 align: TextAlign.end,
+              ),
+            ),
+          for (final note in notes)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 56, end: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  const WpGlyph(Icons.edit_note, size: 17, color: muted),
+                  Flexible(child: text(note, 15, color: muted, lines: 2)),
+                ],
               ),
             ),
           if (words.trim().isNotEmpty)
@@ -523,6 +547,10 @@ class _Outgoing extends StatelessWidget {
         quotes: [
           for (final part in item.attachments)
             if (part.quoted) part.body!,
+        ],
+        notes: [
+          for (final part in item.attachments)
+            if (part.kind == AttachmentKind.picture) part.scope ?? part.title,
         ],
         foot: !failed
             ? null

@@ -1,7 +1,11 @@
 import '../../data/api.dart';
 import '../../data/catalog.dart';
+import '../../domain/chat_attachment.dart';
 import '../library_session.dart';
 import '../live/talk.dart';
+
+typedef AskAbout =
+    void Function(CatalogBook? book, String? question, {ChatAttachment? about});
 
 class NotesDoors {
   const NotesDoors({
@@ -15,7 +19,7 @@ class NotesDoors {
   });
   final LibrarySession session;
   final void Function(CatalogBook book, String href, String? quote) visit;
-  final void Function(CatalogBook? book, String? question)? ask;
+  final AskAbout? ask;
   final void Function() library;
   final LiveTalk? live;
   final void Function(String id)? note, chat;

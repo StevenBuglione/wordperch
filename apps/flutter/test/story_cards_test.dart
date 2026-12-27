@@ -6,16 +6,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/api.dart' show Json;
+import 'package:wordperch_playground/domain/stage_event.dart';
 import 'package:wordperch_playground/reader/answers/card.dart';
 import 'package:wordperch_playground/reader/answers/prose.dart';
 import 'package:wordperch_playground/reader/chat/answer_chart.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/live/stage/copy.dart';
 import 'package:wordperch_playground/reader/live/stage/kept.dart';
 import 'package:wordperch_playground/reader/television.dart';
 import 'package:wordperch_playground/reader/wide/escape.dart';
 import 'package:wordperch_playground/ui/a2ui/stage_catalog.dart';
+import 'package:wordperch_playground/ui/a2ui/stage_show.dart';
 import 'package:wordperch_playground/ui/cover_tint.dart';
+import 'package:wordperch_playground/ui/stage/anchors.dart';
 import 'package:wordperch_playground/ui/stage/count.dart';
+import 'package:wordperch_playground/ui/stage/dial.dart';
 import 'package:wordperch_playground/ui/stage/edge.dart';
+import 'package:wordperch_playground/ui/stage/edge_words.dart' show StageArea;
 import 'package:wordperch_playground/ui/stage/look.dart';
 import 'package:wordperch_playground/ui/stage/passage.dart';
 import 'package:wordperch_playground/ui/stage/passage_painter.dart';
@@ -458,5 +465,93 @@ void main() {
         [('Mara', 12.0), ('Jory', 5.0)],
       );
     }
+  });
+
+  testWidgets('a number the reader moved stays when the agent changes the '
+      'picture, and the app works out the rest', (tester) async {
+    final card = cards.firstWhere(
+      (card) => card['card'] == 'Count' && card['book'] == 'handbook',
+    );
+    final data = {
+      ...card['data'] as Json,
+      'hidden': false,
+      'time': 7,
+      'kept': 1,
+    };
+    final show = StageShow()
+      ..apply(StageEvent.fromJson(moment(card, data: data)));
+    addTearDown(show.dispose);
+    final tone = Tones.contrast;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: ListenableBuilder(
+            listenable: show,
+            builder: (context, _) => StageScope(
+              look: StageLook.from(
+                tone,
+                CoverTint(tone.secondary, tone.secondary, false),
+              ),
+              anchors: StageAnchors(),
+              copy: ReaderStageCopy(context.words),
+              still: true,
+              settled: true,
+              touch: (_, _, _) {},
+              child: StageArea(show.live!.view),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final view = show.live!.view;
+    final dial = find.byType(StageDial);
+    double value() => tester.widget<StageDial>(dial).value;
+    expect(value(), 2);
+    expect(find.text('3,000'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      tester.widget<StageDial>(dial)
+        ..held(value() + .5)
+        ..left(value() + .5);
+      await tester.pumpAndSettle();
+    }
+    expect(value(), 3);
+    expect(find.text('4,500'), findsOneWidget);
+
+    show.apply(StageEvent.fromJson(moment(card, data: {...data, 'time': 14})));
+    await tester.pumpAndSettle();
+    expect(show.live!.view.key, view.key, reason: 'the same picture changed');
+    expect(value(), 3);
+    expect(find.text('13,500'), findsOneWidget);
+  });
+
+  test('a picture asks first, and the answer shows in the same picture', () {
+    final card = cards.firstWhere(
+      (card) => card['card'] == 'Count' && card['book'] == 'novel',
+    );
+    final data = {...card['data'] as Json, 'hidden': true};
+    final show = StageShow()
+      ..apply(StageEvent.fromJson(moment(card, data: data)));
+    addTearDown(show.dispose);
+    final picture = show.live!;
+    expect(show.ask!.text, 'How many by the sixth spring?');
+    expect(show.ask!.choices.map((choice) => choice.text), [
+      'Ten',
+      'More than fifty',
+    ]);
+
+    show.answered();
+    expect(show.ask, isNull);
+    expect(show.live, same(picture));
+    expect(picture.sent['hidden'], isTrue);
+
+    show.apply(
+      StageEvent.fromJson(
+        moment(card, data: {...data, 'hidden': false, 'ask': null}),
+      ),
+    );
+    expect(show.live, same(picture));
+    expect(picture.sent['hidden'], isFalse);
+    expect(show.moments, isEmpty);
   });
 }

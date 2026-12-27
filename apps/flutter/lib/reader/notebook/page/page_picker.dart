@@ -19,15 +19,36 @@ Future<PageCard?> pickPage(
   String? except,
   String? title,
   String? book,
-}) => showNotesSheet<PageCard>(
+}) async => (await showNotesSheet<PickedPage>(
   context,
-  (_) => _PagePicker(session.pages, except, title, book),
+  (_) => _PagePicker(session.pages, except, title, book, null),
+))?.page;
+
+typedef PickedPage = ({PageCard page, bool replaces});
+
+Future<PickedPage?> pickPictureSpot(
+  BuildContext context,
+  LibrarySession session, {
+  required String title,
+  required PageCard? from,
+  required bool branch,
+  String? book,
+}) => showNotesSheet<PickedPage>(
+  context,
+  (_) => _PagePicker(
+    session.pages,
+    from?.id,
+    title,
+    book,
+    from == null ? null : (page: from, branch: branch),
+  ),
 );
 
 class _PagePicker extends StatefulWidget {
-  const _PagePicker(this.desk, this.except, this.title, this.book);
+  const _PagePicker(this.desk, this.except, this.title, this.book, this.from);
   final PageDesk desk;
   final String? except, title, book;
+  final ({PageCard page, bool branch})? from;
 
   @override
   State<_PagePicker> createState() => _PagePickerState();
@@ -84,8 +105,11 @@ class _PagePickerState extends State<_PagePicker> {
     final writer = widget.desk.fresh(book: widget.book)..rename(words);
     final card = writer.page!.card;
     widget.desk.close(writer);
-    Navigator.of(context).pop(card);
+    _picked(card);
   }
+
+  void _picked(PageCard page, {bool replaces = false}) =>
+      Navigator.of(context).pop((page: page, replaces: replaces));
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +169,19 @@ class _PagePickerState extends State<_PagePicker> {
           padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
           sliver: SliverList.list(
             children: [
+              if (widget.from case (
+                :final page,
+                :final branch,
+              ) when words.isEmpty)
+                for (final replaces in [!branch, branch])
+                  row(
+                    replaces
+                        ? w.pagesReplaceOn(pageTitle(w, page))
+                        : w.pagesKeepBoth(pageTitle(w, page)),
+                    null,
+                    replaces ? Icons.sync : Icons.add,
+                    () => _picked(page, replaces: replaces),
+                  ),
               if (words.isNotEmpty && !known)
                 row(w.pagesNewNamed(words), null, Icons.add, _make),
               if (failed)
@@ -152,7 +189,10 @@ class _PagePickerState extends State<_PagePicker> {
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: text(w.pagesUnread, 17, color: tone.coverCaption),
                 )
-              else if (found != null && found.isEmpty && words.isEmpty)
+              else if (found != null &&
+                  found.isEmpty &&
+                  words.isEmpty &&
+                  widget.from == null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: text(w.pagesNoneToLink, 17, color: tone.coverCaption),
@@ -167,7 +207,7 @@ class _PagePickerState extends State<_PagePicker> {
                         : widget.title == null
                         ? Icons.link
                         : pageIcon(page.kind),
-                    () => Navigator.of(context).pop(page),
+                    () => _picked(page),
                   ),
             ],
           ),
