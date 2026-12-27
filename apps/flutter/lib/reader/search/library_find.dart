@@ -296,6 +296,21 @@ class LibraryFind extends ChangeNotifier {
     }
   }
 
+  Future<(A, B, C, D)> _together<A, B, C, D>(
+    (Future<A>, Future<B>, Future<C>, Future<D>) asked,
+  ) async {
+    try {
+      return await asked.wait;
+    } on ParallelWaitError<
+      Object?,
+      (AsyncError?, AsyncError?, AsyncError?, AsyncError?)
+    > catch (failed) {
+      final (first, second, third, fourth) = failed.errors;
+      final cause = (first ?? second ?? third ?? fourth)!;
+      Error.throwWithStackTrace(cause.error, cause.stackTrace);
+    }
+  }
+
   Future<LibraryFound> _fromServer(String asked) async {
     if (within.filmed) {
       return LibraryFound(asked, films: await session.films.find(asked));
@@ -310,12 +325,12 @@ class LibraryFind extends ChangeNotifier {
       final page = await _page(asked);
       return _books(asked, page);
     }
-    final (hits, page, named, films) = await (
+    final (hits, page, named, films) = await _together((
       session.browse.search(asked, covers: 3),
       _page(asked),
       _quietly(_named(asked)),
       _films(asked),
-    ).wait;
+    ));
     final books = _books(asked, page), groups = _groups(asked, hits);
     return LibraryFound(
       asked,

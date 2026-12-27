@@ -16,6 +16,7 @@ import '../front/fact_strip.dart';
 import '../front/home_opening.dart';
 import '../front/parts.dart';
 import '../front/reading_length.dart';
+import '../gone_book.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listening/recorded_line.dart';
@@ -40,6 +41,7 @@ class WideBookPage extends StatelessWidget {
     required this.beside,
     required this.read,
     required this.listen,
+    required this.notes,
     required this.whole,
     required this.showWhole,
     this.status = 0,
@@ -55,7 +57,7 @@ class WideBookPage extends StatelessWidget {
   final List<Widget> Function(Details detail) beside;
   final ValueChanged<CatalogBook> read, listen;
   final ValueChanged<String>? writer;
-  final VoidCallback showWhole;
+  final VoidCallback showWhole, notes;
   final bool whole;
   final Key? jacketKey;
 
@@ -254,7 +256,9 @@ class WideBookPage extends StatelessWidget {
                         ),
                       ],
                       gap(16),
-                      if (detail.opens)
+                      if (detail.unavailable)
+                        GoneBook(detail, notes, centred: false)
+                      else if (detail.opens)
                         PhoneBookActions(
                           session,
                           known,

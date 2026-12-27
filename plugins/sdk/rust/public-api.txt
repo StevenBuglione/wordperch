@@ -110,6 +110,7 @@ contract::video::fn details_are_about_what_was_asked < P > (host : fn () -> Test
 contract::video::fn every_file_can_be_opened < P : Plugin + Video + VideoFile + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::video::fn every_item_can_be_shown < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
 contract::video::fn every_picture_can_be_opened < P > (host : fn () -> TestHost < P >) -> Checked where P : Plugin + Video + VideoArtwork + Default ,
+contract::video::fn every_subtitle_file_can_be_opened < P > (host : fn () -> TestHost < P >) -> Checked where P : Plugin + Video + VideoSubtitles + Default ,
 contract::video::fn the_manifest_declares_it < P : Plugin + Video + Default > (host : fn () -> TestHost < P >) -> Checked
 draft::video::artwork::const fn exported < T : exports :: Guest > ()
 draft::video::artwork::impl < T : Exports >T : exports :: Guest
@@ -151,6 +152,13 @@ draft::video::pub use details :: { Description , VideoDetails } ;
 draft::video::pub use file :: VideoFile ;
 draft::video::pub use listing :: bindings :: wordperch :: draft :: video_types :: { ClipKind , FilePlace , Identifier , Item , Kind , Section , Version , VideoFailure , } ;
 draft::video::pub use listing :: { Listed , Listing , Video } ;
+draft::video::pub use subtitles :: { Spoken , Subtitled , VideoSubtitles } ;
+draft::video::subtitles::const fn exported < T : exports :: Guest > ()
+draft::video::subtitles::impl < T : Exports >T : exports :: Guest
+draft::video::subtitles::impl < T : Exports >T::fn subtitles (ids : Vec < String >) -> Result < Vec < Subtitled > , VideoFailure >
+draft::video::subtitles::pub use exports :: { Spoken , Subtitled } ;
+draft::video::subtitles::trait VideoSubtitles
+draft::video::subtitles::trait VideoSubtitles::fn subtitles (& self , ids : & [String]) -> Result < Vec < Subtitled > , VideoFailure >
 event_chapters::const fn exported < T : exports :: Guest > ()
 event_chapters::fn chapter_name (event : & ReaderEvent) -> Option < String >
 event_chapters::impl < T : Exports >T : exports :: Guest

@@ -190,6 +190,15 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     {SettingsRow.server, SettingsRow.claim, SettingsRow.help},
   ];
 
+  List<SettingsRow> get _shown => SettingsRow.visible(
+    standing,
+    asks: session.activity != null,
+    helped: session.reader.helpers && !session.offline,
+  );
+
+  Widget _tile(SettingsRow row) =>
+      PreferenceIcon(row == SettingsRow.helpers ? 'notes' : row.name, row.icon);
+
   Widget? _news(SettingsRow row, int devices) => switch (row) {
     SettingsRow.inbox => UnreadCount(session.account.unread),
     SettingsRow.aiActivity => ActivityStanding(session.activity!),
@@ -204,7 +213,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
   List<Widget> _menu(BuildContext context, int devices) {
     final w = context.words, name = session.reader.name;
     final chosen = widget.beside?.chosen;
-    final rows = SettingsRow.visible(standing, asks: session.activity != null);
+    final rows = _shown;
     return [
       if (standing.finishes || session.reader.finishAccount)
         SettingsMenuRow(
@@ -224,7 +233,7 @@ class _PhoneSettingsState extends State<PhoneSettings> {
             subtitle: row == SettingsRow.account ? row.title(w) : null,
             leading: row == SettingsRow.account
                 ? ExcludeSemantics(child: AccountPortrait(name, 40))
-                : PreferenceIcon(row.name, row.icon),
+                : _tile(row),
             trailing: _news(row, devices),
             chosen: row == chosen,
           ),
@@ -242,19 +251,12 @@ class _PhoneSettingsState extends State<PhoneSettings> {
     final w = context.words;
     final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
     final name = session.reader.name;
-    final rows = SettingsRow.visible(
-      standing,
-      asks: session.activity != null,
-      helped: session.reader.helpers && !session.offline,
-    );
+    final rows = _shown;
     final beside = widget.beside;
     final still = beside?.chosen != null;
     Widget item(SettingsRow row, int? paired) => PhoneRow(
       row.title(w),
-      leading: PreferenceIcon(
-        row == SettingsRow.helpers ? 'notes' : row.name,
-        row.icon,
-      ),
+      leading: _tile(row),
       value: row == SettingsRow.devices && paired != 0
           ? paired?.toString()
           : null,

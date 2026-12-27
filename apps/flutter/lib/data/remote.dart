@@ -42,6 +42,8 @@ class RemoteFilmNow {
         id: (one as Map)['id'] as String,
         name: one['name'] as String?,
         language: one['language'] as String?,
+        forced: one['forced'] == true,
+        sounds: one['sounds'] == true,
       ),
   ];
   List<FilmTrack> get sounds => _tracks('sounds');

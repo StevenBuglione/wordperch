@@ -9,8 +9,8 @@ use wordperch_core::db::Db;
 use super::held;
 use crate::{
     Access, Ages, Changes, ClipKind, Entry, File, FilePlace, Film, Films, Identifier, Identity, Index, Item, Kind,
-    Link, Links, Named, Playable, Relation, Saved, Section, Shown, Subject, Trailer, Trailers, Version, Viewer, Wanted,
-    Watching,
+    Link, Links, Named, Playable, Relation, Saved, Section, Shown, Subject, Subtitles, Trailer, Trailers, Version,
+    Viewer, Wanted, Watching,
 };
 
 pub trait Lab<D: Db>: Access<D> + Index<D> + Links<D> + Trailers<D> + Films<D> + Watching<D> {}
@@ -43,6 +43,7 @@ pub(super) fn film(id: &str, title: &str, year: u16, known_as: &[&str]) -> Entry
         files: Vec::new(),
         description: None,
         pictures: Vec::new(),
+        subtitles: Vec::new(),
     }
 }
 
@@ -202,6 +203,10 @@ where
 
     pub(super) fn playable(&self, reader: &str, ages: Option<Ages>, work: &str) -> Result<Option<Playable>, String> {
         held("playable", V::playable(self.tx, self.viewer(reader, ages), work))
+    }
+
+    pub(super) fn subtitles(&self, item: &str, version: &str) -> Result<Vec<Subtitles>, String> {
+        held("subtitles", V::subtitles(self.tx, "video-files", item, version))
     }
 
     pub(super) fn trailer(&self, reader: &str, subject: &Subject) -> Result<Option<Trailer>, String> {

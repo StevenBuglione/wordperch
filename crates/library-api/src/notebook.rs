@@ -30,6 +30,8 @@ pub struct Entry {
     pub title: String,
     pub book_title: String,
     pub chapter: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
     pub body: String,
     pub created_at: i64,
     pub kind: &'static str,
@@ -57,6 +59,7 @@ impl Entry {
             title,
             book_title,
             chapter,
+            chapter_title: None,
             body,
             created_at,
             kind: "study",
@@ -75,6 +78,7 @@ impl Entry {
         Self {
             title: chapter.clone().unwrap_or_else(|| "Highlight".into()),
             chapter: chapter.unwrap_or_else(|| n.href.clone()),
+            chapter_title: None,
             book_title,
             created_at: n.updated_at,
             kind: if utf16::is_blank(&n.body) { "highlight" } else { "note" },

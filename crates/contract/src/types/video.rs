@@ -247,13 +247,55 @@ pub struct VideoLine {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VideoSubtitleTrack {
     pub id: String,
-    #[wire(optional, description = "The file's own code, usually three letters.")]
+    #[wire(
+        optional,
+        description = "The file's own code, usually three letters, or a tag such as pt-BR."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     #[wire(optional)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[wire(
+        optional,
+        description = "Only what is said or written in another language than the film's."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub forced: bool,
+    #[wire(
+        optional,
+        description = "The sounds are written out too, for people who can't hear them."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sounds: bool,
     pub lines: Vec<VideoLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VideoSubtitleFile {
+    #[wire(description = "The id of the same track among all subtitles.")]
+    pub id: String,
+    #[wire(description = "Where it is as WebVTT, below the server's address, with the ticket of what plays.")]
+    pub address: String,
+    #[wire(optional, description = "A tag such as en or pt-BR.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[wire(optional)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[wire(
+        optional,
+        description = "Only what is said or written in another language than the film's."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub forced: bool,
+    #[wire(
+        optional,
+        description = "The sounds are written out too, for people who can't hear them."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sounds: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -287,6 +329,12 @@ pub struct VideoPlay {
     )]
     pub report_every_seconds: i64,
     pub marks: Vec<VideoMark>,
+    #[wire(
+        optional,
+        description = "The files with subtitles beside the film, for a player that finds the ones inside it by itself."
+    )]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtitles: Vec<VideoSubtitleFile>,
     #[wire(optional, description = "The episode after this one.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<VideoCard>,
@@ -373,6 +421,7 @@ pub(super) fn register(registry: &mut Registry) {
     registry.include::<VideoSeason>();
     registry.include::<VideoShelf>();
     registry.include::<VideoSubtitleTrack>();
+    registry.include::<VideoSubtitleFile>();
     registry.include::<VideoSubtitles>();
     registry.include::<VideoWatched>();
     registry.include::<VideoWatchedChange>();

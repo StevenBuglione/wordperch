@@ -6,7 +6,6 @@ import '../../kit.dart';
 import '../../ui/couch/film_window.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../i18n/language_names.dart';
 import 'inline_player.dart';
 
 class FilmScreen extends StatelessWidget {
@@ -126,43 +125,3 @@ class FilmStops extends StatelessWidget {
     );
   }
 }
-
-List<String> trackNames(ReaderStrings words, List<FilmTrack> tracks) {
-  final languages = languageNames(words);
-  String named(int index) {
-    final one = tracks[index];
-    final code = one.language?.toLowerCase().split(RegExp('[-_]')).first;
-    final language = languages[_short[code] ?? code];
-    final own = one.name?.trim() ?? '';
-    if (own.isEmpty) return language ?? words.watchTrackNumber(index + 1);
-    if (language == null ||
-        own.toLowerCase().contains(language.toLowerCase())) {
-      return own;
-    }
-    return '$language · $own';
-  }
-
-  return [for (var i = 0; i < tracks.length; i++) named(i)];
-}
-
-const _short = {
-  'eng': 'en',
-  'fra': 'fr',
-  'fre': 'fr',
-  'deu': 'de',
-  'ger': 'de',
-  'spa': 'es',
-  'ita': 'it',
-  'por': 'pt',
-  'nld': 'nl',
-  'dut': 'nl',
-  'jpn': 'ja',
-  'zho': 'zh',
-  'chi': 'zh',
-  'rus': 'ru',
-  'lat': 'la',
-  'ell': 'el',
-  'gre': 'el',
-  'swe': 'sv',
-  'pol': 'pl',
-};

@@ -19,7 +19,8 @@ void main() {
   for (final (place, screen, field) in [
     ('library', const Size(1440, 900), find.byType(FindField)),
     ('chats', const Size(1440, 900), find.byType(FindField)),
-    ('library', const Size(402, 874), find.byType(TextField)),
+    ('search', const Size(1440, 900), find.byType(TextField)),
+    ('search', const Size(402, 874), find.byType(TextField)),
   ]) {
     testWidgets('the field in $place at ${screen.width} stays the same field '
         'for a screen reader after the first letter', (tester) async {
@@ -38,6 +39,7 @@ void main() {
         await tour.settle();
         expect(_node(tester).value, 't');
         expect(_node(tester).id, before);
+        expect(_node(tester).label, isNotEmpty);
       });
     });
   }

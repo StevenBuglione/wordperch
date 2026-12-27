@@ -1,7 +1,8 @@
 use super::TestHost;
 use crate::Plugin;
 use crate::draft::video::{
-    Description, Drawn, FilePlace, Item, Listing, Section, Video, VideoArtwork, VideoDetails, VideoFailure, VideoFile,
+    Description, Drawn, FilePlace, Item, Listing, Section, Subtitled, Video, VideoArtwork, VideoDetails, VideoFailure,
+    VideoFile, VideoSubtitles,
 };
 
 impl<P: Plugin + Video + Default> TestHost<P> {
@@ -33,5 +34,11 @@ impl<P: Plugin + VideoDetails + Default> TestHost<P> {
 impl<P: Plugin + VideoArtwork + Default> TestHost<P> {
     pub fn artwork(&self, ids: &[String]) -> Result<Vec<Drawn>, VideoFailure> {
         self.on(None, |plugin, _| plugin.artwork(ids))
+    }
+}
+
+impl<P: Plugin + VideoSubtitles + Default> TestHost<P> {
+    pub fn subtitles(&self, ids: &[String]) -> Result<Vec<Subtitled>, VideoFailure> {
+        self.on(None, |plugin, _| plugin.subtitles(ids))
     }
 }

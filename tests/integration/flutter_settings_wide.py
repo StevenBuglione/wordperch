@@ -15,6 +15,7 @@ ROWS = {
     WORDS.appTabInbox: "inbox",
     WORDS.clientReadingActivity: "settings/activity",
     WORDS.phoneAiActivity: "settings/aiActivity",
+    WORDS.helpersTitle: "settings/helpers",
     WORDS.phoneThemeText: "settings/theme",
     WORDS.phoneAiVoice: "settings/intelligence",
     WORDS.settingsSectionDevices: "settings/devices",

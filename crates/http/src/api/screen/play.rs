@@ -11,10 +11,10 @@ use wordperch_accounts_api::display::Display as _;
 use wordperch_contract::types::{VideoPart, VideoPlay, VideoPlayRequest, VideoReport};
 use wordperch_store::{Error, now, uuid};
 use wordperch_video_api::{
-    Card, FilePlace, Films as _, Format, Mark, Opened, Report, Trailer, Trailers as _, Watching as _,
+    Card, FilePlace, Films as _, Format, Mark, Opened, Report, Subtitles, Trailer, Trailers as _, Watching as _,
 };
 
-use super::{Watcher, index, installed, not_found, stopped, wire};
+use super::{Watcher, index, installed, not_found, stopped, subtitles, wire};
 use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
@@ -40,6 +40,7 @@ pub(super) struct Play {
     pub(super) film: Option<String>,
     pub(super) format: Format,
     pub(super) duration_ms: Option<u64>,
+    pub(super) subtitles: Vec<Subtitles>,
     pub(super) started_at: i64,
 }
 
@@ -177,6 +178,7 @@ struct Found {
     start_ms: u64,
     duration_ms: Option<u64>,
     marks: Vec<Mark>,
+    subtitles: Vec<Subtitles>,
     next: Option<Card>,
 }
 
@@ -198,6 +200,7 @@ async fn found<S: Services>(
                     start_ms: 0,
                     duration_ms: None,
                     marks: Vec::new(),
+                    subtitles: Vec::new(),
                     next: None,
                 }));
             }
@@ -206,7 +209,9 @@ async fn found<S: Services>(
             };
             let card = S::Video::card(db, viewer, &work)?;
             let place = card.and_then(|card| card.place).filter(|place| place.going);
+            let subtitles = S::Video::subtitles(db, &file.source, &file.item, &file.file.version)?;
             Ok(Some(Found {
+                subtitles,
                 video: Trailer {
                     source: file.source,
                     item: file.item,
@@ -257,6 +262,7 @@ pub(super) async fn start<S: Services>(
         film: found.film,
         format,
         duration_ms: found.duration_ms,
+        subtitles: found.subtitles,
         started_at: now(),
     };
     let answer = VideoPlay {
@@ -267,6 +273,7 @@ pub(super) async fn start<S: Services>(
         duration_ms: found.duration_ms.map(wire::whole),
         report_every_seconds: REPORT_EVERY_SECONDS,
         marks: wire::marks(found.marks),
+        subtitles: subtitles::told(&play.subtitles, &ticket),
         next: found.next.map(wire::card),
     };
     api.screen.playing.add(ticket, play, found.start_ms);
@@ -350,6 +357,7 @@ mod tests {
             },
             film: None,
             duration_ms: None,
+            subtitles: Vec::new(),
             started_at: 0,
             video: Trailer {
                 source: "files".to_owned(),

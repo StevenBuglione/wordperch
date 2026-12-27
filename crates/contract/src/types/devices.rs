@@ -107,6 +107,18 @@ pub struct RemoteTrack {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub language: Option<String>,
+    #[wire(
+        optional,
+        description = "Only what is said or written in another language than the film's."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub forced: bool,
+    #[wire(
+        optional,
+        description = "The sounds are written out too, for people who can't hear them."
+    )]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sounds: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]

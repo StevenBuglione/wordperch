@@ -19,6 +19,8 @@ class FilmOnTv {
           final name => name,
         },
         language: one.language,
+        forced: one.forced ? true : null,
+        sounds: one.sounds ? true : null,
       ),
   ];
 

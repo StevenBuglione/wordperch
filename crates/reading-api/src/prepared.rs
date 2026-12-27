@@ -16,15 +16,22 @@ pub struct Contents<'a> {
     pub metadata: &'a str,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Carried {
     pub moved: i32,
     pub lost_place: bool,
+    pub elsewhere: Option<Elsewhere>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Elsewhere {
+    pub href: String,
+    pub offset: i32,
 }
 
 impl Carried {
     #[must_use]
-    pub fn place_notice(self) -> Option<String> {
+    pub fn place_notice(&self) -> Option<String> {
         self.lost_place.then(|| "another_edition".to_owned())
     }
 }
