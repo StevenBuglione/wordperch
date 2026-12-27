@@ -2,7 +2,7 @@
 from urllib.parse import quote
 
 from browser import expect, sync_playwright
-from flutter_reader import (NOTE, WORDS, accessible, button, click, note_errors, older_notes, reading_modes, reading_server,
+from flutter_reader import (NOTE, WORDS, accessible, button, click, hold, note_errors, older_notes, reading_modes, reading_server,
                             sign_in)
 
 
@@ -121,7 +121,7 @@ def verify(browser, width, height):
             # Search keeps what was opened, and holding one of them offers to clear them all.
             recent = button(page, "The Lantern, Book")
             expect(recent).to_be_visible()
-            recent.click(delay=900)
+            hold(page, recent, button(page, WORDS.libraryClearRecent))
             click(page, WORDS.libraryClearRecent)
             page.wait_for_function("localStorage.getItem('wordperch.search.found') === null")
             expect(recent).to_have_count(0)
