@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api.dart';
 import '../../data/vault.dart';
+import '../../ui/takes_keyboard.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../phone_sign_in.dart';
@@ -88,28 +89,38 @@ class _KavitaFormState extends State<KavitaForm> {
     void typed(String _) => setState(() => problem = null);
     return [
       if (!byKey)
-        TextField(
-          controller: name,
-          enabled: !busy,
-          autocorrect: false,
-          autofillHints: null,
-          textInputAction: TextInputAction.next,
-          decoration: look(w.settingsUsername),
-          onChanged: typed,
+        TakesKeyboard(
+          ready: !busy,
+          builder: (focus) => TextField(
+            controller: name,
+            focusNode: focus,
+            enabled: !busy,
+            autocorrect: false,
+            autofillHints: null,
+            textInputAction: TextInputAction.next,
+            decoration: look(w.settingsUsername),
+            onChanged: typed,
+          ),
         ),
-      TextField(
+      TakesKeyboard(
         key: ValueKey(byKey),
-        controller: secret,
-        enabled: !busy,
-        obscureText: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        enableIMEPersonalizedLearning: false,
-        autofillHints: null,
-        textInputAction: TextInputAction.go,
-        decoration: look(byKey ? w.settingsKavitaAuthKey : w.settingsPassword),
-        onChanged: typed,
-        onSubmitted: (_) => save(),
+        ready: byKey && !busy,
+        builder: (focus) => TextField(
+          focusNode: focus,
+          controller: secret,
+          enabled: !busy,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          autofillHints: null,
+          textInputAction: TextInputAction.go,
+          decoration: look(
+            byKey ? w.settingsKavitaAuthKey : w.settingsPassword,
+          ),
+          onChanged: typed,
+          onSubmitted: (_) => save(),
+        ),
       ),
     ];
   }

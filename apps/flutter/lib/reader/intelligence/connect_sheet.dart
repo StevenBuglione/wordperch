@@ -7,6 +7,7 @@ import '../../data/ai_accounts.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/takes_keyboard.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -479,21 +480,25 @@ class _Entry extends StatelessWidget {
       color: Tones.of(context).control,
       borderRadius: BorderRadius.circular(18),
     ),
-    child: TextField(
-      controller: field,
-      obscureText: true,
-      enabled: enabled,
-      autocorrect: false,
-      enableSuggestions: false,
-      enableIMEPersonalizedLearning: false,
-      smartDashesType: SmartDashesType.disabled,
-      smartQuotesType: SmartQuotesType.disabled,
-      keyboardType: TextInputType.visiblePassword,
-      textInputAction: TextInputAction.go,
-      autofillHints: null,
-      style: type(17, color: Tones.of(context).ink),
-      decoration: preferenceInput(context, hint),
-      onSubmitted: (_) => submit(),
+    child: TakesKeyboard(
+      ready: enabled,
+      builder: (focus) => TextField(
+        controller: field,
+        focusNode: focus,
+        obscureText: true,
+        enabled: enabled,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        smartDashesType: SmartDashesType.disabled,
+        smartQuotesType: SmartQuotesType.disabled,
+        keyboardType: TextInputType.visiblePassword,
+        textInputAction: TextInputAction.go,
+        autofillHints: null,
+        style: type(17, color: Tones.of(context).ink),
+        decoration: preferenceInput(context, hint),
+        onSubmitted: (_) => submit(),
+      ),
     ),
   );
 }

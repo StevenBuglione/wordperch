@@ -9,6 +9,7 @@ import '../../domain/notebook/page_sheet.dart' show linkedBeside;
 import '../../domain/notebook/whole_book.dart';
 import '../../kit.dart';
 import '../../ui/couch/button.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../components.dart';
 import '../i18n/language.dart';
 import '../notebook/doors.dart';
@@ -224,7 +225,6 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
 
   Widget _head(BuildContext context, NotePage page) {
     final words = context.words;
-    final chapter = page.card.chapter;
     return Padding(
       padding: const EdgeInsets.fromLTRB(ReadStep.inset, 0, ReadStep.inset, 30),
       child: Column(
@@ -244,7 +244,7 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
           text(
             [
               ?_book,
-              if (chapter != null) words.liveChapter(chapter),
+              ?chapterSpoken(words, page.card.chapter, page.card.chapterTitle),
               if (page.card.byAgent) words.pagesByWordPerch,
               sayDay(context, page.card.changed),
             ].join('  ·  '),

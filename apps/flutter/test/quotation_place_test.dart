@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/domain/quotation.dart';
 import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 import 'package:wordperch_playground/studio/sample_pages.dart';
@@ -57,7 +58,15 @@ final _changed = const ReaderStrings('en').tvReaderCitationChanged;
 Future<(int, ReadRange?)> _follow(PhoneTour tour) async {
   await tour.visit(['notebook']);
   await tour.tap('Why Mara trusts the map');
-  await tour.tap('Chapter 1');
+  await tour.tester.tap(
+    find
+        .descendant(
+          of: find.byType(NotePageView),
+          matching: find.text('Chapter 1'),
+        )
+        .last,
+  );
+  await tour.settle(20);
   final page = tour.tester.widget<ReadingPage>(find.byType(ReadingPage));
   final body = tour.tester.widget<PageBody>(find.byType(PageBody));
   return (

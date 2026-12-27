@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/api.dart';
 import '../../../data/browse.dart';
 import '../../../data/catalog.dart';
+import '../../../data/films.dart';
 import '../../../domain/search_completions.dart';
 import '../../../kit.dart';
 import '../../../ui/couch/choices.dart';
@@ -15,6 +16,7 @@ import '../../i18n/language.dart';
 import '../../library_session.dart';
 import '../../search/results_model.dart';
 import '../../shelves.dart';
+import '../../watch/words.dart';
 import '../library_shelf.dart' show NamedShelf;
 import 'hold_menu.dart';
 import 'look.dart';
@@ -46,6 +48,8 @@ class CouchFound extends StatefulWidget {
     this.heading,
     this.shelves = const [],
     this.shelf,
+    this.films = const [],
+    this.film,
     this.near,
     super.key,
   });
@@ -61,6 +65,8 @@ class CouchFound extends StatefulWidget {
   final String? heading;
   final List<NamedShelf> shelves;
   final ValueChanged<NamedShelf>? shelf;
+  final List<VideoCard> films;
+  final ValueChanged<VideoCard>? film;
 
   @override
   State<CouchFound> createState() => CouchFoundState();
@@ -74,7 +80,8 @@ class CouchFoundState extends State<CouchFound> {
 
   SearchResults get hits => widget.hits;
 
-  bool get _empty => hits.empty && widget.shelves.isEmpty;
+  bool get _empty =>
+      hits.empty && widget.shelves.isEmpty && widget.films.isEmpty;
 
   bool enter() => _cards.enter();
 
@@ -83,6 +90,7 @@ class CouchFoundState extends State<CouchFound> {
     if (hits.best != null || hits.books.isNotEmpty) Scope.books,
     if (hits.series.isNotEmpty) Scope.series,
     if (hits.authors.isNotEmpty) Scope.authors,
+    if (widget.films.isNotEmpty) Scope.films,
   ];
 
   @override
@@ -113,6 +121,13 @@ class CouchFoundState extends State<CouchFound> {
   FoundCard _group(CollectionRef one) =>
       FoundCard.ofGroup(context, widget.session, one, () => widget.group(one));
 
+  FoundCard _film(VideoCard one) => FoundCard.ofFilm(
+    context,
+    widget.session.films,
+    one,
+    () => widget.film?.call(one),
+  );
+
   FoundCard? get _question => switch (widget.ask) {
     final run? => FoundCard.ofQuestion(
       context.words.librarySearchAskAbout(widget.term),
@@ -125,11 +140,13 @@ class CouchFoundState extends State<CouchFound> {
     Scope.books => [for (final book in SearchOrder.books(hits)) _book(book)],
     Scope.series => [for (final one in hits.series) _group(one)],
     Scope.authors => [for (final one in hits.authors) _group(one)],
+    Scope.films => [for (final one in widget.films) _film(one)],
     _ => [
-      for (final one in SearchOrder.top(hits, widget.term))
+      for (final one in SearchOrder.top(hits, widget.term, films: widget.films))
         switch (one) {
           final CatalogBook book => _book(book),
           final CollectionRef group => _group(group),
+          final VideoCard film => _film(film),
           _ => throw StateError('$one'),
         },
       for (final one in widget.shelves)
@@ -154,6 +171,7 @@ class CouchFoundState extends State<CouchFound> {
       for (final one in hits.authors) one.name,
       for (final one in hits.series) one.name,
       for (final book in SearchOrder.books(hits)) book.title,
+      for (final film in widget.films) film.title,
     ]),
   ];
 
@@ -161,6 +179,7 @@ class CouchFoundState extends State<CouchFound> {
     Scope.books => context.words.libraryBooks,
     Scope.series => context.words.librarySeries,
     Scope.authors => context.words.libraryAuthors,
+    Scope.films => filmsTitle(context.words, widget.session.films),
     _ => context.words.tvTopResults,
   };
 

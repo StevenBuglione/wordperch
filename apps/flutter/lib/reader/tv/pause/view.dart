@@ -19,6 +19,8 @@ class PauseView extends StatelessWidget {
     required this.lead,
     required this.title,
     required this.time,
+    this.mark = gold,
+    this.here,
     this.paused = true,
     this.heard = false,
     super.key,
@@ -30,6 +32,8 @@ class PauseView extends StatelessWidget {
   final String? lead;
   final String title;
   final PauseTime time;
+  final Color mark;
+  final String? here;
 
   static const area = Rect.fromLTRB(TvSide.edge, 92, 1306, 664);
   static const _title = 750.0, _line = 868.0, _pills = 960.0;
@@ -102,6 +106,7 @@ class PauseView extends StatelessWidget {
               gone: time.gone,
               left: time.left,
               lit: desk.onLine && !desk.quiet,
+              mark: mark,
               paused: paused,
             ),
             on: !up,
@@ -112,7 +117,11 @@ class PauseView extends StatelessWidget {
           PausePill.tall,
           seen(_row(context), on: extras),
         ),
-        here(_pills, PausePill.tall, seen(_Hint(heard), on: desk.stepping)),
+        here(
+          _pills,
+          PausePill.tall,
+          seen(_Hint(heard, this.here), on: desk.stepping),
+        ),
         here(
           up ? _panel : _below,
           PauseStrip.tall,
@@ -311,8 +320,9 @@ class _Above extends SingleChildLayoutDelegate {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint(this.heard);
+  const _Hint(this.heard, this.here);
   final bool heard;
+  final String? here;
 
   @override
   Widget build(BuildContext context) {
@@ -342,7 +352,7 @@ class _Hint extends StatelessWidget {
         children: [
           key(
             words.tvPauseKeyOk,
-            heard ? words.tvPauseListenHere : words.tvPauseReadHere,
+            here ?? (heard ? words.tvPauseListenHere : words.tvPauseReadHere),
           ),
           key(words.tvPauseKeyBack, words.tvPauseGoBack),
         ],

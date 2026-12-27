@@ -3,6 +3,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
+use wordperch_intelligence_api::gate::Route;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_providers_api::accounts::Accounts as _;
 use wordperch_providers_api::routes::AccountRoute as _;
@@ -86,8 +87,8 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
         Box::pin(async move { with_book_titled(&self.api, &self.reader, book).await.map_err(error) })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
-        super::tv::lent::lent::<S>(db, self.reader.device.as_deref())?;
+    fn evidence(&self, db: &Connection, route: &Route) -> Result<()> {
+        super::tv::lent::lent::<S>(db, self.reader.device.as_deref(), route.by_use)?;
         S::AiAsking::check_scope::<Ports<S>>(
             db,
             &self.reader.grant.id,

@@ -217,12 +217,12 @@ async fn hooks_take_events_and_say_why_they_could_not() {
     let hooks = &running.contributions().hooks;
     assert_eq!((hooks.len(), hooks[0].id.as_str()), (1, "recorder"));
     let delivered = running
-        .deliver(&ann(), "recorder", &highlight("e1", "A line"), CALL_TIMEOUT)
+        .deliver(&ann(), "recorder", &highlight("e1", "A line"), None, CALL_TIMEOUT)
         .await;
     assert!(matches!(delivered, Ok(Ok(()))));
     assert_eq!(lab.row(LAB, "event/e1").as_deref(), Some("recorder highlight.created"));
     let busy = running
-        .deliver(&ann(), "recorder", &highlight("e2", "busy"), CALL_TIMEOUT)
+        .deliver(&ann(), "recorder", &highlight("e2", "busy"), None, CALL_TIMEOUT)
         .await;
     let Ok(Err(HookFailure {
         message,

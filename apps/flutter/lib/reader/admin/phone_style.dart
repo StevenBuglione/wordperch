@@ -103,30 +103,3 @@ class OwnerAction extends StatelessWidget {
     );
   }
 }
-
-typedef OwnerStep = ({String label, IconData icon, VoidCallback run});
-
-class OwnerActions extends StatelessWidget {
-  const OwnerActions(this.steps, {super.key});
-  final List<OwnerStep> steps;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!displayOf(context).readerChrome) {
-      return actions([
-        for (final step in steps) OwnerAction(step.label, step.icon, step.run),
-      ]);
-    }
-    final tint = Tones.of(context).accent;
-    return PhoneGroup([
-      for (final step in steps)
-        PhoneRow(
-          step.label,
-          leading: WpGlyph(step.icon, size: 23, color: tint),
-          tint: tint,
-          onTap: step.run,
-          disclosure: false,
-        ),
-    ]);
-  }
-}

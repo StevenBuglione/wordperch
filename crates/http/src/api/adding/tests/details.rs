@@ -24,7 +24,7 @@ impl Home {
         text(found.unwrap_or_else(|| panic!("{title} in {books}")), "id").to_owned()
     }
 
-    async fn about(&self, who: &str, book: &str) -> Value {
+    pub(super) async fn about(&self, who: &str, book: &str) -> Value {
         self.get(who, &format!("books/{book}/details")).await
     }
 
@@ -33,7 +33,7 @@ impl Home {
         self.ask(who, "PUT", &path, json!({ "value": value })).await
     }
 
-    async fn restores(&self, who: &str, book: &str, field: &str) -> Reply {
+    pub(super) async fn restores(&self, who: &str, book: &str, field: &str) -> Reply {
         let path = format!("books/{book}/details/{field}");
         self.ask(who, "DELETE", &path, Value::Null).await
     }
@@ -50,7 +50,7 @@ impl Home {
         names
     }
 
-    async fn finds(&self, who: &str, words: &str) -> Vec<String> {
+    pub(super) async fn finds(&self, who: &str, words: &str) -> Vec<String> {
         let found = self.get(who, &format!("search?query={words}")).await;
         let more = found["books"].as_array().map_or(&[][..], Vec::as_slice);
         let mut titles = std::iter::once(&found["top"])
@@ -103,14 +103,8 @@ async fn a_library_books_details_say_what_the_library_said() {
     }
     assert_eq!(field(&theirs, "publisher"), &Value::Null);
     let mine = home.about(&home.ada, &book).await;
-    for (name, editable) in [
-        ("title", true),
-        ("description", true),
-        ("date", true),
-        ("series", false),
-        ("number", false),
-    ] {
-        assert_eq!(field(&mine, name)["editable"], json!(editable), "{name}");
+    for name in ["title", "description", "date", "series", "number"] {
+        assert_eq!(field(&mine, name)["editable"], true, "{name}");
     }
     let refused = home.changes(&home.bea, &book, "title", json!("Mine")).await;
     assert_eq!(
@@ -249,8 +243,8 @@ async fn every_field_can_be_changed_and_only_to_what_can_be_shown() {
         ("title", Value::Null),
         ("title", json!("  ")),
         ("date", json!("last spring")),
-        ("series", json!("Keys")),
-        ("number", json!(7)),
+        ("series", json!(" ")),
+        ("number", json!(-7)),
         ("publisher", json!("A press")),
         ("cover", json!("x")),
     ] {
@@ -261,7 +255,7 @@ async fn every_field_can_be_changed_and_only_to_what_can_be_shown() {
             "{name}: {value}"
         );
     }
-    assert_eq!(home.restores(&home.ada, &book, "series").await.status, 422);
+    assert_eq!(home.restores(&home.ada, &book, "publisher").await.status, 422);
 }
 
 #[tokio::test]

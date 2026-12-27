@@ -1,4 +1,4 @@
-use super::{Connection, Date, Edition, OwnerDate, Result};
+use super::{Connection, Date, DateDraft, Edition, OwnerDate, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library {
@@ -8,8 +8,13 @@ impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library 
     }
 
     #[inline]
-    fn add_date(db: &Connection, today: Date, input: (&str, Date, Date, &[String]), now: i64) -> Result<OwnerDate> {
-        super::add_date(db, today, input, now)
+    fn add_date(db: &Connection, today: Date, draft: DateDraft<'_>, now: i64) -> Result<OwnerDate> {
+        super::add_date(db, today, draft, now)
+    }
+
+    #[inline]
+    fn change_date(db: &Connection, today: Date, id: &str, draft: DateDraft<'_>) -> Result<()> {
+        super::change_date(db, today, id, draft)
     }
 
     #[inline]

@@ -2,7 +2,7 @@
 
 Books that people add from the app need no folder: see [books people add themselves](added-books.md).
 
-A WordPerch account can read a folder library on a fresh installation without a remote library service. The owner manages libraries in Administration → Libraries. Readers use the same catalog, covers, editions, progress and Notebook as other books.
+A WordPerch account can read a folder library on a fresh installation without a remote library service. The owner manages libraries in Your server → Libraries. Readers use the same catalog, covers, editions, progress and Notebook as other books.
 
 ## Add books
 

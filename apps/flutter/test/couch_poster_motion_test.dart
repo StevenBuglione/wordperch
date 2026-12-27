@@ -1,8 +1,10 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/front/couch/poster.dart';
 import 'package:wordperch_playground/ui/couch/lane.dart';
+import 'package:wordperch_playground/ui/couch/standing.dart';
 
 import 'support/couch.dart';
 
@@ -85,4 +87,54 @@ void main() {
     expect(couch.focused, 'Book 1');
     expect(find.text(_facts), findsOneWidget);
   });
+
+  for (final width in [160.0, 224.0, 260.0]) {
+    testWidgets('the facts are readable on a white poster $width wide', (
+      tester,
+    ) async {
+      final shot = GlobalKey();
+      await Couch.page(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: Standing(
+            true,
+            child: RepaintBoundary(
+              key: shot,
+              child: PosterFrame(
+                width: width,
+                says: _facts,
+                child: const ColoredBox(color: Color(0xffffffff)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final frame = shot.currentContext!.findRenderObject()!;
+      final box = frame as RenderRepaintBoundary;
+      final seen = tester.getRect(find.text(_facts));
+      final line = Rect.fromPoints(
+        box.globalToLocal(seen.topLeft),
+        box.globalToLocal(seen.bottomRight),
+      );
+      final top = line.top;
+      final light = (await tester.runAsync(() async {
+        final image = await box.toImage();
+        final bytes = (await image.toByteData())!;
+        final column = [
+          for (var y = 0; y < image.height; y++)
+            bytes.getUint8(y * image.width * 4),
+        ];
+        image.dispose();
+        return column;
+      }))!;
+      int at(double y) => light[y.round()];
+      expect(at(top), lessThan(26));
+      expect(at(top + line.height / 2), lessThan(26));
+      expect(at(top + line.height - 2), lessThan(26));
+      expect(at(top - line.height / 2), lessThan(90));
+      expect(at(width * .75), greaterThan(240));
+    });
+  }
 }

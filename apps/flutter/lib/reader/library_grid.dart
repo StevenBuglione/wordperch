@@ -36,23 +36,36 @@ import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
   const LibraryGrid(this.session, this.open, {super.key, this.read})
-    : only = null;
+    : only = null,
+      seed = null,
+      frame = null;
   const LibraryGrid.only(
     this.session,
     this.open,
     String this.only, {
     super.key,
     this.read,
-  });
+  }) : seed = null,
+       frame = null;
+  const LibraryGrid.framed(
+    this.session,
+    this.open, {
+    required Widget Function(LibraryGridState grid) this.frame,
+    this.seed,
+    this.read,
+    super.key,
+  }) : only = null;
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
   final String? only;
+  final ShelfPage? seed;
+  final Widget Function(LibraryGridState grid)? frame;
   @override
-  State<LibraryGrid> createState() => _LibraryGrid();
+  State<LibraryGrid> createState() => LibraryGridState();
 }
 
-class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
+class LibraryGridState extends State<LibraryGrid> with Rereads<LibraryGrid> {
   @override
   LibrarySession get source => widget.session;
   @override
@@ -105,6 +118,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         );
   late String status = widget.only ?? 'all';
   String sort = 'added';
+  bool aside = false;
   final pages = LoadedPages<CatalogBook>((book) => book.id);
   List<CatalogBook> get books => pages.items;
   Json? index;
@@ -119,6 +133,15 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     super.initState();
     scroll.addListener(more);
     unawaited(facets());
+    if (widget.seed case final seed?) {
+      pages.add(null, seed.books);
+      cursor = seed.cursor;
+      total = listed = seed.total;
+      counts = seed.counts;
+      syncing = seed.syncing;
+      arriving = seed.arriving;
+      return;
+    }
     unawaited(load());
   }
 
@@ -130,7 +153,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
   }
 
   void more() {
-    if (find?.searching ?? false) return;
+    if (aside || (find?.searching ?? false)) return;
     unawaited(renew());
     if (!loading &&
         problem == null &&
@@ -255,7 +278,19 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     unawaited(load());
   }
 
-  Future<void> load({bool replace = false}) async {
+  void turn({String? status, String? sort}) {
+    if ((status ?? this.status) == this.status &&
+        (sort ?? this.sort) == this.sort) {
+      return;
+    }
+    this.status = status ?? this.status;
+    this.sort = sort ?? this.sort;
+    generation++;
+    renewing = false;
+    unawaited(load(replace: true, first: true));
+  }
+
+  Future<void> load({bool replace = false, bool first = false}) async {
     final version = generation;
     setState(() {
       loading = true;
@@ -297,7 +332,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
         );
         if (!mounted || generation != version) return;
         if (next == null) {
-          if (replace && shrinks(page)) {
+          if (replace && !first && shrinks(page)) {
             syncing = page.syncing;
             arriving = page.arriving;
             return;
@@ -315,8 +350,9 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
           break;
         }
         next = page.cursor;
-      } while (replace && next != null && read < books.length);
+      } while (replace && !first && next != null && read < books.length);
       if (replace) pages.clear();
+      if (first && scroll.hasClients) scroll.jumpTo(0);
       for (final (cursor, books) in replacement) {
         pages.add(cursor, books);
       }
@@ -443,7 +479,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
     arriving: widget.session.offline ? null : arriving,
     shown: (books.length, syncing?['done']),
     look: lookAgain,
-    child: Builder(builder: page),
+    child: widget.frame?.call(this) ?? Builder(builder: page),
   );
 
   Widget page(BuildContext context) {
@@ -464,7 +500,7 @@ class _LibraryGrid extends State<LibraryGrid> with Rereads<LibraryGrid> {
             widget.session,
             find,
             widget.open,
-            hint: d.roomy ? null : findHint(w, find.within),
+            hint: findHint(w, find.within),
             top: const HeadingRoom(),
             bottom: const CollectionClearance(),
             slivers: [

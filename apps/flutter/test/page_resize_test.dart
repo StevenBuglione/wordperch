@@ -14,6 +14,19 @@ void main() {
     ) async {
       await PhoneTour.run(tester, (tour) async {
         await tour.visit(['notebook']);
+        final all = find.text('All highlights and notes');
+        if (all.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            all,
+            80,
+            scrollable: find
+                .descendant(
+                  of: find.byKey(const PageStorageKey('wide notebook')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+        }
         await tour.tap('All highlights and notes');
         await tour.tap('The missing bridge');
         await tour.tap('Explain');

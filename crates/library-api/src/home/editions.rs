@@ -1,4 +1,4 @@
-use super::calendar::OwnerDate;
+use super::calendar::{DateDraft, OwnerDate};
 use super::date::Date;
 use serde::Deserialize;
 use serde::Serialize;
@@ -26,12 +26,8 @@ pub struct Edition {
 
 pub trait Editions<D: Db> {
     fn today(now: i64) -> Date;
-    fn add_date(
-        db: &D::Conn,
-        today: Date,
-        input: (&str, Date, Date, &[String]),
-        now: i64,
-    ) -> Result<OwnerDate, D::Failure>;
+    fn add_date(db: &D::Conn, today: Date, draft: DateDraft<'_>, now: i64) -> Result<OwnerDate, D::Failure>;
+    fn change_date(db: &D::Conn, today: Date, id: &str, draft: DateDraft<'_>) -> Result<(), D::Failure>;
     fn remove_date(db: &D::Conn, today: Date, id: &str) -> Result<(), D::Failure>;
     fn kept(db: &D::Conn, day: Date) -> Result<Option<Edition>, D::Failure>;
     fn for_day(db: &D::Conn, connection: &str, day: Date, now: i64) -> Result<Edition, D::Failure>;

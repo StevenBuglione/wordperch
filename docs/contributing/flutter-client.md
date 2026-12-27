@@ -98,6 +98,16 @@ python tests/integration/flutter_reader.py
 
 The output must say `browser: webkit` and its version. If WebKit stops with `Unknown option --use-gl=angle`, the Python environment has a `sitecustomize.py` that adds Chromium's graphics options to every browser. Those options belong to Chromium only: add them there when `browser_type.name` is `chromium`, or use an environment without that file.
 
+`tests/integration/flutter_films.py PLUGIN PICTURES` plays a made-up film with subtitles, seeks, and goes on with it in the other browser: from Chromium to WebKit at phone size and back in a desktop window. `PLUGIN` is a Video Files package that `plugins/draft/allowed.sha256` lists. WebKit on NixOS stops at the first film or sound because it doesn't find its decoders. Name the plugin folders of the GStreamer version it is linked to, from the same nixpkgs:
+
+```bash
+folders=
+for part in gstreamer.out gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav; do
+  folders="$folders:$(nix build --no-link --print-out-paths "nixpkgs#gst_all_1.$part")/lib/gstreamer-1.0"
+done
+export GST_PLUGIN_SYSTEM_PATH_1_0="${folders#:}"
+```
+
 `tests/integration/flutter_stays_drawn.py` starts the release reader in Chromium and WebKit at phone size and leaves it alone for 15 seconds. It fails if Home, Library, a book's page, its menu, a page of the book or a turned page is one flat colour.
 
 Enable worker rendering for other supported browsers on the private HTTPS host. Scope isolation to the reader and its worker assets. In Caddy, place the following inside the authorized route before proxying, adjusting the public path if needed.
@@ -475,7 +485,7 @@ Home shows an active TV. Open Remote from Devices or a live TV, or use Read on i
 
 `reader/owner_page.dart` checks access before presenting the owner navigation. Its eleven destinations use the existing v2 routes. The server decides which operations the account may perform. Native readers and paired displays never ask for an owner session. A reader who is also signed in as owner can use the reader’s existing preparation permissions. Provider questions, operator-only controls and environment overrides come from the server's settings flow. Personal providers stay disabled for qualification.
 
-Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. It uses a temporary owner and synthetic reader on loopback, changes one download permission, freezes the temporary Home layout, verifies a storage limit and opens invitation sign-in in a separate guest context. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
+Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. At 1440 and 402 points wide it opens every page of Your server and of Advanced as an owner who isn't signed in as a reader, changes one download permission, and opens an invitation in a separate guest context. It uses a temporary owner and synthetic reader on loopback. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
 
 Run `python3 tests/integration/flutter_settings_wide.py` the same way for Settings on wide screens. At 1440, 1194 and 834 points wide it opens every row and every page of Your server, goes back with Escape and with the browser, reloads pages by their address, searches by keyboard, closes the sheets, and connects a sample TV with its AI switch. It also checks that the offer to open Your server without a code shows only to a reader who has the admin open.
 

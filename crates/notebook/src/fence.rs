@@ -143,6 +143,7 @@ pub(crate) fn readable<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str
     }
     Ok(NotePage {
         page: card,
+        chapter_titles: Vec::new(),
         blocks: shown.iter().map(Block::wire).collect(),
         links,
         linked_from,

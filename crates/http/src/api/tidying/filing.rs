@@ -7,6 +7,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use wordperch_intelligence_api::assistant::models::{Form, ModelsCalls as _, TIDY};
+use wordperch_intelligence_api::gate::Route;
 use wordperch_intelligence_api::spaces::SpacesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, TaskKind};
 use wordperch_intelligence_api::tasks::problems::{NOTES_CHANGED, NOTES_FULL, NOTES_MOVED_BACK, NOTES_UNUSABLE};
@@ -171,7 +172,7 @@ impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sql
         Box::pin(async { Ok(self.title.clone()) })
     }
 
-    fn evidence(&self, db: &Connection) -> Result<()> {
+    fn evidence(&self, db: &Connection, _route: &Route) -> Result<()> {
         if !ai_on::<S>(db, &self.reader, &self.book)? {
             return Err(Error::Failure(PRIVATE));
         }

@@ -5,6 +5,7 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'package:wordperch_playground/reader/front/library_page.dart';
+import 'package:wordperch_playground/reader/wide/library.dart';
 import 'package:wordperch_playground/reader/wide/tabs.dart';
 
 import 'support/front_library.dart';
@@ -60,7 +61,13 @@ void main() {
         (tester) => library(tester, window, textScale, (tour) async {
           await tour.tap('Unread');
           await tour.settle(20);
-          clear(tester, find.text('Unread').last);
+          final wide = find.byType(WideLibrary);
+          clear(
+            tester,
+            wide.evaluate().isEmpty
+                ? find.text('Unread').last
+                : find.descendant(of: wide, matching: find.text('Library')),
+          );
         }),
       );
 

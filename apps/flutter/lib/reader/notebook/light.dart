@@ -8,6 +8,7 @@ import '../composer/book_tint.dart';
 import '../device_style.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
 
 class NotesLight extends StatelessWidget {
   const NotesLight(this.session, this.book, {this.strength = 1, super.key});
@@ -17,6 +18,7 @@ class NotesLight extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (BesideList.of(context) != null) return const SizedBox.shrink();
     final edge = PhoneChrome.backgroundOf(context);
     final tone = Tones.of(context);
     final canvas = tone.navigationCanvas;

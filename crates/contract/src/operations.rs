@@ -48,6 +48,7 @@ mod showcase;
 mod signed_in;
 mod speech;
 mod test_me;
+mod video;
 mod voice;
 
 const PATHS: &[&[PathItem]] = &[
@@ -133,6 +134,7 @@ const PATHS: &[&[PathItem]] = &[
     music::PATHS,
     audiobooks::PATHS,
     screen::PATHS,
+    video::PATHS,
     voice::PATHS,
     release::PATHS,
     jobs::PATHS,

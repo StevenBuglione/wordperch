@@ -45,7 +45,27 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
+fn films(db: &Connection) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO screen_works(id, kind, name, title, added_at) VALUES('tide', 'FILM', 'tide', 'Tide', 1)",
+        [],
+    )?;
+    for who in ["ann", "bob"] {
+        db.execute(
+            "INSERT INTO watch_places(principal_id, work, at_ms, going, changed_at) VALUES(?, 'tide', 5, 1, 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO watch_history(id, principal_id, work, started_at, ended_at) VALUES(?1, ?1, 'tide', 1, 2)",
+            [who],
+        )?;
+        db.execute("INSERT INTO watch_off_tv(principal_id, work) VALUES(?, 'tide')", [who])?;
+    }
+    Ok(())
+}
+
 fn seed(db: &Connection) -> rusqlite::Result<()> {
+    films(db)?;
     for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
         let n = format!("{who}-{book}");
         db.execute(
@@ -375,6 +395,9 @@ fn deleting_a_profile_takes_every_personal_row() {
                 "helper_run",
                 "helper_run_row",
                 "helper_reader",
+                "watch_places",
+                "watch_history",
+                "watch_off_tv",
             ] {
                 let mine = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='ann'"));
                 assert_eq!(mine, 0, "{table}");
@@ -387,6 +410,10 @@ fn deleting_a_profile_takes_every_personal_row() {
                 count(db, "SELECT count(*) FROM plugin_reader_choice WHERE principal_id='bob'"),
                 1
             );
+            for table in ["watch_places", "watch_history", "watch_off_tv"] {
+                let theirs = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='bob'"));
+                assert_eq!(theirs, 1, "{table}");
+            }
             assert_eq!(count(db, "SELECT count(*) FROM library_reader WHERE id='ann'"), 1);
             for gone in ["page-ann-lantern", "page-ann-harbour", "page-ann-loose"] {
                 assert_eq!(notebooks(db, gone), [0; 7], "{gone}");

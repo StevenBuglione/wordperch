@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/adaptive.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import '../wide/library_find_field.dart';
 import 'find_field.dart';
 import 'library_answers.dart';
 import 'library_find.dart';
@@ -50,7 +52,9 @@ class FindPage extends StatelessWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 14),
-                child: FindField(find, words),
+                child: displayOf(context).roomy
+                    ? WideFind(find, words)
+                    : FindField(find, words),
               ),
             ),
           if (find.searching)

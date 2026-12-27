@@ -32,6 +32,18 @@ class OwnerVideo extends StatefulWidget {
 class _OwnerVideoState extends State<OwnerVideo> {
   late final people = findPeople(widget.api);
 
+  void _allow(
+    OwnerSectionState page,
+    String source,
+    Set<String> readers, [
+    String? section,
+  ]) => page.change(
+    () => ApiCalls(page.api).setAdminVideoReaders(
+      source: source,
+      body: VideoReaders(readers: readers.toList(), section: section),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => OwnerSection(
     widget.api,
@@ -66,17 +78,21 @@ class _OwnerVideoState extends State<OwnerVideo> {
                   title: only ? null : source.name_,
                 ),
               if (found.data case final people?)
-                WhoGroup(
-                  only ? w.screenWho : w.screenWhoOf(source.name_),
-                  people,
-                  source.readers.toSet(),
-                  (readers) => page.change(
-                    () => ApiCalls(page.api).setAdminVideoReaders(
-                      source: source.id,
-                      body: VideoReaders(readers: readers.toList()),
-                    ),
+                if (source.sections.length > 1)
+                  for (final part in source.sections)
+                    WhoGroup(
+                      w.screenWhoOf(part.name_),
+                      people,
+                      part.readers.toSet(),
+                      (readers) => _allow(page, source.id, readers, part.id),
+                    )
+                else
+                  WhoGroup(
+                    only ? w.screenWho : w.screenWhoOf(source.name_),
+                    people,
+                    source.readers.toSet(),
+                    (readers) => _allow(page, source.id, readers),
                   ),
-                ),
             ],
             if (found.hasError) Notice(humanError(found.error!)),
           ],

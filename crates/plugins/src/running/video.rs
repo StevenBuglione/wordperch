@@ -6,19 +6,22 @@ use wasmtime::Store;
 use wasmtime::component::Instance;
 use wordperch_plugins_api::host::PluginVideo;
 use wordperch_video_api::{
-    Failure, FilePlace, Item, Listing, MOST_ITEMS, MOST_LISTED, Opened, Pending, Section, Source,
+    Description, Drawn, Failure, FilePlace, Item, Listing, MOST_ITEMS, MOST_LISTED, Opened, Pending, Section, Source,
 };
 
 use super::{Running, arm, classify, describe};
 use crate::bindings::video::VideoHost;
 use crate::bindings::video::wordperch::draft::video_types::VideoFailure;
+use crate::bindings::video_artwork::VideoArtworkHost;
+use crate::bindings::video_details::VideoDetailsHost;
 use crate::bindings::video_file::VideoFileHost;
 use crate::folders::{directory, files};
 use crate::imports::{Caller, State};
+use crate::manifest::VideoPart;
 
 mod convert;
 
-use convert::{item, listing, place, sections, short, told, valid};
+use convert::{description, drawn, item, listing, place, sections, short, told, valid};
 
 const ANSWER: Duration = Duration::from_secs(30);
 
@@ -68,6 +71,12 @@ impl Running {
 }
 
 impl PluginFilms {
+    fn asked<'a>(&self, part: VideoPart, ids: &'a [String]) -> &'a [String] {
+        let tells = self.0.video.as_ref().is_some_and(|video| video.tells(part));
+        let most = if tells { MOST_ITEMS } else { 0 };
+        ids.get(..most).unwrap_or(ids)
+    }
+
     async fn hold(&self) -> Result<Held, Failure> {
         let running = &self.0;
         if running.closing() {
@@ -133,6 +142,42 @@ impl Source for PluginFilms {
                 version
             );
             place(found).ok_or(Failure::NotFound)
+        })
+    }
+
+    fn details<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Description>> {
+        Box::pin(async move {
+            let asked = self.asked(VideoPart::Details, ids);
+            if asked.is_empty() {
+                return Ok(Vec::new());
+            }
+            let found = ask!(
+                self,
+                VideoDetailsHost,
+                wordperch_draft_video_details,
+                call_details,
+                asked
+            );
+            let wanted = found.into_iter().filter(|one| asked.contains(&one.id));
+            Ok(wanted.take(MOST_ITEMS).map(description).collect())
+        })
+    }
+
+    fn artwork<'a>(&'a self, ids: &'a [String]) -> Pending<'a, Vec<Drawn>> {
+        Box::pin(async move {
+            let asked = self.asked(VideoPart::Artwork, ids);
+            if asked.is_empty() {
+                return Ok(Vec::new());
+            }
+            let found = ask!(
+                self,
+                VideoArtworkHost,
+                wordperch_draft_video_artwork,
+                call_artwork,
+                asked
+            );
+            let wanted = found.into_iter().filter(|one| asked.contains(&one.id));
+            Ok(wanted.take(MOST_ITEMS).map(drawn).collect())
         })
     }
 

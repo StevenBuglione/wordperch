@@ -216,7 +216,7 @@ away gives one missed run, never a pile. Times are in the reader's own time zone
 
 ## What is stored
 
-This is the design. `V147` has the tables as built.
+This is the design. `V150` has the tables as built.
 
 | Table | Holds | Kept |
 |---|---|---|

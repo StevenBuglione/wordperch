@@ -20,6 +20,7 @@ import '../data/conversations.dart';
 import '../data/cover_line.dart';
 import '../data/cover_size.dart';
 import '../data/discovery.dart';
+import '../data/films.dart';
 import '../data/helpers.dart';
 import '../data/kept_answers.dart';
 import '../data/music_shelf.dart';
@@ -62,6 +63,7 @@ import 'sounding.dart';
 import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
+import 'watch/film_on_tv.dart';
 
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this._reader, {this.offline = false});
@@ -74,6 +76,13 @@ class LibrarySession extends ChangeNotifier {
   void showOnTv(TvControls controls) => _onTv.value = controls;
   void leaveTv(TvControls controls) {
     if (!_disposed && _onTv.value == controls) _onTv.value = null;
+  }
+
+  final _filmOnTv = ValueNotifier<FilmOnTv?>(null);
+  ValueListenable<FilmOnTv?> get filmOnTv => _filmOnTv;
+  void showFilmOnTv(FilmOnTv film) => _filmOnTv.value = film;
+  void leaveFilmOnTv(FilmOnTv film) {
+    if (!_disposed && _filmOnTv.value == film) _filmOnTv.value = null;
   }
 
   void Function()? cancelReconnect;
@@ -186,6 +195,7 @@ class LibrarySession extends ChangeNotifier {
 
   late final music = MusicDesk(MusicShelf(api), allowed: !offline);
   late final trailers = HomeTrailers(api);
+  late final films = Films(api, offline: offline);
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
@@ -540,6 +550,7 @@ class LibrarySession extends ChangeNotifier {
     helpers.dispose();
     music.dispose();
     trailers.dispose();
+    films.dispose();
     sounding.dispose();
     _focusProfile?.dispose();
     readingSpot.dispose();
@@ -553,6 +564,7 @@ class LibrarySession extends ChangeNotifier {
     tv?.dispose();
     tvs.dispose();
     _onTv.dispose();
+    _filmOnTv.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     if (api.isDisplay) _tvCovers.close();

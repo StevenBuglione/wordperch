@@ -397,9 +397,9 @@ pub(super) async fn ask<S: Services>(
     let task = if input.note_id.is_some() { "explain" } else { "ask" };
     let (requested, picked) = (input.choice.clone(), input.model.as_deref());
     let choice = choose(api, reader, Some(book), task, requested, picked).await?;
-    if choice.is_some() && reader.device.is_some() {
+    if let Some(choice) = choice.as_ref().filter(|_| reader.device.is_some()) {
         let operation = named(&mut input.operation_id)?;
-        lent::begin(api, reader, operation).await?;
+        lent::begin(api, reader, operation, choice.gate().route.by_use).await?;
     }
     let parts = if choice.is_none() && input.note_id.is_none() {
         asking::built_parts(&question, &scope)
