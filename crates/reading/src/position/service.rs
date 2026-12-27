@@ -19,6 +19,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
+    fn began(db: &Connection, user: &str, edition: &str) -> Result<i32> {
+        crate::starts::began(db, user, edition)
+    }
+
+    #[inline]
     fn section_hrefs(db: &Connection, edition: &str) -> Result<Vec<String>> {
         super::section_hrefs(db, edition)
     }

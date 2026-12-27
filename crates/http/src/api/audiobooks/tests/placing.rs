@@ -72,6 +72,34 @@ async fn a_phone_and_a_tv_never_overwrite_each_others_place() {
 }
 
 #[tokio::test]
+async fn an_old_place_never_undoes_a_new_reading() {
+    let listening = Listening::new().await;
+    let world = &listening.world;
+    let path = format!("me/audiobooks/{}/place", listening.id);
+    let began = |sent: &Sent| sent.header("wordperch-reading-began").to_owned();
+    assert_eq!(began(&world.ask(ANN, &path).await), "0");
+    let first = listening.save(ANN, 5_000, "operation-0000001", FIRST).await;
+    assert_eq!(began(&first), "0");
+    let sends = async |at: i64, operation: &str, revision: &str, more: (&str, &str)| {
+        let body = json!({"version": listening.version, "part": 0, "atMs": at});
+        let headers = [
+            ("idempotency-key", operation),
+            ("wordperch-reader", ANN),
+            ("if-match", revision),
+            more,
+        ];
+        world.send(ANN, "PUT", &path, &body, &headers).await
+    };
+    let again = sends(0, "operation-0000002", "\"1\"", ("wordperch-new-reading", "true")).await;
+    assert_eq!((again.status, began(&again)), (200, "2".to_owned()));
+    let old = sends(9_000, "operation-0000003", "\"2\"", ("wordperch-reading-began", "0")).await;
+    assert_eq!((old.status, began(&old)), (412, "2".to_owned()));
+    assert_eq!(old.json()["current"], again.json());
+    let on = sends(9_000, "operation-0000004", "\"2\"", ("wordperch-reading-began", "2")).await;
+    assert_eq!((on.status, began(&on)), (200, "2".to_owned()));
+}
+
+#[tokio::test]
 async fn a_place_needs_its_checks_and_its_own_reader() {
     let listening = Listening::new().await;
     let unguarded = listening.save(ANN, 1, "operation-0000001", ("x-none", "")).await;

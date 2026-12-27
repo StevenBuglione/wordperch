@@ -137,6 +137,7 @@ fn saved(case: &Value) -> Value {
         href: text(request, "href").into(),
         offset: int(request, "offset"),
         device: request["device"].as_str().map(Into::into),
+        reading: checkpoint::Reading::default(),
     };
     let page = sections
         .iter()

@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::fs::{self, File};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
@@ -9,6 +10,7 @@ use wordperch_audiobooks_api::{
 };
 use wordperch_content::audio::AudioFormat;
 use wordperch_content::audiobook::Recording;
+use wordperch_core::reading::checkpoint::Reading;
 use wordperch_folders_api::audio::{Audio, AudioFile};
 use wordperch_folders_api::{Files, Job};
 use wordperch_store::{Result, Sqlite, Store, migrations};
@@ -74,6 +76,7 @@ pub(crate) fn read(files: Vec<PathBuf>) -> Told {
 pub(crate) struct Home {
     pub(crate) dir: tempfile::TempDir,
     pub(crate) store: Store,
+    pub(crate) reading: Cell<Reading>,
 }
 
 impl Home {
@@ -100,6 +103,7 @@ impl Home {
         Self {
             store: Store::open(path).unwrap(),
             dir,
+            reading: Cell::default(),
         }
     }
 
@@ -160,6 +164,7 @@ impl Home {
             at_ms,
             device: Some("Kitchen phone"),
             guard,
+            reading: self.reading.get(),
         };
         let books = ["books".to_owned()];
         self.store

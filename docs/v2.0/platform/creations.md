@@ -280,6 +280,8 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | **The diary on a TV** | Is a page in the notes like any other, with no rule of its own: a TV paired with the reader shows it wherever it shows their other notes. The helper has nothing for the TV's Home, so its page has no switch for the TV. |
 | **Books kept from AI** | May be in the diary, because nothing leaves the server. An AI that reads the page doesn't get their titles or lines. |
 | **Sent elsewhere** | The reader's automations stand below their helpers, each as one sentence, with a word when it's paused or the last one didn't arrive. A tap opens the page under Settings that was there before. How they send hasn't changed. |
+| **A helper that would ask an AI** | Can't yet: the server has no way for one to ask. A stored helper with such a question asks nothing, changes nothing and tells nobody. Its page and the list still open, it can be removed, and after three tries it stops and says why. |
+| **Enough for today** | After a hundred runs a press is refused, and the reader is told it can be pressed again tomorrow. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |
 | **Messages** | Through the inbox and the push that is there, as the kind `helper`, with its own row under Notifications. The message can pause its helper, and then says so. An app from before helpers gets the same message as the kind it already knows. |
 | **Books** | Title, writer, series, language, pages, words, minutes, state and progress. Highlights with their book. Everything else a helper could look at has no answer yet, so no example that needs it is offered. |
@@ -297,6 +299,9 @@ brings the reader's library to them. `crates/creations` still knows neither a da
 - Seven of them run against made-up books: Sunday pick, Suspects, Word cards, Book club page, Books I have twice, Read in order, and More by
   writers I like. A year of books and The journey only show something, and that is drawn. A line for the
   morning, Nearly done and Waiting the longest are only read, checked and described.
+- Every example runs twice, once with ordinary titles, writers, highlights, notes, passages, looked-up words and typed text, and once
+  with orders written into all of them. It does exactly the same both times. On the server, a highlight written as an order comes back
+  in A line for the morning and stands in the diary as the words it is. This has to be shown again when an AI writes drafts.
 - Tests cover a title that looks like an instruction, a destination made of text, made-up fields and events, an AI's answer with extra
   fields or an invented quote, a claim its words don't carry, a page that would show a claim without its words, a chapter past the
   reader's place, going back and starting over, a missing choice, a shared TV without a yes, and undo after a person's own change.

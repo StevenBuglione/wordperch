@@ -228,7 +228,7 @@ fn card_told(grant: &TurnGrant, card: &NotePageCard) -> Told {
 
 async fn listed<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Arguments<'_>) -> Result<Answer, Fail> {
     let query = args.string("query", 100)?.filter(|query| !utf16::is_blank(query));
-    let book = admitted(api, grant).await?;
+    let book = admitted(api, grant, grant.book.as_deref()).await?;
     let only = args.flag("this_book")?.unwrap_or(false);
     let search = Search {
         q: query.clone(),
@@ -284,7 +284,7 @@ async fn read<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argument
     let id = asked_for(grant, args)?;
     let after = args.string("after", 12)?.filter(|key| !utf16::is_blank(key));
     let after = after.map(|key| line_of(grant, &id, Some(&key))).transpose()?;
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let (reader, page) = (grant.reader.clone(), id.clone());
     let page = api
         .db(move |store| store.read(|db| readable::<S>(db, &reader, &page)))
@@ -370,7 +370,7 @@ struct Done {
 
 async fn write<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, wish: Wish) -> Result<Answer, Fail> {
     let permit = permitted(api, grant).await?;
-    let book = admitted(api, grant).await?;
+    let book = admitted(api, grant, grant.book.as_deref()).await?;
     let mut books: Vec<String> = book.into_iter().collect();
     books.extend(grant.desk().books());
     let made = matches!(wish, Wish::Make { .. });
@@ -497,7 +497,7 @@ async fn undo<S: Services>(api: &Arc<Api<S>>, grant: &TurnGrant, args: &Argument
     let page = args.string("page", 12)?.filter(|key| !utf16::is_blank(key));
     let page = page.map(|key| page_of(grant, &key)).transpose()?;
     permitted(api, grant).await?;
-    admitted(api, grant).await?;
+    admitted(api, grant, grant.book.as_deref()).await?;
     let reader = grant.reader.clone();
     let (undone, readable): (NotePageUndone, Vec<NotePage>) = api
         .db(move |store| {

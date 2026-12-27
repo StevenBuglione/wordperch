@@ -76,7 +76,7 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 192] = [
+const AS_IN_THE_BACKUP: [&str; 197] = [
     "added_leftover",
     "agent_activity",
     "ai_message_search",
@@ -84,8 +84,11 @@ const AS_IN_THE_BACKUP: [&str; 192] = [
     "ai_message_search_data",
     "ai_message_search_docsize",
     "ai_message_search_idx",
+    "ai_project",
+    "ai_project_book",
     "ai_task",
     "ai_thread",
+    "ai_chat_book",
     "api_key_use",
     "ask_history",
     "assistant_turn",
@@ -99,6 +102,7 @@ const AS_IN_THE_BACKUP: [&str; 192] = [
     "audiobook_place",
     "audiobook_place_receipt",
     "audiobook_recording",
+    "audiobook_start",
     "automation_delivery",
     "automation_event",
     "book_answer",
@@ -244,6 +248,7 @@ const AS_IN_THE_BACKUP: [&str; 192] = [
     "reading_edition",
     "reading_page",
     "reading_resource",
+    "reading_start",
     "saved_study_note",
     "screen_copies",
     "screen_identifiers",

@@ -65,6 +65,12 @@ class EntryControls extends StatelessWidget {
                 isScrollable: scroll,
                 tabAlignment: scroll ? TabAlignment.start : TabAlignment.fill,
                 dividerHeight: 0,
+                splashBorderRadius: BorderRadius.circular(60),
+                overlayColor: WidgetStateProperty.resolveWith(
+                  (now) => now.contains(WidgetState.focused)
+                      ? Colors.transparent
+                      : null,
+                ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicatorPadding: const EdgeInsets.all(4),
                 indicator: ShapeDecoration(
@@ -78,12 +84,38 @@ class EntryControls extends StatelessWidget {
                 labelColor: tones.ink,
                 unselectedLabelColor: tones.secondary,
                 onTap: (i) => onChanged?.call(formats[i]),
-                tabs: [for (final s in labels) Tab(text: s, height: 44)],
+                tabs: [for (final s in labels) _Choice(s, fill: !scroll)],
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _Choice extends StatelessWidget {
+  const _Choice(this.name, {required this.fill});
+  final String name;
+  final bool fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final lit =
+        Focus.of(context).hasPrimaryFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    return SizedBox(
+      width: fill ? double.infinity : null,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: StadiumBorder(
+            side: lit
+                ? BorderSide(color: Tones.of(context).accent, width: 2)
+                : BorderSide.none,
+          ),
+        ),
+        child: Tab(text: name, height: 44),
+      ),
     );
   }
 }

@@ -5,7 +5,7 @@
 
 use rusqlite::{Connection, params};
 use wordperch_content::blocks::reading_blocks;
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_reading::position::{self, Saved};
 use wordperch_reading::prepared::{self, Contents, Section};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
@@ -122,6 +122,7 @@ fn a_place_on_pdf_text_2_is_written_through_to_pdf_text_1() {
                 href: HREF.into(),
                 offset: offset(text, words),
                 device: None,
+                reading: Reading::default(),
             };
             let Saved::Saved(_) = position::save(db, "ann", &one, "op-one-0000000001", 0, &request(TEXT, "Nobody"))?
             else {
@@ -169,6 +170,7 @@ fn only_pdf_text_2_writes_through_and_only_to_its_own_file() {
                 href: HREF.into(),
                 offset: offset(TEXT, "In winter"),
                 device: None,
+                reading: Reading::default(),
             };
             position::save(db, "ann", &two, "op-two-0000000001", 0, &request)?;
             let rows: i64 = db.query_row("SELECT count(*) FROM reading_checkpoint", [], |r| r.get(0))?;

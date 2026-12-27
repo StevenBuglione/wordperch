@@ -11,9 +11,10 @@ import '../../ui/lifted_menu.dart';
 import '../../ui/swipe_row.dart';
 import '../i18n/language.dart';
 import 'ask_words.dart';
+import 'projects.dart';
 import 'rooms.dart';
 
-enum ChatChange { pin, unread, rename, delete }
+enum ChatChange { pin, unread, rename, move, out, delete }
 
 class ChatActions extends StatelessWidget {
   const ChatActions(
@@ -34,6 +35,10 @@ class ChatActions extends StatelessWidget {
   final bool tucked;
   final Widget child;
 
+  bool get movable =>
+      rooms.projects != null &&
+      const {'ask', 'explain'}.contains(chat.row['mode']);
+
   void run(BuildContext context, ChatChange change) {
     switch (change) {
       case ChatChange.pin:
@@ -43,6 +48,10 @@ class ChatActions extends StatelessWidget {
         rooms.mark(chat.id, unread: !chat.unread);
       case ChatChange.rename:
         unawaited(rename(context));
+      case ChatChange.move:
+        unawaited(moveChat(context, rooms, chat));
+      case ChatChange.out:
+        unawaited(placeChat(context, rooms, chat, null));
       case ChatChange.delete:
         Haptics.set();
         rooms.remove(chat);
@@ -75,6 +84,18 @@ class ChatActions extends StatelessWidget {
             w.aiChatsRename,
             Icons.edit_outlined,
           ),
+          if (movable)
+            GlassMenuItem(
+              ChatChange.move,
+              w.aiProjectMove,
+              Icons.drive_file_move_outline,
+            ),
+          if (chat.project != null)
+            GlassMenuItem(
+              ChatChange.out,
+              w.aiProjectOut,
+              Icons.drive_file_move_rtl_outlined,
+            ),
           null,
         ],
         GlassMenuItem(
@@ -111,6 +132,8 @@ class ChatActions extends StatelessWidget {
             ? w.aiChatsMarkRead
             : w.aiChatsMarkUnread,
         ChatChange.rename: w.aiChatsRename,
+        if (movable) ChatChange.move: w.aiProjectMove,
+        if (chat.project != null) ChatChange.out: w.aiProjectOut,
       },
       ChatChange.delete: w.adminDelete,
     };

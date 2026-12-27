@@ -42,6 +42,7 @@ class WatchBridge(
     private var screen: SurfaceView? = null
     private var turn = 0
     private var failed = false
+    private var silent = false
 
     init {
         channel.setMethodCallHandler(::handle)
@@ -85,6 +86,7 @@ class WatchBridge(
         close()
         this.turn = turn
         failed = false
+        silent = false
         window.lend(true)
         val shown = SurfaceView(activity).apply { keepScreenOn = true }
         activity.findViewById<ViewGroup>(android.R.id.content).addView(shown, 0, ViewGroup.LayoutParams(-1, -1))
@@ -117,6 +119,16 @@ class WatchBridge(
     }
 
     override fun onEvents(player: Player, events: Player.Events) = tell()
+
+    override fun onTracksChanged(tracks: Tracks) {
+        silent = nothingPlays(tracks, C.TRACK_TYPE_AUDIO)
+        if (!nothingPlays(tracks, C.TRACK_TYPE_VIDEO)) return
+        failed = true
+        player?.stop()
+    }
+
+    private fun nothingPlays(tracks: Tracks, type: Int) =
+        tracks.containsType(type) && !tracks.isTypeSupported(type, true)
 
     override fun onPlayerError(error: PlaybackException) {
         failed = true
@@ -177,6 +189,7 @@ class WatchBridge(
                 "length" to film.duration.takeIf { it != C.TIME_UNSET }?.toInt(),
                 "sounds" to tracks(film, C.TRACK_TYPE_AUDIO),
                 "subtitles" to tracks(film, C.TRACK_TYPE_TEXT),
+                "silent" to silent,
                 "sound" to chosen(film, C.TRACK_TYPE_AUDIO),
                 "subtitle" to chosen(film, C.TRACK_TYPE_TEXT),
             ),

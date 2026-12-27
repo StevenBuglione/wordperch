@@ -35,6 +35,12 @@ class LiveArea extends StatelessWidget {
     final run = talk.stage;
     final drawn = run.show.moments.isEmpty && run.show.live?.kind == 'Edge';
     final from = room.seats.orb.center;
+    final stops = talk.phase == LivePhase.speaking && !talk.takesTurns;
+    void stop() {
+      Haptics.press();
+      talk.interrupt();
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -66,32 +72,38 @@ class LiveArea extends StatelessWidget {
           bottom: room.bottom,
           child: IgnorePointer(
             ignoring: !run.opened,
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () {
-                FocusScope.of(context).unfocus();
-                if (talk.phase != LivePhase.speaking || talk.takesTurns) return;
-                Haptics.press();
-                talk.interrupt();
-              },
-              child: FadedGlass.over(
-                room.shown,
-                FadedGlass.towards(
-                  run.opened ? 1 : 0,
-                  duration: drawn ? Duration.zero : motion(context, 620),
-                  curve: const Interval(.42, 1, curve: Curves.easeOut),
-                  child: LiveScene(
-                    run: run,
-                    look: StageLook.from(Tones.of(context), room.tint),
-                    captions: talk.captions,
-                    open: (source) => unawaited(talk.readSource(source)),
-                    cover: room.cover,
-                    over: room.top,
-                    under: room.bottom,
-                    book: Rect.fromCenter(
-                      center: from.translate(-room.seats.inset, -room.top),
-                      width: 150,
-                      height: 217,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              button: stops,
+              label: stops ? context.words.composerInterrupt : null,
+              onTap: stops ? stop : null,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  if (stops) stop();
+                },
+                child: FadedGlass.over(
+                  room.shown,
+                  FadedGlass.towards(
+                    run.opened ? 1 : 0,
+                    duration: drawn ? Duration.zero : motion(context, 620),
+                    curve: const Interval(.42, 1, curve: Curves.easeOut),
+                    child: LiveScene(
+                      run: run,
+                      look: StageLook.from(Tones.of(context), room.tint),
+                      captions: talk.captions,
+                      open: (source) => unawaited(talk.readSource(source)),
+                      cover: room.cover,
+                      over: room.top,
+                      under: room.bottom,
+                      book: Rect.fromCenter(
+                        center: from.translate(-room.seats.inset, -room.top),
+                        width: 150,
+                        height: 217,
+                      ),
                     ),
                   ),
                 ),

@@ -15,8 +15,9 @@ class ReadingModels {
     await ApiCalls(api).readerIntelligence(reader: reader),
   );
   Future<TaskAccount> answering(String task, String book) async {
-    final state = await ApiCalls(api)
-        .readerIntelligence(book: book, reader: reader);
+    final state = await ApiCalls(
+      api,
+    ).readerIntelligence(book: book, reader: reader);
     final private = state.bookPrivate ?? false;
     final settings = ModelSettings.from(state);
     return (

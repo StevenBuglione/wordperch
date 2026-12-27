@@ -98,7 +98,7 @@ fn put_place(
     };
     let added = db.execute(
         "INSERT OR IGNORE INTO audiobook_place(principal_id,recording_id,part,at_ms,revision,saved_at)
-         VALUES(?,?,?,?,1,?)",
+         VALUES(?1,?2,?3,?4,COALESCE((SELECT revision FROM audiobook_start WHERE principal_id=?1 AND recording_id=?2),1),?5)",
         params![
             reader,
             recording,

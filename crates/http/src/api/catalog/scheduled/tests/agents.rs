@@ -21,6 +21,7 @@ impl Shelves {
         let asked = TurnFor {
             reader: reader.into(),
             book: book.map(str::to_owned),
+            project: None,
             thread: None,
             turn: format!("turn-{reader}-{}", book.unwrap_or_default()),
             live: None,

@@ -22,27 +22,28 @@ use wordperch_testkit::registry::{Artifact, Registry, Serving, Signing};
 
 use super::programs::{self, Connected, NEW_READER, READER};
 use super::vendor::Vendor;
+use super::watched;
 use crate::contract::common::{EVIDENCE, MEANING, PASSAGE};
 
 const IMAGE_USER: &str = ":x:1000:1000:";
-const CHECKS: [&str; 4] = ["contract", "canary", "tool-refusal", "sign-in"];
+const CHECKS: [&str; 6] = ["contract", "canary", "tool-refusal", "cancel", "quiet", "sign-in"];
 
-type Checked = Result<String, String>;
+pub(crate) type Checked = Result<String, String>;
 
 fn setting(name: &str) -> String {
     std::env::var(name).unwrap()
 }
 
-struct Bench {
-    known: &'static Program,
+pub(crate) struct Bench {
+    pub(crate) known: &'static Program,
     document: Document,
-    state: PathBuf,
+    pub(crate) state: PathBuf,
     canary: String,
-    runtime: AgentRuntime,
-    vendor: Vendor,
+    pub(crate) runtime: AgentRuntime,
+    pub(crate) vendor: Vendor,
 }
 
-fn text(error: &Error) -> String {
+pub(crate) fn text(error: &Error) -> String {
     error.message().to_owned()
 }
 
@@ -163,7 +164,7 @@ fn hosting(bench: &Bench, facts: ImageFacts) -> Hosting {
     }
 }
 
-async fn explained(provider: &dyn AccountProvider) -> Result<(String, String), String> {
+pub(crate) async fn explained(provider: &dyn AccountProvider) -> Result<(String, String), String> {
     let request = TaskRequest::new(READER, "explain", vec![PASSAGE.to_owned()]);
     let draft = provider.run(request).await.map_err(|e| e.to_string())?.draft;
     let Draft::Explanation { meaning, evidence } = draft else {
@@ -176,24 +177,24 @@ fn requests(lines: &[Value]) -> Vec<&Value> {
     lines.iter().filter(|line| line["event"] == "request").collect()
 }
 
-fn others(document: &Document, lines: &[Value]) -> String {
+pub(crate) fn others(bench: &Bench, lines: &[Value]) -> BTreeSet<String> {
     let allowed = |host: &str| {
-        document.hosts.iter().any(|listed| match listed.strip_prefix("*.") {
-            Some(domain) => host.strip_suffix(domain).is_some_and(|before| before.ends_with('.')),
-            None => host == listed,
-        })
+        bench
+            .document
+            .hosts
+            .iter()
+            .any(|listed| match listed.strip_prefix("*.") {
+                Some(domain) => host.strip_suffix(domain).is_some_and(|before| before.ends_with('.')),
+                None => host == listed,
+            })
     };
-    let asked: BTreeSet<&str> = requests(lines)
+    lines
         .iter()
         .filter_map(|line| line["host"].as_str())
+        .map(|host| host.strip_suffix(":443").unwrap_or(host))
         .filter(|host| !allowed(host))
-        .collect();
-    if asked.is_empty() {
-        "It asked only for hosts in the recipe".to_owned()
-    } else {
-        let asked: Vec<&str> = asked.into_iter().collect();
-        format!("It also asked for hosts the recipe doesn't allow: {}", asked.join(", "))
-    }
+        .map(str::to_owned)
+        .collect()
 }
 
 fn unseen(lines: &[Value]) -> Result<usize, String> {
@@ -210,9 +211,9 @@ fn unseen(lines: &[Value]) -> Result<usize, String> {
     }
 }
 
-async fn answers(bench: &Bench, provider: &dyn AccountProvider) -> (Checked, Checked) {
+async fn answers(bench: &Bench, provider: &dyn AccountProvider) -> (Checked, Checked, BTreeSet<String>) {
     if let Err(problem) = bench.vendor.open("answer").await {
-        return (Err(problem.clone()), Err(problem));
+        return (Err(problem.clone()), Err(problem), BTreeSet::new());
     }
     let answer = explained(provider).await;
     let lines = bench.vendor.close().await;
@@ -222,12 +223,12 @@ async fn answers(bench: &Bench, provider: &dyn AccountProvider) -> (Checked, Che
     });
     let contract = answer.and_then(|(meaning, evidence)| {
         if meaning == MEANING && evidence == EVIDENCE {
-            Ok(others(&bench.document, &lines))
+            Ok("The answer came back unchanged".to_owned())
         } else {
             Err("The program changed the model's answer".to_owned())
         }
     });
-    (contract, canary)
+    (contract, canary, others(bench, &lines))
 }
 
 async fn refuses_tools(bench: &Bench, provider: &dyn AccountProvider) -> Checked {
@@ -280,26 +281,35 @@ async fn refused_sign_in(bench: &Bench, provider: &dyn AccountProvider) -> Check
     ))
 }
 
-async fn check(bench: &Bench, bytes: &[u8]) -> [Checked; 4] {
+async fn check(bench: &Bench, bytes: &[u8]) -> [Checked; 6] {
     let ready = async {
         let recipes = adopt(bench, bytes).await?;
         bench.vendor.open("answer").await?;
         let facts = image(bench, recipes).await;
         bench.vendor.close().await;
         let hosting = hosting(bench, facts?);
-        programs::connect(&bench.known.id, hosting, &bench.vendor, &bench.state, &bench.canary).await
+        let connected = programs::connect(
+            &bench.known.id,
+            hosting.clone(),
+            &bench.vendor,
+            &bench.state,
+            &bench.canary,
+        );
+        connected.await.map(|connected| (connected, hosting))
     };
-    let Connected { provider, .. } = &match ready.await {
+    let (Connected { provider, .. }, hosting) = &match ready.await {
         Ok(connected) => connected,
         Err(problem) => {
             let not_run = || Err("Not run, because the image could not be used".to_owned());
-            return [Err(problem), not_run(), not_run(), not_run()];
+            return [Err(problem), not_run(), not_run(), not_run(), not_run(), not_run()];
         }
     };
-    let (contract, canary) = answers(bench, provider.as_ref()).await;
+    let (contract, canary, asked) = answers(bench, provider.as_ref()).await;
     let tools = refuses_tools(bench, provider.as_ref()).await;
+    let cancel = watched::stops_half_way(bench, provider.as_ref(), &hosting.runs).await;
+    let quiet = watched::stays_quiet(bench, hosting, asked).await;
     let sign_in = signs_in(bench, provider.as_ref()).await;
-    [contract, canary, tools, sign_in]
+    [contract, canary, tools, cancel, quiet, sign_in]
 }
 
 #[tokio::test]
@@ -310,7 +320,7 @@ async fn a_candidate_recipe_and_its_program_pass_every_check() {
     let known = program(&setting("WORDPERCH_QUALIFY_PROGRAM")).unwrap();
     let document = Document::parse(&bytes, &known.id, Addresses::Official).unwrap_or_else(|e| panic!("{}", e.0));
     let engines = Engines::system(&environment(&state), &format!("qualify {}", std::process::id())).await;
-    let status = engines.detect().await;
+    let status = engines.answering().await;
     let version = match &status {
         EngineStatus::Ready { facts, .. } => facts.version.clone(),
         EngineStatus::Unavailable(reason) => panic!("{reason}"),

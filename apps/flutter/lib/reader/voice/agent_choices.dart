@@ -76,7 +76,11 @@ class _AgentsState extends State<AgentChoices> {
     try {
       final now = await work();
       if (!mounted) return;
-      if (now != null) setState(() => found = Future.value(now));
+      if (now != null) {
+        setState(() {
+          found = Future.value(now);
+        });
+      }
       widget.changed?.call();
     } on Object catch (e) {
       if (!mounted) return;

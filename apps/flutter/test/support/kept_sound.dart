@@ -99,14 +99,16 @@ class ListeningPhone {
     MemoryStore? store,
     SoundFiles? sounds,
     this.carrier,
+    this.reader = 'alice',
   }) : store = store ?? MemoryStore(),
        sounds = sounds ?? MemorySounds() {
-    this.store.data['notes.lastReader'] = 'alice';
+    this.store.data['notes.lastReader'] = reader;
   }
   final AudiobookServer server;
   final MemoryStore store;
   final SoundFiles sounds;
   final SoundCarrier? carrier;
+  final String reader;
   bool gone = false;
   final network = FakeNetwork();
   late final Downloads downloads = _made();
@@ -114,9 +116,9 @@ class ListeningPhone {
 
   Downloads _made() {
     final made = Downloads(
-      SavedBooks(store, NoBooks(), 'alice'),
+      SavedBooks(store, NoBooks(), reader),
       server.api,
-      'alice',
+      reader,
       allowed: true,
       network: network,
       sounds: sounds,

@@ -165,7 +165,7 @@ class _CountPictureState extends State<CountPicture>
     final unit = crowdUnit(left);
     final control = widget.control;
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.4,
+      maxScaleFactor: StageLook.largest,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

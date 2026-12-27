@@ -120,12 +120,14 @@ class _TiesPictureState extends State<TiesPicture>
       setState(_turn);
     }
     if (!scope.asks) return;
-    scope.touch(
-      node.id,
-      null,
-      widget.ring ? scope.copy.what(node.name) : scope.copy.who(node.name),
-    );
+    scope.touch(node.id, null, _question(node, scope));
   }
+
+  String _question(TieNode node, StageScope scope) => hidden.contains(node.id)
+      ? scope.copy.missing
+      : widget.ring
+      ? scope.copy.what(node.name)
+      : scope.copy.who(node.name);
 
   void _remember(TieScene scene) {
     final head = scene.head;
@@ -141,7 +143,12 @@ class _TiesPictureState extends State<TiesPicture>
       Interval(start, end, curve: Curves.easeOut).transform(change.value);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: StageLook.largest,
+    child: Builder(builder: _laid),
+  );
+
+  Widget _laid(BuildContext context) {
     final scope = StageScope.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
@@ -398,13 +405,12 @@ class _TiesPictureState extends State<TiesPicture>
       child: Semantics(
         button: taken != null,
         sortKey: OrdinalSortKey(rank.toDouble()),
-        label: veiled
-            ? ''
-            : [
-                node.name,
-                for (final phrase in layout.phrases)
-                  if (phrase.of == node.id) phrase.words,
-              ].join('. '),
+        label: [
+          veiled ? scope.copy.unnamed : node.name,
+          for (final phrase in layout.phrases)
+            if (phrase.of == node.id) phrase.words,
+        ].join('. '),
+        hint: scope.asks ? _question(node, scope) : null,
         excludeSemantics: true,
         onTap: taken,
         child: GestureDetector(

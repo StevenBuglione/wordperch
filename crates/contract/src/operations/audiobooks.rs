@@ -1,3 +1,4 @@
+use super::editions::progress::{BEGAN, BEGINS};
 use super::music::{BINARY, RANGE};
 use super::{
     Body, Display, Location, Media, Method, Needs, Operation, Parameter, PathItem, Permission, Schema, error, reply,
@@ -251,7 +252,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     "Saves the place with the same check as a place in a text: a place another device saved since is given back with 412. When the files changed, 409 audiobook_changed says to ask for the audiobook again.",
                 ),
                 needs: Needs::Permission(Permission::ChangeOwn),
-                parameters: &[KEY, READER, IF_MATCH, IF_NONE_MATCH],
+                parameters: &[KEY, READER, IF_MATCH, IF_NONE_MATCH, BEGAN, BEGINS],
                 body: body!(t::AudiobookPlaceSave),
                 responses: &[
                     reply("200", "The saved place", json!(t::AudiobookPlace)),

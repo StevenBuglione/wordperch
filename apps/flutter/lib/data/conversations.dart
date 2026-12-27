@@ -1,4 +1,5 @@
 import '../domain/chat_models.dart';
+import '../domain/chat_projects.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
@@ -13,10 +14,10 @@ class Conversations {
   const Conversations(this.api, this.reader);
   final Api api;
   final String reader;
-  Future<List<Json>> history({String? book}) async => items(
+  Future<List<Json>> history({String? book, String? project}) async => items(
     await api.get(
       Operation.listReaderAiThreads,
-      query: {'book': ?book},
+      query: {'book': ?book, 'project': ?project},
       reader: reader,
     ),
     'threads',
@@ -41,6 +42,44 @@ class Conversations {
       ApiCalls(api).forgetReaderAiKnown(id: id, reader: reader);
   Future<void> forgetBook(String book) =>
       ApiCalls(api).forgetReaderAiBook(book: book, reader: reader);
+  Future<List<ChatProject>> projects() async => [
+    for (final project in (await ApiCalls(
+      api,
+    ).listReaderAiProjects(reader: reader)).projects)
+      ChatProject(project.toJson()),
+  ];
+  Future<AiProjectSpace> projectSpace(String id) =>
+      ApiCalls(api).readerAiProjectSpace(id: id, reader: reader);
+  Future<ChatProject> makeProject(
+    String name, {
+    String goal = '',
+    List<String> books = const [],
+  }) async => ChatProject(
+    (await ApiCalls(api).createReaderAiProject(
+      body: NewAiProject(name_: name, goal: goal, books: books),
+      reader: reader,
+    )).toJson(),
+  );
+  Future<ChatProject> changeProject(
+    String id, {
+    String? name,
+    String? goal,
+    List<String>? books,
+  }) async => ChatProject(
+    (await ApiCalls(api).changeReaderAiProject(
+      id: id,
+      body: AiProjectChange(name_: name, goal: goal, books: books),
+      reader: reader,
+    )).toJson(),
+  );
+  Future<void> deleteProject(String id, {required bool chats}) =>
+      ApiCalls(api).deleteReaderAiProject(
+        id: id,
+        chats: chats ? 'delete' : 'keep',
+        reader: reader,
+      );
+  Future<void> forgetProject(String id) =>
+      ApiCalls(api).forgetReaderAiProject(id: id, reader: reader);
   Future<Map<String, Json>> tasks() async {
     final result = await api.get(Operation.listReaderAiTasks, reader: reader);
     return {
@@ -73,12 +112,14 @@ class Conversations {
     Model selected, {
     String mode = 'ask',
     String? title,
+    String? project,
   }) => api.get(
     Operation.createReaderAiThread,
     reader: reader,
     body: NewAiThread(
       mode: mode,
       book: book,
+      project: project,
       title: title,
       choice: _choice(selected.id),
     ).toJson(),
@@ -129,6 +170,7 @@ class Conversations {
     ModelId? model,
     bool? pinned,
     String? title,
+    String? project,
   }) => api.get(
     Operation.changeReaderAiThread,
     path: {'id': id},
@@ -137,6 +179,7 @@ class Conversations {
       choice: model == null ? null : _choice(model),
       pinned: pinned,
       title: title,
+      project: project,
     ).toJson(),
   );
   Future<void> remove(String id) async {

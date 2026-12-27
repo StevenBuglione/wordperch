@@ -93,6 +93,7 @@ files = [
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
   "tests/integration/server_doctor.py",
+  "tests/integration/server_contacts.py",
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
@@ -119,6 +120,7 @@ files = [
 [[by_hand]]
 why = "drives a real browser, which the builders don't have"
 files = [
+  "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
   "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
@@ -187,6 +189,7 @@ files = [
   "tests/integration/flutter_voice.py",
   "tests/integration/note_suggestions.py",
   "tests/integration/opening_memory.py",
+  "tests/integration/opening_page.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",

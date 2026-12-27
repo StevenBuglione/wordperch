@@ -147,6 +147,10 @@ extension JsonLines on Api {
         0,
         _closed || abort.isCompleted ? 'cancelled' : 'network',
       );
+    } on Exception catch (problem) {
+      if (!refusedSecurely(problem)) rethrow;
+      answered(null);
+      throw const ApiFailure(0, 'untrusted');
     } finally {
       deadline?.cancel();
       idle?.cancel();

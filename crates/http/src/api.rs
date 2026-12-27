@@ -94,6 +94,7 @@ mod shared;
 mod sign_in;
 mod signed_in;
 mod speech;
+mod starts;
 mod study;
 mod study_ops;
 pub(crate) mod support;
@@ -419,10 +420,14 @@ impl<S: Services> Api<S> {
     }
 
     fn space_changed(&self, reader: &str, book: &str) {
+        self.shared_changed(reader, wordperch_intelligence_api::spaces::Space::Book(book.to_owned()));
+    }
+
+    fn shared_changed(&self, reader: &str, space: wordperch_intelligence_api::spaces::Space) {
         use wordperch_intelligence_api::tasks::store::Tasks as _;
         use wordperch_intelligence_api::threads::Threads as _;
         if let Some(threads) = self.threads.get() {
-            let changed = wordperch_intelligence_api::tasks::model::Event::Space(book.to_owned());
+            let changed = wordperch_intelligence_api::tasks::model::Event::Space(space);
             threads.tasks().announce(reader, changed);
         }
     }

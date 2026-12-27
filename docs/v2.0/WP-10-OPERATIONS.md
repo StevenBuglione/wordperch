@@ -209,7 +209,7 @@ On December 26 and 27, 2026, updates were tried there and back on throwaway virt
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
-**A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
+**A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn. When the server is silent, for example because its computer sleeps, the app waits three seconds more and then keeps the place on the phone. The book closes at once from then on, and the place is sent when the server answers.
 
 **What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, the links between two books, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
 

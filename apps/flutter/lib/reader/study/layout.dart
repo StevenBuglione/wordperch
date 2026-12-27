@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'phone_page.dart';
@@ -104,10 +105,12 @@ class Options extends StatelessWidget {
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
               visualDensity: VisualDensity.standard,
-              label: Text(
-                e.value,
-                semanticsLabel: semantics[e.key],
-                style: const TextStyle(fontSize: 15),
+              label: FitLine(
+                Text(
+                  e.value,
+                  semanticsLabel: semantics[e.key],
+                  style: const TextStyle(fontSize: 15),
+                ),
               ),
               selected: selected == e.key,
               showCheckmark: false,

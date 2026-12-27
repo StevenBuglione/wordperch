@@ -506,7 +506,7 @@ mod tests {
 
     #[test]
     fn the_picture_is_only_for_a_window_that_can_show_it_and_the_link_is_always_there() {
-        let (link, blocks) = ("https://books.example.com/reader/#/setup?code=secret", '\u{2580}');
+        let (link, blocks) = ("https://books.example.com/reader/#/setup?code=secret", '\u{2584}');
         for (phone, window, drawn) in [
             (true, Window::Columns(80), true),
             (true, Window::Columns(30), false),

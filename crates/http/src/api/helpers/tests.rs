@@ -1,3 +1,4 @@
+mod bounds;
 mod diary;
 mod keeping;
 mod noticing;

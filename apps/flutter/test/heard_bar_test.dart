@@ -276,6 +276,24 @@ void main() {
     });
   });
 
+  testWidgets('the bar opens the page to ask when the book was started again', (
+    tester,
+  ) {
+    final book = named();
+    return opened(tester, book, (tour, _) async {
+      await leave(tour);
+      book.furtherOn('Kitchen iPad', begun: true);
+      await tour.settle(30);
+      expect(book.asked, isEmpty);
+      expect(book.playing, isFalse);
+      expect(find.textContaining('was started again'), findsOneWidget);
+      await tester.tap(find.text('Go to the new place'));
+      await tour.settle(12);
+      expect(book.asked, ['there']);
+      expect(book.playing, isTrue);
+    });
+  });
+
   testWidgets('a protected recording says why and offers no player', (tester) {
     final book = named()..refusal = HeardRefusal.protected;
     return opened(tester, book, (tour, _) async {

@@ -308,6 +308,53 @@ void main() {
     });
   });
 
+  testWidgets('a screen reader turns back to an earlier picture and on to the '
+      'last one', (tester) async {
+    await calling(tester, (call) async {
+      final cues = stageScripts['tomas']!.cues.values.toList();
+      final spoken = tester.ensureSemantics();
+      Iterable<SemanticsNode> heard() =>
+          tester.semantics.simulatedAccessibilityTraversal();
+      await call.ask(question);
+      call.live.stage.opened = true;
+      for (final (at, cue) in cues.take(2).indexed) {
+        call.live.stage
+          ..show.apply(eventOf(cue, at, 0))
+          ..look(null);
+        await call.pass(1200);
+      }
+      await call.answer('Because it is the first thing that can be wrong.');
+      expect(call.live.phase, LivePhase.speaking);
+      final stop = heard().singleWhere((node) => node.label == 'Interrupt');
+      stop.owner!.performAction(stop.id, SemanticsAction.tap);
+      await call.pass(1500);
+      expect(call.live.phase, isNot(LivePhase.speaking));
+      final show = call.live.stage.show;
+      expect(show.moments, hasLength(1));
+      Future<void> turn(String words) async {
+        expect(heard().where((node) => node.label.isEmpty), isEmpty);
+        final node = heard().singleWhere(
+          (node) => node.label == show.shown!.event.plain,
+        );
+        final offered = node.getSemanticsData().customSemanticsActionIds!;
+        final id = CustomSemanticsAction.getIdentifier(
+          CustomSemanticsAction(label: words),
+        );
+        expect(offered, [id]);
+        node.owner!.performAction(node.id, SemanticsAction.customAction, id);
+        await call.pass(1200);
+      }
+
+      final last = show.shown;
+      await turn('Earlier picture');
+      expect(show.looking, 0);
+      await turn('Later picture');
+      expect(show.looking, isNull);
+      expect(show.shown, last);
+      spoken.dispose();
+    });
+  });
+
   testWidgets('a second question over a picture is seen to be heard', (
     tester,
   ) async {

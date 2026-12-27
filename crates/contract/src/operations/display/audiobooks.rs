@@ -1,4 +1,5 @@
 use crate::operations::audiobooks::{AUDIO, AUDIOBOOK, COVER, LIMIT, LISTED, OFFSET, ONE, PART, PLACE, SIZE};
+use crate::operations::editions::progress::{BEGAN, BEGINS};
 use crate::operations::music::RANGE;
 use crate::operations::{Body, Display, Media, Method, Needs, Operation, PathItem, Permission, Schema, error, reply};
 use crate::types as t;
@@ -105,7 +106,7 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                 summary: None,
                 description: None,
                 needs: Needs::Permission(Permission::ChangeOwn),
-                parameters: &[],
+                parameters: &[BEGAN, BEGINS],
                 body: body!(t::DisplayAudiobookPlaceSave),
                 responses: &[
                     reply(

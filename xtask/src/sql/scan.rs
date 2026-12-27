@@ -65,6 +65,7 @@ pub(super) struct Part {
     pub constants: BTreeMap<String, Vec<(String, String)>>,
     pub pending: Vec<Pending>,
     pub built: BTreeSet<(String, String)>,
+    pub choices: BTreeMap<String, Vec<(String, Vec<String>)>>,
 }
 
 impl Part {
@@ -75,6 +76,9 @@ impl Part {
         self.found.files += other.found.files;
         for (name, texts) in other.constants {
             self.constants.entry(name).or_default().extend(texts);
+        }
+        for (name, choices) in other.choices {
+            self.choices.entry(name).or_default().extend(choices);
         }
         self.pending.extend(other.pending);
         self.built.extend(other.built);
@@ -95,13 +99,14 @@ impl Part {
             }
             let texts: Option<BTreeSet<String>> = variants
                 .iter()
+                .flat_map(|pieces| self.chosen(pieces, &site.file))
                 .map(|pieces| {
                     pieces
                         .iter()
                         .map(|piece| match piece {
                             Piece::Text(text) => Some(text.as_str()),
                             Piece::Constant { name, module } => self.constant(name, module.as_deref(), &site.file),
-                            Piece::Local(_) => None,
+                            Piece::Local(_) | Piece::Choice(_) => None,
                         })
                         .collect::<Option<String>>()
                 })
@@ -115,6 +120,29 @@ impl Part {
                 None if quiet => {}
                 None => self.found.dynamic.push(Dynamic { site, method, argument }),
             }
+        }
+    }
+
+    fn chosen(&self, pieces: &[Piece], file: &str) -> Vec<Vec<Piece>> {
+        let known = pieces.iter().find_map(|piece| {
+            let Piece::Choice(name) = piece else { return None };
+            Some((piece, self.choice(name, file)?))
+        });
+        let Some((choice, texts)) = known else {
+            return vec![pieces.to_vec()];
+        };
+        texts
+            .iter()
+            .flat_map(|text| self.chosen(&filled(pieces, choice, text), file))
+            .collect()
+    }
+
+    fn choice(&self, name: &str, file: &str) -> Option<&[String]> {
+        let all = self.choices.get(name)?;
+        let here = all.iter().find(|(at, _)| at == file);
+        match (here, all.as_slice()) {
+            (Some((_, texts)), _) | (None, [(_, texts)]) => Some(texts),
+            _ => None,
         }
     }
 
@@ -145,6 +173,17 @@ impl Part {
                 _ => None,
             })
     }
+}
+
+fn filled(pieces: &[Piece], choice: &Piece, text: &str) -> Vec<Piece> {
+    let fill = |piece: &Piece| {
+        if piece == choice {
+            Piece::Text(text.to_owned())
+        } else {
+            piece.clone()
+        }
+    };
+    pieces.iter().map(fill).collect()
 }
 
 const TEST_SUPPORT: &[&str] = &["testkit"];

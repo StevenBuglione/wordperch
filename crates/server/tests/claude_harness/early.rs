@@ -18,7 +18,7 @@ impl Asking {
     async fn looked(&self, times: usize) {
         for _ in 0..6_000 {
             if self.starts().len() == times && self.world.engine.containers() == 0 {
-                return;
+                return self.stays_quiet(times).await;
             }
             tokio::time::sleep(Duration::from_millis(5)).await;
         }

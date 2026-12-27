@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/audiobooks.dart';
 import 'package:wordperch_playground/reader/listening/recorded_book.dart';
 
 import 'support/audiobook.dart';
@@ -14,6 +16,33 @@ Future<void> settle(WidgetTester t) async {
 }
 
 void main() {
+  test(
+    'hearing it again is still sent when an old place was under way',
+    () async {
+      final under = Completer<void>();
+      final server = AudiobookServer()
+        ..began = 1
+        ..elsewhere(1, 20000)
+        ..unheard = under.future;
+      await server.shelf.details(server.id);
+      final journal = AudiobookJournal(
+        server.shelf,
+        server.id,
+        server.version,
+        await server.shelf.place(server.id),
+      );
+      final old = journal.save((part: 1, at: 30000));
+      await pumpEventQueue();
+      journal.begin();
+      final again = journal.save((part: 0, at: 0));
+      under.complete();
+      expect((await old, await again), (true, true));
+      expect((server.place!['part'], server.place!['atMs']), (0, 0));
+      expect(server.began, server.place!['revision']);
+      expect((journal.reading.known, journal.reading.begins), (3, false));
+    },
+  );
+
   late AudiobookServer server;
   setUp(() => server = AudiobookServer());
 

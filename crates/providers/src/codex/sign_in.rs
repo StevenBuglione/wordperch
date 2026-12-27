@@ -62,7 +62,9 @@ impl Session {
 
     async fn prompt(&self) -> Result<DevicePrompt, CodexFailure> {
         let volume = self.containers.fresh_volume(&self.reader).await?;
-        let process = Arc::new(self.containers.start(&volume, &login_arguments()).await?);
+        let started = self.containers.start(&volume, &login_arguments()).await.map(Arc::new);
+        self.inner.noted("sign_in", &started);
+        let process = started?;
         *lock(&self.process) = Some(Arc::clone(&process));
         process.close_input().await;
         self.collect(process.stdout());

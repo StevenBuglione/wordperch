@@ -23,6 +23,7 @@ mod moving;
 mod namesakes;
 mod pages;
 mod places;
+mod reopened;
 mod seeing;
 mod sending;
 mod sizes;

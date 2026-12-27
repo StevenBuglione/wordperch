@@ -11,14 +11,16 @@ use wordperch_store::{Error, Result};
 use self::names::{Among, Names};
 use crate::assistant::{decode, decode_some};
 use crate::preferences;
+use crate::projects;
 use crate::spaces;
 use crate::tasks::model::Event;
 use crate::tasks::model::{Message, ModelChoice, Part, Role, Thread, ThreadPage, Threads as ThreadList};
 use crate::tasks::problems::{BUDGET, EMPTY};
 use crate::tasks::store::Tasks;
 use crate::tasks::wire::{Mode, text};
+use wordperch_intelligence_api::projects::MOVABLE;
 pub use wordperch_intelligence_api::rules::titles::UNTITLED;
-use wordperch_intelligence_api::spaces::Fence;
+use wordperch_intelligence_api::spaces::{Fence, Space};
 pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
 pub use wordperch_intelligence_api::threads::ANSWERED;
 pub use wordperch_intelligence_api::threads::Answer;
@@ -30,6 +32,7 @@ mod preview;
 mod send;
 
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
+const COLUMNS: usize = 15;
 const RETRYABLE: [&str; 11] = [
     "provider_not_allowed",
     "local_provider_busy",
@@ -74,6 +77,7 @@ pub type Answerer = wordperch_intelligence_api::threads::Answerer<wordperch_stor
 struct Raw {
     reader: String,
     thread: Thread,
+    books: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -183,6 +187,7 @@ impl Threads {
             .book
             .as_deref()
             .is_some_and(|b| !(1..=128).contains(&utf16::utf16_len(b)))
+            || input.project.is_some() && !MOVABLE.contains(&input.mode.as_str())
         {
             return Err(Error::Failure("invalid_ai_thread"));
         }
@@ -208,6 +213,9 @@ impl Threads {
                     at
                 ],
             )?;
+            if let Some(project) = &input.project {
+                projects::place(tx, reader, id, Some(project), at)?;
+            }
             Ok::<_, Error>(())
         })?;
         let thread = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
@@ -244,7 +252,10 @@ impl Threads {
     }
 
     pub fn change(&self, reader: &str, id: &str, change: &ThreadChange, accounts: AccountsOf<'_>) -> Result<Thread> {
-        self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
+        let before = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
+        if change.project.is_some() && before.live_task.is_some() {
+            return Err(Error::Failure("ai_thread_busy"));
+        }
         self.tasks.store().write(|tx| {
             let set = |column: &str, value: &dyn ToSql| {
                 tx.execute(
@@ -265,10 +276,19 @@ impl Threads {
             if let Some(choice) = &change.choice {
                 set("choice", &usable(Some(choice))?.as_ref().map(choice_text))?;
             }
+            if let Some(project) = &change.project {
+                let project = Some(project.as_str()).filter(|project| !project.is_empty());
+                projects::place(tx, reader, id, project, self.tasks.now())?;
+            }
             Ok::<_, Error>(())
         })?;
         let thread = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         self.tasks.announce(reader, Event::Thread(Box::new(thread.clone())));
+        if before.project != thread.project {
+            for space in [Space::of(&before), Space::of(&thread)].into_iter().flatten() {
+                self.tasks.announce(reader, Event::Space(space));
+            }
+        }
         Ok(thread)
     }
 
@@ -281,8 +301,8 @@ impl Threads {
             tx.execute("DELETE FROM ai_thread WHERE id=? AND principal_id=?", [id, reader])?;
             Ok::<_, Error>(())
         })?;
-        if let Some(book) = thread.book {
-            self.tasks.announce(reader, Event::Space(book));
+        if let Some(space) = Space::of(&thread) {
+            self.tasks.announce(reader, Event::Space(space));
         }
         Ok(())
     }
@@ -349,9 +369,13 @@ impl Threads {
         };
         let names = Names::read(db, &first.reader, among)?;
         let mut threads = Vec::with_capacity(found.len());
-        for (Raw { mut thread, .. }, titled) in found {
-            let fences = fences.zip(thread.book.as_deref());
-            let at = fences.and_then(|(fences, book)| fences.iter().find(|fence| fence.book == book));
+        for (Raw { mut thread, books, .. }, titled) in found {
+            let near = |fences: &[Fence]| -> Vec<Fence> {
+                let near = fences.iter().filter(|fence| books.contains(&fence.book));
+                near.cloned().collect()
+            };
+            let at = fences.map(near);
+            let at = at.as_deref();
             let title = if titled { names.shown(db, &thread.id, at)? } else { None };
             thread.later = title.is_none();
             thread.title = title.unwrap_or_else(|| LATER_TITLE.to_owned());
@@ -376,7 +400,9 @@ impl Threads {
     ) -> Result<Vec<(Raw, T)>> {
         let mut statement = db.prepare(&format!(
             "{before}SELECT t.id,t.title,t.mode,t.book_id,t.book_title,t.pinned,t.archived,t.choice,t.created_at,
-            t.updated_at,t.principal_id,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id){columns}
+            t.updated_at,t.principal_id,(SELECT count(*) FROM ai_message m WHERE m.thread_id=t.id),t.project_id,
+            (SELECT j.name FROM ai_project j WHERE j.id=t.project_id),
+            (SELECT group_concat(x.book_id,char(10)) FROM ai_chat_book x WHERE x.thread_id=t.id){columns}
             FROM ai_thread t WHERE {clause}"
         ))?;
         let mut rows = statement.query(args)?;
@@ -390,6 +416,8 @@ impl Threads {
                 preview: None,
                 book: r.get(3)?,
                 book_title: r.get(4)?,
+                project: r.get(12)?,
+                project_name: r.get(13)?,
                 pinned: r.get::<_, i64>(5)? != 0,
                 archived: r.get::<_, i64>(6)? != 0,
                 choice: decode_some(choice.as_deref(), Start::Object)?,
@@ -402,8 +430,11 @@ impl Threads {
                 mode: r.get(2)?,
                 id,
             };
+            let others: Option<String> = r.get(14)?;
+            let mut books: Vec<String> = others.iter().flat_map(|all| all.lines()).map(str::to_owned).collect();
+            books.extend(thread.book.clone());
             let reader = r.get(10)?;
-            out.push((Raw { reader, thread }, extra(r)?));
+            out.push((Raw { reader, thread, books }, extra(r)?));
         }
         Ok(out)
     }
