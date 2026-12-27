@@ -193,7 +193,8 @@ def note_errors(context, origin, errors):
     """Add every error a page raises to errors."""
     # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
     # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
-    refused = ("Fetch API cannot load http", origin.removeprefix("http:/") +
+    scheme, _, address = origin.partition(":")
+    refused = (f"Fetch API cannot load {scheme}", address.removeprefix("/") +
                "/api/v2/me/diagnostics/reports due to access control checks.")
     context.on("weberror", lambda e: errors.append(str(e.error)[:120])
                if (e.error.name, e.error.message) != refused else None)
