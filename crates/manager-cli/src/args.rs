@@ -362,7 +362,7 @@ pub(crate) enum Work {
         #[arg(long)]
         bundle: Vec<PathBuf>,
         #[arg(long, default_value = ".")]
-        folder: String,
+        under: String,
         #[arg(long)]
         key: PathBuf,
         #[arg(long)]
@@ -462,6 +462,20 @@ mod tests {
     fn deleting_data_is_never_confirmed_by_accident() {
         assert!(Line::try_parse_from(["wordperch", "uninstall", "--confirm", "wordperch"]).is_err());
         assert!(Line::try_parse_from(["wordperch", "install", "--file", "x", "--port", "80"]).is_err());
+    }
+
+    #[test]
+    fn a_list_of_releases_is_made_with_every_option() {
+        let words = "wordperch bundle list --bundle a.tar --bundle b.tar --under ../v1 --key k --before l --output o";
+        let line = Line::try_parse_from(words.split(' ')).unwrap();
+        let Command::Bundle {
+            work: Work::List { bundle, under, .. },
+        } = line.command
+        else {
+            panic!("not a list")
+        };
+        assert_eq!((bundle.len(), under.as_str()), (2, "../v1"));
+        assert_eq!(line.folder, None);
     }
 
     #[test]

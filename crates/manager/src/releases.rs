@@ -275,7 +275,7 @@ impl<H: Host> Installer<H> {
             return self.already_installed(&record, &published.release(), request);
         }
         let mut request = request.clone();
-        request.bundle.file = self.bring(&At::Page(found.address, Box::new(published)), own_key)?;
+        request.bundle.file = self.bundle_at(&At::Page(found.address, Box::new(published)), own_key)?;
         request.bundle.trust = Trust::Signed;
         self.install_bundle(&request, watch)
     }
@@ -296,7 +296,7 @@ impl<H: Host> Installer<H> {
             return Err(crate::update::older(&to, &current));
         }
         let bundle = Bundle {
-            file: self.bring(&at, record.own_key.as_deref())?,
+            file: self.bundle_at(&at, record.own_key.as_deref())?,
             trust: Trust::Signed,
             dry_run,
         };
@@ -326,7 +326,7 @@ impl<H: Host> Installer<H> {
         Ok(newest)
     }
 
-    pub(crate) fn bring(&self, at: &At, own_key: Option<&str>) -> Result<PathBuf, Problem> {
+    pub(crate) fn bundle_at(&self, at: &At, own_key: Option<&str>) -> Result<PathBuf, Problem> {
         match at {
             At::File(file) => Ok(file.clone()),
             At::Page(address, published) => {

@@ -357,12 +357,12 @@ fn build(work: &Work) -> io::Result<()> {
         }
         Work::List {
             bundle,
-            folder,
+            under,
             key,
             before,
             blocked,
             output,
-        } => releases::make(bundle, folder, key, before.as_deref(), blocked.as_deref())
+        } => releases::make(bundle, under, key, before.as_deref(), blocked.as_deref())
             .and_then(|list| releases::write(&list, output)),
         Work::Sign {
             file,

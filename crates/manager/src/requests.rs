@@ -135,7 +135,7 @@ impl<H: Host> Installer<H> {
         self.look_again(&record)?;
         let found = self.named(&record, &named.release)?.ok_or_else(version_changed)?;
         let bundle = Bundle {
-            file: self.bring(&found.at, record.own_key.as_deref())?,
+            file: self.bundle_at(&found.at, record.own_key.as_deref())?,
             trust: Trust::Signed,
             dry_run: false,
         };

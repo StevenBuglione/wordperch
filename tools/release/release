@@ -7,7 +7,7 @@
 
 build needs Nix, and Flutter unless --web names a reader that is already built. It makes the bundle for each supported
 system and the archive of sources. --draft allows licence texts that still have to be put right, and isn't for publishing.
-sign is the step only the release key's owner can do. It needs openssl, which asks for the key's passphrase itself. It
+sign is the step only the release key's owner can do. It needs openssl and asks once for the key's passphrase. It
 signs each bundle, writes the signed list of releases and the install script. --before is the releases.json that is
 published now, and --first says there is none. The versions in --blocked, or else deploy/blocked-releases.json, are
 blocked. A folder without bundles makes a new list alone, which is how a version is blocked later. That needs --manager,
@@ -16,8 +16,10 @@ docs/v2.0/platform/server-manager.md says what to upload where.
 """
 import argparse
 import base64
+from getpass import getpass
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -30,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SYSTEMS = ["x86_64", "aarch64"]
 RELEASES = "https://github.com/StevenBuglione/wordperch/releases/download/downloads/"
 PAYLOAD = "application/vnd.in-toto+json"
+PASSPHRASE = "WORDPERCH_RELEASE_PASSPHRASE"
 STEPS = "unsigned"
 LISTED = "downloads"
 
@@ -43,8 +46,18 @@ def member(bundle, name):
         return archive.extractfile(name).read()
 
 
+def openssl(*words, **options):
+    """The passphrase goes in the environment, where only this user's programs can read it, and never on a command line."""
+    return run("openssl", *words, "-passin", f"env:{PASSPHRASE}", env={PASSPHRASE: "", **os.environ}, **options)
+
+
+def unlock(key):
+    if "ENCRYPTED" in key.read_text():
+        os.environ[PASSPHRASE] = getpass(f"Passphrase of {key}: ")
+
+
 def public_half(key):
-    return run("openssl", "ec", "-in", key, "-pubout", capture_output=True, text=True).stdout
+    return openssl("ec", "-in", key, "-pubout", capture_output=True, text=True).stdout
 
 
 def signature(key, content):
@@ -53,7 +66,7 @@ def signature(key, content):
                  "subject": [{"digest": {"sha256": hashlib.sha256(content).hexdigest()}}], "predicate": {}}
     payload = json.dumps(statement, separators=(",", ":")).encode()
     message = f"DSSEv1 {len(PAYLOAD)} {PAYLOAD} {len(payload)} ".encode() + payload
-    signed = run("openssl", "dgst", "-sha256", "-sign", key, input=message, stdout=subprocess.PIPE).stdout
+    signed = openssl("dgst", "-sha256", "-sign", key, input=message, stdout=subprocess.PIPE).stdout
     return json.dumps({
         "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json", "verificationMaterial": {"publicKey": {"hint": ""}},
         "dsseEnvelope": {"payload": base64.b64encode(payload).decode(), "payloadType": PAYLOAD,
@@ -103,6 +116,7 @@ def sign(args):
     systems = [bundle.stem.rsplit("-", 1)[1] for bundle in made]
     if made and (len(versions) != 1 or sorted(systems) != sorted(SYSTEMS)):
         sys.exit(f"release: {args.folder / STEPS} has to hold one version for {' and '.join(SYSTEMS)}")
+    unlock(args.key)
     listed = args.folder / LISTED
     listed.mkdir()
     with TemporaryDirectory() as work:
@@ -121,7 +135,7 @@ def sign(args):
             signed += ["--bundle", release / bundle.name]
         for sources in (args.folder / STEPS).glob("*-sources.tar"):
             shutil.copy(sources, release / sources.name)
-        run(manager, "bundle", "list", *signed, "--folder", f"../{release.name}", "--key", public,
+        run(manager, "bundle", "list", *signed, "--under", f"../{release.name}", "--key", public,
             *(["--before", args.before] if args.before else []),
             "--blocked", args.blocked, "--output", listed / "releases.json")
         (listed / "releases.json.sigstore").write_bytes(signature(args.key, (listed / "releases.json").read_bytes()))
