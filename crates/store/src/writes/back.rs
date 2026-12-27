@@ -128,7 +128,7 @@ fn notifications_in_english(db: &Connection) -> Result<Option<String>, WritesErr
         return Ok(None);
     }
     let count: i64 = db.query_row(
-        &format!("SELECT count(*) FROM today.{table} WHERE {language}<>'en'"),
+        "SELECT count(*) FROM today.push_device WHERE language<>'en'",
         [],
         |row| row.get(0),
     )?;
