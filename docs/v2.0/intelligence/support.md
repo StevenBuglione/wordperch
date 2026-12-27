@@ -39,9 +39,15 @@ Four different things are easy to mix up ([#58](https://github.com/StevenBuglion
 | Chromium on Linux | Tested: [recordings and music together](../platform/audiobooks.md), a live answer. Listen with a stand-in for the browser's voice | Not recorded | Tested with [made-up results](../../contributing/flutter-client.md#system-speech-prompt-and-tv-notes) in place of the browser's recognizer | Tested with a tone in place of a microphone (`flutter_voice.py`) |
 | WebKit on Linux | Tested: recordings and music together | Not recorded | Not tested | Not tested |
 | Safari on a real iPhone, iPad or Mac | Not tested | Not recorded | Not tested | Not tested |
-| iPhone and iPad app | Simulator: recordings, music, and the two directions of a call | Not recorded for the loudspeaker, a cable or Bluetooth | The app has none of its own. The keyboard's microphone types | Simulator only |
+| iPhone and iPad app | Simulator: recordings, music, and the two directions of a call | Reported by the owner: music and a live conversation (below). Whether over the loudspeaker, a cable or Bluetooth isn't recorded | The app has none of its own. The keyboard's microphone types | A real iPhone, by the report below. Otherwise only the simulator |
 | Android phone and tablet app | Emulator: recordings and music. It has no voice for Listen | Not recorded | Not tested with a real recognizer | Not tested on a real phone |
 | Android TV app | Emulator: recordings and music | Not recorded | Tested with a stand-in. The TV's own recognizer wasn't | Never. A TV has no live voice |
+
+**Reported by the owner, not checked by us.** Which speaker or headphones were used isn't recorded for any of these.
+
+- **Music on the iPhone:** December 23, 2026, build 253. It worked.
+- **A live conversation on the iPhone with ChatGPT's voice:** December 23, 2026, build 247. It worked, with faults reported in the choice of voice, the sounds and a voice that changed during the call. They have been fixed since.
+- **Antigravity's voice, device not recorded:** December 24, 2026, plugin 1.1.3. It was heard, and the call broke off at a question about a chapter. That was fixed in 1.1.5.
 
 Nobody has recorded what happens when headphones are taken off, a Bluetooth headset is changed or another app starts to play on a real device. The rules for it are tested with [a simulated phone](../platform/background-music.md) only.
 
