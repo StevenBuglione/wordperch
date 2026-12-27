@@ -42,6 +42,7 @@ const absentInStores = {
   'Plugin updates',
   'A plugin',
   'The S3 storage plugin',
+  'Your own voice service',
   'Plugins from AI programs',
 };
 
