@@ -27,7 +27,7 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 | Validator | `tools/plugin-kit/check <plugin folder, plugin.json or package>…` | Runs `wordperch-plugin check` (`plugins/sdk/cli`). On a manifest: the server's rules (`Manifest::problems`) plus the kit's, which refuse unknown fields and name a `main` class plainly. On a package: everything the host refuses before running it (not a component, no manifest section or two, imports outside `wordperch:plugin/*`, a missing export). It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 8), and `main` is gone. `crates/plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)). `crates/plugins/tests/kit_schema.rs` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
-| Samples | `plugins/samples/hello-{library,provider,assistant,voice,agent,talk,music,remote,folder,storage,facts}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. `hello-talk` is a [voice agent](voice-agents.md). `hello-music` streams [background music](background-music.md) and `hello-remote` controls a speaker. `hello-storage` keeps [backup copies](backup-storage.md) on a small file server. `hello-facts` is an [outside source](#sources-of-facts-about-people-and-books). `hello-folder` plays audio files from a folder the owner chooses, and is where to start for [any plugin that works from files](background-music.md#folders-for-any-plugin). |
+| Samples | `plugins/samples/hello-{library,provider,assistant,voice,agent,talk,music,remote,folder,storage,facts}` | Samples on the SDK, with the test-only contract components `hello-library-contract` and `hello-provider-contract`. `hello-library` connects a server that speaks the [WordPerch Library Protocol](library-protocol.md), as the `library` template does. `hello-talk` is a [voice agent](voice-agents.md). `hello-music` streams [background music](background-music.md) and `hello-remote` controls a speaker. `hello-storage` keeps [backup copies](backup-storage.md) on a small file server. `hello-facts` is an [outside source](#sources-of-facts-about-people-and-books). `hello-folder` plays audio files from a folder the owner chooses, and is where to start for [any plugin that works from files](background-music.md#folders-for-any-plugin). |
 | Publishing | `wordperch-plugin catalog` | Writes a registry's catalog from its packages, after checking them. Standard tools (`wkg`, `oras`, `cosign`) publish and sign. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
@@ -40,9 +40,9 @@ WebAssembly component for plugin API 2 ([Plugins become WebAssembly components](
 | `backup-storage` | Keeps encrypted [backup copies](backup-storage.md) on a small file server, with a pretend server for its tests. | **Installs and passes its contract tests.** The app sets up [S3 storage](backup-storage.md) only. |
 | `assistant` | A reading assistant (`Contributions::reading_assistant`) on a `Model`, with a stand-in model, every quote checked against the passage, and a Settings page whose choices are each reader's own (`reader_storage`). | **Yes.** After the owner approves `text:read` and `storage`, it appears among the reading providers and its page in Settings → Plugins. |
 | `agent-harness` | Runs an AI vendor's own program in the sandbox ([contract](harness-contract.md)), with a pretend program for its tests. | **Yes.** The owner approves the plugin, then accepts the vendor's terms before anything is downloaded. |
-| `provider` | Starts and logs that it is installed. | **Installs and starts, nothing more.** No AI provider registers from a plugin until [#191](https://github.com/StevenBuglione/wordperch/issues/191). `hello-provider-contract` implements the test-only `provider-plugin` world. |
+| `provider` | Starts and logs that it is installed. | **Installs and starts, nothing more.** The server registers no AI provider of this kind. To bring an AI program, make an `agent-harness` plugin. `hello-provider-contract` implements the test-only `provider-plugin` world. |
 
-Voice agents ([#311](https://github.com/StevenBuglione/wordperch/issues/311)) get a template when their contract settles.
+[Voice agents](voice-agents.md) have a contract and a sample, `hello-talk`, but no template yet. Start from the sample.
 A new kind is one new folder in `plugins/sdk/cli/templates`.
 
 A plugin WordPerch hasn't reviewed runs only once the owner turns on
@@ -397,6 +397,7 @@ Everything runs locally on synthetic data: no registry, account, network or mode
 
 - Publishing the SDK and the command on crates.io. They are packaged and tested, but the owner chooses the version and
   publishes. Until then authors use `--sdk`.
-- Loading AI-provider plugins ([#191](https://github.com/StevenBuglione/wordperch/issues/191)).
+- Loading plugins of the `provider` kind. AI programs come as `agent-harness` plugins.
+- A template for voice agents.
 - Templates for endpoints, hooks, metadata sources and schedules.
 - The timed agent trial described under "How do we measure success?".
