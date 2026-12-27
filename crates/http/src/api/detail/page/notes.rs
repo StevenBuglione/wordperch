@@ -1,4 +1,5 @@
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_library_api::notes::Note;
 use wordperch_study_api::notes::Notes as _;
@@ -21,7 +22,11 @@ pub(super) fn study_notes<S: Services>(
                 let line = utf16::trim(line);
                 utf16::trim(line.strip_prefix('#').unwrap_or(line))
             });
-            let heading = if first.is_empty() { "Study note" } else { first };
+            let heading = if first.is_empty() {
+                untitled(Language::English)
+            } else {
+                first
+            };
             CinemaNote {
                 id,
                 title: utf16::take(heading, 80).into_owned(),
@@ -40,6 +45,16 @@ pub(super) fn study_notes<S: Services>(
             }
         })
         .collect())
+}
+
+fn untitled(language: Language) -> &'static str {
+    language.pick("Study note", "Nota de estudio")
+}
+
+pub(super) fn say_untitled(note: &mut CinemaNote, language: Language) {
+    if note.kind == "study" && note.title == untitled(Language::English) {
+        untitled(language).clone_into(&mut note.title);
+    }
 }
 
 pub(super) fn note_card(note: &Note, title: &str) -> CinemaNote {

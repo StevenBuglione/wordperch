@@ -3,6 +3,7 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, params};
 use wordperch_core::java;
+use wordperch_core::language::Language;
 use wordperch_store::{Error, Result};
 
 use super::{Accept, Accepted, Candidate, Kind, candidates, is_operation, merged, tagged, tags};
@@ -37,7 +38,7 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
         return Err(Error::Failure("suggestion_not_found"));
     }
     let already = |id: &str| known.get(id).is_some_and(|s| s == "accepted");
-    let current = candidates::<std::hash::RandomState>(db, principal, None)?;
+    let current = candidates::<std::hash::RandomState>(db, principal, None, Language::English)?;
     let find = |id: &str| current.iter().rev().find(|c| c.id == id);
     let mut take: Vec<&Candidate> = wanted
         .iter()

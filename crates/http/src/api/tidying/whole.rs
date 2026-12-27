@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
 use wordperch_contract::types::BookJournal;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
 use wordperch_intelligence_api::tasks::store::{Handle as _, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Run, Share};
 use wordperch_notebook_api::{Notebook as _, Whole};
 use wordperch_reading_api::marks::MarksCalls as _;
@@ -21,7 +23,6 @@ use crate::{Ports, Services};
 
 pub(super) const KIND: &str = wordperch_jobs_api::kinds::NOTEBOOK_WHOLE.id;
 pub(super) const SHARE: Share<'static> = Share { kind: KIND, prefix: "" };
-const TITLE: &str = "Put a finished book on one page";
 const NOT_FINISHED: &str = "notebook_book_not_finished";
 const NOTHING_KEPT: &str = "notebook_nothing_kept";
 
@@ -42,7 +43,7 @@ fn finished<S: Services>(store: &Store, now: i64) -> Result<Vec<(Stopped, i64)>>
 }
 
 pub(super) fn offer<S: Services>(store: &Store, now: i64) -> Result<()> {
-    let mut round = Round::new(KIND, TITLE, ON_ONE_PAGE);
+    let mut round = Round::new(KIND, titles::one_page(Language::English), ON_ONE_PAGE);
     for (stopped, at) in finished::<S>(store, now)? {
         if !round.takes::<S>(store, &stopped, now)?
             || !store.read(|db| ai_on::<S>(db, &stopped.reader, &stopped.book))?

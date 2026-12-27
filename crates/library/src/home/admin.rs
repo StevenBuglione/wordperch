@@ -2,6 +2,7 @@ mod service;
 
 use std::collections::HashMap;
 
+use wordperch_core::language::Language;
 use wordperch_store::{Error, Result};
 
 use super::books;
@@ -10,10 +11,6 @@ use super::date::Date;
 use super::editions::{self, Edition};
 use rusqlite::Connection;
 pub use wordperch_library_api::home::admin::{Change, DateInput, Home, OwnerDate, Preview, Row, Theme};
-
-fn said(day: Date) -> String {
-    day.short_month_day()
-}
 
 fn preview(edition: Edition, titles: &HashMap<String, String>) -> Preview {
     Preview {
@@ -41,7 +38,8 @@ fn preview(edition: Edition, titles: &HashMap<String, String>) -> Preview {
     }
 }
 
-pub fn view(db: &Connection, connection: &str, today: Date, now: i64) -> Result<Home> {
+pub fn view(db: &Connection, connection: &str, today: Date, now: i64, language: Language) -> Result<Home> {
+    let said = |day: Date| day.short_month_day_in(language);
     let s = editions::settings(db)?;
     let titles: HashMap<String, String> = books::household(db, connection)?
         .into_iter()
@@ -53,7 +51,7 @@ pub fn view(db: &Connection, connection: &str, today: Date, now: i64) -> Result<
             let w = calendar::window(t, today).unwrap_or_else(|| calendar::upcoming(t, today));
             Theme {
                 id: t.id,
-                title: t.title,
+                title: t.title(language),
                 window: format!("{} \u{2013} {}", said(w.from), said(w.to)),
                 showing: w.covers(today),
                 off: s.off.iter().any(|o| o == t.id),
@@ -86,8 +84,8 @@ pub fn view(db: &Connection, connection: &str, today: Date, now: i64) -> Result<
         holidays: s.holidays,
         themes,
         dates,
-        today: preview(first, &titles),
-        tomorrow: preview(next, &titles),
+        today: preview(editions::said(db, first, language)?, &titles),
+        tomorrow: preview(editions::said(db, next, language)?, &titles),
     })
 }
 

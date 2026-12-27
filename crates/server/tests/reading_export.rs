@@ -5,6 +5,7 @@
 
 use rusqlite::{Connection, params};
 use serde_json::json;
+use wordperch_core::language::Language;
 use wordperch_core::zip;
 use wordperch_reading::archive::{self, note_tags, pretty};
 use wordperch_reading::export::{self, Options, file_name, tags};
@@ -292,6 +293,37 @@ fn markdown_without_notes_says_so() {
         entries(&file.bytes),
         [("WordPerch/README.md".to_owned(), "No notes to export yet.\n".to_owned())]
     );
+}
+
+#[test]
+fn an_export_is_written_in_the_readers_language() {
+    let (_dir, store) = store();
+    let said = |format: &str| {
+        let chosen = Options {
+            language: Language::Spanish,
+            ..options(json!({"format": format}))
+        };
+        let file = store
+            .read(|db| {
+                export::export::<wordperch_library::Library>(db, "ann", "Ann", NOW, &chosen, export::Others::default())
+            })
+            .unwrap();
+        entries(&file.bytes)
+    };
+    assert_eq!(said("markdown")[0].1, "Todavía no hay notas que exportar.\n");
+    let zip = said("zip");
+    assert!(
+        zip[0]
+            .1
+            .starts_with("Tus datos de WordPerch, exportados 2026-03-04T12:00:00Z.\n\nnotes.md       Tus resaltados"),
+        "{}",
+        zip[0].1
+    );
+    assert_eq!(
+        zip[1].1,
+        "# Notas y resaltados\n\nExportadas para Ann desde tu servidor WordPerch.\n"
+    );
+    assert!(zip[6].1.starts_with("{\n    \"format\": \"wordperch-reader-archive\""));
 }
 
 #[test]

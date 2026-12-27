@@ -831,6 +831,11 @@ final phonePages = <PhonePage>[
   _server('Plugin updates', 'plugins', ['Plugin updates|See updates']),
   _server('A plugin', 'plugins', ['Claude']),
   _server('An installed plugin', 'plugins', ['ChatGPT']),
+  _server('Your own voice service', 'plugins', [
+    'Your own voice service',
+    'Install',
+    'Connect a live voice service',
+  ]),
   _server('Backups', '', ['Backups']),
   _server('Problems', 'problems'),
   _server('A problem', 'problems', ['The app closed unexpectedly']),

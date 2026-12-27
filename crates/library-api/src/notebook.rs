@@ -2,6 +2,7 @@ use crate::notes::Note;
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,6 +46,22 @@ pub struct Entry {
     pub author: Option<String>,
 }
 
+pub const UNTITLED: &str = "Study note";
+pub const UNKNOWN_BOOK: &str = "Saved study note";
+pub const UNTITLED_IMPORT: &str = "Note";
+pub const IMPORTED: &str = "Vault note";
+
+fn say(kept: &mut String, language: Language) {
+    let said = match (language, kept.as_str()) {
+        (Language::Spanish, UNTITLED) => "Nota de estudio",
+        (Language::Spanish, UNKNOWN_BOOK) => "Nota de estudio guardada",
+        (Language::Spanish, UNTITLED_IMPORT) => "Nota",
+        (Language::Spanish, IMPORTED) => "Nota importada",
+        _ => return,
+    };
+    said.clone_into(kept);
+}
+
 impl Entry {
     pub fn study(
         id: String,
@@ -71,6 +88,15 @@ impl Entry {
             placement: None,
             author: None,
         }
+    }
+
+    #[must_use]
+    pub fn said_in(mut self, language: Language) -> Self {
+        if self.kind == "study" {
+            say(&mut self.title, language);
+            say(&mut self.book_title, language);
+        }
+        self
     }
 
     pub fn own(n: Note, book_title: String, review: Option<Review>) -> Self {
@@ -147,4 +173,43 @@ pub trait Notebook<D: Db> {
     ) -> Result<Vec<Entry>, D::Failure>;
     fn brief(db: &D::Conn, principal: &str, limit: i64, within: Within<'_>) -> Result<Vec<Entry>, D::Failure>;
     fn noted(db: &D::Conn, principal: &str) -> Result<Vec<Noted>, D::Failure>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_words_the_server_gave_a_note_change_with_the_language() {
+        let note = |title: &str, book: &str| {
+            Entry::study(
+                "id".into(),
+                title.into(),
+                book.into(),
+                "text/one.xhtml".into(),
+                String::new(),
+                1,
+            )
+        };
+        let said = note(UNTITLED, UNKNOWN_BOOK).said_in(Language::Spanish);
+        assert_eq!(
+            (said.title.as_str(), said.book_title.as_str()),
+            ("Nota de estudio", "Nota de estudio guardada")
+        );
+        let said = note(UNTITLED_IMPORT, IMPORTED).said_in(Language::Spanish);
+        assert_eq!(
+            (said.title.as_str(), said.book_title.as_str()),
+            ("Nota", "Nota importada")
+        );
+        let own = note("The oiled gate", "The Harbour Wall").said_in(Language::Spanish);
+        assert_eq!(
+            (own.title.as_str(), own.book_title.as_str()),
+            ("The oiled gate", "The Harbour Wall")
+        );
+        let english = note(UNTITLED, UNKNOWN_BOOK).said_in(Language::English);
+        assert_eq!(
+            (english.title.as_str(), english.book_title.as_str()),
+            (UNTITLED, UNKNOWN_BOOK)
+        );
+    }
 }

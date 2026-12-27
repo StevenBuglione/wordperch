@@ -136,13 +136,13 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, language: Language) -
     let state = api.config.state.clone();
     let nightly = api.config.upkeep.nightly_backups;
     let storage_plugin = super::marketplace::need(api, S3_STORAGE, language).await;
-    let (sending, fetching) = (api.copies.sending(), api.copies.fetching());
+    let (sending, fetching) = (api.copies.sending(), api.copies.fetching(language));
     Ok(api
         .db(move |store| {
             let (jobs, storage, lost) = store.read(|db| {
                 let storage = S::BackupStorage::status(db)?;
                 Ok::<_, Error>((
-                    S::Jobs::list(db, registered, now())?,
+                    S::Jobs::list(db, registered, language, now())?,
                     storage,
                     S::BackupStorage::lost(db)?,
                 ))
@@ -154,8 +154,8 @@ pub(super) async fn listed<S: Services>(api: &Arc<Api<S>>, language: Language) -
                 running,
                 failed,
                 nightly,
-                restore: replace::status(&state).map(restore_status),
-                storage: storage.map(|status| super::copies::shown(status, sending)),
+                restore: replace::status(&state).map(|status| restore_status(status, language)),
+                storage: storage.map(|status| super::copies::shown(status, sending, language)),
                 fetching,
                 storage_plugin,
                 storage_lost: lost.then_some(true),
@@ -212,7 +212,7 @@ async fn effects<S: Services>(api: &Arc<Api<S>>, name: String) -> Result<Respons
     Ok(ok(&t::BackupEffects { passwords, passkeys }))
 }
 
-fn restore_status(status: Status) -> t::RestoreStatus {
+fn restore_status(status: Status, language: Language) -> t::RestoreStatus {
     let effects = status.effects.filter(|_| status.phase == Phase::Done);
     t::RestoreStatus {
         backup: status.backup,
@@ -226,7 +226,7 @@ fn restore_status(status: Status) -> t::RestoreStatus {
         advice: status
             .reason
             .as_deref()
-            .map(|reason| backup::restore_advice(reason).to_owned()),
+            .map(|reason| backup::restore_advice(reason, language).to_owned()),
         reason: status.reason,
         access_kept: effects.as_ref().map(|found| found.access_kept),
         passwords: effects.as_ref().and_then(|found| found.passwords.clone()),

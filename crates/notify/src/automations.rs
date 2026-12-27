@@ -3,11 +3,13 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params, params_from_iter};
 use serde_json::{Map, Value};
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 pub use wordperch_notify_api::automations::{
     Change, Created, Deliveries, Delivery, Due, EventRow, HOOK, Input, Last, List, MARKDOWN, Options, Outcome,
     READWISE, Record, Target, TestResult, View, WEBHOOK, primitive,
 };
+use wordperch_notify_api::words;
 use wordperch_store::{Error, Result};
 
 pub use queue::{backoff, deliveries, drop_delivered_events, due, event_row, finish, jitter, prune};
@@ -21,6 +23,7 @@ pub const KINDS: [&str; 6] = [
     "book.added",
 ];
 pub const TEXT_EVENTS: [&str; 2] = ["highlight.created", "note.created"];
+const EN: Language = Language::English;
 const MAX_PER_READER: i64 = 20;
 pub const MAX_ATTEMPTS: i64 = 10;
 
@@ -155,16 +158,16 @@ pub fn built_in_targets(options: &Options, vault_ready: bool) -> Vec<Target> {
         hook: None,
     };
     let exports = options.export_root.is_some();
-    let vault = "The server's key store isn't ready.";
+    let vault = words::keys_closed(EN);
     vec![
         target(
             MARKDOWN,
-            "Markdown folder",
+            words::markdown_folder(EN),
             &KINDS,
             exports,
-            Some("The owner hasn't set a folder for exports on this server."),
+            Some(words::no_folder(EN)),
         ),
-        target(WEBHOOK, "Signed webhook", &KINDS, vault_ready, Some(vault)),
+        target(WEBHOOK, words::signed_webhook(EN), &KINDS, vault_ready, Some(vault)),
         target(READWISE, "Readwise", &TEXT_EVENTS, vault_ready, Some(vault)),
     ]
 }
@@ -398,12 +401,12 @@ mod tests {
         assert_eq!(
             targets,
             serde_json::json!([
-                {"target": "markdown", "label": "Markdown folder", "events": KINDS, "available": false,
-                 "reason": "The owner hasn't set a folder for exports on this server.", "plugin": null, "hook": null},
-                {"target": "webhook", "label": "Signed webhook", "events": KINDS, "available": false,
-                 "reason": "The server's key store isn't ready.", "plugin": null, "hook": null},
+                {"target": "markdown", "label": words::markdown_folder(EN), "events": KINDS, "available": false,
+                 "reason": words::no_folder(EN), "plugin": null, "hook": null},
+                {"target": "webhook", "label": words::signed_webhook(EN), "events": KINDS, "available": false,
+                 "reason": words::keys_closed(EN), "plugin": null, "hook": null},
                 {"target": "readwise", "label": "Readwise", "events": TEXT_EVENTS, "available": false,
-                 "reason": "The server's key store isn't ready.", "plugin": null, "hook": null},
+                 "reason": words::keys_closed(EN), "plugin": null, "hook": null},
             ])
         );
         let exports = Options {

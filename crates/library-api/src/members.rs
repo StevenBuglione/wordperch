@@ -1,5 +1,6 @@
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,7 +20,6 @@ pub struct AdminLibrary {
 #[derive(Debug, Serialize)]
 pub struct AdminLibraries {
     pub libraries: Vec<AdminLibrary>,
-    pub kinds: Vec<LibraryKind>,
 }
 
 impl AdminLibraries {
@@ -42,6 +42,36 @@ pub struct LibraryKind {
     pub credential: Option<&'static str>,
     pub accounts: bool,
 }
+
+pub fn kinds(language: Language) -> Vec<LibraryKind> {
+    vec![
+        LibraryKind {
+            id: "kavita".into(),
+            name: "Kavita".into(),
+            location: language.pick("Server address", "Dirección del servidor"),
+            example: "https://books.example.org",
+            credential: Some(language.pick("Administrator API key", "Clave de API de administrador")),
+            accounts: true,
+        },
+        LibraryKind {
+            id: "managed".into(),
+            name: "WordPerch".into(),
+            location: language.pick("Folder name", "Nombre de la carpeta"),
+            example: language.pick("Books", "Libros"),
+            credential: None,
+            accounts: false,
+        },
+        LibraryKind {
+            id: "folder".into(),
+            name: language.pick("Read-only folder", "Carpeta de solo lectura").into(),
+            location: language.pick("Mounted folder name", "Nombre de la carpeta montada"),
+            example: language.pick("Archive", "Archivo"),
+            credential: None,
+            accounts: false,
+        },
+    ]
+}
+
 pub trait Members<D: Db> {
     fn provider(db: &D::Conn, connection: &str) -> Result<Option<String>, D::Error>;
     fn connect(

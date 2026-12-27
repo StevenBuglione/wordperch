@@ -97,6 +97,15 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
   }
 }
 
+String credentialTitle(ReaderStrings w, VaultEntry entry) =>
+    switch ((entry.kind, entry.provider)) {
+      ('library', 'kavita') => w.settingsCredentialAccount('Kavita'),
+      ('library', _) => w.settingsCredentialLibrary,
+      (_, 'codex') => w.settingsCredentialSignIn('ChatGPT'),
+      (_, 'openrouter' || 'openai') => w.settingsCredentialKey(entry.service),
+      _ => entry.title,
+    };
+
 class VaultRow extends StatelessWidget {
   const VaultRow(
     this.session,
@@ -130,14 +139,14 @@ class VaultRow extends StatelessWidget {
     final open = readOnly ? null : () => unawaited(_open(context));
     if (leading case final tile?) {
       return SettingsLine(
-        entry.title,
+        credentialTitle(w, entry),
         detail: detail,
         leading: tile,
         open: open,
       );
     }
     return SettingsItem(
-      entry.title,
+      credentialTitle(w, entry),
       detail: detail,
       disclose: !readOnly,
       onTap: open,
@@ -178,10 +187,9 @@ class _DetailState extends State<_Detail> {
           context,
           (w) => kavita
               ? w.settingsRemoveKavitaTitle
-              : w.settingsRemoveCredentialTitle(entry.title),
-          (w) => kavita
-              ? w.kavitaRemoveNote
-              : w.connectRemoveNote(entry.title.split(' ').first),
+              : w.settingsRemoveCredentialTitle(credentialTitle(w, entry)),
+          (w) =>
+              kavita ? w.kavitaRemoveNote : w.connectRemoveNote(entry.service),
           (w) => w.commonRemove,
         ) ||
         !mounted) {
@@ -208,7 +216,7 @@ class _DetailState extends State<_Detail> {
     final entry = widget.entry, list = widget.list;
     final replace = entry.kavita && list?.acceptsKavita == true;
     final detail = !entry.kavita
-        ? context.words.settingsNoLongerOffered(entry.title.split(' ').first)
+        ? context.words.settingsNoLongerOffered(entry.service)
         : switch (entry.state) {
             'needs_relink' when replace =>
               context.words.settingsCredentialRejected('Kavita'),
@@ -263,7 +271,7 @@ class _DetailState extends State<_Detail> {
     return PopScope(
       canPop: !busy,
       child: PreferencePage.flowing(
-        entry.title,
+        credentialTitle(w, entry),
         (context) => ListView(
           padding: accountInsets(context) + HeadingRoom.inset(context),
           children: [

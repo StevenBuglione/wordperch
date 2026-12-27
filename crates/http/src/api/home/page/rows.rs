@@ -1,15 +1,17 @@
 use super::excerpt::study_title;
 use crate::Services;
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::plain::last_line;
 use wordperch_library_api::home::books;
 use wordperch_library_api::home::cinema::{Book, CatchUp, Shelf};
 use wordperch_library_api::home::date::Date;
-use wordperch_library_api::{home::cinema::Cinema as _, notes::Notes as _};
+use wordperch_library_api::{home::cinema::Cinema as _, notebook::Notebook as _, notes::Notes as _};
 use wordperch_study_api::enrichments::Enrichments as _;
 use wordperch_study_api::notes::Notes as _;
 
+use super::super::super::key_limit::Kept;
 use super::progress::placed;
 use super::{Ask, Listed};
 
@@ -17,13 +19,18 @@ pub(super) fn catch_up<S: Services>(
     tx: &Connection,
     principal: &str,
     book: &Book,
+    language: Language,
 ) -> wordperch_store::Result<Vec<CatchUp>> {
     let Some(edition) = &book.edition_id else {
         return Ok(Vec::new());
     };
     let fields = S::StudyEnrichments::read::<S::StudyReading>(tx, principal, edition, false)?.fields;
     let mut cards = Vec::new();
-    for (kind, title) in [("recap", "Recap"), ("cast", "Who's who"), ("quiz", "Quick quiz")] {
+    for (kind, title) in [
+        ("recap", language.pick("Recap", "Resumen")),
+        ("cast", language.pick("Who's who", "Quién es quién")),
+        ("quiz", language.pick("Quick quiz", "Preguntas rápidas")),
+    ] {
         let has = |key: &str, part: &str| key.to_lowercase().contains(part);
         let Some(item) = fields
             .iter()
@@ -46,16 +53,16 @@ pub(super) fn catch_up<S: Services>(
     let line = if let Some(content) = study.first() {
         let raw = utf16::trim(content);
         let body = utf16::take(raw, 480);
-        Some(last_line(&body).unwrap_or_else(|| study_title(raw)))
+        Some(last_line(&body).unwrap_or_else(|| study_title(raw, language)))
     } else {
         own.first()
             .map(|n| last_line(&n.body).unwrap_or_else(|| n.quote.clone()))
     };
     if let Some(line) = line {
         let title = if count == 1 {
-            "1 note".to_owned()
+            language.pick("1 note", "1 nota").to_owned()
         } else {
-            format!("{count} notes")
+            language.pick(format!("{count} notes"), format!("{count} notas"))
         };
         cards.push(CatchUp {
             kind: "notes",
@@ -64,6 +71,67 @@ pub(super) fn catch_up<S: Services>(
         });
     }
     Ok(cards)
+}
+
+pub(super) fn cards_due<S: Services>(
+    tx: &Connection,
+    principal: &str,
+    now: i64,
+    kept: &Kept,
+    language: Language,
+) -> wordperch_store::Result<Option<CatchUp>> {
+    let due = S::LibraryNotebook::cards_due(tx, principal, now, kept.books())?;
+    Ok((due > 0).then(|| CatchUp {
+        kind: "cards",
+        title: if due == 1 {
+            language.pick("1 card due", "1 tarjeta pendiente").to_owned()
+        } else {
+            language.pick(format!("{due} cards due"), format!("{due} tarjetas pendientes"))
+        },
+        body: language.pick("Review flashcards", "Repasa tus tarjetas").into(),
+    }))
+}
+
+fn lent(borrowed: Vec<Book>, language: Language) -> Shelf {
+    let mut lenders: Vec<&str> = Vec::new();
+    for lender in borrowed
+        .iter()
+        .filter_map(|b| b.loan.as_ref().map(|l| l.lender.as_str()))
+    {
+        if !lenders.contains(&lender) {
+            lenders.push(lender);
+        }
+    }
+    let why = match (borrowed.as_slice(), lenders.as_slice()) {
+        ([one], [lender]) => {
+            let due = one.loan.as_ref().map_or(0, |l| l.due_at);
+            let day = Date::at(due, wordperch_core::java::system_offset(due));
+            let to = day.short_month_day_in(language);
+            language.pick(
+                format!("From {lender} until {to}"),
+                format!("De {lender} hasta el {to}"),
+            )
+        }
+        (_, [lender]) => language.pick(
+            format!("From {lender}, each for 21 days"),
+            format!("De {lender}, cada uno durante 21 días"),
+        ),
+        _ => language
+            .pick(
+                "Lent to you by readers here, each for 21 days",
+                "Te los prestan otros lectores de aquí, cada uno durante 21 días",
+            )
+            .to_owned(),
+    };
+    Shelf {
+        id: "borrowed",
+        title: language.pick("Borrowed", "Prestados").into(),
+        why: Some(why),
+        theme: None,
+        accent: None,
+        lead: false,
+        books: borrowed,
+    }
 }
 
 pub(super) fn shelves<S: Services>(
@@ -75,33 +143,7 @@ pub(super) fn shelves<S: Services>(
 ) -> wordperch_store::Result<Vec<Shelf>> {
     let mut out = Vec::new();
     if !borrowed.is_empty() {
-        let mut lenders: Vec<&str> = Vec::new();
-        for lender in borrowed
-            .iter()
-            .filter_map(|b| b.loan.as_ref().map(|l| l.lender.as_str()))
-        {
-            if !lenders.contains(&lender) {
-                lenders.push(lender);
-            }
-        }
-        let why = match (borrowed.as_slice(), lenders.as_slice()) {
-            ([one], [lender]) => {
-                let due = one.loan.as_ref().map_or(0, |l| l.due_at);
-                let day = Date::at(due, wordperch_core::java::system_offset(due));
-                format!("From {lender} until {}", day.short_month_day())
-            }
-            (_, [lender]) => format!("From {lender}, each for 21 days"),
-            _ => "Lent to you by readers here, each for 21 days".to_owned(),
-        };
-        out.push(Shelf {
-            id: "borrowed",
-            title: "Borrowed".into(),
-            why: Some(why),
-            theme: None,
-            accent: None,
-            lead: false,
-            books: borrowed,
-        });
+        out.push(lent(borrowed, ask.language));
     }
     let missing: Vec<String> = curated
         .iter()

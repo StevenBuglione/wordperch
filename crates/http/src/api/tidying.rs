@@ -3,12 +3,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::tasks::model::{Status, StepKind, Task, TaskKind};
 use wordperch_intelligence_api::tasks::problems::{NOTES_DAILY, NOTES_WAITED};
 use wordperch_intelligence_api::tasks::store::{Handle as _, Tasks as _};
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_intelligence_api::usage::{Resting, UsageCalls as _};
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_notebook_api::{Notebook as _, Packet};
 use wordperch_reading_api::position::{Position as _, Stopped};
@@ -189,7 +191,7 @@ impl Round {
 }
 
 fn offer<S: Services>(store: &Store, now: i64) -> Result<()> {
-    let mut round = Round::new(KIND, TITLE, TITLE);
+    let mut round = Round::new(KIND, titles::tidy_notes(Language::English), TITLE);
     for stopped in store.read(|db| stopped::<S>(db, now))? {
         if !round.takes::<S>(store, &stopped, now)? {
             continue;

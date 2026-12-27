@@ -185,8 +185,16 @@ pub(crate) fn language(parts: &Parts) -> Language {
     asked_language(parts).unwrap_or_default()
 }
 
+pub(crate) fn language_in(headers: &HeaderMap) -> Language {
+    asked_in(headers).unwrap_or_default()
+}
+
 pub(crate) fn asked_language(parts: &Parts) -> Option<Language> {
-    let asked = header(&parts.headers, header::ACCEPT_LANGUAGE)?;
+    asked_in(&parts.headers)
+}
+
+fn asked_in(headers: &HeaderMap) -> Option<Language> {
+    let asked = header(headers, header::ACCEPT_LANGUAGE)?;
     let first = asked.split([',', ';', '-']).next().map(str::trim);
     Some(Language::of(first))
 }
