@@ -23,6 +23,7 @@ import '../rereads.dart';
 import '../search/library_answers.dart';
 import '../search/library_find.dart';
 import '../shelves.dart';
+import '../watch/history_page.dart';
 import '../watch/wide_films.dart';
 import '../watch/words.dart';
 import 'arrows.dart';
@@ -304,7 +305,17 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
     final asked =
         pills.fold(0.0, (sum, pill) => sum + pill.measure(context, ruler)) +
         8 * (pills.length - 1);
-    final named = widget.doors.fold(
+    final doors = [
+      if (_onFilms)
+        (
+          name: words.watchHistory,
+          icon: Icons.history,
+          open: () =>
+              unawaited(showFilmHistory(context, widget.session, widget.open)),
+        ),
+      ...widget.doors,
+    ];
+    final named = doors.fold(
       0.0,
       (sum, door) => sum + _Door.measure(ruler, door.name) + _apart,
     );
@@ -327,7 +338,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
               ),
             ),
             if (asked + named <= room)
-              for (final door in widget.doors)
+              for (final door in doors)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(end: _apart),
                   child: _Door(door),
@@ -335,7 +346,7 @@ class _WideLibraryState extends State<WideLibrary> with Rereads<WideLibrary> {
             else
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: _apart),
-                child: _Doors(widget.doors),
+                child: _Doors(doors),
               ),
             if (!inBar)
               SizedBox(width: _short, child: _find(context, glass: false)),

@@ -6,7 +6,7 @@ use rusqlite::{Connection, ToSql, params_from_iter};
 use serde_json::Value as Json;
 
 use super::export::add_parts;
-use super::kinds::{self, BEFORE, Kind, PART, Part, thing};
+use super::kinds::{self, BEFORE, Kind, OF_A_SOURCE, PART, Part, thing};
 use super::query::{BYTES, columns_of, joined, rows};
 use super::{Changes, ImportedWrites, Row, WritesError, add, check};
 
@@ -136,10 +136,11 @@ impl<'a> Replaying<'a> {
     fn change(&mut self, kind: &Kind, columns: &[String], row: &Row) -> Result<Result<(), String>, WritesError> {
         let values = only(row, columns);
         for &(column, table) in kind.requires() {
+            let key = if (column, table) == OF_A_SOURCE { column } else { "id" };
             if let Some(value) = values.get(column)
                 && !value.is_null()
                 && value.as_str() != Some("")
-                && !exists(self.db, table, &["id"], &[value])?
+                && !exists(self.db, table, &[key], &[value])?
             {
                 return Ok(Err(format!("its {} is not on this server", thing(table))));
             }

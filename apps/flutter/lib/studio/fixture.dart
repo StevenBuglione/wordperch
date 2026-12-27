@@ -200,8 +200,9 @@ Api fixture({
                 'id': 'x',
                 'kind': 'admin',
                 'at': 1,
-                'title': 'Your reply',
-                'body': 'A future spoiler',
+                'title': 'A reply waits for Chapter 5',
+                'body':
+                    'It talks about this book up to Chapter 5, so it opens when you get there.',
                 'waitsFor': 5,
                 'unread': !seen,
               },

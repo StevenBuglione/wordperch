@@ -132,19 +132,29 @@ impl Shelf {
         let version = self.get(&format!("me/audiobooks/{recording}")).await["version"].clone();
         let me = self.get("me").await["id"].as_str().unwrap().to_owned();
         let body = json!({"version": version, "part": part, "atMs": at});
-        let sent = Request::builder()
+        let operation = format!("operation-{part}-{at:0>10}");
+        let headers = [
+            ("wordperch-reader", me.as_str()),
+            ("idempotency-key", operation.as_str()),
+            ("if-none-match", "*"),
+        ];
+        let saved = self
+            .puts(&format!("me/audiobooks/{recording}/place"), &body, &headers)
+            .await;
+        assert_eq!(saved.status, 200, "{}", saved.body);
+    }
+
+    async fn puts(&self, path: &str, body: &Value, headers: &[(&str, &str)]) -> Reply {
+        let mut sent = Request::builder()
             .method("PUT")
-            .uri(format!("/api/v2/me/audiobooks/{recording}/place"))
+            .uri(format!("/api/v2/{path}"))
             .header(header::ORIGIN, ORIGIN)
             .header(header::CONTENT_TYPE, "application/json")
-            .header(header::COOKIE, &self.ann)
-            .header("wordperch-reader", me)
-            .header("idempotency-key", format!("operation-{part}-{at:0>10}"))
-            .header("if-none-match", "*")
-            .body(Body::from(body.to_string()))
-            .unwrap();
-        let saved = self.house.send(sent).await;
-        assert_eq!(saved.status, 200, "{}", saved.body);
+            .header(header::COOKIE, &self.ann);
+        for (name, value) in headers {
+            sent = sent.header(*name, *value);
+        }
+        self.house.send(sent.body(Body::from(body.to_string())).unwrap()).await
     }
 }
 
@@ -248,6 +258,37 @@ async fn an_audiobook_in_progress_is_read_like_a_book() {
     shelf.listen(1, 60_000).await;
     assert_eq!(shelf.only().await["status"], json!("finished"));
     assert_eq!(shelf.get("home").await["reading"], json!([]));
+}
+
+#[tokio::test]
+async fn an_audiobook_started_over_keeps_the_day_the_last_hearing_ended() {
+    let shelf = Shelf::new(None).await;
+    let tide = shelf.only().await;
+    let (id, recording) = (tide["id"].as_str().unwrap(), tide["recording"]["id"].as_str().unwrap());
+    shelf.listen(1, 30_000).await;
+    let path = format!("me/books/{id}/start-over");
+    assert_eq!(shelf.ask(&shelf.ann, "POST", &path, Value::Null).await.status, 204);
+
+    let details = shelf.get(&format!("me/audiobooks/{recording}")).await;
+    let me = shelf.get("me").await["id"].as_str().unwrap().to_owned();
+    let old = json!({"version": details["version"], "part": 1, "atMs": 50_000});
+    let headers = [
+        ("wordperch-reader", me.as_str()),
+        ("idempotency-key", "operation-of-the-last"),
+        ("if-match", "\"1\""),
+        ("wordperch-reading-began", "0"),
+    ];
+    let place = format!("me/audiobooks/{recording}/place");
+    assert_eq!(shelf.puts(&place, &old, &headers).await.status, 412);
+    assert_eq!(shelf.only().await["status"], json!("unread"));
+
+    let marks = format!("me/books/{id}/marks");
+    for (at, finished) in [("1700000000", false), ("1700000000", false), ("99999999999", true)] {
+        let ended = [("wordperch-finished-at", at)];
+        let marked = shelf.puts(&marks, &json!({"finished": true}), &ended).await;
+        assert_eq!((marked.status, &marked.body["finished"]), (200, &json!(finished)));
+    }
+    assert_eq!(shelf.house.count("SELECT count(*) FROM reader_finish_event"), 2);
 }
 
 #[tokio::test]

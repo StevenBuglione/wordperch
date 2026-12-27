@@ -51,6 +51,7 @@ fn answering(world: &World, (thread, turn): (Option<&str>, &str), spoken: bool, 
     let asked = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
+        project: None,
         thread: thread.map(str::to_owned),
         turn: turn.into(),
         passage: None,
@@ -263,6 +264,7 @@ async fn no_turn_can_write_a_note_or_a_bookmark_itself() {
     let every = TurnFor {
         reader: "r1".into(),
         book: Some(LANTERN.into()),
+        project: None,
         thread: Some("t1".into()),
         turn: "every".into(),
         live: None,

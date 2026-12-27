@@ -214,7 +214,8 @@ pub fn store_listed(
 
 pub fn totals(db: &Connection, principal: &str, connection: &str, total: usize, done: usize) -> rusqlite::Result<()> {
     db.execute(
-        "UPDATE catalog_sync SET series_total=?, series_done=? WHERE principal_id=? AND connection_id=?",
+        "UPDATE catalog_sync SET finished_at=CASE WHEN series_total=0 AND ?1>0 THEN NULL ELSE finished_at END,
+             series_total=?1, series_done=?2 WHERE principal_id=?3 AND connection_id=?4",
         params![count(total), count(done), principal, connection],
     )?;
     Ok(())

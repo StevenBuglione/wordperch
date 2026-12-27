@@ -1,7 +1,8 @@
 mod service;
 
+use crate::starts;
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
+use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Reading, Receipt, Save};
 use wordperch_core::reading::kavita::ReadPlace;
 use wordperch_core::reading::library_place::{LibraryPlace, Span, worth_offering};
 use wordperch_library_api::catalog::query::View;
@@ -117,6 +118,10 @@ pub fn save(
     } else {
         None
     };
+    let began = starts::began(db, user, edition)?;
+    if receipt.is_none() && request.reading.is_over(began) {
+        return Ok(Saved::Stale(current));
+    }
     let fresh = receipt.is_none() && current.as_ref().map_or(0, |c| c.revision) == expected;
     let text = if fresh {
         section_text(db, edition, &request.href)?
@@ -136,7 +141,12 @@ pub fn save(
         Save::Replayed(saved) => Saved::Saved(saved),
         Save::Stale => Saved::Stale(current),
         Save::Conflict => Saved::Conflict,
-        Save::Write(saved) => {
+        Save::Write(mut saved) => {
+            if current.is_none() {
+                saved.revision = began.max(1);
+            }
+            let at = (request.href.as_str(), request.offset);
+            let begins = request.reading.begins || starts::starts_again(db, edition, current.as_ref(), at)?;
             db.execute(
                 "INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision,saved_at,saved_by)
                  VALUES(?,?,?,?,?,CAST(strftime('%s','now') AS INTEGER),?)
@@ -157,6 +167,9 @@ pub fn save(
                     saved.revision
                 ],
             )?;
+            if begins {
+                starts::begin(db, user, edition, saved.revision)?;
+            }
             crate::prepared::write_through(db, user, edition)?;
             Saved::Saved(saved)
         }
@@ -169,6 +182,7 @@ pub fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Re
         offset,
         expected_revision,
         saved_by,
+        reading,
     } = tv;
     let length: i32 = db
         .query_row_cached(
@@ -184,28 +198,49 @@ pub fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Re
     {
         return Ok((false, current.clone()));
     }
+    let began = starts::began(db, user, edition)?;
+    let removed = current.is_none() && began > 0 && expected_revision.is_some_and(|expected| expected > 0);
+    if removed || reading.is_over(began) {
+        return Ok((false, current.map_or_else(|| beginning(db, edition), Ok)?));
+    }
     let safe = offset.clamp(0, length.max(0));
+    let begins = reading.begins || starts::starts_again(db, edition, current.as_ref(), (href, safe))?;
+    let revision = current.map_or_else(|| began.max(1), |place| place.revision.saturating_add(1));
     db.execute(
         "INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at, saved_by)
-         VALUES(?, ?, ?, ?, 1, CAST(strftime('%s','now') AS INTEGER), ?)
+         VALUES(?, ?, ?, ?, ?, CAST(strftime('%s','now') AS INTEGER), ?)
          ON CONFLICT(principal_id, edition_id) DO UPDATE SET
             href = excluded.href,
             utf16_offset = excluded.utf16_offset,
-            revision = reading_checkpoint.revision + 1,
+            revision = excluded.revision,
             saved_at = excluded.saved_at,
             saved_by = excluded.saved_by,
             section_only = 0",
-        params![user, edition, href, safe, saved_by],
+        params![user, edition, href, safe, revision, saved_by],
     )?;
+    if begins {
+        starts::begin(db, user, edition, revision)?;
+    }
     crate::prepared::write_through(db, user, edition)?;
     let saved = checkpoint(db, user, edition)?.unwrap_or(Checkpoint {
         href: href.to_owned(),
         offset: safe,
-        revision: 1,
+        revision,
         saved_by: None,
         saved_at: None,
     });
     Ok((true, saved))
+}
+
+fn beginning(db: &Connection, edition: &str) -> Result<Checkpoint> {
+    let first = section_hrefs(db, edition)?.into_iter().next();
+    Ok(Checkpoint {
+        href: first.ok_or(Error::Failure("book_not_found"))?,
+        offset: 0,
+        revision: 0,
+        saved_by: None,
+        saved_at: None,
+    })
 }
 
 pub fn opening<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
@@ -374,6 +409,7 @@ pub fn restore_recovery(db: &Connection, reader: &str, edition: &str, code: &str
         href: position.preview.href.clone(),
         offset: position.preview.offset,
         device: None,
+        reading: Reading::default(),
     };
     let Saved::Saved(saved) = save(db, reader, edition, &position.operation, 0, &request)? else {
         return Err(Error::Failure("checkpoint_recovery_conflict"));

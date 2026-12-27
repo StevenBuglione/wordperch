@@ -36,10 +36,17 @@ class SampleReturns implements CatchUps {
     href: 'g',
     end: 88,
   );
+  static const _mark = BookLine(
+    'The two maps did not match.',
+    7,
+    href: 'g',
+    start: 120,
+    end: 147,
+  );
   static const plain = CatchUp(
     chapter: 8,
     lastLines: _line,
-    marked: [_line],
+    marked: [_line, _mark],
     chapters: [
       (number: 6, title: 'Jory'),
       (number: 7, title: 'The Second Map'),
@@ -84,17 +91,35 @@ Future<void> returning(
   Future<void> Function(PhoneTour tour, ReadingSession r) body, {
   String appearance = 'DARK',
   double textScale = 1,
+  Size screen = const Size(402, 874),
   Map<String, String> settings = const {},
   TestRounds? rounds,
   QuietQuestions? quiet,
   Map<String, Object> replies = const {},
 }) => PhoneTour.run(
   tester,
-  screen: const Size(402, 874),
+  screen: screen,
   appearance: appearance,
   textScale: textScale,
   settings: settings,
-  replies: replies,
+  replies: {
+    'me/intelligence': {
+      'settings': {'default': 'auto'},
+      'revision': 1,
+      'models': [
+        {
+          'id': 'account:sample',
+          'label': 'Claude Opus',
+          'service': 'Claude',
+          'destination': 'anthropic',
+          'billing': 'claude-plan',
+          'status': 'ready',
+          'tasks': ['recap'],
+        },
+      ],
+    },
+    ...replies,
+  },
   novel: SampleNovel(
     place: {
       ...SampleNovel.near(7, _stop),

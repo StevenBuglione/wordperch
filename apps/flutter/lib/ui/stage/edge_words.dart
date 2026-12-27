@@ -47,6 +47,25 @@ class EdgeHeading extends StatelessWidget {
     ].firstWhere(fits, orElse: () => _smaller.last);
   }
 
+  double named(StageLook look, double wide, TextScaler scaler) {
+    final texts = people.isEmpty
+        ? [title ?? '']
+        : [for (final person in people.take(2)) person.name];
+    final room = wide / texts.length;
+    final (size, lines) = _fit(texts, look, room, scaler);
+    return texts.fold(0, (most, words) {
+      final painter = TextPainter(
+        text: TextSpan(text: words, style: look.title(null, size)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: lines,
+      )..layout(maxWidth: room);
+      final tall = painter.height;
+      painter.dispose();
+      return math.max(most, tall);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = StageScope.of(context);
@@ -74,6 +93,7 @@ class EdgeHeading extends StatelessWidget {
       bool end = false,
     }) => Semantics(
       button: scope.asks,
+      hint: scope.asks ? scope.copy.tellMe(person.name) : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: !scope.asks

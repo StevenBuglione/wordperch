@@ -10,6 +10,7 @@ import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../data/unread_chats.dart';
 import '../../domain/chat_memory.dart';
+import '../../domain/chat_projects.dart';
 import '../../domain/chat_shelf.dart';
 import '../components.dart' show humanError;
 import '../composer/desk.dart';
@@ -19,6 +20,7 @@ import 'memory.dart';
 abstract class ChatRoom {
   const ChatRoom();
   Object get key;
+  String? get place => null;
   String get name;
   List<ChatVolume> get books;
   String? get goal => null;
@@ -34,13 +36,35 @@ class BookRoom extends ChatRoom {
   @override
   Object get key => ('book', id);
   @override
+  String get place => id;
+  @override
   String get name => title;
   @override
   List<ChatVolume> get books => [(id: id, title: title)];
   @override
-  bool holds(SavedChat chat) => chat.about(id);
+  bool holds(SavedChat chat) => chat.project == null && chat.about(id);
   @override
   String none(ReaderStrings words) => words.aiBookFirst;
+}
+
+class ProjectRoom extends ChatRoom {
+  const ProjectRoom(this.project);
+  final ChatProject project;
+
+  @override
+  Object get key => ('project', project.id);
+  @override
+  String get place => projectPlace(project.id);
+  @override
+  String get name => project.name;
+  @override
+  String? get goal => project.goal.isEmpty ? null : project.goal;
+  @override
+  List<ChatVolume> get books => project.volumes;
+  @override
+  bool holds(SavedChat chat) => chat.project == project.id;
+  @override
+  String none(ReaderStrings words) => words.aiProjectFirst;
 }
 
 class ChatRooms extends ChangeNotifier {
@@ -65,6 +89,7 @@ class ChatRooms extends ChangeNotifier {
   bool _closed = false;
 
   List<SavedChat>? _loaded;
+  List<ChatProject>? projects;
   late final _kept = UnreadChats(
     desk.session.api.isDisplay ? null : platformStore(),
     ownerKey(desk.session.api.server, desk.session.reader.id, display: false),
@@ -81,11 +106,13 @@ class ChatRooms extends ChangeNotifier {
 
   List<SavedChat>? get chats => chatsIn(null);
 
-  int more(String? book, {required int held, required int shown}) {
-    if (book == null || (_loaded?.length ?? 0) < listed) return held - shown;
-    memory.want(book);
-    final hidden = removed?.about(book) ?? false ? 1 : 0;
-    final all = (memory.of(book)?.chatCount ?? 0) - hidden;
+  int more(ChatRoom? room, {required int held, required int shown}) {
+    final place = room?.place;
+    if (place == null || (_loaded?.length ?? 0) < listed) return held - shown;
+    memory.want(place);
+    final gone = removed;
+    final hidden = gone != null && room!.holds(gone) ? 1 : 0;
+    final all = (memory.of(place)?.chatCount ?? 0) - hidden;
     return math.max(held, all) - shown;
   }
 
@@ -94,6 +121,7 @@ class ChatRooms extends ChangeNotifier {
       : [
           ..._begun(switch (place) {
             BookRoom(:final id) => 'book:$id',
+            ProjectRoom(:final place) => place,
             _ => null,
           }),
           for (final chat in _loaded!)
@@ -232,17 +260,23 @@ class ChatRooms extends ChangeNotifier {
   Future<void> load() async {
     final turn = ++_asked;
     try {
-      final rows = await remote.history();
+      final (rows, projects) = await (remote.history(), _projects()).wait;
       if (rows.length >= listed) {
-        if (room case BookRoom(:final id)) {
-          final held = {for (final row in rows) row['id']};
-          rows.addAll([
-            for (final row in await remote.history(book: id))
-              if (!held.contains(row['id'])) row,
-          ]);
-        }
+        final more = switch (room) {
+          BookRoom(:final id) => await remote.history(book: id),
+          ProjectRoom(:final project) => await remote.history(
+            project: project.id,
+          ),
+          _ => const <Json>[],
+        };
+        final held = {for (final row in rows) row['id']};
+        rows.addAll([
+          for (final row in more)
+            if (!held.contains(row['id'])) row,
+        ]);
       }
       if (_closed || turn != _asked) return;
+      _place(projects);
       final next = savedChats(rows);
       _compare(next);
       _loaded = next;
@@ -252,6 +286,93 @@ class ChatRooms extends ChangeNotifier {
       problem = humanError(error);
     }
     _publish();
+  }
+
+  Future<List<ChatProject>?> _projects() async {
+    if (desk.session.api.isDisplay) return null;
+    try {
+      return await remote.projects();
+    } on Object catch (error) {
+      return error is ApiFailure && error.status == 404 ? null : projects;
+    }
+  }
+
+  void _place(List<ChatProject>? next) {
+    projects = next;
+    if (room case ProjectRoom(:final project)) {
+      final now = next?.where((other) => other.id == project.id).firstOrNull;
+      if (now != null) {
+        room = ProjectRoom(now);
+      } else if (next != null) {
+        leave();
+      }
+    }
+  }
+
+  ChatProject? projectNamed(String id) =>
+      projects?.where((project) => project.id == id).firstOrNull;
+
+  Future<ChatProject> make(
+    String name, {
+    required String goal,
+    required List<String> books,
+  }) async {
+    final made = await remote.makeProject(name, goal: goal, books: books);
+    if (!_closed) {
+      projects = [made, ...?projects];
+      _publish();
+    }
+    return made;
+  }
+
+  Future<void> reshape(
+    ChatProject project, {
+    String? name,
+    String? goal,
+    List<String>? books,
+  }) async {
+    final next = await remote.changeProject(
+      project.id,
+      name: name,
+      goal: goal,
+      books: books,
+    );
+    if (_closed) return;
+    _place([
+      for (final other in projects ?? <ChatProject>[])
+        other.id == next.id ? next : other,
+    ]);
+    unawaited(memory.load(projectPlace(project.id)));
+    _publish();
+    if (books != null) unawaited(load());
+  }
+
+  Future<void> disband(ChatProject project, {required bool chats}) async {
+    await remote.deleteProject(project.id, chats: chats);
+    if (_closed) return;
+    desk.forget(projectPlace(project.id));
+    _place([
+      for (final other in projects ?? <ChatProject>[])
+        if (other.id != project.id) other,
+    ]);
+    unawaited(load());
+  }
+
+  Future<void> move(SavedChat chat, ChatProject? to) async {
+    final moved = await remote.change(chat.id, project: to?.id ?? '');
+    if (_closed) return;
+    _asked++;
+    if (desk.chat.thread?['id'] == chat.id) desk.chat.thread = moved;
+    _put(SavedChat(moved));
+    _publish();
+    for (final place in {
+      if (chat.project case final from?) projectPlace(from),
+      if (to != null) projectPlace(to.id),
+      for (final book in chat.books) ?book.id,
+    }) {
+      unawaited(memory.load(place));
+    }
+    unawaited(load());
   }
 
   Future<List<SavedChat>> find(String words) async => [
@@ -310,9 +431,9 @@ class ChatRooms extends ChangeNotifier {
   void enter(ChatRoom next) {
     room = next;
     through = false;
-    if (next case BookRoom(:final id)) {
-      memory.watching = id;
-      unawaited(memory.load(id));
+    if (next.place case final place?) {
+      memory.watching = place;
+      unawaited(memory.load(place));
       if ((_loaded?.length ?? 0) >= listed) unawaited(load());
     }
     seat();
@@ -323,6 +444,8 @@ class ChatRooms extends ChangeNotifier {
     switch (room) {
       case final BookRoom next:
         unawaited(_sit(next));
+      case final ProjectRoom next:
+        unawaited(_sit(next));
       case null:
         return;
       default:
@@ -330,12 +453,17 @@ class ChatRooms extends ChangeNotifier {
     }
   }
 
-  Future<void> _sit(BookRoom next) async {
+  Future<void> _sit(ChatRoom next) async {
     await _free();
-    if (_closed || room != next) return;
-    desk.startIn(
-      CatalogBook.fromJson({'id': next.id, 'title': next.title, 'library': ''}),
-    );
+    if (_closed || room?.key != next.key) return;
+    switch (next) {
+      case ProjectRoom(:final project):
+        desk.startWithin(project.id);
+      case BookRoom(:final id, :final title):
+        desk.startIn(
+          CatalogBook.fromJson({'id': id, 'title': title, 'library': ''}),
+        );
+    }
   }
 
   void leave() {

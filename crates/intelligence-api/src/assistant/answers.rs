@@ -135,6 +135,7 @@ fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
         message_id: None,
         page: None,
         block: None,
+        book: None,
     }
 }
 
@@ -145,7 +146,7 @@ pub(super) fn opening(prose: &str) -> Option<String> {
 pub fn chat_parts(text: String) -> Answer {
     Answer {
         line: opening(&text),
-        depends: None,
+        depends: Vec::new(),
         drew_on: Vec::new(),
         parts: vec![Part::Text { text }],
         scope: None,
@@ -179,7 +180,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             parts,
             scope,
             line,
-            depends: None,
+            depends: Vec::new(),
             drew_on: Vec::new(),
         };
     }
@@ -225,7 +226,7 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
         parts,
         scope,
         line: line_of(answer, heading),
-        depends: None,
+        depends: Vec::new(),
         drew_on: Vec::new(),
     }
 }
@@ -331,7 +332,7 @@ pub fn word_parts(word: &WordLookup) -> Answer {
             up_to_chapter: word.up_to,
         }),
         line: Some(word.definition.clone().unwrap_or_else(|| word.word.clone())),
-        depends: None,
+        depends: Vec::new(),
         drew_on: Vec::new(),
     }
 }

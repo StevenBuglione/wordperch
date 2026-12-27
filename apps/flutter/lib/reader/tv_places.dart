@@ -34,7 +34,7 @@ class TvPlaces with WidgetsBindingObserver {
   final ReadingSession reader;
   final bool Function() visible;
   final Future<bool?> Function(Checkpoint there) ask;
-  final void Function(Checkpoint place)? followed;
+  final void Function(Checkpoint place, {required bool begun})? followed;
   final VoidCallback? went;
   final ValueChanged<ApiFailure>? failed;
   VoidCallback? goOn;
@@ -102,9 +102,9 @@ class TvPlaces with WidgetsBindingObserver {
   }
 
   Future<void> _meet(Checkpoint there) async {
-    final journal = reader.journal;
+    final journal = reader.journal, begun = reader.journal.begun;
     if (_unanswered case final left?) {
-      if (left == _here && !_moving) return;
+      if (begun || left == _here && !_moving) return;
       return _keep(there);
     }
     if (!reader.changed && !_moving) {
@@ -115,10 +115,10 @@ class TvPlaces with WidgetsBindingObserver {
         return;
       }
       await reader.useRemote();
-      if (!_disposed) followed?.call(there);
+      if (!_disposed) followed?.call(there, begun: begun);
       return;
     }
-    if (reader.near(there) || _moving && !reader.ahead(there)) {
+    if (reader.near(there) || _moving && !begun && !reader.ahead(there)) {
       return _keep(there);
     }
     if (!visible()) return;
@@ -209,8 +209,14 @@ String _chapter(BuildContext context, ReadingSession r, Checkpoint place) {
   return names.chapterAt(names.section(place.href), place.offset);
 }
 
-void sayFollowed(BuildContext context, ReadingSession r, Checkpoint place) {
+void sayFollowed(
+  BuildContext context,
+  ReadingSession r,
+  Checkpoint place, {
+  required bool begun,
+}) {
   final chapter = _chapter(context, r, place), words = context.words;
+  if (begun) return toast(context, words.placeBegunFollowed(chapter));
   toast(context, switch (place.device) {
     final device? => words.tvPlaceFollowedNamed(chapter, device),
     null => words.tvPlaceFollowed(chapter),

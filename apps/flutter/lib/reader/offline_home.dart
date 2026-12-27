@@ -12,7 +12,9 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/sound_files.dart';
 import '../data/offline/storage.dart';
+import '../data/plays_here.dart';
 import '../kit.dart';
+import '../speech/format_check.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
@@ -83,6 +85,8 @@ class _OfflineHome extends State<OfflineHome> {
   @override
   void initState() {
     super.initState();
+    unheardFormats.addListener(_heardFormats);
+    FormatCheck.whenNeeded();
     session.playRecording = (book) => unawaited(door.show(context, book));
     session.resumePending((value) {
       if (mounted) toast(context, value);
@@ -90,11 +94,14 @@ class _OfflineHome extends State<OfflineHome> {
     widget.prepared?.call(session);
   }
 
+  void _heardFormats() => setState(() {});
+
   late final dock = ListeningDock();
   late final door = HeardDoor(session, dock, docks: false, parked: (_) {});
 
   @override
   void dispose() {
+    unheardFormats.removeListener(_heardFormats);
     door.dispose();
     dock.dispose();
     session.dispose();

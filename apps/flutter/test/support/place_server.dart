@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -18,6 +19,9 @@ class PlaceServer {
   String by = 'Phone';
   int saves = 0, asked = 0;
   bool away = false;
+  Completer<void>? silence, unheard, unanswered;
+  int began = 0;
+  final _receipts = <String, Json>{};
 
   void tv(int chapter, int at) {
     section = chapter;
@@ -55,12 +59,21 @@ class PlaceServer {
   http.Response _json(Object value, [int status = 200]) => http.Response(
     jsonEncode(value),
     status,
-    headers: {'content-type': 'application/json'},
+    headers: {
+      'content-type': 'application/json',
+      'wordperch-reading-began': '$began',
+    },
   );
 
   http.Response _progress(http.Request request) {
     if (request.method == 'GET') return _json(_place);
-    if (request.headers['if-match'] != '"$revision"') {
+    final key = request.headers['idempotency-key']!;
+    if (_receipts[key] case final saved?) return _json(saved);
+    final known = int.tryParse(
+      request.headers['wordperch-reading-began'] ?? '',
+    );
+    if ((known ?? began) < began ||
+        request.headers['if-match'] != '"$revision"') {
       return _json({'code': 'checkpoint_changed', 'current': _place}, 412);
     }
     final sent = jsonDecode(request.body) as Json;
@@ -69,7 +82,8 @@ class PlaceServer {
     by = 'Phone';
     revision++;
     saves++;
-    return _json(_place);
+    if (request.headers['wordperch-new-reading'] == 'true') began = revision;
+    return _json(_receipts[key] = _place);
   }
 
   Future<SavedBooks> kept() async {
@@ -93,6 +107,7 @@ class PlaceServer {
       final path = request.url.path;
       asked++;
       if (away) throw http.ClientException('no network');
+      await silence?.future;
       if (path.endsWith('/me')) {
         return _json({
           'id': 'ann',
@@ -110,7 +125,13 @@ class PlaceServer {
         });
       }
       if (path.endsWith('/manifest')) return _json(manifest);
-      if (path.endsWith('/progress')) return _progress(request);
+      if (path.endsWith('/progress')) {
+        if (request.method == 'GET') return _progress(request);
+        await unheard?.future;
+        final reply = _progress(request);
+        await unanswered?.future;
+        return reply;
+      }
       if (path.endsWith('/markup')) {
         return _json({
           'href': request.url.queryParameters['href'],

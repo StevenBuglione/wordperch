@@ -88,6 +88,14 @@ Safari hands over the right frame. In the iOS 27.2 simulator 28 of 28 menus had 
 
 `tests/integration/browser.py` therefore starts WebKit with a kept drawing buffer, which cures the delay: 60 of 60 menus had their words. Start every WebKit through it, in a lab too. If a picture from Linux WebKit still looks wrong, compare it with Safari in a simulator before looking for the cause in the reader.
 
+### No check makes a sound
+
+Checks run at any hour on computers people use. Playwright starts Chromium with `--mute-audio`, but WebKit and Firefox have no such switch: a film check once played a clip in WebKit through the speakers at 5 a.m.
+
+[`tools/dev/silent.py`](../../tools/dev/silent.py) gives everything a check starts sound addresses that lead nowhere, for PulseAudio, PipeWire, ALSA, SDL and GStreamer. Clips still play and keep time. `tests/integration/browser.py` applies it to every browser, whatever a check asks for, and the emulator starters, `tools/dev/look` and every sealed Python test import it. A new script that starts a browser or an emulator itself must import it too, and an emulator also needs `-no-audio`: `python3 -I tools/dev/test_silent.py` fails without them.
+
+`python3 tests/integration/browser_silence.py webkit chromium firefox` tries it for real, without using the computer's sound. It plays a clip in each browser with a stand-in for the sound server that must hear from none of them, then starts WebKit without the silence to show that the stand-in would notice.
+
 ### WebKit on Linux without a graphics card
 
 With a screen reader's tree on, which every browser check turns on, Flutter covers the window with an invisible layer and hides it with `filter: opacity(0%)`. WebKit works that filter out again for each change on the page. With a graphics card that can't be noticed. Without one, one blink of the text cursor held the page for 1.9 to 2.6 seconds at 1280 by 800 and double density, against 0.06 to 0.16 seconds with the same layer made transparent instead. **Continue** on "Create your account" shows a turning ring while it waits, so each frame asked for the next slow one, and the button could stay grey for 45 seconds after the server had answered. No frame was lost: the page had asked for 33 frames in 215 seconds and all 33 were drawn.
@@ -135,7 +143,7 @@ After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_star
 
 The Flutter host uses the existing light, dark and contrast preferences while it loads. It respects reduced motion. The recovery dialog covers missing WebAssembly, a lost graphics context and failed downloads of the guard, bootstrap or main script. A slow load can complete while the reader waits. A failed load requires an explicit retry. The test checks accessible focus, saved storage and painted pixels at phone sizes. An unrelated error after startup must leave the active book alone.
 
-After changing the opening's page or its clock, run `tests/integration/opening_memory.py` in both engines. It checks which standstills make the next visit leave out the scene, and needs no build.
+After changing the opening's page or its clock, run `tests/integration/opening_page.py` and `tests/integration/opening_memory.py` in both engines. The first checks what the page says, shows and may reach. The second checks which standstills make the next visit leave out the scene. Neither needs a build.
 
 ## First use and reading modes
 
@@ -220,7 +228,7 @@ Ask, Explain, a word's meaning, X-Ray's questions, Talk, Focus and Listen all op
 
 - **Way in.** `askHere` in `reading_page.dart` is the only one. `askInBook` in `lib/reader/composer/book_chat.dart` finds it from a sheet such as X-Ray. `OpenBook` in `open_book.dart` hands the chat and the call the page's book, position and voice actions.
 - **What goes along.** The book and the furthest point read. From a selection, also the passage, shown above the message box. The server still decides what may be read, and refuses private books.
-- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. After the chat, Listen goes on if it was reading. After a call, it offers **Keep listening**. Focus waits on its word for Play.
+- **The place.** The page stays underneath and nothing moves it. Reading aloud and Focus pause for the chat or the call. Only the reader starts sound again: after the chat, Listen and Focus wait at the same word with Play in view, and one press goes on. After a call, a notice also offers **Keep listening**. On TV, Contents, More and Themes open beside Listen without pausing it, and pause Focus. Closing them never starts a paused book. Find, a note, the printed pages and a look back pause it first. `test/stays_paused_test.dart` checks this on a phone, a tablet, the web and TV, with a call started from Explain.
 - **One voice at a time.** Listen and a call never sound together. `SoundFloor` in `lib/reader/voice/sound_floor.dart` holds whichever started last and pauses the other. Playing Listen, from the page, the mini player or the lock screen, turns off the microphone and voice of a call resting in the corner. The call stays connected, and tapping it pauses Listen and goes on. `test/listen_and_call_test.dart` checks both directions.
 - **Unsent words.** They wait with the chat, so the next Ask in the same book shows them again.
 - **One call.** A call started here goes on after its screen is minimized. The page keeps a small orb that returns to it.
@@ -670,6 +678,16 @@ Run `python3 tests/integration/queue_visibility.py` after assembling this revisi
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
+`flutter_study_apart.py` covers saved study when the connection, the tab or the browser's storage goes. It serves a made-up library over HTTPS under `/private`, in Chromium and WebKit, and needs OpenSSL. It checks that:
+
+- a saved explanation and its passage open without a connection, and the reading place stays
+- a tab the browser dropped offline comes back to a page that says so, with the kept books and **Try again**. The Notebook itself needs the server after a reload
+- a card answered in a lost tab is sent once, although two tabs come back, and a second profile's later answer doesn't count again
+- with site data blocked, no room left or no database, the reader opens and says that a review wasn't kept
+- the next person in the same browser sees nothing of the one before, online or offline
+
+Signing out removes the books kept on the device from the browser's storage at once. A reading place not sent yet waits there, without its book, until that reader returns.
+
 ### Typing with a screen reader on
 
 With a screen reader's tree on, each text field is a real input that the browser focuses at once. Flutter 3.50.3 starts to listen a few frames later and then writes the field's old text back. On a busy computer that erased the first letters of about one try in ten at a person's speed in Chromium, up to 0.6 seconds after focus, and about half of what a password manager filled in. In Playwright's WebKit 27.2 it erased them in nearly every try that began at the moment of focus, and in none that began 0.1 seconds later. In Safari on the iPhone simulator, with its own keyboard, 16 of 34 tries lost everything without the script and none of 35 with it. Without the tree Flutter makes the input itself, and nothing was lost.
@@ -706,7 +724,7 @@ Author and series IDs may be text or JSON numbers. Treat them as opaque on navig
 
 Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
 
-A finished book says when it was finished, and its main button is **Read Again**, or **Listen Again** for a recording. It counts as finished from 99 percent, or once it is marked as finished. The button clears the mark and saves the beginning as an ordinary new place, so the finish day in the statistics, the highlights and the notes stay, and finishing again counts as a second time. Unlike Start over, the place keeps its history: a device that still stands at the end sees that the newer place is a new reading. It doesn't save over it and offers that place instead. A device left in the middle of the book can't tell a new reading from an ordinary earlier place. If the reader turns a page there, its place wins, as for any other book. Read Again needs the server.
+A finished book says when it was finished, and its main button is **Read Again**, or **Listen Again** for a recording. It counts as finished from 99 percent, or once it is marked as finished. The button clears the mark and begins a new reading, so the finish day in the statistics, the highlights and the notes stay, and finishing again counts as a second time. Another device that still has a place from the earlier reading can't save it over the new one. It says that the book was started again and offers the new place. See [a new reading](../v2.0/platform/offline.md#a-new-reading). Read Again needs the server.
 
 ### Account, activity and notifications
 

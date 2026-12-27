@@ -131,13 +131,24 @@ void drawPersonRemove(SymbolPen pen) {
   pen.line(16.4, 9.6, 22, 9.6);
 }
 
-void drawFolder(SymbolPen pen) => pen
-  ..trace(
+const _folder =
     'M2.9 8V6.9Q2.9 4.4 5.4 4.4H8.3Q9.3 4.4 10 5.1L11 6.1Q11.7 6.8 12.7 6.8'
     'H18.4Q21.1 6.8 21.1 9.5V16.8Q21.1 19.6 18.3 19.6H5.7'
-    'Q2.9 19.6 2.9 16.8Z',
-  )
+    'Q2.9 19.6 2.9 16.8Z';
+
+void drawFolder(SymbolPen pen) => pen
+  ..trace(_folder)
   ..line(2.9, 10.6, 21.1, 10.6);
+
+void drawFolderIn(SymbolPen pen) => pen
+  ..trace(_folder)
+  ..line(7.9, 13.2, 16.1, 13.2)
+  ..trace('M13.2 10.3L16.1 13.2L13.2 16.1');
+
+void drawFolderOut(SymbolPen pen) => pen
+  ..trace(_folder)
+  ..line(7.9, 13.2, 16.1, 13.2)
+  ..trace('M10.8 10.3L7.9 13.2L10.8 16.1');
 
 void drawInbox(SymbolPen pen) => pen
   ..trace(

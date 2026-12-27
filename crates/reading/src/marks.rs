@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-pub use wordperch_reading_api::marks::{Change, Marks, UpNextOrder, Verdict};
+pub use wordperch_reading_api::marks::{Change, Ended, Marks, UpNextOrder, Verdict};
 use wordperch_store::{Error, Result};
 
 pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
@@ -102,26 +102,58 @@ pub fn mark<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
     ] {
         let Some(on) = on else { continue };
         if name == "finished" && on && !marks(db, principal, book)?.finished {
-            let inserted = db.execute(
-                "INSERT OR IGNORE INTO reader_finish_event(principal_id, book_id, at, source) VALUES(?,?,?,'mark')",
-                params![principal, book, now],
-            )?;
-            if inserted == 1 {
-                let subject = format!("{book}@{now}");
-                let event = wordperch_library_api::events::Event {
-                    principal,
-                    kind: wordperch_library_api::events::BOOK_FINISHED,
-                    subject: &subject,
-                    book,
-                    data: "{}",
-                };
-                L::emit_event(db, event, now)?;
-            }
+            finish::<L>(db, principal, book, now, now)?;
         }
         set(db, principal, book, name, on, now)?;
     }
     if change.finished == Some(true) {
         set(db, principal, book, "next", false, now)?;
+    }
+    Ok(marks(db, principal, book)?)
+}
+
+fn finish<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    at: i64,
+    now: i64,
+) -> Result<bool> {
+    let inserted = db.execute(
+        "INSERT OR IGNORE INTO reader_finish_event(principal_id, book_id, at, source) VALUES(?,?,?,'mark')",
+        params![principal, book, at],
+    )?;
+    if inserted == 1 {
+        let subject = format!("{book}@{at}");
+        let event = wordperch_library_api::events::Event {
+            principal,
+            kind: wordperch_library_api::events::BOOK_FINISHED,
+            subject: &subject,
+            book,
+            data: "{}",
+        };
+        L::emit_event(db, event, now)?;
+    }
+    Ok(inserted == 1)
+}
+
+pub fn finished_on<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    ended: Ended,
+    now: i64,
+) -> Result<Marks> {
+    let at = ended.at.min(now);
+    if at < crate::stats::EARLIEST_FINISH {
+        return Err(Error::Failure("invalid_finish"));
+    }
+    if !marks(db, principal, book)?.finished && finish::<L>(db, principal, book, at, now)? {
+        let begun = ended.begun.max(crate::starts::begun_at(db, principal, book)?);
+        if begun.is_none_or(|begun| begun <= at) {
+            set(db, principal, book, "finished", true, at)?;
+            set(db, principal, book, "next", false, now)?;
+        }
     }
     Ok(marks(db, principal, book)?)
 }
@@ -142,6 +174,7 @@ fn set(db: &Connection, principal: &str, book: &str, name: &str, on: bool, now: 
 }
 
 pub fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<()> {
+    crate::starts::begin_after(db, principal, book, "")?;
     let editions = "AND edition_id IN (SELECT id FROM reading_edition
         WHERE series_id=?2 OR series_id IN (SELECT alias FROM work_alias WHERE work_id=?2))";
     for table in ["reading_checkpoint_receipt", "reading_checkpoint"] {

@@ -88,12 +88,9 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     return -distance * expansionInset;
   }
 
-  static const _shownRoom = 300.0;
   late final double carried = switch (lifted) {
     null => 0,
-    final from => Curves.easeInOut.transform(
-      ((from.height - PortraitDock.height) / _shownRoom).clamp(0, 1),
-    ),
+    final from => DockOpening.ground(from.height),
   };
 
   double get expansionInset {

@@ -29,7 +29,7 @@ Future<bool?> askWhichOfTwo(
       placeTitle(words, r, there),
       placeDetail(words, r, there, now: DateTime.now()),
       device: there.device,
-      ahead: r.ahead(there),
+      ahead: r.journal.begun || r.ahead(there),
       changes: Listenable.merge([r, r.speaking]),
       goesOn: () => r.playing || r.speaking.value,
     ),
@@ -37,6 +37,7 @@ Future<bool?> askWhichOfTwo(
 }
 
 String placeTitle(ReaderStrings words, ReadingSession r, Checkpoint there) {
+  if (r.journal.begun) return words.placeBegun;
   final who = there.device ?? words.tvPlaceAnother;
   final place = (r.edition.chapters.indexOf(there.href), there.offset);
   final number = place.$1 < 0 ? null : chapterNumber(r, place);

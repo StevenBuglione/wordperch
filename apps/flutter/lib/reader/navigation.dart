@@ -39,6 +39,9 @@ class ReaderNavigation extends NavigatorObserver {
     if (_above != null) _pages.values.lastOrNull ?? _root,
   ];
 
+  Route<dynamic>? get base => _open.firstOrNull;
+  List<Route<dynamic>> get above => [..._open.skip(1)];
+
   ReaderLocation? get collection {
     final current = _pages.keys.lastOrNull?.settings.arguments;
     return current is ReaderLocation && current.key == 'shelf' ? current : null;

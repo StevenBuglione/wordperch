@@ -34,8 +34,9 @@ impl Picture {
             .collect();
         let runs = pairs.chunk_by(|a, b| a == b).filter_map(|run| {
             let (above, below) = run.first()?;
-            let blocks = "\u{2580}".repeat(run.len());
-            Some(format!("\u{1b}[38;5;{above};48;5;{below}m{blocks}"))
+            let block = if above == below { " " } else { "\u{2584}" };
+            let blocks = block.repeat(run.len());
+            Some(format!("\u{1b}[38;5;{below};48;5;{above}m{blocks}"))
         });
         runs.chain(["\u{1b}[0m\n".to_owned()]).collect()
     }
@@ -72,7 +73,7 @@ mod tests {
             let line = line.strip_suffix("\u{1b}[0m").unwrap();
             for run in line.split("\u{1b}[38;5;").skip(1) {
                 let (colours, blocks) = run.split_once('m').unwrap();
-                let (above, below) = colours.split_once(";48;5;").unwrap();
+                let (below, above) = colours.split_once(";48;5;").unwrap();
                 let count = blocks.chars().count();
                 top.extend(vec![above.parse::<u8>().unwrap(); count]);
                 bottom.extend(vec![below.parse::<u8>().unwrap(); count]);
@@ -125,6 +126,13 @@ mod tests {
         for edge in rows.iter().take(QUIET) {
             assert!(edge.iter().all(|shade| *shade == LIGHT));
         }
+    }
+
+    #[test]
+    fn only_the_lower_block_is_drawn_because_the_upper_one_leaves_lines_in_many_fonts() {
+        let drawn = Picture::of("https://books.example.com/reader/").unwrap().drawn();
+        assert!(drawn.contains('\u{2584}'));
+        assert!(!drawn.contains(['\u{2580}', '\u{2588}']));
     }
 
     #[test]

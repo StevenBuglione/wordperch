@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/edge_layout.dart';
 import '../haptics.dart';
+import 'copy.dart';
 import 'edge_cover.dart';
 import 'edge_painter.dart';
 import 'edge_words.dart';
@@ -203,15 +204,44 @@ class _EdgePictureState extends State<EdgePicture>
     _aim(still: StageScope.of(context).still);
   }
 
+  int? _beside(int way) {
+    final numbers = [for (final chapter in layout.chapters) chapter.number];
+    if (numbers.isEmpty) return null;
+    final now = numbers.indexOf(chapter ?? -1);
+    final next = now < 0 ? (way > 0 ? 0 : numbers.length - 1) : now + way;
+    return next < 0 || next >= numbers.length ? null : numbers[next];
+  }
+
+  void _step(int way) {
+    final next = _beside(way);
+    if (next == null) return;
+    Haptics.selection();
+    setState(() => held = layout.middle(next, presence).round());
+    _aim(still: StageScope.of(context).still);
+  }
+
+  String _read(StageCopy copy, int? number) {
+    if (number == null) return copy.read(layout.chapters.length);
+    final titled = layout.chapters.where((c) => c.number == number);
+    final title = titled.firstOrNull?.title ?? '';
+    return [copy.chapter(number), if (title.isNotEmpty) title].join('. ');
+  }
+
   void _release() {
-    final at = held;
-    if (at == null || !StageScope.of(context).asks) return;
-    final chapter = layout.slices[at].chapter;
+    if (held case final at? when StageScope.of(context).asks) _ask(at);
+  }
+
+  List<EdgeMoment> _near(int chapter) {
     final visible = widget.people.map((p) => p.id).toSet();
-    final near = widget.moments
+    return widget.moments
         .where((m) => m.chapter == chapter)
         .where((m) => visible.isEmpty || m.who.any(visible.contains))
         .toList();
+  }
+
+  void _ask(int at) {
+    final chapter = layout.slices[at].chapter;
+    final near = _near(chapter);
     final scope = StageScope.of(context);
     if (near.isEmpty) {
       scope.touch('chapter:$chapter', chapter, scope.copy.inChapter(chapter));
@@ -225,11 +255,35 @@ class _EdgePictureState extends State<EdgePicture>
     }
   }
 
+  Widget _spoken(StageScope scope, Widget book) {
+    final (before, after) = (_beside(-1), _beside(1));
+    if (before == null && after == null) return book;
+    final at = held;
+    final asked = at == null || !scope.asks
+        ? null
+        : _near(layout.slices[at].chapter).isEmpty
+        ? scope.copy.inChapter(layout.slices[at].chapter)
+        : scope.copy.whatHappens;
+    return Semantics(
+      container: true,
+      slider: true,
+      label: scope.copy.chapters,
+      value: _read(scope.copy, chapter),
+      increasedValue: after == null ? null : _read(scope.copy, after),
+      decreasedValue: before == null ? null : _read(scope.copy, before),
+      onIncrease: after == null ? null : () => _step(1),
+      onDecrease: before == null ? null : () => _step(-1),
+      hint: asked,
+      onTap: asked == null ? null : _release,
+      child: book,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: box.maxHeight < 430 ? 1.25 : double.infinity,
+        maxScaleFactor: box.maxHeight < 430 ? 1.25 : StageLook.largest,
         child: Builder(builder: (context) => _whole(context, box.biggest)),
       ),
     );
@@ -238,7 +292,21 @@ class _EdgePictureState extends State<EdgePicture>
   Widget _whole(BuildContext context, Size whole) {
     final scope = StageScope.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final least = scaler.scale(42) + scaler.scale(17) * 1.4 + 40;
+    final number = chapter;
+    final heading = EdgeHeading(
+      layout: layout,
+      people: widget.people,
+      title: widget.title,
+      low: whole.height < 430,
+      chapter: number == null ? null : scope.copy.chapter(number),
+    );
+    final named = heading.named(
+      scope.look,
+      whole.width - StageLook.margin * 2,
+      scaler,
+    );
+    final least =
+        math.max(scaler.scale(42), named) + scaler.scale(17) * 1.4 + 40;
     final speaks = widget.open != null || held != null;
     final needed = least + (speaks ? scaler.scale(66) + 26 : 0);
     final room = whole.height - needed;
@@ -258,7 +326,6 @@ class _EdgePictureState extends State<EdgePicture>
           width: 150,
           height: 217,
         );
-    final number = chapter;
     final free = Size(
       whole.width - StageLook.margin * 2,
       math.max(0, above - least - 22),
@@ -291,15 +358,7 @@ class _EdgePictureState extends State<EdgePicture>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(height: alone + (told - alone) * risen),
-                    EdgeHeading(
-                      layout: layout,
-                      people: widget.people,
-                      title: widget.title,
-                      low: whole.height < 430,
-                      chapter: number == null
-                          ? null
-                          : scope.copy.chapter(number),
-                    ),
+                    heading,
                     const SizedBox(height: 22),
                     Expanded(child: ClipRect(child: EdgeSlot(set))),
                   ],
@@ -312,51 +371,56 @@ class _EdgePictureState extends State<EdgePicture>
                 right: 0,
                 bottom: 0,
                 height: tall,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (event) {
-                    final before = chapter;
-                    _hold(event.localPosition, geometry);
-                    if (chapter == before && before != null) return _drop();
-                    _release();
-                  },
-                  onPanStart: (event) => _hold(event.localPosition, geometry),
-                  onPanUpdate: (event) => _hold(event.localPosition, geometry),
-                  onPanEnd: (_) => _release(),
-                  onPanCancel: _drop,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    fit: StackFit.expand,
-                    children: [
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          painter: EdgePainter(
-                            geometry,
-                            layout,
-                            EdgeFan(
-                              layout.slices.length,
-                              left: widget.left,
-                              at: glide.of('at'),
-                              open: open,
+                child: _spoken(
+                  scope,
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTapUp: (event) {
+                      final before = chapter;
+                      _hold(event.localPosition, geometry);
+                      if (chapter == before && before != null) return _drop();
+                      _release();
+                    },
+                    onPanStart: (event) => _hold(event.localPosition, geometry),
+                    onPanUpdate: (event) =>
+                        _hold(event.localPosition, geometry),
+                    onPanEnd: (_) => _release(),
+                    onPanCancel: _drop,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      fit: StackFit.expand,
+                      children: [
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            painter: EdgePainter(
+                              geometry,
+                              layout,
+                              EdgeFan(
+                                layout.slices.length,
+                                left: widget.left,
+                                at: glide.of('at'),
+                                open: open,
+                                spread: spread,
+                              ),
+                              glide,
+                              scope.look,
                               spread: spread,
+                              shown: scope.cover == null
+                                  ? (arrive.value * 4).clamp(0, 1)
+                                  : EdgeCover.shown(arrive.value),
+                              open: open,
+                              runs: runs,
+                              scaler: scaler,
+                              stirred: scope.reading,
+                              stir: stir.value,
                             ),
-                            glide,
-                            scope.look,
-                            spread: spread,
-                            shown: scope.cover == null
-                                ? (arrive.value * 4).clamp(0, 1)
-                                : EdgeCover.shown(arrive.value),
-                            open: open,
-                            runs: runs,
-                            scaler: scaler,
-                            stirred: scope.reading,
-                            stir: stir.value,
                           ),
                         ),
-                      ),
-                      if (scope.cover case final cover?)
-                        EdgeCover(cover, arrive.value, start, geometry),
-                    ],
+                        if (scope.cover case final cover?)
+                          EdgeCover(cover, arrive.value, start, geometry),
+                      ],
+                    ),
                   ),
                 ),
               ),

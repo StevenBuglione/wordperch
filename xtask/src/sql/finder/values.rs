@@ -134,6 +134,17 @@ pub(super) fn unwrapped(expr: &Expr) -> &Expr {
     expr
 }
 
+pub(super) fn choices(body: &syn::Block) -> Option<Vec<String>> {
+    let [syn::Stmt::Expr(Expr::Match(choice), None)] = body.stmts.as_slice() else {
+        return None;
+    };
+    choice
+        .arms
+        .iter()
+        .map(|arm| text(unwrapped(&arm.body)).map(|(text, _)| text))
+        .collect()
+}
+
 pub(super) fn text(expr: &Expr) -> Option<(String, proc_macro2::Span)> {
     if let Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) = expr {
         return Some((s.value(), s.span()));

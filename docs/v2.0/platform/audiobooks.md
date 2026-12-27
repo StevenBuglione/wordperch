@@ -89,7 +89,9 @@ A place also names the `version` of the file list it was made from. If files wer
 
 It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
 
-If another device is more than 30 seconds further on, the player says which device and when. A device whose own place is the end of the recording also asks when the other place is an earlier one, because the reader has begun again there. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+If another device is more than 30 seconds further on, the player says which device and when. A device whose own place is the end of the recording also asks when the other place is an earlier one. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+
+If the reader has started the audiobook again on another device, the player always asks, wherever the two places are and however old its own is. It says that this audiobook was started again and offers the new place. This also holds for a recording that plays with its page closed: it pauses, and the page opens to ask. See [a new reading](offline.md#a-new-reading).
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
@@ -97,7 +99,7 @@ A file that changed since the server's last look can't be played until it is rea
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
 
-Hearing a recording to its end marks the book as finished, as the button at the end of a text does, so its page and the statistics know the day. Playing it again from the beginning clears the mark and keeps the day in the statistics. Without the server the place is still sent later, but the day isn't recorded.
+Hearing a recording to its end marks the book as finished, as the button at the end of a text does, so its page and the statistics know the day. Playing it again from the beginning clears the mark and keeps the day in the statistics. If the recording ends without the server, the device keeps the time it ended and sends it later, once, so the statistics get the real day.
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
 
@@ -121,6 +123,7 @@ Files are sent as they are, so the device has to know the format. `python3 tests
 | Chromium 156 | plays | plays | plays | plays | plays |
 | WebKit 27.2 on Linux, with GStreamer | plays | plays | plays | plays | plays |
 | Android 16 phone emulator | plays | plays | plays | plays | plays |
+| Android 16 tablet emulator (27 December) | plays | plays | plays | plays | plays |
 | Android 16 TV emulator | plays | plays | plays | plays | plays |
 | iPhone simulator, iOS 27.2 | plays | plays | plays | **no** | plays |
 | Safari in that simulator | opens | opens | opens | **no** | opens |
@@ -156,6 +159,7 @@ What a reader chooses for a recording belongs to the recording and not to the te
 A phone or tablet with the app can keep a recording. The book's menu has "Keep on this device", the same row as for a text. It shows "Saving… 40%" and then "Remove download". A browser can't keep that much sound, and the row says so there.
 
 - Settings → Saved books lists recordings still being saved and paused ones too, for example "Paused, 40%", and counts what they already take up. A tap pauses or goes on. A swipe or a long press removes one, and on a wide screen there is also a Remove button.
+- The app says that this device can't play the files before it fetches any of them. It waits up to two seconds for an answer it doesn't have yet. A recording kept earlier, for example before this check existed, says the same in the player, also without the server.
 - Over 200 MB, the app says the size before it starts. On mobile data, it waits for Wi-Fi unless the reader says yes for this recording. No recording is kept without being asked for.
 - `SoundKeeper` (`apps/flutter/lib/data/offline/sound_keeper.dart`) fetches one file at a time in pieces of 1 MB and writes each piece to the file. After a broken connection or a restart it goes on where the file ends. If the server's file changed in between, that file starts over.
 - A recording counts as kept when every file is there. Until then it plays from the server and isn't in the books shown without a connection.

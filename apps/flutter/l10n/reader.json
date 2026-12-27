@@ -4100,8 +4100,8 @@
     "es": "¿Cerrar sesión en WordPerch?"
   },
   "phoneSignOutNote": {
-    "en": "You’ll need to sign in again to read on this phone.",
-    "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono."
+    "en": "You’ll need to sign in again to read on this phone. The books and recordings kept here are removed.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este teléfono. Se quitarán los libros y las grabaciones guardados en él."
   },
   "phoneSignOutEverywhere": {
     "en": "Sign out everywhere",
@@ -4112,8 +4112,8 @@
     "es": "¿Cerrar sesión en todas partes?"
   },
   "phoneSignOutEverywhereNote": {
-    "en": "Every device signs out, including this one. TVs will need to be connected again.",
-    "es": "Se cerrará la sesión en todos los dispositivos, incluido este. Tendrás que volver a conectar los televisores."
+    "en": "Every device signs out, including this one, and the books and recordings kept here are removed. TVs will need to be connected again.",
+    "es": "Se cerrará la sesión en todos los dispositivos, incluido este, y se quitarán los libros y las grabaciones guardados en él. Tendrás que volver a conectar los televisores."
   },
   "phonePluginAccess": {
     "en": "Plugin access",
@@ -4363,6 +4363,14 @@
     "en": "What is happening here?",
     "es": "¿Qué está pasando aquí?"
   },
+  "liveUnnamed": {
+    "en": "A name left out",
+    "es": "Un nombre sin decir"
+  },
+  "liveMissing": {
+    "en": "What belongs here?",
+    "es": "¿Qué falta aquí?"
+  },
   "liveReadOne": {
     "en": "You’ve read 1 chapter",
     "es": "Has leído 1 capítulo"
@@ -4430,6 +4438,14 @@
   "liveSetTo": {
     "en": "%1$s: %2$s",
     "es": "%1$s: %2$s"
+  },
+  "liveEarlier": {
+    "en": "Earlier picture",
+    "es": "Imagen anterior"
+  },
+  "liveLater": {
+    "en": "Later picture",
+    "es": "Imagen siguiente"
   },
   "liveBackToNow": {
     "en": "Back to now",
@@ -6207,6 +6223,14 @@
     "en": "When you talk, your voice and passages you’ve read go to %1$s.",
     "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
   },
+  "talkTermsBook": {
+    "en": "This call is about %1$s. End stops it at any time.",
+    "es": "Esta llamada es sobre %1$s. Terminar la detiene en cualquier momento."
+  },
+  "talkTerms": {
+    "en": "End stops the call at any time.",
+    "es": "Terminar detiene la llamada en cualquier momento."
+  },
   "talkAnsweredBy": {
     "en": "Questions about your books are answered by your %1$s account.",
     "es": "Las preguntas sobre tus libros las responde tu cuenta de %1$s."
@@ -7835,6 +7859,46 @@
     "en": "Keep this place",
     "es": "Conservar este"
   },
+  "placeBegun": {
+    "en": "This book was started again",
+    "es": "Este libro se ha empezado de nuevo"
+  },
+  "placeBegunSaid": {
+    "en": "This book was started again after you stopped here. Your earlier place is still on this device.",
+    "es": "Este libro se ha empezado de nuevo después de que lo dejaras aquí. Tu lugar anterior sigue en este dispositivo."
+  },
+  "placeBegunBody": {
+    "en": "This book was started again and is now at “%1$s”. Here you are at “%2$s”.",
+    "es": "Este libro se ha empezado de nuevo y ahora está en «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeBegunCapsule": {
+    "en": "Started again · Go to the new place",
+    "es": "Empezado de nuevo · Ir al lugar nuevo"
+  },
+  "placeBegunFollowed": {
+    "en": "This book was started again · %1$s",
+    "es": "Este libro se ha empezado de nuevo · %1$s"
+  },
+  "placeBegunGo": {
+    "en": "Go to the new place",
+    "es": "Ir al lugar nuevo"
+  },
+  "libraryFinishedLater": {
+    "en": "Your server can’t be reached right now. The book will be marked as finished, with today’s date, as soon as it can.",
+    "es": "Ahora no se puede conectar con tu servidor. El libro se marcará como terminado, con la fecha de hoy, en cuanto se pueda."
+  },
+  "placeBegunLeft": {
+    "en": "This book was started again, and you are at “%1$s”. This device still has your earlier place, “%2$s”.",
+    "es": "Este libro se ha empezado de nuevo y vas por «%1$s». Este dispositivo aún tiene tu lugar anterior, «%2$s»."
+  },
+  "placeBegunKeep": {
+    "en": "Stay in the new reading",
+    "es": "Seguir con la lectura nueva"
+  },
+  "placeBegunEarlier": {
+    "en": "Go to the earlier place",
+    "es": "Ir al lugar anterior"
+  },
   "tvPlaceAnother": {
     "en": "Another device",
     "es": "Otro dispositivo"
@@ -8852,8 +8916,8 @@
     "es": "WordPerch sigue los ajustes de tamaño del texto, contraste y movimiento de este dispositivo."
   },
   "widePhoneSignOutNote": {
-    "en": "You’ll need to sign in again to read on this device.",
-    "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo."
+    "en": "You’ll need to sign in again to read on this device. The books and recordings kept here are removed.",
+    "es": "Tendrás que iniciar sesión de nuevo para leer en este dispositivo. Se quitarán los libros y las grabaciones guardados en él."
   },
   "wideDevice": {
     "en": "device",
@@ -9191,6 +9255,58 @@
     "en": "This device can’t play this film.",
     "es": "Este dispositivo no puede reproducir esta película."
   },
+  "watchFaultBoth": {
+    "en": "The file is %1$s with %2$s video and %3$s sound.",
+    "es": "El archivo es %1$s con vídeo %2$s y sonido %3$s."
+  },
+  "watchFaultPicture": {
+    "en": "The file is %1$s with %2$s video.",
+    "es": "El archivo es %1$s con vídeo %2$s."
+  },
+  "watchFaultKind": {
+    "en": "Not every device plays that.",
+    "es": "No todos los dispositivos lo reproducen."
+  },
+  "watchFaultDamaged": {
+    "en": "Most devices play that, so the file may be damaged.",
+    "es": "La mayoría de los dispositivos lo reproducen, así que el archivo puede estar dañado."
+  },
+  "watchFaultUnread": {
+    "en": "The file is %1$s, but your server couldn’t read what’s in it. It may be damaged.",
+    "es": "El archivo es %1$s, pero tu servidor no ha podido leer su contenido. Puede estar dañado."
+  },
+  "watchSilent": {
+    "en": "This device can’t play the sound of this film.",
+    "es": "Este dispositivo no puede reproducir el sonido de esta película."
+  },
+  "watchSilentKind": {
+    "en": "This device can’t play the sound of this film (%1$s).",
+    "es": "Este dispositivo no puede reproducir el sonido de esta película (%1$s)."
+  },
+  "watchHistory": {
+    "en": "Watch History",
+    "es": "Historial de películas"
+  },
+  "watchHistoryEmpty": {
+    "en": "Films and episodes you watch appear here.",
+    "es": "Aquí aparecen las películas y los episodios que ves."
+  },
+  "watchHistoryClear": {
+    "en": "Clear Watch History",
+    "es": "Borrar el historial"
+  },
+  "watchHistoryAsk": {
+    "en": "Clear your watch history?",
+    "es": "¿Borrar tu historial?"
+  },
+  "watchHistoryKeeps": {
+    "en": "Only this list goes. Films keep their place, and what you’ve watched stays marked.",
+    "es": "Solo se borra esta lista. Las películas conservan su punto y lo que has visto sigue marcado."
+  },
+  "watchHistoryClearNow": {
+    "en": "Clear",
+    "es": "Borrar"
+  },
   "watchAway": {
     "en": "The film can’t be reached right now.",
     "es": "No se puede acceder a la película en este momento."
@@ -9219,33 +9335,114 @@
     "en": "Track %1$d",
     "es": "Pista %1$d"
   },
-  "watchLanguageAr": {"en": "Arabic", "es": "Árabe"},
-  "watchLanguageBg": {"en": "Bulgarian", "es": "Búlgaro"},
-  "watchLanguageCa": {"en": "Catalan", "es": "Catalán"},
-  "watchLanguageCs": {"en": "Czech", "es": "Checo"},
-  "watchLanguageDa": {"en": "Danish", "es": "Danés"},
-  "watchLanguageFa": {"en": "Persian", "es": "Persa"},
-  "watchLanguageFi": {"en": "Finnish", "es": "Finés"},
-  "watchLanguageHe": {"en": "Hebrew", "es": "Hebreo"},
-  "watchLanguageHi": {"en": "Hindi", "es": "Hindi"},
-  "watchLanguageHr": {"en": "Croatian", "es": "Croata"},
-  "watchLanguageHu": {"en": "Hungarian", "es": "Húngaro"},
-  "watchLanguageId": {"en": "Indonesian", "es": "Indonesio"},
-  "watchLanguageKo": {"en": "Korean", "es": "Coreano"},
-  "watchLanguageNo": {"en": "Norwegian", "es": "Noruego"},
-  "watchLanguageRo": {"en": "Romanian", "es": "Rumano"},
-  "watchLanguageSk": {"en": "Slovak", "es": "Eslovaco"},
-  "watchLanguageSl": {"en": "Slovenian", "es": "Esloveno"},
-  "watchLanguageSr": {"en": "Serbian", "es": "Serbio"},
-  "watchLanguageTh": {"en": "Thai", "es": "Tailandés"},
-  "watchLanguageTr": {"en": "Turkish", "es": "Turco"},
-  "watchLanguageUk": {"en": "Ukrainian", "es": "Ucraniano"},
-  "watchLanguageVi": {"en": "Vietnamese", "es": "Vietnamita"},
-  "watchLanguagePtBr": {"en": "Portuguese (Brazil)", "es": "Portugués (Brasil)"},
-  "watchLanguageZhHant": {"en": "Chinese (Traditional)", "es": "Chino (tradicional)"},
-  "watchLanguageZhHans": {"en": "Chinese (Simplified)", "es": "Chino (simplificado)"},
-  "watchForced": {"en": "Only other languages", "es": "Solo otros idiomas"},
-  "watchWithSounds": {"en": "With sounds", "es": "Con sonidos"},
+  "watchLanguageAr": {
+    "en": "Arabic",
+    "es": "Árabe"
+  },
+  "watchLanguageBg": {
+    "en": "Bulgarian",
+    "es": "Búlgaro"
+  },
+  "watchLanguageCa": {
+    "en": "Catalan",
+    "es": "Catalán"
+  },
+  "watchLanguageCs": {
+    "en": "Czech",
+    "es": "Checo"
+  },
+  "watchLanguageDa": {
+    "en": "Danish",
+    "es": "Danés"
+  },
+  "watchLanguageFa": {
+    "en": "Persian",
+    "es": "Persa"
+  },
+  "watchLanguageFi": {
+    "en": "Finnish",
+    "es": "Finés"
+  },
+  "watchLanguageHe": {
+    "en": "Hebrew",
+    "es": "Hebreo"
+  },
+  "watchLanguageHi": {
+    "en": "Hindi",
+    "es": "Hindi"
+  },
+  "watchLanguageHr": {
+    "en": "Croatian",
+    "es": "Croata"
+  },
+  "watchLanguageHu": {
+    "en": "Hungarian",
+    "es": "Húngaro"
+  },
+  "watchLanguageId": {
+    "en": "Indonesian",
+    "es": "Indonesio"
+  },
+  "watchLanguageKo": {
+    "en": "Korean",
+    "es": "Coreano"
+  },
+  "watchLanguageNo": {
+    "en": "Norwegian",
+    "es": "Noruego"
+  },
+  "watchLanguageRo": {
+    "en": "Romanian",
+    "es": "Rumano"
+  },
+  "watchLanguageSk": {
+    "en": "Slovak",
+    "es": "Eslovaco"
+  },
+  "watchLanguageSl": {
+    "en": "Slovenian",
+    "es": "Esloveno"
+  },
+  "watchLanguageSr": {
+    "en": "Serbian",
+    "es": "Serbio"
+  },
+  "watchLanguageTh": {
+    "en": "Thai",
+    "es": "Tailandés"
+  },
+  "watchLanguageTr": {
+    "en": "Turkish",
+    "es": "Turco"
+  },
+  "watchLanguageUk": {
+    "en": "Ukrainian",
+    "es": "Ucraniano"
+  },
+  "watchLanguageVi": {
+    "en": "Vietnamese",
+    "es": "Vietnamita"
+  },
+  "watchLanguagePtBr": {
+    "en": "Portuguese (Brazil)",
+    "es": "Portugués (Brasil)"
+  },
+  "watchLanguageZhHant": {
+    "en": "Chinese (Traditional)",
+    "es": "Chino (tradicional)"
+  },
+  "watchLanguageZhHans": {
+    "en": "Chinese (Simplified)",
+    "es": "Chino (simplificado)"
+  },
+  "watchForced": {
+    "en": "Only other languages",
+    "es": "Solo otros idiomas"
+  },
+  "watchWithSounds": {
+    "en": "With sounds",
+    "es": "Con sonidos"
+  },
   "quietAbout": {
     "en": "About Chapter %1$d",
     "es": "Sobre el capítulo %1$d"
@@ -9957,5 +10154,129 @@
   "specialDaysRemove": {
     "en": "Remove %1$s?",
     "es": "¿Quitar %1$s?"
+  },
+  "aiProjects": {
+    "en": "Projects",
+    "es": "Proyectos"
+  },
+  "aiProjectNew": {
+    "en": "New project",
+    "es": "Nuevo proyecto"
+  },
+  "aiProjectStart": {
+    "en": "Start a project",
+    "es": "Empezar un proyecto"
+  },
+  "aiProjectName": {
+    "en": "Name",
+    "es": "Nombre"
+  },
+  "aiProjectGoal": {
+    "en": "What do you want to find out?",
+    "es": "¿Qué quieres descubrir?"
+  },
+  "aiProjectBooks": {
+    "en": "Books",
+    "es": "Libros"
+  },
+  "aiProjectFindBook": {
+    "en": "Find a book",
+    "es": "Buscar un libro"
+  },
+  "aiProjectMake": {
+    "en": "Create",
+    "es": "Crear"
+  },
+  "aiProjectEdit": {
+    "en": "Edit project",
+    "es": "Editar proyecto"
+  },
+  "aiProjectDelete": {
+    "en": "Delete project",
+    "es": "Eliminar proyecto"
+  },
+  "aiProjectDeleteTitle": {
+    "en": "Delete this project?",
+    "es": "¿Eliminar este proyecto?"
+  },
+  "aiProjectDeleteBody": {
+    "en": "Its chats can go back to their books, or be deleted too. Your books, notes and highlights stay.",
+    "es": "Sus chats pueden volver a sus libros o eliminarse también. Tus libros, notas y subrayados se quedan."
+  },
+  "aiProjectKeepChats": {
+    "en": "Keep the chats",
+    "es": "Conservar los chats"
+  },
+  "aiProjectDeleteChats": {
+    "en": "Delete the chats too",
+    "es": "Eliminar también los chats"
+  },
+  "aiProjectFirst": {
+    "en": "Ask anything about these books. The chats here know about each other.",
+    "es": "Pregunta lo que quieras sobre estos libros. Los chats de aquí se conocen entre sí."
+  },
+  "aiProjectMove": {
+    "en": "Move to project",
+    "es": "Mover a un proyecto"
+  },
+  "aiProjectOut": {
+    "en": "Move out of project",
+    "es": "Sacar del proyecto"
+  },
+  "aiProjectAdds": {
+    "en": "Adds %1$s",
+    "es": "Añade %1$s"
+  },
+  "aiProjectWaits": {
+    "en": "Some of this waits because you went back in one of the books. It returns as you read on.",
+    "es": "Algo de esto espera porque volviste atrás en uno de los libros. Vuelve a medida que lees."
+  },
+  "aiProjectClosed": {
+    "en": "%1$s can’t be opened now, so nothing from it is used.",
+    "es": "%1$s no se puede abrir ahora, así que no se usa nada de ese libro."
+  },
+  "aiProjectPrivate": {
+    "en": "%1$s is kept private from AI, so nothing from it is used.",
+    "es": "%1$s se mantiene privado para la IA, así que no se usa nada de ese libro."
+  },
+  "aiProjectMoved": {
+    "en": "More chats in %1$s",
+    "es": "Más chats en %1$s"
+  },
+  "aiProjectLimit": {
+    "en": "A project can have 20 books.",
+    "es": "Un proyecto puede tener 20 libros."
+  },
+  "aiProjectKnownNote": {
+    "en": "Taken from this project’s chats, up to where you are in each book. Tap a line to correct it or have it forgotten.",
+    "es": "Sacado de los chats de este proyecto, hasta donde vas en cada libro. Toca una línea para corregirla o para que se olvide."
+  },
+  "aiProjectKnownNone": {
+    "en": "Nothing kept about this project",
+    "es": "No se guarda nada de este proyecto"
+  },
+  "aiProjectForgetAll": {
+    "en": "Forget everything in this project",
+    "es": "Olvidar todo lo de este proyecto"
+  },
+  "aiProjectForgetAllTitle": {
+    "en": "Forget everything in this project?",
+    "es": "¿Olvidar todo lo de este proyecto?"
+  },
+  "aiProjectWaitsOnline": {
+    "en": "What WordPerch remembers about this project will be here when you’re back online.",
+    "es": "Lo que WordPerch recuerda de este proyecto estará aquí cuando vuelvas a tener conexión."
+  },
+  "aiProjectAiOff": {
+    "en": "AI is off for these books. WordPerch isn’t using these chats or remembering anything new.",
+    "es": "La IA está desactivada para estos libros. WordPerch no usa estos chats ni recuerda nada nuevo."
+  },
+  "aiProjectChangeBooks": {
+    "en": "Add or remove",
+    "es": "Añadir o quitar"
+  },
+  "aiProjectRemoveBook": {
+    "en": "Remove from project",
+    "es": "Quitar del proyecto"
   }
 }

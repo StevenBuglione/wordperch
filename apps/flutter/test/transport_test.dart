@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HandshakeException;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -47,6 +48,17 @@ void main() {
     return Future.wait([
       asks({'code': 'upstream_unavailable'}),
       asks({'code': 'upstream_unavailable', 'because': 'library_plugin_off'}),
+    ]);
+  });
+
+  test('a certificate the device refuses is told apart from no answer', () {
+    final api = apiWith((_) async => throw const HandshakeException('refused'));
+    return Future.wait([
+      expectLater(api.get(Operation.capabilities), fails('untrusted')),
+      expectLater(
+        api.lines(Operation.capabilities).drain<void>(),
+        fails('untrusted'),
+      ),
     ]);
   });
 

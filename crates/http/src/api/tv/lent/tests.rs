@@ -182,6 +182,33 @@ async fn a_tv_that_may_not_use_the_account_is_refused_everywhere_and_sends_nothi
 }
 
 #[tokio::test]
+async fn a_chat_of_a_project_is_named_and_goes_on_from_the_tv() {
+    let world = World::new();
+    world.read(ANN, "e1", "one", 900);
+    world.sits(ANN, ANNS, true);
+    let project = json!({"name": "Rivers", "books": [BOOK]});
+    let (status, project) = world.send(ANN, Method::POST, "me/ai/projects", Some(&project)).await;
+    assert_eq!(status, 200, "{project}");
+    let chat = json!({"mode": "ask", "project": project["id"]});
+    let (_, chat) = world.send(ANN, Method::POST, "me/ai/threads", Some(&chat)).await;
+    let thread = chat["id"].as_str().unwrap();
+    let steps = [
+        Step::Call("search_book", json!({"book_id": BOOK, "query": "lantern"})),
+        say(&["She carried it."]),
+    ];
+    world.script.steps.lock().unwrap().extend(steps);
+    assert_eq!(world.asks_on(ANNS, thread, "Who had the lantern?").await.0, 200);
+    let answer = world.answered(ANN, thread).await;
+    assert_eq!(text_of(&answer), "She carried it.");
+    let parts = answer["parts"].as_array().unwrap().iter();
+    assert_eq!(parts.filter(|part| part["book"] == BOOK).count(), 1, "{answer}");
+    let (_, listed) = world
+        .through(&tv(ANNS), Method::GET, "display/me/ai/threads", None)
+        .await;
+    assert_eq!(listed["threads"][0]["projectName"], "Rivers", "{listed}");
+}
+
+#[tokio::test]
 async fn turning_it_off_stops_the_answer_the_tv_waits_for() {
     let world = World::new();
     world.sits(ANN, ANNS, true);

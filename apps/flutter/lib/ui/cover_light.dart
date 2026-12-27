@@ -93,6 +93,7 @@ class CoverLight extends StatefulWidget {
     this.soft = false,
     this.ground = base,
     this.ceiling,
+    this.subject,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : colorSource = null,
@@ -105,6 +106,7 @@ class CoverLight extends StatefulWidget {
       tile = null,
       ground = base,
       ceiling = null,
+      subject = null,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
@@ -117,6 +119,21 @@ class CoverLight extends StatefulWidget {
   final double dim;
   final double? ceiling;
   final Color ground;
+  final Object? subject;
+
+  Object get _picture => switch (image) {
+    ResizeImage(
+      :final imageProvider,
+      :final width,
+      :final height,
+      :final policy,
+    ) =>
+      (imageProvider, width, height, policy, colorSource),
+    _ => (image, art, colorSource),
+  };
+
+  Object get _drawing =>
+      (size, dim, ceiling, ground, immersive, spotlight, soft, tile);
 
   @override
   State<CoverLight> createState() => _CoverLight();
@@ -128,26 +145,40 @@ class _CoverLight extends State<CoverLight> {
   ui.Image? _image;
   CoverColors? _colors;
   int _generation = 0;
+
+  static final _standing = <_CoverLight>{};
+
   @override
   void initState() {
     super.initState();
-    _load();
+    final alike = widget.subject == null
+        ? null
+        : _standing
+              .where(
+                (one) =>
+                    one._image != null &&
+                    one.widget.subject == widget.subject &&
+                    one.widget._drawing == widget._drawing,
+              )
+              .firstOrNull;
+    _standing.add(this);
+    _image = alike?._image?.clone();
+    _colors = alike?._colors;
+    if (alike == null ||
+        alike.widget._picture != widget._picture ||
+        widget.colorSource != null && _colors == null) {
+      _load();
+    }
   }
 
   @override
   void didUpdateWidget(CoverLight old) {
     super.didUpdateWidget(old);
-    if (old.colorSource != widget.colorSource) _colors = null;
-    if (old.image != widget.image ||
-        old.colorSource != widget.colorSource ||
-        old.immersive != widget.immersive ||
-        old.spotlight != widget.spotlight ||
-        old.tile != widget.tile ||
-        old.dim != widget.dim ||
-        old.ceiling != widget.ceiling ||
-        old.ground != widget.ground ||
-        old.art != widget.art ||
-        old.size != widget.size) {
+    if (old.colorSource != widget.colorSource &&
+        (widget.subject == null || old.subject != widget.subject)) {
+      _colors = null;
+    }
+    if (old._picture != widget._picture || old._drawing != widget._drawing) {
       _load();
     }
   }
@@ -365,6 +396,7 @@ class _CoverLight extends State<CoverLight> {
 
   @override
   void dispose() {
+    _standing.remove(this);
     _source?.removeListener(_listener);
     _image?.dispose();
     super.dispose();

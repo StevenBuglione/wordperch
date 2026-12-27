@@ -457,6 +457,17 @@ The receipt (1322 prompt and 149 completion tokens, USD 0) matched OpenRouter's 
 - No live rate limit. The stand-in covers OpenCode being stopped at OpenRouter's 429.
 - No household run yet.
 
+**Parity with the direct route.** OpenCode has no setting for OpenRouter's `provider` rules and doesn't say which generation answered. The key relay closes both gaps: it writes the server's fields into every completion and logs each generation's ID. The stand-in tests show the rest, without an account:
+
+| Direct route | Through OpenCode | Test |
+| --- | --- | --- |
+| One endpoint, no fallback, every parameter required, a top price, and the reader's choice on keeping data | The same fields reach the relay for a free and a paid model. The relay replaces whatever the program sends in their place | `every_routing_rule_of_the_direct_route_reaches_the_relay`, `TestTheServersFieldsReplaceTheAgentsInEveryCompletion` |
+| The key's own limit | A key without room for the answer starts no container. The relay refuses a request that could pass the limit for one request or one answer | `a_key_without_room_for_the_answer_starts_nothing`, `TestAStepThatCouldPassTheAnswersLimitIsNeverSent` |
+| The receipt matches OpenRouter's record | A record with another model, provider, token count, cost or ending leaves the outcome unknown, and the answer isn't shown | `an_answer_whose_record_says_anything_else_has_an_unknown_outcome` |
+| Cancellation | The request to OpenRouter closes, the containers go and the run is recorded as stopped | `TestACancelIsLoggedAndClosesTheUpstream`, `a_dropped_task_removes_its_containers_and_is_recorded_as_stopped`, and the [`cancel` check](../platform/agent-recipes.md#qualifying-a-new-version) with the real program |
+
+One gap is left: what OpenRouter's own record says of a stopped request. Only a live run can show it ([#236](https://github.com/StevenBuglione/wordperch/issues/236)).
+
 **What OpenCode may carry (decision, December 14, 2026).** OpenCode carries readers' API keys only, and today only OpenRouter's. A subscription with no dedicated harness, such as GitHub Copilot through OpenCode, is **not eligible**. Readers' subscriptions run only in their own dedicated, qualified harness: Claude Code for Claude, Codex for ChatGPT, and Antigravity once [#156](https://github.com/StevenBuglione/wordperch/issues/156) qualifies it. This keeps every route within its provider's terms, and OpenCode never replaces a dedicated sign-in. The question is reopened per provider only if that provider publishes an approved third-party route. A second provider's API key through OpenCode needs an account and possibly spend, so it is tracked in [#214](https://github.com/StevenBuglione/wordperch/issues/214), blocked on the owner supplying a key. In the server, [`providers/accounts.rs`](../../../crates/providers/src/accounts.rs) lists the accounts readers may connect and [`providers/routes.rs`](../../../crates/providers/src/routes.rs) the tasks each may run. Only the OpenRouter key's six text reading tasks run through OpenCode, on the household, and adding OpenCode leaves Claude and ChatGPT through Codex listed unchanged beside it.
 
 ### ChatGPT and Codex on the household server

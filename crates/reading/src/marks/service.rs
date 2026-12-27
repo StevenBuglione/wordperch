@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::{Change, Connection, Marks, Result, Verdict};
+use super::{Change, Connection, Ended, Marks, Result, Verdict};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::marks::MarksCalls<Sqlite>
@@ -39,6 +39,11 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     #[inline]
     fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
         super::mark::<L>(db, principal, book, change, now)
+    }
+
+    #[inline]
+    fn finished_on(db: &Connection, principal: &str, book: &str, ended: Ended, now: i64) -> Result<Marks> {
+        super::finished_on::<L>(db, principal, book, ended, now)
     }
 
     #[inline]

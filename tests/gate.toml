@@ -92,7 +92,9 @@ files = [
   "tests/integration/router.py",
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
+  "tests/integration/secure_origin.py",
   "tests/integration/server_doctor.py",
+  "tests/integration/server_contacts.py",
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
@@ -121,6 +123,7 @@ files = [
 [[by_hand]]
 why = "drives a real browser, which the builders don't have"
 files = [
+  "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
   "tests/integration/contract_reader.py",
   "tests/integration/flutter_accounts.py",
@@ -181,6 +184,7 @@ files = [
   "tests/integration/flutter_startup.py",
   "tests/integration/flutter_stays_drawn.py",
   "tests/integration/flutter_study.py",
+  "tests/integration/flutter_study_apart.py",
   "tests/integration/flutter_suggestion_retry.py",
   "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
@@ -189,6 +193,7 @@ files = [
   "tests/integration/flutter_voice.py",
   "tests/integration/note_suggestions.py",
   "tests/integration/opening_memory.py",
+  "tests/integration/opening_page.py",
   "tests/integration/queue_visibility.py",
   "tests/integration/study_home.py",
   "tests/integration/typing_handover.py",
@@ -240,6 +245,7 @@ why = "needs a container engine"
 files = [
   "tests/integration/agent_engine.py",
   "tests/integration/flutter_container.py",
+  "tests/integration/flutter_fresh_kavita.py",
   "tests/integration/flutter_kavita.py",
   "tests/integration/install.mjs",
   "tests/integration/kavita_contract.py",

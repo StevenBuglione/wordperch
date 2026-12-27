@@ -64,7 +64,7 @@ Reading needs nothing more. AI programs such as Claude and ChatGPT run in Podman
 wordperch doctor
 ```
 
-If Podman is missing, this shows the command for your system, for example `sudo apt install podman && wordperch stop && wordperch start`. **Settings → AI and X-Ray** shows the same. Debian 12 and Ubuntu 22.04 bring a Podman that is too old, so AI needs Debian 13, Ubuntu 24.04 or newer there.
+If Podman is missing, this shows the command for your system, for example `sudo apt update && sudo apt install podman && wordperch stop && wordperch start`. **Settings → AI and X-Ray** shows the same. Debian 12 and Ubuntu 22.04 bring a Podman that is too old, so AI needs Debian 13, Ubuntu 24.04 or newer there.
 
 Then install a program and sign in under **Settings → AI and X-Ray**. That part needs no terminal.
 

@@ -40,6 +40,12 @@ pub struct Change {
     pub rating: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ended {
+    pub at: i64,
+    pub begun: Option<i64>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Verdict {
     pub rating: Option<String>,
@@ -54,5 +60,6 @@ pub trait MarksCalls<D: Db> {
     fn marked(db: &D::Conn, principal: &str, mark: &str) -> Result<Vec<String>, D::Error>;
     fn reorder_up_next(db: &D::Conn, principal: &str, books: &[String], now: i64) -> Result<(), D::Error>;
     fn mark(db: &D::Conn, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks, D::Failure>;
+    fn finished_on(db: &D::Conn, principal: &str, book: &str, ended: Ended, now: i64) -> Result<Marks, D::Failure>;
     fn start_over(db: &D::Conn, principal: &str, book: &str) -> Result<(), D::Error>;
 }

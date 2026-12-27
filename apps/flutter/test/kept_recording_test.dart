@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/kept_recordings.dart';
+import 'package:wordperch_playground/data/offline/signed_out.dart';
 import 'package:wordperch_playground/data/offline/sound_files_host.dart';
 import 'package:wordperch_playground/data/offline/sound_keeper.dart';
 import 'package:wordperch_playground/domain/app_lock.dart';
@@ -18,6 +19,11 @@ const _id = 'night-ferry';
 
 Json _sent(AudiobookServer server) =>
     jsonDecode(server.saves.last.body) as Json;
+
+List<(String?, Object?)> _heard(AudiobookServer server) => [
+  for (final save in server.saves)
+    (save.headers['WordPerch-Reader'], (jsonDecode(save.body) as Json)['atMs']),
+];
 
 class _Loader extends Ear {
   MusicSound? sound;
@@ -349,6 +355,18 @@ void main() {
     expect(await p.keeper.kept.list(), isEmpty);
   });
 
+  phone('Signing out removes a recording at once, but not one with a place '
+      'still to send', (t, server, p) async {
+    await whole(t, p);
+    await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+    await leaveDevice(p.downloads, store: p.store);
+    expect((p.sounds as MemorySounds).kept, isNotEmpty);
+    await p.keeper.kept.sent(_id, null);
+    await leaveDevice(p.downloads, store: p.store);
+    expect((p.sounds as MemorySounds).kept, isEmpty);
+    expect(await p.keeper.kept.all(), isEmpty);
+  });
+
   phone('A recording waiting to send a place is not shown to another reader', (
     t,
     server,
@@ -394,6 +412,65 @@ void main() {
     expect(waiting(p), 0);
     next.downloads.dispose();
   });
+
+  for (final withdrawn in [true, false]) {
+    phone('A second reader on this phone neither sends nor sees the place that '
+        '${withdrawn ? 'waits for a withdrawn book' : 'waits with its book'}, '
+        'and the first one sends it on return', (t, server, p) async {
+      await whole(t, p);
+      await p.keeper.kept.stay(_id, (part: 1, at: 5000), 1);
+      if (withdrawn) {
+        server.refusal = 'book_not_found';
+        await p.downloads.reached();
+        server.refusal = null;
+      }
+      expect(waiting(p), 1);
+
+      Future<ListeningPhone> signIn(String reader) async {
+        server.reader = reader;
+        final now = ListeningPhone(
+          server,
+          store: p.store,
+          sounds: p.sounds,
+          reader: reader,
+        );
+        await now.keeper.kept.connect();
+        await now.downloads.books.connect();
+        await now.downloads.reached();
+        return now;
+      }
+
+      final before = server.place;
+      server.place = null;
+      final second = await signIn('bob');
+      expect(await second.downloads.stored(), isEmpty);
+      final shelf = second.downloads.recordings;
+      expect(await shelf.earlier(await shelf.details(_id)), isNull);
+      final (book, ear) = await _open(second);
+      expect((book.here.part, book.here.at), (0, 0));
+      expect(server.saves, isEmpty);
+      book.toggle();
+      await t.pump();
+      ear.hear(3);
+      await book.save();
+      book.dispose();
+      expect(await second.downloads.sendPlaces(), 0);
+      expect(_heard(server), [('bob', 3000)]);
+      expect(waiting(p), 1);
+      second.downloads.dispose();
+
+      server
+        ..place = before
+        ..saves.clear();
+      final first = await signIn('alice');
+      expect(_heard(server), [('alice', 5000)]);
+      expect((server.place!['part'], server.place!['atMs']), (1, 5000));
+      expect(await first.downloads.sendPlaces(), 0);
+      expect(server.saves, hasLength(1));
+      expect(waiting(p), 0);
+      first.downloads.dispose();
+    });
+  }
 
   phone('A place left behind gives way to one further on, and follows a file '
       'that moved', (t, server, p) async {

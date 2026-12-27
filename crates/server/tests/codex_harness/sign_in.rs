@@ -100,7 +100,8 @@ async fn a_refreshed_sign_in_is_written_back_only_for_the_same_account() {
     world.engine.file(AUTH_FILE, br#"{"OPENAI_API_KEY": "k"}"#);
     provider.run(explain("ann")).await.unwrap();
     assert_eq!(world.credentials(), ["refused", "refused", "completed"]);
-    let reasons: Vec<Option<String>> = world.runs.last("codex").into_iter().map(|r| r.reason).collect();
+    let kept = world.runs.last("codex").into_iter();
+    let reasons: Vec<Option<String>> = kept.filter(|r| r.kind == "credentials").map(|r| r.reason).collect();
     assert_eq!(
         reasons[..2],
         [

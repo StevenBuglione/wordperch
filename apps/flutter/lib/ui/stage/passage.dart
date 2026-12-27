@@ -139,6 +139,7 @@ class _PassagePictureState extends State<PassagePicture>
         ));
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
           onTapUp: !scope.asks
               ? null
               : (event) {
@@ -162,6 +163,9 @@ class _PassagePictureState extends State<PassagePicture>
                 scope.look,
                 carried: scope.carried == 'quote',
                 hint: scope.asks ? scope.copy.whatHappens : null,
+                ask: scope.asks
+                    ? () => scope.touch('quote', null, scope.copy.whatHappens)
+                    : null,
               ),
             ),
           ),

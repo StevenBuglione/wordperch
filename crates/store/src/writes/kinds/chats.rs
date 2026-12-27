@@ -4,7 +4,15 @@ pub(super) const KINDS: &[Kind] = &[
     Kind {
         newer: &["updated_at"],
         removable: true,
+        parts: &[part("ai_project_book", "project_id", &["project_id", "book_id"])],
+        ..kind("projects", "ai_project", &["id"])
+    },
+    Kind {
+        newer: &["updated_at"],
+        removable: true,
         needs_its_book: false,
+        requires: &[("project_id", "ai_project")],
+        parts: &[part("ai_chat_book", "thread_id", &["thread_id", "book_id"])],
         ..kind("chats", "ai_thread", &["id"])
     },
     Kind {
@@ -20,6 +28,8 @@ pub(super) const KINDS: &[Kind] = &[
     },
     Kind {
         removable: true,
+        needs_its_book: false,
+        requires: &[("edition_id", "reading_edition")],
         ..kind("places in chats", "ai_place", &["subject", "subject_id", "edition_id"])
     },
     Kind {

@@ -7,7 +7,7 @@ use wordperch_store::replace::{Outcome, Restoration};
 use wordperch_store::{DATABASE_FILE, snapshot};
 
 use super::script::{Step, keep, say};
-use super::world::{ANN, BOB, BOOK, World};
+use super::world::{ANN, BOB, BOOK, OTHER_BOOK, World};
 
 const THEORY: &str = "Suspects Mara hid the lantern herself.";
 const FERRY: &str = "Likes the ferry scenes most.";
@@ -200,4 +200,47 @@ async fn search_finds_the_same_messages_after_a_restore() {
     assert_eq!(search_is_right(&db, "lantern"), ["Why the lantern?"]);
     db.execute("DELETE FROM ai_thread WHERE id=?", params!["c"]).unwrap();
     assert_eq!(search_is_right(&db, "bell"), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_project_comes_back_with_its_chats_and_without_what_was_forgotten_since() {
+    let world = World::new();
+    world.read(ANN, "e1", "one", 900);
+    let body = json!({"name": "Lights", "goal": "Compare them.", "books": [BOOK, OTHER_BOOK]});
+    let (_, made) = world.send(ANN, Method::POST, "me/ai/projects", Some(&body)).await;
+    let project = made["id"].as_str().unwrap().to_owned();
+    let start = json!({"mode": "ask", "book": BOOK, "project": project});
+    let (_, chat) = world.send(ANN, Method::POST, "me/ai/threads", Some(&start)).await;
+    let thread = chat["id"].as_str().unwrap().to_owned();
+    let steps = vec![keep(ROAD), say(&["Nobody says."])];
+    world.ask(ANN, &thread, "Who built it?", steps).await;
+    let folder = tempfile::tempdir().unwrap();
+    let backup = folder.path().join("backup");
+    back_up(&world, &backup);
+    let state = tempfile::tempdir().unwrap();
+    let db = over_today(&world, &backup, state.path());
+    assert_eq!(items(&db, ANN), [ROAD], "nothing was forgotten yet");
+
+    delete(&world, &format!("me/ai/projects/{project}/known")).await;
+    let state = tempfile::tempdir().unwrap();
+    let db = over_today(&world, &backup, state.path());
+    assert_eq!(items(&db, ANN), Vec::<String>::new());
+    assert_eq!(open_chats(&db, ANN), Vec::<String>::new());
+    for (sql, wanted) in [
+        ("SELECT name FROM ai_project WHERE principal_id=?", vec!["Lights"]),
+        (
+            "SELECT book_id FROM ai_project_book WHERE principal_id=? ORDER BY position",
+            vec![BOOK, OTHER_BOOK],
+        ),
+        (
+            "SELECT book_id FROM ai_chat_book WHERE principal_id=?",
+            vec![OTHER_BOOK],
+        ),
+        (
+            "SELECT project_id FROM ai_thread WHERE principal_id=?",
+            vec![project.as_str()],
+        ),
+    ] {
+        assert_eq!(texts(&db, sql, ANN), wanted, "{sql}");
+    }
 }

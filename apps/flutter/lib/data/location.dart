@@ -56,6 +56,7 @@ class ReaderLocation {
             'note-history',
             'place-notes',
             'finished',
+            'watch',
           }.contains(parts.first) &&
           parts.length < 2) {
         return home;
@@ -84,6 +85,8 @@ class ReaderLocation {
         'debrief',
         'highlights',
         'export',
+        'films',
+        'watch',
       }.contains(parts.first)) {
         return home;
       }

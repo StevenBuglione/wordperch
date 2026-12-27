@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/sheet_pull.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -49,7 +50,8 @@ class _SheetState extends State<_PhoneSheet> {
     return PopScope<Object?>(
       canPop: detail == null,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped && mounted && detail != null) back();
+        if (popped || !mounted || detail == null) return;
+        SheetPull.away(context) ? Navigator.pop(context) : back();
       },
       child: Padding(
         padding: EdgeInsets.only(bottom: keyboard),

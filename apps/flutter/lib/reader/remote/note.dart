@@ -9,6 +9,7 @@ import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../keeps_draft.dart';
 import '../library_session.dart';
 
 Future<void> showTvNote(
@@ -70,41 +71,51 @@ class _TvPassageNoteState extends State<TvPassageNote> {
   @override
   Widget build(BuildContext context) {
     final w = context.words, tones = Tones.of(context);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        20 +
-            MediaQuery.viewInsetsOf(context).bottom +
-            MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          text(widget.anchor.passage!, 17, book: true, lines: 4, height: 1.45),
-          gap(16),
-          TextField(
-            key: const ValueKey('remote-note'),
-            controller: _note,
-            autofocus: true,
-            minLines: 3,
-            maxLines: 6,
-            style: type(17, color: tones.ink),
-            decoration: InputDecoration(hintText: w.tvRemoteNoteHint),
-          ),
-          gap(8),
-          text(w.tvRemoteNotePinned, 13, color: tones.secondary),
-          gap(16),
-          ListenableBuilder(
-            listenable: _note,
-            builder: (context, _) => FilledButton(
-              onPressed: _saving || _note.text.trim().isEmpty ? null : _save,
-              child: Text(w.readerSaveNote),
+    return KeepsDraft(
+      [_note],
+      busy: _saving,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 +
+              MediaQuery.viewInsetsOf(context).bottom +
+              MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            text(
+              widget.anchor.passage!,
+              17,
+              book: true,
+              lines: 4,
+              height: 1.45,
             ),
-          ),
-        ],
+            gap(16),
+            TextField(
+              key: const ValueKey('remote-note'),
+              controller: _note,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              style: type(17, color: tones.ink),
+              decoration: InputDecoration(hintText: w.tvRemoteNoteHint),
+            ),
+            gap(8),
+            text(w.tvRemoteNotePinned, 13, color: tones.secondary),
+            gap(16),
+            ListenableBuilder(
+              listenable: _note,
+              builder: (context, _) => FilledButton(
+                onPressed: _saving || _note.text.trim().isEmpty ? null : _save,
+                child: Text(w.readerSaveNote),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

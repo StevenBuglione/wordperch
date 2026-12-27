@@ -4,6 +4,7 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
     refusals(code)
         .or_else(|| missing(code))
         .or_else(|| conflicts(code))
+        .or_else(|| full(code))
         .or_else(|| adding_conflicts(code))
         .or_else(|| admin_conflicts(code))
         .or_else(|| voice_conflicts(code))
@@ -39,6 +40,7 @@ fn helpers(code: &str) -> Option<u16> {
         "helper_not_found" => 404,
         "helpers_full" | "helper_changed" | "helper_enough" | "helper_entry_changed" => 409,
         "invalid_helper" => 422,
+        "helper_failed" => 503,
         _ => return None,
     })
 }
@@ -148,6 +150,7 @@ fn missing(code: &str) -> Option<u16> {
         | "ai_task_not_found"
         | "ai_thread_not_found"
         | "ai_known_not_found"
+        | "ai_project_not_found"
         | "library_not_found"
         | "reading_app_not_found"
         | "home_date_not_found"
@@ -251,9 +254,6 @@ fn conflicts(code: &str) -> Option<u16> {
         | "folder_unavailable"
         | "first_library_fixed"
         | "library_plugin_off"
-        | "font_limit"
-        | "shelf_limit"
-        | "shelf_full"
         | "automation_target_unavailable"
         | "loan_exists"
         | "speech_destination_changed"
@@ -262,6 +262,14 @@ fn conflicts(code: &str) -> Option<u16> {
         | "borrower_has_book" => 409,
         _ => return None,
     })
+}
+
+fn full(code: &str) -> Option<u16> {
+    matches!(
+        code,
+        "font_limit" | "shelf_limit" | "shelf_full" | "ai_project_full" | "too_many_ai_projects"
+    )
+    .then_some(409)
 }
 
 fn admin_conflicts(code: &str) -> Option<u16> {
@@ -334,6 +342,7 @@ fn refused_input(code: &str) -> Option<u16> {
         | "invalid_word"
         | "invalid_xray"
         | "invalid_ai_thread"
+        | "invalid_ai_project"
         | "invalid_ai_known"
         | "ai_thread_mode_unsupported"
         | "ai_model_required"

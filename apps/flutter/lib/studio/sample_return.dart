@@ -80,6 +80,19 @@ class SampleReturn {
     if (state == 'ready') 'told': _told,
   };
 
+  Json get people => {
+    'state': 'known',
+    'people': [
+      for (final (name, chapter, words) in [
+        ('Mara', 8, 'She had drawn the coastline from memory so many times'),
+        ('The pilot', 8, 'One was for the pilot and one was for the keeper'),
+        ('Jory', 6, 'Jory was already gone.'),
+      ])
+        {'name': name, ..._from(chapter, words), 'here': chapter == 8}
+          ..remove('chapter'),
+    ],
+  };
+
   Json get _told => {
     'short': _line(
       'The two maps don’t match, and Jory is gone.',

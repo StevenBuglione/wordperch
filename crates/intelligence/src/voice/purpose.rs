@@ -143,7 +143,8 @@ pub(super) fn opening(purpose: Purpose, language: &str) -> String {
 }
 
 pub(super) const SILENT: &str = "The reader has said nothing for a while. In one short sentence, offer to go on \
-reading. Repeat nothing you already said.";
+reading. Repeat nothing you already said. Say it in the language the two of you spoke last, not in the language of this \
+note.";
 
 pub(super) fn heard_to(heard: &str) -> String {
     if heard.is_empty() {

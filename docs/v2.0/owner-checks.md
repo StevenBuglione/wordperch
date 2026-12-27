@@ -10,6 +10,14 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 
 ## iPhone
 
+- #312 (Define the shared A2UI card catalog and qualify the Flutter renderer): Listen to the five story pictures with VoiceOver, about five minutes. Use a synthetic or public-domain book. Everything should be said once, in this order, and nothing should be said as just "button" or "image".
+  - **In the chat, any one picture (30 seconds).** One button that says the picture's words. Double-tap it: "Close", then the same words, then the chapter as a button, such as "Chapter 2".
+  - **In a live conversation, the passage (30 seconds).** The words, then the quote as a button with the hint "What is happening here?".
+  - **The book's edge (90 seconds).** The words, then each name as a button with the hint "Tell me about …", then "Chapters" as something you can adjust. Swipe up and down: it moves by a chapter and says its number and title.
+  - **The ties between people (45 seconds).** Each person as a button with their detail and the hint "Who is …?". A name that is still hidden says "A name left out" with the hint "What belongs here?", never the name.
+  - **The place (30 seconds).** The line from the book, then each place as a button with a hint.
+  - **The count (45 seconds).** The line, the number, what it counts, and what one point stands for. If it has a dial, that can be adjusted by swiping up and down.
+  - **Turning back (30 seconds).** On a picture in the conversation, the actions offer "Earlier picture" and "Later picture". While the voice speaks, the picture's area is a button called "Interrupt".
 - #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): With VoiceOver, walk Explain, Ask, Word, X-Ray, Recap, Quiz and the AI account sheets. Check what's announced, and that closing a sheet keeps the reading place.
 - #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): Swipe a sheet down to close it, and confirm nothing starts playing by itself. Do the same on a tablet.
 - #55 (Start, interrupt and end a voice conversation from the reader): With VoiceOver, check the Talk status announcements: ready, answering, stopped and connection lost.
@@ -27,10 +35,12 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Before accepting, run Explain with the key, and check "Accept how OpenRouter's free models use your text…" shows and nothing is sent. Open the disclosure, read its words and accept. Check the page shows the server's time.
 - #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Run one free Explain on a synthetic book with `meta/muse-ember-1.1:free`. Check the answer quotes the passage, the receipt shows OpenRouter at USD 0, and OpenRouter's activity page lists one generation at USD 0 from the `meta` endpoint.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step.
-- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab says "Library, top", that tapping it from a book's page goes back and says "Library", and that swiping back works from a tab's root.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that a book opened in Library is still there, where you left it, after a look at Home, that tapping the current tab says "Library, top", that tapping it from a book's page goes back and says "Library", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Run Explain with Claude on an approved highlight, cancel one mid-run, check a private book isn't offered, then sign out of Claude.
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, make their WordPerch account, connect that reader's own Kavita account and open a book. Note each step.
+- #409 (Watch films from folders on every device): Play a film, move 10 seconds each way, turn on subtitles and lock the phone. Check the lock screen pauses and resumes it, and that Continue Watching returns to the same place.
+- #409 (Watch films from folders on every device): In Library, open Films & Series and tap the clock. Check Watch History lists that film and a tap opens its page.
 
 ## iPad
 
@@ -47,7 +57,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #93 (Cache books offline on the server and on devices): Check Keep on this device and the Available offline mark on covers.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): On Android 14 or later, check the predictive Back animation, and that Back steps through the app before leaving it.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With TalkBack and Switch Access, check the back button.
-- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check that the selected tab is announced, that tapping it again says "Library, top", or "Library" from a book's page, and that Back at Home behaves.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check that a book opened in Library is still there after a look at Home, that the selected tab is announced, that tapping it again says "Library, top", or "Library" from a book's page, and that Back at Home behaves.
 
 ## Android TV (BRAVIA) with its remote
 
@@ -62,6 +72,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Check that Scan to sign in for Claude completes from the iPhone and the TV shows the account.
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): Point the TV at a disposable server before its setup. Check Finish setting up on the web, finish setup in a browser, then Check again.
 - #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On the pairing code, press New code and check the old code no longer works on the phone. Pair with the new code, and check Devices lists one TV.
+- #409 (Watch films from folders on every device): Play a film with the remote, then pause and move it from the phone. Check picture, sound and subtitles, and that a film the TV can't play says what the file is.
 
 ## Web browsers (Safari and Chromium, production /reader/)
 

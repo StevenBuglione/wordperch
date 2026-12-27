@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../domain/glass_tone.dart';
@@ -125,7 +126,7 @@ class _RenderGround extends RenderProxyBox {
     cluster._ground = this;
   }
   final GlassCluster cluster;
-  final _painter = _GlassPainter();
+  late final _painter = _GlassPainter(this);
 
   GlassLook _look;
   set look(GlassLook value) {
@@ -220,7 +221,7 @@ class RenderGlass extends RenderProxyBox {
   ValueNotifier<GlassTouch?>? _touch;
   BackdropKey? _backdrop;
   GlassCluster? _cluster;
-  final _painter = _GlassPainter();
+  late final _painter = _GlassPainter(this);
 
   void update({
     required GlassLook look,
@@ -331,6 +332,8 @@ class RenderGlass extends RenderProxyBox {
 }
 
 class _GlassPainter {
+  _GlassPainter(this._pane);
+  final RenderObject _pane;
   final _bent = <LayerHandle<BentGlassLayer>>[];
   final _own = BackdropKey();
   final _frosted = LayerHandle<BackdropFilterLayer>();
@@ -339,6 +342,8 @@ class _GlassPainter {
       <
         (LayerHandle<ClipRSuperellipseLayer>, LayerHandle<BackdropFilterLayer>)
       >[];
+  final _painted = <(Size, double)>[];
+  bool _settling = false;
   GlassLook? _frostedLook;
   ui.ImageFilter? _frost;
 
@@ -398,6 +403,27 @@ class _GlassPainter {
         slot++;
       }
     }
+  }
+
+  bool _moves(int slot, Size size, double radius) {
+    final now = (size, radius);
+    if (_painted.length <= slot) {
+      _painted.add(now);
+      return false;
+    }
+    final moves = _painted[slot] != now;
+    _painted[slot] = now;
+    if (moves && !GlassShadow.even(size, radius)) _settle();
+    return moves;
+  }
+
+  void _settle() {
+    if (_settling) return;
+    _settling = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _settling = false;
+      if (_pane.attached) _pane.markNeedsPaint();
+    });
   }
 
   void _clipped(
@@ -510,6 +536,7 @@ class _GlassPainter {
         edge.outerRect,
         shape.radius,
         tone.shade * shape.presence,
+        moving: _moves(i, shape.box.size, shape.radius),
       );
       if (shape.presence > .5) {
         _clipped(context, offset, shape, i, look.frosted(tone), backdrop);

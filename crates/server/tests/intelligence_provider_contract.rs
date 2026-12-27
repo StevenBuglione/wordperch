@@ -18,6 +18,7 @@ mod qualification {
     mod programs;
     mod run;
     mod vendor;
+    mod watched;
 }
 
 mod claude {

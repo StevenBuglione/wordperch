@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::types::AiThread;
+use crate::types::{AiMovedChats, AiThread};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -32,6 +32,10 @@ pub struct AiBookSpace {
     pub has_recap: bool,
     #[wire(description = "The reader has started a quiz on this book.")]
     pub has_quiz: bool,
+    #[wire(description = "The projects some of this book's chats are in now, so they can be found from here.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub moved: Option<Vec<AiMovedChats>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

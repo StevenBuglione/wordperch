@@ -102,4 +102,29 @@ void main() {
     ]);
     player.dispose();
   });
+
+  testWidgets('the TV says when it can’t play the sound', (t) async {
+    const channel = MethodChannel('wordperch/watch');
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final player = TvFilmPlayer();
+    final film = Uri.parse('https://server.example/film');
+    await player.open(film, start: Duration.zero);
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('state', {
+          'turn': 1,
+          'state': 'paused',
+          'silent': true,
+        }),
+      ),
+      (_) {},
+    );
+    expect(player.silent, isTrue);
+    await player.open(film, start: Duration.zero);
+    expect(player.silent, isFalse);
+    player.dispose();
+  });
 }

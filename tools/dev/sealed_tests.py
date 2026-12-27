@@ -2,7 +2,7 @@
 
 On import it gives the process, and every program the tests start, a fresh temporary home and XDG folders, removes AI
 provider keys, profile overrides and the desktop keyring's bus, and sets WORDPERCH_TEST=1 so the live labs refuse to
-start (see lab_state.py). tools/dev/test_sealed_tests.py checks that every test module imports it before anything else.
+start (see lab_state.py). It also takes the speakers away (see silent.py). tools/dev/test_sealed_tests.py checks that every test module imports it before anything else.
 There is deliberately no switch to turn it off: live labs run by hand, outside the tests.
 """
 import atexit
@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
+
+import silent  # noqa: F401  Nothing a test starts can make a sound.
 
 # Variables that point a provider CLI at a profile, or carry a key or session, and the keyring's bus.
 SEALED = {"CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR",

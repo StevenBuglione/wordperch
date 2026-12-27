@@ -4,7 +4,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use rusqlite::{Connection, params};
 use serde_json::Value;
-use wordperch_core::reading::checkpoint::CheckpointRequest;
+use wordperch_core::reading::checkpoint::{CheckpointRequest, Reading};
 use wordperch_crypto::tokens::verifier;
 use wordperch_reading::position::{self, Saved};
 use wordperch_reading::prepared::{self, Contents, Section};
@@ -125,6 +125,7 @@ impl Away {
             href: href.into(),
             offset,
             device: None,
+            reading: Reading::default(),
         };
         let saved = position::save(
             &self.db,

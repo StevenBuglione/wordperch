@@ -2,22 +2,34 @@ import 'dart:math' as math;
 
 import '../domain/text_anchor.dart';
 import 'api.dart';
+import 'asked_place.dart';
 import 'progress.dart';
+import 'which_reading.dart';
 
 typedef Location = ({String href, int offset});
 
 class ReadingJournal {
-  ReadingJournal(this.progress, this.initial, {Duration Function()? clock})
-    : _clock = clock ?? _elapsed,
-      revision = initial?.revision ?? 0;
+  ReadingJournal(
+    this.progress,
+    this.initial, {
+    this.first,
+    WhichReading? reading,
+    AskedPlace? asked,
+    Duration Function()? clock,
+  }) : _save = asked,
+       _clock = clock ?? _elapsed,
+       reading = reading ?? (known: progress.began, begins: false),
+       revision = initial?.revision ?? 0;
   static final _time = Stopwatch()..start();
   static Duration _elapsed() => _time.elapsed;
   final Duration Function() _clock;
   Duration _since = Duration.zero;
   final Progress progress;
   final Checkpoint? initial;
+  final String? first;
   Checkpoint? saved;
   int revision;
+  WhichReading reading;
   bool conflicted = false;
   Checkpoint? remote;
   bool get placeIsEstimate => progress.estimate && saved == null;
@@ -27,7 +39,8 @@ class ReadingJournal {
   int _accepted = 0, _observed = 0;
   int? _pending;
   String _source = '';
-  ({Location place, String key})? _save;
+  AskedPlace? _save;
+  AskedPlace? get asked => _save;
 
   Future<T> _run<T>(Future<T> Function() f) {
     final result = _queue.then((_) => f());
@@ -102,10 +115,24 @@ class ReadingJournal {
     }
   }
 
+  bool get begun => reading.isOver(progress.began, revision: revision);
+  void begin() => reading = reading.begun;
+
+  Checkpoint? _there(Checkpoint? current) => switch ((current, first)) {
+    (null, final first?) when begun => (
+      href: first,
+      offset: 0,
+      revision: 0,
+      device: null,
+      at: null,
+    ),
+    _ => current,
+  };
+
   Future<Checkpoint?> elsewhere() async {
     if (conflicted) return remote;
-    final current = await progress.current();
-    return current == null || current.revision <= revision ? null : current;
+    final there = _there(await progress.current());
+    return there != null && (begun || there.revision > revision) ? there : null;
   }
 
   void take(Checkpoint place) {
@@ -115,42 +142,74 @@ class ReadingJournal {
 
   Future<Checkpoint?> newer() => _run(() async {
     if (!progress.api.isDisplay || conflicted || _save != null) return null;
-    final current = await progress.current();
-    return current == null || current.revision == revision ? null : current;
+    final there = _there(await progress.current());
+    return there != null && (begun || there.revision != revision)
+        ? there
+        : null;
   });
 
-  Future<bool> save(Location place) => _run(() async {
+  AskedPlace _asks(Location place, {required bool begins}) => (
+    key: operationId(),
+    href: place.href,
+    offset: place.offset,
+    begins: begins,
+  );
+
+  Future<bool> save(Location place) {
+    final begins = reading.begins;
+    if (!conflicted) _save ??= _asks(place, begins: begins);
+    return _run(() => _saveNow(place, begins: begins));
+  }
+
+  Future<bool> _saveNow(Location place, {required bool begins}) async {
     if (conflicted) return false;
     await _step();
     while (true) {
-      final attempt = _save ??= (place: place, key: operationId());
+      final attempt = _save ??= _asks(place, begins: begins && reading.begins);
       final result = await progress.save(
-        href: attempt.place.href,
-        offset: attempt.place.offset,
+        href: attempt.href,
+        offset: attempt.offset,
         revision: revision,
         key: attempt.key,
+        reading: (known: reading.known, begins: attempt.begins),
       );
       _save = null;
       await _release();
+      final there = result.current;
       final arrived =
           progress.api.isDisplay &&
-          result.current?.href == attempt.place.href &&
-          result.current?.offset == attempt.place.offset;
+          there?.href == attempt.href &&
+          there?.offset == attempt.offset;
+      final follows = begins && reading.begins && !attempt.begins;
       if (result.moved && !arrived) {
+        if (follows && !begun) {
+          revision = there?.revision ?? 0;
+          reading = reading.joining(progress.began);
+          continue;
+        }
         conflicted = true;
-        remote = result.current;
+        remote = _there(there);
         return false;
       }
-      saved = result.current;
-      revision = result.current!.revision;
-      if (attempt.place == place) return true;
+      saved = there;
+      revision = there!.revision;
+      reading = reading.after(
+        progress.began,
+        revision: revision,
+        begins: attempt.begins,
+      );
+      final at = (href: attempt.href, offset: attempt.offset);
+      if (at == place && !follows) return true;
     }
-  });
+  }
+
   void acceptRevision() {
     if (!conflicted) return;
     revision = remote?.revision ?? 0;
+    reading = reading.joining(progress.began);
     remote = null;
     conflicted = false;
+    _save = null;
     _href = null;
   }
 

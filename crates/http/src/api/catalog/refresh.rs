@@ -14,6 +14,7 @@ use crate::api::account::Stop;
 use crate::api::catalog_sync::KIND;
 
 const FRESH_SECONDS: i64 = 15 * 60;
+const EMPTY_FRESH_SECONDS: i64 = 60;
 const RETRY_SECONDS: i64 = 120;
 const STOPPED_BY_OWNER: &str = "cancelled";
 
@@ -88,7 +89,12 @@ fn submit_if_due<S: Services>(tx: &Connection, id: &str, asked: &Asked) -> Resul
 }
 
 fn synced_lately(last: &SyncState, outdated: bool, now: i64) -> bool {
-    if !outdated && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
+    let fresh = if last.series_total == 0 {
+        EMPTY_FRESH_SECONDS
+    } else {
+        FRESH_SECONDS
+    };
+    if !outdated && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < fresh) {
         return true;
     }
     let Some(failure) = &last.failure else {

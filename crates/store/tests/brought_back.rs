@@ -4,6 +4,8 @@ use workspace_hack as _;
 
 #[path = "brought_back/again.rs"]
 mod again;
+#[path = "brought_back/diary.rs"]
+mod diary;
 #[path = "brought_back/disconnected.rs"]
 mod disconnected;
 #[path = "brought_back/films.rs"]
@@ -14,8 +16,12 @@ mod helpers;
 mod large;
 #[path = "brought_back/links.rs"]
 mod links;
+#[path = "brought_back/opened.rs"]
+mod opened;
 #[path = "common/readers.rs"]
 mod readers;
+#[path = "brought_back/sourced.rs"]
+mod sourced;
 
 use std::collections::BTreeSet;
 use std::fs;

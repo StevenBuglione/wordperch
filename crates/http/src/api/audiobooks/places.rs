@@ -9,7 +9,7 @@ use wordperch_audiobooks_api::{Asked, Audiobooks as _, Guard, NewPlace, Place, S
 use wordperch_contract::types::{
     AudiobookPlaceSave, DisplayAudiobookPlaceSave, DisplayAudiobookPlaceSaved, StaleAudiobookPlace,
 };
-use wordperch_core::reading::checkpoint::preconditions;
+use wordperch_core::reading::checkpoint::{Reading, preconditions};
 use wordperch_store::now;
 
 use super::{asking, changed, libraries, no_audiobook, shown_place};
@@ -18,6 +18,7 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop, ok, trusted, untrusted};
 use crate::api::catalog::Reader;
 use crate::api::reading::{private_no_content, signed_in};
+use crate::api::starts;
 use crate::api::support::{error, header as text, private_json};
 
 fn tagged<T: Serialize>(status: StatusCode, body: &T, revision: Option<i32>) -> Response {
@@ -40,9 +41,13 @@ pub(super) async fn place<S: Services>(
     id: String,
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
-    let found = asking(api, &reader, move |db, asked| S::Audiobooks::audiobook(db, asked, &id)).await?;
+    let (found, began) = asking(api, &reader, move |db, asked| {
+        let found = S::Audiobooks::audiobook(db, asked, &id)?;
+        Ok((found, S::Audiobooks::began(db, asked, &id)?))
+    })
+    .await?;
     let place = found.ok_or_else(no_audiobook)?.listed.place;
-    Ok(place.map_or_else(private_no_content, given))
+    Ok(starts::told(place.map_or_else(private_no_content, given), began))
 }
 
 struct Sent {
@@ -52,9 +57,10 @@ struct Sent {
     device: Option<String>,
     expected: Option<i32>,
     operation: Option<String>,
+    reading: Reading,
 }
 
-async fn kept<S: Services>(api: &Arc<Api<S>>, reader: Reader, id: String, sent: Sent) -> Result<Saved, Stop> {
+async fn kept<S: Services>(api: &Arc<Api<S>>, reader: Reader, id: String, sent: Sent) -> Result<(Saved, i32), Stop> {
     Ok(api
         .db(move |store| {
             store.write(|tx| {
@@ -82,8 +88,10 @@ async fn kept<S: Services>(api: &Arc<Api<S>>, reader: Reader, id: String, sent: 
                     at_ms: sent.at_ms,
                     device: sent.device.as_deref().or(named.as_deref()),
                     guard,
+                    reading: sent.reading,
                 };
-                S::Audiobooks::save(tx, asked, &id, place, now())
+                let saved = S::Audiobooks::save(tx, asked, &id, place, now())?;
+                Ok((saved, S::Audiobooks::began(tx, asked, &id)?))
             })
         })
         .await?)
@@ -118,16 +126,19 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: St
         device: body.device,
         expected,
         operation,
+        reading: starts::asked(&call.parts),
     };
-    match kept(api, reader, id, sent).await? {
-        Saved::Saved(place) => Ok(given(place)),
+    let (saved, began) = kept(api, reader, id, sent).await?;
+    match saved {
+        Saved::Saved(place) => Ok(starts::told(given(place), began)),
         Saved::Stale(current) => {
             let revision = current.as_ref().map(|place| place.revision);
             let stale = StaleAudiobookPlace {
                 code: "checkpoint_changed".to_owned(),
                 current: current.map(shown_place),
             };
-            Ok(tagged(StatusCode::PRECONDITION_FAILED, &stale, revision))
+            let reply = tagged(StatusCode::PRECONDITION_FAILED, &stale, revision);
+            Ok(starts::told(reply, began))
         }
         Saved::Reused => Err(Stop::Reply(error(StatusCode::CONFLICT, "operation_reused"))),
         Saved::OtherParts => Err(changed()),
@@ -152,15 +163,18 @@ pub(super) async fn save_on_a_tv<S: Services>(
         device: None,
         expected: body.expected_revision,
         operation: None,
+        reading: starts::asked(&call.parts),
     };
-    let (saved, place) = match kept(api, reader, id, sent).await? {
+    let (saved, began) = kept(api, reader, id, sent).await?;
+    let (saved, place) = match saved {
         Saved::Saved(place) => (true, Some(place)),
         Saved::Stale(place) => (false, place),
         Saved::Reused | Saved::OtherParts => return Err(changed()),
         Saved::NotFound => return Err(no_audiobook()),
     };
-    Ok(ok(&DisplayAudiobookPlaceSaved {
+    let reply = ok(&DisplayAudiobookPlaceSaved {
         saved,
         place: place.map(shown_place),
-    }))
+    });
+    Ok(starts::told(reply, began))
 }

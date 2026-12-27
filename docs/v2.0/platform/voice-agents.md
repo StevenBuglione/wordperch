@@ -104,7 +104,9 @@ small format of its own and offers two agents.
 The app sends its own language in `open`. The server names it in what every voice and every agent behind a voice is told
 ("The reader uses WordPerch in English, so speak English until they use another language"), then asks them to answer in
 the language of the reader's latest words, spoken or typed, and to change when the reader does. A language the reader
-asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. The words
+asks for wins. The book's language, its title, a passage, a tool's result and an earlier answer never decide. Nor do
+the server's own notes in a talk, which are always in English: what the reader did on the screen, where they talked over
+an answer, a picture that couldn't be shown, or the line that has the voice offer to go on after a silence. The words
 are in [`voice/tongue.rs`](../../../crates/intelligence/src/voice/tongue.rs), and the same ones reach a call with
 ChatGPT, a plugin's voice, the owner's service and the agent that draws the pictures. A talk opened without a language
 starts in English if the voice can't tell.
@@ -656,6 +658,23 @@ Changes only add. Apps that don't ask for numbers get the same messages as befor
 | `PUT /api/v2/admin/voice/first` | The agent for readers who haven't picked one |
 | `PUT /api/v2/admin/voice/owner/{agent}` | Turns an [owner-only voice](harness-contract.md#a-program-that-talks-only-in-its-terminal) on for the administrator's own reader account, or off for everyone |
 | `POST /api/v2/admin/voice/test` | One typed question about a made-up sentence. It uses no microphone and no book. |
+
+## Devices, payment and recovery
+
+- **Devices.** Talk is in the reader in a browser, on an iPhone or iPad, and on Android. [Echo](#echo) says where the
+  answer plays on each. A TV has no Talk. Listening and speaking on real devices is still being checked in
+  [#58](https://github.com/StevenBuglione/wordperch/issues/58) and
+  [#319](https://github.com/StevenBuglione/wordperch/issues/319).
+- **Payment.** Each voice declares who pays for it: the reader, the owner or nobody (`paidBy`). A voice of an AI account
+  uses that account's plan. With any other voice, questions about books are answered by the reader's own AI account, and
+  the screen before a first call names it. WordPerch adds no charge of its own.
+- **Before the first call** the screen names the voice service, the book, the account that answers and how to stop.
+  Nothing is sent before **Start talking**.
+- **Recovery.** A lost connection closes the microphone. Nothing reconnects until the reader chooses **Try again**. The
+  book stays at its word, and a finished bookmark or note stays saved. The words of a live conversation are in its chat.
+  A microphone that fails has [its own way back](#when-the-microphone-wont-open).
+- **Without voice** everything else works. Reading, questions, notes and bookmarks never need Talk, by touch, keyboard or
+  remote.
 
 ## Limits
 
