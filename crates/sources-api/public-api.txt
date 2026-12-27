@@ -14,6 +14,7 @@ books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Choice { Done
 books::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Known { Looking , Certain , Asking , Unknown , Left , }
 books::# [derive (Debug , Clone , Default , PartialEq)] pub struct Said { pub title : String , pub named_after_file : bool , pub authors : Vec < String > , pub identifiers : Vec < Identifier > , pub language : Option < String > , pub published : Option < String > , pub series : Option < String > , pub number : Option < f64 > , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct BookFinding { pub source : String , pub version : String , pub record : BookRecord , }
+books::# [derive (Debug , Clone , PartialEq)] pub struct Fetched { pub source : String , pub version : String , pub records : Vec < BookRecord > , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct Lookup { pub known : Known , pub filling : bool , pub asked : bool , pub question : Option < Offer > , pub silent : Vec < String > , pub nobody_answered : bool , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct Offer { pub id : String , pub books : Vec < Offered > , }
 books::# [derive (Debug , Clone , PartialEq)] pub struct Offered { pub id : String , pub source : String , pub name : String , pub record : BookRecord , }
@@ -22,6 +23,7 @@ books::const MOST_OFFERED: usize
 books::impl Known::const fn name (self) -> & 'static str
 books::impl Known::fn named (name : & str) -> Option < Self >
 books::trait Books< D : Db >
+books::trait Books< D : Db >::fn advised (db : & D :: Conn , book : Book < '_ > , said : & Said , number : & Identifier , fetched : Vec < Fetched > , now : i64 ,) -> Result < bool , D :: Error >
 books::trait Books< D : Db >::fn again (db : & D :: Conn , book : Book < '_ > , everything : bool) -> Result < () , D :: Error >
 books::trait Books< D : Db >::fn allowance (db : & D :: Conn , source : & Introduction , now : i64) -> Result < u32 , D :: Error >
 books::trait Books< D : Db >::fn answered_books (db : & D :: Conn , connection : & str) -> Result < Vec < String > , D :: Error >

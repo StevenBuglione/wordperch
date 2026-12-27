@@ -61,6 +61,7 @@ adding::trait Adding< D : Db >::fn items (db : & D :: Conn , at : At < '_ >) -> 
 adding::trait Adding< D : Db >::fn kept (db : & D :: Conn) -> Result < HashSet < String > , D :: Failure >
 adding::trait Adding< D : Db >::fn library (db : & D :: Conn , owner : Option < & str >) -> Result < Option < String > , D :: Failure >
 adding::trait Adding< D : Db >::fn listed (db : & D :: Conn) -> Result < Vec < Listed > , D :: Failure >
+adding::trait Adding< D : Db >::fn listed_since (db : & D :: Conn , since : i64) -> Result < Vec < Listed > , D :: Failure >
 adding::trait Adding< D : Db >::fn looked_up (db : & D :: Conn , entry : & str , found : & [LookedUp] , now : i64) -> Result < bool , D :: Failure >
 adding::trait Adding< D : Db >::fn metadata (db : & D :: Conn , entry : & str) -> Result < Option < Metadata > , D :: Failure >
 adding::trait Adding< D : Db >::fn open_library (db : & D :: Conn , connection : & str , owner : Option < & str >) -> Result < () , D :: Failure >

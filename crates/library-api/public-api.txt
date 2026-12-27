@@ -221,6 +221,7 @@ fitting::impl About::fn named (name : & str) -> Option < Self >
 fitting::impl Why::const fn name (self) -> & 'static str
 fitting::pub type Refused = BTreeSet < (About , String) > ;
 fitting::trait Fitting
+fitting::trait Fitting::fn backs (record : & NewBook , about : About , candidate : & Candidate) -> bool
 fitting::trait Fitting::fn credits (authors : & [String] , renamed : & [Renamed]) -> Vec < String >
 fitting::trait Fitting::fn fit (new : & NewBook , shelf : & Shelf , refused : & Refused) -> Fit
 fitting::trait Fitting::fn numbers (shelf : & Shelf , series : & str) -> Numbers
