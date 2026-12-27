@@ -23,6 +23,8 @@ mod narrowed;
 mod older;
 #[path = "replace/passkeys.rs"]
 mod passkeys;
+#[path = "replace/private_books.rs"]
+mod private_books;
 #[path = "replace/roles.rs"]
 mod roles;
 #[path = "replace/withdrawn.rs"]

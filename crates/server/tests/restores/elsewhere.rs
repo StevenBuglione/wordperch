@@ -2,6 +2,8 @@
 mod added;
 #[path = "covers.rs"]
 mod covers;
+#[path = "private_since.rs"]
+mod private_since;
 #[path = "rehearsal.rs"]
 mod rehearsal;
 

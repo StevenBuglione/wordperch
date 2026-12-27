@@ -6,7 +6,9 @@ use super::reset::{ADDED_TODAY, CLEARED, KEPT_TODAY};
 use crate::migrate::migrate;
 use crate::store::DATABASE_FILE;
 
-const CHANGED_BY_A_RESTORE: [&str; 23] = [
+const CHANGED_BY_A_RESTORE: [&str; 34] = [
+    "added_book",
+    "added_library",
     "ai_card_action",
     "ai_card_review",
     "ai_memory",
@@ -15,9 +17,17 @@ const CHANGED_BY_A_RESTORE: [&str; 23] = [
     "ai_operation",
     "ai_place",
     "api_key",
+    "catalog_book",
+    "catalog_series",
     "enrichment_curator_grant",
+    "folder_entry",
+    "folder_source",
     "installation",
     "installation_audit",
+    "library_connection",
+    "library_copy",
+    "library_member",
+    "library_series",
     "metadata_job",
     "metadata_schedule",
     "music_access",
@@ -30,6 +40,7 @@ const CHANGED_BY_A_RESTORE: [&str; 23] = [
     "study_prompt_job",
     "video_access",
     "video_sources",
+    "work_alias",
 ];
 
 const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
@@ -39,10 +50,8 @@ const ENDS_WITH_A_CLEARED_ROW: [&str; 4] = [
     "display_remote_command",
 ];
 
-const AS_IN_THE_BACKUP: [&str; 228] = [
-    "added_book",
+const AS_IN_THE_BACKUP: [&str; 217] = [
     "added_leftover",
-    "added_library",
     "agent_activity",
     "ai_book_hidden",
     "ai_book_policy",
@@ -76,7 +85,6 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "book_loan",
     "book_lookup",
     "book_record",
-    "catalog_book",
     "catalog_progress",
     "catalog_search",
     "catalog_search_config",
@@ -84,7 +92,6 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "catalog_search_data",
     "catalog_search_docsize",
     "catalog_search_idx",
-    "catalog_series",
     "catalog_sync",
     "catalog_writer",
     "checkpoint_recovery",
@@ -99,9 +106,7 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "edition_metadata",
     "enrichment_field_revision",
     "flyway_schema_history",
-    "folder_entry",
     "folder_pending",
-    "folder_source",
     "found_detail",
     "helper",
     "helper_due",
@@ -127,14 +132,10 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "legacy_note_receipt",
     "legacy_recording",
     "library_active_source",
-    "library_connection",
-    "library_copy",
     "library_copy_edition",
-    "library_member",
     "library_member_account",
     "library_priority",
     "library_reader",
-    "library_series",
     "metadata_batch",
     "metadata_import_receipt",
     "metadata_schedule_item",
@@ -265,7 +266,6 @@ const AS_IN_THE_BACKUP: [&str; 228] = [
     "watch_history",
     "watch_off_tv",
     "watch_places",
-    "work_alias",
     "work_first_published",
     "work_link_decision",
 ];
