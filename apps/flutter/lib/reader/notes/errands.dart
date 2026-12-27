@@ -159,7 +159,11 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
     }
     if (choice == 'practice') {
       if (index.visible.isEmpty) return;
-      final next = await showPage<Json>(context, PracticeNotes(index.visible));
+      final next = await showPage<Json>(
+        context,
+        PracticeNotes(index.visible),
+        overAll: true,
+      );
       if (mounted && next != null) link(next);
       return;
     }
@@ -174,6 +178,7 @@ mixin NotesErrands<T extends StatefulWidget> on State<T>, NotesChoosing<T> {
       location: choice == 'suggestions'
           ? const ReaderLocation(['note-suggestions'], 'Suggestions')
           : null,
+      overAll: choice == 'review',
     );
     if (mounted) session.refresh();
   }
