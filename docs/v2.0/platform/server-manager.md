@@ -240,13 +240,13 @@ If the older release can open the database, only the program changes and everyth
 4. The whole newer database moves to `kept/<time>/` too.
 5. The older database takes its place in one rename.
 
-**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, places in films and what was watched, dates an admin added to the home page, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
+**What comes back:** places, bookmarks, notes and highlights, the Notebook with its links and sources, chats and their messages, study notes and reviews, ratings, fonts, places in films and what was watched, helpers with what they collected and did, dates an admin added to the home page, and each reader's own settings. A page deleted since is deleted. For something changed on both sides, the newer revision wins and the other text is kept in a `.replaced-N.json` file beside the writes.
 
 **What doesn't come back:**
 
-- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again;
+- anything the older version has no place for. Before build 285 that is a series or number somebody gave a book from a connected library, while other edited details come along. Before build 286 it is places in films, what was watched and which films stay off shared screens. A yearly date then stays as a single one, a date without words shows no books, and holidays that were turned off show again. Before build 287 it is helpers;
 - accounts, invitations, API keys, libraries, plugins and server settings added or changed since, and what readers whose account is that new wrote;
-- agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn;
+- agreements with an AI service, spending limits and access to music or films given or changed since. They have to be given again. One withdrawn since stays withdrawn. Helpers an admin turned off since stay off, and helpers allowed again since have to be allowed again;
 - new loans and automations. They have to be set up again.
 
 Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
@@ -393,7 +393,7 @@ A setup that isn't finished ends with status 8.
 
 With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
 
-With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database, and the kept file brings back what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
 
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 

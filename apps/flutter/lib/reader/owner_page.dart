@@ -6,6 +6,7 @@ import 'admin/backups.dart';
 import 'admin/common.dart';
 import 'admin/details.dart';
 import 'admin/feedback.dart';
+import 'admin/helpers.dart';
 import 'admin/identity.dart';
 import 'admin/intelligence.dart';
 import 'admin/jobs.dart';
@@ -154,6 +155,7 @@ class _OwnerPage extends State<OwnerPage> {
       OwnerPlace.music => OwnerMusic(api, openPhone),
       OwnerPlace.video => OwnerVideo(api, openPhone),
       OwnerPlace.address => SecureAddress(api),
+      OwnerPlace.helpers => OwnerHelpers(api),
       OwnerPlace.updates => ServerUpdates(api, openPhone),
     };
   }

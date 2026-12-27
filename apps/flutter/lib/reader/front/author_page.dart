@@ -62,7 +62,10 @@ class AuthorFace extends StatelessWidget {
         ),
         (context, status) => GroupLight(
           session,
-          next?.book ?? shelf.books.firstOrNull,
+          switch (next?.book ?? shelf.books.firstOrNull) {
+            final book? => CoverRef.of(book),
+            null => null,
+          },
           below: !roomy && portrait.place == PortraitPlace.across,
           child: ListView(
             key: PageStorageKey(('front-author', author.id)),

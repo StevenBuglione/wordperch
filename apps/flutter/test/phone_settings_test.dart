@@ -50,6 +50,7 @@ const placeFiles = {
     '$admin/readers.dart',
     '$admin/trusted_devices.dart',
   ],
+  OwnerPlace.helpers: ['$admin/helpers.dart'],
   OwnerPlace.feedback: ['$admin/feedback.dart'],
   OwnerPlace.libraries: [
     '$admin/server_libraries.dart',

@@ -30,7 +30,7 @@ class ReaderAccount {
       )).values_;
 
   Future<List<News>> inbox() async {
-    final inbox = await _calls.readerInbox();
+    final inbox = await _calls.readerInbox(helpers: 'true');
     unread.value = inbox.unread;
     return inbox.items.map(News.new).toList();
   }

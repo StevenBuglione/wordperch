@@ -73,6 +73,12 @@ class PhoneNotificationsPage extends StatelessWidget implements BroadSettings {
                 'notify.admin',
                 w.clientAdminReplies,
               ),
+              if (session.reader.helpers)
+                news(
+                  PhoneSetting.helperMessages,
+                  'notify.helpers',
+                  w.helpersAlerts,
+                ),
               PhoneToggle(
                 w.phoneReminder,
                 reminds(reminder),

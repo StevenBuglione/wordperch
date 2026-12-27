@@ -4,6 +4,7 @@ import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
+import '../settings/pane.dart';
 import 'cover_faces.dart';
 
 class GroupLight extends StatelessWidget {
@@ -15,9 +16,28 @@ class GroupLight extends StatelessWidget {
     super.key,
   });
   final LibrarySession session;
-  final CatalogBook? book;
+  final CoverRef? book;
   final bool below;
   final Widget child;
+
+  Widget _sides(BuildContext context, Color canvas, Widget light) =>
+      SettingsPane.of(context) == null
+      ? light
+      : DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                canvas,
+                canvas.withValues(alpha: 0),
+                canvas.withValues(alpha: 0),
+                canvas,
+              ],
+              stops: const [0, .3, .7, 1],
+            ),
+          ),
+          child: light,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -40,21 +60,25 @@ class GroupLight extends StatelessWidget {
           bottom: -edge.bottom,
           child: CoverTinted(
             session,
-            CoverRef.of(source),
-            (context, tint) => DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    if (below) ...[canvas, canvas],
-                    tint,
-                    Color.lerp(tint, canvas, .55)!,
-                    canvas,
-                  ],
-                  stops: below
-                      ? const [0, .16, .46, .66, .9]
-                      : const [0, .34, .72],
+            source,
+            (context, tint) => _sides(
+              context,
+              canvas,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      if (below) ...[canvas, canvas],
+                      tint,
+                      Color.lerp(tint, canvas, .55)!,
+                      canvas,
+                    ],
+                    stops: below
+                        ? const [0, .16, .46, .66, .9]
+                        : const [0, .34, .72],
+                  ),
                 ),
               ),
             ),

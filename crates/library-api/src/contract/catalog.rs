@@ -383,6 +383,7 @@ where
         series: "1".to_owned(),
         title: "Harbour Lights 2".to_owned(),
         author: Some("Ana Ruiz".to_owned()),
+        words: 3,
     };
     assert_eq!(briefs.into_iter().collect::<Vec<_>>(), [(second.clone(), brief)]);
     Ok(())
