@@ -26,14 +26,18 @@ def verify_reader(origin, reader_cookie, book, edition):
                 page.expect_response(f"{api}/editions/{edition}/manifest") as manifest, \
                 page.expect_response(f"{api}/editions/{edition}/progress") as bookmark:
             page.goto(f"{origin}/reader/#/reader/{book}")
-        assert copy.value.ok and copy.value.json()["editionId"] == edition
-        assert manifest.value.ok and bookmark.value.ok
-        assert bookmark.value.json()["offset"] == 4
-        from flutter_reader import accessible, button
+        # Their contents can't be relied on here. Chromium sometimes calls a request aborted that the app has read to the
+        # end, and drops what it got. The addresses name the edition, and the app shows the place.
+        assert copy.value.ok and manifest.value.ok and bookmark.value.ok
+        from flutter_reader import WORDS, accessible, button, click, reading_modes
         assert page.locator('meta[name="wordperch-flutter-reader"]').get_attribute("content") == "1"
         accessible(page)
         button(page, "Reading mode").wait_for()
         page.get_by_role("button", name=re.compile("^The Glass Harbor, ")).first.wait_for()
         assert "A📖 red bird The bell rang. Don’t turn." in page.locator("body").aria_snapshot()
+        reading_modes(page)
+        click(page, WORDS.readerChromeModeFocus)
+        # Four characters into the chapter, where the last checkpoint left the reader. A lost place would be at "A📖".
+        page.get_by_role("button", name=re.compile(rf"^{WORDS.readerChromePlay} red [\d,.]+ wpm$")).wait_for()
         assert not errors, errors
         browser.close()
