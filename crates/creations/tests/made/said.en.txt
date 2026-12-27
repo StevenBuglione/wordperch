@@ -38,3 +38,5 @@ reading-order
 keep-finished
   When you finish a book, it goes into [Which collection?].
   On Home, you see up to [twelve] books from [Which collection?].
+reading-diary
+  When you finish a book, it goes into your reading diary with [the last line you highlighted].

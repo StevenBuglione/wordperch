@@ -132,6 +132,21 @@ class TvPeople extends ChangeNotifier {
     return result;
   }
 
+  Future<bool> leave(Duration patience) async {
+    final left = await Future.wait([
+      for (final place in _places)
+        () async {
+          final api = open(cookies(place));
+          try {
+            return await api.leave(patience);
+          } finally {
+            api.close();
+          }
+        }(),
+    ]);
+    return left.every((one) => one);
+  }
+
   Future<Reply> _call(int place, Operation op) async {
     final api = open(cookies(place));
     try {
@@ -160,6 +175,8 @@ class TvPeople extends ChangeNotifier {
       if (at < 0) person,
     ];
   }
+
+  Set<int> get _places => {_at, for (final one in _all) one.place};
 
   void _tell() {
     if (!_closed) notifyListeners();
@@ -338,7 +355,7 @@ class TvPeople extends ChangeNotifier {
   }
 
   Future<void> forget() async {
-    for (final place in {_at, for (final one in _all) one.place}) {
+    for (final place in _places) {
       await vault.write(PersonVault.keyOf(server.origin, place), null);
     }
     await vault.write(_key, null);

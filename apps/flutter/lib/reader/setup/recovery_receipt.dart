@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/address_lines.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
@@ -46,7 +47,7 @@ class _RecoveryReceiptState extends State<RecoveryReceipt> {
     String? face,
     Widget? eye,
   }) => PhoneRow(
-    face ?? value,
+    breakable(face ?? value),
     subtitle: title,
     trailing: Row(
       mainAxisSize: MainAxisSize.min,

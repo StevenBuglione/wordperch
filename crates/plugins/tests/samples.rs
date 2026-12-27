@@ -140,17 +140,12 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn hello_library_and_hello_provider_install_and_start() {
+async fn hello_provider_installs_and_starts() {
     let lab = Lab::new(|_| {});
-    install(&lab, "hello-library", &["network:library.example"]).await;
     install(&lab, "hello-provider", &["text:read"]).await;
     let logged = lab.logged();
-    for line in [
-        "plugin hello-library: Hello Library is installed; libraries connect through setup once #90 lands.",
-        "plugin hello-provider: Hello Provider is installed; plugin AI providers register once #191 lands.",
-    ] {
-        assert!(logged.iter().any(|l| l == line), "{line} in {logged:?}");
-    }
+    let line = "plugin hello-provider: Hello Provider is installed; the server runs no AI provider of this kind.";
+    assert!(logged.iter().any(|l| l == line), "{line} in {logged:?}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

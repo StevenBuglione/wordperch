@@ -9,7 +9,8 @@ model. WordPerch (called **core** below) keeps the reader's consent, the spoiler
 provider sees one passage at a time, only after the owner's grant and the reader's choice, and every draft it returns
 must quote that passage word for word.
 
-**No WordPerch server runs an AI provider from a plugin yet** ([#191](https://github.com/StevenBuglione/wordperch/issues/191)).
+**No WordPerch server runs an AI provider of this kind.** To bring an AI vendor's own program, make an `agent-harness`
+plugin instead: the server runs those today.
 As generated, this plugin does exactly three things: it installs, it starts, and it logs one line saying so. No model is
 called and no passage reaches it, even when the owner approves `text:read`. Say so plainly; never promise an owner more
 than the server does.
@@ -23,7 +24,7 @@ it.
 
 | File | What it is | Change it? |
 |---|---|---|
-| `src/lib.rs` | The plugin: `start` logs that it is installed and contributes nothing. | When provider plugins land (#191). |
+| `src/lib.rs` | The plugin: `start` logs that it is installed and contributes nothing. | Only if the server starts running this kind. |
 | `plugin.json` | The manifest that owners approve, packed into the package. `text:read` tells the owner passages are sent. | Yes: author, description, and `network:` hosts if the model is remote. |
 | `Cargo.toml` | The crate. | Only to add a dependency. |
 

@@ -110,8 +110,10 @@ pub(crate) fn reads_reading(field: &str) -> bool {
         .any(|(name, _, need)| *name == field && *need == Need::Reading)
 }
 
+pub(crate) const FINISHED: &str = "book.finished";
+
 pub(crate) const EVENTS: [&str; 7] = [
-    "book.finished",
+    FINISHED,
     "chapter.completed",
     "highlight.created",
     "note.created",
@@ -122,7 +124,7 @@ pub(crate) const EVENTS: [&str; 7] = [
 
 fn event(kind: &str) -> Option<Known> {
     Some(match kind {
-        "book.finished" => BOOK_DONE,
+        FINISHED => BOOK_DONE,
         "chapter.completed" => CHAPTER_DONE,
         "highlight.created" | "note.created" => WRITTEN,
         "quiz.completed" => QUIZ_DONE,

@@ -290,6 +290,7 @@ impl Teller<'_> {
                 };
                 self.fill(phrase, &[&self.choice(shelf, None)])
             }
+            Deed::Write { lines, .. } => self.fill(Phrase::Writes, &[&self.choice(lines, None)]),
             Deed::Send { to, .. } => self.fill(Phrase::Sends, &[&self.choice(to, None)]),
         })
     }

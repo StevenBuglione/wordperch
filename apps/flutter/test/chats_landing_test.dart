@@ -171,4 +171,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  for (final window in const [Size(1194, 834), Size(834, 1194)]) {
+    testWidgets('a book’s chat is not left for the newest one, $window', (
+      tester,
+    ) async {
+      await PhoneTour.run(tester, screen: window, (tour) async {
+        await tour.visit(const ['ask', 'test']);
+        final desk = stage(tour).rooms.desk;
+        expect(desk.chat.thread, isNull);
+        expect(desk.book?.id, 'test');
+      });
+    });
+  }
+
+  testWidgets('Chats beside its list opens the newest chat', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(1194, 834), (tour) async {
+      await tour.visit(const ['ask']);
+      expect(stage(tour).rooms.desk.chat.thread, isNotNull);
+    });
+  });
 }

@@ -17,10 +17,10 @@ c6e3ee575b32740ad92cdcadf0da477c178a4343c84b1d4abf493160f3722d28  view-lab/view-
 11671cfca216dfc2607c19c7bf3745b527d604e9195cc4d06ac0b3a2067c72de  ../samples/hello-facts/hello-facts.wasm
 5fa5532ad4419295964e02598d34407c367b0d8188057102fc908f64f553c334  ../samples/hello-folder/hello-folder.wasm
 98cb9f7b2e5eb4b14f5bb732b770c25a2e6b73cc4f5607918eba36a780c003c2  ../samples/hello-library-contract/hello-library-contract.wasm
-1e6b14408d63f0900ca280eb6435643d25c58f2f3e54ee2e34bf213498c2c30c  ../samples/hello-library/hello-library.wasm
+7d2750e0cfd7eccd8e43f0fc9716cfa50943063b6ed31b7e14e8fa4d0e2c3e92  ../samples/hello-library/hello-library.wasm
 eef7fbacf07882f369729529f823beb04ebb8feeef4d9b8ecdcbf3508efbc569  ../samples/hello-music/hello-music.wasm
 01976ac4f66074330b98491f87b5a0fb4b3c47816b35a816a7975ff4587219ed  ../samples/hello-provider-contract/hello-provider-contract.wasm
-da508f443c97be799703341670a939bfeb132d9b2e21c39bbe51b84acd73ca47  ../samples/hello-provider/hello-provider.wasm
+a0b08fc76dd461c790f80c26edb7673766b38fe73073dc3e4c0198ade826167a  ../samples/hello-provider/hello-provider.wasm
 3983c194e58cfaa8b9f8fa2a52aede8974a30fdc7ae7d34b4c106c7cb5fb046d  ../samples/hello-remote/hello-remote.wasm
 559d1038d1d3fdce5ce7013f7651712092a6ca95a6791c6e5a3a4a8d6657902d  ../samples/hello-storage/hello-storage.wasm
 20245cb8d82845256e777c8a3dbb318e9c98716d03dbb73eaf261fd20bc24b97  ../samples/hello-talk/hello-talk.wasm

@@ -65,7 +65,7 @@ class ProjectForm extends StatefulWidget {
 
 class _ProjectFormState extends State<ProjectForm> {
   late final name = TextEditingController(
-    text: widget.name.characters.take(80).string,
+    text: widget.name.characters.take(ChatProject.longestName).string,
   );
   late final goal = TextEditingController(text: widget.goal);
   final find = TextEditingController();

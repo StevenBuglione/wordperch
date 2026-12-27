@@ -62,9 +62,9 @@ Future<(int, ReadRange?)> _follow(PhoneTour tour) async {
     find
         .descendant(
           of: find.byType(NotePageView),
-          matching: find.text('Chapter 1'),
+          matching: find.bySemanticsLabel('Chapter 1. Open in the book'),
         )
-        .last,
+        .first,
   );
   await tour.settle(20);
   final page = tour.tester.widget<ReadingPage>(find.byType(ReadingPage));

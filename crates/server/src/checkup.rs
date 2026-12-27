@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use wordperch_agents::discovery::EngineStatus;
 use wordperch_agents::host::Env;
+use wordperch_agents::image_rules::{self, ImageRules};
 use wordperch_agents::service::Engines;
 use wordperch_jobs_api::Queue as _;
 use wordperch_jobs_api::backup::{Ended, KIND, NIGHTLY_SUBJECT, Origin, Plan, SUBJECT};
@@ -56,11 +57,41 @@ async fn sandbox() -> Finding {
     let status = engines.detect().await;
     engines.stop().await;
     match status {
-        EngineStatus::Ready { .. } => Finding::good(Check::Sandbox, "The AI programs can run."),
-        EngineStatus::Unavailable(why) => Finding::notice(
-            Check::Sandbox,
-            Problem::new(Code::SandboxNotReady, format!("The AI programs can't run yet. {why}.")),
+        EngineStatus::Ready { facts, .. } => {
+            let places = image_rules::places(&|name| env(name));
+            let rules = (!facts.virtual_machine).then(|| image_rules::look(&places));
+            rules
+                .and_then(|rules| held_up(&rules))
+                .map_or_else(ready, |problem| Finding::notice(Check::Sandbox, problem))
+        }
+        EngineStatus::Unavailable(why) => Finding::notice(Check::Sandbox, not_ready(&why)),
+    }
+}
+
+fn ready() -> Finding {
+    Finding::good(Check::Sandbox, "The AI programs can run.")
+}
+
+fn not_ready(why: &str) -> Problem {
+    Problem::new(Code::SandboxNotReady, format!("The AI programs can't run yet. {why}."))
+}
+
+fn held_up(rules: &ImageRules) -> Option<Problem> {
+    match rules {
+        ImageRules::Present(_) => None,
+        ImageRules::Missing => Some(
+            not_ready(image_rules::MISSING)
+                .because(
+                    "Only the AI programs need this. Systems usually bring the file with Podman, in the package \
+                     containers-common (golang-github-containers-common on Debian and Ubuntu). Install that, or write \
+                     the usual file yourself as the user who runs WordPerch.",
+                )
+                .fixed_by(image_rules::WRITE),
         ),
+        ImageRules::Unusable(file) => Some(not_ready(&format!("Podman can't use {}", file.display())).because(
+            "Only the AI programs need this. The file says which images Podman may use. It must be readable JSON \
+                 with a \"default\" rule.",
+        )),
     }
 }
 
@@ -166,4 +197,34 @@ fn is_backing_up(store: &Store) -> Result<bool, String> {
         }
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn podman_without_image_rules_is_not_called_ready() {
+        let home = tempfile::tempdir().unwrap();
+        let places = image_rules::places(&|name| (name == "HOME").then(|| home.path().display().to_string()));
+        let own = home.path().join(".config/containers/policy.json");
+        assert_eq!(places.first(), Some(&own));
+        let places = [own.clone()];
+
+        let missing = held_up(&image_rules::look(&places)).unwrap();
+        assert!(missing.message.contains("policy.json"), "{}", missing.message);
+        assert!(missing.cause.contains("containers-common"), "{}", missing.cause);
+        assert_eq!(missing.fix.as_deref(), Some(image_rules::WRITE));
+
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, r#"{"default":[{"type":"insecureAcceptAnything"}]}"#).unwrap();
+        assert!(held_up(&image_rules::look(&places)).is_none());
+
+        for broken in ["", "{}", r#"{"default":[]}"#] {
+            std::fs::write(&own, broken).unwrap();
+            let problem = held_up(&image_rules::look(&places)).unwrap();
+            assert!(problem.message.contains(&own.display().to_string()));
+            assert_eq!(problem.fix, None);
+        }
+    }
 }

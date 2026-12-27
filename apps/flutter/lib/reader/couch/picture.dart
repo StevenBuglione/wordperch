@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart' show Json;
 import '../../kit.dart';
 import '../answers/card.dart';
+import '../live/stage/kept.dart' show keptSource;
 import 'panes.dart';
 import 'rows.dart';
 
@@ -67,6 +68,15 @@ void showCouchPicture(BuildContext context, Json picture) => unawaited(
                       ),
                       first: true,
                     ),
+                    if (keptSource(context, picture) case final source
+                        when source.isNotEmpty && picture['title'] is String)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ReadStep.inset,
+                          vertical: 10,
+                        ),
+                        child: text(source, CouchText.body, color: muted),
+                      ),
                   ],
                 ),
               ),

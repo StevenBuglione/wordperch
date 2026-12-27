@@ -13,6 +13,7 @@ pub(crate) fn shelved(changes: &[Change]) -> Vec<Shelved> {
         | Change::Set { .. }
         | Change::Message { .. }
         | Change::Join { .. }
+        | Change::Write { .. }
         | Change::Send { .. } => None,
     });
     put.collect()

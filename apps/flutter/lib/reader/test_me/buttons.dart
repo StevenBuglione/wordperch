@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/circle_mark.dart';
 import '../../ui/wp_glyph.dart';
 
 class TestButton extends StatelessWidget {
@@ -80,7 +81,12 @@ class TestClose extends StatelessWidget {
       child: SizedBox.square(
         dimension: 44,
         child: Center(
-          child: WpGlyph(Icons.close, size: 20, color: Tones.of(context).ink),
+          child: CircleMark(
+            Icons.close,
+            44,
+            plain: 20,
+            color: Tones.of(context).ink,
+          ),
         ),
       ),
     ),

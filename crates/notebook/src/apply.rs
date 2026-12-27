@@ -46,6 +46,9 @@ pub(crate) fn weighed<P: Ports<Sqlite>>(
     }
     let mut plans: Vec<Plan> = Vec::new();
     for step in &edits.steps {
+        if check::by_agent(edits.origin) && !weighed.helped {
+            check::open_to_agents::<P>(db, reader, &books(step))?;
+        }
         let plan = planned::<P>(db, reader, edits, step, now)?;
         if plans.iter().any(|known| known.page.id == plan.page.id) {
             return Err(INVALID);
@@ -81,9 +84,6 @@ pub(crate) fn weighed<P: Ports<Sqlite>>(
 }
 
 fn planned<P: Ports<Sqlite>>(db: &Connection, reader: &str, edits: &Edits, step: &Step, now: i64) -> Result<Plan> {
-    if check::by_agent(edits.origin) {
-        check::open_to_agents::<P>(db, reader, &books(step))?;
-    }
     match step {
         Step::Make(page) => made::<P>(db, page, edits, now),
         Step::Edit(edit) => edited::<P>(db, reader, edit, edits),
@@ -167,18 +167,20 @@ fn edited<P: Ports<Sqlite>>(db: &Connection, reader: &str, edit: &PageEdit, edit
 
 fn check_room(db: &Connection, reader: &str, edits: &Edits) -> Result<()> {
     let more = edits.steps.iter().filter(|step| matches!(step, Step::Make(_))).count();
-    if more == 0 {
-        return Ok(());
+    if more == 0 || room(db, reader, more)? {
+        Ok(())
+    } else {
+        Err(Error::Failure("notebook_full"))
     }
+}
+
+pub(crate) fn room(db: &Connection, reader: &str, more: usize) -> Result<bool> {
     let held: i64 = db.query_row_cached(
         "SELECT count(*) FROM notebook_page WHERE principal_id=? AND deleted_at IS NULL",
         [reader],
         |r| r.get(0),
     )?;
-    if held + i64::try_from(more).unwrap_or(i64::MAX) > check::PAGES {
-        return Err(Error::Failure("notebook_full"));
-    }
-    Ok(())
+    Ok(held.saturating_add(i64::try_from(more).unwrap_or(i64::MAX)) <= check::PAGES)
 }
 
 fn conflict(db: &Connection, reader: &str, plan: &Plan) -> Result<NotePageConflict> {

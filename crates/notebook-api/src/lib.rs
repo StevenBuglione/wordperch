@@ -3,6 +3,7 @@ use workspace_hack as _;
 mod change;
 #[cfg(feature = "contract")]
 pub mod contract;
+mod diary;
 mod pair;
 mod ports;
 mod quiet;
@@ -13,6 +14,7 @@ mod whole;
 mod writing;
 
 pub use change::{Applied, Draft, Edits, NewPage, Operation, Outcome, PageEdit, Place, Step};
+pub use diary::{Diary, DiaryEntry, DiaryKept, DiaryLine, DiaryPlace, DiaryState, DiaryWish};
 pub use pair::{OtherLine, Pair, Side};
 pub use ports::{Asked, NotedBook, Ports, Spot};
 pub use quiet::{
@@ -79,6 +81,23 @@ pub trait Notebook<D: Db> {
     fn pairs<P: Ports<D>>(db: &D::Conn, reader: &str, page: &str) -> Result<Vec<NotePair>, D::Failure>;
     fn remove_pair(db: &D::Conn, reader: &str, pair: &str, now: i64) -> Result<Vec<String>, D::Failure>;
     fn scraps<P: Ports<D>>(db: &D::Conn, reader: &str, book: &str) -> Result<Vec<NoteScrap>, D::Failure>;
+
+    fn diary(db: &D::Conn, reader: &str, page: &str) -> Result<Diary, D::Failure>;
+    fn has_room_for_a_page(db: &D::Conn, reader: &str) -> Result<bool, D::Failure>;
+    fn write_in_diary<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        wish: &DiaryWish<'_>,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn take_from_diary(db: &D::Conn, reader: &str, entry: &str, now: i64) -> Result<bool, D::Failure>;
+
+    fn forget_diary<P: Ports<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        now: i64,
+    ) -> Result<Vec<(String, i64)>, D::Failure>;
 
     fn drafted<P: Ports<D>>(db: &D::Conn, reader: &str, writing: &Writing) -> Result<Edits, D::Failure>;
     fn last_written(db: &D::Conn, reader: &str, page: Option<&str>, since: i64) -> Result<Option<String>, D::Failure>;

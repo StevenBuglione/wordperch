@@ -1,4 +1,5 @@
 use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, Visits, java};
+use wordperch_reading_api::stats::Finish;
 use wordperch_store::{CachedReads as _, Sqlite};
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::stats::StatsCalls<Sqlite>
@@ -17,6 +18,16 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     #[inline]
     fn change_finish(db: &Connection, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>> {
         super::change_finish(db, principal, change, now)
+    }
+
+    #[inline]
+    fn last_place(db: &Connection, principal: &str, book: &str) -> Result<Option<String>> {
+        crate::again::last_place(db, principal, book)
+    }
+
+    #[inline]
+    fn read_again(db: &Connection, principal: &str, book: &str, since: Finish<'_>) -> Result<bool> {
+        crate::again::read_again(db, principal, book, since)
     }
 
     #[inline]

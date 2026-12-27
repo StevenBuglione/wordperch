@@ -97,6 +97,46 @@ class PortraitImage extends StatelessWidget {
   );
 }
 
+class PortraitFace extends StatelessWidget {
+  const PortraitFace(
+    this.session,
+    this.author,
+    this.version,
+    this.size, {
+    required this.otherwise,
+    this.around,
+    super.key,
+  });
+  final LibrarySession session;
+  final String author;
+  final String? version;
+  final double size;
+  final Widget otherwise;
+  final Widget Function(Widget face)? around;
+
+  @override
+  Widget build(BuildContext context) => switch (version) {
+    null => otherwise,
+    final version => ValueListenableBuilder(
+      valueListenable: Portraits.of(
+        session,
+      ).watch(author, version, small: true),
+      builder: (context, picture, _) {
+        if (picture.settled && picture.image == null) return otherwise;
+        final face = RoundPortrait(switch (picture.image) {
+          final image? => ResizeImage(
+            image,
+            width: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+            policy: ResizeImagePolicy.fit,
+          ),
+          null => null,
+        }, size);
+        return around?.call(face) ?? face;
+      },
+    ),
+  };
+}
+
 class RoundPortrait extends StatelessWidget {
   const RoundPortrait(this.picture, this.size, {super.key});
   final ImageProvider? picture;

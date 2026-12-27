@@ -7,6 +7,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'cover_faces.dart';
 import 'parts.dart';
+import 'portrait.dart';
 import 'seated_cover.dart';
 
 class ReadingAuthors extends StatelessWidget {
@@ -48,6 +49,27 @@ class _Now extends StatelessWidget {
   Widget build(BuildContext context) {
     final book = author.covers.first;
     final count = author.count ?? 1;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AuthorName(author.name, PhoneText.heading.size),
+        gap(4),
+        Builder(
+          builder: (context) => text(
+            count > 1 || !book.named
+                ? [
+                    bookCount(context, count),
+                    if (author.read > 0)
+                      context.words.libraryAuthorFinishedCount(author.read),
+                  ].join(', ')
+                : book.title,
+            PhoneText.second.size,
+            tracking: -.2,
+            color: quietOnTint(context),
+          ),
+        ),
+      ],
+    );
     return SizedBox(
       width: wide
           ? double.infinity
@@ -84,19 +106,25 @@ class _Now extends StatelessWidget {
                 ),
               ),
               gap(16),
-              AuthorName(author.name, PhoneText.heading.size),
-              gap(4),
-              text(
-                count > 1 || !book.named
-                    ? [
-                        bookCount(context, count),
-                        if (author.read > 0)
-                          context.words.libraryAuthorFinishedCount(author.read),
-                      ].join(', ')
-                    : book.title,
-                PhoneText.second.size,
-                tracking: -.2,
-                color: quietOnTint(context),
+              PortraitFace(
+                session,
+                author.id,
+                author.portrait,
+                54,
+                otherwise: words,
+                around: (face) => largeText(context)
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [face, words],
+                      )
+                    : Row(
+                        spacing: 12,
+                        children: [
+                          face,
+                          Expanded(child: words),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -181,7 +209,24 @@ class _Many extends StatelessWidget {
         ),
       ],
     );
-    final pile = CoverPile(session, author.covers, 74, step: 12);
+    final pile = PortraitFace(
+      session,
+      author.id,
+      author.portrait,
+      72,
+      otherwise: CoverPile(session, author.covers, 74, step: 12),
+      around: (face) => SizedBox(
+        width: 118,
+        height: 78,
+        child: Stack(
+          alignment: AlignmentDirectional.bottomStart,
+          children: [
+            CoverPile(session, author.covers.take(2).toList(), 74, step: 10),
+            PositionedDirectional(end: 0, bottom: 0, child: face),
+          ],
+        ),
+      ),
+    );
     return FrontPanel(
       '${author.name}, ${bookCount(context, count)}',
       open,

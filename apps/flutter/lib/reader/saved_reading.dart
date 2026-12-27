@@ -61,11 +61,28 @@ class SavedReading {
       waiting: true,
       unnamed: unnamed,
     )) {
-      return false;
+      if (unnamed || !await _leave(storage, local)) return false;
     }
     unsent = true;
     if (place == (href: r.href, offset: r.offset)) r.changed = false;
     return true;
+  }
+
+  Future<bool> _leave(Downloads storage, Checkpoint place) async {
+    final print = r.print;
+    try {
+      await storage.left.leave(
+        r.bookId,
+        r.edition.id,
+        place,
+        order: r.edition.chapters,
+        finished:
+            print?.comic == true && place.href == print!.pages.lastOrNull?.href,
+      );
+      return true;
+    } on Object catch (_) {
+      return false;
+    }
   }
 
   Future<bool> save() async {
@@ -109,6 +126,7 @@ class SavedReading {
           checkpoint,
           waiting: false,
         );
+        await storage.left.arrived(r.bookId);
         keep(checkpoint);
       } on Object catch (_) {}
     }

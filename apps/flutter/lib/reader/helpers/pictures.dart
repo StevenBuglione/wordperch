@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart';
 import '../../data/catalog.dart';
+import '../../domain/sent_elsewhere.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/seated_cover.dart';
@@ -30,6 +31,7 @@ class HelperPicture extends StatelessWidget {
     'reading-order': (Color(0xff3f9c8a), Color(0xff1d4f52)),
     'writers-i-like': (Color(0xffc75b7a), Color(0xff6b2747)),
     'keep-finished': (Color(0xff7f9a48), Color(0xff3b4f26)),
+    'reading-diary': (Color(0xffa9835c), Color(0xff553a28)),
   };
   static const _plain = (Color(0xff6c6f7c), Color(0xff33353f));
 
@@ -60,6 +62,7 @@ class HelperPicture extends StatelessWidget {
                 session,
                 covers,
               ),
+              'reading-diary' => _Diary(books.firstOrNull, quote),
               _ when covers.isNotEmpty => _Fan(session, covers),
               'nearly-done' => const _Mark(Icons.schedule),
               'reading-order' => const _Mark(Icons.library_books_outlined),
@@ -89,6 +92,112 @@ class HelperTile extends StatelessWidget {
       child: picture,
     ),
   );
+}
+
+class SendingTile extends StatelessWidget {
+  const SendingTile(this.to, this.width, {super.key});
+  final Destined to;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, light, dark) = switch (to) {
+      Destined.readwise => (
+        Icons.format_quote,
+        const Color(0xffe0a63f),
+        const Color(0xff8a5a1c),
+      ),
+      Destined.folder => (
+        Icons.folder_outlined,
+        const Color(0xff5a8fc7),
+        const Color(0xff28507f),
+      ),
+      Destined.address => (
+        Icons.link,
+        const Color(0xff6c6f7c),
+        const Color(0xff33353f),
+      ),
+      Destined.plugin => (
+        Icons.extension_outlined,
+        const Color(0xff3aa5a0),
+        const Color(0xff1d5558),
+      ),
+    };
+    return ExcludeSemantics(
+      child: ClipRSuperellipse(
+        borderRadius: BorderRadius.circular(UiCorner.card),
+        child: Container(
+          width: width,
+          height:
+              width * HelperPicture.shape.height / HelperPicture.shape.width,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [light, dark],
+            ),
+          ),
+          child: Center(child: WpGlyph(icon, size: 28, color: Colors.white)),
+        ),
+      ),
+    );
+  }
+}
+
+class _Diary extends StatelessWidget {
+  const _Diary(this.book, this.quote);
+  final HelperBook? book;
+  final String? quote;
+
+  static const _ink = Color(0xff3a2a1e);
+
+  @override
+  Widget build(BuildContext context) => switch (book) {
+    null => const _Mark(Icons.history_edu_outlined),
+    final book => Padding(
+      padding: const EdgeInsets.fromLTRB(26, 20, 26, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 0),
+        decoration: const BoxDecoration(
+          color: Color(0xfffbf5e9),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x40000000),
+              blurRadius: 14,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 7,
+          children: [
+            text(
+              book.title,
+              PhoneText.second.size,
+              weight: FontWeight.w700,
+              tracking: -.3,
+              height: 1.15,
+              color: _ink,
+              lines: 2,
+            ),
+            if (quote case final words?)
+              Expanded(
+                child: text(
+                  '“$words”',
+                  PhoneText.second.size,
+                  book: true,
+                  height: 1.25,
+                  color: _ink,
+                  lines: 4,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  };
 }
 
 class _Mark extends StatelessWidget {

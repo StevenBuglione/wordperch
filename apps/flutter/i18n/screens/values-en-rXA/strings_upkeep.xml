@@ -127,6 +127,10 @@
     <string name="updates_tonight">⟦Ýöûŕ šéŕʋéŕ ûþđåţéš ƀý îţšéļƒ ţöñîĝĥţ, öŕ ýöû çåñ ûþđåţé ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="updates_news">⟦Ŵĥåţ’š ñéŵ ŏñé⟧</string>
     <string name="updates_news_here">⟦Ñéŵ îñ ţĥîš ʋéŕšîöñ ŏñé ţŵ⟧</string>
+    <plurals name="updates_brought_back">
+        <item quantity="one">⟦%1$d ţĥîñĝ ţĥé ʋéŕšîöñ ƀéƒöŕé ĥåđ ñö þļåçé ƒöŕ îš ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</item>
+        <item quantity="other">⟦%1$d ţĥîñĝš ţĥé ʋéŕšîöñ ƀéƒöŕé ĥåđ ñö þļåçé ƒöŕ åŕé ƀåçķ. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧</item>
+    </plurals>
     <string name="updates_more">⟦Ŕéåđ ɱöŕé ŏñé⟧</string>
     <string name="updates_now">⟦Ûþđåţé ñöŵ ŏñé⟧</string>
     <string name="updates_automatic">⟦Ûþđåţé åûţöɱåţîçåļļý ŏñé ţŵ⟧</string>

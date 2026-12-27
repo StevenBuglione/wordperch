@@ -251,6 +251,17 @@ If the older release can open the database, only the program changes and everyth
 
 Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
 
+**What was left out returns with the next update.** The manager remembers which going back left something out. After the new version is ready it runs that version's `backup return-left-out` with the kept folder, says in one line what is back, and so does **Your server → Updates**. The rules are in `crates/store/src/writes/again.rs`:
+
+- Only what the older version had no place for: a kind of thing it had no table for, a column it lacked, or a value it refused. Everything else had come along when the server went back, so if it is missing now, somebody removed it.
+- A detail returns only to something nobody changed since. What was changed or removed on the older version stays that way, and nothing newer is overwritten.
+- Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
+- Access, agreements with an AI service, spending limits, TVs that were signed out, new loans and new automations never return by themselves.
+- Each kind returns once, and `returned.json` in the kept folder notes which. If the next version has no place for all of a kind either, that kind waits for a later one.
+- If it can't be done, the update still counts, the answer says why, and the next update tries again.
+
+This needs both the going back and the update to be done by a manager from build 290 or later. A manager is replaced after an update and stays when the server goes back. If the writes couldn't be added when the server went back, nothing returns by itself.
+
 **A TV that may not use a reader's AI, or only their plans,** is signed out when the older version doesn't know that choice, because that version would let it. The answer says how many TVs there were. They have to be connected again from the phone. TVs with everything allowed stay connected. This also holds if adding the writes fails.
 
 If adding the writes fails, the older database is exactly as it was in step 1. Going back still finishes, and the answer says what went wrong and where the writes are. The same happens when the newer release predates `backup go-back`: `backup export-since` then saves places, bookmarks, notes, highlights and study state, but not the Notebook or chats. In both cases the manager suggests `wordperch backup import-writes <file>` and doesn't run it. If the newer server can't run at all, the older one is asked. If neither can, the backup is put back as it was. The whole newer database is kept every time.
@@ -394,6 +405,8 @@ A setup that isn't finished ends with status 8.
 With `--nights-only` it moves the clock of each machine instead. A server updates by itself at night, waits while someone reads a book, and keeps the old version when the new one fails, with an alert for the admin. A reader, an admin who is only signed in, and an admin whose confirmation has run out are refused. Run this part by itself: the complete run leaves it out.
 
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
+
+With `--programs-only` it reads a book on a server whose Podman is missing, silent or broken. Then it adds a working Podman and keeps a stand-in AI program signed in through an update, a power cut and going back. [What that showed](agent-runtime.md#without-a-working-podman-and-through-an-update).
 
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 

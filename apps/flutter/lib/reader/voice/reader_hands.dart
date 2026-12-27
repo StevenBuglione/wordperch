@@ -74,6 +74,10 @@ class SessionHands implements ReaderHands {
     return playing;
   }
 
+  Future<void> readOn(ReaderPlace from) async {
+    if (await go(from)) await play();
+  }
+
   @override
   void pause() {
     reader.stopVoice?.call();

@@ -75,7 +75,8 @@ pub(in crate::api) fn forgotten<S: Services>(
     book: &str,
     now: i64,
 ) -> wordperch_store::Result<Vec<(String, i64)>> {
-    let pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    let mut pages = S::Notebook::forget_tidied::<Ports<S>>(db, reader, book, now * 1_000)?;
+    pages.extend(S::Notebook::forget_diary::<Ports<S>>(db, reader, book, now * 1_000)?);
     let recorded = S::LibraryRecordings::audiobooks_of(db, book)?;
     S::Audiobooks::forget(db, reader, &recorded)?;
     S::ReadingForget::forget_book(db, reader, book)?;

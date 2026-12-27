@@ -103,7 +103,7 @@ class ReaderApplication extends StatefulWidget {
   final ValueChanged<Uri>? navigate;
   final ValueChanged<Color>? wearPage;
   final bool systemBlur, browser, setupBegun;
-  final VoidCallback? changeServer;
+  final ServerChange? changeServer;
   final bool Function()? signInLost;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();

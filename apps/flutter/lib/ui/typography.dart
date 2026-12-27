@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'adaptive.dart';
 import 'tokens.dart';
 import 'tones.dart';
+import 'unbroken.dart';
 
 export 'tokens.dart' show PhoneText;
 
@@ -82,25 +83,28 @@ Widget text(
   TextAlign? align,
   PhoneText? phone,
 }) => Builder(
-  builder: (context) => Text(
-    title,
-    style: typeOn(
-      context,
-      size,
-      book: book,
-      label: label,
-      bold: bold,
-      tracking: tracking,
-      weight: weight,
-      color: color,
-      height: height,
-      optical: optical,
-      phone: phone,
-    ),
-    maxLines: lines,
-    textAlign: align,
-    overflow: lines == null ? null : TextOverflow.ellipsis,
-  ),
+  builder: (context) {
+    final words = Text(
+      title,
+      style: typeOn(
+        context,
+        size,
+        book: book,
+        label: label,
+        bold: bold,
+        tracking: tracking,
+        weight: weight,
+        color: color,
+        height: height,
+        optical: optical,
+        phone: phone,
+      ),
+      maxLines: lines,
+      textAlign: align,
+      overflow: lines == null ? null : TextOverflow.ellipsis,
+    );
+    return lines == 1 ? words : Unbroken.of(context, words);
+  },
 );
 
 TextStyle typeOn(

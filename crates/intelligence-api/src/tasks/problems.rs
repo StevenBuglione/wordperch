@@ -246,6 +246,7 @@ pub fn words(code: &str) -> &'static str {
         "ai_thread_busy" => "This chat is still answering. Wait for it to finish, or stop it.",
         "permission_denied" => crate::voice::AI_OFF,
         TV_OFF | TV_BY_USE_OFF => "Turn this on from your phone.",
+        "no_library" => "Your account has no library yet. Add books or connect a library first.",
         "sign_in_required" => "Your sign-in ended before the answer was ready. Sign in again.",
         "codex_voice_off" => "Voice is turned off on your server. Ask its owner to turn it on.",
         "codex_voice_unavailable" => "Voice isn't available right now. Try again in a few minutes.",

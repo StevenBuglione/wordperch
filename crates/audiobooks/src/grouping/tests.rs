@@ -245,3 +245,21 @@ fn numbers_in_names_are_read_carefully() {
     assert_eq!(names::without_disc("Tide [CD 03]"), "tide");
     assert_eq!(names::without_disc("Disc 1"), "disc 1");
 }
+
+#[test]
+fn a_number_in_a_series_counts_only_when_its_files_agree() {
+    let numbers = |told_by: [Option<f64>; 3]| {
+        let files = (1..).zip(told_by).map(|(part, series_number)| {
+            let told = Recording {
+                series_number,
+                ..told("Tide", "", Some(part))
+            };
+            heard(&format!("Tide/{part}.mp3"), told)
+        });
+        books(files.collect(), &[])[0].series_number
+    };
+    assert_eq!(numbers([None; 3]), None);
+    assert_eq!(numbers([Some(2.5); 3]), Some(2.5));
+    assert_eq!(numbers([None, Some(2.0), None]), Some(2.0));
+    assert_eq!(numbers([Some(1.0), Some(2.0), Some(3.0)]), None);
+}

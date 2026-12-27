@@ -109,10 +109,18 @@ pub struct Visits {
     pub finished: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Finish<'a> {
+    pub at: i64,
+    pub place: Option<&'a str>,
+}
+
 pub trait StatsCalls<D: Db> {
     fn visits(db: &D::Conn, principal: &str, book: &str, now: i64) -> Result<Visits, D::Failure>;
     fn stats(db: &D::Conn, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats, D::Failure>;
     fn change_finish(db: &D::Conn, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>, D::Failure>;
+    fn last_place(db: &D::Conn, principal: &str, book: &str) -> Result<Option<String>, D::Failure>;
+    fn read_again(db: &D::Conn, principal: &str, book: &str, since: Finish<'_>) -> Result<bool, D::Failure>;
     fn read_since(db: &D::Conn, millis: i64) -> Result<bool, D::Failure>;
     fn set_goals(db: &D::Conn, principal: &str, change: &GoalsChange, now: i64) -> Result<Goals, D::Failure>;
 }

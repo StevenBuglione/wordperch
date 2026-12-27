@@ -50,7 +50,7 @@ class ChatHub {
   final LibrarySession session;
   final ValueChanged<String>? opened;
   final ReadAt? read;
-  final ValueChanged<CatalogBook>? listen;
+  final HearFrom? listen;
   final OpenBook? page;
   final NotesDoors Function()? notes;
   PagePassage? _passage;
@@ -258,15 +258,21 @@ class ChatHub {
     CatalogBook? book,
     String? question,
     bool askNow = false,
+    ChatAttachment? about,
   }) async {
     if (id != null) return desk.open(id);
     if (desk.opens) await desk.opened;
-    if (question != null && askNow) {
+    if (about != null || question != null && askNow) {
       desk.begin(book);
     } else if (book != null) {
       desk.startIn(book);
     } else {
       desk.fresh();
+    }
+    if (about != null && !desk.chat.busy) {
+      await Future<void>.value();
+      desk.attach(about);
+      desk.focus.requestFocus();
     }
     if (question == null) return;
     if (!askNow) return desk.write(question);
@@ -289,6 +295,7 @@ class ChatRoute extends StatefulWidget {
     this.book,
     this.question,
     this.askNow = false,
+    this.about,
     super.key,
   }) : hub = null,
        leave = null;
@@ -298,6 +305,7 @@ class ChatRoute extends StatefulWidget {
       thread = null,
       book = null,
       question = null,
+      about = null,
       askNow = false;
 
   final ChatHub? hub;
@@ -306,6 +314,7 @@ class ChatRoute extends StatefulWidget {
   final String? thread, question;
   final CatalogBook? book;
   final bool askNow;
+  final ChatAttachment? about;
 
   @override
   State<ChatRoute> createState() => _ChatRouteState();
@@ -350,6 +359,7 @@ class _ChatRouteState extends State<ChatRoute> {
         book: widget.book,
         question: widget.question,
         askNow: widget.askNow,
+        about: widget.about,
       ),
     );
   }

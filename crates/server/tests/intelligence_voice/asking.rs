@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Kept, Source, Typed};
 
-use crate::actions::{NAMED, ONLY_NAMED, Session, kept, library, reading};
+use crate::actions::{Session, kept, library, reading};
+use crate::chapters::{NAMED, ONLY_NAMED};
 use crate::world::{World, run};
 
 type Pending = JoinHandle<Answer>;

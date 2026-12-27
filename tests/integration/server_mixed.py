@@ -384,6 +384,85 @@ def open_account_went_back(server, before, left_out):
         assert any(one.startswith("AI accounts that may still be open at their provider: ") for one in left_out), left_out
 
 
+def finishes_a_book(server):
+    """A book marked as finished."""
+    book = done(server.machine, "jar", "GET", "books")["books"][0]["id"]
+    now = int(server.machine.run("date +%s")) - 60
+    done(server.machine, "jar", "POST", "me/stats/finishes", {"bookId": book, "to": now})
+    found = finished(server)
+    assert found[book] == [now], found
+    return found
+
+
+def finished(server):
+    return {book["bookId"]: book["finishes"] for book in done(server.machine, "jar", "GET", "me/stats")["books"] if book["finishes"]}
+
+
+LINKS = "SELECT id, removed_at IS NOT NULL, why, quote, other_quote FROM notebook_pair ORDER BY id"
+LINKED = [["link-kept", 0, "Both wait for a light.", "The first words.", "The other words."], ["link-removed", 1, "", "", ""]]
+LINKED_PAGES = ("About the first book", "About the second book")
+
+
+def knows_links(server):
+    return server.wp.sql("SELECT count(*) FROM sqlite_master WHERE name='notebook_pair'") == [[1]]
+
+
+def links_two_books(server):
+    """What build 289 brought: lines in the notes on two books that belong together. A model finds them, so they go into the
+    database by hand. The person then removes one of the two."""
+    ask = lambda method, path, body=None: done(server.machine, "jar", method, path, body)
+    read = server.wp.sql("SELECT DISTINCT e.id, e.series_id FROM reading_checkpoint p JOIN reading_edition e ON e.id=p.edition_id "
+                         "ORDER BY 1")
+    assert len(read) == 2, read
+    for page, title, (_, book) in zip(("first-page", "second-page"), LINKED_PAGES, read):
+        ask("POST", "me/notebook/pages", {"operationId": "make-" + page, "id": page, "title": title, "book": book, "blocks": [
+            {"id": f"line-{number}", "kind": "paragraph", "text": f"Line {number} of the {page}."} for number in (1, 2)]})
+    source = lambda edition, book: json.dumps({"kind": "passage", "book": book, "edition": edition, "href": "a.xhtml",
+                                               "start": 0, "end": 1, "chapter": 1})
+    places = json.dumps([{"book": book, "edition": edition, "section": 0, "offset": 0} for edition, book in read])
+    (first, one), (second, other) = read
+    for name, line in (("link-kept", 1), ("link-removed", 2)):
+        words = [name, "first-page", f"line-{line}", one, source(first, one), "The first words.", "second-page",
+                 f"line-{line}", other, source(second, other), "The other words.", "Both wait for a light.", places]
+        held = ",".join("'" + word + "'" for word in words)
+        server.wp.sql("INSERT INTO notebook_pair(principal_id,id,page_id,block_id,book_id,source,quote,other_page_id,"
+                      "other_block_id,other_book_id,other_source,other_quote,why,places,created_at) "
+                      f"SELECT principal_id,{held},1800000000000 FROM notebook_page WHERE id='first-page'")
+    shown = ask("GET", "me/notebook/pages/first-page")["pairs"]
+    assert len(shown) == 2, shown
+    ask("DELETE", "me/notebook/pairs/link-removed")
+    links_are_whole(server)
+
+
+def links_are_whole(server):
+    """One link is shown with its words. The removed one is remembered without them, so it is never made again."""
+    assert server.wp.sql(LINKS) == LINKED, server.wp.sql(LINKS)
+    shown = done(server.machine, "jar", "GET", "me/notebook/pages/first-page")["pairs"]
+    assert [pair["id"] for pair in shown] == ["link-kept"], shown
+
+
+def links_went_back(server, left_out):
+    """They are there as they were, or the answer names them."""
+    named = [one for one in left_out if one.startswith("notes on two books that belong together: ")]
+    if knows_links(server):
+        assert not named, left_out
+        links_are_whole(server)
+    else:
+        assert len(named) == 1 and "(2)" in named[0], left_out
+
+
+def updates_again(machine, wp, server, three, file, say):
+    """The same newer version once more. What the older one had no place for returns by itself, and the kept file adds nothing."""
+    notes = [note["message"] for note in wp.ask("update --file three.tar --unsigned")["notes"]]
+    server.whole(three, 40)
+    assert any("had no place for are back" in note for note in notes), notes
+    links_are_whole(server)
+    said = json.loads(machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(file)}").splitlines()[-1])
+    assert not said["applied"] and not said["removed"], said
+    say(f"updated again: {' '.join(notes)} Adding the kept file after that changed nothing")
+    links_are_whole(server)
+
+
 def leaves(app, words):
     """The connection goes while a page of the Notebook is open, and the person writes on."""
     app.away(True)
@@ -494,6 +573,10 @@ def check(machine, wp, files, book, work):
             watches_and_adds_dates(server)
         helper = keeps_a_helper(server) if has_helpers(server) else None
         account = leaves_an_account_open(server) if knows_open_accounts(server) else None
+        done_books = finishes_a_book(server)
+        links = knows_links(server)
+        if links:
+            links_two_books(server)
         leaves(new, " Written while the server went back.")
         furthest = server.lantern()
         kept = wp.ask("rollback")["kept"]
@@ -513,6 +596,12 @@ def check(machine, wp, files, book, work):
             helper_went_back(server, helper, left_out)
         if account:
             open_account_went_back(server, account, left_out)
+        if links:
+            links_went_back(server, left_out)
+        assert finished(server) == done_books, "a finished book didn't come back"
+        if links:
+            for title in LINKED_PAGES:
+                assert len(server.notes()[title]) == 2, server.notes()
         assert server.lantern() == furthest, "the place from after the update didn't come back"
         back = {title: " ".join(lines) for title, lines in server.notes().items()}
         for title in ("Open old app, new server", "Old app, new server", "New app, new server"):
@@ -533,4 +622,8 @@ def check(machine, wp, files, book, work):
         new.went_well(NOT_YET)
         say("the new app, opened again, worked with the old server")
         browser.close()
+        if links and not knows_links(server):
+            updates_again(machine, wp, server, three, kept["file"], say)
+            wp.ask("rollback")
+            server.whole(one, 40)
     with_a_full_disk(machine, wp, server, one, three)

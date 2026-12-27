@@ -1,3 +1,4 @@
+mod diary;
 mod keeping;
 mod noticing;
 mod sharing;

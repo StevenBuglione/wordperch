@@ -98,6 +98,7 @@ files = [
   "tests/integration/server_journey.py",
   "tests/integration/server_mixed.py",
   "tests/integration/server_nights.py",
+  "tests/integration/server_programs.py",
   "tests/integration/server_releases.py",
   "tests/integration/server_requests.py",
   "tests/integration/server_secure.py",
@@ -201,6 +202,10 @@ files = [
 ]
 
 [[by_hand]]
+why = "looks through the throwaway server of tools/dev/one-sitting in a real browser, and that server has to be up"
+files = ["tests/integration/one_sitting.py"]
+
+[[by_hand]]
 why = "measures speed and memory with a folder of 20,000 tracks, and checks nothing"
 files = ["tests/integration/music_scan.py"]
 
@@ -262,6 +267,10 @@ files = [
   "tests/integration/server_takeover.py",
   "tests/integration/sitting_machine.py",
 ]
+
+[[by_hand]]
+why = "needs ffmpeg, which the builders don't have; the tags and the order each have their own Rust tests"
+files = ["tests/integration/series_order.py"]
 
 [[by_hand]]
 why = "asks Safari in an iPhone simulator, which only the Mac has"
