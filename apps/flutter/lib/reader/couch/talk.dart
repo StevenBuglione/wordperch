@@ -319,6 +319,7 @@ class CouchTalkState extends State<CouchTalk> {
                 )
               else
                 CouchAnswer(
+                  widget.session,
                   message,
                   widget.session.activity?.state.tasks[message['task']],
                   open: _open,

@@ -1,4 +1,5 @@
 mod acts;
+mod helpers;
 mod note_rules;
 mod pages;
 mod service;
@@ -6,6 +7,7 @@ mod shelves;
 mod turn;
 
 pub use acts::{ACTS_INSTRUCTIONS, acting_tools};
+pub use helpers::HELPERS_INSTRUCTIONS;
 pub use pages::PAGES_INSTRUCTIONS;
 use serde_json::{Map, Value, json};
 pub use turn::{
@@ -503,6 +505,7 @@ pub fn explain(reason: &str) -> String {
             .or_else(|| explain_shelves(reason))
             .or_else(|| explain_pages(reason))
             .or_else(|| explain_rules(reason))
+            .or_else(|| helpers::explain_helpers(reason))
         {
             Some(text) => text,
             None => return format!("WordPerch couldn't do that ({reason})."),
