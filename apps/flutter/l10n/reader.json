@@ -6207,6 +6207,14 @@
     "en": "When you talk, your voice and passages you’ve read go to %1$s.",
     "es": "Cuando hablas, tu voz y pasajes que ya leíste se envían a %1$s."
   },
+  "talkTermsBook": {
+    "en": "This call is about %1$s. End stops it at any time.",
+    "es": "Esta llamada es sobre %1$s. Terminar la detiene en cualquier momento."
+  },
+  "talkTerms": {
+    "en": "End stops the call at any time.",
+    "es": "Terminar detiene la llamada en cualquier momento."
+  },
   "talkAnsweredBy": {
     "en": "Questions about your books are answered by your %1$s account.",
     "es": "Las preguntas sobre tus libros las responde tu cuenta de %1$s."
