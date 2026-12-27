@@ -129,7 +129,7 @@ accept: */*
 host: <the address's host>
 ```
 
-There is no version, ID, address of the server, name of a program, cookie or referring page, also after a redirect. The choice is made on this computer from a list that is the same for everyone. Whoever runs the address sees what every download shows: the network address it came from and the time. An update then downloads one bundle, whose name says the version and processor. `looking_for_updates_sends_a_plain_download_and_nothing_else` in [`crates/manager/tests/releases.rs`](../../../crates/manager/tests/releases.rs) compares every byte.
+There is no version, ID, address of the server, name of a program, cookie or referring page, also after a redirect. The choice is made on this computer from a list that is the same for everyone. Whoever runs the address sees what every download shows: the network address it came from and the time. An update then downloads one bundle, whose name says the version and processor. `looking_for_updates_sends_a_plain_download_and_nothing_else` in [`crates/manager/tests/releases.rs`](../../../crates/manager/tests/releases.rs) compares every byte. The server's own look for a newer version at GitHub, which other installations use, is off here (`WORDPERCH_UPDATE_CHECK=off`).
 
 ### The install command
 
