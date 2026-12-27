@@ -78,7 +78,7 @@ fn arrived(store: &Store, token: &str, kind: &str, name: &str) -> devices::Arriv
         user_agent: None,
     });
     store
-        .write(|tx| devices::arrived(tx, token, None, &described, NOW))
+        .write(|tx| devices::arrived(tx, token, &[], &described, NOW))
         .unwrap()
         .unwrap()
 }
@@ -290,7 +290,7 @@ fn a_browser_that_signs_in_again_replaces_its_own_earlier_sign_in_only() {
     };
     let sign_in = |token: &str, replaced: &str| {
         store
-            .write(|tx| devices::arrived(tx, token, Some(replaced), &browser, NOW))
+            .write(|tx| devices::arrived(tx, token, &[verifier(replaced)], &browser, NOW))
             .unwrap()
             .unwrap()
     };
