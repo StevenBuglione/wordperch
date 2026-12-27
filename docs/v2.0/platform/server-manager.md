@@ -256,6 +256,7 @@ Left-out reader writes stay in `writes.json`. The answer names them in plain wor
 - Only what the older version had no place for: a kind of thing it had no table for, a column it lacked, or a value it refused. Everything else had come along when the server went back, so if it is missing now, somebody removed it.
 - A detail returns only to something nobody changed since. What was changed or removed on the older version stays that way, and nothing newer is overwritten.
 - Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
+- The line counts only what a reader can see again. A remembered removal isn't counted, and if nothing else returned, the update says nothing.
 - Access, agreements with an AI service, spending limits, TVs that were signed out, new loans and new automations never return by themselves.
 - Each kind returns once, and `returned.json` in the kept folder notes which. If the next version has no place for all of a kind either, that kind waits for a later one.
 - If it can't be done, the update still counts, the answer says why, and the next update tries again.

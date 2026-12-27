@@ -69,7 +69,7 @@ class _KavitaMoveState extends State<KavitaMove> {
     final archived = widget.review['archived'] as Json;
     String count(String name) => shownNumber(context, archived[name] as int);
     return PhoneOwnerStyle(
-      child: PhoneSettingsPage(w.ownerLibraryMove, rides: true, [
+      child: PhoneSettingsPage(w.ownerLibraryMove, pictured: true, [
         _head(context),
         SettingsGroup(title: w.ownerLibraryMoveChanges, [
           SettingsLine(

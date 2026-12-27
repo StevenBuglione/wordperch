@@ -455,7 +455,7 @@ def updates_again(machine, wp, server, three, file, say):
     """The same newer version once more. What the older one had no place for returns by itself, and the kept file adds nothing."""
     notes = [note["message"] for note in wp.ask("update --file three.tar --unsigned")["notes"]]
     server.whole(three, 40)
-    assert any("had no place for are back" in note for note in notes), notes
+    assert notes == ["1 thing the version before had no place for is back: notes on two books that belong together."], notes
     links_are_whole(server)
     said = json.loads(machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(file)}").splitlines()[-1])
     assert not said["applied"] and not said["removed"], said
