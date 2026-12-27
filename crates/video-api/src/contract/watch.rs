@@ -4,7 +4,7 @@ use std::ops::Deref;
 use wordperch_core::db::Db;
 
 use super::shelf::{Bench, Lab, clip, film, playing};
-use super::{BOOK, CONNECTION, FILES, OTHER_READER, READER, held, shelf};
+use super::{BOOK, CONNECTION, FILES, OTHER_FILES, OTHER_READER, READER, held, shelf};
 use crate::{
     Card, Contents, Description, Entry, FilePlace, Kind, Mark, Order, Page, Picture, PictureKind, Relation, Report,
     Shelf, Subject, Viewer,
@@ -249,6 +249,114 @@ where
         episodes.is_some_and(|all| all.len() == 3 && all.iter().all(|one| one.place.is_some())),
         "a list read again keeps every place"
     );
+    Ok(())
+}
+
+pub fn an_episode_given_another_number_stays_the_same<D: Db, V: Lab<D>>(tx: &D::Tx<'_>) -> Result<(), String>
+where
+    D::Failure: Debug,
+    for<'c> D::Tx<'c>: Deref<Target = D::Conn>,
+{
+    let bench = Bench::<D, V>::sharing(tx, &[FILES, OTHER_FILES]);
+    let mine = bench.viewer(READER, None);
+    bench.begin(FILES, &[READER])?;
+    bench.begin(OTHER_FILES, &[READER])?;
+    let named = || {
+        let mut entries = series("a", "Archipelago", 2);
+        entries.iter_mut().take(1).for_each(|whole| {
+            whole.item.identifiers = film("a", "Archipelago", 2020, &["tt0000001"]).item.identifiers;
+        });
+        entries
+    };
+    bench.change(FILES, named(), &[])?;
+    let whole = bench.all(READER)?.remove(0).work;
+    let episodes = || -> Result<Vec<(Option<u32>, String)>, String> {
+        let about = held("about", V::about(tx, mine, &whole))?.ok_or("the series is there")?;
+        let all = about.seasons.into_iter().flat_map(|season| season.episodes);
+        Ok(all
+            .map(|one| (one.within.and_then(|within| within.episode), one.work))
+            .collect())
+    };
+    let first = episodes()?.remove(0).1;
+    bench.watch(&first, HOUR / 2, 10)?;
+    let moved = || vec![part("a-e1", Kind::Episode, "a-s1", 5)];
+    bench.change(FILES, moved(), &[])?;
+    let after = episodes()?;
+    assert_eq!(after.len(), 2, "{after:?}");
+    assert_eq!(
+        after.last(),
+        Some(&(Some(5), first.clone())),
+        "it moved behind the other one"
+    );
+    let going = bench.going(READER)?;
+    assert_eq!(going.first().map(|card| card.work.as_str()), Some(first.as_str()));
+
+    bench.change(OTHER_FILES, moved_series(named()), &[])?;
+    assert_eq!(bench.all(READER)?.len(), 1, "the identifier joins both copies");
+    assert_eq!(episodes()?.last(), Some(&(Some(5), first.clone())));
+    bench.change(FILES, vec![part("a-e1", Kind::Episode, "a-s1", 1)], &[])?;
+    let apart = episodes()?;
+    assert_eq!(
+        apart.last(),
+        Some(&(Some(5), first.clone())),
+        "the other copy keeps its place"
+    );
+    assert!(
+        apart
+            .first()
+            .is_some_and(|(number, work)| *number == Some(1) && *work != first),
+        "{apart:?}"
+    );
+    Ok(())
+}
+
+fn moved_series(mut entries: Vec<Entry>) -> Vec<Entry> {
+    entries.retain(|entry| entry.item.id != "a-e1");
+    entries.push(part("a-e1", Kind::Episode, "a-s1", 5));
+    entries
+}
+
+pub fn an_episode_borrows_the_pictures_it_lacks<D: Db, V: Lab<D>>(tx: &D::Tx<'_>) -> Result<(), String>
+where
+    D::Failure: Debug,
+    for<'c> D::Tx<'c>: Deref<Target = D::Conn>,
+{
+    let bench = Bench::<D, V>::new(tx);
+    let mine = bench.viewer(READER, None);
+    bench.begin(FILES, &[READER])?;
+    let drawn = |kind, stamp: &str| Picture {
+        kind,
+        place: FilePlace {
+            folder: "folder".to_owned(),
+            path: format!("{stamp}.jpg"),
+            stamp: stamp.to_owned(),
+        },
+    };
+    let mut entries = series("a", "Archipelago", 1);
+    for entry in &mut entries {
+        entry.pictures = match entry.item.kind {
+            Kind::Series => vec![
+                drawn(PictureKind::Poster, "series"),
+                drawn(PictureKind::Backdrop, "sea"),
+                drawn(PictureKind::Still, "unused"),
+            ],
+            Kind::Season => vec![drawn(PictureKind::Poster, "season")],
+            Kind::Film | Kind::Episode => vec![drawn(PictureKind::Still, "still")],
+            Kind::Collection | Kind::Clip => Vec::new(),
+        };
+    }
+    bench.change(FILES, entries, &[])?;
+    let whole = bench.all(READER)?.remove(0).work;
+    let about = held("about", V::about(tx, mine, &whole))?.ok_or("the series is there")?;
+    let episode = about.next.ok_or("it starts with its first episode")?;
+    for (kind, stamp) in [
+        (PictureKind::Still, "still"),
+        (PictureKind::Poster, "season"),
+        (PictureKind::Backdrop, "sea"),
+    ] {
+        let found = held("picture", V::picture(tx, mine, &episode, kind))?.map(|(_, place)| place.stamp);
+        assert_eq!(found.as_deref(), Some(stamp), "{kind:?}");
+    }
     Ok(())
 }
 
