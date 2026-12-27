@@ -66,6 +66,71 @@ void main() {
     }, screen: _phone);
   });
 
+  void arriving(String name, Future<void> Function(PhoneTour tour) body) =>
+      testWidgets(name, (tester) {
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        return PhoneTour.run(tester, (tour) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(accessibleNavigation: true);
+          await tester.pump();
+          await reachFocusChapterEnd(tour);
+          await tester.pump(const Duration(milliseconds: 1900));
+          expect(find.text('Continue'), findsWidgets);
+          expect(find.text('Look back'), findsNothing);
+          await body(tour);
+        }, screen: _phone);
+      });
+
+  Future<void> optionsJoin(WidgetTester tester) async {
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Look back'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  }
+
+  arriving('a finger on Continue is kept while the other choices join', (
+    tour,
+  ) async {
+    final tester = tour.tester, r = tour.focused, at = r.section;
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Continue').first),
+    );
+    await optionsJoin(tester);
+    await finger.up();
+    await _wait(tester, 2);
+    expect(r.section, at + 1);
+    r.pause();
+  });
+
+  arriving('a screen reader stays on Continue while the other choices join', (
+    tour,
+  ) async {
+    final tester = tour.tester, reading = tester.ensureSemantics();
+    await tester.pump();
+    final button = find.bySemanticsLabel('Continue');
+    final before = tester.getSemantics(button);
+    await optionsJoin(tester);
+    expect(tester.getSemantics(button).id, before.id);
+    expect(before.attached, isTrue);
+    reading.dispose();
+  });
+
+  arriving('the keyboard stays on Continue while the other choices join', (
+    tour,
+  ) async {
+    final tester = tour.tester;
+    final node = Focus.of(tester.element(find.text('Continue').first))
+      ..requestFocus();
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+    await optionsJoin(tester);
+    expect(node.hasPrimaryFocus, isTrue);
+    expect(Focus.of(tester.element(find.text('Continue').first)), same(node));
+  });
+
   turn('the play key goes on instead of starting over', (tour) async {
     final r = tour.focused, at = r.section;
     r.toggle();
