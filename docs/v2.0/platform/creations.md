@@ -177,7 +177,7 @@ who has been that far.**
 ## Whose it is
 
 - A helper belongs to one reader. Nobody else sees it, its lists or its history, and that includes the admin.
-- **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off, as notes do.
+- **A shared TV** shows one only after its reader said yes to the TV for that helper. It starts off.
 - **When someone else takes over the TV**, the rows of the one before leave with them, and what was still on its way is
   thrown away. A helper goes on working for its reader while the TV shows someone else's things.
 - In the TV's pause view, a reader's helpers add **one** pill beside the ones that are there and never replace any. With two or
@@ -277,6 +277,7 @@ about 2 KB. Otherwise only the file is offered, because nothing goes through a s
 | **One page, its own** | The server makes the page with the first entry and remembers it with the helper, so no request and no helper file can name another page. If the reader deletes it, or it's full, the helper pauses, says why, and starts a new page only when it's turned on again. |
 | **Taking an entry back** | Removes that entry and nothing else. An entry the reader changed, or wrote under, stays, and they're told so. Forgetting a book takes its entry out too. |
 | **A book finished twice** | Gets a second entry only when at least half of it was read since the last one, going by the places saved while turning pages and the words read in Focus. Marking it again adds nothing. Listening to an audiobook, reading pages on the TV and reading outside WordPerch leave no such trace, so a second time that way isn't noticed. |
+| **The diary on a TV** | Is a page in the notes like any other, with no rule of its own: a TV paired with the reader shows it wherever it shows their other notes. The helper has nothing for the TV's Home, so its page has no switch for the TV. |
 | **Books kept from AI** | May be in the diary, because nothing leaves the server. An AI that reads the page doesn't get their titles or lines. |
 | **Sent elsewhere** | The reader's automations stand below their helpers, each as one sentence, with a word when it's paused or the last one didn't arrive. A tap opens the page under Settings that was there before. How they send hasn't changed. |
 | **The clock** | The phone tells the server its time zone when helpers are opened or shown on Home. When clocks go forward over a helper's time it runs at the first minute that exists. When they go back it runs once. |

@@ -223,6 +223,8 @@ async fn a_paired_tv_shows_the_diary_like_any_other_page() {
     let (shelves, own) = Shelves::with_a_diary(1).await;
     let page = shelves.finished(&own, "carmilla").await;
     shelves.stocked.pair_a_tv();
+    let (status, _) = shelves.ask("PATCH", &own, json!({ "onTv": true })).await;
+    assert_eq!(status, 422, "it has no rule of its own");
     let id = page["card"]["diary"]["page"].as_str().unwrap();
     let (status, listed) = shelves.on_the_tv("GET", "display/me/notebook", Value::Null).await;
     assert_eq!((status, listed.to_string().contains(id)), (200, true));

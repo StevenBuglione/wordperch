@@ -108,6 +108,9 @@ fn edited<S: Services>(db: &Connection, opened: &Opened, id: &str, edit: &t::Hel
     let principal = opened.reader.grant.id.as_str();
     let helper = opened.one::<S>(db, id)?;
     let now = now();
+    if edit.on_tv.is_some() && diary::writes(&Made::of::<S>(&helper)?.creation) {
+        return Err(Error::Failure(INVALID));
+    }
     let turned = match &edit.changes {
         None => None,
         Some(changes) => {

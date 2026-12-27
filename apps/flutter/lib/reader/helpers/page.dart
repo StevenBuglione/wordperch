@@ -396,11 +396,12 @@ class _HelperPageState extends State<HelperPage> {
         (on) => unawaited(_edit(HelperEdit(on: on))),
         subtitle: line,
       ),
-      PhoneToggle(
-        words.helpersOnTv,
-        helper.onTv,
-        (on) => unawaited(_edit(HelperEdit(onTv: on))),
-      ),
+      if (helper.card.diary == null)
+        PhoneToggle(
+          words.helpersOnTv,
+          helper.onTv,
+          (on) => unawaited(_edit(HelperEdit(onTv: on))),
+        ),
       if (helper.messages case final most?)
         Builder(
           builder: (row) => PhoneRow(

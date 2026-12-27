@@ -48,6 +48,7 @@ trait Notebook< D : Db >::fn diary (db : & D :: Conn , reader : & str , page : &
 trait Notebook< D : Db >::fn drafted < P : Ports < D > > (db : & D :: Conn , reader : & str , writing : & Writing) -> Result < Edits , D :: Failure >
 trait Notebook< D : Db >::fn export < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < Value , D :: Failure >
 trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > ,) -> Result < Vec < Markdown > , D :: Failure >
+trait Notebook< D : Db >::fn forget_diary < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
 trait Notebook< D : Db >::fn forget_tidied < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
 trait Notebook< D : Db >::fn has_room_for_a_page (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 trait Notebook< D : Db >::fn history (db : & D :: Conn , reader : & str , page : & str , before : Option < i64 >) -> Result < NotePageHistory , D :: Failure >
