@@ -14,9 +14,13 @@ import '../cover_grid.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../search/library_answers.dart';
+import '../search/library_find.dart';
 import '../settings/heading.dart';
 import '../shelves.dart';
+import '../wide/arrows.dart';
 import '../wide/column.dart';
+import '../wide/find_field.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
 
@@ -46,6 +50,27 @@ class _ShelfPageView extends State<ShelfPageView> {
   int wpm = 0;
   String? cursor;
   int revision = 0;
+  late final find = LibraryFind(
+    widget.session,
+    within: widget.list
+        ? FindIn.books(books)
+        : FindIn.shelf('all', shelf: widget.id),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    find.addListener(_found);
+  }
+
+  @override
+  void dispose() {
+    find.dispose();
+    super.dispose();
+  }
+
+  void _found() => setState(() {});
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -156,6 +181,7 @@ class _ShelfPageView extends State<ShelfPageView> {
         !widget.list &&
         !widget.session.api.isDisplay &&
         info['mine'] != false;
+    final finds = d.abreast && info != null && (total ?? 0) > 0;
     return Subpage.flowing(
       (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
       (context) => CustomScrollView(
@@ -213,35 +239,52 @@ class _ShelfPageView extends State<ShelfPageView> {
                         ],
                       ),
                     ],
+                    if (finds) ...[
+                      gap(18),
+                      SizedBox(
+                        width: 340,
+                        child: FindField(
+                          findHint(context.words, find.within),
+                          field: find.input,
+                          glass: false,
+                          changed: find.type,
+                          entered: () => find.type(find.input.text, now: true),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-          CoverGrid(widget.session, books, widget.open, framed: true),
-          SliverToBoxAdapter(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: busy
-                    ? const CircularProgressIndicator.adaptive()
-                    : failure != null
-                    ? Notice(
-                        humanError(failure!),
-                        retry: () =>
-                            load(more: books.isNotEmpty && cursor != null),
-                      )
-                    : cursor != null
-                    ? action(
-                        context.words.libraryShowMore,
-                        Icons.expand_more,
-                        () => load(more: true),
-                      )
-                    : books.isEmpty && info != null
-                    ? Notice(empty(info))
-                    : const SizedBox.shrink(),
+          if (finds && find.searching)
+            ArrowReach(LibraryAnswers(widget.session, find, widget.open))
+          else ...[
+            CoverGrid(widget.session, books, widget.open, framed: true),
+            SliverToBoxAdapter(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: busy
+                      ? const CircularProgressIndicator.adaptive()
+                      : failure != null
+                      ? Notice(
+                          humanError(failure!),
+                          retry: () =>
+                              load(more: books.isNotEmpty && cursor != null),
+                        )
+                      : cursor != null
+                      ? action(
+                          context.words.libraryShowMore,
+                          Icons.expand_more,
+                          () => load(more: true),
+                        )
+                      : books.isEmpty && info != null
+                      ? Notice(empty(info))
+                      : const SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
+          ],
           const SliverToBoxAdapter(child: CollectionClearance()),
         ],
       ),

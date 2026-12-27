@@ -35,7 +35,7 @@ class WideFrame extends StatelessWidget {
   final LibrarySession session;
   final Widget light, child;
   final Widget? leading, trailing, account, held, composer;
-  final double? heldWidth;
+  final double Function(double width)? heldWidth;
   final HeldSeat? seat;
   final VoidCallback? escape;
 
@@ -77,6 +77,14 @@ class WideFrame extends StatelessWidget {
     final drop = !open && tabs.crowded ? WideTabs.height + 8 : 0.0;
     final held = composer == null ? this.held : null;
     final seat = this.seat?.call(width, around.textScaler.scale(17) / 17);
+    final slot = seat?.width ?? width;
+    final widest = switch (heldWidth) {
+      final most? => math.min(most(slot), slot - 2 * WideRoom.side(slot)),
+      null => room.besides ? 480.0 : 440.0,
+    };
+    final apart = (around.size.width - tabs.bar) / 2 - WideRoom.side(width);
+    final badge = drop > 0 && apart >= _bar + 10 ? account : null;
+    final placed = open || badge != null;
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -120,8 +128,8 @@ class WideFrame extends StatelessWidget {
                     DockScroll(
                       child: DockScroll.content(
                         PhoneChrome(
-                          button: open ? null : account,
-                          homeActions: open ? null : account,
+                          button: placed ? null : account,
+                          homeActions: placed ? null : account,
                           clearance:
                               below + foot + (held == null ? 0 : _bar + 14),
                           status: clock + pad + drop,
@@ -177,6 +185,12 @@ class WideFrame extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (badge case final mine?)
+                        PositionedDirectional(
+                          end: edge,
+                          top: first + _drop,
+                          child: _turn(3, mine),
+                        ),
                       if (leading case final tool?)
                         PositionedDirectional(
                           start: start + edge,
@@ -192,15 +206,12 @@ class WideFrame extends StatelessWidget {
                       if (composer case final field?)
                         PositionedDirectional(
                           start: start + (seat?.start ?? 0),
-                          width: seat?.width ?? width,
+                          width: slot,
                           top: first,
                           bottom: foot,
                           child: MediaQuery(
                             data: around.copyWith(
-                              size: Size(
-                                seat?.width ?? width,
-                                around.size.height,
-                              ),
+                              size: Size(slot, around.size.height),
                             ),
                             child: _turn(5, field),
                           ),
@@ -208,14 +219,11 @@ class WideFrame extends StatelessWidget {
                       if (held case final bar?)
                         PositionedDirectional(
                           start: start + (seat?.start ?? 0),
-                          width: seat?.width ?? width,
+                          width: slot,
                           bottom: foot,
                           child: Center(
                             child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    heldWidth ?? (room.besides ? 480 : 440),
-                              ),
+                              constraints: BoxConstraints(maxWidth: widest),
                               child: _turn(5, bar),
                             ),
                           ),

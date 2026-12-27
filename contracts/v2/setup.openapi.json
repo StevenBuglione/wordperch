@@ -17175,6 +17175,11 @@
           "manage": {
             "type": ["string", "null"],
             "description": "The provider's page where the reader sees and ends the access. Null when none is known."
+          },
+          "history": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/AiSignInEvent"},
+            "description": "This reader's latest sign-ins and sign-outs of this account, newest first, at most six. They stay after the account is disconnected. Empty on a TV."
           }
         }
       },
@@ -17552,6 +17557,14 @@
         "description": "What a run sent, and to whom by name.",
         "required": ["destination"],
         "properties": {"passages": {"type": "integer"}, "notes": {"type": "integer"}, "destination": {"type": "string"}}
+      },
+      "AiSignInEvent": {
+        "type": "object",
+        "required": ["what", "at"],
+        "properties": {
+          "what": {"type": "string", "enum": ["signed_in", "signed_out", "refused"]},
+          "at": {"type": "integer", "format": "int64"}
+        }
       },
       "AiSignInProgress": {
         "type": "object",

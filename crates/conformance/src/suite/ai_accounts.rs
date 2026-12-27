@@ -167,6 +167,7 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
     signed_out(cx, &Method::DELETE, &path, None)?;
     let tv = tv(cx)?;
     refused(&cx.client.delete(As::Cookie(&tv), &path)?, 401, "sign_in_required")?;
+    latest(cx, &tv, "signed_in")?;
     let removed = cx.client.delete(cx.reader(), &path)?.expect(200)?;
     let left = removed.json()?;
     ensure!(left.at("provider") == "openrouter", "{:?}", removed.body);
@@ -175,6 +176,7 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
         "{:?}",
         removed.body
     );
+    latest(cx, &tv, "signed_out")?;
     let again = cx.client.delete(cx.reader(), &path)?.expect(200)?;
     ensure!(again.json()?.at("access").is_null(), "{:?}", again.body);
     let after = cx.client.get(cx.reader(), BASE)?.expect(200)?;
@@ -190,6 +192,16 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "ai_provider_not_found",
     )?;
+    Ok(())
+}
+
+fn latest(cx: &Context<'_>, tv: &str, what: &str) -> anyhow::Result<()> {
+    let mine = cx.client.get(cx.reader(), BASE)?.expect(200)?;
+    let events: &Value = mine.json()?.at("connections").at(0).at("history");
+    ensure!(events.at(0).at("what") == what, "{events}");
+    let shown = cx.client.get(As::Cookie(tv), BASE)?.expect(200)?;
+    let events: &Value = shown.json()?.at("connections").at(0).at("history");
+    ensure!(events == &json!([]), "a TV shows no history: {events}");
     Ok(())
 }
 

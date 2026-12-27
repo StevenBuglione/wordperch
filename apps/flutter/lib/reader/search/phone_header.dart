@@ -137,8 +137,10 @@ class _PhoneSearchViewState extends State<PhoneSearchView> {
                     alignment: AlignmentDirectional.centerStart,
                     heightFactor: 1,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: WideColumn.words,
+                      constraints: BoxConstraints(
+                        maxWidth: WideColumn.talk(
+                          MediaQuery.sizeOf(context).width,
+                        ),
                       ),
                       child: field,
                     ),

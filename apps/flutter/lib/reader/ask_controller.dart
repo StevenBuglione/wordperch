@@ -405,6 +405,11 @@ class AskController extends ChangeNotifier {
         !model.enabled) {
       return;
     }
+    if (prompt.length > longestMessage) {
+      error = tooLong;
+      _publish();
+      return;
+    }
     busy = true;
     error = null;
     _publish();
@@ -468,6 +473,7 @@ class AskController extends ChangeNotifier {
         'permission_denied' => aiTurnedOff,
         'ai_model_required' =>
           'Connect an AI account to ask. Nothing was sent.',
+        'ai_message_too_long' => tooLong,
         'ai_thread_busy' =>
           'This chat is still answering. Ask again when it’s done.',
         'ai_thread_mode_unsupported' =>

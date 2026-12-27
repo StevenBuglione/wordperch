@@ -27,7 +27,8 @@ pub use agent_tokens::{
 pub use ai_connections::{
     AiAccess, AiAccount, AiAccountState, AiAgreement, AiAnswer, AiCode, AiConnection, AiConnectionMethod,
     AiConnectionState, AiConnections, AiDisclosure, AiDisconnected, AiHandoff, AiHandoffRedeem, AiQuestion,
-    AiQuestionLink, AiQuestionState, AiSignInProgress, AiSignInProgressState, AiSignInStarted, AiUnresolved,
+    AiQuestionLink, AiQuestionState, AiSignInEvent, AiSignInEventKind, AiSignInProgress, AiSignInProgressState,
+    AiSignInStarted, AiUnresolved,
 };
 pub use ai_models::{
     AiModel, AiModelAccount, AiModelChoice, AiModelFavorites, AiModels, ConsentChange, ConsentTerms,

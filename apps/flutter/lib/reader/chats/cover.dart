@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../artwork.dart';
 import '../cover_slot.dart';
 import '../library_session.dart';
@@ -24,6 +25,11 @@ class ChatCover extends StatelessWidget {
         CatalogBook.fromJson({'id': id, 'title': book.title, 'library': ''}),
         height,
         lifted: true,
+        alignment: displayOf(context).roomy
+            ? AlignmentDirectional.centerStart.resolve(
+                Directionality.of(context),
+              )
+            : Alignment.center,
       );
     }
     final id = book.id;

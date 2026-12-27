@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::thread::{Context, Scope};
 use super::{ReasoningSource, ReasoningState, Role, Sent, TaskProvider, ToolCall, ToolState};
+use crate::rules::conversation::PICTURE;
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -139,6 +140,7 @@ impl Part {
             } => quote.clone().unwrap_or_else(|| label.clone()),
             Self::Problem { message, .. } => message.clone(),
             Self::FollowUps { items } => items.join("\n"),
+            Self::Card { kind, data } if kind == PICTURE => data["plain"].as_str().unwrap_or_default().to_owned(),
             Self::Citation { origin: Some(_), .. }
             | Self::OpenUi { .. }
             | Self::Action { .. }

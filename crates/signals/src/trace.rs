@@ -269,8 +269,11 @@ pub fn current() -> Option<Trace> {
     CURRENT.try_with(Clone::clone).ok()
 }
 
-pub(crate) fn queried(statements: u32, took: Duration) {
-    let _ = CURRENT.try_with(|trace| trace.queried(statements, took));
+pub(crate) fn queried(event: crate::event::Database) {
+    let known = CURRENT.try_with(|trace| trace.queried(event.statements, event.took));
+    if known.is_ok() && crate::hub::exporting() {
+        crate::send(event);
+    }
 }
 
 pub fn database<T>(work: impl FnOnce() -> T) -> impl FnOnce() -> T {

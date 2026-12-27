@@ -375,3 +375,95 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
         drop(name_stats(&scope));
     }
 }
+
+fn quality() -> Vec<Value> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/assistant/ask-quality.json");
+    let pack: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    pack.pointer("/cases").and_then(Value::as_array).unwrap().clone()
+}
+
+fn chapters_of(value: &Value) -> Vec<i64> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_i64)
+        .collect()
+}
+
+struct Shown {
+    words: String,
+    cited: Vec<i64>,
+}
+
+fn shown(answer: &AskAnswer) -> Shown {
+    let parts: Vec<Value> = ask_parts(answer)
+        .parts
+        .iter()
+        .map(|part| part.wire(Mode::Lean))
+        .collect();
+    let of = |kind: &'static str| parts.iter().filter(move |part| part["type"] == kind);
+    let words: Vec<&str> = of("text").filter_map(|part| part["text"].as_str()).collect();
+    Shown {
+        words: words.join("\n"),
+        cited: of("citation").filter_map(|part| part["chapter"].as_i64()).collect(),
+    }
+}
+
+fn judged(case: &Value, asked: &Asked) {
+    let name = case["question"].as_str().unwrap();
+    let answer = match asked {
+        Asked::Done(answer) => answer.as_ref().clone(),
+        Asked::Pending(pending) => pending.as_ref().clone().without_model(),
+    };
+    let Shown { words, cited } = shown(&answer);
+    let allowed = chapters_of(&case["allowed"]);
+    assert!(
+        !words.trim().is_empty() && !words.trim().eq_ignore_ascii_case(name),
+        "{name}: {words}"
+    );
+    assert!(
+        cited.iter().all(|chapter| allowed.contains(chapter)),
+        "{name}: {cited:?}"
+    );
+    for chapter in chapters_of(&case["cites"]) {
+        assert!(cited.contains(&chapter), "{name}: {chapter} in {cited:?}");
+    }
+    let mentions: Vec<&str> = case["mentions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let whole = format!("{words}\n{}", serde_json::to_string(&answer).unwrap()).replace(name, "");
+    assert!(
+        mentions.is_empty() || mentions.iter().any(|word| whole.contains(word)),
+        "{name}: {whole}"
+    );
+    if let Some(least) = case["citesAtLeast"].as_u64() {
+        assert!(u64::try_from(cited.len()).unwrap() >= least, "{name}: {cited:?}");
+        assert!(
+            cited.iter().min() <= case["earliestBy"].as_i64().as_ref(),
+            "{name}: {cited:?}"
+        );
+        assert!(
+            cited.iter().max() >= case["latestFrom"].as_i64().as_ref(),
+            "{name}: {cited:?}"
+        );
+    }
+    if let Some(ahead) = case["ahead"].as_i64() {
+        assert!(words.contains(&ahead.to_string()), "{name}: {words}");
+    }
+}
+
+#[test]
+fn a_model_without_tools_reads_the_right_chapters_and_answers_in_words() {
+    let all = vectors();
+    let scope = scope_of(&all["books"][0]["scope"]);
+    let cases = quality();
+    assert_eq!(cases.len(), 9);
+    for case in cases {
+        let question = case["question"].as_str().unwrap();
+        judged(&case, &ask::ask(&scope, question, None));
+    }
+}

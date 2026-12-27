@@ -198,6 +198,15 @@ void main() {
     }, more: missing);
   }, variant: _iphone);
 
+  testWidgets('a wide page of a book no library has shows no empty Details', (
+    tester,
+  ) async {
+    await _visit(tester, (whole) => _gone(whole, noted: true), (tour, _) async {
+      expect(find.text('Your Notes'), findsOneWidget);
+      expect(find.text('Details'), findsNothing);
+    }, screen: const Size(1440, 900));
+  }, variant: _iphone);
+
   testWidgets('the bar at the bottom leaves a book that can’t be opened', (
     tester,
   ) async {
