@@ -141,7 +141,7 @@ class _ModelControlsState extends State<ModelControls> {
           ? const LinearProgressIndicator()
           : SettingsList([
               SettingsItem(
-                notice ?? 'Models unavailable',
+                notice ?? context.words.settingsModelsUnavailable,
                 value: context.words.commonTryAgain,
                 onTap: reload,
               ),
@@ -241,8 +241,8 @@ class _ModelControlsState extends State<ModelControls> {
               title: context.words.settingsFeatures,
               note: option.ready
                   ? state.effective?.id == option.id
-                        ? 'Every feature uses ${account.label} unless you choose another model under By feature.'
-                        : 'Features use your default model unless you choose another under By feature.'
+                        ? context.words.aiModelEverywhere(account.label)
+                        : context.words.aiModelByDefault
                   : context.words.settingsFeaturesNoteAdd,
             ),
             SettingsList([
@@ -250,7 +250,7 @@ class _ModelControlsState extends State<ModelControls> {
                 (key) => option.supports(key) && state.tasks[key] != option.id,
               ))
                 SettingsItem(
-                  'Use ${account.label} for every feature',
+                  context.words.settingsUseForEveryFeature(account.label),
                   action: SettingAction.perform,
                   onTap: () => save(state.useAll(option.id)),
                 ),

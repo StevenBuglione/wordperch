@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/free_models.dart';
-import '../domain/chat_history.dart';
 import '../domain/reading_question.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'ask_controller.dart';
+import 'chat/chat_words.dart';
 import 'chat/composer.dart';
 import 'chat/empty.dart';
 import 'chat/model_menu.dart';
@@ -236,7 +236,7 @@ class AskPageState extends State<AskPage> {
               m.thread?['title'] as String? ??
               (widget.paneHeader != null && m.mode == 'ask'
                   ? context.words.appTabChats
-                  : modeName(m.mode));
+                  : modeName(context.words, m.mode));
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/domain/model_usage.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
+import 'package:wordperch_playground/reader/i18n/language.dart';
+import 'package:wordperch_playground/reader/intelligence/usage_words.dart';
 
 void main() {
   test('Activity saved while Ollama was supported still names it', () {
@@ -17,8 +19,8 @@ void main() {
         'time': 1765000000,
       }),
     );
-    expect(receipt.providerLabel, 'Ollama');
-    expect(receipt.payment, 'No charge');
+    expect(receipt.providerLabel(const ReaderStrings('en')), 'Ollama');
+    expect(receipt.payment(const ReaderStrings('en')), 'No charge');
   });
 
   test('A local model from an old server is never offered', () {

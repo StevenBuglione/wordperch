@@ -5,6 +5,7 @@ import '../data/discovery.dart';
 import '../domain/study_shortcuts.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'chat/chat_words.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'i18n/language.dart';
@@ -96,7 +97,7 @@ class CatchUp extends StatelessWidget {
       for (final target in recentStudy(book.id, home.notes))
         shortcut(
           '${target.id}/${target.revision}',
-          target.label,
+          target.label(context.words),
           Icons.format_quote,
           () => notebook(saved: target),
         ),

@@ -135,9 +135,11 @@ class _StudyModelsState extends State<StudyModels> {
                       (available.isNotEmpty || state.tasks.containsKey(task)))
                     Options(
                       {
-                        'once': 'Just once',
-                        'feature': 'For ${taskName(context.words, task)}',
-                        'default': 'Default',
+                        'once': context.words.optionsScopeOnce,
+                        'feature': context.words.optionsScopeTask(
+                          taskName(context.words, task),
+                        ),
+                        'default': context.words.optionsScopeDefault,
                       },
                       scope,
                       (v) => refresh(() => scope = v),

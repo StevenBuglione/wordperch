@@ -10,8 +10,8 @@ import 'package:wordperch_playground/data/api/models.g.dart' show ModelOption;
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/study_frames.dart';
-import 'package:wordperch_playground/domain/ai_problems.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
+import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 
 const source = {
   'chapter': 1,

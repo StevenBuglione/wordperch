@@ -1,13 +1,7 @@
 import 'study_entry.dart';
 import 'wire_values.dart';
 
-enum CatchUpAsk {
-  recap("Give me a two-minute recap of what I've read so far."),
-  cast("Who's who so far? Just the people I've met.");
-
-  const CatchUpAsk(this.prompt);
-  final String prompt;
-}
+enum CatchUpAsk { recap, cast }
 
 bool placedPassage(Json item) {
   final anchor = item['href'] as String? ?? '';
@@ -22,7 +16,7 @@ bool placedPassage(Json item) {
       (int.tryParse(anchor.substring(at + 1), radix: 10) ?? -1) >= 0;
 }
 
-typedef SavedTarget = ({String id, String book, int revision, String label});
+typedef SavedTarget = ({String id, String book, int revision, bool recap});
 
 bool anchoredElsewhere(Json note) => note['placement'] != null;
 
@@ -38,15 +32,15 @@ SavedTarget? savedTarget(Json item) {
     id: item['id'] as String,
     book: item['bookId'] as String,
     revision: item['revision'] as int,
-    label: suffix.endsWith('#recap') ? 'Saved recap' : 'Saved explanation',
+    recap: suffix.endsWith('#recap'),
   );
 }
 
 Iterable<SavedTarget> recentStudy(String book, Iterable<Json> notes) sync* {
-  final seen = <String>{};
+  final seen = <bool>{};
   for (final n in notes) {
     final target = savedTarget(n);
-    if (target != null && target.book == book && seen.add(target.label)) {
+    if (target != null && target.book == book && seen.add(target.recap)) {
       yield target;
     }
   }

@@ -8,6 +8,7 @@ import '../../ui/orb_light.dart' show OrbColors;
 import '../answers/card.dart';
 import '../artwork.dart';
 import '../chat/answer_text.dart';
+import '../chat/chat_words.dart';
 import '../chat/message.dart';
 import '../couch/picture.dart';
 import '../couch/rows.dart';
@@ -153,7 +154,7 @@ class GuestAnswer extends StatelessWidget {
             : StepsLine(w.workingOn(session.activity, task?['id'] as String?)),
       );
     }
-    final body = bodyText(answer), problem = problemText(answer, task);
+    final body = bodyText(answer), problem = problemText(w, answer, task);
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (box) => const LinearGradient(

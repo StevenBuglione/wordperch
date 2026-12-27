@@ -37,6 +37,7 @@ import '../data/offline/font_cache.dart';
 import '../data/offline/kept_covers.dart';
 import '../data/offline/notes.dart';
 import '../data/offline/platform_store.dart';
+import '../data/offline/replay.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/sound_carrier.dart';
 import '../data/offline/sound_files.dart';
@@ -126,7 +127,7 @@ class LibrarySession extends ChangeNotifier {
     } on Object catch (_) {}
   }
 
-  void resumePending(void Function(String) notice) {
+  void resumePending(void Function(QueueNotice) notice) {
     final store = platformStore();
     if (store == null) return;
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);

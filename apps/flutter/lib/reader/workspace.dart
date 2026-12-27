@@ -28,6 +28,7 @@ import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
 import 'chat/ask_workspace.dart';
+import 'chat/chat_words.dart';
 import 'chats/projects.dart';
 import 'chats/rooms.dart';
 import 'chats/stage.dart';
@@ -79,6 +80,7 @@ import 'notebook/doors.dart';
 import 'notebook/page/view.dart' show openNotePage;
 import 'notebook/stage.dart';
 import 'notebook_views.dart';
+import 'notes/queue_words.dart';
 import 'notes/writing.dart';
 import 'over_reader.dart';
 import 'player_pull.dart';
@@ -744,8 +746,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     );
     session.openAddedBooks();
     if (!session.api.isDisplay) unawaited(session.alerts.start());
-    session.resumePending((message) {
-      if (mounted) toast(context, message);
+    session.resumePending((notice) {
+      if (mounted) toast(context, queueNotice(context.words, notice));
     });
     unheardFormats.addListener(_heardFormats);
     FormatCheck.whenNeeded();
@@ -1693,8 +1695,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         read,
         () => tab(Destination.library),
         openStudyNote,
-        (book, action) =>
-            openChat(null, book: book, question: action.prompt, askNow: true),
+        (book, action) => openChat(
+          null,
+          book: book,
+          question: action.prompt(context.words),
+          askNow: true,
+        ),
         scroll: displayOf(context).mobile || displayOf(context).narrow
             ? homeScroll
             : null,

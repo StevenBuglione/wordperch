@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:wordperch_playground/domain/ai_problems.dart';
 import 'package:wordperch_playground/reader/ask.dart';
 import 'package:wordperch_playground/reader/asking_page.dart';
+import 'package:wordperch_playground/reader/intelligence/problem_words.dart';
 
 import 'support/phone_tour.dart';
 
