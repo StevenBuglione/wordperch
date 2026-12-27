@@ -1,10 +1,12 @@
 """Verify the existing install identity and launch assets on the disposable reader."""
 import json
+import os
 from pathlib import Path
 from urllib.parse import urljoin
 
-from browser import sync_playwright
+from browser import PROGRAMS, sync_playwright
 from flutter_reader import accessible, button, signed_out, reading_server
+from wording import WORDS
 
 SOURCE = Path(__file__).resolve().parents[2] / "design/brand/web"
 ICONS = {
@@ -19,7 +21,7 @@ def verify(engine, base, *, setup=False):
         page.goto(base + ("#/setup" if setup else "#/notebook"))
         accessible(page)
         if setup:
-            page.get_by_role("heading", name="Set up your server", exact=True).wait_for(timeout=20000)
+            page.get_by_role("heading", name=WORDS.setupClaimTitle, exact=True).wait_for(timeout=20000)
         else:
             signed_out(page)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")
@@ -68,4 +70,7 @@ def verify(engine, base, *, setup=False):
 if __name__ == "__main__":
     with reading_server() as (wp, _), sync_playwright() as pw:
         for engine in (pw.chromium, pw.webkit, pw.firefox):
+            if engine is pw.firefox and not Path(os.environ.get(PROGRAMS["firefox"]) or engine.executable_path).exists():
+                print("firefox isn't installed, so it wasn't checked")
+                continue
             verify(engine, wp.origin + "/reader/")

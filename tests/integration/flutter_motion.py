@@ -16,9 +16,9 @@ from statistics import median
 from time import monotonic, sleep
 
 from browser import expect, sync_playwright
-from flutter_home import SIZES
-from flutter_reader import accessible, button, find_all_books, older_notes, reading_modes, reading_server
+from flutter_reader import SIZES, accessible, button, find_all_books, older_notes, playing, reading_modes, reading_server, waiting
 from flutter_startup import sample
+from wording import WORDS
 
 
 def filled(wp, cookie, books):
@@ -104,9 +104,9 @@ def journey(browser, context, origin, size):
         peaks.append(renderer_peak(browser))
 
     page = enter("library")
+    expect(button(page, WORDS.librarySortMenu)).to_be_visible(timeout=15000)
     if width < 600:
-        # A phone's Library opens on its shelves. The whole grid is one step in.
-        expect(button(page, "Sort and view")).to_be_visible(timeout=15000)
+        # A phone's Library opens on its shelves. The whole grid is one step in. Wider windows show it at once.
         tap(find_all_books(page)[0])
     book = button(page, "The Lantern")
     expect(book).to_be_in_viewport(timeout=15000)
@@ -123,50 +123,51 @@ def journey(browser, context, origin, size):
         expect(book).to_be_in_viewport()
     with measure("details"):
         tap(book)
-        start = button(page, "Start reading" if width >= 900 else "Start")
+        start = button(page, WORDS.libraryStart)
         expect(start).to_be_in_viewport()
     with measure("page"):
         tap(start)
-        expect(button(page, "Reading mode")).to_be_in_viewport(timeout=15000)
+        expect(button(page, WORDS.clientReadingMode)).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     page.mouse.click(width / 2, height * .4)
     reading_modes(page)
-    mode = page.get_by_role("button", name="Focus", exact=True)
+    mode = page.get_by_role("button", name=WORDS.readerChromeModeFocus, exact=True)
     expect(mode).to_be_in_viewport()
     page.wait_for_timeout(400)
     tap(mode)
-    play = button(page, "Play")
+    play = waiting(page)
     expect(play).to_be_in_viewport()
     page.wait_for_timeout(600)
     with measure("rsvp"):
         tap(play)
-        expect(button(page, "More")).to_have_count(0)
+        expect(playing(page)).to_be_attached()
         page.wait_for_timeout(1400)
         page.mouse.click(width / 2, height * .4)
         expect(play).to_be_in_viewport()
     page.close()
 
     page = enter("notebook")
-    if width < 845:
-        older_notes(page)
-    expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
+    older_notes(page)
+    expect(button(page, WORDS.notesNewNote)).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
-    tap(button(page, "New note"))
-    expect(button(page, "The Lantern")).to_be_in_viewport()
+    tap(button(page, WORDS.notesNewNote))
+    # A wide window lists the books with notes beside this page, so the first button may be one of those.
+    book = page.get_by_role("button", name="The Lantern", exact=True).last
+    expect(book).to_be_in_viewport()
     page.wait_for_timeout(400)
     text = "Mara gave Jory the old iron key by the river."
     with measure("editor"):
-        tap(button(page, "The Lantern"))
+        tap(book)
         expect(page.get_by_role("textbox", name=re.compile("Thought|Write a thought"))).to_be_visible()
     with measure("typing"):
         page.keyboard.type(text, delay=25)
-        expect(button(page, "Save")).to_be_enabled()
+        expect(button(page, WORDS.commonSave)).to_be_enabled()
     with measure("rotate"):
         page.set_viewport_size(dict(width=height, height=width))
         page.wait_for_timeout(600)
         page.set_viewport_size(dict(width=width, height=height))
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
-        tap(button(page, "Save"))
+        tap(button(page, WORDS.commonSave))
     assert saved.value.ok and saved.value.request.post_data_json["body"] == text
     assert not errors, errors
     page.close()

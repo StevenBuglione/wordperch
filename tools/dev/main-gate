@@ -8,7 +8,7 @@
 #   tools/dev/main-gate --again --commit REV [machine]   # repeat only what failed, once, then stop
 #
 # --again is for a failure that may be the busy machine's. It needs a last record of exactly that commit that is a FAIL
-# with named lanes. It repeats those, and the browser and coverage steps that had no turn because of them. It refuses a
+# with named lanes. It repeats those, and the browser, coverage and daily page steps that had no turn because of them. It refuses a
 # second repeat, and a failure of the lints, the format, the analysis or a build, which no machine can cause. Its record says what
 # was repeated and what failed first, and both outputs stay:
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | [<lanes that failed again>, ]repeated: <lanes> | first run <time> failed: <lanes>
@@ -19,10 +19,11 @@
 #   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
 # and the full output to main-gate-<commit>.out beside it. Once a day the commit's coverage floors are checked too
 # (tools/dev/rust-gate coverage), and a drop fails that commit and each one after it until the floors hold again.
+# The page checks that are too slow for every commit run once a day in the same way (tools/dev/rust-gate pages-daily).
 # The gate's checkout is ~/.cache/wordperch/main-gate.
 # It checks nothing while this computer has less than 5 GB free there (MAIN_GATE_MIN_FREE_GB).
 set -uo pipefail
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
 once= wanted= again=
 [[ ${1:-} != --again ]] || { again=1; shift; }
 case ${1:-} in
@@ -41,6 +42,7 @@ log=$home/main-gate.log
 clone=$home/main-gate-clone.out
 browser=$home/main-gate-browser.out
 covered=$home/main-gate-coverage   # touched when the coverage floors last held
+paged=$home/main-gate-pages        # touched when the daily page checks last passed
 mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
@@ -80,7 +82,8 @@ plan_repeat() {
     case $name in
       lints) refuse "its lints failed, which no busy machine causes" ;;
       build|ship|android|reader) refuse "its $name lane failed, which only builds, and no busy machine causes that" ;;
-      rust|flutter|server|compare|files|perf) lanes+=("$name") ;;
+      rust|flutter|server|compare|pages|files|perf) lanes+=("$name") ;;
+      pages-daily) lanes+=(pages) ;;
       clone|browser|coverage) ;;
       *) refuse "its record names no lane but \"$failed\"" ;;
     esac
@@ -122,6 +125,20 @@ check_coverage() {
     echo 'main-gate: the coverage check failed'
     return 1
   fi
+}
+# The remaining checks that open the web reader in a browser, on the same terms as the coverage. They use the reader and
+# the server the gate has just built there.
+check_pages() {
+  [[ -x $gate/tools/dev/test-files && -z $(find "$paged" -mmin -1440 2>/dev/null) ]] || return 0
+  grep -q '^daily = ' "$gate/tests/gate.toml" || return 0
+  local seen=$home/main-gate-pages.out
+  if ! (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/rust-gate pages-daily) >"$seen" 2>&1; then
+    cat "$seen"
+    echo 'main-gate: the daily page checks failed'
+    return 1
+  fi
+  cat "$seen"
+  grep -q '^PAGES NOT CHECKED' "$seen" || touch "$paged"
 }
 # The built web reader comes back here at the end. Without room for it the whole run would be lost.
 least=${MAIN_GATE_MIN_FREE_GB:-5}
@@ -179,6 +196,7 @@ check_commit() {
   cat "$clone"
   if [[ $status == 0 ]]; then
     check_coverage || status=1
+    check_pages || status=1
   fi
   return "$status"
 }
@@ -209,6 +227,7 @@ while :; do
     ! grep -q '^main-gate: the tests in the clone failed$' "$out" || failed="${failed:+$failed }clone"
     ! grep -Eq "^main-gate: the (web reader|app's tests) failed in a browser$" "$out" || failed="${failed:+$failed }browser"
     ! grep -q '^main-gate: the coverage check failed$' "$out" || failed="${failed:+$failed }coverage"
+    ! grep -q '^main-gate: the daily page checks failed$' "$out" || failed="${failed:+$failed }pages-daily"
     ! grep -q "^remote: couldn't copy .* back: no space on this computer$" "$out" ||
       failed="${failed:+$failed, }no space on this computer"
     if [[ -n $again ]]; then

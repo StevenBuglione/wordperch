@@ -8,10 +8,8 @@ from zipfile import ZipFile
 from browser import expect, sync_playwright
 
 from flutter_markup import BOOKS
-from flutter_reader import button, click, open_reader, reading_modes, reading_server, speed
-
-CLICK = "node => node.click()"
-FASTER = "node => { node.value = Number(node.value) + 1; node.dispatchEvent(new Event('change')) }"
+from flutter_reader import button, click, open_reader, playing, reading_modes, reading_server, speed, waiting
+from wording import WORDS
 
 
 def numbered_chapters(folder):
@@ -30,6 +28,36 @@ def numbered_chapters(folder):
     return result
 
 
+def plain_clicks(engine, width, height):
+    """A plain click, as a screen reader sends it, starts and stops reading. The speed still changes from its own control."""
+    errors = []
+    with TemporaryDirectory() as tmp, reading_server(
+            publication=numbered_chapters(tmp)) as (wp, _), engine.launch() as browser:
+        page = open_reader(browser, wp.origin, width, height, errors)
+        try:
+            reading_modes(page)
+            click(page, WORDS.readerChromeModeFocus)
+            speed(page, 350)
+            for _ in range(2):
+                expect(waiting(page)).to_be_attached()
+                waiting(page).evaluate("element => element.click()")
+                expect(playing(page)).to_be_attached()
+                page.wait_for_timeout(700)
+                playing(page).evaluate("element => element.click()")
+                expect(waiting(page)).to_be_attached()
+                page.wait_for_timeout(700)
+                expect(playing(page)).to_have_count(0)
+            speed(page, 350).click()
+            click(page, WORDS.clientFaster)
+            page.keyboard.press("Escape")
+            changed = button(page, re.compile(f"^{WORDS.readerGesturesPlaybackSpeed}, (?!350 )\\d+ wpm$"))
+            expect(changed).to_be_visible()
+            assert not errors, errors
+            print(engine.name, f"{width} x {height}: a plain click starts and stops Focus, and the speed changes", flush=True)
+        finally:
+            page.context.close()
+
+
 def verify(engine):
     errors, completions = [], []
     with TemporaryDirectory() as tmp, reading_server(
@@ -45,45 +73,38 @@ def verify(engine):
             page.on("response", lambda response: replies.append(response)
                     if urlsplit(response.url).path.endswith("/chapters/complete") else None)
             reading_modes(page)
-            click(page, "Focus")
-            # Some screen readers click without a touch or a mouse before it.
+            click(page, WORDS.readerChromeModeFocus)
             speed(page, 350)
-            button(page, "Play").evaluate(CLICK)
-            expect(button(page, "Pause")).to_be_visible()
-            button(page, "Pause").evaluate(CLICK)
-            expect(button(page, "Play")).to_be_visible()
-            speed(page, 350).evaluate(CLICK)
-            page.get_by_role("slider", name="Playback speed").evaluate(FASTER)
-            page.keyboard.press("Escape")
-            expect(button(page, "Playback speed, 350 wpm")).to_have_count(0)
-            expect(page.get_by_role("button", name=re.compile(r"^Playback speed, \d+ wpm$"))).to_be_visible()
-            click(page, "Display")
-            click(page, "Larger Size 4 of 8")
-            expect(button(page, "Larger Size 5 of 8")).to_be_visible()
-            page.keyboard.press("Escape")
-            expect(button(page, "Larger Size 5 of 8")).to_have_count(0)
-            click(page, "Play")
-            expect(button(page, "Continue")).to_be_visible(timeout=30000)
+            click(page, WORDS.settingsDisplay)
+            click(page, WORDS.rsvpCustomize)
+            pause = page.get_by_role("switch", name=WORDS.readerPausePunctuation)
+            expect(pause).to_be_checked()
+            pause.click()
+            expect(pause).not_to_be_checked()
+            click(page, WORDS.commonClose)
+            expect(pause).to_have_count(0)
+            waiting(page).click()
+            expect(button(page, WORDS.readerChapterContinue)).to_be_visible(timeout=30000)
             # The next chapter starts by itself unless the reader waits.
-            # An empty layer over the page's end catches swipes and lets a press through to the button below it.
-            button(page, "Wait").click(force=True)
-            expect(button(page, "Look back")).to_be_visible()
-            expect(button(page, "Done")).to_be_visible()
+            # The corner buttons' empty layer lies over the page, so Playwright takes the button for covered. A finger gets through.
+            button(page, WORDS.focusTurnWait).click(force=True)
+            expect(button(page, WORDS.readerChapterLookBack)).to_be_visible()
+            expect(button(page, WORDS.commonDone)).to_be_visible()
             # Done leaves the book. A swipe down stays in this chapter.
             page.mouse.move(195, 350)
             page.mouse.down()
             page.mouse.move(195, 450, steps=8)
             page.mouse.up()
-            expect(button(page, "Play")).to_be_visible()
+            expect(waiting(page)).to_be_visible()
             assert not completions, completions
-            click(page, "Play")
-            expect(button(page, "Continue")).to_be_visible()
-            button(page, "Continue").click(force=True)
-            expect(button(page, "Continue")).to_have_count(0)
-            expect(button(page, "Pause")).to_be_visible()
+            waiting(page).click()
+            expect(button(page, WORDS.readerChapterContinue)).to_be_visible()
+            button(page, WORDS.readerChapterContinue).click(force=True)
+            expect(button(page, WORDS.readerChapterContinue)).to_have_count(0)
+            expect(playing(page)).to_be_attached()
             page.mouse.click(195, 350)
-            expect(button(page, "Play")).to_be_visible()
-            expect(page.get_by_role("button", name=re.compile(r"^The Lantern, The well, "))).to_be_visible()
+            expect(waiting(page)).to_be_visible()
+            expect(page.get_by_role("button", name=re.compile("The well"))).to_be_visible()
             # The reader may show the next word while the trailing range
             # awaits its minimum dwell time. Wait for the actual server reply.
             for _ in range(180):
@@ -102,5 +123,7 @@ def verify(engine):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        verify(pw.chromium)
-        verify(pw.webkit)
+        for engine in (pw.chromium, pw.webkit):
+            plain_clicks(engine, 402, 874)
+            plain_clicks(engine, 1194, 834)
+            verify(engine)

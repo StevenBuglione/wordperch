@@ -126,6 +126,6 @@ With the row showing, Left and Right move along it.
 
 - **The three modes:** `player_same_test.dart` (places, sizes, counts, silence, less motion), `stays_paused_test.dart` (chats and calls), `tv_listen_start_test.dart` and `wide_keys_test.dart`.
 - **Ways out:** `back_over_a_book_test.dart`, `reader_sheets_test.dart` and `picked_words_kept_test.dart`.
-- **The production web reader:** `tests/integration/flutter_home.py --reader` and `--focus`, `flutter_focus.py` for the chapter boundary and `flutter_listen.py` for speech checkpoints. `study_home.py` keeps the study shortcuts and the position they return to.
+- **The production web reader:** `tests/integration/flutter_tablet.py` for the controls and turning the device, `flutter_focus.py` for the chapter boundary and `flutter_listen.py` for speech checkpoints. `study_home.py` keeps the study shortcuts and the position they return to.
 
 Hands-on checks under #4, #5 and #6 need the owner's devices.

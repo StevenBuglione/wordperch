@@ -13,6 +13,7 @@ from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, settings, sign_out, signed_out
 from flutter_setup import printed_link
 from intelligence_demo import fixture_server, sample_publication, stop, wait_for_server
+from wording import WORDS
 
 FIRST = "Six blue lanterns by the sea."
 SECOND = "Three umbrellas in the park."
@@ -99,56 +100,56 @@ def verify(browser):
             link, _ = printed_link(log, process)
             page.goto(wp.origin + "/reader/" + link[link.index("#"):])
             accessible(page)
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
 
-            page.get_by_role("heading", name="Create your account", exact=True).wait_for()
+            page.get_by_role("heading", name=WORDS.setupPhoneAccount, exact=True).wait_for()
             enter(page, "Username", "Alex")
             enter(page, "Password", "short")
-            click(page, "Continue")
+            click(page, WORDS.setupContinue)
             page.get_by_text("at least 15 characters").first.wait_for()
             assert offers(page) == [], "a password nobody accepted was offered for saving"
             enter(page, "Password", FIRST)
-            click(page, "Continue")
-            page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
+            click(page, WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupPhoneSaveCode, exact=True).wait_for()
             assert offers(page) == ([[["username", "Alex"], ["new-password", FIRST]]] if asks else [])
-            click(page, "I’ve saved them")
+            click(page, WORDS.setupPhoneSavedCode)
             with page.expect_file_chooser() as chooser:
                 page.get_by_role("button", name=re.compile("^Add from this device")).click()
             chooser.value.set_files([{"name": "Harbour.epub", "mimeType": "application/epub+zip",
                                       "buffer": sample_publication()}])
             page.get_by_role("heading", name="1 book found", exact=True).wait_for()
             for _ in ("books", "AI", "people"):
-                click(page, "Continue")
-            page.get_by_role("heading", name="Your server is ready", exact=True).wait_for()
-            click(page, "Start reading")
+                click(page, WORDS.setupContinue)
+            page.get_by_role("heading", name=WORDS.setupReadyTitle, exact=True).wait_for()
+            click(page, WORDS.libraryStart)
             page.wait_for_timeout(2500)
-            if button(page, "Start reading").count():
-                click(page, "Start reading")
+            if button(page, WORDS.libraryStart).count():
+                click(page, WORDS.libraryStart)
 
             settings(page)
             page.get_by_role("button", name="Alex").first.click()
             page.wait_for_timeout(500)
-            click(page, "Password")
-            page.get_by_role("heading", name="Choose a new password", exact=True).wait_for()
+            click(page, WORDS.settingsPassword)
+            page.get_by_role("heading", name=WORDS.choosePasswordTitle, exact=True).wait_for()
             enter(page, "Current password", FIRST)
             enter(page, "New password", SECOND)
-            click(page, "Change password")
-            page.get_by_role("heading", name="Save your password and code", exact=True).wait_for()
+            click(page, WORDS.lockChange)
+            page.get_by_role("heading", name=WORDS.setupPhoneSaveCode, exact=True).wait_for()
             saved = offers(page)
             assert [dict(form) for form in saved] == ([{
                 "username": "Alex", "current-password": FIRST, "new-password": SECOND}] if asks else []), saved
-            click(page, "I’ve saved them")
-            click(page, "Back")
+            click(page, WORDS.setupPhoneSavedCode)
+            click(page, WORDS.commonBack)
             sign_out(page)
             signed_out(page)
             enter(page, "Username", "Alex")
             enter(page, "Password", FIRST)
-            click(page, "Sign in")
+            click(page, WORDS.optionsAccountSignIn)
             page.get_by_text("Check your username").first.wait_for()
             assert offers(page) == [], "a refused password was offered for saving"
             enter(page, "Password", SECOND)
-            click(page, "Sign in")
-            expect(button(page, "Account")).to_be_visible()
+            click(page, WORDS.optionsAccountSignIn)
+            expect(button(page, WORDS.settingsAccount)).to_be_visible()
             assert offers(page) == ([[["username", "Alex"], ["current-password", SECOND]]] if asks else [])
             page.close()
             by_touch(browser, wp.origin)

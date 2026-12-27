@@ -2,7 +2,8 @@
 import re
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server, sign_out
+from flutter_reader import accessible, button, click, leave_settings, open_reader, reading_server, settings, sign_out
+from wording import WORDS
 
 DEVICE = """() => {
   const log = window.alertLog = { asked: 0, subscriptions: 0, removed: 0 };
@@ -57,19 +58,15 @@ def verify(engine, width, height):
         accessible(page)
         try:
             page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
-            phone = page.viewport_size["width"] < 600
-            if not phone:
-                click(page, "New books Inbox only")
-                click(page, "All devices")
             toggle = page.get_by_role("switch", name=re.compile("^Alerts on this")).first
             expect(toggle).to_be_attached()
             assert not calls and not page.evaluate("alertLog.asked")
-            (page.get_by_role("switch", name=re.compile("^New books")).first if phone else toggle).click()
+            page.get_by_role("switch", name=re.compile("^New books")).first.click()
             page.wait_for_function("alertLog.asked === 1")
             expect(toggle).not_to_be_checked()
             assert not calls and not page.evaluate("alertLog.subscriptions")
             toggle.click()
-            device = "phone" if width < 600 else "(tablet|computer)"
+            device = "phone" if width < 600 else "device"
             expect(page.get_by_role("button", name=re.compile(
                 f"^Send a test alert Checks that news reaches this {device} while")).first).to_be_attached()
             assert len(calls) == 1 and calls[0][0] == "PUT"
@@ -80,14 +77,10 @@ def verify(engine, width, height):
             page.get_by_role("button", name=re.compile("^Send a test alert")).first.click()
             page.wait_for_timeout(450)
             assert [c[0] for c in calls] == ["PUT", "POST"]
-            if page.viewport_size["width"] < 600:
-                click(page, "Back")
-                click(page, "Close")
-            else:
-                click(page, "Home")
-            click(page, "Account")
+            leave_settings(page)
+            settings(page)
             sign_out(page)
-            expect(button(page, "Sign in")).to_be_visible()
+            expect(button(page, WORDS.optionsAccountSignIn)).to_be_visible()
             assert [c[0] for c in calls] == ["PUT", "POST", "DELETE"]
             assert page.evaluate("alertLog.removed") == 1
             assert not page.evaluate("localStorage.getItem('wordperch.push.registered')")

@@ -4,6 +4,7 @@ import re
 import sqlite3
 from browser import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server
+from wording import WORDS
 
 
 def add_receipt(database, book):
@@ -39,19 +40,18 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings/intelligence")
             accessible(page)
-            if width < 600:
-                page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
-            requests = re.compile("Requests and costs" if width < 600 else "Recent activity")
+            page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
+            requests = re.compile("Requests and costs")
             page.get_by_role("button", name=requests).click()
-            expect(button(page, "Check again")).to_be_visible()
+            expect(button(page, WORDS.setupCheckAgain)).to_be_visible()
             assert "Plan allowance, not confirmed" in page.locator("body").aria_snapshot()
             assert inspect("GET", "Check again") is None
             assert not mutations
             assert inspect("PUT", "Mark as not charged") == "not_charged"
-            expect(button(page, "Undo")).to_be_visible()
+            expect(button(page, WORDS.voiceUndo)).to_be_visible()
             assert inspect("PUT", "Undo") is None
-            expect(button(page, "Check again")).to_be_visible()
-            click(page, "Back")
+            expect(button(page, WORDS.setupCheckAgain)).to_be_visible()
+            click(page, WORDS.commonBack)
             expect(page.get_by_role("button", name=requests)).to_be_visible()
             assert mutations == [("PUT", resource)] * 2
             assert not errors, errors

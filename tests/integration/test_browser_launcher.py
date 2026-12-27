@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 import browser
+import model_requests
 
 
 HERE = Path(__file__).resolve().parent
@@ -30,7 +31,15 @@ class Page:
 
 class Opened:
     def __init__(self):
-        self.scripts = []
+        self.scripts, self.heard, self.pages = [], {}, []
+
+    def on(self, event, heard):
+        self.heard[event] = heard
+
+    def sends(self, method, path, body=None):
+        sent = mock.Mock(method=method, url="http://127.0.0.1:1/api/v2/" + path, post_data_buffer=body and body.encode())
+        type(sent).post_data = mock.PropertyMock(side_effect=UnicodeDecodeError("utf-8", b"\x9b", 0, 1, "a picture"))
+        self.heard["request"](sent)
 
     def add_init_script(self, script):
         self.scripts.append(script)
@@ -126,6 +135,53 @@ class BrowserLauncherTest(unittest.TestCase):
         program = AsyncProgram("webkit")
         self.launch(program, browser._AsyncEngine)
         self.assertEqual(asyncio.run(program.new_context()).scripts, [browser.NEWEST])
+
+    def closing(self, method, path, body=None):
+        program = Program("webkit")
+        self.launch(program)
+        program.new_context().sends(method, path, body)
+        program.close()
+
+    def test_a_request_to_a_model_that_the_check_never_named_fails_it(self):
+        with mock.patch.object(model_requests, "_expected", set()):
+            with self.assertRaisesRegex(AssertionError, r"never asked for: \['POST /api/v2/books/\{id\}/catch-up'\]"):
+                self.closing("POST", "books/7/catch-up")
+            self.closing("GET", "books/7/catch-up")
+            self.closing("POST", "me/ai/ready")
+            model_requests.asks_a_model("POST /api/v2/books/{id}/catch-up")
+            self.closing("POST", "books/7/catch-up")
+            with self.assertRaisesRegex(AssertionError, "messages"):
+                self.closing("POST", "me/ai/threads/7/messages")
+            with self.assertRaises(ValueError):
+                model_requests.asks_a_model("POST /api/v2/me/ai/ready")
+
+    def test_only_the_parts_of_study_that_stay_on_the_server_are_free(self):
+        with mock.patch.object(model_requests, "_expected", set()):
+            for quiet in ('{"mode": "progress"}', '{"mode": "grade"}', '{"mode": "quiz", "choice": "source"}'):
+                self.closing("POST", "books/7/study", quiet)
+            for asking in ('{"mode": "quiz"}', '{"mode": "explain", "choice": "auto"}', "", None, "not json"):
+                with self.subTest(asking), self.assertRaisesRegex(AssertionError, "study"):
+                    self.closing("POST", "books/7/study", asking)
+
+    def test_an_async_check_is_held_to_the_same(self):
+        async def ask():
+            program = AsyncProgram("webkit")
+            opened = await browser._AsyncEngine(program, "webkit").launch()
+            (await opened.new_context()).sends("POST", "books/7/study")
+            await opened.close()
+        with mock.patch.object(model_requests, "_expected", set()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(AssertionError, "study"):
+                asyncio.run(ask())
+
+    def test_the_list_of_requests_to_a_model_comes_from_the_contract(self):
+        needing = model_requests.needing_ai()
+        self.assertGreater(len(needing), 30)
+        self.assertEqual(set(model_requests.QUIET) - needing, set(), "An address that is gone needs no reason")
+        self.assertLess(needing - set(model_requests.QUIET), set(model_requests.WATCHED))
+
+    def test_no_check_names_a_request_while_it_is_imported(self):
+        early = [path.name for path in sorted(HERE.glob("*.py")) if re.search(r"^asks_a_model\(", path.read_text(), re.M)]
+        self.assertEqual(early, [], "Another check may share this one's code and ask nothing")
 
     def test_every_check_starts_its_browsers_here(self):
         direct = [path.name for path in sorted(HERE.glob("*.py"))

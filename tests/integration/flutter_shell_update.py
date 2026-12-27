@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 
 from flutter_reader import accessible, button, note_errors, reading_server, sync_playwright
 from servers import packaged_server
+from wording import WORDS
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +27,7 @@ def alternate(build):
     shutil.copytree(FLUTTER / "build/reader", build)
     for asset in ("sw.js", "index.html"):
         shutil.copyfile(FLUTTER / "web_reader" / asset, build / asset)
+    # index.html names the opening scenes and sizes that the build put together, so it is assembled again.
     shutil.rmtree(build / "opening")
     shutil.copytree(FLUTTER / "web_reader/opening", build / "opening")
     subprocess.run([sys.executable, FLUTTER / "tool/openings.py", build], check=True)
@@ -93,7 +95,7 @@ def verify(browser):
                 downloads.clear()
                 page.goto(wp.origin + "/reader/")
                 accessible(page)
-                button(page, "Start reading").wait_for(state="visible", timeout=20000)
+                button(page, WORDS.libraryStart).wait_for(state="visible", timeout=20000)
                 assert page.evaluate("Boolean(window.alternateRelease)") == changed, label
                 deadline = time.monotonic() + 25
                 while not page.evaluate("""async () => {

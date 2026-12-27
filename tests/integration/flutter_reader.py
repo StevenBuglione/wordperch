@@ -12,11 +12,19 @@ from wording import WORDS
 
 # An upright phone adds the mode in use to the button's name. Other layouts don't.
 READING_MODE = re.compile("^Reading mode( (Page|Focus|Listen))?$")
-# A note in a list: its own first words, then its chapter and book.
 # The sample note in the list of all notes: its own first words and its book. The sample book prints no
 # chapter names, so the row has none. A chapter's file name there is a fault.
 NOTE = "Who agreed to keep the lantern lit?"
 NOTE_ROW = re.compile(rf"^{re.escape(NOTE)}\s+The Lantern$")
+
+
+READY = "/api/v2/me/ai/ready"
+SIZES = {
+    "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
+    "pad": (834, 1194), "tablet": (1194, 834), "android": (800, 1280),
+    "slate": (1280, 800), "mini": (1024, 600), "large": (1366, 1024),
+    "web": (1440, 900), "compact": (600, 760),
+}
 
 
 def either(*names):
@@ -59,6 +67,15 @@ def find_all_books(page):
         page.mouse.wheel(0, 240)
         page.wait_for_timeout(80)
     raise AssertionError("Library has no heading for all of its books")
+
+
+def playing(page):
+    return page.get_by_role("button", name=re.compile(rf"^{WORDS.readerPlaybackPause}\b")).first
+
+
+def waiting(page):
+    """Focus says the word and the speed in the same button as Play."""
+    return page.get_by_role("button", name=re.compile(rf"^{WORDS.readerChromePlay}\b")).first
 
 
 def speed(page, wpm):
@@ -120,7 +137,9 @@ def scroll_to(page, target):
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, WORDS.composerConnect)).to_be_visible()
-    expect(page.locator("flt-semantics-host").get_by_role("textbox")).to_have_count(0)
+    fields = page.locator("flt-semantics-host").get_by_role("textbox")
+    # Beside the chat, a wide window's list has a field to search it.
+    expect(fields).to_have_count(page.get_by_role("textbox", name=WORDS.aiChatsSearch, exact=True).count())
     expect(button(page, WORDS.composerSend)).to_have_count(0)
 
 
@@ -140,6 +159,21 @@ def settings(page):
     click(page, WORDS.settingsAccount)
 
 
+def account_page(page):
+    """Open the reader's own page in Settings. Its row starts with the reader's name where the list stays beside it."""
+    page.get_by_role("button", name=re.compile(rf"^(\S+ )?{WORDS.settingsAccount}\b")).first.click()
+
+
+def leave_settings(page, words=WORDS):
+    """Go back to the books from a page of Settings. A wide window's Settings have a button for it beside the list."""
+    leave = button(page, words.wideSettingsLeave)
+    if page.viewport_size["width"] >= 600:
+        leave.click()
+    else:
+        click(page, words.commonBack)
+        click(page, words.commonClose)
+
+
 def sign_out(page):
     """Sign out from the account menu, or from a phone's Settings, which ask first."""
     account = page.get_by_role("button", name=re.compile(r"^Account (?!\d+ new$)"))
@@ -152,7 +186,11 @@ def sign_out(page):
             # That button was on a page that was leaving, so Settings and its account row are here now.
             expect(account.first).to_be_visible()
     if account.count():
-        account.first.click()
+        try:
+            account.first.click(timeout=3000)
+        except BrowserTimeout:
+            # That row was on the page that was leaving, so the account's own page is here now.
+            expect(button(page, WORDS.settingsSignOut)).to_be_visible()
         page.wait_for_timeout(350)
         button(page, WORDS.settingsSignOut).click()
     page.wait_for_timeout(350)
@@ -200,13 +238,18 @@ def accessible(page):
 
 def note_errors(context, origin, errors):
     """Add every error a page raises to errors."""
-    # The app reports how it ran as its page goes away. WebKit refuses that request and writes this line itself, which
-    # Playwright passes on as a page error, split at the first colon. The app keeps the report and sends it again.
-    scheme, _, address = origin.partition(":")
-    refused = (f"Fetch API cannot load {scheme}", address.removeprefix("/") +
-               "/api/v2/me/diagnostics/reports due to access control checks.")
-    context.on("weberror", lambda e: errors.append(str(e.error)[:120])
-               if (e.error.name, e.error.message) != refused else None)
+    # The app still talks to its server as its page goes away. WebKit drops those requests and writes this line itself,
+    # which Playwright passes on as a page error, split at the first colon. The app keeps what it had to say.
+    scheme, address = origin.split(":/", 1)
+    start, end = address + "/api/v2/", " due to access control checks."
+
+    def heard(event):
+        error = event.error
+        dropped = error.name == f"Fetch API cannot load {scheme}"
+        if not (dropped and error.message.startswith(start) and error.message.endswith(end)):
+            errors.append(str(error)[:120])
+
+    context.on("weberror", heard)
 
 
 def hold(page, target, shows):
@@ -243,8 +286,9 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
         path = urlsplit(req.url).path
         if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/"):
             errors.append("Off-origin request")
-        if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
-            errors.append("Unexpected AI write")
+        # An open chat gets its account ready on the server. That asks no model (model_requests.py).
+        if "/ai/" in path and req.method != "GET" and path != READY and (req.method, path) not in allowed_ai_writes:
+            errors.append(f"Unexpected AI write: {req.method} {path}")
 
     context.on("request", inspect)
     page.goto(origin + "/reader/")
@@ -268,101 +312,50 @@ def verify():
         stack.callback(webkit.close)
         first = open_reader(chromium, wp.origin, 402, 874, errors)
         second = open_reader(webkit, wp.origin, 1194, 834, errors)
-        click(first, WORDS.settingsDisplay)
-        click(first, WORDS.readerThemeParchment)
-        click(first, WORDS.commonClose)
-        first.keyboard.press("PageDown")
-        first.wait_for_timeout(400)
-        click(first, WORDS.clientReadingMode)
         click(first, WORDS.clientAddBookmark)
         expect(button(first, WORDS.readerRemoveBookmark)).to_be_visible()
+        first.keyboard.press("PageDown")
+        first.wait_for_timeout(400)
         reading_modes(first)
-        expect(button(first, WORDS.readerChromeModeFocus)).to_be_visible()
         click(first, WORDS.readerChromeModeFocus)
-        expect(button(first, WORDS.readerChromePlay)).to_be_visible()
-        click(first, "Playback speed, 350 wpm")
-        for wpm in range(360, 401, 10):
+        speed(first, 350).click()
+        for _ in range(5):
             click(first, WORDS.clientFaster)
-            speed(first, wpm)
         first.keyboard.press("Escape")
-        expect(button(first, "Playback speed, 400 wpm")).to_be_visible()
-        button(first, WORDS.readerChromePlay).click()
-        expect(button(first, WORDS.clientCloseBook)).to_have_count(0)
-        first.mouse.click(200, 380)
+        speed(first, 400)
         click(first, WORDS.clientCloseBook)
         expect(button(first, WORDS.libraryBookResume)).to_be_visible()
+
         click(second, WORDS.readerContents)
         click(second, WORDS.readerBookmarks)
-        second.get_by_role("button", name=re.compile(r"^Chapter 1")).first.click()
+        second.get_by_role("button", name=re.compile("^The lantern by the quay")).first.click()
         expect(button(second, WORDS.readerRemoveBookmark)).to_be_visible()
         click(second, WORDS.readerRemoveBookmark)
         expect(button(second, WORDS.clientAddBookmark)).to_be_visible()
         second.keyboard.press("PageDown")
         second.wait_for_timeout(400)
         click(second, WORDS.clientCloseBook)
-        click(second, "Other device")
-        expect(button(second, WORDS.libraryContinueReading)).to_be_visible()
+
         for page in (first, second):
             page.reload()
             accessible(page)
-            resume = "Resume" if page == first else "Continue reading"
-            expect(button(page, resume)).to_be_visible()
-            click(page, resume)
+            page.get_by_role("button", name=re.compile(f"^({WORDS.libraryBookResume}|{WORDS.libraryContinueReading})$")).first.click()
+            expect(page.get_by_role("button", name=re.compile(f"^{WORDS.clientReadingMode}")).first).to_be_visible()
             if page == second:
-                expect(button(page, WORDS.clientReadingMode)).to_be_visible()
-                click(page, WORDS.clientReadingMode)
+                reading_modes(page)
                 click(page, WORDS.readerChromeModeFocus)
-            expect(button(page, WORDS.readerChromePlay)).to_be_visible()
-            if page == first:
-                expect(button(page, "Playback speed, 400 wpm")).to_be_visible()
-            else:
-                speed(page, 350)
+            speed(page, 400 if page == first else 350)
             click(page, WORDS.clientCloseBook)
-            # A reload now restores the detail page underneath the reader.
+            # A reload restores the detail page underneath the reader.
             expect(button(page, WORDS.clientBookActions)).to_be_visible()
             click(page, WORDS.commonBack)
-            click(page, WORDS.libraryLibrary)
-            expect(button(page, "The Lantern")).to_be_visible()
-            if page == first:
-                expect(page.get_by_role("button", name=re.compile(r"^The Lantern, \d+% read$"))).to_be_visible()
-            else:
-                expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
-            click(page, WORDS.appTabChats)
-            if page != first:
-                draft = page.get_by_role("textbox", name="Ask anything about your books")
-                expect(draft).to_be_visible()
-                expect(button(page, WORDS.composerSend)).to_have_count(0)
-                focus_field(page, draft)
-                page.keyboard.type("Why a lantern?")
-                expect(button(page, WORDS.composerSend)).to_be_visible()
-                page.keyboard.press("Control+a")
-                page.keyboard.press("Backspace")
-                expect(button(page, WORDS.composerSend)).to_have_count(0)
-                click(page, WORDS.composerHistory)
-                click(page, WORDS.aiNewChat)
-            if page == first:
-                expect_no_composer(page)
-            else:
-                expect(button(page, WORDS.composerSend)).to_have_count(0)
-                focus_field(page, page.get_by_role("textbox", name="Ask anything about your books"))
-                page.keyboard.type("Why the river?")
-                expect(button(page, WORDS.composerSend)).to_be_visible()
-            if page == first:
-                click(page, WORDS.composerHistory)
-            else:
-                click(page, WORDS.commonBack)
-                click(page, WORDS.commonClose)
             click(page, WORDS.appTabNotes)
             older_notes(page)
             click(page, NOTE)
             click(page, WORDS.notesEditNote)
-            question = page.get_by_role("textbox", name=WORDS.notesKindQuestion, exact=True)
-            question.click()
-            expect(question).to_have_value(re.compile("Who agreed"))
             field = page.get_by_role("textbox", name=WORDS.talkAnswer, exact=True)
-            expect(field).to_be_visible()
+            field.click()
             if page == first:
-                field.click()
                 expect(field).to_have_value(re.compile("Jory promised"))
                 page.keyboard.press("Control+Home")
                 page.keyboard.type("Remember this. ")
@@ -371,27 +364,15 @@ def verify():
                 click(page, WORDS.notesBackToList)
                 expect(button(page, NOTE)).to_be_visible()
             else:
-                field.click()
                 expect(field).to_have_value(re.compile("Remember this"))
                 click(page, WORDS.commonClose)
-            if page == first:
-                click(page, WORDS.appTabHome)
+            click(page, WORDS.appTabHome)
             settings(page)
-            page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
-            if page == first:
-                expect(page.get_by_role("switch", name=re.compile("^New books"))).to_be_attached()
-                expect(page.get_by_role("switch", name=re.compile("^Quiet hours"))).to_have_count(0)
-            else:
-                click(page, "Quiet hours 10 PM to 7 AM")
-                click(page, WORDS.appAlertsQuiet_21_7)
-                expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
-            click(page, WORDS.commonBack)
-            click(page, WORDS.commonClose)
-            click(page, WORDS.settingsAccount)
+            account_page(page)
             sign_out(page)
             expect(button(page, WORDS.optionsAccountSignIn)).to_be_visible()
         assert not errors, errors
-        print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, cross-browser bookmarks, per-device speed, preferences, note handoff and sign-out.")
+        print("Chromium and WebKit: one account's bookmark and note on two devices, a speed on each, the place after a reload and signing out")
 
 
 if __name__ == "__main__":

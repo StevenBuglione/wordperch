@@ -1,6 +1,7 @@
 """Exercise the packaged reader with an isolated library and no model or private account."""
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import sync_playwright
 from flutter_reader import accessible, older_notes
 from intelligence_demo import STORY, fixture_server, painted, stop, synthetic_reading, wait_for_server
+from wording import WORDS
 
 
 def check(browser, wp, reader, book, phone, screens):
@@ -51,13 +53,12 @@ def check(browser, wp, reader, book, phone, screens):
         page.on("request", record)
         page.goto(wp.origin + "/reader/#/notebook")
         accessible(page)
-        if phone:
-            older_notes(page)
-        row = page.get_by_role("button", name="1 suggested change", exact=True)
+        older_notes(page)
+        row = page.get_by_role("button", name=re.compile("^1 suggested change"))
         row.wait_for()
         page.wait_for_timeout(450)
         row.tap(force=True)
-        skip = page.get_by_role("button", name="Skip", exact=True)
+        skip = page.get_by_role("button", name=WORDS.notesSkip, exact=True)
         skip.wait_for()
         tree = page.locator("body").aria_snapshot()
         for caption in ("Merge two notes", "Before", "And", "After, one note", "A promise at dusk."):
@@ -67,14 +68,14 @@ def check(browser, wp, reader, book, phone, screens):
         page.wait_for_timeout(900)
         if screens:
             page.screenshot(path=screens / (label + "-proposal.png"))
-        box = page.get_by_role("button", name="Accept", exact=True).bounding_box()
+        box = page.get_by_role("button", name=WORDS.notesAccept, exact=True).bounding_box()
         assert box and 0 <= box["y"] <= size["height"] - box["height"] + 1, box
         assert box and painted(page, box, lambda lit: lit > .4) > .4, label + " did not paint the merge preview"
         with page.expect_response("**/api/v2/notes/suggestions/*/skip") as reply:
             skip.tap(force=True)
         assert reply.value.ok
         # Flutter also sends a duplicate to the screen reader's live region.
-        page.locator("flt-semantics").get_by_text("Nothing to suggest right now.", exact=True).wait_for()
+        page.locator("flt-semantics").get_by_text(WORDS.notesSuggestionsNone, exact=True).wait_for()
         page.wait_for_timeout(900)
         if screens:
             page.screenshot(path=screens / (label + "-skipped.png"))

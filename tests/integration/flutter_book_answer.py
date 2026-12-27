@@ -1,6 +1,8 @@
 """Hide Study on a disposable server, preserving the real /ask handler."""
 from browser import expect, sync_playwright
 from flutter_reader import NOTE, button, click, older_notes, open_reader, reading_server
+from model_requests import asks_a_model
+from wording import WORDS
 
 
 def verify(engine, width, height):
@@ -9,6 +11,7 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors, service_workers='block')
 
         def old_server(route):
+            """An app can be newer than its server. This server's answer names no reading limit, as the book has no place yet."""
             req = route.request
             if req.post_data_json.get("mode") == "progress":
                 return route.continue_()
@@ -21,25 +24,25 @@ def verify(engine, width, height):
         for path in ("intelligence/prepare", "study", "ask"):
             page.route("**/books/*/" + path, old_server)
         try:
-            for label in ("Close book", "Back", "Notebook"):
+            for label in (WORDS.clientCloseBook, WORDS.commonBack, WORDS.appTabNotes):
                 click(page, label)
-            if width < 845:
-                older_notes(page)
+            older_notes(page)
             click(page, NOTE)
-            page.get_by_role("tab", name="Explain").or_(button(page, "Explain")).first.click()
+            asks_a_model("POST /api/v2/books/{id}/study", "POST /api/v2/books/{id}/ask")
+            page.get_by_role("tab", name=WORDS.aiFeatureExplain).or_(button(page, WORDS.aiFeatureExplain)).first.click()
             for _ in range(40):
                 if len(requests) == 3:
                     break
                 page.wait_for_timeout(150)
-            expect(button(page, "Read passage")).to_be_visible()
+            expect(button(page, WORDS.studyReadPassage)).to_be_visible()
             assert [name for name, _ in requests] == ["prepare", "study", "ask"]
             assert requests[2][1] == {
                 "noteId": requests[0][1]["noteId"],
                 "question": "Explain the first passage in plain language. Why does it matter?",
             }
-            click(page, "Read passage")
-            click(page, "Close book")
-            expect(button(page, "Read passage")).to_be_visible()
+            click(page, WORDS.studyReadPassage)
+            click(page, WORDS.clientCloseBook)
+            expect(button(page, WORDS.studyReadPassage)).to_be_visible()
             assert len(requests) == 3
             assert not errors, errors
             print(engine.name, "original note explanation and passage return passed", flush=True)

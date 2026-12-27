@@ -16,6 +16,7 @@ import json
 from browser import sync_playwright
 
 from flutter_contract import reading_server
+from wording import WORDS
 
 
 FILL = """text => {
@@ -54,7 +55,7 @@ def opened(browser, origin, *, kept, sent):
     page = context.new_page()
     page.goto(origin + "/reader/")
     page.locator("flt-semantics-placeholder").first.evaluate("node => node.click()")
-    page.get_by_role("textbox", name="Username", exact=True).wait_for()
+    page.get_by_role("textbox", name=WORDS.settingsUsername, exact=True).wait_for()
     page.wait_for_timeout(1500)
     return page
 
@@ -73,17 +74,17 @@ def attempt(page, way, number, sent):
     username, password = f"reader{number:02d}", f"a made-up password {number:02d}"
     before = len(sent)
     if way in ("together", "pressed"):
-        page.evaluate(TOGETHER, [{"Username": username, "Password": password}, "Sign in" if way == "pressed" else None])
+        page.evaluate(TOGETHER, [{WORDS.settingsUsername: username, WORDS.settingsPassword: password}, WORDS.optionsAccountSignIn if way == "pressed" else None])
         page.wait_for_timeout(1200)
         if way == "together":
-            page.get_by_role("button", name="Sign in", exact=True).click()
+            page.get_by_role("button", name=WORDS.optionsAccountSignIn, exact=True).click()
             page.wait_for_timeout(900)
         return wrong(sent, before, username, password)
-    field = page.get_by_role("textbox", name="Username", exact=True)
+    field = page.get_by_role("textbox", name=WORDS.settingsUsername, exact=True)
     field.focus()
     page.keyboard.press("Control+a")
     enter(page, way, username)
-    secret = page.get_by_role("textbox", name="Password", exact=True)
+    secret = page.get_by_role("textbox", name=WORDS.settingsPassword, exact=True)
     if way == "tab":
         page.keyboard.press("Tab")
         page.wait_for_timeout(100)
@@ -93,7 +94,7 @@ def attempt(page, way, number, sent):
     page.keyboard.press("Control+a")
     enter(page, way, password)
     page.wait_for_timeout(1200)
-    page.get_by_role("button", name="Sign in", exact=True).click()
+    page.get_by_role("button", name=WORDS.optionsAccountSignIn, exact=True).click()
     page.wait_for_timeout(900)
     return wrong(sent, before, username, password)
 
