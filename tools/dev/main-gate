@@ -34,6 +34,16 @@ esac
 [[ -z $again || -n $wanted ]] || { echo "main-gate: --again needs --commit and the commit" >&2; exit 2; }
 machine=${1:-venus}
 [[ $machine =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "main-gate: bad machine name $machine" >&2; exit 2; }
+# A word that names no builder, such as "status", would otherwise start a whole run and leave a FAIL in the log.
+python3 - "$machine" <<'KNOWN' || exit 2
+import os, pathlib, sys, tomllib
+name = sys.argv[1]
+inventory = pathlib.Path(os.environ.get("WORDPERCH_MACHINES") or pathlib.Path.home() / ".config/wordperch/machines.toml")
+machines = tomllib.loads(inventory.read_text()).get("machines", {}) if inventory.is_file() else {}
+if "build" not in machines.get(name, {}).get("roles", []):
+    sys.exit(f"main-gate: {name} isn't a builder in {inventory}, so nothing was started. This command takes the name of a "
+             "machine; tools/dev/remote list shows them. Results are in ~/.cache/wordperch/main-gate.log.")
+KNOWN
 repo=$(git rev-parse --show-toplevel)
 home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
 gate=$home/main-gate
