@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/same_books.dart';
+import '../../ui/unbroken.dart';
+import '../../ui/worded_end.dart';
 import '../i18n/language.dart';
 import '../server/list_action.dart';
 import '../server/settings_list.dart';
@@ -97,17 +99,24 @@ class _Side extends StatelessWidget {
     Widget line(String words, double size, Color color, {bool head = false}) =>
         Padding(
           padding: const EdgeInsets.only(top: 3),
-          child: Text(
-            words,
-            textAlign: TextAlign.center,
-            maxLines: head ? 3 : 4,
-            overflow: TextOverflow.ellipsis,
-            style: type(
-              size,
-              height: 1.25,
-              tracking: -.1,
-              weight: head ? FontWeight.w600 : FontWeight.w400,
-              color: color,
+          child: Unbroken.of(
+            context,
+            Text(
+              words,
+              textAlign: TextAlign.center,
+              maxLines: stacksRows(context)
+                  ? null
+                  : head
+                  ? 3
+                  : 4,
+              overflow: stacksRows(context) ? null : TextOverflow.ellipsis,
+              style: type(
+                size,
+                height: 1.25,
+                tracking: -.1,
+                weight: head ? FontWeight.w600 : FontWeight.w400,
+                color: color,
+              ),
             ),
           ),
         );

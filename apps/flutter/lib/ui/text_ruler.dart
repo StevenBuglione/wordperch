@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'typography.dart';
+import 'unbroken.dart' show smallestWords;
 
 typedef _Face = ({
   double size,
@@ -167,7 +168,10 @@ class TextRuler {
       return 1;
     }
     final scaled = scaler.scale(size);
-    final least = size / scaled * _smallest;
+    final least = math.min(
+      1.0,
+      math.max(size * _smallest, smallestWords) / scaled,
+    );
     final widest = _widest(words, size, scaler, weight, tracking, book);
     if (widest <= room) return 1;
     final close = math.max(room / widest * .98, least);

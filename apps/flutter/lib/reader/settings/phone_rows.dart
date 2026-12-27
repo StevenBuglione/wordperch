@@ -239,10 +239,8 @@ class PhoneRow extends StatelessWidget {
     final quiet = PerchLook.quiet(context);
     final flush = !inset && SettingsPane.holds(context);
     final forward = onTap != null && disclosure;
-    final beside = 80.0 + (leading == null ? 0 : 50) + (forward ? 23 : 0);
     final label = FitWords(
       title,
-      beside: beside,
       typeOn(
         context,
         emphasis ? PhoneType.emphasis : PhoneType.row,
@@ -253,7 +251,6 @@ class PhoneRow extends StatelessWidget {
     );
     final shown = FitWords(
       value ?? '',
-      beside: beside,
       typeOn(context, PhoneType.row, tracking: -.2, color: valueColor ?? quiet),
     );
     final choice = menu && trailing != null

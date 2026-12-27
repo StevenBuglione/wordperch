@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'actions.dart';
 import 'adaptive.dart';
+import 'circle_mark.dart';
 import 'glass_surface.dart';
 import 'hint_ink.dart';
 import 'motion.dart';
@@ -48,7 +49,12 @@ class TitleSearch extends StatelessWidget {
     SizedBox.square(
       key: ValueKey(icon),
       dimension: 48,
-      child: Center(child: WpGlyph(icon, size: 21)),
+      child: Center(
+        child: Builder(
+          builder: (context) =>
+              CircleMark(icon, 44, plain: 21, color: Tones.of(context).ink),
+        ),
+      ),
     ),
     grow: false,
   );
