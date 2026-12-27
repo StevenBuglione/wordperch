@@ -26,7 +26,7 @@ enum CoversShown {
   list;
 
   static CoversShown at(TextScaler scaler) => switch (scaler.scale(10)) {
-    < 15.9 => grid,
+    < 12.9 => grid,
     < 18.9 => pairs,
     _ => list,
   };

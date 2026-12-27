@@ -101,7 +101,7 @@ Set `PAGE_PICTURES` to a folder to save each page at rest, scrolled and at its e
 
 A cover that is loading or missing shows the book's title on a plain cover. On a phone those words are part of the picture, so they keep their size at large text. The title beside the cover grows instead.
 
-A phone's cover grid follows the text size, so titles and authors stay whole. It shows two covers across from a text size setting of 1.6, and one row per book from 1.9. The rule measures small text, because Android enlarges bigger text less than the setting says. `coversShown` decides, `CoverGrid` and `ShelfGrid` ask it, and tablets keep their columns. `test/large_text_covers_test.dart` checks a collection and Books at four sizes.
+A phone's cover grid follows the text size, so titles and authors stay whole. It shows two covers across from a text size setting of 1.3, and one row per book from 1.9. The rule measures small text, because Android enlarges bigger text less than the setting says. `coversShown` decides, `CoverGrid` and `ShelfGrid` ask it, and tablets keep their columns. `test/large_text_covers_test.dart` checks a collection and Books at four sizes.
 
 ## Answers and models on a phone
 
