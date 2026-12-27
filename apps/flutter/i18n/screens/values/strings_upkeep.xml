@@ -127,6 +127,10 @@
     <string name="updates_tonight">Your server updates by itself tonight, or you can update now.</string>
     <string name="updates_news">What’s new</string>
     <string name="updates_news_here">New in this version</string>
+    <plurals name="updates_brought_back">
+        <item quantity="one">%1$d thing the version before had no place for is back.</item>
+        <item quantity="other">%1$d things the version before had no place for are back.</item>
+    </plurals>
     <string name="updates_more">Read more</string>
     <string name="updates_now">Update now</string>
     <string name="updates_automatic">Update automatically</string>

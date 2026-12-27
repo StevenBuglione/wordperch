@@ -77,6 +77,7 @@ fn change(operation: &Operation) -> Option<Change> {
         automatic: asked.is_some_and(|asked| asked.automatic),
         at: operation.finished_at.unwrap_or(operation.started_at),
         problem: problem.map(fault),
+        returned: operation.returned,
     })
 }
 

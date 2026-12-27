@@ -452,12 +452,14 @@ def links_went_back(server, left_out):
 
 
 def updates_again(machine, wp, server, three, file, say):
-    """The same newer version once more. What the older one had no place for is still in the file kept when it went back."""
-    wp.ask("update --file three.tar --unsigned")
+    """The same newer version once more. What the older one had no place for returns by itself, and the kept file adds nothing."""
+    notes = [note["message"] for note in wp.ask("update --file three.tar --unsigned")["notes"]]
     server.whole(three, 40)
-    there = len(server.wp.sql(LINKS))
+    assert any("had no place for are back" in note for note in notes), notes
+    links_are_whole(server)
     said = json.loads(machine.run(f"~/.local/bin/wordperch backup import-writes {shlex.quote(file)}").splitlines()[-1])
-    say(f"updated again: {there} of 2 links were there by themselves, and adding the kept file brought {said}")
+    assert not said["applied"] and not said["removed"], said
+    say(f"updated again: {' '.join(notes)} Adding the kept file after that changed nothing")
     links_are_whole(server)
 
 

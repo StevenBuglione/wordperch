@@ -22731,6 +22731,7 @@ final class ServerChange {
     required this.automatic,
     required this.at,
     this.problem,
+    this.returned,
   });
 
   factory ServerChange.fromJson(Json json) => ServerChange(
@@ -22741,6 +22742,7 @@ final class ServerChange {
     automatic: switch (json['automatic']) { final v? => v as bool, _ => throw const FormatException('automatic') },
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     problem: switch (json['problem']) { null => null, final v => ServerFault.fromJson(v as Json) },
+    returned: switch (json['returned']) { null => null, final v => (v as num).toInt() },
   );
 
   final ServerChangeKind kind;
@@ -22750,6 +22752,7 @@ final class ServerChange {
   final bool automatic;
   final int at;
   final ServerFault? problem;
+  final int? returned;
 
   Json toJson() => {
     'kind': kind.toJson(),
@@ -22759,6 +22762,7 @@ final class ServerChange {
     'automatic': automatic,
     'at': at,
     if (problem != null) 'problem': problem!.toJson(),
+    if (returned != null) 'returned': returned!,
   };
 }
 

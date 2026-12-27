@@ -198,6 +198,13 @@ class _ServerUpdatesState extends State<ServerUpdates>
           '${w.updatesVersion(update.current)}\n${w.updatesCheckedAt(checked)}',
           glyph: Icons.check_circle_outline,
         ),
+      if (update.returned > 0)
+        PhoneGroup([
+          PhoneRow(
+            w.updatesBroughtBack(update.returned, update.returned),
+            roomy: true,
+          ),
+        ]),
       ?_news(update, w.updatesNewsHere),
     ];
   }

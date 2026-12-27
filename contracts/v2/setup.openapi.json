@@ -25462,6 +25462,10 @@
           "problem": {
             "oneOf": [{"$ref": "#/components/schemas/ServerFault"}, {"type": "null"}],
             "description": "Why it didn't work, after wentBack and refused"
+          },
+          "returned": {
+            "type": ["integer", "null"],
+            "description": "After an update that follows going back: how many things readers wrote are here again, because the version before had no place for them"
           }
         }
       },
