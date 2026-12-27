@@ -38,6 +38,7 @@ class PhonePlayer extends StatefulWidget {
     this.run, {
     this.trailer = false,
     this.beginning = false,
+    this.rests = false,
     this.runs = false,
     this.from,
     super.key,
@@ -45,7 +46,7 @@ class PhonePlayer extends StatefulWidget {
   final LibrarySession session;
   final VideoCard card;
   final FilmRun run;
-  final bool trailer, beginning, runs;
+  final bool trailer, beginning, rests, runs;
   final Duration? from;
 
   @override
@@ -72,6 +73,7 @@ class _PhonePlayerState extends State<PhonePlayer> {
         widget.card,
         trailer: widget.trailer,
         beginning: widget.beginning,
+        rests: widget.rests,
         from: widget.from,
       );
     }

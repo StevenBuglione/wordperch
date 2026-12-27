@@ -68,6 +68,7 @@ class ReadingProgress extends StatelessWidget {
                   bold: true,
                   align: TextAlign.center,
                   phone: PhoneText.heading,
+                  heading: true,
                 ),
                 gap(6),
                 if (target && !large)

@@ -298,6 +298,7 @@ class _NextBook extends StatelessWidget {
       LayoutBuilder(
         builder: (context, box) => WholeWords(
           book.title,
+          heading: true,
           (compact ? PhoneText.lead : PhoneText.heading).size,
           room: box.maxWidth,
           weight: FontWeight.w700,
@@ -409,6 +410,7 @@ class _WholeBook extends StatelessWidget {
     children: [
       WholeWords(
         book.title,
+        heading: true,
         PhoneText.title.size,
         room: room,
         weight: FontWeight.w700,
@@ -464,6 +466,7 @@ class _OnlyBook extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: WholeWords(
           book.title,
+          heading: true,
           PhoneText.title.size,
           room: pageRoom(context, 24),
           weight: FontWeight.w700,

@@ -6,6 +6,7 @@ import '../../data/activity.dart';
 import '../../data/api/models.g.dart' show HomeHighlight;
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
+import '../../data/home_rest.dart';
 import '../../domain/home_rows.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
@@ -15,7 +16,6 @@ import '../collections/shelf_index.dart';
 import '../components.dart';
 import '../composer/hub.dart' show ChatHub;
 import '../cover_grid.dart';
-import '../device_style.dart';
 import '../helpers/on_home.dart';
 import '../i18n/language.dart';
 import '../library_notice.dart';
@@ -37,6 +37,7 @@ import 'home_moments.dart';
 import 'home_opening.dart';
 import 'home_sections.dart';
 import 'home_words.dart';
+import 'late_row.dart';
 import 'parts.dart';
 import 'reading_length.dart';
 
@@ -75,18 +76,14 @@ class FrontHome extends StatefulWidget {
 
 class _FrontHomeState extends State<FrontHome> {
   late HomeFeed _feed;
-  int? _wpm;
   bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final wpm = StyleScope.pace(context).wpm;
-    if (wpm == _wpm) return;
-    _wpm = wpm;
+  void initState() {
+    super.initState();
     _load();
   }
 
@@ -97,7 +94,7 @@ class _FrontHomeState extends State<FrontHome> {
   }
 
   void _load() {
-    _feed = HomeFeed(session, home, _wpm!);
+    _feed = HomeFeed(session, home);
     _films = session.films.known;
   }
 
@@ -120,12 +117,12 @@ class _FrontHomeState extends State<FrontHome> {
     final rows = home.groups[id] ?? const <BookRow>[];
     return switch (id) {
       'catchup' => const [],
-      'personal' => [?_ownShelves()],
+      'personal' => _ownShelves(),
       'highlight' => [
         if (home.highlight case final mark? when !session.offline)
           MarkedLine(mark, () => widget.passage(mark)),
       ],
-      'week' => [?_week()],
+      'week' => _week(),
       'series' => [
         for (final row in rows)
           NextInSeries(session, row.books, widget.details, _feed.facts),
@@ -200,60 +197,62 @@ class _FrontHomeState extends State<FrontHome> {
     return rest.isEmpty ? null : _rows(context.words.libraryAlsoOnShelf, rest);
   }
 
-  Widget? _ownShelves() => switch (_feed.personal) {
-    null => null,
-    final load => FutureBuilder(
-      future: load,
-      builder: (context, found) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final MapEntry(:key, :value) in (found.data ?? const {}).entries)
-            _spaced(
-              HomeShelf(
-                session,
-                value.title,
-                value.books,
-                widget.details,
-                all: () => openShelf(
-                  context,
-                  session,
-                  widget.details,
-                  key,
-                  value.title,
-                ),
-              ),
-            ),
-        ],
+  List<Widget> _ownShelves() =>
+      _whenRead(_feed.own, () => _rest.own, _shelvesOf);
+
+  List<Widget> _shelvesOf(Map<String, BookRow> own) => [
+    for (final MapEntry(:key, :value) in own.entries)
+      HomeShelf(
+        session,
+        value.title,
+        value.books,
+        widget.details,
+        all: () =>
+            openShelf(context, session, widget.details, key, value.title),
       ),
-    ),
-  };
+  ];
 
-  Widget? _week() => switch (_feed.activity) {
-    null => null,
-    final load => _weekOf(load, headed: displayOf(context).abreast),
-  };
+  HomeRest get _rest => session.homeRest;
 
-  Widget _weekOf(Future<ReadingActivity?> load, {required bool headed}) =>
-      FutureBuilder(
-        future: load,
-        builder: (context, found) {
-          final activity = found.data;
-          if (activity == null) return const SizedBox.shrink();
-          final days = WeekOfReading.of(activity);
-          if (days.every((day) => day.minutes == 0)) {
-            return const SizedBox.shrink();
-          }
-          return _own(
-            WeekOfReading(
-              days,
-              () => unawaited(
-                showPage<void>(context, ActivityPage(session, widget.details)),
-              ),
-              headed: headed,
-            ),
-          );
-        },
-      );
+  List<Widget> _week() => _whenRead(_feed.week, () => _rest.week, _weekOf);
+
+  List<Widget> _weekOf(ReadingActivity activity) {
+    final days = WeekOfReading.of(activity);
+    return [
+      if (days.any((day) => day.minutes > 0))
+        WeekOfReading(
+          days,
+          () => unawaited(
+            showPage<void>(context, ActivityPage(session, widget.details)),
+          ),
+          headed: displayOf(context).abreast,
+        ),
+    ];
+  }
+
+  List<Widget> _whenRead<T extends Object>(
+    T? known,
+    T? Function() later,
+    List<Widget> Function(T found) rows,
+  ) => switch (known) {
+    final found? => rows(found),
+    null when session.offline => const [],
+    null => [
+      LateRow(
+        _rest,
+        () => later() != null,
+        (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in rows(later()!))
+              displayOf(context).abreast
+                  ? WideSections.alone(context, row, shelf: row is HomeShelf)
+                  : _spaced(row),
+          ],
+        ),
+      ),
+    ],
+  };
 
   List<BesidePart> _beside(BuildContext context) {
     final words = context.words;
@@ -284,16 +283,16 @@ class _FrontHomeState extends State<FrontHome> {
     for (final id in widget.rows.phoneLayout)
       if (!_feed.leavesOut(id) && !placed.contains(id))
         for (final child in _section(context, id))
-          (id: id, child: child, shelf: child is HomeShelf || id == 'personal'),
+          (id: id, child: child, shelf: _runsOn(child)),
     if (_feed.small)
       if (_onShelf(context) case final rest?)
         (id: 'rest', child: rest, shelf: false),
   ];
 
-  static bool _spacesItself(Widget section) => section is FutureBuilder;
+  static bool _runsOn(Widget row) =>
+      row is HomeShelf || row is NextInSeries && row.sideways;
 
-  Widget _own(Widget child) =>
-      displayOf(context).abreast ? child : _spaced(child);
+  static bool _spacesItself(Widget section) => section is LateRow;
 
   static Widget _spaced(Widget child) =>
       Padding(padding: const EdgeInsets.only(top: 46), child: child);

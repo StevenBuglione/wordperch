@@ -29,6 +29,7 @@ abstract interface class FilmPlayer implements Listenable {
     Uri address, {
     required Duration start,
     List<FilmSubtitles> beside = const [],
+    bool plays = true,
   });
   Future<void> play();
   Future<void> pause();
@@ -68,6 +69,7 @@ class Watching extends ChangeNotifier {
   FilmTrouble? _trouble;
   bool _trailer = false, _closed = false, _over = false;
   bool _ran = false, _broken = false, _goesOn = true;
+  bool _rests = false;
   Duration? _seen;
   int _turn = 0, _untouched = 0;
   int? _nextIn;
@@ -113,6 +115,7 @@ class Watching extends ChangeNotifier {
     VideoCard card, {
     bool trailer = false,
     bool beginning = false,
+    bool rests = false,
     Duration? at,
   }) async {
     final turn = ++_turn, before = _play != null;
@@ -121,6 +124,7 @@ class Watching extends ChangeNotifier {
     if (before) unawaited(films.look(again: true));
     _card = card;
     _trailer = trailer;
+    _rests = rests;
     _about = null;
     _trouble = null;
     _over = _ran = _broken = false;
@@ -142,6 +146,7 @@ class Watching extends ChangeNotifier {
         films.addressOf(play),
         start: from,
         beside: films.besideOf(play),
+        plays: !_rests,
       );
       if (turn != _turn || _closed) return;
       _reportEvery(play);
@@ -168,7 +173,7 @@ class Watching extends ChangeNotifier {
     if (card == null || _trouble == null) return;
     if (_about == null) unawaited(_tell(card.work, _turn));
     _trouble = null;
-    _goesOn = true;
+    _goesOn = !_rests;
     await _mend(atOnce: true);
   }
 
@@ -177,7 +182,7 @@ class Watching extends ChangeNotifier {
     if (play != null && seen != null && _ran && !_trailer) {
       unawaited(films.report(play.play, seen, length));
     }
-    _goesOn = !_ran || _was != FilmState.paused;
+    _goesOn = !_rests && (!_ran || _was != FilmState.paused);
     unawaited(_mend());
   }
 
@@ -214,6 +219,7 @@ class Watching extends ChangeNotifier {
         films.addressOf(play),
         start: from,
         beside: films.besideOf(play),
+        plays: !_rests,
       );
       final runs = await _runs(turn);
       if (turn != _turn || _closed) return;
@@ -245,7 +251,11 @@ class Watching extends ChangeNotifier {
     String? sound,
     String? subtitle,
   ) async {
-    if (!_goesOn) await player.pause();
+    if (!_goesOn) {
+      await player.pause();
+    } else if (_rests) {
+      await player.play();
+    }
     if (_seen case final to? when to != from) await player.seek(to);
     if (subtitle != null) await player.chooseSubtitles(subtitle);
     if (sound != null && sound != player.sound) await player.chooseSound(sound);
@@ -384,7 +394,10 @@ class Watching extends ChangeNotifier {
   void _heard() {
     if (_closed || _broken) return;
     final now = player.state;
-    if (now == FilmState.playing) _ran = true;
+    if (now == FilmState.playing) {
+      _ran = true;
+      _rests = false;
+    }
     if (_ran && (now == FilmState.playing || now == FilmState.paused)) {
       _seen = player.at;
     }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -35,9 +36,12 @@ class _DailyMixState extends State<DailyMix> {
       Haptics.press();
       setState(() => open.add(at));
     } else if (at < widget.moments.length - 1) {
-      pages.nextPage(
-        duration: motion(context, 620),
-        curve: const Cubic(.3, .9, .2, 1),
+      unawaited(
+        pages.glideToPage(
+          at + 1,
+          motion(context, 620),
+          along: const Cubic(.3, .9, .2, 1),
+        ),
       );
     } else {
       widget.done();

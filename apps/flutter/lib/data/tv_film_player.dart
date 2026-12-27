@@ -117,7 +117,8 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
     Uri address, {
     required Duration start,
     List<FilmSubtitles> beside = const [],
-  }) {
+    bool plays = true,
+  }) async {
     _turn++;
     _state = FilmState.opening;
     _at = start;
@@ -128,7 +129,7 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
     _silent = false;
     _beat();
     notifyListeners();
-    return _tell('open', {
+    await _tell('open', {
       'address': '$address',
       'start': start.inMilliseconds,
       'subtitles': [
@@ -143,6 +144,7 @@ class TvFilmPlayer extends ChangeNotifier implements FilmPlayer {
           },
       ],
     });
+    if (!plays) await pause();
   }
 
   @override

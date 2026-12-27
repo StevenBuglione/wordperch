@@ -116,4 +116,26 @@ void main() {
       },
     );
   });
+
+  testWidgets('Home asks to reconnect whichever request met the refusal', (
+    tester,
+  ) async {
+    for (final (status, code, title) in [
+      (401, 'upstream_key_rejected', 'Reconnect your library'),
+      (409, 'no_library', 'Reconnect your library'),
+      (503, 'reader_unavailable', "Can't reach your server"),
+    ]) {
+      await PhoneTour.run(
+        tester,
+        screen: const Size(402, 874),
+        replies: {
+          'home': () => http.Response(jsonEncode({'code': code}), status),
+        },
+        (tour) async {
+          await tour.settle();
+          expect(find.text(title), findsOneWidget, reason: code);
+        },
+      );
+    }
+  });
 }

@@ -1,11 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/data/api.dart' show Json;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/admin_door.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/biometrics.dart' show NoBiometrics;
 import 'package:wordperch_playground/data/chat_drafts.dart';
 import 'package:wordperch_playground/data/offline/book_files.dart';
 import 'package:wordperch_playground/data/offline/left_places.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
+import 'package:wordperch_playground/data/offline/signed_out.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/recent_finds.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
@@ -40,6 +45,8 @@ const Json _saved = {
   'texts': <String, String>{},
 };
 
+final _server = Uri.parse('https://books.example');
+
 class Device {
   Device(this.store);
   final QueueStore store;
@@ -58,6 +65,23 @@ class Device {
   Future<void> signOut(String reader) async {
     await leave();
     await books(reader).leave();
+  }
+
+  Future<bool> signedOutElsewhere() {
+    final api = Api(
+      _server,
+      client: MockClient(
+        (_) async => http.Response('{"state":"signed_out_remotely"}', 200),
+      ),
+    );
+    return leaveIfSignedOutRemotely(
+      api,
+      store: () => store,
+      files: () => files,
+      sounds: () => null,
+      door: AdminDoor(api, biometrics: const NoBiometrics()),
+      adding: () async {},
+    );
   }
 
   Future<List<(String, String, int)>> places(String reader) async {
@@ -188,22 +212,51 @@ void twoReaders(
     expectOwnChats(back);
   });
 
-  test('signing out keeps a place not sent yet for its reader', () async {
-    final device = Device(open());
-    await device.arrive(device.ann);
-    await device.use(device.ann);
-    await device.books(device.ann).keep({
-      ..._saved,
-      'bookId': 'quay',
-      'placeUnsent': true,
-      'place': {'href': 'b', 'offset': 7, 'revision': 2},
+  for (final (how, signOut) in [
+    ('here', (Device device) => device.signOut(device.ann)),
+    ('from another device', (Device device) => device.signedOutElsewhere()),
+  ]) {
+    test('a sign-out $how removes the books and keeps a place not sent yet '
+        'for its reader', () async {
+      final device = Device(open());
+      await device.arrive(device.ann);
+      await device.use(device.ann);
+      await device.books(device.ann).keep({
+        ..._saved,
+        'bookId': 'quay',
+        'placeUnsent': true,
+        'place': {'href': 'b', 'offset': 7, 'revision': 2},
+      });
+      await signOut(device);
+      expect(device.files.contents, isEmpty);
+      expect(await lastReader(device.store, _server), isNull);
+      expect(await device.places(device.ann), [('quay', 'b', 7)]);
+      await device.arrive(device.bob);
+      expect(await device.places(device.bob), isEmpty);
+      await device.leave();
+      await device.arrive(device.ann);
+      expect(await device.places(device.ann), [('quay', 'b', 7)]);
     });
-    await device.signOut(device.ann);
-    expect(device.files.contents, isEmpty);
-    expect(await device.places(device.ann), [('quay', 'b', 7)]);
-    await device.arrive(device.bob);
-    expect(await device.places(device.bob), isEmpty);
-  });
+  }
+
+  test(
+    'a damaged book does not keep the others here after a sign-out',
+    () async {
+      final device = Device(open());
+      await device.arrive(device.ann);
+      await device.use(device.ann);
+      await device.books(device.ann).keep({
+        ..._saved,
+        'bookId': 'quay',
+        'placeUnsent': true,
+        'place': {'href': 'b', 'offset': 7, 'revision': 2},
+      });
+      device.files.contents['book-harbor'] = '{';
+      await device.signOut(device.ann);
+      expect(device.files.contents, isEmpty);
+      expect(await device.places(device.ann), [('quay', 'b', 7)]);
+    },
+  );
 
   test('one reader’s sign-out leaves another’s books alone', () async {
     final device = Device(open());

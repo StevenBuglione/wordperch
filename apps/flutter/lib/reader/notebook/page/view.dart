@@ -518,11 +518,9 @@ class NotePageViewState extends State<NotePageView>
 
   Future<void> _glide(double to) async {
     if ((to - scroll.offset).abs() < 1) return;
-    final time = motion(context, 360);
-    if (time == Duration.zero) return scroll.jumpTo(to);
     _gliding = true;
     try {
-      await scroll.animateTo(to, duration: time, curve: curve);
+      await scroll.glide(to, motion(context, 360));
     } finally {
       _gliding = false;
     }
@@ -1656,9 +1654,7 @@ class NotePageViewState extends State<NotePageView>
                                       ),
                                     ),
                                   ),
-                                SliverToBoxAdapter(
-                                  child: SizedBox(height: _foot(context)),
-                                ),
+                                SliverToBoxAdapter(child: _lastSpace(context)),
                               ],
                             ),
                           ),
@@ -1759,6 +1755,21 @@ class NotePageViewState extends State<NotePageView>
     explicitChildNodes: true,
     sortKey: OrdinalSortKey(order),
     child: child,
+  );
+
+  Widget _lastSpace(BuildContext context) => SizedBox(
+    height: _foot(context),
+    child: typing
+        ? null
+        : Align(
+            alignment: Alignment.topCenter,
+            child: Semantics(
+              button: true,
+              label: context.words.pagesHintLine,
+              onTap: _below,
+              child: const SizedBox(width: double.infinity, height: 48),
+            ),
+          ),
   );
 
   void _below() {

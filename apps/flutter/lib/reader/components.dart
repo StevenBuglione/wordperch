@@ -17,6 +17,7 @@ import '../ui/reader_sheet.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
 import 'settings/heading.dart';
+import 'swiped_page.dart';
 import 'tab_places.dart';
 
 export '../ui/adaptive.dart';
@@ -244,12 +245,20 @@ Future<T?> showPage<T>(
   bool overAll = false,
 }) {
   final staying = StayingPage(page);
+  final settings = RouteSettings(arguments: location);
   return Navigator.of(context, rootNavigator: overAll).push<T>(
-    MaterialPageRoute(
-      allowSnapshotting: allowSnapshotting,
-      settings: RouteSettings(arguments: location),
-      builder: (_) => staying,
-    ),
+    SwipedRoute.fits(context)
+        ? SwipedRoute(
+            still: MediaQuery.disableAnimationsOf(context),
+            allowSnapshotting: allowSnapshotting,
+            settings: settings,
+            builder: (_) => staying,
+          )
+        : MaterialPageRoute(
+            allowSnapshotting: allowSnapshotting,
+            settings: settings,
+            builder: (_) => staying,
+          ),
   );
 }
 

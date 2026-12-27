@@ -6,6 +6,7 @@ import '../../domain/chat_shelf.dart';
 import '../../ui/pane_stack.dart';
 import '../account_controls.dart' show confirmChange;
 import '../i18n/language.dart';
+import '../navigation.dart';
 import '../phone_chrome.dart';
 import '../wide/chats.dart';
 import 'arriving.dart';
@@ -273,6 +274,10 @@ class ChatStageState extends State<ChatStage> {
             ),
           ],
           leave: () => widget.history ? _leave() : widget.toggleHistory(true),
+          backs: () =>
+              widget.active &&
+              (widget.history ? room != null : rooms.fromList) &&
+              ReaderNavigation.of(context)?.covering != true,
           left: _rested,
           enter: widget.history && rooms.canReturn ? _back : null,
           pulled: _pulled,

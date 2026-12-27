@@ -135,6 +135,7 @@ class StageScope extends InheritedWidget {
     this.asking = false,
     this.hearing = false,
     this.asks = true,
+    this.live = false,
     this.reading,
     this.said,
     this.cover,
@@ -145,7 +146,7 @@ class StageScope extends InheritedWidget {
   final StageAnchors anchors;
   final StageCopy copy;
   final String? carried;
-  final bool leaving, settled, asking, hearing, asks;
+  final bool leaving, settled, asking, hearing, asks, live;
   final int? reading;
   final ValueListenable<String>? said;
   final ImageProvider? cover;
@@ -164,6 +165,7 @@ class StageScope extends InheritedWidget {
       old.asking != asking ||
       old.hearing != hearing ||
       old.asks != asks ||
+      old.live != live ||
       old.reading != reading ||
       old.cover != cover ||
       old.look.ink != look.ink ||

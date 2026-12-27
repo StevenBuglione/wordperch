@@ -197,6 +197,7 @@ class _ActivityPage extends State<ActivityPage> {
                   24,
                   bold: true,
                   phone: PhoneText.heading,
+                  heading: true,
                 ),
                 gap(8),
                 if (stats.books.isEmpty)

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion.dart';
 import '../tones.dart';
 import '../typography.dart';
 import 'bands.dart';
@@ -138,17 +139,7 @@ class CouchSideListState extends State<CouchSideList> {
       position.maxScrollExtent,
     );
     if ((goal - position.pixels).abs() < 1) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      position.jumpTo(goal);
-      return;
-    }
-    unawaited(
-      position.animateTo(
-        goal,
-        duration: CouchLook.change,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    unawaited(position.glide(goal, unlessStill(context, CouchLook.change)));
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {

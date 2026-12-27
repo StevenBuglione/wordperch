@@ -10,21 +10,39 @@ The [Flutter Playground](../../apps/flutter/README.md) runs the shared component
 
 ## Sheets
 
-Reader panels open with `showPanel` in `lib/reader/components.dart`: a modal bottom sheet with a drag handle. Don't draw a sheet's own scrim, insets or Back handling.
+Every sheet opens through `showReaderSheet` in `lib/ui/reader_sheet.dart`, most of them by way of a helper from the table. Don't draw a sheet's own scrim, pull, insets or Back handling.
 
-- **Dismissal.** Back, Escape, a scrim tap and a downward swipe each close the sheet.
-- **Drafts.** An editor with unsaved writing guards Back with a `PopScope` and asks before it discards anything (`lib/reader/annotation_editor.dart`). A save in progress is never cancelled by Back.
-- **Safe area.** The sheet keeps its controls inside the safe area and clear of the home indicator and cutouts. The keyboard pushes the sheet up.
-- **Width.** A sheet is at most 604 points wide, or 880 on TV.
+| Sheet | Opened with | Notes |
+| --- | --- | --- |
+| Contents, Find in book, X-Ray, Themes & Settings | their own files in `lib/reader` | Float in one glass (`ReadingPanel`, or the same surface). At most 540 points wide |
+| A question, a list of choices, print options | `showPanel` in `lib/reader/components.dart` | At most 604 points wide, or 880 on TV |
+| A decision that must be read, such as a removal | `showFixedSheet` in `lib/reader/admin/fixed_sheet.dart` | |
+| A chat about a book, a passage's answer | `lib/reader/chat/phone_sheet.dart`, `phone_passage.dart` | Can be pulled taller |
+| A footnote, a word | `sheet` in `lib/ui/actions.dart`, `lib/reader/word_sheet.dart` | |
+| A book's notes, X-Ray and study from its own page | `showBookPanel` in `lib/reader/phone_book_panel.dart` | |
+| A form in a wide window | `showFormCard` in `lib/ui/form_card.dart` | A card in the middle instead of a sheet. It isn't pulled |
+| Any of these on a TV | `lib/reader/tv/panel.dart`, `lib/ui/couch/panel.dart` | At the side, and closed with Back |
+
+- **Closing.** Back, Escape, Close, a tap beside the sheet and a pull down each close it. A pull works anywhere on the sheet once its list is at the top (`lib/ui/sheet_pull.dart`). Scrolling, selecting text and a pull that is let go early leave it open.
+- **A second level.** Customize in Themes, a person in X-Ray and a detail in a chat are steps inside their sheet. Back leaves one level. A pull and Close leave the whole sheet.
+- **Drafts.** Wrap what is typed in `KeepsDraft` (`lib/reader/keeps_draft.dart`). Leaving asks first, in every way of closing. The words stay when the device is turned. A save in progress is never cancelled by Back. A note on the TV says on the screen that Back closes it without saving.
+- **Safe area.** A sheet reaches the bottom of the screen, so nothing of the page shows below it, and keeps its last line above the home indicator. The keyboard pushes it up or shortens it.
+- **Coming back.** Closing returns to the same place in the book with nothing playing, and a keyboard or remote is back on the button it used.
 - **Solid controls.** With solid controls on, the scrim is opaque.
+
+`test/reader_sheets_test.dart` checks the reading sheets over all three modes in six windows, `sheet_pull_test.dart` the pull itself, `sheet_drafts_test.dart` the drafts and `plain_sheet_test.dart` long footnotes. A new sheet with its own list or its own Back belongs in one of them.
 
 ## Going back
 
 Back always takes one step. An open sheet, menu or panel closes first, then a step inside the screen, then the screen itself. The back button, Escape, a remote's Back and Android's system Back all use that order. `lib/reader/navigation.dart` waits for each step's `PopScope` to finish, for example while a checkpoint saves, before it takes another.
 
 - **The reader.** One Back leaves the reader from any mode, back to the screen that opened it ([Leaving](player-consistency.md#leaving)).
-- **Web.** The browser keeps its own back and forward buttons and its history (#42). The reader writes each screen to the browser history.
-- **Reduce Motion.** With animations turned off in the system, `motion()` in `lib/kit.dart` returns zero, so screens change without movement.
+- **The swipe on iPhone and iPad.** Every page opened over a tab goes back with a swipe from its first 20 points: a book, a series, an author, a list, Settings, and a chat or a book's notes inside their tabs. The page follows the finger over the one below it. Letting go after a third of the width, or with a flick of one width per second, goes back. Anything less returns. The numbers are in `lib/ui/swipe_rule.dart`, and `lib/reader/swiped_page.dart` holds the gesture for every page.
+- **Android's predictive Back.** The same pages follow the system's gesture from either edge, and the system decides when it counts. With gesture navigation Android owns both edges, so our own strip steps aside there (`SwipeRule.systemHasEdges`). With three buttons it works as on an iPhone. Android 16 and later send the gesture to every app. On Android 14 and 15 an app has to ask for it in its manifest, and WordPerch doesn't: the same app runs on Android TV, where asking takes the remote's Back key away from the screens that listen for it. There Back takes the same step with the page's closing movement.
+- **What a swipe never closes.** A page with unsaved work, a page under a sheet, menu, call or the lock, and a page that slides up to be finished or cancelled, such as writing a note, don't follow the finger. System Back still takes the step the order above gives.
+- **The reader has no swipe back.** Sideways movement turns pages there and text selection starts anywhere, so the reader closes only with its button, a pull down or the system's Back, which plays no preview. Outside the reader, only the 20 points at the edge count: a shelf that starts inside them scrolls from anywhere else.
+- **Web.** The browser keeps its own back and forward buttons and its history (#42). The reader writes each screen to the browser history. In a browser our own swipe is off, because the browser has one, and two would take two steps. When the browser says it has already shown its swipe, our page closes without playing the movement again.
+- **Reduce Motion.** With animations turned off in the system, `motion()` in `lib/kit.dart` returns zero, so screens change without movement. The swipe still works: the page stays still under the finger and goes when the finger lifts.
 
 ## Focus on a phone
 
@@ -40,7 +58,7 @@ Tablets and TV keep the earlier card. The rules are in `lib/domain/focus_turn.da
 
 1. Start in the library. Select a cover and go back. Confirm that the shelf returns to its scroll position and that keyboard or remote focus returns to the selected book.
 2. Open a book. The reader waits for the user to start timed reading or speech. Check Page, Focus and Listen, the saved position, seeking, pause, interruption and direct exit to the app.
-3. On a phone, open Display and Contents, scroll to the end, change a setting and swipe the sheet down. Long-press a word, choose Translate and rotate both ways. Check that the sheet's buttons stay above the home indicator and inside the cutout margins. Test the keyboard, large type and reduced motion.
+3. On a phone, open Themes & Settings and Contents, scroll to the end, change a setting and pull the sheet down. Hold a word, choose Look up and rotate both ways. Check that the sheet's buttons stay above the home indicator and inside the cutout margins. Test the keyboard, large type and reduced motion.
 4. On a tablet and the web, resize with the book, navigation and notes open. Check Back, Escape, keyboard traversal and deep links. Verify the production Wasm build separately.
 5. On TV, use the directional remote for pairing, book selection, playback, sheets and Back. Every action needs a visible focus target. Check that the active reader and private material stay separate across accounts.
 6. Save a highlight, edit the note, leave and return to the source. Check study with sources only. Use synthetic material for [provider trials](../v2.0/intelligence/implementation.md).

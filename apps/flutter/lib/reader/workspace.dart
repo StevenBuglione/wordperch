@@ -188,7 +188,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session,
     open,
     read,
-    hear,
+    (book) => (book.heard?.playable ?? false) && !session.api.isDisplay
+        ? openHeard(book)
+        : hear(book),
     selectLink,
     askLink,
     settings,
@@ -1026,6 +1028,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       () => session.rememberReading(null),
       choose: (move) => held(move, spot.book, key, ready: spot.ready),
       play: () => unawaited(hear(spot.book)),
+      listen: () => unawaited(openHeard(spot.book)),
       tv: offer?.beside(spot.book.id, withTv),
       ask:
           widget.reader.canAsk &&
@@ -1040,6 +1043,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   FilmDoors filmDoors(VideoCard film) => (
     resume: () =>
         unawaited(playFilm(context, session, film, open, rises: true)),
+    open: () => unawaited(
+      playFilm(context, session, film, open, rises: true, rests: true),
+    ),
     page: () => unawaited(openFilm(context, session, film, open)),
     startOver: () =>
         unawaited(playFilm(context, session, film, open, beginning: true)),
@@ -1058,6 +1064,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         : null;
     return (
       resume: () => unawaited(openRun(context, session, run)),
+      open: () => unawaited(openRun(context, session, run)),
       page: () {
         if (run.watching.card case final film?) {
           unawaited(openFilm(context, session, film, open));
@@ -1229,6 +1236,9 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           from,
         );
 
+  Future<void> openHeard(CatalogBook book) =>
+      playBook(context, session, book, plays: false);
+
   bool _beginning = false;
   Future<void> again(CatalogBook book, [ReadingWay? way]) async {
     if (_beginning || listening.saving) return;
@@ -1318,7 +1328,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     ReaderPlace? from,
   ]) async {
     if (listening.saving) return;
-    if (book.recorded) return playBook(context, session, book);
+    if (book.recorded) return openHeard(book);
     bookOpened();
     final parked = listening.item;
     final same =

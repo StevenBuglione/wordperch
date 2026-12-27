@@ -131,6 +131,18 @@ tools/dev/cargo nextest run -p wordperch-crypto --run-ignored only write_rust_ve
 
 Then run `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. It must pass.
 
+## Counting the people X-Ray finds in real novels
+
+X-Ray names people without AI, so its rules are checked against whole novels. `tests/fixtures/main-people.json` lists the main people of five public-domain novels, each with the names the book uses for them. The lists were written from the books' stories, not from what the rules find. The novels aren't in the repository, and the full check doesn't need them.
+
+To count, put the Project Gutenberg EPUBs in a folder under their own names, such as `pg1342.epub`, and run:
+
+```sh
+WORDPERCH_NOVELS=/path/to/novels tools/dev/cargo nextest run -p wordperch-intelligence-api --test main_people --run-ignored all
+```
+
+It fails if a novel is missing or fewer than 9 of 10 of its main people are found. It writes `main-people.txt` into the folder: who was missed, every other name on the list and how often each is counted, and the places. Read the other names against the book. The program can't tell whether they are people in the story or two entries for one person.
+
 ## The contract and the Dart client
 
 The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `apps/flutter/lib/data/api/*.g.dart` by hand.

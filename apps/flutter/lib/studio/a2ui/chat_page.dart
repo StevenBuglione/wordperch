@@ -89,11 +89,7 @@ class _ChatPageState extends State<ChatPage> {
   void down() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!scroll.hasClients) return;
     unawaited(
-      scroll.animateTo(
-        scroll.position.maxScrollExtent,
-        duration: motion(context, 520),
-        curve: Curves.easeOutCubic,
-      ),
+      scroll.glide(scroll.position.maxScrollExtent, motion(context, 520)),
     );
   });
 

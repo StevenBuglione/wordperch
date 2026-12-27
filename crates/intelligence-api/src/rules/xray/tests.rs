@@ -300,3 +300,80 @@ fn a_name_before_the_page_is_not_on_it_when_the_stored_text_cuts_the_paragraph()
     assert_eq!(on(0, 40), pemberley(2));
     assert_eq!(on(0, second + 60), pemberley(3));
 }
+
+fn listed_in(text: &str) -> Vec<(String, &'static str)> {
+    let end = i32::try_from(text.encode_utf16().count()).unwrap();
+    let scope = Scope {
+        up_to: Some(1),
+        numbered: true,
+        passages: vec![passage(1, "c1.xhtml", 0, end, text)],
+        notes: Vec::new(),
+    };
+    let index = xray_index(&scope, "book", None, None, None).unwrap();
+    let mut listed: Vec<(String, &str)> = index.entries.into_iter().map(|one| (one.name, one.kind)).collect();
+    listed.sort();
+    listed
+}
+
+fn places_in(text: &str) -> Vec<String> {
+    let listed = listed_in(text).into_iter();
+    listed
+        .filter(|(_, kind)| *kind == "place")
+        .map(|(name, _)| name)
+        .collect()
+}
+
+#[test]
+fn an_author_the_book_mentions_in_passing_is_not_a_place() {
+    let text = "She had the essays of Addison by heart. There was more sense in Addison than in a sermon. \
+        He had taken the thought from Addison. They compared him to Addison. The best of Addison was read aloud.\n\
+        A passage in Swift made them laugh. He had borrowed it from Swift. The wit of Swift was not to her taste. \
+        She preferred the tales to Swift. They left Swift on the shelf.";
+    assert_eq!(listed_in(text), []);
+}
+
+#[test]
+fn names_that_only_stand_in_lists_are_left_out() {
+    let text = "He spoke of Addison, Swift, and Pope. She had heard of Pope, Addison and Swift. \
+        They read from Swift, Pope, and Addison. A shelf of Addison and Swift stood by the door. \
+        He turned to Pope or Addison. She turned to Swift and Pope.\n\
+        They dreamed of Corby, Selwick, and Thorne. He had letters from Selwick, Thorne and Corby. \
+        She thought of Thorne, Corby and Selwick.";
+    assert_eq!(listed_in(text), []);
+}
+
+#[test]
+fn someone_who_is_only_visited_and_looked_at_is_not_a_place() {
+    let text = "She went to Carter for advice. They looked at Carter. He had heard it from Carter. \
+        They wrote to Carter. A cousin of Carter came by. He walked to Carter with the letter.";
+    assert_eq!(places_in(text), Vec::<String>::new());
+}
+
+#[test]
+fn a_name_the_book_gives_no_sign_for_is_left_out() {
+    let text = "He thought of Selwick. She dreamed of Selwick. They were fond of Selwick. He had left Selwick. \
+        It was in Dactylis that he saw it. She saw the same in Dactylis. There is no trace of it in Dactylis.";
+    assert_eq!(listed_in(text), []);
+}
+
+#[test]
+fn a_town_stays_a_place_beside_a_list_of_authors() {
+    let text = "They lived in Selwick. The road to Selwick was long. She read the essays of Addison in Selwick. \
+        Selwick was asleep. He spoke of Addison, Swift, and Pope. She knew the streets of Selwick. \
+        They passed through Corby, came from Corby and slept near Corby.\n\
+        They dreamed of Selwick, Corby, and Thorne. He had a letter from Addison. She was fond of Addison.";
+    assert_eq!(places_in(text), ["Corby", "Selwick"]);
+}
+
+#[test]
+fn an_author_who_is_quoted_is_not_a_place_after_a_visit() {
+    let text = "He went to Addison in the spring. He came from Addison with a book. They stayed near Addison. \
+        Addison writes that it rained. Addison says so twice.";
+    assert_eq!(places_in(text), Vec::<String>::new());
+}
+
+#[test]
+fn a_town_whose_people_speak_is_still_a_place() {
+    let text = "They had come from Selwick. Nobody in Selwick asked about them. A man near Selwick said it would rain.";
+    assert_eq!(places_in(text), ["Selwick"]);
+}

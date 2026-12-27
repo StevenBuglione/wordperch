@@ -468,12 +468,11 @@ fn removing_or_refusing_the_library_key_keeps_the_sign_in() {
         reader::signed_in(&store, Some(&token), false, now).unwrap().id,
         grant.id
     );
-    store
-        .write(|tx| {
-            let linked = upstream::of_grant(tx, &current())?;
-            upstream::key_rejected(tx, &linked, now)
-        })
-        .unwrap();
+    let linked = store.read(|db| upstream::of_grant(db, &current())).unwrap();
+    let refused = || store.read(|db| upstream::was_refused(db, &linked, "c1")).unwrap();
+    assert!(!refused());
+    store.write(|tx| upstream::key_rejected(tx, &linked, now)).unwrap();
+    assert!(refused());
     assert_eq!(current().id, grant.id, "a refused key signs nobody out");
     let missing = store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now));
     assert!(matches!(missing, Err(Error::Failure("credential_not_found"))));

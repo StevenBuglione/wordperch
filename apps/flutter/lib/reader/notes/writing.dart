@@ -1,5 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageRoute, CupertinoAlertDialog, showCupertinoDialog;
+    show CupertinoAlertDialog, showCupertinoDialog;
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
@@ -9,6 +9,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
 import '../sound_room.dart';
+import '../swiped_page.dart';
 import '../wide/beside.dart';
 
 bool phoneWriting(BuildContext context) {
@@ -25,21 +26,13 @@ Future<bool?> showWriting(
   if (!phoneWriting(context)) {
     return showPage<bool>(context, page, location: location);
   }
-  final settings = RouteSettings(arguments: location);
-  final reduced = MediaQuery.disableAnimationsOf(context);
   return Navigator.of(context).push<bool>(
-    reduced
-        ? PageRouteBuilder<bool>(
-            settings: settings,
-            transitionDuration: Duration.zero,
-            reverseTransitionDuration: Duration.zero,
-            pageBuilder: (_, _, _) => SoundRoom(page),
-          )
-        : CupertinoPageRoute<bool>(
-            settings: settings,
-            fullscreenDialog: !history,
-            builder: (_) => SoundRoom(page),
-          ),
+    SwipedRoute(
+      still: MediaQuery.disableAnimationsOf(context),
+      settings: RouteSettings(arguments: location),
+      fullscreenDialog: !history,
+      builder: (_) => SoundRoom(page),
+    ),
   );
 }
 
