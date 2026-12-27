@@ -10,6 +10,14 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 
 ## iPhone
 
+- #312 (Define the shared A2UI card catalog and qualify the Flutter renderer): Listen to the five story pictures with VoiceOver, about five minutes. Use a synthetic or public-domain book. Everything should be said once, in this order, and nothing should be said as just "button" or "image".
+  - **In the chat, any one picture (30 seconds).** One button that says the picture's words. Double-tap it: "Close", then the same words, then the chapter as a button, such as "Chapter 2".
+  - **In a live conversation, the passage (30 seconds).** The words, then the quote as a button with the hint "What is happening here?".
+  - **The book's edge (90 seconds).** The words, then each name as a button with the hint "Tell me about …", then "Chapters" as something you can adjust. Swipe up and down: it moves by a chapter and says its number and title.
+  - **The ties between people (45 seconds).** Each person as a button with their detail and the hint "Who is …?". A name that is still hidden says "A name left out" with the hint "What belongs here?", never the name.
+  - **The place (30 seconds).** The line from the book, then each place as a button with a hint.
+  - **The count (45 seconds).** The line, the number, what it counts, and what one point stands for. If it has a dial, that can be adjusted by swiping up and down.
+  - **Turning back (30 seconds).** On a picture in the conversation, the actions offer "Earlier picture" and "Later picture". While the voice speaks, the picture's area is a button called "Interrupt".
 - #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): With VoiceOver, walk Explain, Ask, Word, X-Ray, Recap, Quiz and the AI account sheets. Check what's announced, and that closing a sheet keeps the reading place.
 - #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): Swipe a sheet down to close it, and confirm nothing starts playing by itself. Do the same on a tablet.
 - #55 (Start, interrupt and end a voice conversation from the reader): With VoiceOver, check the Talk status announcements: ready, answering, stopped and connection lost.

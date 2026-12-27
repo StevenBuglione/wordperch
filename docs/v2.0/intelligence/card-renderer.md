@@ -49,13 +49,27 @@ This doesn't show that there is no effect, only that it is smaller than the nois
 
 ## Checks on the five pictures
 
+Checked again on December 27, 2026, with ten samples, two for each picture, one from a novel and one from a handbook: in tests, and on Android 16 emulators of a phone and a TV with animations off. The phone ran at normal and twice the text size, the TV at normal, 1.3 and 2.0 times. No real phone, tablet or TV was used.
+
 | Check | Result |
 |---|---|
-| TV remote | Passed in `story_cards_test.dart`: a key opens every card and Back returns to it |
-| Keyboard | Passed: Tab, Enter and Escape on every card |
-| Screen reader order | Passed in the test: words above, card, words below. An opened card reads from top to bottom |
-| Large text and reduced motion | Passed |
-| VoiceOver on an iPhone | Not checked. It needs a person with the device |
+| TV remote | Passed at normal, 1.3 and 2.0 times the text size: the remote stops at each card, OK opens it with the focus on its words, long words scroll to their end, and Back returns to the same card |
+| Keyboard | Passed: Tab, Enter and Escape on every card. In a live conversation on the web, the book's edge can't be turned with a keyboard yet |
+| Large text | Passed after fixes, in the chat, opened and in a conversation, at up to 3.12 times the normal size, the largest on an iPhone. A drawing follows the reader's size up to 1.4 times. Beyond that, the opened card also writes its words out below at full size |
+| Reduced motion | Passed after a fix: every picture stands still at once, and the remote scrolls without gliding |
+| Screen reader: names, order and actions | Passed after fixes, read from what the app hands to the screen reader. Every part has a name, says what a tap asks and asks exactly that. The book's edge turns by chapter. A name left out is never said |
+| VoiceOver on an iPhone | Not checked. It needs a person with the device: [the list to listen to](../owner-checks.md#iphone) takes about five minutes |
+
+What had to be fixed:
+
+- At large text, words and the last step of a long chain left their card, names broke in two, and a two-line title pushed the book's edge out of its place. One label was cut at normal size.
+- A name at the top or bottom of the place faded out, a little at normal size and almost completely at large text.
+- On the TV, the picture outgrew the screen at twice the text size, and its words were said twice.
+- With reduced motion, scrolling with the remote ran into a fault in debug builds.
+- The book's edge couldn't be used with a screen reader, some areas had no name, and there was no way back to an earlier picture.
+- A tap on a name left out asked about it by name, which gave it away. It now asks "What belongs here?"
+
+`card_access_test.dart` holds these for every sample.
 
 ## Risks of keeping them
 
