@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/api.dart' show Json;
 import '../../data/voice_agents.dart';
 import '../../data/voice_wire.dart';
+import '../../domain/helper_suggestion.dart';
 import '../../domain/notebook/clear_view.dart';
 import '../../domain/stage_event.dart';
 import '../../domain/thinking.dart';
@@ -99,6 +100,8 @@ class Conversation extends ChangeNotifier implements StageFeed {
   int _finishedAt = 0;
   bool working = false, saves = false, wentAway = false;
   bool watchesWork = false, sharesWork = false;
+  bool drawsCards = false;
+  HelperSuggestion? suggestion;
   OpenNote? _note;
   NoteSpot? _toldNote;
   bool _followsNote = false;
@@ -369,6 +372,7 @@ class Conversation extends ChangeNotifier implements StageFeed {
           live: true,
           shows: true,
           thinks: watchesWork ? true : null,
+          cards: drawsCards ? true : null,
           saves: true,
           thread: thread,
           purpose: purpose,
@@ -872,6 +876,10 @@ class Conversation extends ChangeNotifier implements StageFeed {
         );
       case VoiceStep(:final call):
         _follows(() => _work.step(call.toJson()));
+      case VoiceCard(:final card):
+        if (_stopping > 0) return;
+        suggestion = HelperSuggestion.read(card.toJson()) ?? suggestion;
+        notifyListeners();
       case VoiceSaved(thread: final chat):
         thread = chat;
         notifyListeners();

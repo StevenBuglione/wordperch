@@ -2535,6 +2535,7 @@ class ReaderStrings {
   String helpersNext(Object? v1) => _language == 'es' ? "Próxima vez: $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ: $v1 ŏñ⟧" : "Next: $v1";
   String get helpersNoCollections => _language == 'es' ? "Todavía no tienes colecciones. Crea una en tu Biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû ĥåʋé ñö çöļļéçţîöñš ýéţ. Ṁåķé öñé îñ ýöûŕ Ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "You have no collections yet. Make one in your Library.";
   String get helpersNoneChosen => _language == 'es' ? "Nada elegido" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ çĥöšéñ ŏñé⟧" : "Nothing chosen";
+  String get helpersNotNow => _language == 'es' ? "Ahora no" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţ ñöŵ ŏñ⟧" : "Not now";
   String get helpersNothingFitted => _language == 'es' ? "Nada encajaba" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţĥîñĝ ƒîţţéđ ŏñé⟧" : "Nothing fitted";
   String get helpersNow => _language == 'es' ? "Ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñöŵ ŏ⟧" : "Now";
   String get helpersOn => _language == 'es' ? "Activado" : kDebugMode && _language == 'en-XA' ? "⟦Öñ ŏ⟧" : "On";

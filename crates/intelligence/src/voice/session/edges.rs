@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use serde_json::{Value, json};
+use wordperch_voice_api::LiveTools as _;
 
 use super::helper::Helper;
 use super::opens::READING;
@@ -26,6 +27,11 @@ impl Live<'_> {
             && let Some(fields) = connected.as_object_mut()
         {
             fields.insert("thinks".to_owned(), true.into());
+        }
+        if self.board.cards()
+            && let Some(fields) = connected.as_object_mut()
+        {
+            fields.insert("cards".to_owned(), true.into());
         }
         if self.saver.saves()
             && let Some(fields) = connected.as_object_mut()
