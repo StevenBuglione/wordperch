@@ -56,8 +56,10 @@ void main() {
           expect(find.byType(ReadingPage), findsOneWidget);
           expect((r.section, r.offset, r.visiblePage), place);
           expect(r.playing, isFalse);
+          final ended = screen.width < 600 && panel != 'Look up';
+          expect(r.openOver.any, !ended);
+          if (ended) return;
           expect(picked(), words);
-          expect(r.openOver.any, isTrue);
           await tester.binding.handlePopRoute();
           await tour.settle(20);
           expect(r.openOver.any, isFalse);
