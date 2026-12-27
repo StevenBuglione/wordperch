@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::Connection;
+use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
@@ -34,9 +35,10 @@ use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::browse::joined;
 use super::super::catalog::{FirstSync, Reader, Upstream, arriving, combined, reader};
-use super::super::chapter_names;
 use super::super::key_limit::{Kept, KeyLimit};
+use super::super::script_keys::carried;
 use super::super::support::{error, query as param};
+use super::super::{chapter_names, helpers};
 use super::{State, live};
 use crate::{Ports, Services};
 use facts::with_facts;
@@ -107,6 +109,14 @@ fn int(parts: &Parts, name: &str) -> Option<i64> {
 
 const MAX_QUERY: usize = 100;
 
+#[derive(Debug, Serialize)]
+struct WithHelpers {
+    #[serde(flatten)]
+    home: Home,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    helpers: Option<wordperch_contract::types::HomeHelpers>,
+}
+
 pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if !display && utf16::utf16_len(&query) > MAX_QUERY {
@@ -147,6 +157,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         }
         Err(stop) => return Err(stop),
     };
+    let helped = snapshot && !searching && !carried(parts);
     let mut ask = Ask {
         first: still_arriving(api, &upstream, is_ready && !multiple).await?,
         view: upstream.view(),
@@ -171,23 +182,34 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
         (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
     }
     let state = Arc::clone(api);
-    let mut home = api.db(move |store| filled::<S>(store, &state.home, ask)).await?;
+    let (mut home, shows, ask) = api
+        .db(move |store| {
+            let home = filled::<S>(store, &state.home, &mut ask)?;
+            let shows = if helped {
+                store.read(|db| Ok::<_, Error>(helpers::shows::<S>(db, &ask.reader)))?
+            } else {
+                helpers::Shows::Nothing
+            };
+            Ok((home, shows, ask))
+        })
+        .await?;
     chapter_names::home(api, &mut home).await;
-    Ok(ok(&home))
+    let helpers = helpers::on_home(api, parts, ask.reader, ask.view, shows).await;
+    Ok(ok(&WithHelpers { home, helpers }))
 }
 
-fn filled<S: Services>(store: &Store, state: &State, mut ask: Ask) -> wordperch_store::Result<Home> {
+fn filled<S: Services>(store: &Store, state: &State, ask: &mut Ask) -> wordperch_store::Result<Home> {
     let with_own = |db: &Connection, ask: &Ask| {
         let home = assemble::<S>(db, state, ask)?;
         with_facts::<S>(db, &ask.reader.grant.id, Some((state, ask)), home)
     };
     if !ask.source.ready() {
-        return store.write(|tx| with_own(tx, &ask));
+        return store.write(|tx| with_own(tx, ask));
     }
     ask.shown = store.read(|db| Ok::<_, Error>(S::LibraryCatalogQuery::view_shown(&ask.view, db)?))?;
-    let mut home = store.read(|db| with_own(db, &ask))?;
+    let mut home = store.read(|db| with_own(db, ask))?;
     if ask.source == Source::Catalogue {
-        home.highlight = highlight::brought_back::<S>(store, &ask)?;
+        home.highlight = highlight::brought_back::<S>(store, ask)?;
     }
     Ok(home)
 }

@@ -13,7 +13,7 @@ use crate::api::catalog_sync;
 use crate::api::signed_in::tests::{From, House};
 use crate::{Services, Tested};
 
-pub(super) const LIBRARY: &str = "member-north";
+pub(in crate::api) const LIBRARY: &str = "member-north";
 
 pub(in crate::api) struct Linked {
     pub(in crate::api) house: House,

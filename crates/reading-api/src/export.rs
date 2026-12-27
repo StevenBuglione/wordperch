@@ -61,6 +61,7 @@ pub struct Notebook {
 pub struct Others {
     pub notebook: Notebook,
     pub recordings: Vec<Recording>,
+    pub helpers: Option<serde_json::Value>,
 }
 
 pub trait Export<D: Db> {

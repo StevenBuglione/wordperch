@@ -53,6 +53,7 @@ import 'backup_pages.dart';
 import 'chapter_desk.dart';
 import 'film_pages.dart';
 import 'front_library.dart';
+import 'helper_pages.dart';
 import 'kavita_move.dart';
 import 'lock.dart';
 import 'music.dart';
@@ -857,6 +858,8 @@ final phonePages = <PhonePage>[
   ...backupPages,
   ...addressPages,
   ...updatePages,
+  ...helperPages,
+  _server('Helpers on the server', 'helpers'),
   ...pluginPages,
   ...chapterPages,
   ...filmPages,
@@ -963,6 +966,7 @@ const unopened = <String, String>{
   'WideBook': _wide,
   'WideLibrary': _wide,
   'WideGroups': _wide,
+  'WideChats': _wide,
   'WideNotebook': _wide,
   'FoundBeside': _wide,
   'WideNested': _wide,

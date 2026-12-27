@@ -45,6 +45,7 @@ class Couch {
     Map<String, Object> replies = const {},
     Map<String, String> settings = const {},
     double textScale = 1,
+    void Function(StudioLibrary library)? before,
     String state = 'standard',
   }) async {
     screen(tester);
@@ -56,7 +57,9 @@ class Couch {
       ...settings,
     });
     await storage.isolate(() async {
-      final Api api = StudioLibrary(state).open(
+      final library = StudioLibrary(state);
+      before?.call(library);
+      final Api api = library.open(
         tv: true,
         wrap: (inner) => SampleReplies(inner, {
           for (final MapEntry(:key, :value) in replies.entries) key: value,

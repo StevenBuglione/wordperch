@@ -74,6 +74,12 @@ void main() {
         tester.testTextInput.enterText('lin');
         await tour.settle(30);
         expect(asked.sought.last.queryParameters['query'], 'lin');
+        final words = find.semantics
+            .byLabel(RegExp('Search your library'))
+            .evaluate()
+            .where((one) => one.value.isNotEmpty)
+            .single;
+        expect(words.value, 'lin');
         expect(line('Mae Linden'), findsOneWidget);
         expect(line('The Harbour'), findsOneWidget);
         expect(

@@ -36,7 +36,11 @@ Map<String, Object?> _detail() => {
 void main() {
   setUpAll(PhoneTour.loadFonts);
 
-  for (final window in const [Size(402, 874), Size(834, 1194), Size(1440, 900)])
+  for (final window in const [
+    Size(402, 874),
+    Size(834, 1194),
+    Size(1440, 900),
+  ]) {
     testWidgets(
       'the line under the chapter being read is gold at ${window.width}',
       (tester) => PhoneTour.run(
@@ -65,4 +69,5 @@ void main() {
         },
       ),
     );
+  }
 }

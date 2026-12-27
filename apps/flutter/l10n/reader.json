@@ -9423,6 +9423,10 @@
     "en": "alerts, reminder, new books, sounds, quiet, push",
     "es": "avisos, recordatorio, libros nuevos, sonidos, silencio"
   },
+  "wideFindHelpers": {
+    "en": "Sunday pick, suggestions, automatic, regular, assistant",
+    "es": "sugerencias, automático, cada semana, asistente"
+  },
   "wideFindLibrary": {
     "en": "books, offline, saved, storage, Kavita, OPDS, Kindle, KOReader, plugins",
     "es": "libros, sin conexión, guardados, espacio, Kavita, OPDS, Kindle, KOReader, complementos"

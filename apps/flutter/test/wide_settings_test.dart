@@ -283,6 +283,8 @@ void main() {
 
   testWidgets('the page stays when the window is turned', (tester) async {
     await _in(tester, _side, (tour) async {
+      await tester.ensureVisible(_row('Your server'));
+      await tour.settle();
       await tester.tap(_row('Your server'));
       await tour.settle(20);
       expect(find.byType(OwnerPage), findsOneWidget);
