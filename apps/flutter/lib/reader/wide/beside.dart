@@ -76,6 +76,7 @@ class ListBeside extends StatelessWidget {
   final Widget? behind;
 
   static const _least = 760.0, _apart = 8.0;
+  static const under = WideTabs.height + 10;
 
   static double _letters(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(17) / 17;
@@ -109,7 +110,7 @@ class ListBeside extends StatelessWidget {
     final spare = _spare(width, from);
     final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
     final behind = PhoneChrome.backgroundOf(context);
-    final drop = TopMiddle.of(context) > 0 ? WideTabs.height + 10 : 0.0;
+    final drop = TopMiddle.of(context) > 0 ? under : 0.0;
     final leftward = Directionality.of(context) == TextDirection.rtl;
     Widget part(double wide, Widget child, {bool page = false}) => MediaQuery(
       data: around.copyWith(

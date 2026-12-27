@@ -340,15 +340,19 @@ class _ChatRouteState extends State<ChatRoute> {
             fit: StackFit.expand,
             clipBehavior: Clip.none,
             children: [
-              ChatPage(
-                hub.desk,
-                active: true,
-                history: false,
-                toggleHistory: null,
-                back: widget.leave ?? () => Navigator.maybePop(context),
-                closes: widget.leave != null,
-                models: (button) => unawaited(hub.models(button)),
-                safeBottom: 0,
+              ValueListenableBuilder(
+                valueListenable: hub.session.filmRun,
+                builder: (context, film, _) => ChatPage(
+                  hub.desk,
+                  active: true,
+                  history: false,
+                  toggleHistory: null,
+                  back: widget.leave ?? () => Navigator.maybePop(context),
+                  closes: widget.leave != null,
+                  models: (button) => unawaited(hub.models(button)),
+                  film: film,
+                  safeBottom: 0,
+                ),
               ),
               ChatDock(
                 hub.desk,

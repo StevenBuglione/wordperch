@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/watching.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/shelf_player.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/watch/phone_player.dart';
@@ -180,4 +181,52 @@ void main() {
       await save(tester, 'closing/${'$i'.padLeft(2, '0')}');
     }
   });
+
+  for (final (name, screen, scale, appearance, keys) in const [
+    ('402', Size(402, 874), 1.0, 'DARK', 0.0),
+    ('402-light', Size(402, 874), 1.0, 'PAPER', 0.0),
+    ('402-large', Size(402, 874), 1.9, 'DARK', 0.0),
+    ('402-keyboard', Size(402, 874), 1.0, 'DARK', 336.0),
+    ('402-keyboard-large', Size(402, 874), 1.9, 'DARK', 336.0),
+    ('874', Size(874, 402), 1.0, 'DARK', 0.0),
+    ('834', Size(834, 1194), 1.0, 'DARK', 0.0),
+    ('834-keyboard', Size(834, 1194), 1.0, 'PAPER', 380.0),
+    ('1280', Size(1280, 800), 1.0, 'DARK', 0.0),
+  ]) {
+    shoot(
+      'chats/$name',
+      screen: screen,
+      textScale: scale,
+      appearance: appearance,
+      (set) async {
+        final tester = set.tour.tester;
+        await tester.tap(bar().first);
+        await set.tour.settle();
+        set.plays.last.becomes(
+          FilmState.playing,
+          at: const Duration(minutes: 70),
+        );
+        await set.tour.settle(2);
+        await set.tour.tap('Minimize');
+        await set.tour.tap('Chats');
+        await set.tour.settle();
+        if (find.byType(Composer).hitTestable().evaluate().isEmpty) {
+          await save(tester, 'chats/$name-list');
+          await set.tour.tap('New chat');
+        }
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(Composer),
+            matching: find.byType(TextField),
+          ),
+          'Who has the second key?',
+        );
+        await set.tour.settle(4);
+        await set.tour.tap('Send');
+        await set.tour.settle(40);
+        tester.view.viewInsets = FakeViewPadding(bottom: keys * 2);
+        await set.tour.settle();
+      },
+    );
+  }
 }
