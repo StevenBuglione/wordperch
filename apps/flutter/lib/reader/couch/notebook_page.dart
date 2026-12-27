@@ -20,18 +20,24 @@ import 'notes.dart' show CouchRetry;
 import 'on_phone.dart';
 import 'page_changes.dart';
 import 'page_lines.dart';
+import 'page_pair.dart';
 import 'panes.dart';
 import 'reading.dart';
 import 'rows.dart';
 import 'whole_parts.dart';
 
-Future<void> openCouchPage(BuildContext context, NotesDoors doors, String id) =>
-    showPage<void>(context, CouchNotebookPage(doors, id));
+Future<void> openCouchPage(
+  BuildContext context,
+  NotesDoors doors,
+  String id, {
+  String? line,
+}) => showPage<void>(context, CouchNotebookPage(doors, id, line: line));
 
 class CouchNotebookPage extends StatefulWidget {
-  const CouchNotebookPage(this.doors, this.id, {super.key});
+  const CouchNotebookPage(this.doors, this.id, {this.line, super.key});
   final NotesDoors doors;
   final String id;
+  final String? line;
 
   @override
   State<CouchNotebookPage> createState() => _CouchNotebookPageState();
@@ -72,7 +78,13 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
         _page = page;
         _gone = _unread = false;
       });
-      if (before != null) _follow(before, page);
+      if (before != null) {
+        _follow(before, page);
+      } else if (widget.line case final line?) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _reading.currentState?.show(ValueKey(line)),
+        );
+      }
       unawaited(_name(page.card.book));
     } on ApiFailure catch (error) {
       if (!mounted) return;
@@ -176,11 +188,32 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
           if (CouchLine.shows(block))
             (
               key: ValueKey(block.id),
-              child: CouchLine(page, i, passage: _passage, open: _open),
+              child: _sought(
+                block,
+                CouchLine(page, i, passage: _passage, open: _open),
+              ),
             ),
         ..._links(null, linkedBeside(page)),
       ],
       ..._links(words.pagesLinkedFrom, page.linkedFrom),
+      if (page.pairs.isNotEmpty) ...[
+        (key: const ValueKey('pairs'), child: couchLabel(words.pagesPairs)),
+        for (final pair in page.pairs)
+          (
+            key: ValueKey('pair-${pair.id}'),
+            child: CouchPair(
+              pair,
+              open: () => unawaited(
+                openCouchPage(
+                  context,
+                  doors,
+                  pair.there.page,
+                  line: pair.there.block,
+                ),
+              ),
+            ),
+          ),
+      ],
     ], key: _reading);
     return whole
         ? CouchBeside(
@@ -195,6 +228,17 @@ class _CouchNotebookPageState extends State<CouchNotebookPage> {
           )
         : reading;
   }
+
+  Widget _sought(PageBlock block, Widget line) => block.id == widget.line
+      ? DecoratedBox(
+          key: const ValueKey('sought'),
+          decoration: BoxDecoration(
+            color: Tones.of(context).ink.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(UiCorner.group),
+          ),
+          child: line,
+        )
+      : line;
 
   List<CouchPart> _links(String? title, List<PageLink> links) {
     final told = <String>{};

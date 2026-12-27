@@ -219,6 +219,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           opened: rememberChat,
           read: read,
           listen: (book) => unawaited(hear(book)),
+          notes: notesDoors,
         )
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);

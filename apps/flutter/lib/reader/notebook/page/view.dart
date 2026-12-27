@@ -34,6 +34,7 @@ import '../titles.dart';
 import 'line.dart';
 import 'look.dart';
 import 'page_picker.dart';
+import 'pairs.dart';
 import 'quote_picker.dart';
 import 'sheet_view.dart';
 import 'talk.dart';
@@ -64,6 +65,7 @@ Future<void> openNotePage(
   NotesDoors doors, {
   String? id,
   String? book,
+  String? line,
   List<PageStep> steps = const [],
 }) async {
   final desk = doors.session.pages;
@@ -71,8 +73,8 @@ Future<void> openNotePage(
   if (steps.isNotEmpty) writer.act(steps);
   final deleted = await showPage<String>(
     context,
-    id == null
-        ? NotePageView(doors, writer)
+    id == null || line != null
+        ? NotePageView(doors, writer, line: line)
         : Builder(builder: (context) => _door(context, doors, writer)),
     allowSnapshotting: false,
   ).whenComplete(() => desk.close(writer));
@@ -114,7 +116,8 @@ Widget _door(BuildContext context, NotesDoors doors, PageWriter writer) {
       doors,
       writer,
       edit: () => unawaited(edit()),
-      open: (page) => unawaited(openNotePage(context, doors, id: page)),
+      open: (page, [line]) =>
+          unawaited(openNotePage(context, doors, id: page, line: line)),
     ),
   );
 }
@@ -131,9 +134,10 @@ void tellUndone(BuildContext context, UndoResult result) {
 }
 
 class NotePageView extends StatefulWidget {
-  const NotePageView(this.doors, this.writer, {super.key});
+  const NotePageView(this.doors, this.writer, {this.line, super.key});
   final NotesDoors doors;
   final PageWriter writer;
+  final String? line;
 
   @override
   State<NotePageView> createState() => NotePageViewState();
@@ -141,7 +145,7 @@ class NotePageView extends StatefulWidget {
 
 class NotePageViewState extends State<NotePageView>
     with WidgetsBindingObserver {
-  static const _title = '';
+  static const _title = '', _column = 780.0;
   final scroll = ScrollController();
   final pen = PenController();
   final focus = FocusNode(debugLabel: 'Notebook pen');
@@ -152,6 +156,7 @@ class NotePageViewState extends State<NotePageView>
   final talking = GlobalKey<PageTalkState>();
   final _landing = <String, WordsArrival?>{};
   String? asked;
+  late String? _sought = widget.line;
   NotePage? _shown;
   late int _arrivals;
   Completer<Sight?>? _settling;
@@ -182,6 +187,7 @@ class NotePageViewState extends State<NotePageView>
     writer.addListener(_changed);
     focus.addListener(_focused);
     _shown = page;
+    _seek();
     live?.getReady();
     if (!writer.born) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -215,6 +221,16 @@ class NotePageViewState extends State<NotePageView>
     if (!focus.hasFocus && current == _title) _done();
   }
 
+  void _seek() {
+    final line = _sought;
+    if (line == null || page?.block(line) == null) return;
+    _sought = null;
+    asked = line;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_bring([line]));
+    });
+  }
+
   List<String> _order = const [];
   void _changed() {
     if (!mounted) return;
@@ -243,6 +259,7 @@ class NotePageViewState extends State<NotePageView>
         pen.marks = held.marks;
       }
     }
+    _seek();
     setState(() {});
   }
 
@@ -934,8 +951,8 @@ class NotePageViewState extends State<NotePageView>
     if (!opened && mounted) toast(context, context.words.pagesPassageAway);
   }
 
-  Future<void> _open(String id) async {
-    await openNotePage(context, widget.doors, id: id);
+  Future<void> _open(String id, {String? line}) async {
+    await openNotePage(context, widget.doors, id: id, line: line);
     _turnNote();
   }
 
@@ -1440,6 +1457,13 @@ class NotePageViewState extends State<NotePageView>
     pen.link = look.accent;
     final top = edge.top + 8;
     final beside = BesideList.of(context) != null;
+    final side = beside || !displayOf(context).roomy
+        ? 0.0
+        : math.max<double>(0, (MediaQuery.sizeOf(context).width - _column) / 2);
+    Widget room(Widget sliver) => SliverPadding(
+      padding: EdgeInsets.symmetric(horizontal: side),
+      sliver: sliver,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _turnNote();
       if (mounted) _greet();
@@ -1511,41 +1535,70 @@ class NotePageViewState extends State<NotePageView>
                                     ),
                                   ),
                                 ),
-                                SliverToBoxAdapter(
-                                  child: _titleLine(context, look, now),
+                                room(
+                                  SliverToBoxAdapter(
+                                    child: _titleLine(context, look, now),
+                                  ),
                                 ),
                                 if (writer.trouble case final trouble?)
-                                  SliverToBoxAdapter(
-                                    child: _trouble(context, look, trouble),
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: _trouble(context, look, trouble),
+                                    ),
                                   ),
                                 if (now.blocks.isEmpty)
-                                  SliverToBoxAdapter(child: _firstLine(look))
+                                  room(
+                                    SliverToBoxAdapter(child: _firstLine(look)),
+                                  )
                                 else
-                                  SliverReorderableList(
-                                    itemCount: now.blocks.length,
-                                    findChildIndexCallback: (key) {
-                                      return switch (key) {
-                                        GlobalObjectKey(
-                                          value: ValueKey<String>(
-                                            value: final id,
-                                          ),
-                                        ) ||
-                                        ValueKey<String>(
-                                          value: final id,
-                                        ) => now.at(id) < 0 ? null : now.at(id),
-                                        _ => null,
-                                      };
-                                    },
-                                    itemBuilder: (context, i) =>
-                                        _line(context, look, i),
-                                    proxyDecorator: _lift,
-                                    onReorderStart: _start,
-                                    onReorderItem: _drop,
-                                    onReorderEnd: _end,
+                                  room(
+                                    SliverReorderableList(
+                                      itemCount: now.blocks.length,
+                                      findChildIndexCallback: (key) {
+                                        return switch (key) {
+                                          GlobalObjectKey(
+                                            value: ValueKey<String>(
+                                              value: final id,
+                                            ),
+                                          ) ||
+                                          ValueKey<String>(value: final id) =>
+                                            now.at(id) < 0 ? null : now.at(id),
+                                          _ => null,
+                                        };
+                                      },
+                                      itemBuilder: (context, i) =>
+                                          _line(context, look, i),
+                                      proxyDecorator: _lift,
+                                      onReorderStart: _start,
+                                      onReorderItem: _drop,
+                                      onReorderEnd: _end,
+                                    ),
                                   ),
                                 if (now.linkedFrom.isNotEmpty && !typing)
-                                  SliverToBoxAdapter(
-                                    child: _linked(context, look, now),
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: _linked(context, look, now),
+                                    ),
+                                  ),
+                                if (now.pairs.isNotEmpty && !typing)
+                                  room(
+                                    SliverToBoxAdapter(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          UiEdge.page,
+                                          30,
+                                          UiEdge.page,
+                                          0,
+                                        ),
+                                        child: PagePairs(
+                                          writer,
+                                          look: look,
+                                          open: (page, line) => unawaited(
+                                            _open(page, line: line),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 SliverToBoxAdapter(
                                   child: SizedBox(height: _foot(context)),

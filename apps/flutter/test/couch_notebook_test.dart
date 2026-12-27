@@ -173,6 +173,34 @@ void main() {
     }, replies: {'*': _watch});
   });
 
+  testWidgets('a link to another book is read here and removed elsewhere', (
+    tester,
+  ) async {
+    await Couch.app(tester, (couch) async {
+      await _open(couch, 'Tides as a clock');
+      for (var i = 0; i < 16 && !couch.lit.contains('Open the note'); i++) {
+        await couch.press(Remote.arrowDown);
+        _legible(tester, find.byType(CouchNotebookPage));
+      }
+      expect(couch.focused, 'Open the note');
+      expect(
+        find.text('In a narrow bay the water has nowhere to go but up.'),
+        findsOneWidget,
+      );
+      expect(find.text('Remove'), findsNothing);
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(
+        tester
+            .widget<CouchNotebookPage>(find.byType(CouchNotebookPage).last)
+            .line,
+        'bay-0',
+      );
+      expect(find.byKey(const ValueKey('sought')), findsOneWidget);
+      expect(_writes, isEmpty);
+    }, replies: {'*': _watch});
+  });
+
   testWidgets('a line from the book opens the book there', (tester) async {
     await Couch.app(tester, (couch) async {
       await _open(couch, 'Why Mara trusts the map');

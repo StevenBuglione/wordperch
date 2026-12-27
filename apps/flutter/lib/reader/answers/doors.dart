@@ -9,6 +9,8 @@ import '../../domain/reader_citation.dart';
 import '../components.dart';
 import '../composer/desk.dart';
 import '../leaving.dart';
+import '../notebook/doors.dart';
+import '../notebook/page/view.dart';
 import '../reading_page.dart';
 
 typedef OpenPlace = VoidCallback? Function(AnswerSource source);
@@ -20,12 +22,47 @@ OpenPlace doorsOf(BuildContext context, ChatDesk desk) =>
         final thread? => () => unawaited(desk.open(thread)),
         _ => null,
       },
+      SourceKind.note => _note(context, desk, source),
       SourceKind.book => _page(context, desk, source),
     };
 
 VoidCallback? _site(BuildContext context, AnswerSource source) {
   final address = outsideAddress(source.url);
   return address == null ? null : () => unawaited(leaveFor(context, address));
+}
+
+VoidCallback? _note(BuildContext context, ChatDesk desk, AnswerSource source) {
+  final page = source.page;
+  if (page == null) return null;
+  return () {
+    desk.focus.unfocus();
+    final doors =
+        desk.notes?.call() ??
+        NotesDoors(
+          session: desk.session,
+          visit: (book, href, quote) =>
+              unawaited(_passage(context, desk, book, href, quote)),
+          ask: null,
+          library: () {},
+        );
+    unawaited(openNotePage(context, doors, id: page, line: source.block));
+  };
+}
+
+Future<void> _passage(
+  BuildContext context,
+  ChatDesk desk,
+  CatalogBook book,
+  String href,
+  String? quote,
+) async {
+  if (!context.mounted) return;
+  await openCitedPassage(
+    context,
+    desk.session,
+    book,
+    ReaderCitation(book.id, href, quote ?? ''),
+  );
 }
 
 String? answeredBook(ChatDesk desk) =>

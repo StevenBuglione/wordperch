@@ -416,6 +416,22 @@ class PageWriter extends ChangeNotifier {
     _delay = (_delay * 2).clamp(2, 60);
   }
 
+  Future<void> removePair(String pair) async {
+    await remote.removePair(pair);
+    final draft = _draft;
+    if (draft == null || _closed) return;
+    draft.receive(
+      draft.base.copy(
+        pairs: [
+          for (final kept in draft.base.pairs)
+            if (kept.id != pair) kept,
+        ],
+      ),
+    );
+    await _keep();
+    if (!_closed) notifyListeners();
+  }
+
   Future<void> _bear(PageDraft draft) async {
     final made = await remote.create(draft.base.card, _id);
     _mine.add(made.change);

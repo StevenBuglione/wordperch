@@ -87,6 +87,7 @@ class CouchAnswer extends StatelessWidget {
       SourceKind.book => (words.placeOf(source), source.quote),
       SourceKind.web => (source.label, source.site),
       SourceKind.chat => (source.chatTitle ?? words.appTabChats, source.quote),
+      SourceKind.note => (words.placeOf(source), source.quote),
     };
     final go = open(source);
     if (go == null) {

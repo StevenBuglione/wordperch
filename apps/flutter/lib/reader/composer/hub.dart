@@ -16,6 +16,7 @@ import '../intelligence/accounts.dart';
 import '../intelligence/missing_account.dart';
 import '../library_session.dart';
 import '../live/talk.dart';
+import '../notebook/doors.dart';
 import '../phone_chrome.dart';
 import 'desk.dart';
 import 'dock.dart';
@@ -33,6 +34,7 @@ class ChatHub {
     this.listen,
     this.resumes = false,
     this.page,
+    this.notes,
   }) {
     desk.chat.addListener(_remember);
     (_all[session] ??= []).add(this);
@@ -47,6 +49,7 @@ class ChatHub {
   final ReadAt? read;
   final ValueChanged<CatalogBook>? listen;
   final OpenBook? page;
+  final NotesDoors Function()? notes;
   PagePassage? _passage;
   ChatAttachment? _quoted;
   String? _last;
@@ -57,6 +60,7 @@ class ChatHub {
     phrase: phrase,
     resumes: resumes,
     within: page?.book,
+    notes: notes,
   );
   late final live = LiveTalk(
     desk,

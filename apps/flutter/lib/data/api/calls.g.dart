@@ -3301,6 +3301,10 @@ final class ApiCalls {
     return api.call(Operation.notePageMarkdown, path: {'page': page}, reader: reader);
   }
 
+  Future<void> removeNotePair({required String pair, String? reader}) async {
+    await api.call(Operation.removeNotePair, path: {'pair': pair}, reader: reader);
+  }
+
   Future<NotePageUndone> undoNotePageChange({required String change, String? reader}) async {
     final reply = await api.call(Operation.undoNotePageChange, path: {'change': change}, reader: reader);
     return _decode(() => NotePageUndone.fromJson(_json(reply) as Json));

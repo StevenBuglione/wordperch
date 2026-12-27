@@ -121,6 +121,21 @@ class FakePages implements PagesRemote {
     return 'deleted';
   }
 
+  final unpaired = <String>[];
+  @override
+  Future<void> removePair(String pair) async {
+    _reach();
+    unpaired.add(pair);
+    for (final MapEntry(:key, :value) in {...pages}.entries) {
+      pages[key] = value.copy(
+        pairs: [
+          for (final kept in value.pairs)
+            if (kept.id != pair) kept,
+        ],
+      );
+    }
+  }
+
   @override
   Future<List<PastChange>> history(String page) async => past;
 

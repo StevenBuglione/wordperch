@@ -14,6 +14,7 @@ import '../../domain/chat_attachment.dart';
 import '../../domain/chat_draft.dart';
 import '../ask_controller.dart';
 import '../library_session.dart';
+import '../notebook/doors.dart';
 
 enum ComposerPanel { none, add, actions, models }
 
@@ -80,6 +81,7 @@ class ChatDesk extends ChangeNotifier {
     required this.phrase,
     this.resumes = false,
     this.within,
+    this.notes,
     QueueStore? store,
   }) : _store = store,
        chat = AskController(
@@ -103,6 +105,7 @@ class ChatDesk extends ChangeNotifier {
   final LibrarySession session;
   final bool resumes;
   final CatalogBook? within;
+  final NotesDoors Function()? notes;
   final QueueStore? _store;
   final Future<bool> Function() consent;
   final Future<void> Function() connect;

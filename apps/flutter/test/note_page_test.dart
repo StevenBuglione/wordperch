@@ -46,6 +46,57 @@ void main() {
     });
   });
 
+  testWidgets('a page opens at the line an answer came from', (tester) async {
+    await PhoneTour.run(tester, screen: const Size(422, 884), (tour) async {
+      await tour.visit(['notebook']);
+      final doors = tester
+          .widget<NotebookStage>(find.byType(NotebookStage))
+          .doors;
+      tour.start(
+        openNotePage(tour.context, doors, id: 'long', line: 'long-397'),
+      );
+      await tour.settle(60);
+      final line = find.textContaining('Line 397.', findRichText: true);
+      expect(line, findsWidgets);
+      expect(tester.getRect(line.first).top, greaterThan(60));
+      expect(tester.getRect(line.first).bottom, lessThan(884));
+      expect(find.byType(EditableText), findsNothing);
+    });
+  });
+
+  testWidgets('a link to another book shows both passages and why, once', (
+    tester,
+  ) async {
+    await open(tester, 'hours', (tour, desk) async {
+      const why =
+          'Mara counts what this chapter measures: how long the water takes to climb.';
+      await tester.scrollUntilVisible(
+        find.text('Remove'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tour.settle();
+      expect(find.text('In another book'), findsOneWidget);
+      expect(find.text(why), findsOneWidget);
+      expect(
+        find.text('In a narrow bay the water has nowhere to go but up.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Open the note'));
+      await tour.settle(20);
+      expect(writer().id, 'bay');
+      await tour.tap('Back');
+      await tour.settle(20);
+      await tester.tap(find.text('Remove'));
+      await tour.settle(20);
+      expect(find.text(why), findsNothing);
+      expect(writer().page!.pairs, isEmpty);
+      await desk.remote.read('hours').then((page) {
+        expect(page.pairs, isEmpty);
+      });
+    });
+  });
+
   testWidgets('a tapped line takes typing and the rest stay', (tester) async {
     await open(tester, 'trust', (tour, desk) async {
       final line = find.textContaining('Low tide comes', findRichText: true);
