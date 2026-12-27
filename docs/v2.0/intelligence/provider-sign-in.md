@@ -25,7 +25,7 @@ Each reader signs in to an AI provider with their own account, from any of their
 - **Refresh.** The vault keeps each token with when it expires and when to refresh it. The refresh is due five minutes before expiry, plus up to five more minutes of jitter, so readers' refreshes spread out. It is never due before halfway through the token's life. A sweep every minute refreshes tokens that are due, and a task that finds its token due refreshes it first. One refresh runs at a time for each reader, so a rotated refresh token is never used twice. When the provider sends no new refresh token, the old one is kept.
   - **The provider refuses it** with any OAuth error, such as `invalid_grant`. The vault marks the slot `needs_relink`, and the row says "Needs sign-in again". It is not tried again.
   - **A failure that may pass**, such as no answer or a server error. The token is kept and the refresh is retried until the token expires. Only then does the row ask for a new sign-in. So does a token that came without a refresh token, once it expires.
-- **One state everywhere.** Every one of the reader's devices, the TV included, reads the same state from the server. Signing out on any device removes the token on the server. Revoking it at the provider is the reader's step, where the provider offers one.
+- **One state everywhere.** Every one of the reader's devices, the TV included, reads the same state from the server. Signing out on any device removes the token on the server. See [what happens at the provider](#ending-access-at-the-provider).
 - **Off by default.** Only providers the operator has turned on are listed (`AiSignIns`). None are on by default.
 
 ## Routes
@@ -91,3 +91,20 @@ The generic device-code route for a declared provider, with one-time client regi
 - **An owner-entered client id**, for providers that only issue clients to a registered app owner.
 - **Receipts.** Every sign-in and sign-out is recorded in the reader's receipts. Today the vault records them for tokens it holds, but not for providers whose sign-in lives in a sandbox volume.
 - **Research questions** in #101: which flows each provider offers and allows, client registration for self-hosted servers, and the app-relayed redirect on each platform.
+
+## Ending access at the provider
+
+Disconnecting tells three outcomes apart ([#195](https://github.com/StevenBuglione/wordperch/issues/195)). `disconnectAiProvider` returns them as `access`:
+
+| Outcome | What happened | What the reader sees |
+| --- | --- | --- |
+| `revoked` | The provider confirmed that the sign-in ended. | Nothing more to do. |
+| `open` | The copy on this server is gone. WordPerch has no way to end the access at the provider. | The provider's page where they can end it. |
+| `unresolved` | Nobody confirmed that it ended. | **Check your … access**, with the provider's page and **I've checked**. |
+
+- **ChatGPT** is the only provider WordPerch asks. It sends the reader's refresh token to `https://auth.openai.com/oauth/revoke`, the address OpenAI's own Codex program uses when it signs out. Only a success status counts as confirmed. `WORDPERCH_CODEX_REVOKE` names another address, and tests always set it to a closed local port.
+- **OpenRouter** deletes a key only for a management key, which WordPerch never asks for. The reader deletes the key on OpenRouter's page.
+- **Claude and plugin programs** sign out with their own command. It doesn't say whether the provider ended the session, so the outcome is `open`. If the program can't confirm that it signed out, the outcome is `unresolved` and the sign-in may still be on the server.
+- **An unresolved access is kept** in `reader_ai_unresolved`. For ChatGPT it is written before the token is deleted, so a server that stops halfway still shows it. It stays after a restart and after the provider is removed, until the reader settles it (`settleAiAccess`). A TV doesn't show it.
+
+The tests use a stand-in for OpenAI's address: [`leaving.rs`](../../../crates/server/tests/codex_harness/leaving.rs) covers a provider with a revoke address and one without. It hasn't been tried with a real ChatGPT account.

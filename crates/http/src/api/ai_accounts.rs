@@ -6,9 +6,11 @@ use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_agents::host::AgentHost;
-use wordperch_contract::types::{AiAnswer, AiQuestion, AiQuestionLink, AiQuestionState};
-use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup};
-use wordperch_providers_api::readers::{Agreement, ReaderProviders as _};
+use wordperch_contract::types::{
+    AiAccess, AiAnswer, AiDisconnected, AiQuestion, AiQuestionLink, AiQuestionState, AiUnresolved,
+};
+use wordperch_providers_api::accounts::{Accounts as _, Answer, Asked, Setup, Unresolved};
+use wordperch_providers_api::readers::{Access, Agreement, Disclosure, ReaderProviders as _};
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
@@ -44,6 +46,7 @@ pub(super) enum Route {
     Handoff(String),
     Redeem(String),
     Disconnect(String),
+    Settle(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -56,6 +59,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let provider = super::segment(first)?;
     Some(match (method, after) {
         (&Method::DELETE, []) => Route::Disconnect(provider),
+        (&Method::DELETE, ["unresolved"]) => Route::Settle(provider),
         (&Method::POST, ["agreement"]) => Route::Agree(provider),
         (&Method::POST, ["answer"]) => Route::Answer(provider),
         (&Method::POST, ["sign-in"]) => Route::Begin(provider),
@@ -182,6 +186,7 @@ pub(super) async fn serve<S: Services>(
         Route::Handoff(provider) => handoff(api, &call.parts, &provider).await,
         Route::Redeem(provider) => redeem(api, &mut call, &provider).await,
         Route::Disconnect(provider) => disconnect(api, &call.parts, &provider).await,
+        Route::Settle(provider) => settle(api, &call.parts, provider).await,
     };
     Ok(finish(Private::After, result))
 }
@@ -240,13 +245,15 @@ struct Connection {
     monogram: Option<String>,
     disclosure: Option<Disclosed>,
     question: Option<AiQuestion>,
+    manage: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Connections {
+struct Listed {
     connections: Vec<Connection>,
     sign_in_here: bool,
+    unresolved: Vec<AiUnresolved>,
 }
 
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
@@ -289,13 +296,6 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
         };
         let question = asking.question(&entry.id, &reader, owns)?.map(question);
         let declared = entry.connections.declaration();
-        let disclosure = entry.connections.disclosure().map(|shown| Disclosed {
-            version: shown.version.clone(),
-            adults_only: shown.adults_only,
-            points: shown.points.clone(),
-            manage: shown.manage.clone(),
-            agreed: agreement == Agreement::Given,
-        });
         connections.push(Connection {
             provider: entry.id.to_string(),
             label: entry.label.to_string(),
@@ -319,13 +319,19 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
             reason: not_for,
             harness: entry.harness.as_ref().map(ToString::to_string),
             monogram: declared.monogram.as_ref().map(ToString::to_string),
-            disclosure,
+            disclosure: disclosed(entry.connections.disclosure(), agreement),
             question,
+            manage: entry.connections.access_page().map(str::to_owned),
         });
     }
-    Ok(ok(&Connections {
+    Ok(ok(&Listed {
         connections,
         sign_in_here: mine,
+        unresolved: if mine {
+            unresolved::<S>(&asking, &reader)?
+        } else {
+            Vec::new()
+        },
     }))
 }
 
@@ -509,19 +515,47 @@ async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str)
     Ok(ok(&Started::from(pending)))
 }
 
-#[derive(Serialize)]
-struct Disconnected {
-    provider: String,
-    removed: bool,
+fn disclosed(shown: Option<&Disclosure>, agreement: Agreement) -> Option<Disclosed> {
+    shown.map(|shown| Disclosed {
+        version: shown.version.clone(),
+        adults_only: shown.adults_only,
+        points: shown.points.clone(),
+        manage: shown.manage.clone(),
+        agreed: agreement == Agreement::Given,
+    })
+}
+
+fn unresolved<S: Services>(accounts: &Accounts<S>, reader: &str) -> Result<Vec<AiUnresolved>, Error> {
+    let shown = |left: Unresolved| AiUnresolved {
+        provider: left.provider,
+        label: left.label,
+        page: left.page,
+        held: left.held,
+        since: left.since,
+    };
+    Ok(accounts.unresolved(reader)?.into_iter().map(shown).collect())
 }
 
 async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, _) = signer(api, parts).await?;
     let entry = entry(api, provider).await?;
-    let removed = entry.connections.disconnect(&reader).await?;
-    Ok(ok(&Disconnected {
+    let ended = entry.connections.disconnect(&reader).await?;
+    Ok(ok(&AiDisconnected {
         provider: entry.id.to_string(),
-        removed,
+        removed: ended.removed,
+        access: ended.access.map(|access| match access {
+            Access::Revoked => AiAccess::Revoked,
+            Access::Open => AiAccess::Open,
+            Access::Unresolved => AiAccess::Unresolved,
+        }),
     }))
+}
+
+async fn settle<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: String) -> Result<Response, Stop> {
+    guarded(trusted(api, parts))?;
+    let (reader, _) = signer(api, parts).await?;
+    let accounts = accounts(api).await?;
+    api.db(move |_| accounts.settle(&reader, &provider)).await?;
+    Ok(no_content())
 }
