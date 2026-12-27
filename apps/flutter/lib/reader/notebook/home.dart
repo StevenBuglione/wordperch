@@ -8,6 +8,7 @@ import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/title_search.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../components.dart';
 import '../front/parts.dart';
 import '../i18n/language.dart';
@@ -314,8 +315,7 @@ class _NotesHomeState extends State<NotesHome> {
                       ? w.pagesWhole
                       : [
                           ?from,
-                          if (page.chapter case final chapter?)
-                            w.liveChapter(chapter),
+                          ?chapterSpoken(w, page.chapter, page.chapterTitle),
                           if (from == null && page.title.trim().isNotEmpty)
                             page.preview,
                         ].join(', '),

@@ -25,7 +25,8 @@ static LEADING: LazyLock<Option<Regex>> = LazyLock::new(|| {
 static PART: LazyLock<Option<Regex>> = LazyLock::new(|| {
     let labels =
         "part|book|volume|vol|act|section|teil|buch|band|deel|boek|partie|livre|tome|parte|libro|часть|том|книга";
-    Regex::new(&format!(r"(?i)^(?:the\s+\p{{L}}+\s+)?(?:{labels})\b")).ok()
+    let german = "(?:erst|zweit|dritt|viert|fünft|sechst|siebt|acht|neunt|zehnt)e[rs]";
+    Regex::new(&format!(r"(?i)^(?:(?:the\s+\p{{L}}+|{german})\s+)?(?:{labels})\b")).ok()
 });
 
 fn roman(text: &str) -> Option<i32> {
@@ -149,6 +150,8 @@ mod tests {
             "BOOK TWO: 1805",
             "Volume III",
             "Teil 2",
+            "Erster Teil",
+            "Zweites Buch",
             "The Second Book",
             "Vol. I",
         ] {

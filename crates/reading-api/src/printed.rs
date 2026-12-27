@@ -25,26 +25,41 @@ const fn begins(one: &Stretch) -> bool {
     one.starts && one.listed
 }
 
+#[must_use]
+pub fn whole_chapters(stretches: &[Stretch]) -> Vec<Stretch> {
+    let whole = stretches.chunk_by(|_, next| !next.starts).filter_map(|own| {
+        let (first, last) = own.first().zip(own.last())?;
+        Some(Stretch {
+            number: last.number,
+            title: last.title.clone(),
+            ..first.clone()
+        })
+    });
+    whole.collect()
+}
+
 fn files_hold_several(chapters: &[Stretch]) -> bool {
     let mut holding = HashSet::new();
     let listed = chapters.iter().filter(|one| begins(one));
     listed.map(|one| &one.href).any(|href| !holding.insert(href))
 }
 
-fn a_number_is_missing(chapters: &[Stretch]) -> bool {
-    chapters.iter().enumerate().any(|(at, first)| {
+fn a_number_is_missing(chapters: &[Stretch], stretches: &[Stretch]) -> bool {
+    let own = stretches.chunk_by(|_, next| !next.starts);
+    chapters.iter().zip(own).enumerate().any(|(at, (first, own))| {
         let after = chapters.get(at + 1..).unwrap_or_default();
-        let mut own = after.iter().take_while(|one| !one.starts);
         let next = after.iter().find(|one| begins(one)).and_then(|next| next.number);
         let known = first.number.filter(|_| begins(first)).zip(next);
-        known.is_some_and(|(number, next)| next != number + 1) && own.any(|one| one.ends > one.offset)
+        let goes_on = own.iter().skip(1).any(|one| one.ends > one.offset);
+        known.is_some_and(|(number, next)| next != number + 1) && goes_on
     })
 }
 
 #[must_use]
-pub fn chapters_are_printed(chapters: &[Stretch]) -> bool {
+pub fn chapters_are_printed(stretches: &[Stretch]) -> bool {
+    let chapters = whole_chapters(stretches);
     let numbered = chapters.iter().filter(|one| begins(one) && one.number.is_some());
-    files_hold_several(chapters) || numbered.count() > 1 && !a_number_is_missing(chapters)
+    files_hold_several(&chapters) || numbered.count() > 1 && !a_number_is_missing(&chapters, stretches)
 }
 
 pub trait Printed<D: Db> {

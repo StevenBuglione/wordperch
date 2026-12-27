@@ -32,11 +32,11 @@ bool _written(PageBlock block) => switch (block.kind) {
 SheetNote pageSheet(
   NotePage page, {
   List<PageBlock>? blocks,
-  String Function(int chapter)? place,
+  String? Function(int? chapter, String? title)? place,
 }) {
   final points = <SheetPoint>[];
   String? heading;
-  int? told;
+  String? told;
   for (final block in blocks ?? page.blocks) {
     if (block.kind == LineKind.heading) {
       heading = block.text.trim();
@@ -46,7 +46,9 @@ SheetNote pageSheet(
     final question = block.kind == LineKind.prompt
         ? block.text.trim()
         : _field(block, 'cue');
-    final chapter = question == null ? block.chapter : null;
+    final where = question == null
+        ? place?.call(block.chapter, page.chapterTitles[block.id])
+        : null;
     points.add(
       SheetPoint(
         block.id,
@@ -57,11 +59,11 @@ SheetNote pageSheet(
         },
         question: question,
         heading: _field(block, 'name') ?? (heading == '' ? null : heading),
-        place: chapter == null || chapter == told ? null : place?.call(chapter),
+        place: where == told ? null : where,
       ),
     );
     heading = null;
-    told = chapter;
+    told = where;
   }
   return SheetNote(id: page.id, title: page.title, points: points);
 }

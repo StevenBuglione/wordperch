@@ -88,6 +88,13 @@ pub struct ReaderNote {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub chapter: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        max_length = 200,
+        description = "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none."
+    )]
+    pub chapter_title: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
     #[serde(default)]

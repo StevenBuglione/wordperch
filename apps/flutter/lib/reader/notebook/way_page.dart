@@ -7,6 +7,7 @@ import '../../domain/notebook/page_sheet.dart';
 import '../../domain/notebook_visuals/note_sheet.dart';
 import '../../kit.dart';
 import '../../ui/notebook/visuals/way_body.dart';
+import '../chapter_name.dart' show SpokenPlaces;
 import '../components.dart';
 import '../i18n/language.dart';
 import 'doors.dart';
@@ -79,10 +80,10 @@ class _WayPageState extends State<WayPage> {
 
   NotesWay _way(KeptWay way, ReaderStrings w) {
     final page = way.page, trial = keeping.trial, rule = way.rule(trial?.rule);
-    final now = page == null ? null : pageSheet(page, place: w.liveChapter);
+    final now = page == null ? null : pageSheet(page, place: w.placeOf);
     final after = page == null || trial == null
         ? null
-        : pageSheet(page, blocks: trial.blocks, place: w.liveChapter);
+        : pageSheet(page, blocks: trial.blocks, place: w.placeOf);
     final own = now != null && now.points.length > 1;
     final fresh = keeping.fresh;
     return NotesWay(

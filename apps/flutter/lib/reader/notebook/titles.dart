@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import 'doors.dart';
 
@@ -40,7 +41,6 @@ class _BookPlaceState extends State<BookPlace> {
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
-    final chapter = widget.card.chapter;
     if (widget.card.book == null) return const SizedBox.shrink();
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -57,11 +57,13 @@ class _BookPlaceState extends State<BookPlace> {
             color: tone.ink,
           ),
         ),
-        if (chapter != null)
-          Text(
-            context.words.liveChapter(chapter),
-            style: type(15, height: 1.3, color: tone.coverCaption),
-          ),
+        if (chapterSpoken(
+              context.words,
+              widget.card.chapter,
+              widget.card.chapterTitle,
+            )
+            case final place?)
+          Text(place, style: type(15, height: 1.3, color: tone.coverCaption)),
       ],
     );
   }

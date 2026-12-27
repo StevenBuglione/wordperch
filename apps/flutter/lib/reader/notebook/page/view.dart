@@ -22,6 +22,7 @@ import '../../../ui/notebook/pen.dart';
 import '../../../ui/notebook/settle.dart';
 import '../../../ui/notebook/visuals/spoken_line.dart';
 import '../../../ui/wp_glyph.dart';
+import '../../chapter_name.dart' show chapterSpoken;
 import '../../components.dart';
 import '../../composer/book_tint.dart';
 import '../../i18n/language.dart';
@@ -1229,7 +1230,12 @@ class NotePageViewState extends State<NotePageView>
                       _ => _Grip.room,
                     }, 6),
               child: switch (WholeBook.about(held)) {
-                final about? => _about(look, about.names, about.chapter, line),
+                final about? => _about(
+                  look,
+                  about.names,
+                  _placeOf(now, held, about.chapter),
+                  line,
+                ),
                 null => line,
               },
             ),
@@ -1292,21 +1298,29 @@ class NotePageViewState extends State<NotePageView>
     );
   }
 
-  Widget _about(PageLook look, List<String> names, int? chapter, Widget line) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            [
-              ...names,
-              if (chapter != null) context.words.liveChapter(chapter),
-            ].join(', '),
-            style: type(14, height: 1.4, color: look.soft),
-          ),
-          line,
-        ],
+  String? _placeOf(NotePage page, PageBlock held, int? chapter) =>
+      chapterSpoken(
+        context.words,
+        chapter,
+        held.chapter == chapter ? page.chapterTitles[held.id] : null,
       );
+
+  Widget _about(
+    PageLook look,
+    List<String> names,
+    String? place,
+    Widget line,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        [...names, ?place].join(', '),
+        style: type(14, height: 1.4, color: look.soft),
+      ),
+      line,
+    ],
+  );
 
   Widget? _land(PageBlock held, PageLook look) {
     final words = _landing[held.id];

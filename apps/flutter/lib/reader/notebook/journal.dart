@@ -56,7 +56,7 @@ class JournalPage extends StatefulWidget {
 
 class _JournalPageState extends State<JournalPage> {
   final scroll = ScrollController();
-  final spread = <int?>{};
+  final spread = <JournalPlace>{};
   final _older = <Journal>[];
   late final making = WholeMaking(shelf.session, id);
   CatalogBook? found;
@@ -262,7 +262,7 @@ class _JournalPageState extends State<JournalPage> {
                         scrap: (scrap) => unawaited(_read(scrap)),
                         hold: (anchor, scrap) =>
                             unawaited(_hold(anchor, scrap)),
-                        rest: (chapter) => setState(() => spread.add(chapter)),
+                        rest: (place) => setState(() => spread.add(place)),
                       ),
                     ),
                   ),

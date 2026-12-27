@@ -9877,6 +9877,7 @@ final class DisplayCinemaNote {
     required this.title,
     required this.bookTitle,
     required this.chapter,
+    this.chapterTitle,
     required this.body,
     required this.createdAt,
     this.kind,
@@ -9894,6 +9895,7 @@ final class DisplayCinemaNote {
     title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
     bookTitle: switch (json['bookTitle']) { final v? => v as String, _ => throw const FormatException('bookTitle') },
     chapter: switch (json['chapter']) { final v? => v as String, _ => throw const FormatException('chapter') },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     kind: switch (json['kind']) { null => null, final v => v as String },
@@ -9910,6 +9912,7 @@ final class DisplayCinemaNote {
   final String title;
   final String bookTitle;
   final String chapter;
+  final String? chapterTitle;
   final String body;
   final int createdAt;
   final String? kind;
@@ -9926,6 +9929,7 @@ final class DisplayCinemaNote {
     'title': title,
     'bookTitle': bookTitle,
     'chapter': chapter,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'body': body,
     'createdAt': createdAt,
     if (kind != null) 'kind': kind!,
@@ -18676,6 +18680,7 @@ final class ReaderNote {
     required this.quote,
     required this.body,
     this.chapter,
+    this.chapterTitle,
     required this.createdAt,
     required this.updatedAt,
     this.placement,
@@ -18692,6 +18697,7 @@ final class ReaderNote {
     quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
     body: switch (json['body']) { final v? => v as String, _ => throw const FormatException('body') },
     chapter: switch (json['chapter']) { null => null, final v => (v as num).toInt() },
+    chapterTitle: switch (json['chapterTitle']) { null => null, final v => v as String },
     createdAt: switch (json['createdAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('createdAt') },
     updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
     placement: switch (json['placement']) { null => null, final v => v as String },
@@ -18707,6 +18713,7 @@ final class ReaderNote {
   final String quote;
   final String body;
   final int? chapter;
+  final String? chapterTitle;
   final int createdAt;
   final int updatedAt;
   final String? placement;
@@ -18722,6 +18729,7 @@ final class ReaderNote {
     'quote': quote,
     'body': body,
     if (chapter != null) 'chapter': chapter!,
+    if (chapterTitle != null) 'chapterTitle': chapterTitle!,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
     if (placement != null) 'placement': placement!,

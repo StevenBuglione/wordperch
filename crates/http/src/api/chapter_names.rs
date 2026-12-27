@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use serde::Serialize;
 use wordperch_content::contents::Contents;
 use wordperch_intelligence_api::rules::recap::{RecapBoundary, RecapScopes};
 use wordperch_intelligence_api::tasks::model::{Message, Part};
@@ -7,7 +9,8 @@ use wordperch_library_api::bookmarks::Bookmark;
 use wordperch_library_api::catalog::states::{CHAPTER_MIN_CHARS, States as _};
 use wordperch_library_api::highlights::Highlight;
 use wordperch_library_api::home::cinema::{Book, Home};
-use wordperch_library_api::notes::{Notes as _, only_a_number};
+use wordperch_library_api::notebook::Entry;
+use wordperch_library_api::notes::{Note, Notes as _, only_a_number};
 
 use super::Api;
 use super::catalog::Reader;
@@ -51,6 +54,61 @@ pub(super) async fn highlights<S: Services>(api: &Arc<Api<S>>, highlights: &mut 
         }
         highlight.chapter_title = named.title;
     }
+}
+
+pub(super) type Editions = HashMap<String, String>;
+
+pub(super) fn editions<'a, S: Services>(
+    db: &rusqlite::Connection,
+    reader: &str,
+    books: impl Iterator<Item = &'a String>,
+) -> wordperch_store::Result<Editions> {
+    let mut editions = Editions::new();
+    for book in books {
+        if !editions.contains_key(book)
+            && let Some(edition) = S::LibraryNotes::edition_for(db, reader, book)?
+        {
+            editions.insert(book.clone(), edition);
+        }
+    }
+    Ok(editions)
+}
+
+pub(super) async fn kept_notes<S: Services>(api: &Arc<Api<S>>, editions: &Editions, notes: &mut [Entry]) {
+    let place = |note: &Entry| {
+        let edition = editions.get(note.book_id.as_ref()?)?;
+        marked(edition, note.href.as_deref()).map(Place::from)
+    };
+    let named = contents::named(api, notes.iter().map(place).collect()).await;
+    for (note, named) in notes.iter_mut().zip(named) {
+        note.chapter_title = named.title;
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NamedNote {
+    #[serde(flatten)]
+    note: Note,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_title: Option<String>,
+}
+
+pub(super) async fn notes<S: Services>(api: &Arc<Api<S>>, editions: &Editions, notes: Vec<Note>) -> Vec<NamedNote> {
+    let place = |note: &Note| {
+        let here = note.placement.is_none().then(|| editions.get(&note.book_id))??;
+        Some(Place {
+            edition: here.clone(),
+            href: note.href.clone(),
+            offset: offset(note.start),
+        })
+    };
+    let named = contents::named(api, notes.iter().map(place).collect()).await;
+    let told = notes.into_iter().zip(named).map(|(note, named)| NamedNote {
+        note,
+        chapter_title: named.title,
+    });
+    told.collect()
 }
 
 pub(super) async fn citations<S: Services>(api: &Arc<Api<S>>, reader: &str, book: &str, messages: &mut [Message]) {
@@ -258,6 +316,61 @@ mod tests {
         }];
         highlights(&kept.server, &mut found).await;
         assert_eq!(found[0].chapter_title.as_deref(), Some("Salt & Rope"));
+    }
+
+    #[tokio::test]
+    async fn a_mark_on_a_parts_own_page_says_the_part_and_not_the_chapter_after_it() {
+        let kept = Prepared::earlier("harbour-nav.epub").unwrap();
+        contents::of_edition(&kept.server, &kept.edition).await.unwrap();
+        let mut marks = [
+            bookmark(&kept.edition, "text/part-1.xhtml", 0),
+            bookmark(&kept.edition, "text/ch-1.xhtml", 0),
+        ];
+        bookmarks(&kept.server, &mut marks).await;
+        let titles = marks.map(|mark| mark.chapter_title);
+        assert_eq!(
+            titles,
+            ["Part One: The Outer Wall", "Salt & Rope"].map(|title| Some(title.to_owned()))
+        );
+    }
+
+    #[tokio::test]
+    async fn kept_notes_say_the_chapter_they_are_in_unless_their_passage_is_elsewhere() {
+        let kept = Prepared::earlier("harbour-nav.epub").unwrap();
+        contents::of_edition(&kept.server, &kept.edition).await.unwrap();
+        let note = |href: &str, placement: Option<&str>| Note {
+            id: "note".into(),
+            book_id: "book".into(),
+            href: href.into(),
+            start: 41,
+            end: 44,
+            quote: "gulls".into(),
+            body: String::new(),
+            chapter: None,
+            created_at: 1,
+            updated_at: 1,
+            placement: placement.map(str::to_owned),
+            revision: 1,
+            author: None,
+        };
+        let own = [
+            note("text/ch-1.xhtml", None),
+            note("text/part-1.xhtml", None),
+            note("text/ch-1.xhtml", Some("review")),
+        ];
+        let expected = [Some("Salt & Rope"), Some("Part One: The Outer Wall"), None];
+        let editions = Editions::from([("book".to_owned(), kept.edition.clone())]);
+        let mut entries = own
+            .clone()
+            .map(|note| Entry::own(note, "The Harbour Wall".into(), None));
+        kept_notes(&kept.server, &editions, &mut entries).await;
+        assert_eq!(entries.each_ref().map(|entry| entry.chapter_title.as_deref()), expected);
+        let told = serde_json::to_value(notes(&kept.server, &editions, own.to_vec()).await).unwrap();
+        let titles = [0, 1, 2].map(|at| told[at]["chapterTitle"].as_str());
+        assert_eq!((titles, &told[0]["bookId"]), (expected, &"book".into()));
+        assert_eq!(told[0]["chapter"], serde_json::Value::Null);
+        let unknown = notes(&kept.server, &Editions::new(), own.to_vec()).await;
+        assert!(unknown.iter().all(|note| note.chapter_title.is_none()));
     }
 
     fn cited(href: Option<&str>, chapter: Option<i32>) -> Part {

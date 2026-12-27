@@ -37,6 +37,13 @@ pub struct DisplayCinemaNote {
     pub title: String,
     pub book_title: String,
     pub chapter: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        max_length = 200,
+        description = "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none."
+    )]
+    pub chapter_title: Option<String>,
     pub body: String,
     pub created_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -9,6 +9,16 @@ typedef _Row = Map<String, dynamic>;
 List<_Row> _rows(_Row from, String name) =>
     (from[name] as List).cast<Map<String, dynamic>>();
 
+List<_Row> _whole(List<_Row> rows) {
+  final whole = <_Row>[];
+  for (final row in rows) {
+    final goesOn = row['starts'] != true && whole.isNotEmpty;
+    final first = goesOn ? whole.removeLast() : row;
+    whole.add({...first, 'number': row['number'], 'title': row['title']});
+  }
+  return whole;
+}
+
 void main() {
   final cases =
       (jsonDecode(
@@ -29,19 +39,20 @@ void main() {
         files: [for (final file in files) file['href'] as String],
         told: [
           if (several)
-            for (final row in rows)
-              if (row['starts'] == true) row,
+            for (final chapter in _whole(rows))
+              if (chapter['starts'] == true) chapter,
         ],
       );
       expect(printed != null, several);
       if (printed == null) return;
-      for (final row in rows) {
+      for (final (i, row) in rows.indexed) {
+        final chapter = _whole(rows)[_whole(rows.sublist(0, i + 1)).length - 1];
         final href = row['href'] as String;
         final offset = row['offset'] as int, ends = row['ends'] as int;
         for (final at in [offset, ends - 1]) {
           final here = printed.holding(href, at)!;
-          expect(here.number, row['number'], reason: '$href $at');
-          expect(here.title, row['title'] ?? '', reason: '$href $at');
+          expect(here.number, chapter['number'], reason: '$href $at');
+          expect(here.title, chapter['title'] ?? '', reason: '$href $at');
           expect(
             printed.all.contains(here),
             row['listed'],

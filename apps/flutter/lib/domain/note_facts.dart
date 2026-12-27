@@ -102,7 +102,10 @@ class NoteFacts {
   int get time => note['createdAt'] as int? ?? 0;
   bool get unplaced => note['placement'] == 'review';
   bool get elsewhere => anchoredElsewhere(note);
-  String get location {
+  String? get chapterTitle =>
+      elsewhere ? null : (note['chapterTitle'] as String?)?.trim();
+  String get location => _said.isEmpty ? chapterTitle ?? '' : _said;
+  String get _said {
     final raw = note['chapter']?.toString().trim() ?? '';
     if (elsewhere ||
         raw.contains('/') ||
@@ -164,7 +167,7 @@ class NoteFacts {
         : _search.contains(term),
   );
   late final chapter =
-      int.tryParse(_digits.firstMatch(location)?[0] ?? '') ?? 0x7fffffff;
+      int.tryParse(_digits.firstMatch(_said)?[0] ?? '') ?? 0x7fffffff;
   late final offset =
       int.tryParse(
         (note['href'] as String? ?? '').split('#').last,

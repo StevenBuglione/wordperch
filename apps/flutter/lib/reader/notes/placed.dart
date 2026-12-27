@@ -1,5 +1,6 @@
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 
 final _numbered = RegExp(r'^Chapter (\d+)$');
@@ -11,7 +12,15 @@ String placeLabel(ReaderStrings words, String label) =>
     };
 
 extension PlacedNote on NoteFacts {
-  String placeIn(ReaderStrings words) => placeLabel(words, location);
+  String placeIn(ReaderStrings words) =>
+      switch (_numbered.firstMatch(location)) {
+        final counted? => chapterSpoken(
+          words,
+          int.parse(counted[1]!),
+          chapterTitle,
+        )!,
+        _ => chapterSpoken(words, null, chapterTitle) ?? location,
+      };
 
   String shelfIn(ReaderStrings words) => [
     if (!titled && location.isNotEmpty) placeIn(words),

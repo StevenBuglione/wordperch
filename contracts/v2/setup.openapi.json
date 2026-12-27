@@ -18797,6 +18797,11 @@
           "title": {"type": "string"},
           "bookTitle": {"type": "string"},
           "chapter": {"type": "string"},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "body": {"type": "string"},
           "createdAt": {"type": "integer"},
           "kind": {"type": "string"},
@@ -22564,6 +22569,11 @@
           "quote": {"type": "string"},
           "body": {"type": "string"},
           "chapter": {"type": ["integer", "null"]},
+          "chapterTitle": {
+            "type": "string",
+            "description": "The name of the passage's chapter in the book's own table of contents: the last entry at or before it. Absent when there is none.",
+            "maxLength": 200
+          },
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"},
           "placement": {"type": ["string", "null"]},

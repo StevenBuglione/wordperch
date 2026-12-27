@@ -113,6 +113,11 @@ String? chapterSpoken(ReaderStrings words, int? number, String? title) =>
     namedChapter(words, number, title) ??
     (number == null ? null : words.liveChapter(number));
 
+extension SpokenPlaces on ReaderStrings {
+  String? placeOf(int? number, String? title) =>
+      chapterSpoken(this, number, title);
+}
+
 String? namedChapter(ReaderStrings words, int? number, String? title) {
   final name = title?.trim() ?? '';
   final heading = chapterHeading(name);

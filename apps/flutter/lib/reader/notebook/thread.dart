@@ -6,6 +6,7 @@ import '../../domain/notebook/note_page.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/cover_tint.dart';
+import '../chapter_name.dart' show chapterSpoken;
 import '../i18n/language.dart';
 import 'titles.dart';
 
@@ -31,8 +32,8 @@ class ScrapItem extends ThreadItem {
 }
 
 class RestItem extends ThreadItem {
-  const RestItem(this.chapter, this.count) : super(null);
-  final int? chapter;
+  const RestItem(this.place, this.count) : super(null);
+  final JournalPlace place;
   final int count;
 }
 
@@ -51,7 +52,7 @@ List<ThreadItem> threadItems(
   ReaderStrings w,
   JournalThread thread, {
   required int? here,
-  required Set<int?> spread,
+  required Set<JournalPlace> spread,
 }) {
   var turn = 0;
   Iterable<ThreadItem> stretch(JournalStretch part, String? label) sync* {
@@ -69,20 +70,20 @@ List<ThreadItem> threadItems(
       yield QuestionItem(question, once());
     }
     final all =
-        spread.contains(part.chapter) || part.scraps.length <= shownScraps + 1;
+        spread.contains(part.place) || part.scraps.length <= shownScraps + 1;
     for (final scrap in all ? part.scraps : part.scraps.take(shownScraps)) {
       yield ScrapItem(scrap, once(), turn++);
     }
-    if (!all) yield RestItem(part.chapter, part.scraps.length - shownScraps);
+    if (!all) yield RestItem(part.place, part.scraps.length - shownScraps);
   }
 
   final loose = thread.loose;
   return [
     for (final part in thread.read)
-      ...stretch(part, w.liveChapter(part.chapter)),
+      ...stretch(part, chapterSpoken(w, part.chapter, part.title)),
     if (here != null) HereItem(here),
     for (final part in thread.later)
-      ...stretch(part, w.liveChapter(part.chapter)),
+      ...stretch(part, chapterSpoken(w, part.chapter, part.title)),
     if (here != null && thread.later.isEmpty) const ClosedItem(),
     if (loose != null) ...stretch(loose, w.pagesNoPlace),
   ];
@@ -110,7 +111,7 @@ class ThreadLine extends StatelessWidget {
   final ValueChanged<String> page;
   final ValueChanged<Scrap> scrap;
   final void Function(BuildContext anchor, Scrap scrap)? hold;
-  final ValueChanged<int?> rest;
+  final ValueChanged<JournalPlace> rest;
 
   @override
   Widget build(BuildContext context) {
@@ -212,9 +213,9 @@ class ThreadLine extends StatelessWidget {
         () => page(question.page),
       ),
       ScrapItem() => _scrap(context, tone, item),
-      RestItem(:final chapter, :final count) => Press(
+      RestItem(:final place, :final count) => Press(
         w.pagesMoreScraps(count),
-        () => rest(chapter),
+        () => rest(place),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Align(

@@ -97,14 +97,18 @@ class Journal {
   );
 }
 
+typedef JournalPlace = ({int? chapter, String? name});
+
 class JournalStretch {
-  JournalStretch(this.chapter);
-  final int? chapter;
+  JournalStretch(this.place);
+  final JournalPlace place;
+  int? get chapter => place.chapter;
   final pages = <PageCard>[];
   final questions = <OpenQuestion>[];
   final scraps = <Scrap>[];
 
   String? get title => [
+    place.name,
     for (final page in pages) page.chapterTitle,
     for (final question in questions)
       if (question.chapter == chapter) question.chapterTitle,
@@ -120,21 +124,33 @@ typedef JournalThread = ({
 });
 
 JournalThread threadOf(Journal journal, {int? here}) {
-  final stretches = <int?, JournalStretch>{};
-  JournalStretch at(int? chapter) =>
-      stretches[chapter] ??= JournalStretch(chapter);
-  final chapters = {for (final page in journal.pages) page.id: page.chapter};
+  final stretches = <JournalPlace, JournalStretch>{};
+  JournalStretch at(int? chapter, String? title) {
+    final name = title?.trim() ?? '';
+    final place = (
+      chapter: chapter,
+      name: chapter != null || name.isEmpty ? null : name,
+    );
+    return stretches[place] ??= JournalStretch(place);
+  }
+
+  final pages = {for (final page in journal.pages) page.id: page};
   for (final page in journal.pages.reversed) {
     if (page.kind != PageKind.person && page.kind != PageKind.book) {
-      at(page.chapter).pages.add(page);
+      at(page.chapter, page.chapterTitle).pages.add(page);
     }
   }
   for (final question in journal.questions) {
-    at(question.chapter ?? chapters[question.page]).questions.add(question);
+    final own = question.chapter != null || question.chapterTitle != null;
+    final page = own ? null : pages[question.page];
+    at(
+      question.chapter ?? page?.chapter,
+      question.chapterTitle ?? page?.chapterTitle,
+    ).questions.add(question);
   }
   final scraps = [...journal.scraps]..sort(_inBook);
   for (final scrap in scraps) {
-    at(scrap.chapter).scraps.add(scrap);
+    at(scrap.chapter, scrap.chapterTitle).scraps.add(scrap);
   }
   final placed = [
     for (final stretch in stretches.values)
@@ -146,6 +162,8 @@ JournalThread threadOf(Journal journal, {int? here}) {
         if (page.kind == PageKind.person) page,
     ],
     read: [
+      for (final stretch in stretches.values)
+        if (stretch.place.name != null) stretch,
       for (final stretch in placed)
         if (here == null || stretch.chapter! <= here) stretch,
     ],
@@ -153,7 +171,7 @@ JournalThread threadOf(Journal journal, {int? here}) {
       for (final stretch in placed)
         if (here != null && stretch.chapter! > here) stretch,
     ],
-    loose: stretches[null],
+    loose: stretches[(chapter: null, name: null)],
   );
 }
 

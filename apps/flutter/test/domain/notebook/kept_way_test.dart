@@ -32,7 +32,10 @@ final notes = [
 void main() {
   test('every note keeps its words in a drawn page, and nothing is lost', () {
     final read = NotePage.fromJson(page(notes));
-    final sheet = pageSheet(read, place: (chapter) => 'Chapter $chapter');
+    final sheet = pageSheet(
+      read,
+      place: (chapter, _) => chapter == null ? null : 'Chapter $chapter',
+    );
     expect(sheet.points, const [
       SheetPoint(
         'a',
@@ -64,7 +67,7 @@ void main() {
         from('e', 2),
       ]),
     );
-    final sheet = pageSheet(read, place: (chapter) => '$chapter');
+    final sheet = pageSheet(read, place: (chapter, _) => chapter?.toString());
     expect(
       [for (final point in sheet.points) point.beside],
       ['1', null, '2', 'Why?', '2'],

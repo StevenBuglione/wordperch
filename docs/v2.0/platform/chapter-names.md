@@ -40,7 +40,7 @@ A *section* is one file of an EPUB, one part of a PDF or one page of a comic. A 
 | A fragment that isn't in its file | The start of the file, as other readers do. |
 | An entry that leads outside the reading order | Left out. |
 
-A single place, such as a bookmark, takes the last entry at or before it.
+A single place, such as a bookmark, a note or a line in the notebook, takes the last entry at or before it. So a note on a part's own page says the part, never the chapter after it, and a note before the first entry has no name. Every screen says it with the same words: `chapterSpoken` in `apps/flutter/lib/reader/chapter_name.dart`.
 
 Three kinds of name are left out because they say nothing: a name without a letter or digit, a name that is only the file's (`index_split_003`), and a name that three or more entries share when they make up over half of the list (a book that calls every chapter "Chapter").
 
@@ -51,8 +51,9 @@ Three kinds of name are left out because they say nothing: a name without a lett
 | Contents and the reading screens | `contents`, `sections[].title` and `sections[].depth` in book detail. A TV gets the section names when it opens a book. |
 | The book's page and Home | `chapterTitle` beside `chapter` |
 | Bookmarks and highlights | `chapterTitle` beside `chapter` |
+| Highlights and notes, for one book and in the list of all | `chapterTitle` beside `chapter` |
 | Citations in a chat | `chapterTitle` beside `chapter`, when a chat is read |
-| The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. |
+| The notebook | `chapterTitle` beside `chapter` on a page's card, a question and a scrap. An opened page has `chapterTitles`, the names by the block they belong to. In a book's journal, notes of a chapter without a number stand under its name. |
 | "Where You Stopped" | `lastLinesTitle` in the book's `catch-up` |
 | Automations | `chapter.name` and `highlight.chapterName` for a webhook, and above the notes in a Markdown export. A plugin's hook [hears it](automations.md) through `event-chapters`. |
 | Recaps | The `title` of `recap-scopes`. Without a name it is still taken from the chapter's heading, as before. |
@@ -70,12 +71,13 @@ A chapter's number is the one the book prints ([#385](https://github.com/StevenB
 | `href`, `utf16_offset`, `ends` | Where the stretch is. Every file has one at 0, and together they cover the book. |
 | `number` | The printed number. NULL for a preface, a part's own page, and a book whose numbers can't be trusted. |
 | `title` | The heading as the table of contents writes it. |
-| `starts` | 1 where a heading begins, 0 where a chapter goes on from the file before. |
+| `starts` | 1 where a chapter begins, 0 where it goes on. A part's own page opens the chapter after it: the page is 1 and has the part's title and no number, and the chapter's heading is 0. |
 | `listed` | 1 for what a list of chapters shows. Covers, parts and licences are 0. |
 | `words` | The file's words times the stretch's share of its text. |
 
 - The rows are written when a book's table of contents is first read. In the background the server does the same for books with a note or a reading place: one book at a time, after nobody has read or listened for five minutes. `reading_chapter_look` says which books were looked at, so it goes on after a restart and tries a missing file once, until the book is opened again.
 - Raise `RULE` in `rules/numbers.rs` when the rule changes, and every book is looked at again. Nothing here is a reader's, so the rows can always be made again.
+- In a list of chapters and for the time left, a part's page counts as the beginning of the chapter it opens. `whole_chapters` in `crates/reading-api/src/printed.rs` puts the two together, with the chapter's number and title.
 - Until then there are no rows, and no number is shown. No number is better than a wrong one.
 
 Notes, highlights, bookmarks and notebook sources keep the number they were stored with, but it is never shown. Their number is looked up by their place whenever they are listed, exported or given to a model, and a number that an app sends back is ignored. Something without a place has no number.
