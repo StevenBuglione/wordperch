@@ -35,10 +35,10 @@ PASSWORD = "Reading from the northern shore."
 GREW = 40
 
 
-def long_book():
-    """Eighty chapters, about 1,800 pages on a phone."""
+def long_book(chapters):
+    """A chapter is about 23 pages on a phone."""
     paragraph = "<p>" + contents.PROSE * 6 + "</p>\n"
-    return contents.book([(f"c{i}.xhtml", f"<h2>Part {i}</h2>" + paragraph * 40) for i in range(1, 81)])
+    return contents.book([(f"c{i}.xhtml", f"<h2>Part {i}</h2>" + paragraph * 40) for i in range(1, chapters + 1)])
 
 
 def held(phone):
@@ -90,7 +90,7 @@ def session(phone, wp, cookie, edition, rounds, pages):
             if "Sort and view" in phone.labels():
                 break
         phone.tap(rf"{title}, [\s\S]*")
-        phone.tap("(Start|Resume)")
+        phone.tap("(Start|Resume|Read Again)")
         time.sleep(4)
 
     app.signs_in(wp.origin, "Alex", PASSWORD)
@@ -131,14 +131,14 @@ def verdict(measured):
 
 
 @contextmanager
-def shelf():
+def shelf(chapters=80):
     """A server with one reader and both books, the long one ready to read."""
     with standalone() as (wp, invitation, owner, state):
         cookie = reader(wp, "Alex", invitation)
         made, _ = wp.request("admin/libraries", session=owner, status=201,
                              body={"name": "Shelf", "provider": "managed", "location": "Shelf"})
         folder = state / "library-files/Shelf"
-        (folder / "wall.epub").write_bytes(long_book())
+        (folder / "wall.epub").write_bytes(long_book(chapters))
         (folder / "glass.epub").write_bytes(FIXTURE["epub"]("urn:example:harbor", OTHER, "Other Fixture Author"))
         wp.request(f"admin/libraries/{made['libraries'][0]['id']}/scan", session=owner, body={})
         end = time.monotonic() + 60
@@ -151,7 +151,7 @@ def shelf():
 
 def check(adb, rounds, pages):
     phone = Phone(adb, None)
-    with shelf() as (wp, cookie, edition):
+    with shelf(max(80, rounds * pages // 20)) as (wp, cookie, edition):
         try:
             measured = session(phone, wp, cookie, edition, rounds, pages)
         except (AssertionError, subprocess.SubprocessError):
