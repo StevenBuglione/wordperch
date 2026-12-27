@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/reader/watch/film_face.dart';
-import 'package:wordperch_playground/reader/watch/film_hands.dart';
 import 'package:wordperch_playground/reader/watch/film_route.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_player.dart';
@@ -13,7 +12,6 @@ import 'package:wordperch_playground/ui/couch/film_window.dart';
 import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/film_scene.dart';
-import 'support/films.dart';
 import 'support/phone_tour.dart';
 
 final _running = find.byType(RunStrip).hitTestable();
@@ -357,48 +355,99 @@ void main() {
     );
   }
 
-  testWidgets('where one picture must do, exactly one place shows it', (
-    tester,
-  ) async {
-    final hands = FilmHands(single: true), player = PretendPlayer();
-    addTearDown(hands.dispose);
-    final pages = GlobalKey<NavigatorState>();
-    Widget seat() =>
-        Scaffold(body: Center(child: FilmFace.seat(player, hands)));
-    await tester.pumpWidget(MaterialApp(navigatorKey: pages, home: seat()));
-    hands.keep(
-      pages.currentState!.overlay!,
-      (_) => FilmFace.pocket(player, hands),
-    );
-    await tester.pumpAndSettle();
-    Finder shown() => find.byWidgetPredicate(
-      (one) => one is CustomPaint && one.painter is FilmOpening,
-      skipOffstage: false,
-    );
-    expect(shown(), findsOneWidget);
-    hands.lift();
-    await tester.pump();
-    expect(shown(), findsNothing);
-    hands.land();
-    await tester.pump();
-    expect(shown(), findsOneWidget);
-    pages.currentState!
-        .push(MaterialPageRoute<void>(builder: (_) => seat()))
-        .ignore();
-    await tester.pumpAndSettle();
-    expect(shown().hitTestable(), findsOneWidget);
-    pages.currentState!.pop();
-    await tester.pump();
-    await tester.pump();
-    expect(shown(), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(shown().hitTestable(), findsOneWidget);
-    pages.currentState!
-        .pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => const Scaffold()),
-        )
-        .ignore();
-    await tester.pumpAndSettle();
-    expect(shown(), findsOneWidget);
+  for (final screen in [phoneScreen, wideScreen]) {
+    filmVisit('in a browser the picture is drawn in every frame, and in the '
+        'bar at rest, at ${screen.width.round()}', (scene) async {
+      scene.session.filmSeats.single = true;
+      await scene.watch();
+      final watch = _FrameWatch(scene.tester)..begin();
+      void inTheBar(String where) {
+        expect(_picture.hitTestable(), findsNothing, reason: where);
+        expect(
+          find.descendant(of: _running, matching: _picture),
+          findsOneWidget,
+          reason: where,
+        );
+      }
+
+      await scene.minimize();
+      inTheBar('minimized');
+      for (final tab in [
+        'Home',
+        'Library',
+        'Notebook',
+        'Library',
+        'Library',
+        'Home',
+      ]) {
+        await scene.tour.tap(tab);
+        inTheBar(tab);
+      }
+      scene.session.showBook!(scene.tour.book);
+      await scene.tour.settle(20);
+      inTheBar('a page of a book');
+      await scene.tour.tap('Library');
+      inTheBar('Library again');
+      await scene.tour.tap('Home');
+      inTheBar('the page of the book again');
+      await scene.tester.binding.handlePopRoute();
+      await scene.tour.settle(20);
+      inTheBar('back');
+      Navigator.of(scene.tour.context, rootNavigator: true)
+          .push(MaterialPageRoute<void>(builder: (_) => const Scaffold()))
+          .ignore();
+      await scene.tour.settle(20);
+      expect(_running, findsNothing);
+      await scene.tester.binding.handlePopRoute();
+      await scene.tour.settle(20);
+      inTheBar('after a page without the bar');
+      await scene.tester.tap(_running);
+      await scene.tour.settle();
+      expect(_player, findsOneWidget);
+      expect(watch.missing, isEmpty);
+      expect(watch.frames, greaterThan(50));
+      watch.end();
+      await scene.tour.tap('Close');
+      expect(_picture, findsNothing);
+    }, screen: screen);
+  }
+}
+
+final _picture = find.byWidgetPredicate(
+  (one) => one is CustomPaint && one.painter is FilmOpening,
+);
+
+class _FrameWatch {
+  _FrameWatch(this.tester);
+  final WidgetTester tester;
+  final missing = <String>[];
+  int frames = 0;
+  bool _on = false;
+
+  void begin() {
+    _on = true;
+    _next();
+  }
+
+  void end() => _on = false;
+
+  void _next() => tester.binding.addPostFrameCallback((_) {
+    if (!_on) return;
+    frames++;
+    if (_drawn() case final n when n != 1) missing.add('$frames: $n');
+    _next();
   });
+
+  int _drawn() => _picture.evaluate().where((one) {
+    var hidden = false;
+    one.visitAncestorElements((above) {
+      final widget = above.widget;
+      hidden =
+          widget is Visibility && !widget.visible ||
+          widget is Offstage && widget.offstage ||
+          widget is Opacity && (widget.opacity * 255).round() == 0;
+      return !hidden;
+    });
+    return !hidden;
+  }).length;
 }

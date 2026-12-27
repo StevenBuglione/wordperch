@@ -55,6 +55,7 @@ import 'signed_in_check.dart';
 import 'sound_host.dart';
 import 'sound_room.dart';
 import 'television.dart';
+import 'watch/film_room.dart';
 import 'welcome.dart';
 import 'wide/escape.dart';
 import 'workspace.dart';
@@ -383,7 +384,7 @@ class _ReaderApplication extends State<ReaderApplication>
                               child: KeyboardDrag(
                                 widget.api.isDisplay
                                     ? child!
-                                    : SoundHost(child: child!),
+                                    : FilmRoom(child: SoundHost(child: child!)),
                               ),
                             ),
                           ),

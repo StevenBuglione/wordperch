@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../data/films.dart';
@@ -13,6 +14,7 @@ abstract final class FilmFrame {
 }
 
 class FilmSeats {
+  bool single = kIsWeb;
   final _taken = <_FilmSeatState>[];
   final aloft = ValueNotifier(false);
   bool _closed = false;
