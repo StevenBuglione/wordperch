@@ -45,6 +45,9 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
 PAGES = ("pages", "daily")
+# How many run at once. A browser without a graphics card draws on two or three cores. Eight at once on 32 cores took Home
+# 15 seconds to open. The short list also shares the builder with the gate's other lanes.
+AT_ONCE = {"pages": 4, "daily": 6}
 CANT_RUN = 77
 # The lists in the table that each option for a browser runs.
 BROWSERS = {"browser": ("reader", "browser"), "app-browser": ("browser",), "reader": ("reader",)}
@@ -224,7 +227,7 @@ def in_browsers():
 
 def jobs(tests, group, home):
     if group in PAGES:
-        os.environ.setdefault("BROWSER_PATIENCE", "3")
+        os.environ.setdefault("BROWSER_PATIENCE", "6")
         return [(name, [sys.executable, name], ROOT, None) for name in tests.table.get(group, [])], []
     if group == "server":
         if not shutil.which("flutter"):
@@ -284,7 +287,7 @@ def main():
         work, absent = jobs(tests, options.group, home)
         if options.only:
             work = [(name, [sys.executable, name], ROOT, None) for name in options.only]
-        with ThreadPoolExecutor(int(os.environ.get("TEST_FILES_JOBS") or min(8, os.cpu_count() or 1))) as pool:
+        with ThreadPoolExecutor(int(os.environ.get("TEST_FILES_JOBS") or min(AT_ONCE.get(options.group, 8), os.cpu_count() or 1))) as pool:
             for name, code, seconds, skipped, output in pool.map(run, work):
                 if code == CANT_RUN and not options.every:
                     missed.append(name)

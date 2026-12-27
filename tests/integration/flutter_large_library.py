@@ -21,7 +21,7 @@ from statistics import median
 from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 
-from browser import expect, sync_playwright
+from browser import PATIENCE, expect, sync_playwright
 from flutter_motion import BEGIN, END, report
 from flutter_reader import accessible, button, find_all_books
 from large_library import BOOKS, ROOT, installed
@@ -29,7 +29,7 @@ from wording import WORDS
 
 SIZE = (402, 874)
 # What a reader waits for the next page after reaching the end of the covers.
-WAIT = 15
+WAIT = max(15, 5 * PATIENCE)
 
 
 def memory(browser, page):

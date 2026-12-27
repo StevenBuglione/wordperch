@@ -54,6 +54,8 @@ pages = [
 
 # The other checks of those pages. tools/dev/main-gate runs them once a day.
 daily = [
+  # The longest one starts first, so nothing waits for it at the end.
+  "tests/integration/flutter_settings_wide.py",
   "tests/integration/browser_silence.py",
   "tests/integration/browser_startup.py",
   "tests/integration/flutter_accounts.py",
@@ -86,7 +88,6 @@ daily = [
   "tests/integration/flutter_lookup.py",
   "tests/integration/flutter_markup.py",
   "tests/integration/flutter_model_menu.py",
-  "tests/integration/flutter_motion.py",
   "tests/integration/flutter_music_browser.py",
   "tests/integration/flutter_note_way.py",
   "tests/integration/flutter_notebook_whole.py",
@@ -101,7 +102,6 @@ daily = [
   "tests/integration/flutter_saved.py",
   "tests/integration/flutter_saved_passwords.py",
   "tests/integration/flutter_screen.py",
-  "tests/integration/flutter_settings_wide.py",
   "tests/integration/flutter_setup.py",
   "tests/integration/flutter_shell_update.py",
   "tests/integration/flutter_shelves.py",
@@ -111,7 +111,6 @@ daily = [
   "tests/integration/flutter_study.py",
   "tests/integration/flutter_study_apart.py",
   "tests/integration/flutter_suggestion_retry.py",
-  "tests/integration/flutter_typing.py",
   "tests/integration/flutter_usage.py",
   "tests/integration/flutter_vault.py",
   "tests/integration/flutter_version.py",
@@ -207,6 +206,14 @@ files = [
 ]
 
 # Checks a person starts, and why the gate doesn't.
+[[by_hand]]
+why = "needs someone to read its numbers, on a computer with nothing else to do: it times frames and fails on none"
+files = ["tests/integration/flutter_motion.py"]
+
+[[by_hand]]
+why = "needs a new Flutter or a changed typing.js to tell anything new, and ten minutes; typing_handover.py runs daily"
+files = ["tests/integration/flutter_typing.py"]
+
 [[by_hand]]
 why = "needs the Video Files package as its argument, which the project doesn't build"
 files = ["tests/integration/flutter_films.py"]
