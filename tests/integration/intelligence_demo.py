@@ -1192,6 +1192,9 @@ def fixture_server(*, compare=False):
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
+        # A server built outside Nix has no PDF library of its own.
+        if library := os.environ.get("WORDPERCH_PDFIUM_LIBRARY"):
+            base["WORDPERCH_PDFIUM_LIBRARY"] = library
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),
                    WORDPERCH_SHELF_DIR=str(ROOT / "plugins/shelf"),
