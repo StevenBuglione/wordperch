@@ -41,7 +41,7 @@ The author is the author tag, or else the album artist, or else the artist. The 
 
 ## When folders are read
 
-A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
+A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. When the program that reads the files fails, that says nothing about the file, so the file is tried again at the first look after 1 minute, 10 minutes, 1 hour and 1 day. After five failures it counts as unreadable until it changes. A file the program did read and couldn't make sense of isn't tried again. Until a changed file is read, its book stays as it was. Removed books leave the list. A reader's place is kept in case the book comes back.
 
 ## Listening
 
