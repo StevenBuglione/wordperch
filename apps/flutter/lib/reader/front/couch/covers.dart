@@ -140,6 +140,7 @@ class BookLane extends StatelessWidget {
             first: first,
             start: start,
             count: books.length + (all == null ? 0 : 1),
+            id: (i) => i == books.length ? title : books[i].id,
             width: cover.width,
             height: cover.height,
             name: (i) => i == books.length

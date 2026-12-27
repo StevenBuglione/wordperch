@@ -55,6 +55,7 @@ class ReadingLane extends StatelessWidget {
           memory: memory,
           first: first,
           count: books.length,
+          id: (i) => books[i].id,
           width: widthIn(context),
           height: card.height,
           name: (i) =>
