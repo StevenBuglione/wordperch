@@ -59,24 +59,27 @@ void main() {
     ('phone', const Size(402, 874), false),
     ('TV', const Size(1920, 1080), true),
   ]) {
-    for (final (answer, href) in [
-      ('Go there', 'c'),
-      ('Keep this place', 'b'),
+    for (final (state, said, answer, href, offset) in [
+      ('editionTwo', 'you got to', 'Go there', 'c', 0),
+      ('editionTwo', 'you got to', 'Keep this place', 'b', 0),
+      ('editionChapter', 'you got further', 'Go there', 'b', 60),
+      ('editionChapter', 'you got further', 'Keep this place', 'b', 0),
     ]) {
       testWidgets(
-        'the $name asks which of two copies’ places counts: $answer',
+        'the $name asks which of two copies’ places counts, $state: $answer',
         (tester) async {
-          final kept = <String>[];
+          final kept = <(Object?, Object?)>[];
           http.Response? keep(http.BaseRequest request) {
             if (request is http.Request && request.method == 'PUT') {
-              kept.add((jsonDecode(request.body) as Map)['href'] as String);
+              final place = jsonDecode(request.body) as Map;
+              kept.add((place['href'], place['offset']));
             }
             return null;
           }
 
           await PhoneTour.run(
             tester,
-            state: 'editionTwo',
+            state: state,
             screen: screen,
             tv: tv,
             replies: {
@@ -88,7 +91,7 @@ void main() {
               await tour.settle();
               expect(find.text('Two places in this book'), findsOneWidget);
               expect(
-                find.textContaining('In another copy of this book you got to'),
+                find.textContaining('In another copy of this book $said'),
                 findsOneWidget,
               );
               expect(find.byType(CarriedPlace), findsNothing);
@@ -97,7 +100,7 @@ void main() {
               await tour.settle();
               expect(find.text('Two places in this book'), findsNothing);
               expect(find.byType(ReadingPage), findsOneWidget);
-              expect(kept, [href]);
+              expect(kept, [(href, offset)]);
             },
           );
         },

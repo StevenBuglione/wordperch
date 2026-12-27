@@ -7819,6 +7819,14 @@
     "en": "In another copy of this book you got to “%1$s”. Here you are at “%2$s”.",
     "es": "En otra copia de este libro llegaste a «%1$s». Aquí estás en «%2$s»."
   },
+  "placeOtherCopyFurther": {
+    "en": "In another copy of this book you got further in this chapter. Its words are different, so that place is only approximate.",
+    "es": "En otra copia de este libro llegaste más adelante en este capítulo. Su texto es distinto, así que ese lugar es solo aproximado."
+  },
+  "placeOtherCopyEarlier": {
+    "en": "In another copy of this book you are earlier in this chapter. Its words are different, so that place is only approximate.",
+    "es": "En otra copia de este libro estás antes en este capítulo. Su texto es distinto, así que ese lugar es solo aproximado."
+  },
   "placeGoThere": {
     "en": "Go there",
     "es": "Ir allí"

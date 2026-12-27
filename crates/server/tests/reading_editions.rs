@@ -481,3 +481,35 @@ fn notes_left_before_editions_were_remembered_stay_left() {
         .unwrap();
     assert_eq!(left, [("new".to_owned(), None)]);
 }
+
+fn long_chapter(words: &str) -> Vec<(String, String)> {
+    let told: Vec<String> = (0..400).map(|n| format!("{words} number {n}.")).collect();
+    vec![("one.xhtml".to_owned(), format!("The Harbor\n{}", told.join("\n")))]
+}
+
+#[test]
+fn two_places_in_one_chapter_are_asked_about_only_when_a_page_apart() {
+    let shelf = shelf();
+    shelf
+        .store
+        .write(|db| {
+            let here = stored(db, "here", "book", &long_chapter("The tide came in, count"));
+            let there = stored(db, "there", "book", &long_chapter("La marea subio otra vez, cuenta"));
+            read_to(db, &here, "one.xhtml", 1000);
+            long_ago(db, &here);
+            read_to(db, &there, "one.xhtml", 9000);
+            let carried = open(db, "book", &here, NOW);
+            let asked = carried.elsewhere.unwrap();
+            assert_eq!(asked.href, "one.xhtml");
+            assert!((6000..9000).contains(&asked.offset), "{}", asked.offset);
+            assert_eq!(place(db, &here), Some(at("one.xhtml", 1000)));
+
+            read_to(db, &here, "one.xhtml", asked.offset + 1700);
+            long_ago(db, &here);
+            let near = open(db, "book", &here, NOW + 1);
+            assert_eq!((near.lost_place, near.elsewhere), (true, None));
+            assert_eq!(place(db, &here), Some(at("one.xhtml", asked.offset + 1700)));
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}

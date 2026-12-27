@@ -33,8 +33,14 @@ Future<void> settleOtherCopy(
 
 String _said(BuildContext context, ReadingSession r, Checkpoint there) {
   final words = context.words, names = BookNames(r, words);
+  final section = names.section(there.href);
+  if (section == r.section) {
+    return there.offset > r.offset
+        ? words.placeOtherCopyFurther
+        : words.placeOtherCopyEarlier;
+  }
   return words.placeOtherCopy(
-    names.chapterAt(names.section(there.href), there.offset),
+    names.chapterAt(section, there.offset),
     names.chapterAt(r.section, r.offset),
   );
 }

@@ -9,10 +9,13 @@ use wordperch_store::CachedReads as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::coverage::ReadRange;
 use wordperch_core::reading::edition_map::{self, Texts};
+use wordperch_core::utf16::utf16_len;
 use wordperch_store::Result;
 
 use crate::evidence;
 pub use wordperch_reading_api::prepared::{Carried, Contents, Elsewhere, REUSABLE_TEXT_VERSIONS, Section};
+
+const ABOUT_A_PAGE: u32 = 1_800;
 
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db
@@ -213,13 +216,11 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
     }
     let section = others
         .section(&last.edition, &last.href)?
-        .and_then(|old| edition_map::section(&old, &texts));
+        .and_then(|old| edition_map::section(&old, &texts).map(|href| (href, utf16_len(&old))));
     let elsewhere = if let Some(own) = own.filter(|own| !own.section_only) {
-        section
-            .filter(|href| *href != own.href)
-            .map(|href| Elsewhere { href, offset: 0 })
+        section.and_then(|(href, length)| another_place(&own, &last, &texts, href, length))
     } else {
-        if let Some(href) = section {
+        if let Some((href, _)) = section {
             put(db, principal, edition, (&href, 0), &last, true)?;
         }
         None
@@ -229,6 +230,16 @@ pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::
         lost_place: true,
         elsewhere,
     })
+}
+
+fn another_place(own: &Here, last: &Last, texts: &Texts, href: String, length: usize) -> Option<Elsewhere> {
+    if href != own.href {
+        return Some(Elsewhere { href, offset: 0 });
+    }
+    let here = i64::from(texts.length_of(&href)?);
+    let there = i64::try_from(length).ok()?.max(1);
+    let offset = i32::try_from(i64::from(last.offset).min(there) * here / there).ok()?;
+    (own.offset.abs_diff(offset) > ABOUT_A_PAGE).then_some(Elsewhere { href, offset })
 }
 
 struct Here {

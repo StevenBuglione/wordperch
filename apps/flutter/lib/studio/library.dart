@@ -89,7 +89,7 @@ class StudioLibrary {
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   late final _places = <String, Json>{
-    if (const {'edition', 'editionTwo'}.contains(state))
+    if (const {'edition', 'editionTwo', 'editionChapter'}.contains(state))
       'test': {'href': 'b', 'offset': 0, 'revision': 1},
     'test': ?novel?.place,
   };
@@ -981,6 +981,8 @@ class StudioLibrary {
   Json get _lastElsewhere => {
     if (state.startsWith('edition')) 'placeNotice': 'another_edition',
     if (state == 'editionTwo') 'placeElsewhere': {'href': 'c', 'offset': 0},
+    if (state == 'editionChapter')
+      'placeElsewhere': {'href': 'b', 'offset': 60},
   };
 
   http.Response? _edition(int i, String path, http.Request request) {
