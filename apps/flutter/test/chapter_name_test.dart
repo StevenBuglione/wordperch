@@ -124,6 +124,17 @@ void main() {
       expect(place('Chapter 7', null), 'Chapter 7');
       expect(place('text/part-2.xhtml', 'Part Two'), 'Part Two');
       expect(place('text/part-2.xhtml', null), isEmpty);
+      for (final file in [
+        'part-2.xhtml',
+        'part-2.html',
+        'PART-2.HTM',
+        'part-2.xml',
+        'part-2.xhtml#7',
+      ]) {
+        expect(place(file, 'Part Two'), 'Part Two', reason: file);
+        expect(place(file, null), isEmpty, reason: file);
+      }
+      expect(place('The .html Years', null), 'The .html Years');
       expect(place('Chapter 7', 'The Oiled Gate', placement: 'left'), isEmpty);
     });
   });

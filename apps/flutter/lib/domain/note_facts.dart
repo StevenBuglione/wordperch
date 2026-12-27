@@ -104,15 +104,14 @@ class NoteFacts {
   bool get elsewhere => anchoredElsewhere(note);
   String? get chapterTitle =>
       elsewhere ? null : (note['chapterTitle'] as String?)?.trim();
+  static final _file = RegExp(
+    r'\.(?:x?html?|xml|md)(?:[#?]|$)',
+    caseSensitive: false,
+  );
   String get location => _said.isEmpty ? chapterTitle ?? '' : _said;
   String get _said {
     final raw = note['chapter']?.toString().trim() ?? '';
-    if (elsewhere ||
-        raw.contains('/') ||
-        raw.toLowerCase().contains('.htm') ||
-        raw.endsWith('.md')) {
-      return '';
-    }
+    if (elsewhere || raw.contains('/') || _file.hasMatch(raw)) return '';
     return raw;
   }
 
