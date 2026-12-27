@@ -444,7 +444,7 @@ With `--releases-only` it makes a page of releases with `tools/release/release`,
 
 `tests/integration/server_arm.py` starts the ARM bundle without an ARM computer. The machine is Debian 12 for x86-64, and QEMU translates each ARM program while it runs. The programs find Nix's ARM C library where a real system has its own.
 
-On December 27, 2026 this passed with an unsigned ARM bundle, built from `2af030615` on December 26:
+On December 27, 2026 this passed with the unsigned ARM bundle of build 296 (`5d4d10c75`):
 
 - All 80 programs and libraries in use were for ARM. Without the emulator the command didn't start.
 - Setup from nothing, an account, a sign-in, a book with its place, and a page of a PDF.
