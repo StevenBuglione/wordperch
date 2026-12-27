@@ -544,6 +544,7 @@ class LibrarySession extends ChangeNotifier {
     heaviest: api.isDisplay ? _coversOnTv : null,
   );
   ResizeImage? lastCover(String id) => _covers.last(id);
+  bool coverless(String id) => _covers.none(id);
 
   AudiobookShelf get recordings =>
       downloads?.recordings ?? AudiobookShelf(api, reader.id);
