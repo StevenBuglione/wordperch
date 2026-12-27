@@ -430,9 +430,11 @@ async fn a_book_without_any_contents_opens_the_chapter_its_screens_call_by_that_
     let world = library().await;
     run(&world.store, NAMED);
     let mut talk = Session::open(&world, "ann", reading(14)).await;
-    let second = talk.asks("Go to chapter two.", "chapter").await;
-    assert_eq!(second["place"], json!({"href": "c2.xhtml", "offset": 0}));
-    talk.performs(&second, false).await;
+    for (words, href) in [("Go to chapter two.", "c2.xhtml"), ("Go to chapter one.", "c1.xhtml")] {
+        let action = talk.asks(words, "chapter").await;
+        assert_eq!(action["place"], json!({"href": href, "offset": 0}), "{words}");
+        talk.performs(&action, false).await;
+    }
     let missing = talk.asks("Go to chapter nine.", "chapter").await;
     assert_eq!(missing, json!({"type": "unclear", "reason": "chapter"}));
 }

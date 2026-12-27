@@ -107,6 +107,7 @@ pub fn for_model(scope: &Scope, question: &str, previous: Option<&str>) -> Pendi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rules::ask::{Asked, ask};
     use crate::rules::text::u;
 
     fn scope() -> Scope {
@@ -126,6 +127,22 @@ mod tests {
                 line(2, 0, "Nobody answered the door."),
             ],
             notes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_chapters_number_finds_nothing_where_the_book_prints_none() {
+        let named = Scope {
+            numbered: false,
+            ..scope()
+        };
+        for question in ["Go to chapter 2", "What happens in chapter 2?"] {
+            let Asked::Done(answer) = ask(&named, question, None) else {
+                panic!("{question} was looked up by counting the files");
+            };
+            let answer = format!("{answer:?}");
+            assert!(answer.contains("This book doesn't number its chapters"), "{answer}");
+            assert!(!answer.contains("Nobody answered the door"), "{answer}");
         }
     }
 

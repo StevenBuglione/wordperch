@@ -1,8 +1,9 @@
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::reach::place_ahead;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::rules::scope::Passage as Read;
 use wordperch_intelligence_api::voice::Place;
+use wordperch_library_api::catalog::states::CHAPTER_MIN_CHARS;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
@@ -213,13 +214,22 @@ fn listed<'a, C: crate::Config>(
     sections: &'a [String],
     number: u32,
 ) -> Result<Option<&'a String>> {
+    let long: Vec<String> = db
+        .prepare_cached("SELECT href FROM reading_resource WHERE edition_id=? AND LENGTH(text)>=?")?
+        .query_map(params![edition, CHAPTER_MIN_CHARS], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
     let number = i32::try_from(number).ok();
+    let mut first = None;
     for href in sections {
-        if number.is_some() && C::Notes::chapter(db, edition, href)? == number {
+        if number.is_none() || C::Notes::chapter(db, edition, href)? != number {
+            continue;
+        }
+        if long.contains(href) {
             return Ok(Some(href));
         }
+        first = first.or(Some(href));
     }
-    Ok(None)
+    Ok(first)
 }
 
 enum Headed<'a> {
