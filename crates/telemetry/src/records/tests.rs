@@ -163,6 +163,7 @@ fn everything(reader: &str) {
             earlier: &text,
             about: Some(&text),
             known: Some(&text),
+            notes: Some(&text),
             tools: &[],
             language: "en",
         });
