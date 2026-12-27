@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde_json::{Map, Value, json};
 use wordperch_core::utf16;
 
@@ -11,6 +13,9 @@ use crate::formats::RouterFormat;
 use crate::task::{TaskRequest, TaskResult};
 use crate::{Failure, Problem};
 use wordperch_providers_api::gate::Usage;
+
+const ANSWERED: &[&str] = &["stop"];
+const ASKED_A_TOOL: &[&str] = &["stop", "tool_calls"];
 
 pub(super) fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
     let remaining = decimal(record, "limit_remaining")
@@ -107,13 +112,29 @@ impl Prepared {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Answer {
+pub struct Receipt {
     pub id: String,
-    pub content: String,
     pub input: i64,
     pub output: i64,
     pub cost: Decimal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answer {
+    pub content: String,
     pub reasoning: String,
+    pub completions: Vec<Receipt>,
+}
+
+impl Receipt {
+    fn and(self, one: &Self) -> Option<Self> {
+        Some(Self {
+            id: self.id,
+            input: self.input.checked_add(one.input)?,
+            output: self.output.checked_add(one.output)?,
+            cost: self.cost.plus(one.cost)?,
+        })
+    }
 }
 
 impl OpenRouter {
@@ -210,31 +231,54 @@ impl OpenRouter {
     }
 
     pub async fn settle(&self, prepared: &Prepared, answer: &Answer) -> Result<TaskResult, Failure> {
-        let record = self.generation(&prepared.key, &answer.id).await?;
-        if !self.matches(&record, answer, &prepared.endpoint) {
-            return Err(unknown(format!(
-                "OpenRouter's record of {} doesn't match its reply",
-                answer.id
-            )));
-        }
-        let cost = decimal(&record, "total_cost").unwrap_or(Decimal::ZERO);
-        if cost > prepared.ceiling {
+        let whole = self.checked(prepared, &answer.completions).await?;
+        if whole.cost > prepared.ceiling {
             return Err(Failure::with(
                 Problem::Failed,
-                format!("{} cost more than the route's ceiling", answer.id),
+                format!("{} cost more than the route's ceiling", whole.id),
             ));
         }
         let draft = prepared
             .format
             .answered(&answer.content, &answer.reasoning)
-            .ok_or_else(|| Failure::with(Problem::Failed, format!("{} didn't follow the schema", answer.id)))?;
+            .ok_or_else(|| Failure::with(Problem::Failed, format!("{} didn't follow the schema", whole.id)))?;
         Ok(TaskResult {
             draft,
-            usage: self.usage_of(&answer.id, &record)?,
+            usage: self.usage(whole)?,
         })
     }
 
-    fn matches(&self, record: &Object, answer: &Answer, endpoint: &Endpoint) -> bool {
+    async fn checked(&self, prepared: &Prepared, completions: &[Receipt]) -> Result<Receipt, Failure> {
+        let (last, before) = completions
+            .split_last()
+            .ok_or_else(|| unknown("the answer has no completion"))?;
+        let mut whole = Receipt {
+            id: last.id.clone(),
+            input: 0,
+            output: 0,
+            cost: Decimal::ZERO,
+        };
+        let mut seen = HashSet::new();
+        let ends = std::iter::repeat_n(ASKED_A_TOOL, before.len()).chain([ANSWERED]);
+        for (one, ended) in completions.iter().zip(ends) {
+            if !seen.insert(one.id.as_str()) {
+                return Err(unknown(format!("{}: one record for two completions", one.id)));
+            }
+            let record = self.generation(&prepared.key, &one.id).await?;
+            if !self.matches(&record, one, &prepared.endpoint, ended) {
+                return Err(unknown(format!(
+                    "OpenRouter's record of {} doesn't match its reply",
+                    one.id
+                )));
+            }
+            whole = whole
+                .and(one)
+                .ok_or_else(|| unknown(format!("{}: the completions don't add up", one.id)))?;
+        }
+        Ok(whole)
+    }
+
+    fn matches(&self, record: &Object, answer: &Receipt, endpoint: &Endpoint, ended: &[&str]) -> bool {
         let cost = decimal(record, "total_cost");
         text(record, "id").as_deref() == Some(answer.id.as_str())
             && self.route.names(text(record, "model").as_deref())
@@ -246,7 +290,24 @@ impl OpenRouter {
             && literal(record, "is_byok", "false")
             && !present(record, "router")
             && text(record, "service_tier").is_none_or(|t| t == "default")
-            && text(record, "finish_reason").is_none_or(|f| f == "stop")
+            && text(record, "finish_reason").is_none_or(|f| ended.contains(&f.as_str()))
+    }
+
+    fn usage(&self, whole: Receipt) -> Result<Usage, Failure> {
+        let cost = whole
+            .cost
+            .millionths()
+            .ok_or_else(|| unknown(format!("{}: the cost is too large", whole.id)))?;
+        Ok(Usage {
+            input_units: Some(whole.input),
+            output_units: Some(whole.output),
+            cost: Some(cost),
+            currency: Some("USD".into()),
+            estimated: false,
+            reference: Some(whole.id),
+            model: Some(self.route.model.clone()),
+            plan: None,
+        })
     }
 
     fn usage_of(&self, id: &str, record: &Object) -> Result<Usage, Failure> {

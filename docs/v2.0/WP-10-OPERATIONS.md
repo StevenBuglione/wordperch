@@ -38,6 +38,7 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - Group rules for single sign-on are today's, each narrowed by the backup's rule for the same group. If the server has no group rules today, the backup's return.
 - Who may listen to music, who may watch films and who may edit shared book details is exactly as it is today. These lists don't record when somebody was taken off, so the narrower of the two couldn't be undone. An admin who was taken off the films isn't let in again by a backup from before the films.
 - A book that its library has refused someone since doesn't open for them offline.
+- A shared book that its reader has made private since stays private to them, also after going back to an older version. If the backup had it joined with another book, it's taken apart again. A book that is private in the backup is private again.
 
 All of this is about people both have. On a new, empty server the backup's own access returns.
 

@@ -41,6 +41,16 @@ class SystemBlur extends InheritedWidget {
   bool updateShouldNotify(SystemBlur old) => old.drawn != drawn;
 }
 
+class OnSharedLight extends InheritedWidget {
+  const OnSharedLight({required super.child, super.key});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OnSharedLight>() != null;
+
+  @override
+  bool updateShouldNotify(OnSharedLight old) => false;
+}
+
 class BelowSystemBlur extends StatelessWidget {
   const BelowSystemBlur({required this.child, super.key});
   final Widget child;
@@ -122,6 +132,7 @@ class _ClearTopState extends State<ClearTop> {
             enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
             alone: !ClearTop.canBlur && !SystemBlur.of(context),
+            dissolves: OnSharedLight.of(context),
             child: widget.child,
           ),
         ),
@@ -146,13 +157,14 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.enabled,
     required this.blurred,
     required this.alone,
+    required this.dissolves,
     required this.status,
     super.child,
   });
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, starts, enabled, blurred, alone;
+  final bool solid, starts, enabled, blurred, alone, dissolves;
   final Tones tones;
   final Color page;
   final GroundView? ground;
@@ -180,6 +192,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
         old.solid != value.solid ||
         old.blurred != value.blurred ||
         old.alone != value.alone ||
+        old.dissolves != value.dissolves ||
         old.page != value.page ||
         old.tones != value.tones) {
       markNeedsPaint();
@@ -272,10 +285,12 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       _soft.layer = null;
       return super.paint(context, offset);
     }
+    if (_style.dissolves) return _dissolve(context, offset);
     final paper = _style.tones == Tones.paper;
     final tone = paper ? TopVeil.day : TopVeil.night;
     final until = offset.dy + _style.until;
-    final veiled = (layer as _VeiledLayer?) ?? _VeiledLayer();
+    final held = layer;
+    final veiled = held is _VeiledLayer ? held : _VeiledLayer();
     layer = veiled
       ..veil = Veil(
         until: until,
@@ -306,6 +321,33 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
     _cover(context, offset, _style.alone ? TopVeil.alone : 1 - tone.left);
   }
 
+  void _dissolve(PaintingContext context, Offset offset) {
+    _soft.layer = null;
+    final held = layer;
+    final mask = held is ShaderMaskLayer ? held : ShaderMaskLayer();
+    final top = Rect.fromLTRB(0, 0, size.width, _style.until + TopVeil.below);
+    layer = mask
+      ..shader = _fall(
+        _style.until,
+        (share) =>
+            Color.from(alpha: 1 - _strength * share, red: 1, green: 1, blue: 1),
+      )
+      ..maskRect = top.shift(offset)
+      ..blendMode = BlendMode.dstIn;
+    context.pushLayer(mask, super.paint, offset);
+  }
+
+  ui.Shader _fall(double until, Color Function(double share) shown) =>
+      ui.Gradient.linear(
+        Offset(0, until + TopVeil.holds),
+        Offset(0, until + TopVeil.below),
+        [
+          for (var i = 0; i <= _steps; i++)
+            shown(TopVeil.share(TopVeil.holds + TopVeil.fall * i / _steps)),
+        ],
+        [for (var i = 0; i <= _steps; i++) i / _steps],
+      );
+
   void _cover(
     PaintingContext context,
     Offset offset,
@@ -319,20 +361,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher {
       edge
           ? (Paint()..color = _page.withValues(alpha: most))
           : (Paint()
-              ..shader = ui.Gradient.linear(
-                Offset(0, until + TopVeil.holds),
-                Offset(0, until + TopVeil.below),
-                [
-                  for (var i = 0; i <= _steps; i++)
-                    _page.withValues(
-                      alpha:
-                          most *
-                          TopVeil.share(
-                            TopVeil.holds + TopVeil.fall * i / _steps,
-                          ),
-                    ),
-                ],
-                [for (var i = 0; i <= _steps; i++) i / _steps],
+              ..shader = _fall(
+                until,
+                (share) => _page.withValues(alpha: most * share),
               )),
     );
   }

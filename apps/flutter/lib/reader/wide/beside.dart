@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/clear_top.dart';
 import '../../ui/faded_glass.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/top_middle.dart';
@@ -110,7 +111,11 @@ class ListBeside extends StatelessWidget {
     final spare = _spare(width, from);
     final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
     final behind = PhoneChrome.backgroundOf(context);
-    final drop = TopMiddle.of(context) > 0 ? under : 0.0;
+    final middle = TopMiddle.of(context);
+    final still =
+        middle > 0 &&
+        start + list - UiEdge.page + TopMiddle.apart > (width - middle) / 2;
+    final drop = middle > 0 ? under : 0.0;
     final leftward = Directionality.of(context) == TextDirection.rtl;
     Widget part(double wide, Widget child, {bool page = false}) => MediaQuery(
       data: around.copyWith(
@@ -128,7 +133,12 @@ class ListBeside extends StatelessWidget {
                     top: drop,
                   )
             : EdgeInsets.zero,
-        child: TopMiddle(0, child: FocusTraversalGroup(child: child)),
+        child: OnSharedLight(
+          child: StillTop(
+            still && !page,
+            child: TopMiddle(0, child: FocusTraversalGroup(child: child)),
+          ),
+        ),
       ),
     );
     return Stack(

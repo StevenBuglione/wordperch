@@ -43,43 +43,40 @@ class SeriesFace extends StatelessWidget {
     final roomy = displayOf(context).abreast;
     return ReachTop(
       heading: GroupTop(series.name),
-      (context, status) => GroupLight(
-        session,
-        switch (order.front.firstOrNull) {
-          final book? => CoverRef.of(book),
-          null => null,
-        },
-        child: ListView(
-          key: PageStorageKey(('front-series', series.id)),
-          clipBehavior: Clip.none,
-          padding: EdgeInsets.only(
-            top: roomy
-                ? displayOf(context).short
-                      ? status + 2
-                      : status + 22
-                : BesideList.of(context) != null
-                ? status + 22
-                : status - 36,
-            bottom: PhoneChrome.clearanceOf(context) + 24,
-          ),
-          children: roomy
-              ? _wide(context, order, facts)
-              : [
-                  if (order.books.isNotEmpty) ...[
-                    CoverFan(session, order.front, 178),
-                    gap(18),
-                  ] else
-                    gap(44),
-                  _Opening(session, series, order, open),
-                  if (_about(context, order) case final about?) ...[
-                    gap(22),
-                    about,
-                  ],
-                  if (facts.length > 1) ...[gap(22), FactStrip(facts)],
-                  gap(26),
-                  _steps(order),
-                ],
+      light: (page) => GroupLight(session, switch (order.front.firstOrNull) {
+        final book? => CoverRef.of(book),
+        null => null,
+      }, child: page),
+      (context, status) => ListView(
+        key: PageStorageKey(('front-series', series.id)),
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.only(
+          top: roomy
+              ? displayOf(context).short
+                    ? status + 2
+                    : status + 22
+              : BesideList.of(context) != null
+              ? status + 22
+              : status - 36,
+          bottom: PhoneChrome.clearanceOf(context) + 24,
         ),
+        children: roomy
+            ? _wide(context, order, facts)
+            : [
+                if (order.books.isNotEmpty) ...[
+                  CoverFan(session, order.front, 178),
+                  gap(18),
+                ] else
+                  gap(44),
+                _Opening(session, series, order, open),
+                if (_about(context, order) case final about?) ...[
+                  gap(22),
+                  about,
+                ],
+                if (facts.length > 1) ...[gap(22), FactStrip(facts)],
+                gap(26),
+                _steps(order),
+              ],
       ),
     );
   }

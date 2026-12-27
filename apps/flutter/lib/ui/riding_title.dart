@@ -5,6 +5,17 @@ import 'clear_top.dart';
 import 'faded_glass.dart';
 import 'motion.dart';
 
+class StillTop extends InheritedWidget {
+  const StillTop(this.still, {required super.child, super.key});
+  final bool still;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<StillTop>()?.still ?? false;
+
+  @override
+  bool updateShouldNotify(StillTop old) => old.still != still;
+}
+
 class RidingTitles extends StatefulWidget {
   const RidingTitles({required this.child, super.key});
   final Widget child;
