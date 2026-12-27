@@ -1,5 +1,6 @@
 use std::sync::{Arc, LazyLock};
 
+use wordperch_core::language::Language;
 use wordperch_store::{Error, Result};
 
 use super::accounts::Entry;
@@ -14,6 +15,7 @@ use wordperch_intelligence_api::tasks::model::TaskProvider;
 use wordperch_providers_api::catalog::{self, Model, ModelOption, account_of};
 use wordperch_providers_api::gate::{self, Receipt};
 use wordperch_providers_api::routes::ACCOUNT_PREFIX;
+use wordperch_providers_api::terms;
 
 pub type AcceptsFn = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
@@ -21,7 +23,6 @@ pub type LearnFn = Arc<dyn Fn(&str) -> BoxFuture<'static, ()> + Send + Sync>;
 
 const UNAVAILABLE: &str = "local_provider_unavailable";
 pub const CODEX_DEFAULT_LABEL: &str = catalog::CHATGPT_CHOOSES;
-pub const CODEX_DEFAULT_ABOUT: &str = "ChatGPT picks the model for your plan.";
 
 static OPENROUTER_MODEL: LazyLock<Pattern> =
     LazyLock::new(|| Pattern::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$"));
@@ -258,7 +259,7 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
     std::iter::once(model(
         provider.route_model(),
         CODEX_DEFAULT_LABEL,
-        Some(CODEX_DEFAULT_ABOUT),
+        Some(terms::chatgpt_chooses(Language::English)),
     ))
     .chain(choices.into_iter().map(|m| listed(&m)))
     .collect()

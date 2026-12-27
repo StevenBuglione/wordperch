@@ -56,7 +56,7 @@ class _StudySurfaceState extends State<StudySurface> {
   StudyRun? active;
   StudyPlan? plan;
   Json? scopes;
-  String? error;
+  String Function()? error;
   bool accountMissing = false;
   bool opening = false;
   bool originalNote = false;
@@ -180,7 +180,7 @@ class _StudySurfaceState extends State<StudySurface> {
             next['choice'] == null &&
             e is ApiFailure &&
             e.code == 'intelligence_account_required';
-        error = canRestore
+        error = () => canRestore
             ? shownWords.studyUnavailableOutage
             : restore != null
             ? shownWords.studyUnavailableExpired
@@ -203,7 +203,7 @@ class _StudySurfaceState extends State<StudySurface> {
       active = null;
       result = null;
       plan = null;
-      error = aiProblem('ai_task_stopped');
+      error = () => aiProblem('ai_task_stopped')!;
     });
   }
 
@@ -264,6 +264,12 @@ class _StudySurfaceState extends State<StudySurface> {
     }
   }
 
+  String _message(StudyPage page) => switch (page) {
+    StudyPage(code: 'study_person_unmet', :final person?) =>
+      context.words.studyPersonUnmet(person),
+    _ => told(context.words, page.code, page.message!),
+  };
+
   Widget content(bool tv) {
     final page = result;
     final scope = scopes;
@@ -291,13 +297,13 @@ class _StudySurfaceState extends State<StudySurface> {
               widget.session,
               request['mode'] as String,
               changed: () => change(request),
-              otherwise: text(error!, size),
+              otherwise: text(error!(), size),
               size: size,
             )
           else
             Semantics(
               liveRegion: true,
-              child: text(error ?? page!.message!, size),
+              child: text(error?.call() ?? _message(page!), size),
             ),
           gap(18),
           Wrap(

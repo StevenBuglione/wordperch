@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use wordperch_core::language::Language;
 use wordperch_intelligence::catalog::{self, ModelOption};
 use wordperch_intelligence::preferences::Preferences;
 use wordperch_intelligence::tasks::model::{
@@ -470,7 +471,7 @@ fn accounts_are_written_as_their_vectors() {
     let vectors = fixture("catalog.json");
     for case in vectors["accounts"].as_array().unwrap() {
         assert_eq!(
-            catalog::account(&option(&case["option"])).wire(Mode::Full),
+            catalog::account(&option(&case["option"]), Language::English).wire(Mode::Full),
             case["account"],
             "{}",
             case["option"]
@@ -486,7 +487,7 @@ fn accounts_are_written_as_their_vectors() {
         } else {
             &[]
         };
-        let account = catalog::open_router_account(&option(&case["option"]), &settings, models);
+        let account = catalog::open_router_account(&option(&case["option"]), &settings, models, Language::English);
         assert_eq!(
             account.wire(Mode::Full),
             case["account"],
@@ -500,7 +501,7 @@ fn accounts_are_written_as_their_vectors() {
 #[test]
 fn a_plan_is_named_as_a_plan_and_a_key_as_a_key() {
     let named = |billing: &str| {
-        let account = catalog::account(&ModelOption {
+        let option = ModelOption {
             id: "account:sample".into(),
             label: "sample".into(),
             service: "Sample".into(),
@@ -508,7 +509,8 @@ fn a_plan_is_named_as_a_plan_and_a_key_as_a_key() {
             tasks: vec!["ask".into()],
             status: "ready".into(),
             billing: billing.into(),
-        });
+        };
+        let account = catalog::account(&option, Language::English);
         (account.account, account.cost_line)
     };
     for plan in ["chatgpt-plan", "claude-plan", "allowance"] {

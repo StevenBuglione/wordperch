@@ -500,4 +500,7 @@
     <string name="reader_stopped">Stopped.</string>
     <string name="reader_volume_short">Vol. %1$s</string>
     <string name="reader_no_voice">This device couldn’t read aloud. Check its installed voices.</string>
+    <string name="reader_word_not_synced">This word isn’t in the synced passage yet. Reopen it after your reading position syncs.</string>
+    <string name="reader_word_undefined">The model didn’t define this word. Try again or pick another model.</string>
+    <string name="reader_word_untranslated">The model didn’t translate this word. Try again or pick another model.</string>
 </resources>

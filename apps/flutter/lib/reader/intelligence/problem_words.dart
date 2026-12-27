@@ -114,5 +114,13 @@ String? _told(ReaderStrings w, String code) => switch (code) {
   'codex_voice_off' => w.aiToldVoiceOff,
   'codex_voice_unavailable' => w.aiToldVoiceUnavailable,
   'server_error' => w.aiToldServer,
+  'study_highlight_unread' => w.studyHighlightUnread,
+  'study_unread' => w.studyUnread,
+  'study_too_short' => w.studyTooShort,
+  'study_quiz_done' => w.studyQuizDone,
+  'study_quiz_changed' => w.studyQuizChanged,
+  'word_not_synced' => w.readerWordNotSynced,
+  'word_undefined' => w.readerWordUndefined,
+  'word_untranslated' => w.readerWordUntranslated,
   _ => aiProblem(code, w),
 };

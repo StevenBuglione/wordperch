@@ -500,4 +500,7 @@
     <string name="reader_stopped">Detenido.</string>
     <string name="reader_volume_short">Vol. %1$s</string>
     <string name="reader_no_voice">Este dispositivo no pudo leer en voz alta. Revisa las voces que tiene instaladas.</string>
+    <string name="reader_word_not_synced">Esta palabra aún no está en el pasaje sincronizado. Ábrela otra vez cuando se sincronice tu posición de lectura.</string>
+    <string name="reader_word_undefined">El modelo no definió esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
+    <string name="reader_word_untranslated">El modelo no tradujo esta palabra. Inténtalo de nuevo o elige otro modelo.</string>
 </resources>

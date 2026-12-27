@@ -77,7 +77,15 @@ class _NoteAnswerState extends State<NoteAnswer> {
               tv: tv,
             ),
           ] else if (a.empty != null || a.components.isEmpty) ...[
-            text(a.empty ?? w.notesExplainUnsupported, size, color: muted),
+            text(
+              a.empty == null
+                  ? w.notesExplainUnsupported
+                  : w.asWritten
+                  ? a.empty!
+                  : w.studyHighlightUnread,
+              size,
+              color: muted,
+            ),
             action(w.notesReadPassage, Icons.menu_book, () {
               final anchor = n['href'] as String;
               final i = anchor.lastIndexOf('#');

@@ -71,6 +71,7 @@ impl Wire for StudyPage {
             .def("preparing", self.preparing, !self.preparing)
             .def("cached", self.cached, !self.cached)
             .opt("message", self.message.as_deref())
+            .some("code", self.code.as_deref())
             .opt("requested", self.requested)
             .opt("from", self.from)
             .opt("person", self.person.as_deref())

@@ -6,6 +6,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import 'chat_words.dart';
 
 String tokens(int n) {
   if (n >= 1000000) {
@@ -93,7 +94,7 @@ class ModelRow extends StatelessWidget {
     final label = line.named ? '${m.owner.label} · ${m.label}' : m.label;
     final facts = [
       if (m.context != null) w.aiModelContext(tokens(m.context!)),
-      if (m.free) w.aiModelFree else if (m.price != null) m.price!,
+      if (m.free) w.aiModelFree else if (m.price != null) priced(w, m.price!),
     ];
     final badges = [
       if (m.reasoning) w.aiModelReasoning,

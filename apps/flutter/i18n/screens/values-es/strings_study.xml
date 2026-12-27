@@ -442,4 +442,10 @@
     </plurals>
     <string name="study_error_unproven">Esta respuesta no superó las comprobaciones de WordPerch, así que no se muestra.</string>
     <string name="study_error_settings">Tus ajustes de IA cambiaron. Puedes revisar los pasajes originales o empezar de nuevo.</string>
+    <string name="study_highlight_unread">Lee hasta después de este resaltado para explorar su contexto.</string>
+    <string name="study_person_unmet">Nada de lo que has leído hasta ahora nombra a %1$s. Prueba con el orden del libro.</string>
+    <string name="study_unread">Lee un poco más para desbloquear este repaso.</string>
+    <string name="study_too_short">Este pasaje es demasiado corto para un cuestionario útil.</string>
+    <string name="study_quiz_done">Ya terminaste este cuestionario.</string>
+    <string name="study_quiz_changed">Tu cuestionario cambió en otro dispositivo.</string>
 </resources>

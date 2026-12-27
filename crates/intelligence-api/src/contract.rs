@@ -1,6 +1,7 @@
 use std::fmt::Debug;
 
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 use crate::Hosts;
 use crate::consents::{Change, ConsentsCalls};
@@ -48,11 +49,14 @@ where
         (revised.per_task, revised.revision, revised.accepted_at),
         (Some(200), 2, 20)
     );
-    let terms = held("terms", I::terms(db, READER, METERED))?;
+    let terms = held("terms", I::terms(db, READER, METERED, Language::English))?;
     assert!(terms.metered);
     assert_eq!(terms.consent, Some(revised));
     held("withdraw", I::withdraw(db, READER, METERED))?;
-    assert_eq!(held("terms again", I::terms(db, READER, METERED))?.consent, None);
+    assert_eq!(
+        held("terms again", I::terms(db, READER, METERED, Language::English))?.consent,
+        None
+    );
     Ok(())
 }
 
@@ -88,7 +92,7 @@ where
     I: Hosts<D> + ConsentsCalls<D, I>,
     D::Failure: Debug,
 {
-    assert!(I::terms(db, READER, "nowhere").is_err());
+    assert!(I::terms(db, READER, "nowhere", Language::English).is_err());
     assert!(I::accept(db, READER, "nowhere", &NO_LIMITS, 10).is_err());
     assert!(I::withdraw(db, READER, "nowhere").is_err());
     Ok(())

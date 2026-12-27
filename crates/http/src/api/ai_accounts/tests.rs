@@ -1,7 +1,10 @@
+use serde_json::Value;
 use wordperch_intelligence_api::settings::{Change, OpenCodeChange, SettingsCalls as _};
 
 use super::*;
+use crate::api::browse::tests::stocked::{PLAIN, Stocked, Volume};
 use crate::api::served::tests::{api, migrated};
+use crate::api::signed_in::tests::From as Sender;
 use crate::{Ports, Tested};
 
 const ANN: &str = "ann";
@@ -56,4 +59,40 @@ async fn a_request_that_waited_for_podman_gets_the_settled_accounts() {
     let settled = after(&api, HostStart::Settled(None)).await.unwrap();
     let late = after(&api, HostStart::Waiting).await.unwrap();
     assert!(Arc::ptr_eq(&settled, &late));
+}
+
+#[tokio::test]
+async fn what_an_account_costs_is_told_in_the_language_of_the_request() {
+    let shelf = Stocked::with(&[Volume {
+        id: "carmilla",
+        ..PLAIN
+    }])
+    .await;
+    let linked = &shelf.linked;
+    let told = async |from, path| {
+        let reply = linked
+            .house
+            .call_from(from, ("GET", path), &linked.cookie, Value::Null)
+            .await;
+        assert_eq!(reply.status, 200, "{path}: {}", reply.body);
+        reply.body
+    };
+    for (path, english, spanish) in [
+        (
+            "me/ai/openrouter/consent",
+            "With Free models only on",
+            "Con Solo modelos gratuitos activado",
+        ),
+        (
+            "me/ai/openai/consent",
+            "Billed to your own OpenAI API account",
+            "Se cobra en tu propia cuenta",
+        ),
+    ] {
+        for (from, words) in [(Sender::OldApp, english), (Sender::InSpanish, spanish)] {
+            let terms = told(from, path).await;
+            let cost = terms["cost"].as_str().unwrap();
+            assert!(cost.starts_with(words), "{cost}");
+        }
+    }
 }

@@ -30,6 +30,10 @@ pub struct WordLookup {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub define_reason: Option<String>,
+    #[wire(description = "What `defineReason` says, for an app that words it in the reader's language.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub define_code: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub translate_to: Option<String>,
@@ -42,6 +46,10 @@ pub struct WordLookup {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub translate_reason: Option<String>,
+    #[wire(description = "What `translateReason` says, for an app that words it in the reader's language.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, nullable)]
+    pub translate_code: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub up_to: Option<i64>,

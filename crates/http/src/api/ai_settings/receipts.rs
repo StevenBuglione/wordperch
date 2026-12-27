@@ -272,8 +272,9 @@ pub(super) async fn consent<S: Services>(api: &Arc<Api<S>>, call: &mut Call, pro
         let reader = consent_reader(api, &call.parts).await?;
         match method {
             Method::GET => {
+                let language = crate::api::support::language(&call.parts);
                 let terms = api
-                    .db(move |store| store.write(|tx| S::AiConsents::terms(tx, &reader, &provider)))
+                    .db(move |store| store.write(|tx| S::AiConsents::terms(tx, &reader, &provider, language)))
                     .await?;
                 Ok(ok(&terms))
             }

@@ -82,6 +82,43 @@ void main() {
     expect(told(_es, null, said), said);
   });
 
+  test('why a review or a word has nothing to show is told in Spanish', () {
+    const said = 'Words from the server.';
+    for (final (code, spanish) in [
+      ('study_highlight_unread', _es.studyHighlightUnread),
+      ('study_unread', _es.studyUnread),
+      ('study_too_short', _es.studyTooShort),
+      ('study_quiz_done', _es.studyQuizDone),
+      ('study_quiz_changed', _es.studyQuizChanged),
+      ('word_not_synced', _es.readerWordNotSynced),
+      ('word_undefined', _es.readerWordUndefined),
+      ('word_untranslated', _es.readerWordUntranslated),
+    ]) {
+      expect(told(_en, code, said), said, reason: code);
+      expect(told(_es, code, said), spanish, reason: code);
+    }
+  });
+
+  test('a job is named in the reader’s language', () {
+    String named(ReaderStrings w, String title) => ActivityJob({
+      'title': title,
+      'kind': 'word',
+      'status': 'completed',
+    }).title(w);
+    expect(named(_en, 'Translate “barge”'), 'Translate “barge”');
+    expect(named(_es, 'Translate “barge”'), 'Traducir «barge»');
+    expect(named(_es, 'Define “barge”'), 'Definir «barge»');
+    expect(named(_es, 'Word'), _es.aiFeatureWords);
+    expect(named(_es, 'The barge at dawn'), 'The barge at dawn');
+  });
+
+  test('what a model costs is told in Spanish', () {
+    const price = r'$0.15 in · $0.6 out per M';
+    expect(priced(_en, price), price);
+    expect(priced(_es, price), r'$0.15 de entrada · $0.6 de salida por millón');
+    expect(priced(_es, 'Ask the company'), 'Ask the company');
+  });
+
   test('what a model looks at is told in the reader’s language', () {
     const looks = {
       'Reading chapter 3 in “The River Lamp”':

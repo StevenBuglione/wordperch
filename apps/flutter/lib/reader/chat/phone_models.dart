@@ -371,7 +371,7 @@ class _ModelChoice extends StatelessWidget {
       if (m.free && !m.owner.free)
         w.aiModelFree
       else if (m.price != null)
-        m.price!,
+        priced(w, m.price!),
       if (m.context != null && star != null)
         w.aiModelContext(tokens(m.context!)),
     ];

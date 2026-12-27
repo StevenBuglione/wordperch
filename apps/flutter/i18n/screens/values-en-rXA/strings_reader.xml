@@ -484,4 +484,7 @@
     <string name="reader_stopped">⟦Šţöþþéđ. ŏñ⟧</string>
     <string name="reader_volume_short">⟦Ṽöļ. %1$s ŏñ⟧</string>
     <string name="reader_no_voice">⟦Ţĥîš đéʋîçé çöûļđñ’ţ ŕéåđ åļöûđ. Çĥéçķ îţš îñšţåļļéđ ʋöîçéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
+    <string name="reader_word_not_synced">⟦Ţĥîš ŵöŕđ îšñ’ţ îñ ţĥé šýñçéđ þåššåĝé ýéţ. Ŕéöþéñ îţ åƒţéŕ ýöûŕ ŕéåđîñĝ þöšîţîöñ šýñçš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="reader_word_undefined">⟦Ţĥé ɱöđéļ đîđñ’ţ đéƒîñé ţĥîš ŵöŕđ. Ţŕý åĝåîñ öŕ þîçķ åñöţĥéŕ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧</string>
+    <string name="reader_word_untranslated">⟦Ţĥé ɱöđéļ đîđñ’ţ ţŕåñšļåţé ţĥîš ŵöŕđ. Ţŕý åĝåîñ öŕ þîçķ åñöţĥéŕ ɱöđéļ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
 </resources>

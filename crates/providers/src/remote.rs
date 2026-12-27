@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use wordperch_core::told::Told;
 use wordperch_harness_api::{Conversation, Failure, Input, Output, Problem, VoiceName};
 use wordperch_net::service::{Entered, Message, Service, ServiceError, Session};
 use wordperch_voice_api::{
@@ -120,7 +121,7 @@ fn about(id: &str, name: String, destination: String, kept: Option<String>, paye
         destination,
         supplier: None,
         connects: None,
-        kept,
+        kept: kept.map(Told::from),
         payer,
         asks: true,
         provider: format!("voice:{id}"),

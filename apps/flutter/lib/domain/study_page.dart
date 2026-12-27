@@ -39,12 +39,13 @@ class StudyPage {
       preparing = value['preparing'] as bool? ?? false,
       cached = value['cached'] as bool? ?? false,
       message = value['message'] as String?,
+      code = value['code'] as String?,
       withheld = value['withheld'] as int? ?? 0,
       sources = items(value, 'sources'),
       blocks = items(value, 'blocks');
   final String mode;
   final int? upTo, chapter, first;
-  final String? person, message;
+  final String? person, message, code;
   final bool preparing, cached;
   final int withheld;
   final List<Json> sources, blocks;
