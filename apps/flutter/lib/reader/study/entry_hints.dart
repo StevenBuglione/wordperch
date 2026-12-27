@@ -8,6 +8,7 @@ import '../../domain/study_forms.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/editor/manuscript.dart';
+import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 
 class EntryHints extends StatelessWidget {
@@ -111,7 +112,7 @@ class EntryHints extends StatelessWidget {
                     ActionChip(
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       visualDensity: VisualDensity.standard,
-                      label: Text(option),
+                      label: FitLine(Text(option)),
                       onPressed: onKeep == null ? null : () => insert(option),
                     ),
                 ],
