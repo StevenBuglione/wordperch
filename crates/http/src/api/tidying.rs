@@ -238,7 +238,7 @@ async fn tidied<S: Services>(api: &Arc<Api<S>>, run: &Run, kind: &str, now: i64)
         } else {
             let (user, about) = (reader.to_owned(), book.to_owned());
             let packet = api.db(move |store| prepared::<S>(store, &user, &about, now)).await?;
-            packet.map(Work::Tidy)
+            packet.map(|packet| Work::Tidy(Box::new(packet)))
         };
         let Some(mut work) = work else {
             return Ok(());
@@ -348,7 +348,7 @@ async fn tried_again<S: Services>(
     let Some(packet) = packet else {
         return Ok(());
     };
-    let work = Work::Tidy(packet).under(operation);
+    let work = Work::Tidy(Box::new(packet)).under(operation);
     let choice = chosen(api, reader, work.book()).await?;
     let Some(choice) = choice else {
         return Err(why_nobody_answers(api, reader).await);
