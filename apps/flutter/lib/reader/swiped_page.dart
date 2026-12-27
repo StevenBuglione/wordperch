@@ -28,6 +28,17 @@ mixin SwipedPage<T> on PageRoute<T> implements LeavesQuietly {
   Duration get reverseTransitionDuration =>
       still ? Duration.zero : super.reverseTransitionDuration;
 
+  bool _leaving = false;
+
+  @override
+  bool didPop(T? result) {
+    _leaving = controller?.isCompleted ?? false;
+    return super.didPop(result);
+  }
+
+  @override
+  Curve get barrierCurve => _WithThePage(this);
+
   @override
   void leaveQuietly({required bool quiet}) => controller?.reverseDuration =
       quiet ? Duration.zero : reverseTransitionDuration;
@@ -83,6 +94,18 @@ mixin SwipedPage<T> on PageRoute<T> implements LeavesQuietly {
             child: held,
           );
   }
+}
+
+class _WithThePage extends Curve {
+  const _WithThePage(this.page);
+  final SwipedPage<dynamic> page;
+
+  @override
+  double transformInternal(double t) => page.popGestureInProgress
+      ? t
+      : page._leaving
+      ? 1 - SwipedPage.curve.transform(1 - t)
+      : SwipedPage.curve.transform(t);
 }
 
 class SwipedRoute<T> extends CupertinoPageRoute<T> with SwipedPage<T> {

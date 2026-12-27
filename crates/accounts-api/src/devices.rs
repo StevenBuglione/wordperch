@@ -80,7 +80,7 @@ pub trait Devices<D: Db> {
     fn arrived(
         tx: &D::Tx<'_>,
         token: &str,
-        replaced: Option<&str>,
+        replaced: &[[u8; 32]],
         described: &Described,
         now: i64,
     ) -> Result<Option<Arrival>, D::Failure>;

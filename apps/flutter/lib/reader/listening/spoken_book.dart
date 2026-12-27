@@ -22,8 +22,6 @@ mixin SpokenBook on HeardBook {
   @override
   String? chapterIn(ReaderStrings words) => chapterLine(words, r);
   @override
-  String? shortIn(ReaderStrings words) => chapterShort(words, r);
-  @override
   ReadingMusic? get music => r.music;
   @override
   Future<bool> save() => r.save();

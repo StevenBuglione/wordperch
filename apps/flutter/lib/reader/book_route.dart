@@ -27,6 +27,23 @@ class BookRoute extends SwipedRoute<void> {
       still ? Duration.zero : const Duration(milliseconds: 315);
 
   @override
+  Color? get barrierColor => null;
+
+  ({double time, double shown}) _turn = (time: 1, shown: 1);
+
+  @override
+  bool didPop(void result) {
+    final time = controller!.value;
+    if (popGestureInProgress || time == 0 || time == 1) {
+      return super.didPop(result);
+    }
+    _turn = (time: time, shown: _BookProgress.curve.transform(time));
+    final goes = super.didPop(result);
+    if (!still) controller!.animateBack(0, duration: reverseTransitionDuration);
+    return goes;
+  }
+
+  @override
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) => false;
 
   RectTween jacket(Rect? begin, Rect? end) {
@@ -83,7 +100,7 @@ class BookRoute extends SwipedRoute<void> {
           children: [
             if (t > 0 && t < 1)
               ColoredBox(
-                color: Colors.black.withValues(alpha: 1.7 * t * (1 - t)),
+                color: Colors.black.withValues(alpha: .4 * t * (1 - t)),
               ),
             Transform.translate(
               offset: offset,
@@ -112,7 +129,10 @@ class _BookProgress extends Animatable<double> {
   @override
   double transform(double t) {
     if (route.navigator?.userGestureInProgress ?? false) return t;
-    return route.isCurrent ? curve.transform(t) : 1 - curve.transform(1 - t);
+    if (route.isCurrent) return curve.transform(t);
+    final turn = route._turn;
+    final left = (t / turn.time).clamp(0.0, 1.0);
+    return turn.shown * (1 - curve.transform(1 - left));
   }
 }
 

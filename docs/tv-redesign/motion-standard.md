@@ -6,18 +6,22 @@ Status: adopted December 14, 2026 for [#75](https://github.com/StevenBuglione/wo
 
 ## Rules
 
-| # | Rule | How it is met |
-| --- | --- | --- |
-| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`. | Review. Timers that are not animations, such as a popover's 3 seconds, use plain durations. |
-| M2 | Reduce Motion keeps no movement. When the system turns animations off, `motion()` returns zero, so screens and controls change without sliding, scaling or travelling. | `motion()` reads `MediaQuery.disableAnimationsOf`. |
-| M3 | Nothing bounces. Use `curve` (`Curves.easeOutCubic`) from `lib/kit.dart` for things coming to rest. | Review |
-| M4 | Opening a book from a Home shelf moves its cover as one element, from the tile to the cover on the book page. The return reverses it. | A `Hero` on the cover: `lib/reader/home_hero.dart` and `lib/reader/book_header.dart` |
-| M5 | No flash: the screen's brightness never leaves the range between where it starts and where it ends. | Device and browser review |
-| M6 | No layout jump: once motion settles, nothing on screen moves or pops in as loading finishes. Captions and covers reserve their space. | Device and browser review |
-| M7 | Back restores the screen exactly: the same scroll, cover place and selection. | `flutter_home.py --library` and the Flutter tests |
-| M8 | Every input gets a visible response in its first frame. | Device timing (below) |
-| M9 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in (`TypesetJacket`). | Review |
-| M10 | A repeated tap opens a book, or its reader, once. One Back then returns to where the reader started. | Review |
+The numbers live next to the checks, in `MotionLimit` at the top of `apps/flutter/test/motion_standard_test.dart`. Change one there and here together.
+
+| # | Rule | Number | Check |
+| --- | --- | --- | --- |
+| M1 | Every animation takes its duration from `motion(context, ms)` in `lib/kit.dart`, or from a route that is `still`. | With Reduce Motion the page is complete within two frames. | `motion_standard_test.dart`, `swipe_back_test.dart` |
+| M2 | Reduce Motion keeps no movement. Screens and controls change without sliding, scaling or travelling. | No cover in flight, and the same places in the first frame and after it settles. | `motion_standard_test.dart`, `wide_linked_cover_test.dart`, `couch_linked_cover_test.dart` |
+| M3 | Nothing bounces. | A cover never moves back by more than half a pixel or grows past its end. | `motion_standard_test.dart` |
+| M4 | Opening a book moves its cover as one element, from the tile to the cover on the book page. The return reverses it. | One cover in flight, and no frame covers more than a fifth of the way. | `motion_standard_test.dart` on phone, tablet and web, `couch_linked_cover_test.dart` on TV, `phone_linked_cover_test.dart` for search |
+| M5 | No flash. The screen's brightness stays in the range between where it starts and where it ends. | At most 5% of full brightness outside that range, 8% while late covers arrive, and at most 8% from one frame to the next. | `motion_standard_test.dart`, in the dark and light themes, for the book page and the reader |
+| M6 | No layout jump. Once motion settles, nothing on screen moves or pops in as loading finishes. | After 560 ms no line moves by half a pixel when covers come 3 seconds late. | `motion_standard_test.dart` |
+| M7 | Back restores the screen exactly: the same scroll, cover place, selection and focus, even when it comes halfway. | The same place to the pixel. | `motion_standard_test.dart`, `couch_linked_cover_test.dart`, `tab_places_test.dart`, `flutter_home.py --library` |
+| M8 | Every input gets a visible response at once. | A change in the first or second frame, and at most 100 ms on a device. | `motion_standard_test.dart` counts the frames. Device timing (below) measures the time. |
+| M9 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in. | The limits of M3 to M8. | `motion_standard_test.dart` with covers that are 3 seconds late and with none |
+| M10 | A repeated tap opens a book once. One Back then returns to where the reader started. | One page after two taps 40 ms apart. | `motion_standard_test.dart` |
+
+The page behind a book that opens is dimmed by a tenth at most, whatever the theme. It was 43% until December 27, 2026, which showed as a dark blink in the light theme.
 
 ## Browser cadence
 
@@ -42,8 +46,5 @@ Record the build, hardware, refresh rate and input with each capture. Report any
 
 ## Not yet covered
 
-- **Other origins**, such as the Library grid and search results, have no shared cover, so opening from them fades. See [#38](https://github.com/StevenBuglione/wordperch/issues/38).
-- **The rest of #75's checklist needs hardware or the owner's eye:**
-  - focus after Back midway through an animation, on a TV remote and a keyboard;
-  - contrast over varied covers;
-  - Reduce Transparency.
+- **A book opened without its cover**, such as from a button or a line of text, has nothing to move, so its page grows or fades in.
+- **Reading what the owner sees.** Focus bounds, contrast and Reduce Transparency have checks of their own: `couch_linked_cover_test.dart` and `motion_standard_test.dart` for where the focus is, `light_behind_words_test.dart` and `bar_title_contrast_test.dart` for words over any cover, and `system_solid_glass_test.dart` for solid glass. Whether it feels right on a real TV, iPhone and iPad is the owner's to say, in [Owner checks](../v2.0/owner-checks.md).

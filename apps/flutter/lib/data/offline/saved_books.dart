@@ -111,7 +111,22 @@ class SavedBooks {
     return restored;
   }
 
-  Future<void> _setAsideUnsent() async {
+  Future<void> leave() => store.sendInTurn('books', () async {
+    await _setAsideUnsent(leaving: true);
+    var gone = const <SavedEntry>[];
+    await store.access([_index, _listed, _whose], (bucket) {
+      if (bucket[_whose] != owner || bucket[_listed] == null) return;
+      final entries = _decode(bucket[_index]);
+      gone = entries.where((e) => !e.waiting).toList();
+      entries.removeWhere(gone.contains);
+      bucket[_index] = entries.isEmpty
+          ? null
+          : jsonEncode([for (final entry in entries) entry.data]);
+    });
+    await _discard(gone);
+  });
+
+  Future<void> _setAsideUnsent({bool leaving = false}) async {
     String? index, whose;
     await store.access([_reader, _index, _listed, _whose], (bucket) {
       index = bucket[_index];
@@ -119,7 +134,7 @@ class SavedBooks {
           bucket[_whose] ?? (bucket[_listed] == null ? bucket[_reader] : null);
     });
     final last = whose;
-    if (index == null || last == null || last == owner) return;
+    if (index == null || last == null || (last == owner) != leaving) return;
     final copies = <SavedCopy>[];
     try {
       for (final entry in _decode(index)) {

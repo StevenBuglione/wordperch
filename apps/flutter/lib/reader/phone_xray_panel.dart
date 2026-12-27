@@ -4,11 +4,15 @@ import '../data/api.dart';
 import '../kit.dart';
 import '../ui/reader_segments.dart';
 import '../ui/wp_glyph.dart';
+import 'contents/panel.dart';
 import 'first_met.dart';
 import 'i18n/language.dart';
+import 'reading_session.dart';
+import 'themes/controls.dart';
 
 class PhoneXrayPanel extends StatelessWidget {
-  const PhoneXrayPanel({
+  const PhoneXrayPanel(
+    this.r, {
     required this.title,
     required this.scope,
     required this.name,
@@ -19,6 +23,7 @@ class PhoneXrayPanel extends StatelessWidget {
     super.key,
   });
 
+  final ReadingSession r;
   final String title, scope;
   final String? name, previous;
   final VoidCallback back;
@@ -27,105 +32,25 @@ class PhoneXrayPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words;
-    final tone = Tones.of(context);
+    final window = MediaQuery.sizeOf(context).height;
     final large =
-        MediaQuery.textScalerOf(context).scale(17) > 22 ||
-        MediaQuery.sizeOf(context).height < 640;
-    final close = circle(
-      w.clientCloseXRay,
-      Icons.close,
-      () => Navigator.pop(context),
-    );
-    return DraggableScrollableSheet(
-      expand: false,
-      snap: true,
-      snapSizes: large ? null : const [.66],
-      initialChildSize: large ? 1 : .66,
-      minChildSize: large ? .72 : .44,
-      builder: (context, scroll) => Material(
-        color: tone.raised,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
+        MediaQuery.textScalerOf(context).scale(17) > 22 || window < 640;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: large || name != null ? .84 : .66),
+      duration: motion(context, 320),
+      curve: Curves.easeOutCubic,
+      builder: (context, share, inside) =>
+          ReadingPanel(r, height: window * share, child: inside!),
+      child: Builder(
+        builder: (context) => Column(
           children: [
-            Container(
-              margin: const EdgeInsets.only(top: 7, bottom: 4),
-              width: 36,
-              height: 5,
-              decoration: pane(fill: tone.ink.withValues(alpha: .28)),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                spacing: 8,
-                children: [
-                  if (name == null)
-                    const SizedBox(width: 44)
-                  else
-                    circle(
-                      previous == null ? w.readerXrayBack : w.commonBack,
-                      Icons.arrow_back_ios_new,
-                      back,
-                    ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Column(
-                        children: [
-                          text(
-                            name ?? 'X-Ray',
-                            18,
-                            bold: true,
-                            lines: 1,
-                            tracking: -.35,
-                            phone: PhoneText.body,
-                          ),
-                          text(
-                            previous == null
-                                ? title
-                                : '${w.clientConnections} · $previous',
-                            14,
-                            color: tone.secondary,
-                            lines: 1,
-                            phone: PhoneText.note,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  close,
-                ],
-              ),
-            ),
-            if (name == null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  UiEdge.page,
-                  6,
-                  UiEdge.page,
-                  0,
-                ),
-                child: ReaderSegments<String>(
-                  values: {
-                    'page': w.settingsPage,
-                    'chapter': w.notesOrderChapter,
-                    'book': w.readerLayoutBook,
-                  },
-                  selected: scope,
-                  choose: change,
-                ),
-              ),
+            _heading(context),
+            if (name == null) _scopes(context),
             Expanded(
               child: SingleChildScrollView(
                 key: PageStorageKey((scope, name)),
-                controller: scroll,
-                padding: EdgeInsets.fromLTRB(
-                  UiEdge.page,
-                  16,
-                  UiEdge.page,
-                  24 + MediaQuery.paddingOf(context).bottom,
-                ),
+                primary: false,
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 28),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
                   duration: motion(context, 225),
@@ -140,6 +65,75 @@ class PhoneXrayPanel extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _heading(BuildContext context) {
+    final w = context.words;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(name == null ? 24 : 14, 14, 14, 10),
+      child: Row(
+        spacing: 10,
+        children: [
+          if (name != null)
+            RoundTool(
+              previous == null ? w.readerXrayBack : w.commonBack,
+              Icons.chevron_left,
+              back,
+            ),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.35,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text(
+                      name ?? 'X-Ray',
+                      20,
+                      bold: true,
+                      tracking: -.45,
+                      lines: 1,
+                    ),
+                    text(
+                      previous == null
+                          ? title
+                          : '${w.clientConnections} · $previous',
+                      14,
+                      color: Tones.of(context).secondary,
+                      lines: 1,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          RoundTool(
+            w.clientCloseXRay,
+            Icons.close_rounded,
+            () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scopes(BuildContext context) {
+    final w = context.words, light = Tones.of(context) == Tones.paper;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+      child: ReaderSegments<String>(
+        values: {
+          'page': w.settingsPage,
+          'chapter': w.notesOrderChapter,
+          'book': w.readerLayoutBook,
+        },
+        selected: scope,
+        rail: light ? const Color(0x12000000) : null,
+        thumb: light ? Colors.white : null,
+        choose: change,
       ),
     );
   }
