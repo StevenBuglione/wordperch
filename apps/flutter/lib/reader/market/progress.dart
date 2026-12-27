@@ -53,7 +53,9 @@ class ProgressLine extends StatelessWidget {
       backgroundColor: tones.surface(context),
       borderRadius: BorderRadius.circular(3),
       semanticsLabel: name,
-      semanticsValue: measured == null ? null : '${(measured * 100).floor()}%',
+      semanticsValue: measured == null
+          ? null
+          : context.words.readerChapterShare((measured * 100).floor()),
     );
     return measured == null ? ExcludeSemantics(child: bar) : bar;
   }

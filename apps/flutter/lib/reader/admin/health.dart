@@ -31,7 +31,7 @@ class ServerHealthGroup extends StatelessWidget {
         'diskPercent': w.adminHealthDisk,
       }.entries)
         if (health[entry.key] case final int n)
-          PhoneRow(entry.value, value: '$n%'),
+          PhoneRow(entry.value, value: context.words.readerChapterShare(n)),
       if (value['version'] case final String version)
         PhoneRow(w.adminVersion, value: version),
       if (value['uptimeSeconds'] != null)
