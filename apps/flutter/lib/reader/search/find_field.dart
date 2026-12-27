@@ -72,30 +72,34 @@ class _FindFieldState extends State<FindField> {
     child: GlassSurface(
       child: ListenableBuilder(
         listenable: find.input,
-        builder: (context, _) => TextField(
-          controller: find.input,
-          focusNode: _focus,
-          autocorrect: false,
-          keyboardType: TextInputType.text,
-          textInputAction: TextInputAction.search,
-          inputFormatters: [
-            LengthLimitingTextInputFormatter(LibraryFind.longest),
-          ],
-          style: searchType(context),
-          onTapOutside: (_) => _focus.unfocus(),
-          onChanged: find.type,
-          onSubmitted: (words) => find.type(words, now: true),
-          decoration: searchLook(
-            context,
-            hint: Text(
-              widget.hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: searchType(
-                context,
-              ).copyWith(color: Tones.of(context).secondary),
+        builder: (context, _) => Semantics(
+          container: true,
+          label: find.input.text.isEmpty ? null : widget.hint,
+          child: TextField(
+            controller: find.input,
+            focusNode: _focus,
+            autocorrect: false,
+            keyboardType: TextInputType.text,
+            textInputAction: TextInputAction.search,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(LibraryFind.longest),
+            ],
+            style: searchType(context),
+            onTapOutside: (_) => _focus.unfocus(),
+            onChanged: find.type,
+            onSubmitted: (words) => find.type(words, now: true),
+            decoration: searchLook(
+              context,
+              hint: Text(
+                widget.hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: searchType(
+                  context,
+                ).copyWith(color: Tones.of(context).secondary),
+              ),
+              clear: find.input.text.isEmpty ? null : _clear,
             ),
-            clear: find.input.text.isEmpty ? null : _clear,
           ),
         ),
       ),
