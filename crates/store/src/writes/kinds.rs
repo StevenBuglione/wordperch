@@ -1,3 +1,7 @@
+use serde_json::Value as Json;
+
+use super::Row;
+
 mod chats;
 mod choices;
 #[cfg(test)]
@@ -25,8 +29,15 @@ pub(super) struct Kind {
     pub(super) uncompared: &'static [&'static str],
     pub(super) follows: &'static [&'static str],
     pub(super) closes: Option<&'static str>,
+    pub(super) out_of_sight: Option<OutOfSight>,
     pub(super) only: &'static str,
     pub(super) parts: &'static [Part],
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum OutOfSight {
+    OnceSet(&'static str),
+    Unless(&'static str, &'static str),
 }
 
 #[derive(Clone, Copy)]
@@ -71,6 +82,15 @@ impl Kind {
             .join(", ")
     }
 
+    pub(super) fn is_seen(&self, row: &Row) -> bool {
+        let held = |column: &str| row.get(column).filter(|value| !value.is_null());
+        match self.out_of_sight {
+            None => true,
+            Some(OutOfSight::OnceSet(column)) => held(column).is_none(),
+            Some(OutOfSight::Unless(column, shown)) => held(column).and_then(Json::as_str) == Some(shown),
+        }
+    }
+
     pub(super) fn is_whole(&self) -> bool {
         self.only == FULL && matches!(self.columns, Columns::Except(_))
     }
@@ -109,6 +129,7 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
         uncompared: &[],
         follows: &[],
         closes: None,
+        out_of_sight: None,
         only: FULL,
         parts: &[],
     }

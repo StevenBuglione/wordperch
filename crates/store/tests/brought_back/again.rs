@@ -67,7 +67,11 @@ fn a_link_and_a_removed_link_return_once_the_new_version_is_back() {
     let again = Again::after(&trip, "");
     assert_eq!(again.says(LINKS), "");
     let found = again.returned();
-    assert_eq!(found.returned, counted("notes on two books that belong together", 2));
+    let links = "notes on two books that belong together";
+    assert_eq!(
+        (found.returned, found.out_of_sight),
+        (counted(links, 1), counted(links, 1))
+    );
     assert_eq!((&found.changed_since, &found.refused), (&vec![], &vec![]));
     assert_eq!(
         again.says(LINKS),
@@ -76,6 +80,21 @@ fn a_link_and_a_removed_link_return_once_the_new_version_is_back() {
     let before = everything_in(&trip.at("again").join(DATABASE_FILE));
     assert_eq!(again.returned(), Returned::default());
     assert_eq!(before, everything_in(&trip.at("again").join(DATABASE_FILE)));
+}
+
+#[test]
+fn a_removal_that_is_remembered_again_is_nothing_that_came_back() {
+    let trip = Trip::new(readers::NOTE_PAIRS - 1, Written::Everything).upgraded();
+    let live = open(&trip.at("live"));
+    readers::write(&live, readers::NOTE_PAIRS);
+    live.execute_batch(REMOVED_LINK).unwrap();
+    live.execute_batch("DELETE FROM notebook_pair WHERE id='pair-1'")
+        .unwrap();
+    drop(live);
+    let again = Again::after(&trip, "");
+    let found = again.returned();
+    assert_eq!(again.says(LINKS), "pair-2|1||");
+    assert_eq!(found.to_json(), r#"{"returned":0,"kinds":[],"waiting":false}"#);
 }
 
 #[test]

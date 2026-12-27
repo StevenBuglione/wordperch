@@ -51,6 +51,7 @@ pub struct ImportedWrites {
     pub removed: Counts,
     pub skipped: Counts,
     pub partly: Counts,
+    pub out_of_sight: Counts,
     pub replaced: Option<PathBuf>,
 }
 

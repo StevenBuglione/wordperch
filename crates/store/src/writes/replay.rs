@@ -154,6 +154,11 @@ impl<'a> Replaying<'a> {
                 match outcome {
                     Replay::Applied => {
                         add(&mut self.counts.applied, kind.name, 1);
+                        add(
+                            &mut self.counts.out_of_sight,
+                            kind.name,
+                            usize::from(!kind.is_seen(&values)),
+                        );
                         let partly = partly || self.leaves_out(kind.table, kind.follows, columns, row);
                         add(&mut self.counts.partly, kind.name, usize::from(partly));
                     }
