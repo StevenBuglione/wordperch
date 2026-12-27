@@ -1,5 +1,6 @@
 mod begun;
 mod flows;
+mod handing;
 mod leaving;
 mod noting;
 mod settling;
@@ -258,7 +259,7 @@ impl ReaderProviders {
         self.sign_in_allowed(reader)?;
         self.prune();
         let mut handoffs = lock(&self.open.handoffs);
-        if handoffs.values().filter(|h| h.owner == reader).count() >= 3 {
+        if handoffs.values().filter(|h| h.owner == reader && h.open()).count() >= 3 {
             return Err(self.code("sign_in_busy"));
         }
         let reference = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
@@ -269,6 +270,9 @@ impl ReaderProviders {
                 owner: reader.to_owned(),
                 digest: wordperch_crypto::tokens::verifier(&reference),
                 expires,
+                redeemed: false,
+                flow: None,
+                ended: None,
             },
         );
         Ok(QrReference {
@@ -282,17 +286,7 @@ impl ReaderProviders {
             return Err(self.code("sign_in_on_tv"));
         }
         self.prune();
-        let held = {
-            let mut handoffs = lock(&self.open.handoffs);
-            let found = handoffs
-                .get(&key(reference))
-                .is_some_and(|h| wordperch_crypto::tokens::verifier_matches(reference, &h.digest));
-            if found { handoffs.remove(&key(reference)) } else { None }
-        };
-        let held = held.ok_or_else(|| self.code("handoff_invalid"))?;
-        if held.owner != reader {
-            return Err(self.code("handoff_other_reader"));
-        }
+        self.taken(reader, reference)?;
         self.begin(reader, surface).await
     }
 
@@ -315,6 +309,7 @@ impl ReaderProviders {
             expires_at: expires,
             user_code: sign_in.user_code().map(str::to_owned),
         };
+        self.goes_on(reader, &id, expires);
         lock(&self.open.flows).insert(
             id,
             Flow {
@@ -349,6 +344,7 @@ impl ReaderProviders {
             return Err(self.code("sign_in_invalid"));
         }
         let status = self.guarded(sign_in.submit(prepared).await)?;
+        self.over(flow, status.wire());
         if status == AccountStatus::Connected {
             self.accepted(reader);
             self.note(reader, Noted::SignedIn);

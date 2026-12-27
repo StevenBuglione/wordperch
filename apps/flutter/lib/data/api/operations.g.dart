@@ -106,6 +106,7 @@ enum Operation {
   settleAiAccess('DELETE', '/api/v2/me/ai/{provider}/unresolved'),
   startAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff'),
   redeemAiHandoff('POST', '/api/v2/me/ai/{provider}/handoff/redeem'),
+  aiHandoffProgress('POST', '/api/v2/me/ai/{provider}/handoff/progress'),
   listCredentials('GET', '/api/v2/me/credentials'),
   linkCredential('PUT', '/api/v2/me/credentials/{kind}/{provider}'),
   removeCredential('DELETE', '/api/v2/me/credentials/{handle}'),
@@ -729,6 +730,7 @@ Operation forDisplay(Operation operation) {
   return switch (operation) {
     Operation.listAiConnections ||
     Operation.startAiHandoff ||
+    Operation.aiHandoffProgress ||
     Operation.capabilities ||
     Operation.requestDisplayPairing ||
     Operation.cancelDisplayPairing ||

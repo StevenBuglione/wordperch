@@ -2276,6 +2276,36 @@
         }
       }
     },
+    "/api/v2/me/ai/{provider}/handoff/progress": {
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}
+        }
+      ],
+      "post": {
+        "operationId": "aiHandoffProgress",
+        "description": "How the sign-in that a Scan to sign in code began is going, for the screen that shows the code. waiting until the phone that scanned it is done, then connected, refused, cancelled or expired. A code that isn't this reader's reads as expired.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiHandoffRedeem"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Progress",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInProgress"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"}
+        },
+        "x-wordperch-display": "same"
+      }
+    },
     "/api/v2/me/credentials": {
       "get": {
         "operationId": "listCredentials",

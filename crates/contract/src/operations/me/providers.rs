@@ -515,4 +515,48 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
             display: Display::No,
         }],
     },
+    PathItem {
+        path: "/api/v2/me/ai/{provider}/handoff/progress",
+        parameters: &[Parameter {
+            name: "provider",
+            location: Location::Path,
+            required: Some(true),
+            description: None,
+            deprecated: false,
+            schema: Schema::Json(r#"{"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}"#),
+        }],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "aiHandoffProgress",
+            summary: None,
+            description: Some(
+                "How the sign-in that a Scan to sign in code began is going, for the screen that shows the code. waiting until the phone that scanned it is done, then connected, refused, cancelled or expired. A code that isn't this reader's reads as expired.",
+            ),
+            needs: Needs::Permission(Permission::ChangeOwn),
+            parameters: &[],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::AiHandoffRedeem>(),
+                }],
+            }),
+            responses: &[
+                reply(
+                    "200",
+                    "Progress",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::AiSignInProgress>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("415"),
+            ],
+            display: Display::Same,
+        }],
+    },
 ];

@@ -200,8 +200,11 @@ where
             .await
             .is_err()
     );
+    assert_eq!(readers.handed(READER, &handoff.reference), "waiting");
+    assert_eq!(readers.handed(OTHER, &handoff.reference), "expired");
     let handoff = held("second handoff", readers.handoff(READER, Surface::Tv))?;
     assert!(readers.redeem(OTHER, Surface::Phone, &handoff.reference).await.is_err());
+    assert_eq!(readers.handed(READER, &handoff.reference), "cancelled");
     Ok(())
 }
 

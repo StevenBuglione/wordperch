@@ -122,6 +122,7 @@ readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn complete (& self 
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn declaration (& self) -> & Declaration
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disclosure (& self) -> Option < & Disclosure >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn disconnect (& self , reader : & str) -> impl Future < Output = Result < Disconnected , D :: Failure > > + Send
+readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handed (& self , reader : & str , reference : & str) -> & 'static str
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn handoff (& self , reader : & str , surface : Surface) -> Result < QrReference , D :: Failure >
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn progress (& self , reader : & str , flow : & str) -> & 'static str
 readers::trait ReaderProviders< D : Db , P : Hosts < D > >::fn redeem (& self , reader : & str , surface : Surface , reference : & str ,) -> impl Future < Output = Result < Pending , D :: Failure > > + Send

@@ -40,6 +40,7 @@ class SignInController extends ChangeNotifier {
   final String surface;
   final bool qrOnly;
   String? _reference;
+  String _shown = '';
   SignInOffer? offer;
   Uri? qr;
   Timer? _timer;
@@ -137,6 +138,7 @@ class SignInController extends ChangeNotifier {
         final handoff = await accounts.handoff(account, surface);
         if (_closed || version != _generation) return;
         qr = handoff.url;
+        _shown = handoff.reference;
         _show(ConnectionStep.qr);
         _poll(version, handoff.expires);
       } else if (mustAgree) {
@@ -194,7 +196,7 @@ class SignInController extends ChangeNotifier {
       String? state;
       try {
         state = step == ConnectionStep.qr
-            ? (await accounts.connected(account.id) ? 'connected' : 'waiting')
+            ? await accounts.handed(account, _shown)
             : await accounts.progress(account, offer!.flow);
       } on Object catch (_) {}
       if (_closed || version != _generation) return;

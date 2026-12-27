@@ -46,6 +46,7 @@ pub(super) enum Route {
     Cancel(String, String),
     Handoff(String),
     Redeem(String),
+    Handed(String),
     Disconnect(String),
     Settle(String),
 }
@@ -66,6 +67,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::POST, ["sign-in"]) => Route::Begin(provider),
         (&Method::POST, ["handoff"]) => Route::Handoff(provider),
         (&Method::POST, ["handoff", "redeem"]) => Route::Redeem(provider),
+        (&Method::POST, ["handoff", "progress"]) => Route::Handed(provider),
         (method, ["sign-in", flow]) => {
             let flow = super::segment(flow)?;
             match *method {
@@ -186,6 +188,7 @@ pub(super) async fn serve<S: Services>(
         Route::Cancel(provider, flow) => cancel(api, &call.parts, &provider, &flow).await,
         Route::Handoff(provider) => handoff(api, &call.parts, &provider).await,
         Route::Redeem(provider) => redeem(api, &mut call, &provider).await,
+        Route::Handed(provider) => handed(api, &mut call, &provider).await,
         Route::Disconnect(provider) => disconnect(api, &call.parts, &provider).await,
         Route::Settle(provider) => settle(api, &call.parts, provider).await,
     };
@@ -497,15 +500,19 @@ struct Handoff {
     expires_at: i64,
 }
 
+async fn asking<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String, Surface), Stop> {
+    if cookie(&parts.headers, READER_COOKIE).is_some() {
+        signer(api, parts).await
+    } else if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
+        Ok((reader(api, parts, true).await?, Surface::Tv))
+    } else {
+        Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")))
+    }
+}
+
 async fn handoff<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
-    let (reader, surface) = if cookie(&parts.headers, READER_COOKIE).is_some() {
-        signer(api, parts).await?
-    } else if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
-        (reader(api, parts, true).await?, Surface::Tv)
-    } else {
-        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
-    };
+    let (reader, surface) = asking(api, parts).await?;
     let reference = entry(api, provider).await?.connections.handoff(&reader, surface)?;
     Ok(ok(&Handoff {
         reference: reference.reference,
@@ -526,6 +533,17 @@ async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str)
     let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
     let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
     Ok(ok(&Started::from(pending)))
+}
+
+async fn handed<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
+    guarded(trusted(api, &call.parts))?;
+    let (reader, _) = asking(api, &call.parts).await?;
+    let entry = entry(api, provider).await?;
+    let input: Redeem = call.json(512, code(&entry.id, "handoff_invalid")).await?;
+    Ok(ok(&Account {
+        provider: entry.id.to_string(),
+        state: entry.connections.handed(&reader, &input.reference),
+    }))
 }
 
 fn disclosed(shown: Option<&Disclosure>, agreement: Agreement) -> Option<Disclosed> {

@@ -3,6 +3,8 @@
     reason = "the shared helpers fail the test the way a test would"
 )]
 
+#[path = "readers/handing.rs"]
+mod handing;
 #[path = "readers/leaving.rs"]
 mod leaving;
 #[path = "readers/noting.rs"]
