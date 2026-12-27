@@ -5,6 +5,7 @@ import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'reader_sheet.dart';
+import 'sheet_pull.dart';
 import 'tokens.dart';
 import 'tones.dart';
 import 'typography.dart';
@@ -111,7 +112,8 @@ class ReadingTray extends StatelessWidget {
     return PopScope<void>(
       canPop: !nested,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) back?.call();
+        if (popped) return;
+        SheetPull.away(context) ? Navigator.pop(context) : back?.call();
       },
       child: readingResize(
         duration,

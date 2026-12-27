@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
 import 'package:wordperch_playground/data/offline/saved_books.dart';
+import 'package:wordperch_playground/data/plays_here.dart';
 import 'package:wordperch_playground/reader/listening/heard_page.dart';
 import 'package:wordperch_playground/reader/offline_home.dart';
 import 'package:wordperch_playground/reader/recording_keep.dart';
@@ -133,6 +134,69 @@ void main() {
       expect(await phone.keeper.kept.whole(_id), isNotNull);
     }),
   );
+
+  group('files this device can\'t play', () {
+    const said =
+        'These files are in the Ogg format, which this device can’t play. '
+        'You can listen on an Android device, or in Chrome on a computer.';
+    AudiobookServer ogg() => AudiobookServer()
+      ..parts = [
+        for (final part in [file(1000, 60000), file(2000, 40000)])
+          {...part, 'mediaType': 'audio/ogg'},
+      ];
+    void answers(bool plays) {
+      addTearDown(() {
+        whenFormatNeeded = null;
+        unheardFormats.value = const {};
+      });
+      whenFormatNeeded = (format) => Future.delayed(
+        const Duration(milliseconds: 10),
+        () => plays ? null : unheardFormats.value = {format},
+      );
+    }
+
+    testWidgets('it says so before anything is saved', (tester) async {
+      await page(tester, ogg(), (tour, phone) async {
+        answers(false);
+        await flip(tour);
+        expect(find.text(said), findsOne);
+        expect(phone.server.asked, isEmpty);
+        expect(await phone.keeper.kept.all(), isEmpty);
+      });
+    });
+
+    testWidgets('a device that plays them keeps them', (tester) async {
+      await page(tester, ogg(), (tour, phone) async {
+        answers(true);
+        await flip(tour);
+        expect(await phone.keeper.kept.whole(_id), isNotNull);
+      });
+    });
+
+    testWidgets('one kept earlier says so without the server', (tester) async {
+      await PhoneTour.run(tester, screen: _phone, (tour) async {
+        final phone = ListeningPhone(ogg());
+        await phone.keep();
+        await tour.settle();
+        final books = await phone.downloads.items();
+        expect(books.single.book.recording!.format, 'ogg');
+        await tour.show(
+          OfflineHome(
+            Uri.parse('https://library.example'),
+            (reader: 'alice', books: books),
+            () {},
+            prepared: (session) => session.downloads = phone.downloads,
+          ),
+        );
+        answers(false);
+        await tour.settle();
+        phone.server.away = true;
+        await tester.tap(find.text('The Night Ferry'));
+        await tour.settle();
+        expect(find.text(said), findsWidgets);
+      });
+    });
+  });
 
   testWidgets(
     'a browser says that it cannot',

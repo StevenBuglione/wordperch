@@ -598,6 +598,7 @@ class BookLight extends StatelessWidget {
                         immediate: immediate,
                         spotlight: spotlight,
                         ceiling: ceiling,
+                        subject: (session, book!.id),
                         soft: displayOf(context).couch,
                         ground: navigation && mobile
                             ? Tones.of(context).navigationCanvas

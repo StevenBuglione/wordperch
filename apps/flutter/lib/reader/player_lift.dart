@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../kit.dart';
 import '../ui/faded_picture.dart';
 import 'artwork.dart';
+import 'device_style.dart';
+import 'display_options.dart';
 import 'front/cover_faces.dart';
 import 'held_shape.dart';
 import 'i18n/language.dart';
@@ -16,10 +18,12 @@ import 'listening/heard_words.dart';
 import 'listening_controls.dart';
 import 'listening_dock.dart';
 import 'listening_layout.dart';
+import 'page_tone.dart';
 import 'player_lift_layout.dart';
 import 'player_motion.dart';
 import 'player_seat.dart';
 import 'portrait_dock.dart';
+import 'themes/listen.dart';
 
 class PlayerLift extends StatefulWidget {
   const PlayerLift(
@@ -186,7 +190,11 @@ class LiftedPlayer extends StatelessWidget {
     final radius = held?.corner ?? math.min(24 + spread * 14, frame.top * .22);
     final player = item.player;
     final around = Tones.of(context);
-    final night = around == Tones.contrast ? around : Tones.phoneDark;
+    final look = item.voice?.r.look ?? StyleScope.of(context)!.settings;
+    final night = pageControlsTone(
+      context,
+      PageTone.from(context, look).palette(context).background,
+    );
     final ink = held == null
         ? Color.lerp(around.ink, night.ink, reveal)!
         : night.ink;
@@ -214,25 +222,20 @@ class LiftedPlayer extends StatelessWidget {
                       height: screen.height,
                       child: Opacity(
                         opacity: reveal * carried,
-                        child: ToneScope(
-                          night,
-                          child: BookLight(
-                            session,
-                            item.book,
-                            dim: .09,
-                            immersive: true,
-                            playing: player.playing,
-                            ceiling: item.heard ? HeardPage.ceiling : null,
-                            item.heard
-                                ? Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      HeardCloth(session, item.book),
-                                      const HeardShade(),
-                                    ],
-                                  )
-                                : const SizedBox.expand(),
-                          ),
+                        child: ListenTheme(
+                          session,
+                          item.book,
+                          () => look,
+                          ceiling: item.heard ? HeardPage.ceiling : null,
+                          child: item.heard
+                              ? Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    HeardCloth(session, item.book),
+                                    const HeardShade(),
+                                  ],
+                                )
+                              : const SizedBox.expand(),
                         ),
                       ),
                     ),
