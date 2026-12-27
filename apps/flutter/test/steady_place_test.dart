@@ -1,148 +1,22 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
-import 'package:wordperch_playground/data/offline/book_files.dart';
 import 'package:wordperch_playground/data/offline/downloads.dart';
-import 'package:wordperch_playground/data/offline/saved_books.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/steady_place.dart';
 
-import 'queue_fixture.dart';
-
-final _text = 'The boat came in late and nobody was on the quay. ' * 80;
-const _chapters = ['a', 'b', 'c'];
-
-class _Files implements BookFiles {
-  final contents = <String, String>{};
-  @override
-  Future<String?> read(String name) async => contents[name];
-  @override
-  Future<void> put(String name, String value) async => contents[name] = value;
-  @override
-  Future<void> remove(String name) async => contents.remove(name);
-}
-
-class _Server {
-  int section = 0, offset = 0, revision = 1;
-  String by = 'Phone';
-  int saves = 0, asked = 0;
-  bool away = false;
-
-  void tv(int chapter, int at) {
-    section = chapter;
-    offset = at;
-    by = 'Living Room TV';
-    revision++;
-  }
-
-  Json get _place => {
-    'href': _chapters[section],
-    'offset': offset,
-    'revision': revision,
-    'savedBy': by,
-    'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-  };
-  (String, int) get place => (_chapters[section], offset);
-
-  late final manifest = {
-    'editionId': 'one',
-    'sourceSha256': 'source',
-    'textVersion': 'wp-epub-text-1',
-    'blocks': [
-      for (final (spine, href) in _chapters.indexed)
-        {
-          'id': 'block-$href',
-          'href': href,
-          'spineIndex': spine,
-          'start': 0,
-          'end': _text.length,
-          'sha256': sha256.convert(utf8.encode(_text)).toString(),
-        },
-    ],
-  };
-
-  http.Response _json(Object value, [int status = 200]) => http.Response(
-    jsonEncode(value),
-    status,
-    headers: {'content-type': 'application/json'},
-  );
-
-  http.Response _progress(http.Request request) {
-    if (request.method == 'GET') return _json(_place);
-    if (request.headers['if-match'] != '"$revision"') {
-      return _json({'code': 'checkpoint_changed', 'current': _place}, 412);
-    }
-    final sent = jsonDecode(request.body) as Json;
-    section = _chapters.indexOf(sent['href'] as String);
-    offset = sent['offset'] as int;
-    by = 'Phone';
-    revision++;
-    saves++;
-    return _json(_place);
-  }
-
-  Future<SavedBooks> kept() async {
-    final store = MemoryStore()..data['notes.lastReader'] = 'ann';
-    final books = SavedBooks(store, _Files(), 'ann');
-    final saved = await books.keep({
-      'bookId': 'harbor',
-      'title': 'The Harbor',
-      'editionId': 'one',
-      'manifest': manifest,
-      'savedAt': 1,
-      'texts': {for (final href in _chapters) 'block-$href': _text},
-    });
-    expect(saved, isTrue);
-    return books;
-  }
-
-  late final api = Api(
-    Uri.parse('https://example.test'),
-    client: MockClient((request) async {
-      final path = request.url.path;
-      asked++;
-      if (away) throw http.ClientException('no network');
-      if (path.endsWith('/prepare')) {
-        return _json({
-          'editionId': 'one',
-          'title': 'The Harbor',
-          'sourceSha256': 'source',
-          'textVersion': 'wp-epub-text-1',
-        });
-      }
-      if (path.endsWith('/manifest')) return _json(manifest);
-      if (path.endsWith('/progress')) return _progress(request);
-      if (path.endsWith('/markup')) {
-        return _json({
-          'href': request.url.queryParameters['href'],
-          'marks': <Json>[],
-        });
-      }
-      for (final block in manifest['blocks']! as List<Json>) {
-        if (path.endsWith('/${block['id']}')) {
-          return _json({'descriptor': block, 'text': _text});
-        }
-      }
-      return _json({'notes': <Json>[]});
-    }),
-  );
-}
+import 'support/place_server.dart';
 
 void main() {
   void phone(
     String name,
-    Future<void> Function(WidgetTester, _Server, ReadingSession) body, {
+    Future<void> Function(WidgetTester, PlaceServer, ReadingSession) body, {
     bool downloaded = false,
   }) => testWidgets(
     name,
     (tester) => DeviceStorage({}).isolate(() async {
-      final server = _Server();
+      final server = PlaceServer();
       final books = downloaded ? await server.kept() : null;
       ReadingSession? opened;
       unawaited(

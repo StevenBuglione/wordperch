@@ -34,14 +34,15 @@ const _everyNight =
     'backups and one from each of the four weeks before. Backups you make '
     'stay until you delete them.';
 
+const _everyNightInShort =
+    'Your server backs up every night. It keeps the last week, and one from '
+    'each of the four weeks before.';
+
 const _noNights = 'Nightly backups are turned off on this server.';
 
-const _keyLeftOut =
-    'Backups leave out your server’s key. Keep a copy of it somewhere else, '
-    'or accounts connected to your server have to be connected again after a '
-    'restore on another computer.';
+const _elsewhere = 'Keep a copy elsewhere too.';
 
-const _keyInACopyElsewhere = {
+const _copiedElsewhere = {
   'Backups: Backup copies',
   'Backups: Backup copies that fail',
 };
@@ -95,8 +96,13 @@ void main() {
       ..._reworded,
       for (final MapEntry(:key, :value) in _saidByTheHour.entries)
         if (now.facts.contains(value)) key: value,
-      if (!_keyInACopyElsewhere.contains(scenario.name))
-        for (final note in [_everyNight, _noNights]) note: '$note $_keyLeftOut',
+      for (final (note, short) in const [
+        (_everyNight, _everyNightInShort),
+        (_noNights, _noNights),
+      ])
+        note: _copiedElsewhere.contains(scenario.name)
+            ? short
+            : '$short $_elsewhere',
       ...?_rewordedHere[scenario.name],
     };
     expect(

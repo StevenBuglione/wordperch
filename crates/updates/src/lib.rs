@@ -60,6 +60,7 @@ fn waiting(request: &Request, version: &str) -> Option<Asked> {
             automatic: request.automatic,
             at: now(),
             problem: None,
+            returned: 0,
         },
     })
 }

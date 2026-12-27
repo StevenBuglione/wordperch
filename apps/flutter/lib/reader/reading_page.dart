@@ -97,6 +97,7 @@ import 'tv_places.dart';
 import 'two_places.dart';
 import 'unsent_place.dart';
 import 'voice/deeds.dart';
+import 'voice/reader_hands.dart';
 import 'voice/talk.dart';
 import 'wide/room.dart';
 import 'wide/talk.dart';
@@ -148,6 +149,7 @@ class ReadingPage extends StatefulWidget {
     this.then,
     this.startListening = false,
     this.speaks = false,
+    this.from,
     this.recalls = false,
     this.move,
     super.key,
@@ -162,6 +164,7 @@ class ReadingPage extends StatefulWidget {
   final String? person;
   final ReaderCitation? citation;
   final bool startListening, speaks, recalls;
+  final ReaderPlace? from;
   final HeldMove? move;
   final LibrarySession session;
   final CatalogBook book;
@@ -255,7 +258,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return _chat ??= ChatHub(
       context,
       session,
-      page: OpenBook(widget.book, r, places, talked: talked),
+      page: OpenBook(
+        widget.book,
+        r,
+        places,
+        talked: talked,
+        contents: () => _contents(r),
+      ),
     )..live.addListener(_voiced);
   }
 
@@ -370,6 +379,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         widget.book,
         desk,
         places: places,
+        contents: () => _contents(r),
       ),
       _ => null,
     };
@@ -634,6 +644,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && reader == r) findVoice(r);
       });
+      if (widget.from case final from? when r.listening && tvControls == null) {
+        unawaited(SessionHands(r, places, from).readOn(from));
+      }
       if (displayOf(context).mobile &&
           returning == null &&
           widget.href == null &&
@@ -969,6 +982,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
             widget.book,
             desk,
             places: places,
+            contents: () => _contents(r),
             selection: range,
           ),
         );

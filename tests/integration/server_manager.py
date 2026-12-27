@@ -21,11 +21,17 @@ the updates at night and the people who may not ask for one, on a clock it moves
 of their own, so they need openssl, as a whole run does. --journey-only runs one server's whole life from setup to
 uninstall, with one person's reading kept through all of it. --releases-only installs with the one-line command from a
 page of releases inside the machine, updates from it and reads everything that was sent (#347). It never uses --newer.
+--programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
+and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
+--household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
+--contacts-only records every name a server looks up and every host it contacts from set-up to removal (#342). It never
+uses --newer. With --internet its machine reaches the internet, but no other computer at home.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import hashlib
 import json
@@ -42,10 +48,13 @@ import time
 import traceback
 from uuid import uuid4
 
+import server_contacts
 import server_doctor
+import server_household
 import server_journey
 import server_mixed
 import server_nights
+import server_programs
 import server_releases
 import server_requests
 import server_secure
@@ -115,8 +124,9 @@ def image(system, folder):
 
 
 class Machine:
-    def __init__(self, system, base, qemu, work):
-        self.system, self.qemu, self.work = system, qemu, work
+    def __init__(self, system, base, qemu, work, record=False, internet=False):
+        self.system, self.qemu, self.work, self.internet = system, qemu, work, internet
+        self.heard = work / "heard.pcap" if record else None
         self.name = f"wordperch-343-{system}-{uuid4().hex[:8]}"
         self.key = work / "ssh-key"
         call("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "wordperch-test", "-f", self.key)
@@ -143,8 +153,9 @@ class Machine:
              "-device", "virtio-blk-pci,drive=disk,bootindex=1",
              "-blockdev", f"driver=vvfat,node-name=seed,dir={self.work}/seed,label=cidata,read-only=on",
              "-device", "virtio-blk-pci,drive=seed",
-             "-netdev", f"user,id=net,restrict=on,hostfwd=tcp:127.0.0.1:{self.port}-:22", "-device", "virtio-net-pci,netdev=net",
-             "-device", "virtio-rng-pci")
+             "-netdev", f"user,id=net,{'ipv6=off' if self.internet else 'restrict=on'},hostfwd=tcp:127.0.0.1:{self.port}-:22",
+             "-device", "virtio-net-pci,netdev=net", "-device", "virtio-rng-pci",
+             *(("-object", f"filter-dump,id=heard,netdev=net,file={self.heard}") if self.heard else ()))
         try:
             self.wait()
             self.run("cloud-init status --wait || true", user="root", timeout=300)
@@ -230,6 +241,7 @@ class Wordperch:
         self.command = "~/.local/bin/wordperch"
         self.has_podman = machine.run("command -v podman || true").strip() != ""
         self.key = None
+        self.port = 8785
 
     def ask(self, words, expected=0, timeout=400):
         text = self.machine.run(f"{self.command} {words} --json 2>progress.txt", expected=expected, timeout=timeout)
@@ -252,7 +264,8 @@ class Wordperch:
         self.sql(f"UPDATE reading_checkpoint SET utf16_offset={place}, revision=revision+1, saved_at=saved_at+10")
 
     def is_signed_in(self):
-        shown = self.machine.run("curl -s -o /dev/null -w '%{http_code}' -b cookies http://127.0.0.1:8785/api/v2/admin/jobs")
+        shown = self.machine.run("curl -s -o /dev/null -w '%{http_code}' -b cookies "
+                                 f"http://127.0.0.1:{self.port}/api/v2/admin/jobs")
         return shown.strip() == "200"
 
     def volume_key(self):
@@ -280,10 +293,10 @@ class Wordperch:
             time.sleep(.5)
 
 
-def repack(source, work, store, name, number, change=None):
+def repack(source, work, store, name, number, change=None, commit=None):
     """A bundle with the same files, another build number and, for a broken version, `change` made to them."""
     with source.open("rb") as held:
-        made_from = hashlib.file_digest(held, "sha256").hexdigest() + str(number) + (change or "")
+        made_from = hashlib.file_digest(held, "sha256").hexdigest() + str(number) + (change or "") + (commit or "")
     output = store / f"{name}-{hashlib.sha256(made_from.encode()).hexdigest()[:16]}.tar"
     if output.exists():
         return output
@@ -301,7 +314,7 @@ def repack(source, work, store, name, number, change=None):
         program.write_text(change)
         program.chmod(0o755)
     call(folder / "wordperch", "bundle", "pack", "--tree", tree, "--manager", folder / "wordperch", "--build", number,
-         "--commit", manifest["commit"], "--processor", manifest["processor"], "--glibc", manifest["glibc"],
+         "--commit", commit or manifest["commit"], "--processor", manifest["processor"], "--glibc", manifest["glibc"],
          "--output", output)
     shutil.rmtree(folder)
     return output
@@ -324,7 +337,7 @@ def bundles(args, work):
     if args.address_only:
         first = build["build"]
         return {"one": (args.bundle, first), "two": (repack(args.bundle, work, args.images, "two", first + 1), first + 1)}, {}
-    if (args.requests_only or args.nights_only or args.releases_only) and not args.newer:
+    if (args.requests_only or args.nights_only or args.releases_only or args.contacts_only) and not args.newer:
         first = build["build"]
         steps = (("two", 1, None), ("three", 2, None), ("broken", 3, NEVER_STARTS))
         return {"one": (args.bundle, first), **{
@@ -333,7 +346,19 @@ def bundles(args, work):
     newer = json.loads(subprocess.run(["tar", "-xOf", args.newer, "manifest.json"], check=True, capture_output=True).stdout)
     first, last = build["build"], newer["build"]
     assert last > first, "--newer isn't newer enough"
+    if args.household_only:
+        args.tree, args.commits = server_household.releases(Path(__file__).resolve().parents[2], work)
+        planned = (("one", args.bundle, first, None), ("three", args.newer, last, None), ("next", args.newer, last + 1, None),
+                   ("breaks", args.newer, last + 2, STOPS_ON_REAL_DATA), ("killed", args.newer, last + 3, None),
+                   ("cut", args.newer, last + 4, None), ("expired", args.newer, last + 5, None))
+        with ThreadPoolExecutor(3) as packing:
+            made = [(name, number, packing.submit(repack, source, work, args.images, name, number, change, args.commits[name]))
+                    for name, source, number, change in planned]
+        return {name: (bundle.result(), number) for name, number, bundle in made}, {}
     if args.mixed_only:
+        return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
+    if args.programs_only:
+        args.newer_database = newer["database"]["newest"] > build["database"]["newest"]
         return {"one": (args.bundle, first), "three": (args.newer, last)}, {}
     assert newer["database"]["newest"] > build["database"]["newest"] and last > first + 1, "--newer isn't newer enough"
     made = {
@@ -389,8 +414,9 @@ def signs_in(machine, wp, podman):
     if wp.has_podman:
         machine.run(f"for i in $(seq 60); do [ -s {FOLDER}/data/state/agent-volume.key ] && exit 0; sleep 1; done; exit 1")
     code = machine.run("~/.local/bin/wordperch admin claim").strip().splitlines()[-1]
-    machine.run("umask 077; curl -sf -c cookies -H 'Content-Type: application/json' -H 'Origin: http://127.0.0.1:8785' "
-                "-d @- http://127.0.0.1:8785/api/v2/setup/claim", stdin=json.dumps({"code": code, "name": "Ada"}))
+    address = f"http://127.0.0.1:{wp.port}"
+    machine.run(f"umask 077; curl -sf -c cookies -H 'Content-Type: application/json' -H 'Origin: {address}' "
+                f"-d @- {address}/api/v2/setup/claim", stdin=json.dumps({"code": code, "name": "Ada"}))
     wp.sql(SEED)
     # This test's own files have to reach the disk before it cuts the power.
     if wp.has_podman:
@@ -484,10 +510,10 @@ def uninstalls(machine, wp, files):
 def check(system, args, files, bad):
     with TemporaryDirectory(prefix=f"wordperch-343-{system}-", dir=args.work) as folder:
         with told(system, "the machine started"):
-            machine = Machine(system, image(system, args.images), args.qemu, Path(folder)).__enter__()
+            machine = Machine(system, image(system, args.images), args.qemu, Path(folder), args.contacts_only, args.internet).__enter__()
         try:
             wp = Wordperch(machine)
-            for name, (file, _) in {**files, **bad}.items():
+            for name, (file, _) in {**files, **bad}.items() if not args.household_only else [("one", files["one"])]:
                 machine.send(Path(file), f"{name}.tar")
             machine.send(Path(__file__).resolve().parents[1] / "fixtures/pdf/text.pdf", "text.pdf")
             machine.run("cat > sql.py", stdin=SQL)
@@ -504,10 +530,26 @@ def check(system, args, files, bad):
                 with told(system, "worked with an older and a newer app, and with a full disk or no network"):
                     server_mixed.check(machine, wp, files, ORCHARD, Path(folder))
                 return
+            if args.household_only:
+                begun = lambda: (signs_in(machine, wp, None), starts_with_computer(machine, wp))
+                with told(system, "updated a household from its own checkout, with a phone"):
+                    server_household.check(machine, wp, files, args.commits, args.tree, told, begun)
+                return
+            if args.programs_only:
+                with told(system, "read without a sandbox, and kept an AI sign-in through an update, a power cut and going back"):
+                    server_programs.check(machine, wp, files, ORCHARD, args.newer_database)
+                return
             if args.nights_only:
                 with told(system, "updated at night, waited for a reader and refused who may not ask"):
                     machine.run("loginctl enable-linger ada", user="root")
                     server_nights.check(machine, wp, files, ORCHARD)
+                return
+            if args.contacts_only:
+                if args.internet:
+                    machine.run("for one in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do "
+                                "ip route add unreachable $one; done", user="root")
+                with told(system, "contacted no service run by the project, from set-up to removal"):
+                    server_contacts.check(machine, wp, files, ORCHARD)
                 return
             if args.releases_only:
                 with told(system, "installed and updated from a page of releases, and refused what it should"):
@@ -596,14 +638,18 @@ def main():
     parser.add_argument("--releases-only", action="store_true", help="check only installing and updating from releases")
     parser.add_argument("--nights-only", action="store_true", help="check only updates at night and who may ask for one")
     parser.add_argument("--journey-only", action="store_true", help="check only one server's life from setup to uninstall")
+    parser.add_argument("--programs-only", action="store_true", help="check only reading without a sandbox and AI sign-ins through an update")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
+    parser.add_argument("--household-only", action="store_true", help="check only tools/release/household, with a stand-in for its Mac and iPhone")
+    parser.add_argument("--contacts-only", action="store_true", help="record every name looked up and host contacted, from set-up to removal")
+    parser.add_argument("--internet", action="store_true", help="with --contacts-only, let the machine reach the internet")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
-    if not args.newer and not (args.address_only or args.requests_only or args.nights_only or args.releases_only):
+    if not args.newer and not (args.address_only or args.requests_only or args.nights_only or args.releases_only or args.contacts_only):
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)

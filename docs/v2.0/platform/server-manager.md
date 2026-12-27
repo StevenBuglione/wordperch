@@ -131,6 +131,16 @@ host: <the address's host>
 
 There is no version, ID, address of the server, name of a program, cookie or referring page, also after a redirect. The choice is made on this computer from a list that is the same for everyone. Whoever runs the address sees what every download shows: the network address it came from and the time. An update then downloads one bundle, whose name says the version and processor. `looking_for_updates_sends_a_plain_download_and_nothing_else` in [`crates/manager/tests/releases.rs`](../../../crates/manager/tests/releases.rs) compares every byte. The server's own look for a newer version at GitHub, which other installations use, is off here (`WORDPERCH_UPDATE_CHECK=off`).
 
+### What a server contacts by itself
+
+Nothing that the project runs, because the project runs no service. Setup, reading, an update from a file, going back, two nights and removal contact nobody at all. Setup looks for a Kavita under two names on the home network, `kavita` and `kavita.local`. Only asking for a release goes out, to GitHub. An installation made from a release asks there again [at night](#at-night), until someone turns that off.
+
+`tests/integration/server_manager.py --contacts-only` records this. The virtual machine's own network card writes down every packet, so nothing inside the machine can hide from it, and the run fails if anything else shows up. A distribution sets its clock and looks for its own updates. Those requests are listed apart. With `--internet` the machine reaches the internet, which shows whether an answer from outside leads to more.
+
+`crates/architecture/tests/outside.rs` keeps it so in every check before a push. Each outside address in the code has to be in its list, with who is asked and when. One run by the project is refused.
+
+A server that wasn't installed by the manager, such as one in Docker, asks GitHub once a day whether there is a newer version. `WORDPERCH_UPDATE_CHECK=off` stops that. [PRIVACY.md](../../../PRIVACY.md) says what such a request shows. What a person adds, such as an AI account, Tailscale or notifications, contacts whoever runs it.
+
 ### The install command
 
 ```sh
@@ -250,6 +260,18 @@ If the older release can open the database, only the program changes and everyth
 - new loans and automations. They have to be set up again.
 
 Left-out reader writes stay in `writes.json`. The answer names them in plain words, and `kept/<time>/not-brought-back.txt` has the same list. The rest is in the kept newer database.
+
+**What was left out returns with the next update.** The manager remembers which going back left something out. After the new version is ready it runs that version's `backup return-left-out` with the kept folder, says in one line what is back, and so does **Your server → Updates**. The rules are in `crates/store/src/writes/again.rs`:
+
+- Only what the older version had no place for: a kind of thing it had no table for, a column it lacked, or a value it refused. Everything else had come along when the server went back, so if it is missing now, somebody removed it.
+- A detail returns only to something nobody changed since. What was changed or removed on the older version stays that way, and nothing newer is overwritten.
+- Something removed before going back stays removed. A link between two books that somebody removed returns as removed.
+- The line counts only what a reader can see again. A remembered removal isn't counted, and if nothing else returned, the update says nothing.
+- Access, agreements with an AI service, spending limits, TVs that were signed out, new loans and new automations never return by themselves.
+- Each kind returns once, and `returned.json` in the kept folder notes which. If the next version has no place for all of a kind either, that kind waits for a later one.
+- If it can't be done, the update still counts, the answer says why, and the next update tries again.
+
+This needs both the going back and the update to be done by a manager from build 290 or later. A manager is replaced after an update and stays when the server goes back. If the writes couldn't be added when the server went back, nothing returns by itself.
 
 **A TV that may not use a reader's AI, or only their plans,** is signed out when the older version doesn't know that choice, because that version would let it. The answer says how many TVs there were. They have to be connected again from the phone. TVs with everything allowed stay connected. This also holds if adding the writes fails.
 
@@ -395,7 +417,13 @@ With `--nights-only` it moves the clock of each machine instead. A server update
 
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
 
+With `--programs-only` it reads a book on a server whose Podman is missing, silent or broken. Then it adds a working Podman and keeps a stand-in AI program signed in through an update, a power cut and going back. [What that showed](agent-runtime.md#without-a-working-podman-and-through-an-update).
+
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
+
+With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
+
+With `--contacts-only` it records every name a server looks up and every host it contacts, from setup to removal. [What it showed](#what-a-server-contacts-by-itself).
 
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 

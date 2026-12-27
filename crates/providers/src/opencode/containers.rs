@@ -18,7 +18,7 @@ use super::{
 use crate::desk::Connected;
 use crate::harness::{self, Listener, Listening, Program};
 use crate::lines::Lines;
-use crate::router::Secret;
+use crate::router::{Limits, Secret};
 use crate::task::TaskRequest;
 
 #[derive(Clone)]
@@ -78,6 +78,13 @@ impl Drop for Cleanup {
             handle.spawn(destroy_all(all));
         }
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Pin<'a> {
+    pub model: &'a str,
+    pub body: &'a Value,
+    pub limits: Limits,
 }
 
 #[derive(Default)]
@@ -202,10 +209,24 @@ impl OpenCodeContainers {
             .map_err(|e| sandbox(&e))
     }
 
-    pub async fn relay_run(&self, model: &str, body: &Value) -> Result<Run, OpenCodeFailure> {
+    pub async fn relay_run(&self, pin: &Pin<'_>) -> Result<Run, OpenCodeFailure> {
         let port = format!(":{}", relay::PORT);
-        let body = body.to_string();
-        let args = ["-listen", &port, "-key", "-", "-model", model, "-body", &body];
+        let body = pin.body.to_string();
+        let (request, answer) = (pin.limits.request.plain(), pin.limits.answer.plain());
+        let args = [
+            "-listen",
+            &port,
+            "-key",
+            "-",
+            "-model",
+            pin.model,
+            "-body",
+            &body,
+            "-request-limit",
+            &request,
+            "-answer-limit",
+            &answer,
+        ];
         let mut run = Run::new(Role::Agent, &self.relay_image, &args, &self.provider);
         run.entrypoint = Some(vec![relay::BINARY.to_owned()]);
         run.network = Network::internal(&self.internal().await?, &self.proxy, Vec::new())
@@ -228,12 +249,11 @@ impl OpenCodeContainers {
     async fn start_relay(
         &self,
         key: &Secret,
-        model: &str,
-        body: &Value,
+        pin: &Pin<'_>,
         cleanup: &Cleanup,
         log: &Arc<Log>,
     ) -> Result<(Arc<ContainerProcess>, String), OpenCodeFailure> {
-        let run = self.relay_run(model, body).await?;
+        let run = self.relay_run(pin).await?;
         let started = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
         read_log(&started, Arc::clone(log));
         let bearer = zeroize::Zeroizing::new(json!({"bearer": key.reveal()}).to_string());
@@ -266,8 +286,7 @@ impl OpenCodeContainers {
     pub async fn run(
         &self,
         key: &Secret,
-        model: &str,
-        body: &Value,
+        pin: &Pin<'_>,
         (prompt, desk, request): (&str, &Connected, &TaskRequest),
         seconds: u64,
     ) -> Result<OpenCodeOutcome, OpenCodeFailure> {
@@ -280,9 +299,9 @@ impl OpenCodeContainers {
         }
         let cleanup = Cleanup::default();
         let log = Arc::new(Log::default());
-        let (key_relay, address) = self.start_relay(key, model, body, &cleanup, &log).await?;
+        let (key_relay, address) = self.start_relay(key, pin, &cleanup, &log).await?;
         let run = self
-            .agent_run(model, &format!("http://{address}:{}", relay::PORT), &desk.address)
+            .agent_run(pin.model, &format!("http://{address}:{}", relay::PORT), &desk.address)
             .await?;
         let agent = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
         let program = Program {
@@ -292,7 +311,7 @@ impl OpenCodeContainers {
         };
         let task = Task {
             prompt: prompt.to_owned(),
-            model: Some(session_model(model)),
+            model: Some(session_model(pin.model)),
             tools: desk.tools.clone(),
             ..Task::default()
         };

@@ -155,7 +155,6 @@ class SetupStepPage extends StatelessWidget {
           header: true,
           child: FitWords(
             title,
-            beside: 84,
             typeOn(
               context,
               32,

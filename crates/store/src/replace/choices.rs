@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params, params_f
 use serde_json::{Map, Value as Json};
 
 use super::carry::columns;
+use super::helpers;
 use super::passwords::has_table;
 
 struct Consent {
@@ -65,7 +66,7 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, known: &HashSet<Stri
             complete &= keep_withdrawn(from, to, consent, known)?;
         }
     }
-    let rules: [(&str, Rule); 8] = [
+    let rules: [(&str, Rule); 9] = [
         ("source_agreement", |from, to, _| keep_sources_unasked(from, to)),
         ("reader_spend_consent", |from, to, _| keep_bounds(from, to)),
         ("voice_consent", |from, to, _| keep_talks_unsaved(from, to)),
@@ -73,6 +74,7 @@ pub(super) fn keep(from: &Connection, to: &Transaction<'_>, known: &HashSet<Stri
         ("watch_off_tv", |from, to, _| keep_films_off_the_tv(from, to)),
         ("notebook_pair", |from, to, _| keep_links_removed(from, to)),
         ("automation", keep_automations_off),
+        ("helper", helpers::do_no_more),
         ("ai_preference", keep_ai_settings),
     ];
     for (table, keep) in rules {
@@ -308,6 +310,12 @@ fn stricter(held: &Map<String, Json>, today: &Map<String, Json>) -> Map<String, 
     }
     if today.get("keepNotes") == off {
         settings.insert("keepNotes".to_owned(), Json::Bool(false));
+    }
+    let agreed = |of: &Map<String, Json>| of.get("lookForBooks").and_then(Json::as_bool);
+    match (agreed(today), agreed(held)) {
+        (Some(false), _) => drop(settings.insert("lookForBooks".to_owned(), Json::Bool(false))),
+        (None, Some(true)) => drop(settings.remove("lookForBooks")),
+        _ => {}
     }
     settings
 }

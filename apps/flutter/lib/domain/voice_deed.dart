@@ -50,6 +50,10 @@ class VoiceDeed {
        words = null,
        quote = null;
 
+  static const onlyNamed = 'only_named';
+
+  bool get lacksNumbers => state == DeedState.unclear && reason == onlyNamed;
+
   final DeedState state;
   final String id, action, reason;
   final String? words, quote;

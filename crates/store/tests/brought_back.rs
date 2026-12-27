@@ -2,6 +2,8 @@
 
 use workspace_hack as _;
 
+#[path = "brought_back/again.rs"]
+mod again;
 #[path = "brought_back/disconnected.rs"]
 mod disconnected;
 #[path = "brought_back/films.rs"]

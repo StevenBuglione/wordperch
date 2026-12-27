@@ -119,7 +119,7 @@ A reader can ask for nine things by voice. The list is fixed in the plugin SDK (
 | `continue` | “Continue”, “Keep reading” | “Continúa”, “Sigue leyendo” | The app reads aloud from here. The microphone closes first and the talk ends, so it never hears the book. |
 | `back` | “Go back two paragraphs” | “Retrocede dos párrafos” | Back that many passages, across chapters |
 | `forward` | “Skip a paragraph” | “Avanza un párrafo” | Forward that many passages |
-| `chapter` | “Go to chapter three”, “Next chapter” | “Ve al capítulo tres” | To the chapter with that heading, or that place in the book if it has no numbered headings |
+| `chapter` | “Go to chapter three”, “Next chapter” | “Ve al capítulo tres” | To the chapter the book prints that number for. Where the chapters have only names, nothing moves: `unclear` has the reason `only_named`, the app says so and offers **Contents**. In a book without any contents, the chapter its screens call by that number. |
 | `return` | “Back to where I was” | “Vuelve a donde estaba” | To the place before the last move |
 | `bookmark` | “Bookmark this” | “Marca esto” | A bookmark at the reader's place |
 | `note` | “Note that Mara lied” | “Anota que Mara mintió” | Shows the note and its passage. A yes saves it. |
@@ -167,7 +167,7 @@ the agent's arguments. If the target isn't in their words, as in “the chapter 
 
 So nothing in a book, a note or an answer can start one. A note holds only words the reader said. A sentence that is
 unfinished, negated or out of date does nothing. On the fast path, one that doesn't fit gets `unclear` and the app asks.
-An agent is told what is unclear and asks for itself. Adding “and start reading” to a move is the only way a move starts playback.
+An agent is told what is unclear and asks for itself. If it counts through `list_chapters` to a number the reader said, the reader's number decides. Adding “and start reading” to a move is the only way a move starts playback.
 
 **Before anything happens** the server checks that the reader is still signed in, that this is their newest talk, that
 the book isn't private and that its edition hasn't changed. A move past what the reader has read asks first, with
@@ -310,6 +310,10 @@ reader's own yes, as [every action does](#one-implementation-two-ways-in). A voi
 | --- | --- |
 | `reading` | Closes the microphone, silences what is left of the voice, and reads aloud from `place` |
 | `finished` | Nothing plays, and the book is there |
+
+A call that began on Home opens the book first. It then reads aloud from exactly that place: the usual step back of a few
+sentences after a long break is left out, because the reader has just heard the recap. A book with a recording opens the
+recording at its own place.
 
 About 10 seconds of silence after the closing question end the call with `finished`. A voice that forgot to ask gets one
 line asking it to offer, and only once. With `remember`, the first question gets 20 seconds. A voice that takes no typed

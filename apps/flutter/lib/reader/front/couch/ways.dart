@@ -77,7 +77,7 @@ class CouchWays extends StatelessWidget {
     final again = book.over ? session.readAgain : null;
     final run = book.recorded ? null : read, aloud = listen;
     final copy = book.recording;
-    final silent = book.recorded && !copy!.playable;
+    final silent = book.silent;
     final spoken = aloud != null && !silent && (read != null || copy != null);
     return FirstWords(
       session,
@@ -145,7 +145,7 @@ class CouchWays extends StatelessWidget {
             if (silent)
               SizedBox(
                 width: 760,
-                child: text(unheardIn(words, copy.unheard), 24, lines: 3),
+                child: text(unheardIn(words, copy!.unheard), 24, lines: 3),
               ),
           ],
         ),

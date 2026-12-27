@@ -20,6 +20,7 @@ pub mod limits {
     pub const RUNS: i64 = 100;
     pub const RUN_DAYS: i64 = 90;
     pub const VERSIONS: i64 = 20;
+    pub const NOTED: usize = 2_000;
     pub const FAILURES: i64 = 3;
     pub const LATE: i64 = 3_600;
     pub const RETRY: i64 = 300;
@@ -162,6 +163,28 @@ pub struct Settle<'a> {
     pub outcome: Outcome,
     pub took_ms: i64,
     pub now: i64,
+    pub wrote: Option<Wrote>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Noted {
+    pub entry: String,
+    pub book: String,
+    pub day: i64,
+    pub at: i64,
+    pub place: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wrote {
+    pub page: String,
+    pub noted: Noted,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Diary {
+    pub page: Option<String>,
+    pub noted: Vec<Noted>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,6 +197,7 @@ pub struct Shelved {
 pub struct Undone {
     pub left: Vec<String>,
     pub shelved: Vec<Shelved>,
+    pub entries: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -296,6 +320,10 @@ pub trait Helpers<D: Db> {
     fn remove(db: &D::Conn, principal: &str, id: &str) -> Result<bool, D::Failure>;
 
     fn kept(db: &D::Conn, id: &str) -> Result<Kept, D::Failure>;
+
+    fn diary(kept: &Kept) -> Diary;
+
+    fn leave_page(db: &D::Conn, principal: &str, id: &str) -> Result<(), D::Failure>;
 
     fn due(db: &D::Conn, now: i64, most: usize) -> Result<Vec<Due>, D::Failure>;
 

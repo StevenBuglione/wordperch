@@ -158,6 +158,7 @@ pub trait Fitting {
     fn fit(new: &NewBook, shelf: &Shelf, refused: &Refused) -> Fit;
     fn numbers(shelf: &Shelf, series: &str) -> Numbers;
     fn credits(authors: &[String], renamed: &[Renamed]) -> Vec<String>;
+    fn backs(record: &NewBook, about: About, candidate: &Candidate) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

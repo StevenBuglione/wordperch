@@ -30,6 +30,7 @@ ring = { version = "0.17", default-features = false, features = ["alloc"] }
 base64 = { version = "0.22", default-features = false, features = ["std"] }
 wordperch-plugin = { path = "sdk/rust", version = "0.0.0" }
 wordperch-harness = { path = "sdk/harness", version = "0.0.0" }
+wordperch-plugin-library = { path = "sdk/library", version = "0.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

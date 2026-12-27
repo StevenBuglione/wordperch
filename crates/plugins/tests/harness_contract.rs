@@ -195,7 +195,7 @@ async fn nothing_follows_the_end_and_oversized_lines_are_refused() {
 fn a_component_that_imports_anything_is_not_a_translator() {
     for other in [
         "fixtures/greeter-v1/greeter-v1.wasm",
-        "samples/hello-library/hello-library.wasm",
+        "samples/hello-assistant/hello-assistant.wasm",
     ] {
         let refusal = compiled(&fixture(other), Bounds::default()).unwrap_err();
         assert!(

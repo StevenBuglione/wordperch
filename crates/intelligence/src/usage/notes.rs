@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_intelligence_api::assistant::models::TIDY;
+use wordperch_intelligence_api::assistant::models::{PLACE, TIDY};
 use wordperch_intelligence_api::tasks::problems::{NOTES_DAILY, NOTES_WAITED};
-use wordperch_intelligence_api::usage::{NOTES_A_DAY, Resting};
+use wordperch_intelligence_api::usage::{NOTES_A_DAY, PLACES_A_DAY, Resting};
 use wordperch_providers_api::codes;
 use wordperch_providers_api::routes::ACCOUNT_PREFIX;
 use wordperch_store::Result;
@@ -19,10 +19,10 @@ fn used_up(problem: &str) -> bool {
     problem.starts_with("intelligence_limit_") || matches!(codes::suffix(problem), Some("account" | "credit" | "quota"))
 }
 
-fn sent_today(db: &Connection, reader: &str, now: i64) -> Result<i64> {
+fn sent_today(db: &Connection, reader: &str, task: &str, now: i64) -> Result<i64> {
     Ok(db.query_row(
         "SELECT count(*) FROM ai_operation WHERE principal_id=? AND task=? AND started_at>?",
-        params![reader, TIDY, now - DAY],
+        params![reader, task, now - DAY],
         |row| row.get(0),
     )?)
 }
@@ -59,9 +59,19 @@ fn almost_full(db: &Connection, reader: &str, chosen: Option<&str>, now: i64) ->
 }
 
 pub fn resting<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<Option<Resting>> {
-    if sent_today(db, reader, now)? >= NOTES_A_DAY {
+    if sent_today(db, reader, TIDY, now)? >= NOTES_A_DAY {
         return Ok(Some(Resting::Daily));
     }
+    Ok(near_a_limit::<C>(db, reader, now)?.then_some(Resting::Plan))
+}
+
+pub fn may_place<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<bool> {
+    Ok(sent_today(db, reader, PLACE, now)? < PLACES_A_DAY
+        && !answering(db, reader)?
+        && !near_a_limit::<C>(db, reader, now)?)
+}
+
+fn near_a_limit<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<bool> {
     let chosen = chosen(db, reader)?;
     let used = summary::<C>(db, reader, now)?;
     let limits = [(used.day, used.limits.daily), (used.month, used.limits.monthly)];
@@ -74,11 +84,10 @@ pub fn resting<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Res
             .is_none_or(|chosen| chosen.strip_prefix(ACCOUNT_PREFIX) == Some(&spend.provider));
         theirs && spend.daily > 0 && nearly(spend.spent, spend.daily)
     });
-    let near = requests
+    Ok(requests
         || money
         || almost_full(db, reader, chosen.as_deref(), now)?
-        || refused_today(db, reader, chosen.as_deref(), now)?;
-    Ok(near.then_some(Resting::Plan))
+        || refused_today(db, reader, chosen.as_deref(), now)?)
 }
 
 pub fn set_aside(db: &Connection, reader: &str, book: &str, heading: &str) -> Result<Option<i64>> {

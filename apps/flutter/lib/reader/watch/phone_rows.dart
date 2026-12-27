@@ -37,17 +37,18 @@ class PhoneWatching extends StatelessWidget {
       final going = session.films.going;
       final tv = PlaysOnTv(session, book);
       if (!films || going.isEmpty) return tv;
+      final width = StillCard.roomy(context, _width);
       final row = Padding(
         padding: const EdgeInsets.only(top: 46),
         child: PhoneLane(
           context.words.watchContinue,
-          width: _width,
+          width: width,
           count: going.length,
           cell: (context, i) => filmStill(
             context,
             session.films,
             going[i],
-            width: _width,
+            width: width,
             open: () => unawaited(playFilm(context, session, going[i], book)),
             hold: (cell) =>
                 unawaited(showFilmMenu(cell, session, going[i], book)),
@@ -121,7 +122,10 @@ class PhoneFilmsOfBook extends StatelessWidget {
     builder: (context, shown) {
       final words = context.words;
       final whole = math.min(pageRoom(context), _widest);
-      final width = shown.length == 1 ? whole : whole * .82;
+      final width = StillCard.roomy(
+        context,
+        shown.length == 1 ? whole : whole * .82,
+      );
       return Padding(
         padding: around,
         child: PhoneLane(

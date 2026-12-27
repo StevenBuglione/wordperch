@@ -118,6 +118,12 @@ pub struct AddedBook {
     )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_looked_up: Option<AddedBookNotLookedUp>,
+    #[wire(
+        optional,
+        description = "True when this person's own AI could help with the book and they have not said yet whether it may. Their answer is lookForBooks in their AI settings, for this book and later ones."
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer_ai: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

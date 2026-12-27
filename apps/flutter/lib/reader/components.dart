@@ -43,6 +43,9 @@ String humanError(Object e) {
       return 'You have 20 live keys. Revoke one you no longer use first.';
     }
     if (_accountProblem(e.code) case final String problem) return problem;
+    if (e.code == 'no_library') {
+      return 'This account has no library yet. Add books or connect a library first.';
+    }
     if (e.code == 'borrower_has_book') return 'They can already open it.';
     if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
     if (e.code == 'lending_off') {

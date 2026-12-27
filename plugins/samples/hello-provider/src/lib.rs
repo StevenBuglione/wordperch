@@ -5,7 +5,7 @@ struct HelloProvider;
 
 impl Plugin for HelloProvider {
     fn start(&self) -> Result<Contributions, String> {
-        log::info("Hello Provider is installed; plugin AI providers register once #191 lands.");
+        log::info("Hello Provider is installed; the server runs no AI provider of this kind.");
         Ok(Contributions::default())
     }
 }
@@ -28,7 +28,7 @@ mod tests {
         assert_eq!(
             host.logs(),
             [Logged::Info(
-                "Hello Provider is installed; plugin AI providers register once #191 lands.".into()
+                "Hello Provider is installed; the server runs no AI provider of this kind.".into()
             )]
         );
         let (manifest, report) = manifest::check(MANIFEST);

@@ -121,6 +121,7 @@ class PageBlock {
     int? depth,
     Json? fields,
     List<Mark>? marks,
+    List<Json>? sources,
     bool? byAgent,
   }) => PageBlock(
     id: id ?? this.id,
@@ -129,7 +130,7 @@ class PageBlock {
     depth: depth ?? this.depth,
     fields: fields ?? this.fields,
     marks: marks ?? this.marks,
-    sources: sources,
+    sources: sources ?? this.sources,
     byAgent: byAgent ?? this.byAgent,
     revision: revision,
   );
@@ -159,6 +160,7 @@ class PageBlock {
       if (depth != was.depth) 'depth': depth,
       if (!_deep.equals(fields, was.fields)) 'fields': fields,
       if (restyled || rewritten && marks.isNotEmpty) 'spans': writeMarks(marks),
+      if (!_deep.equals(sources, was.sources)) 'sources': sources,
     };
   }
 

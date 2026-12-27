@@ -58,9 +58,12 @@ class ReadingLane extends StatelessWidget {
           id: (i) => books[i].id,
           width: widthIn(context),
           height: card.height,
-          name: (i) =>
-              [books[i].title, ?(why?[i] ?? books[i].author)].join(', '),
-          open: (i) => start(books[i]),
+          name: (i) => [
+            books[i].title,
+            ?(why?[i] ?? books[i].author),
+            if (books[i].silent) context.words.couchCannotPlay,
+          ].join(', '),
+          open: (i) => (books[i].silent ? open : start)(books[i]),
           hold: (cell, i) => showHoldMenu(cell, session, books[i], open),
           cell: (context, i) => HoldHint(
             session,
@@ -81,6 +84,13 @@ class ReadingCard extends StatelessWidget {
   static const _cover = 172.0;
 
   Widget _here(BuildContext context) {
+    if (book.silent) {
+      return HereLine(
+        HereTime(context.words.couchCannotPlay, 0),
+        bar: Size.zero,
+        icon: Icons.info_outline,
+      );
+    }
     final here = HereTime.of(context, book, brief: true);
     return here != null && here.time == null
         ? HereLine(here, bar: Size.zero, timeless: context.words.couchContinue)
@@ -166,6 +176,8 @@ class ReadingCard extends StatelessWidget {
                             : 3,
                       ),
                       if (why == null)
+                        _here(context)
+                      else if (book.silent)
                         _here(context)
                       else if (Standing.of(context))
                         const HereLine(null),

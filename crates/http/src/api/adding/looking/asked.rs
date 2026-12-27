@@ -152,13 +152,14 @@ fn can_answer(source: &Source, question: &Question) -> bool {
     })
 }
 
-struct Heard {
-    source: String,
+pub(super) struct Heard {
+    pub(super) source: String,
+    pub(super) version: String,
     name: String,
-    answered: Option<Answered<Vec<BookRecord>>>,
+    pub(super) answered: Option<Answered<Vec<BookRecord>>>,
 }
 
-async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question, open: bool) -> Result<Vec<Heard>> {
+pub(super) async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question, open: bool) -> Result<Vec<Heard>> {
     let mut asking = sources(api).await?;
     asking.retain(|source| can_answer(source, &question));
     let question = Arc::new(question);
@@ -169,18 +170,23 @@ async fn ask_all<S: Services>(api: &Arc<Api<S>>, question: Question, open: bool)
             .db(move |store| store.read(|db| Ok(S::SourceBooks::allowance(db, about.introduction(), now())?)))
             .await?;
         let asked = Arc::clone(&question);
-        let (id, name) = (source.introduction().id.clone(), source.introduction().name.clone());
+        let about = source.introduction().clone();
         let answer =
             (open && allowance > 0).then(|| tokio::spawn(async move { source.books(&asked, allowance).await }));
-        answers.push((id, name, answer));
+        answers.push((about, answer));
     }
     let mut heard = Vec::with_capacity(answers.len());
-    for (source, name, answer) in answers {
+    for (about, answer) in answers {
         let answered = match answer {
             Some(answer) => answer.await.ok(),
             None => None,
         };
-        heard.push(Heard { source, name, answered });
+        heard.push(Heard {
+            source: about.id,
+            version: about.version,
+            name: about.name,
+            answered,
+        });
     }
     Ok(heard)
 }

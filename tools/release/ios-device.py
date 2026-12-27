@@ -44,6 +44,19 @@ def verify_reader_binary(app, info):
     require((app / "WordPerch").stat().st_size > 0, "Empty WordPerch executable")
 
 
+class Expired(DeviceError):
+    """The profile inside an archive ran out after it was signed, or before."""
+
+
+def signed_profile(app):
+    return plistlib.loads(subprocess.check_output(
+        ["security", "cms", "-D", "-i", str(app / "embedded.mobileprovision")], stderr=subprocess.DEVNULL))
+
+
+def runs_out(profile):
+    return profile["ExpirationDate"].replace(tzinfo=timezone.utc)
+
+
 def verify_app(app, number, version, config):
     check = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True)
     require(check.returncode == 0, "Invalid archive signature")
@@ -56,9 +69,9 @@ def verify_app(app, number, version, config):
     team = config["team"]
     require(signed.get("com.apple.developer.team-identifier") == team and
             signed.get("application-identifier") == team + ".com.wordperch.app", "Signing identity changed")
-    profile = plistlib.loads(subprocess.check_output(
-        ["security", "cms", "-D", "-i", str(app / "embedded.mobileprovision")], stderr=subprocess.DEVNULL))
-    require(profile["ExpirationDate"].replace(tzinfo=timezone.utc) > datetime.now(timezone.utc), "Expired iPhone provisioning profile")
+    profile = signed_profile(app)
+    if runs_out(profile) <= datetime.now(timezone.utc):
+        raise Expired("Expired iPhone provisioning profile. Renew it in Xcode on the Mac, then run the same command again.")
     require(team in profile["TeamIdentifier"] and config["udid"] in profile["ProvisionedDevices"],
             "The selected iPhone is outside the signed profile")
 
@@ -111,6 +124,12 @@ def main(action, commit, number, version, config):
         return
     directory = Path.home() / "WordPerchReleases" / f"{commit}-{number}"
     require(not directory.is_symlink(), "Unexpected archive link")
+    app = directory / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
+    if action == "signing":
+        # Read by the Linux host, which remembers it: nothing else is printed.
+        if app.is_dir():
+            print(runs_out(signed_profile(app)).isoformat())
+        return
     if action == "check" and not directory.exists():
         raise SystemExit(42)  # No archive yet. The Linux host may start a local signing job.
     # The serialized uploader creates only src/ before the Mac writes build.plist.
@@ -141,8 +160,15 @@ def main(action, commit, number, version, config):
         raise SystemExit(42)
     require(exit_file.is_file() and exit_file.read_text().strip() == "0",
             "Incomplete archive. Check archive.log and the Mac signing session before retrying.")
-    app = directory / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
-    verify_app(app, number, version, config)
+    try:
+        verify_app(app, number, version, config)
+    except Expired as expired:
+        if action != "check":
+            raise
+        # Kept under its own number, this archive would be refused again after the profile was renewed.
+        directory.rename(directory.with_name(directory.name + f".expired-{time.time_ns()}"))
+        print(expired, "Signing the same revision again.", flush=True)
+        raise SystemExit(42) from None
     print("Verified signed iPhone archive", number, flush=True)
     if action == "install":
         install(app, number, version, config["udid"])

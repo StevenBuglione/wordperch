@@ -1,4 +1,4 @@
-use super::{Columns, Kind, kind, part};
+use super::{Columns, Kind, OutOfSight, kind, part};
 
 const LINKED_OR_WATCHED: &str = "id IN (WITH RECURSIVE wanted(work) AS (
     SELECT k.work FROM screen_links k WHERE k.decided_by IS NOT NULL OR k.said_by='admin'
@@ -88,6 +88,7 @@ pub(super) const KINDS: &[Kind] = &[
         newer: &["checked_at"],
         removable: true,
         only: "origin='admin'",
+        out_of_sight: Some(OutOfSight::Unless("outcome", "value")),
         ..kind(
             "edited details of authors",
             "person_detail",

@@ -177,13 +177,14 @@ class Arrival {
     this.question,
     this.lookup,
     this.closed,
+    this.offersAi = false,
   });
   final String key, file;
   final String? id;
   final int bytes, sent, addedAt;
   final ArrivalStage stage;
   final ArrivalProblem? problem;
-  final bool retry, everyone, mayShare;
+  final bool retry, everyone, mayShare, offersAi;
   final NewBook? book;
   final ArrivalFit? fit;
   final BookQuestion? question;
@@ -243,6 +244,7 @@ class Arrival {
     question: question,
     lookup: lookup,
     closed: closed,
+    offersAi: offersAi,
   );
 }
 
@@ -289,6 +291,7 @@ class ArrivalGroup {
   bool get stoppable => items.any((item) => item.stoppable);
   int get shelved => items.where((item) => item.readable).length;
   List<Arrival> get asking => [...items.where((item) => item.asks)];
+  int get offersAi => items.where((item) => item.offersAi).length;
   List<Arrival> get refused => [...items.where((item) => item.failed)];
   List<Arrival> get stopped => [
     ...items.where((item) => item.stage == ArrivalStage.needsFile),

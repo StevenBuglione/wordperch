@@ -183,6 +183,8 @@ class AttachmentChip extends StatelessWidget {
           : item.title,
       scope: item.kind == AttachmentKind.paste
           ? context.words.composerPastedWords(item.wordCount)
+          : item.kind == AttachmentKind.picture
+          ? null
           : item.scope,
       serif: item.quoted,
       remove: remove,
@@ -192,6 +194,7 @@ class AttachmentChip extends StatelessWidget {
           child: QuoteMark(16, tone.secondary),
         ),
         AttachmentKind.highlight => mark(Icons.highlight_outlined),
+        AttachmentKind.picture => mark(Icons.edit_note),
         AttachmentKind.paste => mark(Icons.short_text_rounded),
         AttachmentKind.photo => mark(Icons.image_outlined),
         AttachmentKind.file => mark(Icons.folder_outlined),

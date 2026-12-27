@@ -5,10 +5,12 @@ import 'package:wordperch_playground/data/films.dart';
 import 'package:wordperch_playground/data/watching.dart';
 import 'package:wordperch_playground/reader/watch/film_face.dart';
 import 'package:wordperch_playground/reader/watch/film_hands.dart';
+import 'package:wordperch_playground/reader/watch/film_route.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_player.dart';
 import 'package:wordperch_playground/reader/watch/run_strip.dart';
 import 'package:wordperch_playground/ui/couch/film_window.dart';
+import 'package:wordperch_playground/ui/glass_surface.dart';
 
 import 'support/film_scene.dart';
 import 'support/films.dart';
@@ -128,6 +130,49 @@ void main() {
     expect(scene.session.filmSeats.place, seat);
     expect(scene.session.filmSeats.aloft.value, isFalse);
     expect(scene.player.state, FilmState.playing);
+  });
+
+  filmVisit('the page is no longer drawn once the film covers it', (
+    scene,
+  ) async {
+    await scene.watch();
+    await scene.minimize();
+    final stage = find.descendant(of: _player, matching: find.byType(FilmFace));
+    final seat = scene.session.filmSeats.place!;
+    await scene.tester.tap(_running);
+    await scene.tester.pump();
+    var covered = 0, last = seat;
+    while (true) {
+      await scene.tester.pump(const Duration(milliseconds: 16));
+      final route = FilmRoute.of(scene.tester.element(_player))!;
+      if (route.animation!.isCompleted) break;
+      final hidden = route.animation!.value >= FilmRoute.covered;
+      expect(find.byType(RunStrip), hidden ? findsNothing : findsOneWidget);
+      if (hidden) covered++;
+      final now = scene.tester.getRect(stage);
+      expect(now.width, greaterThanOrEqualTo(last.width));
+      expect(now.center.dy, lessThanOrEqualTo(last.center.dy));
+      last = now;
+    }
+    expect(covered, greaterThan(4));
+    await scene.pull(40);
+    expect(find.byType(RunStrip), findsOneWidget);
+  });
+
+  filmVisit('the glass buttons of the player share their background', (
+    scene,
+  ) async {
+    await scene.watch();
+    final glass = find.descendant(
+      of: _player,
+      matching: find.byType(GlassSurface),
+    );
+    final shared = find.descendant(
+      of: find.descendant(of: _player, matching: find.byType(GlassGroup)),
+      matching: find.byType(GlassSurface),
+    );
+    expect(glass, findsAtLeast(5));
+    expect(shared.evaluate().toSet(), glass.evaluate().toSet());
   });
 
   filmVisit('letting go early springs back', (scene) async {

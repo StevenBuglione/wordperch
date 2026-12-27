@@ -150,7 +150,7 @@ Typed and spoken requests use the same ones. Definitions: [`tools/acts.rs`](../.
 | `pause_reading` | | Stops reading aloud |
 | `continue_reading` | | Reads aloud from the reader's place |
 | `go_back`, `go_forward` | `passages` (1 to 50), `play` | Moves that many paragraphs |
-| `go_to_chapter` | One of `chapter`, `listed` or `which` (`next`, `previous`, `start`), and `play` | Moves to a chapter. `chapter` is the book's own number. `listed` is the number `list_chapters` gives. The answer has `listedChapter`, the printed number, or `chapterName` where the book prints none. |
+| `go_to_chapter` | One of `chapter`, `listed` or `which` (`next`, `previous`, `start`), and `play` | Moves to a chapter. `chapter` is the book's own number; where its chapters have only names, nothing moves and the agent is told to offer the names. `listed` is the number `list_chapters` gives. The answer has `listedChapter`, the printed number, or `chapterName` where the book prints none. |
 | `return_to_place` | `play` | Back to where the reader was before the last jump |
 | `bookmark_passage` | | Bookmarks the reader's passage |
 | `write_note` | `words` | Shows the note, and saves it after the reader's yes |

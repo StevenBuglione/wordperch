@@ -15,7 +15,7 @@ import time
 from collections import Counter
 
 # Fields whose words say what a frame is. Every other text is kept as its length.
-TELLING = {"type", "subtype", "status", "role", "stop_reason", "item_type", "server", "permissionMode", "is_error"}
+TELLING = {"type", "subtype", "sessionUpdate", "stopReason", "status", "role", "stop_reason", "item_type", "server", "permissionMode", "is_error"}
 TELLING_WORD = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,40}$")
 FIELD = re.compile(r"^[A-Za-z_][A-Za-z_]{0,40}$")
 OUR_TOOL = re.compile(r"^(mcp__wordperch__)?[a-z_]{1,40}$")
@@ -29,6 +29,11 @@ KNOWN = {
               *(f"item.{when}/{what}" for when in ("started", "updated", "completed")
                 for what in ("reasoning", "agent_message", "mcp_tool_call", "todo_list", "error")),
               "item.started/tool_call/exec", "item.completed/tool_call/exec", "item.completed/tool_call/wait"},
+    # OpenCode speaks the Agent Client Protocol (plugins/sdk/harness/src/acp.rs). Its adapter reads the first line's and
+    # leaves the second line's alone.
+    "opencode": {"reply", *(f"session/update/{what}" for what in (
+        "agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "config_option_update", "current_mode_update",
+        "available_commands_update", "plan", "session_info_update", "usage_update", "user_message_chunk"))},
 }
 
 
@@ -62,6 +67,10 @@ def shape(value, field=""):
 def kinds(program, frame):
     """What a frame is, in the words of KNOWN."""
     kind = str(frame.get("type"))
+    if program == "opencode":
+        update = (frame.get("params") or {}).get("update") or {}
+        what = f"/{update.get('sessionUpdate')}" if frame.get("method") == "session/update" else ""
+        return [f"{frame['method']}{what}" if frame.get("method") else "an error" if frame.get("error") else "reply"]
     if program == "claude" and kind in ("assistant", "user"):
         content = (frame.get("message") or {}).get("content")
         if kind == "user" and frame.get("isSynthetic") is True and frame.get("parent_tool_use_id") is None \
@@ -124,6 +133,13 @@ class Frames:
 
     def _read(self, frame, at):
         kind = frame.get("type")
+        if self.program == "opencode":
+            update = (frame.get("params") or {}).get("update") or {}
+            if update.get("sessionUpdate") == "agent_thought_chunk":
+                self._think((update.get("content") or {}).get("text") or "", at)
+            elif update.get("sessionUpdate") == "tool_call":
+                self._step(f"tool {str(update.get('title')).removeprefix('wordperch_')}", at)
+            return
         if self.program == "codex":
             item = frame.get("item") or {}
             if kind == "item.completed" and item.get("type") == "reasoning":
@@ -189,6 +205,8 @@ class Local(http.client.HTTPConnection):
 
 def answers(program, command):
     """Whether a container's command answers a question, and isn't a sign-in, an account check or a list of models."""
+    if program == "opencode":
+        return command == ["acp"]
     if program == "claude":
         return "--print" in command and "--json-schema" in command
     return command[:1] == ["exec"]
@@ -213,10 +231,11 @@ def without_a_question(program, command):
 class Tap:
     """Every container the lab's server starts, and the standard output of those that answer."""
 
+
     def __init__(self, path, secret, frames=Frames):
         self.path, self.secret, self.frames = path, secret, frames
         self.lock = threading.Lock()
-        self.launched, self.runs = [], []
+        self.launched, self.runs, self.seen = [], [], set()
         self.problems = []
         self.on = True
         self.thread = threading.Thread(target=self._watch, daemon=True)
@@ -248,18 +267,24 @@ class Tap:
         return json.loads(data) if reply.status == 200 else None
 
     def _watch(self):
-        seen, link = set(), Local(self.path)
+        link = Local(self.path)
         while self.on:
             try:
                 for one in self._ask(link, "/v1.41/containers/json?all=true") or []:
-                    if one["Id"] not in seen and one["State"] == "running":
-                        seen.add(one["Id"])
-                        self._started(one["Id"], time.time())
+                    if one["State"] == "running":
+                        self.found(one["Id"])
             except (OSError, http.client.HTTPException, ValueError) as problem:
                 self.problems.append(type(problem).__name__)
                 link.close()
                 link = Local(self.path)
             time.sleep(.04)
+
+    def found(self, container):
+        with self.lock:
+            if container in self.seen:
+                return
+            self.seen.add(container)
+        self._started(container, time.time())
 
     def _started(self, container, at):
         found = self.get(f"/v1.41/containers/{container}/json")
@@ -268,7 +293,8 @@ class Tap:
         config = found["Config"]
         command = [*(config.get("Entrypoint") or []), *(config.get("Cmd") or [])]
         name = " ".join(command)
-        program = next((one for one in ("claude", "codex") if f"/opt/{one}/" in name), None)
+        self.beside(config, container, at)
+        program = next((one for one in KNOWN if f"/opt/{one}/" in name), None)
         arguments = config.get("Cmd") or []
         if not program:
             return
@@ -281,11 +307,15 @@ class Tap:
         token = re.search(r"Bearer (wpt_[A-Za-z0-9_-]+)", name)
         address = re.search(r"http://[0-9.]+:[0-9]+/mcp", name)
         run = {"container": container, "at": at, "frames": self.frames(program, self.secret), "ended": None,
+               "began": (found.get("State") or {}).get("StartedAt"),
                "token": token and token.group(1), "address": address and address.group(0),
                "network": next(iter((found.get("NetworkSettings") or {}).get("Networks") or {}), None)}
         with self.lock:
             self.runs.append(run)
         threading.Thread(target=self._listen, args=(run,), daemon=True).start()
+
+    def beside(self, config, container, at):
+        """For a lab that also listens to a container that isn't a program (round_lab.py)."""
 
     def _listen(self, run):
         link = Local(self.path, timeout=900)
@@ -300,6 +330,7 @@ class Tap:
             if b" 101 " not in status and b" 200 " not in status:
                 self.problems.append("the listener was refused")
                 return
+            run["listening"] = time.time()
             kept = b""
             while len(head := stream.read(8)) == 8:
                 kept += stream.read(struct.unpack(">I", head[4:])[0])

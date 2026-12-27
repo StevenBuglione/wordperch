@@ -72,7 +72,7 @@ class TidyUpPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final books = SameBooks(api);
     return PhoneOwnerStyle(
-      child: PhoneSettingsPage(context.words.tidyTitle, rides: true, [
+      child: PhoneSettingsPage(context.words.tidyTitle, pictured: true, [
         Live<Untidy>(
           load: books.untidy,
           builder: (context, found, live) => _Found(books, found, live),

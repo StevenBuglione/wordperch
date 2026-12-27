@@ -12,6 +12,7 @@ import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../domain/chat_attachment.dart';
 import '../../domain/chat_draft.dart';
+import '../../domain/chat_projects.dart';
 import '../ask_controller.dart';
 import '../library_session.dart';
 import '../notebook/doors.dart';
@@ -151,7 +152,8 @@ class ChatDesk extends ChangeNotifier {
   bool _placed = true;
   bool get placed => _placed;
   Future<void> get settled => _resting;
-  static bool _new(String key) => key.isEmpty || key.startsWith('book:');
+  static bool _new(String key) =>
+      key.isEmpty || key.startsWith('book:') || projectOf(key) != null;
 
   TextEditingController get draft => chat.draft;
   bool get answering => chat.responding || chat.busy && outgoing != null;
@@ -408,6 +410,7 @@ class ChatDesk extends ChangeNotifier {
   void _show(String key, _Moment saved) {
     _moving = true;
     _key = key;
+    chat.project = projectOf(key);
     _recalled = saved.recalled;
     attachments = saved.attachments;
     queue = saved.queue;
@@ -431,6 +434,7 @@ class ChatDesk extends ChangeNotifier {
   void _blank(String key, [CatalogBook? book]) {
     _moving = true;
     _key = key;
+    chat.project = projectOf(key);
     _recalled = _declined = _chose = _wasAnswering = false;
     attachments = const [];
     queue = const [];
@@ -657,6 +661,18 @@ class ChatDesk extends ChangeNotifier {
     _blank(key, book);
     unawaited(_restore());
     if (book.library.isEmpty) unawaited(_fill(book.id));
+  }
+
+  void startWithin(String project) {
+    final key = projectPlace(project);
+    if (chat.busy || _key == key) return;
+    panel.value = ComposerPanel.none;
+    writing.value = true;
+    _wanted = null;
+    _hold();
+    if (_moments[key] case final saved?) return _show(key, saved);
+    _blank(key);
+    unawaited(_restore());
   }
 
   void begin([CatalogBook? book]) {

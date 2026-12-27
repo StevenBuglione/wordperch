@@ -176,7 +176,7 @@ void main() {
       await tour.tap('Reading mode');
       await tour.tap('Focus');
       await tour.settle();
-      final word = reader.word;
+      final (word, speed) = (reader.word, reader.wpm);
       await photograph(tour, 'focus');
       await tour.tap('More');
       await photograph(tour, 'focus-menu');
@@ -186,7 +186,7 @@ void main() {
       await tour.settle();
       expect(reader.focus, isTrue);
       expect(reader.playing, isFalse);
-      expect(reader.word, word);
+      expect((reader.word, reader.wpm), (word, speed));
     });
   });
 
@@ -228,11 +228,14 @@ void main() {
       await tour.settle();
       await tour.tap('More');
       await photograph(tour, 'listen-menu');
+      final place = (reader.section, reader.offset, reader.wpm);
       await tour.tap('Ask');
       expect(find.byType(ChatRoute), findsOneWidget);
       await tour.tap('Back');
       await tour.settle();
       expect(reader.listening, isTrue);
+      expect(reader.playing, isFalse);
+      expect((reader.section, reader.offset, reader.wpm), place);
     });
   });
 }

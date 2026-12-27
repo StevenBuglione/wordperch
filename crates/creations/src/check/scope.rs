@@ -97,7 +97,7 @@ impl Scope<'_> {
         };
         match choice.kind {
             ChoiceKind::Book => Some(Kind::Book),
-            ChoiceKind::Minutes | ChoiceKind::Number => Some(Kind::Number),
+            ChoiceKind::Minutes | ChoiceKind::Number | ChoiceKind::Lines => Some(Kind::Number),
             ChoiceKind::Weekday => Some(Kind::Text),
             ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection | ChoiceKind::Connection => {
                 self.notes

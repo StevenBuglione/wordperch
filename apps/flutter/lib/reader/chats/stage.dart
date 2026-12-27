@@ -181,7 +181,11 @@ class ChatStageState extends State<ChatStage> {
       if (widget.history) widget.toggleHistory(false);
       if (!lands || landed) return;
       landed = true;
-      final idle = desk.empty && desk.chat.thread == null && !desk.chat.busy;
+      final idle =
+          desk.place.isEmpty &&
+          desk.empty &&
+          desk.chat.thread == null &&
+          !desk.chat.busy;
       if (idle && !desk.unsent) _open(first);
     });
   }

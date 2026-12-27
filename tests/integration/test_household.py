@@ -1795,6 +1795,38 @@ print({str(store)!r})
             with self.assertRaisesRegex(RuntimeError, "archive link"):
                 helper["main"]("check", "fixture", 202, "0.1.0", {})
 
+    def test_an_archive_whose_signing_ran_out_is_signed_again_and_never_installed(self):
+        import plistlib
+        from datetime import datetime
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        archive = self.root / "WordPerchReleases/fixture-201"
+        app = archive / "WordPerch.xcarchive/Products/Applications/WordPerch.app"
+        app.mkdir(parents=True)
+        (archive / "build.exit").write_text("0")
+        (app / "WordPerch").write_bytes(b"synthetic")
+        (app / "Info.plist").write_bytes(plistlib.dumps(dict(
+            CFBundleIdentifier="com.wordperch.app", CFBundleVersion="201", CFBundleShortVersionString="0.1.0",
+            CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="WordPerch")))
+        profile = dict(TeamIdentifier=["TEAM"], ProvisionedDevices=["phone"])
+        def answer(command, **_):
+            return plistlib.dumps(profile if command[0] == "security" else {
+                "com.apple.developer.team-identifier": "TEAM", "application-identifier": "TEAM.com.wordperch.app"})
+        config = dict(team="TEAM", udid="phone")
+        with patch.object(Path, "home", return_value=self.root), patch("subprocess.check_output", side_effect=answer), \
+                patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)), \
+                patch.dict(helper["main"].__globals__, install=lambda *_: self.fail("installed")):
+            profile["ExpirationDate"] = datetime(2999, 1, 1)
+            helper["main"]("check", "fixture", 201, "0.1.0", config)
+            profile["ExpirationDate"] = datetime(2020, 1, 1)
+            with self.assertRaisesRegex(RuntimeError, "Expired iPhone provisioning profile"):
+                helper["main"]("install", "fixture", 201, "0.1.0", config)
+            self.assertTrue(archive.exists())
+            with self.assertRaises(SystemExit) as again:
+                helper["main"]("check", "fixture", 201, "0.1.0", config)
+        self.assertEqual(42, again.exception.code)
+        self.assertFalse(archive.exists())
+        self.assertEqual(1, len(list(archive.parent.glob("fixture-201.expired-*/build.exit"))))
+
     def test_running_signing_job_is_rejoined_and_failed_build_is_preserved(self):
         import plistlib
         from subprocess import CompletedProcess
@@ -2191,7 +2223,7 @@ print({str(store)!r})
         with patch.dict(self.h["iphone"].__globals__, run=lambda *a, **kw: self.fail("unexpected build"),
                         output=lambda *_: "0.1.0", iphone_config=lambda: dict(mac="tester@mac")), \
                 patch("subprocess.run", side_effect=[subprocess.CompletedProcess([], code)
-                                                     for code in (42, 0)]) as remote:
+                                                     for code in (42, 0, 1)]) as remote:
             self.h["iphone"](202, install=True)
             self.assertIn("remote_main('check',", remote.call_args_list[0].kwargs["input"])
             self.assertIn("remote_main('current',", remote.call_args_list[1].kwargs["input"])
@@ -2207,9 +2239,81 @@ print({str(store)!r})
             built.append(opts["env"]["WORDPERCH_ARCHIVE_COMMIT"])
         with patch.dict(self.h["iphone"].__globals__, run=capture, output=lambda *_: "0.1.0",
                         iphone_config=lambda: config), patch("subprocess.run", side_effect=[
-                            CompletedProcess([], code) for code in (42, 42, 0, 0)]):
+                            CompletedProcess([], code) for code in (42, 42, 0, 0, 1)]):
             self.h["iphone"](202, install=True)
         self.assertEqual([sha], built)
+
+    def test_the_day_the_phones_signing_runs_out_is_remembered_and_said_two_weeks_before(self):
+        from datetime import datetime, timedelta, timezone
+        sha = "a" * 40
+        self.h["stage"](202, sha, self.root / "server", self.root / "web", self.root / "app.apk")
+        self.h["select"](self.h["release"](202))
+        now = datetime.now(timezone.utc)
+        config = dict(mac="tester@mac", team="X" * 10, udid="a" * 24)
+
+        def asked(until, code=0):
+            def mac(*_, **opts):
+                signing = "remote_main('signing'," in opts["input"]
+                return subprocess.CompletedProcess([], code if signing else 0, until + "\n" if signing else None)
+            with patch.dict(self.h["iphone"].__globals__, output=lambda *_: "0.1.0", iphone_config=lambda: config), \
+                    patch("subprocess.run", side_effect=mac), patch("builtins.print") as said:
+                self.h["iphone"](202, status_only=True)
+            return " ".join(str(call.args[0]) for call in said.call_args_list)
+
+        kept = self.root / "iphone-signing.json"
+        self.assertIsNone(self.h["signing_notice"]())
+        self.assertEqual("", asked("", 1))
+        self.assertEqual("", asked("not a day"))
+        self.assertFalse(kept.exists())
+        self.assertEqual("", asked((now + timedelta(days=200)).isoformat()))
+        self.assertEqual(202, json.loads(kept.read_text())["build"])
+        self.assertEqual(0, kept.stat().st_mode & 0o077)
+        self.assertIn("runs out in 9 days, on ", asked((now + timedelta(days=9, hours=1)).isoformat()))
+        self.assertIn("runs out in 9 days", asked("", 1), "a Mac that can't tell changes nothing")
+
+        until = datetime(2027, 3, 20, 12, tzinfo=timezone.utc)
+        asked(until.isoformat())
+        for before, words in [(timedelta(days=14, hours=1), None), (timedelta(days=14), "in 14 days, on 20 March 2027"),
+                              (timedelta(days=1, hours=5), "in 1 day,"), (timedelta(hours=5), "runs out today"),
+                              (-timedelta(days=2), "ran out on 20 March 2027, so the app no longer opens")]:
+            notice = self.h["signing_notice"](until - before)
+            self.assertIn(words, notice) if words else self.assertIsNone(notice)
+        kept.write_text("{}")
+        self.assertIsNone(self.h["signing_notice"]())
+
+    def test_status_and_dry_run_say_when_the_signing_runs_out_without_the_mac(self):
+        from datetime import datetime, timedelta, timezone
+        until = datetime.now(timezone.utc) + timedelta(days=5, hours=1)
+        (self.root / "iphone-signing.json").write_text(json.dumps({"build": 200, "until": until.isoformat()}))
+        contacted = Mock(side_effect=AssertionError("The Mac was contacted"))
+        same = dict(run=lambda *_: None, output=lambda *args: "" if args[1] == "status" else "new", iphone=contacted,
+                    iphone_config=lambda: {}, ready=lambda: None, verify_private_reader=lambda: None)
+        with patch.dict(self.h["update"].__globals__, same):
+            for server_only in (False, True):
+                plan = []
+                self.h["update"](server_only, plan.append, dry_run=True)
+                self.assertEqual(not server_only, any("signing runs out in 5 days" in line for line in plan), plan)
+            with patch("builtins.print") as said:
+                self.h["status"](False)
+        self.assertTrue(any("signing runs out in 5 days" in str(call.args[0]) for call in said.call_args_list))
+
+    def test_the_mac_tells_only_the_day_an_archives_signing_runs_out(self):
+        import contextlib
+        import io
+        import plistlib
+        from datetime import datetime
+        helper = runpy.run_path(str(ROOT / "tools/release/ios-device.py"))
+        said = io.StringIO()
+        profile = plistlib.dumps(dict(ExpirationDate=datetime(2027, 3, 20, 12), TeamIdentifier=["PRIVATE"]))
+        with patch.object(Path, "home", return_value=self.root), contextlib.redirect_stdout(said), \
+                patch("subprocess.check_output", return_value=profile), \
+                patch("subprocess.run", side_effect=AssertionError("The phone was contacted")):
+            helper["main"]("signing", "fixture", 201, "0.1.0", {})
+            self.assertEqual("", said.getvalue())
+            (self.root / "WordPerchReleases/fixture-201/WordPerch.xcarchive/Products/Applications/WordPerch.app").mkdir(
+                parents=True)
+            helper["main"]("signing", "fixture", 201, "0.1.0", {})
+        self.assertEqual("2027-03-20T12:00:00+00:00\n", said.getvalue())
 
 
 if __name__ == "__main__":

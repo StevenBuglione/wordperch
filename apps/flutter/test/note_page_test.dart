@@ -6,10 +6,12 @@ import 'package:wordperch_playground/data/notebook/page_writer.dart';
 import 'package:wordperch_playground/domain/notebook/block.dart';
 import 'package:wordperch_playground/domain/notebook/note_page.dart';
 import 'package:wordperch_playground/reader/components.dart';
+import 'package:wordperch_playground/reader/composer/composer.dart';
 import 'package:wordperch_playground/reader/notebook/page/picture.dart';
 import 'package:wordperch_playground/reader/notebook/page/tools.dart';
 import 'package:wordperch_playground/reader/notebook/page/view.dart';
 import 'package:wordperch_playground/reader/notebook/stage.dart';
+import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'support/phone_tour.dart';
 
@@ -395,7 +397,71 @@ void main() {
     },
   );
 
-  testWidgets('tapping a picture opens its words', (tester) async {
+  Future<void> toPicture(WidgetTester tester, PhoneTour tour) async {
+    await tester.scrollUntilVisible(
+      find.byType(PagePicture),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(NotePageView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tour.settle();
+    await Scrollable.ensureVisible(
+      tester.element(find.byType(PagePicture)),
+      alignment: .3,
+    );
+    await tour.settle();
+  }
+
+  testWidgets('a picture says what it rests on, and that opens the book', (
+    tester,
+  ) async {
+    await open(tester, 'trust', (tour, desk) async {
+      await toPicture(tester, tour);
+      final source = find.bySemanticsLabel('Chapter 1. Open in the book');
+      expect(source, findsOneWidget);
+      await tester.ensureVisible(source.last);
+      await tour.settle();
+      await tester.tap(source.last);
+      await tour.settle(40);
+      expect(find.byType(ReadingPage), findsOneWidget);
+    });
+  });
+
+  testWidgets('a kept picture goes with a question about it', (tester) async {
+    await open(tester, 'trust', (tour, desk) async {
+      await toPicture(tester, tour);
+      final page = writer().page!.card.id;
+      final drawn = blocks().firstWhere((b) => b.kind == LineKind.picture);
+      await tester.tap(find.byType(PagePicture));
+      await tour.settle(20);
+      await tour.tap('Ask about this');
+      await tour.settle(40);
+      expect(find.text('What holds her to the map'), findsOneWidget);
+      final chat = tester.widget<Composer>(find.byType(Composer).last).desk;
+      final sent = chat.attachments.single;
+      expect(sent.context!['locator'], '$page/${drawn.id}');
+      expect(sent.context!['label'], 'Picture on “Why Mara trusts the map”');
+      expect(sent.context!['book'], 'test');
+      expect(sent.body, contains('The ferryman doubts it.'));
+      expect(sent.body, contains('Out of date'));
+      expect(sent.body, contains('counting the hours'));
+      expect(chat.chat.book?.id, 'test');
+      await tour.tap('Back');
+      await tour.settle(20);
+      final view = tester.widget<NotePageView>(find.byType(NotePageView).last);
+      expect(view.doors.live!.active, isFalse);
+      expect(writer().page!.card.id, page);
+      expect(find.byType(PagePicture), findsOneWidget);
+    });
+  });
+
+  testWidgets('a picture opens large, and its words can change', (
+    tester,
+  ) async {
     await open(tester, 'trust', (tour, desk) async {
       await tester.scrollUntilVisible(
         find.byType(PagePicture),
@@ -411,6 +477,8 @@ void main() {
       await tester.tapAt(
         tester.getTopLeft(find.byType(PagePicture)) + const Offset(60, 20),
       );
+      await tour.settle(20);
+      await tour.tap('Change the words');
       await tour.settle(20);
       final name = find.byWidgetPredicate(
         (widget) =>

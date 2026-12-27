@@ -304,6 +304,7 @@ pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'st
     type AiConsents: wordperch_intelligence_api::consents::ConsentsCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiLedger: wordperch_intelligence_api::gate::ledger::LedgerCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiPreferences: wordperch_intelligence_api::preferences::PreferencesCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiProjects: wordperch_intelligence_api::projects::ProjectsCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiSettings: wordperch_intelligence_api::settings::SettingsCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiSpaces: wordperch_intelligence_api::spaces::SpacesCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiStudyModel: wordperch_intelligence_api::study::model::ModelCalls<wordperch_store::Sqlite, Self::Ai>;
@@ -488,6 +489,7 @@ impl Services for Tested {
     type AiConsents = wordperch_intelligence::Intelligence;
     type AiLedger = wordperch_intelligence::Intelligence;
     type AiPreferences = wordperch_intelligence::Intelligence;
+    type AiProjects = wordperch_intelligence::Intelligence;
     type AiSettings = wordperch_intelligence::Intelligence;
     type AiSpaces = wordperch_intelligence::Intelligence;
     type AiStudyModel = wordperch_intelligence::Intelligence;

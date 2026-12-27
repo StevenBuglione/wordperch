@@ -41,6 +41,7 @@ typedef ReadAt =
       String? href,
       ReaderCitation? citation,
     ]);
+typedef HearFrom = void Function(CatalogBook book, ReaderPlace from);
 typedef TalkPage = ({ReaderPlace place, VoiceDeeds deeds});
 typedef TalkReason = ({VoicePurpose purpose, ReaderPlace place});
 typedef _Face = ({
@@ -75,7 +76,7 @@ class LiveTalk extends ChangeNotifier
   }
   final ChatDesk desk;
   final ReadAt? read;
-  final ValueChanged<CatalogBook>? listen;
+  final HearFrom? listen;
   final TalkPage? Function()? page;
   final ValueChanged<VoiceDeeds?>? ended;
   final ValueChanged<Speaks>? cutOff;
@@ -452,15 +453,12 @@ class LiveTalk extends ChangeNotifier
     final hands = deeds?.hands, about = book;
     unawaited(end());
     if (readsFrom == null) return;
+    final from = (href: readsFrom.href, offset: readsFrom.offset);
     if (hands is! SessionHands) {
-      if (about != null) listen?.call(about);
+      if (about != null) listen?.call(about, from);
       return;
     }
-    unawaited(_readOn(hands, (href: readsFrom.href, offset: readsFrom.offset)));
-  }
-
-  Future<void> _readOn(ReaderHands hands, ReaderPlace from) async {
-    if (await hands.go(from)) await hands.play();
+    unawaited(hands.readOn(from));
   }
 
   void _drop({bool aloud = false}) {
@@ -668,6 +666,13 @@ class LiveTalk extends ChangeNotifier
   void showCaptions({required bool on}) {
     captions = on;
     notifyListeners();
+  }
+
+  void readContents() {
+    final open = deeds?.chapterList;
+    if (open == null) return;
+    minimise();
+    open();
   }
 
   Future<void> readSource(StageEvent source) async {

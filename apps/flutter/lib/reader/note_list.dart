@@ -7,6 +7,8 @@ import '../data/catalog.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../kit.dart';
+import '../ui/unbroken.dart';
+import '../ui/worded_end.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
@@ -218,7 +220,9 @@ class NoteCover extends StatelessWidget {
                 padding: const EdgeInsets.all(5),
                 child: Align(
                   alignment: AlignmentDirectional.bottomStart,
-                  child: text(note.book, width * .15, lines: 3, book: true),
+                  child: MediaQuery.withNoTextScaling(
+                    child: text(note.book, width * .15, lines: 3, book: true),
+                  ),
                 ),
               ),
             ),
@@ -248,6 +252,7 @@ class _NoteRow extends StatelessWidget {
     final d = displayOf(context), tv = d.couch, t = Tones.of(context);
     final hasCover = !dense && session != null && n.note['bookId'] != null;
     final width = tv ? 64.0 : 45.0;
+    final tall = !tv && stacksRows(context);
     final icon = switch (n.category) {
       NoteCategory.highlight => Icons.border_color_outlined,
       NoteCategory.note => Icons.sticky_note_2_outlined,
@@ -271,7 +276,8 @@ class _NoteRow extends StatelessWidget {
         color: active ? t.ink.withValues(alpha: .165) : null,
         borderRadius: BorderRadius.circular(tv ? 24 : 18),
       ),
-      child: Row(
+      child: _Beside(
+        stacked: tall && hasCover && !same,
         spacing: tv ? 22 : 15,
         children: [
           if (checked != null)
@@ -291,36 +297,37 @@ class _NoteRow extends StatelessWidget {
                     ),
                   )
                 : NoteCover(session!, n, width),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: tv ? 10 : 6,
-              children: [
-                Row(
-                  spacing: tv ? 10 : 6,
-                  children: [
-                    if (!same || !hasCover)
-                      WpGlyph(icon, size: tv ? 24 : 15, color: t.secondary),
-                    Expanded(
-                      child: text(
-                        [
-                          n.book,
-                          if (n.location.isNotEmpty) n.placeIn(context.words),
-                        ].join('  ·  '),
-                        tv ? 22 : 13,
-                        lines: 1,
-                        color: muted,
-                      ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: tv ? 10 : 6,
+            children: [
+              Row(
+                spacing: tv ? 10 : 6,
+                children: [
+                  if (!same || !hasCover)
+                    WpGlyph(icon, size: tv ? 24 : 15, color: t.secondary),
+                  Expanded(
+                    child: text(
+                      [
+                        n.book,
+                        if (n.location.isNotEmpty) n.placeIn(context.words),
+                      ].join('  ·  '),
+                      tv ? 22 : 13,
+                      lines: tall ? null : 1,
+                      color: muted,
                     ),
-                    if (pinned)
-                      WpGlyph(
-                        Icons.bookmark,
-                        size: tv ? 25 : 15,
-                        semanticLabel: context.words.notesPinned,
-                      ),
-                  ],
-                ),
+                  ),
+                  if (pinned)
+                    WpGlyph(
+                      Icons.bookmark,
+                      size: tv ? 25 : 15,
+                      semanticLabel: context.words.notesPinned,
+                    ),
+                ],
+              ),
+              Unbroken.of(
+                context,
                 Text(
                   n.brief,
                   style:
@@ -334,29 +341,72 @@ class _NoteRow extends StatelessWidget {
                             ? FontStyle.italic
                             : null,
                       ),
-                  maxLines: dense ? 1 : 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: tall
+                      ? null
+                      : dense
+                      ? 1
+                      : 2,
+                  overflow: tall ? null : TextOverflow.ellipsis,
                 ),
-                if (n.author.isNotEmpty)
-                  text(
-                    context.words.notesAddedBy(n.author),
-                    tv ? 22 : 13,
-                    lines: 2,
-                    color: muted,
-                  ),
-                if (n.elsewhere)
-                  text(
-                    context.words.notesAnchoredElsewhere,
-                    tv ? 22 : 13,
-                    color: muted,
-                  ),
-              ],
-            ),
+              ),
+              if (n.author.isNotEmpty)
+                text(
+                  context.words.notesAddedBy(n.author),
+                  tv ? 22 : 13,
+                  lines: tall ? null : 2,
+                  color: muted,
+                ),
+              if (n.elsewhere)
+                text(
+                  context.words.notesAnchoredElsewhere,
+                  tv ? 22 : 13,
+                  color: muted,
+                ),
+            ],
           ),
-          if (d.mobile && !dense && checked == null)
+          if (d.mobile && !dense && checked == null && !tall)
             WpGlyph(Icons.chevron_right, size: 16, color: t.secondary),
         ],
       ),
+    );
+  }
+}
+
+class _Beside extends StatelessWidget {
+  const _Beside({
+    required this.stacked,
+    required this.spacing,
+    required this.children,
+  });
+  final bool stacked;
+  final double spacing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = children.indexWhere((child) => child is Column);
+    if (!stacked) {
+      return Row(
+        spacing: spacing,
+        children: [
+          for (final (i, child) in children.indexed)
+            i == words ? Expanded(child: child) : child,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Row(
+          spacing: spacing,
+          children: [
+            for (final (i, child) in children.indexed)
+              if (i != words) child,
+          ],
+        ),
+        children[words],
+      ],
     );
   }
 }
@@ -378,7 +428,7 @@ class _RecentNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final tv = d.couch;
+    final tv = d.couch, tall = !tv && stacksRows(context);
     return Container(
       padding: EdgeInsets.symmetric(
         vertical: tv
@@ -398,7 +448,8 @@ class _RecentNote extends StatelessWidget {
           ),
         ),
       ),
-      child: Row(
+      child: _Beside(
+        stacked: tall,
         spacing: tv ? 30 : 16,
         children: [
           Stack(
@@ -456,52 +507,50 @@ class _RecentNote extends StatelessWidget {
               ),
             ],
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 4,
-              children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              text(
+                note.name,
+                tv
+                    ? 32
+                    : d.mobile
+                    ? compact
+                          ? 17
+                          : 20
+                    : 21,
+                bold: true,
+                tracking: -.45,
+                lines: tall ? null : 2,
+              ),
+              text(
+                note.shelfIn(context.words),
+                tv
+                    ? 25
+                    : d.mobile && !compact
+                    ? 17
+                    : 16,
+                phone: compact ? PhoneText.second : PhoneText.body,
+                lines: tall ? null : 2,
+                color: muted,
+              ),
+              if (note.author.isNotEmpty)
                 text(
-                  note.name,
-                  tv
-                      ? 32
-                      : d.mobile
-                      ? compact
-                            ? 17
-                            : 20
-                      : 21,
-                  bold: true,
-                  tracking: -.45,
-                  lines: 2,
-                ),
-                text(
-                  note.shelfIn(context.words),
-                  tv
-                      ? 25
-                      : d.mobile && !compact
-                      ? 17
-                      : 16,
-                  phone: compact ? PhoneText.second : PhoneText.body,
-                  lines: 2,
+                  context.words.notesAddedBy(note.author),
+                  tv ? 22 : 14,
+                  lines: tall ? null : 2,
                   color: muted,
+                  phone: PhoneText.second,
                 ),
-                if (note.author.isNotEmpty)
-                  text(
-                    context.words.notesAddedBy(note.author),
-                    tv ? 22 : 14,
-                    lines: 2,
-                    color: muted,
-                    phone: PhoneText.second,
-                  ),
-                if (note.elsewhere)
-                  text(
-                    context.words.notesAnchoredElsewhere,
-                    tv ? 22 : 14,
-                    color: muted,
-                    phone: PhoneText.second,
-                  ),
-              ],
-            ),
+              if (note.elsewhere)
+                text(
+                  context.words.notesAnchoredElsewhere,
+                  tv ? 22 : 14,
+                  color: muted,
+                  phone: PhoneText.second,
+                ),
+            ],
           ),
           if (pinned)
             WpGlyph(

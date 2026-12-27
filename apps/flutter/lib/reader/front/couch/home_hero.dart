@@ -138,6 +138,17 @@ class _HomeHeroState extends State<HomeHero> {
     return book.status != 'finished' && percent > 0 && percent < 100;
   }
 
+  List<String> _standing(CatalogBook book, ReadingSpot? saved, HereTime? here) {
+    final onButton = widget.listen != null && here?.time != null;
+    return switch (book.recording) {
+      final copy? when copy.latest && copy.playable && onButton => [
+        if (copy.narrator case final reader?)
+          context.words.listenReadBy(reader),
+      ],
+      _ => HomeOpening.standing(context, book, saved),
+    };
+  }
+
   Future<void> _test(CatalogBook book) async {
     final round = widget.evening.round;
     if (round == null) return;
@@ -186,6 +197,7 @@ class _HomeHeroState extends State<HomeHero> {
       final spot = widget.session.readingSpot.value;
       final (:book, :reason) = widget.books[_at];
       final saved = spot?.book.id == book.id ? spot : null;
+      final here = HereTime.listening(context, book, percent: saved?.percent);
       return CouchEdge(
         LogicalKeyboardKey.arrowLeft,
         child: CouchBand(
@@ -204,7 +216,7 @@ class _HomeHeroState extends State<HomeHero> {
                     first: (_, tale) => [?book.author, ...tale.genres],
                     second: (context, tale) => [
                       if (_begun(book, saved))
-                        ...HomeOpening.standing(context, book, saved)
+                        ..._standing(book, saved, here)
                       else ...[
                         if (tale.year case final year?) yearName(context, year),
                         if (book.recording case final copy?)
@@ -223,11 +235,7 @@ class _HomeHeroState extends State<HomeHero> {
                         book,
                         read: widget.read,
                         listen: widget.listen,
-                        here: HereTime.listening(
-                          context,
-                          book,
-                          percent: saved?.percent,
-                        ),
+                        here: here,
                         stopped: false,
                         about: () => widget.details(book),
                         evening: _choices(context, book),

@@ -10,7 +10,7 @@ typedef CoverFetch = Future<SizedCover> Function(String id, CoverSize size);
 class _Held {
   _Held(this.size);
   CoverSize size;
-  bool sent = false, failed = false;
+  bool sent = false, failed = false, none = false;
   int weight = 0;
   late final Future<MemoryImage?> picture;
 }
@@ -31,6 +31,8 @@ class HeldCovers {
 
   ResizeImage? last(String id) => _shown[id];
 
+  bool none(String id) => _held[id]?.any((one) => one.none) ?? false;
+
   void remember(String id, ResizeImage image) {
     if (!_held.containsKey(id)) return;
     final prior = _shown[id];
@@ -43,6 +45,7 @@ class HeldCovers {
     _held[id] = [
       _Held(CoverSize.whole)
         ..sent = true
+        ..none = image == null
         ..picture = Future.value(image),
     ];
     if (image == null) {
@@ -103,7 +106,10 @@ class HeldCovers {
       held.failed = true;
       return _other(all);
     }
-    if (bytes == null || bytes.isEmpty) return null;
+    if (bytes == null || bytes.isEmpty) {
+      held.none = true;
+      return null;
+    }
     held.weight = bytes.length;
     return MemoryImage(bytes);
   }

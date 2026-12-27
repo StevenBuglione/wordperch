@@ -154,6 +154,8 @@ struct Preferences {
     keep_notes: bool,
     #[serde(default)]
     ask_about_chapters: Option<bool>,
+    #[serde(default)]
+    look_for_books: Option<bool>,
 }
 
 fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
@@ -195,6 +197,9 @@ fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
     }
     if let Some(chosen) = p.ask_about_chapters {
         out.insert("askAboutChapters".into(), Value::Bool(chosen));
+    }
+    if let Some(agreed) = p.look_for_books {
+        out.insert("lookForBooks".into(), Value::Bool(agreed));
     }
     if let Some(model) = p.open_router_free_model {
         out.insert("openRouterFreeModel".into(), Value::String(model));

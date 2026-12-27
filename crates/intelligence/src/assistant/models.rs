@@ -11,7 +11,7 @@ use wordperch_store::{Error, Result, Sqlite};
 
 use crate::gate::{self, Gated};
 use crate::preferences;
-use wordperch_intelligence_api::assistant::models::{Chat, Filled, Form, TIDY};
+use wordperch_intelligence_api::assistant::models::{Chat, Filled, Form, PLACE, TIDY};
 
 use crate::tasks::model::TaskProvider;
 use wordperch_providers_api::task::{Draft, TaskRequest, TaskResult, Turn};
@@ -19,10 +19,10 @@ use wordperch_providers_api::task::{Draft, TaskRequest, TaskResult, Turn};
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
 fn offered_as(task: &str) -> &str {
-    if task == TIDY { "ask" } else { task }
+    if matches!(task, TIDY | PLACE) { "ask" } else { task }
 }
 
-const TASKS: [&str; 10] = [
+const TASKS: [&str; 11] = [
     "explain",
     "ask",
     "recap",
@@ -33,6 +33,7 @@ const TASKS: [&str; 10] = [
     "chapter_summary",
     "conversation",
     TIDY,
+    PLACE,
 ];
 
 pub struct Choice<P: Hosts<Sqlite>> {
@@ -296,6 +297,7 @@ impl Runner<'_> {
             earlier: chat.history.turns,
             left_out: chat.history.left_out,
             about: chat.about,
+            several: chat.several,
             known: chat.known,
             notes: chat.notes,
             prose: true,

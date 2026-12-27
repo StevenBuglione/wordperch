@@ -32,6 +32,7 @@ class TvHeard extends StatefulWidget {
     required this.leave,
     required this.goBack,
     this.instead,
+    this.about,
     super.key,
   });
   final LibrarySession session;
@@ -39,7 +40,7 @@ class TvHeard extends StatefulWidget {
   final CatalogBook jacket;
   final VoidCallback close, leave;
   final bool Function() goBack;
-  final ValueChanged<CatalogBook>? instead;
+  final ValueChanged<CatalogBook>? instead, about;
 
   @override
   State<TvHeard> createState() => _TvHeardState();
@@ -217,20 +218,24 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           value: speedSaid(words, book.rate),
           icon: Icons.speed,
           symbol: null,
-          run: () => unawaited(_speed(context)),
+          run: (button) => unawaited(_speed(button)),
         ),
         (
           name: words.readerListenSleepTimer,
           value: sleepLabel(book.sleep, words),
           icon: CornerIcons.sleep,
           symbol: null,
-          run: () => unawaited(_sleep(context)),
+          run: (button) => unawaited(_sleep(button)),
         ),
       ]
       ..panels = heardPanels(
         words,
         book,
         close: widget.close,
+        about: switch ((book.shelved, widget.about)) {
+          (final shelved?, final about?) => () => about(shelved),
+          _ => null,
+        },
         music: switch (book.music) {
           final music? when music.offered => () => unawaited(
             openCouchMusic(context, music),

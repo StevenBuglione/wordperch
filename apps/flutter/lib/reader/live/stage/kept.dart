@@ -28,6 +28,7 @@ String keptSource(BuildContext context, Json moment) {
 }
 
 typedef KeepPicture = Future<void> Function(BuildContext context, Json picture);
+typedef KeptAct = (String label, IconData icon, VoidCallback run);
 
 void openKept(
   BuildContext context,
@@ -35,12 +36,15 @@ void openKept(
   CoverTint? colors,
   int at, {
   KeepPicture? keep,
+  List<KeptAct> acts = const [],
+  VoidCallback? visit,
 }) => unawaited(
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       transitionDuration: motion(context, 320),
       reverseTransitionDuration: motion(context, 220),
-      pageBuilder: (_, _, _) => _KeptPages(moments, colors, at, keep),
+      pageBuilder: (_, _, _) =>
+          _KeptPages(moments, colors, at, keep, acts, visit),
       transitionsBuilder: (_, shown, _, child) =>
           FadeTransition(opacity: shown, child: child),
     ),
@@ -196,11 +200,20 @@ class _KeptPictureState extends State<_KeptPicture> {
 }
 
 class _KeptPages extends StatefulWidget {
-  const _KeptPages(this.moments, this.colors, this.first, this.keep);
+  const _KeptPages(
+    this.moments,
+    this.colors,
+    this.first,
+    this.keep,
+    this.acts,
+    this.visit,
+  );
   final List<Json> moments;
   final CoverTint? colors;
   final int first;
   final KeepPicture? keep;
+  final List<KeptAct> acts;
+  final VoidCallback? visit;
 
   @override
   State<_KeptPages> createState() => _KeptPagesState();
@@ -215,10 +228,55 @@ class _KeptPagesState extends State<_KeptPages> {
     super.dispose();
   }
 
+  VoidCallback _leaving(VoidCallback run) => () {
+    Navigator.of(context).pop();
+    run();
+  };
+
+  Widget _source(String source, Tones tone) {
+    final line = Text(
+      source,
+      style: type(
+        15,
+        weight: widget.visit == null ? null : FontWeight.w500,
+        color: widget.visit == null ? tone.secondary : tone.accent,
+        height: 1.3,
+      ),
+    );
+    return switch (widget.visit) {
+      null => line,
+      final visit => Press(
+        source,
+        _leaving(visit),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1,
+            child: line,
+          ),
+        ),
+        grow: false,
+        radius: 8,
+      ),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
     final edge = MediaQuery.paddingOf(context);
+    final keep = widget.keep;
+    final acts = <KeptAct>[
+      if (keep != null)
+        (
+          context.words.answerKeep,
+          Icons.edit_note,
+          () => unawaited(keep(context, widget.moments[pages.page!.round()])),
+        ),
+      for (final (label, icon, run) in widget.acts)
+        (label, icon, _leaving(run)),
+    ];
     return Material(
       color: tone.navigationCanvas,
       child: Stack(
@@ -246,29 +304,25 @@ class _KeptPagesState extends State<_KeptPages> {
                       left: StageLook.margin,
                       right: StageLook.margin,
                       bottom: edge.bottom + 16,
-                      child: Text(
-                        source,
-                        style: type(15, color: tone.secondary, height: 1.3),
-                      ),
+                      child: _source(source, tone),
                     ),
                 ],
               );
             },
           ),
-          if (widget.keep case final keep?)
+          if (acts.isNotEmpty)
             Positioned(
               top: edge.top + 8,
               left: 16,
               child: GlassSurface(
                 radius: UiCorner.group,
                 overArtwork: true,
-                child: circle(
-                  context.words.answerKeep,
-                  Icons.edit_note,
-                  () => unawaited(
-                    keep(context, widget.moments[pages.page!.round()]),
-                  ),
-                  flat: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (label, icon, run) in acts)
+                      circle(label, icon, run, flat: true),
+                  ],
                 ),
               ),
             ),

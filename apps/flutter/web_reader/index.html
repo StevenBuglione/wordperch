@@ -41,7 +41,7 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0A0A0B; }
     html.paper, html.paper body { background: #F4F1EA; }
     html.contrast, html.contrast body { background: #000; }
-    html.installed:not(.paper), html.installed:not(.paper) body { background: #151518; }
+    html.installed:not(.paper, .contrast), html.installed:not(.paper, .contrast) body { background: #151518; }
     html.tall, html.tall body { overflow: visible !important; }
     html.tall { height: var(--screen) !important; }
     html.tall body, html.tall #opening, html.tall #recovery { height: var(--screen) !important; bottom: auto !important; }
@@ -49,11 +49,11 @@
     #opening, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
     html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
     html.contrast #opening, html.contrast #recovery { background: #000; color: #fff; }
-    html.installed:not(.paper) #opening, html.installed:not(.paper) #recovery { background: #151518; }
+    html.installed:not(.paper, .contrast) #opening, html.installed:not(.paper, .contrast) #recovery { background: #151518; }
     #opening { overflow: hidden; pointer-events: none; }
     #opening > *, #opening .stage > * { position: absolute; }
     #opening canvas { inset: 0; width: 100%; height: 100%; }
-    #opening .stage { left: 0; top: 0; width: 0; height: 0; }
+    #opening .stage { left: 0; top: 0; width: 0; height: 0; visibility: hidden; }
     #opening svg { left: -198.66px; top: -201.74px; width: 397.32px; height: 233.31px; overflow: visible; transform-origin: 198.66px 201.74px; }
     #opening .light { left: -330px; top: -420px; width: 660px; height: 720px;
       background: radial-gradient(closest-side, var(--glow), var(--glow2) 40%, transparent) 0 0, radial-gradient(190px 88px at 330px 414px, var(--heart), var(--heart2) 42%, transparent) 0 0; }
@@ -72,7 +72,7 @@
     #opening .bird, #opening .line, #opening .more, #opening .rays, #opening .motes { opacity: 0; }
     #opening .line { scroll-margin-top: env(safe-area-inset-top); left: 50%; width: 132px; height: 3px; margin-left: -66px; border-radius: 2px; background: var(--track); overflow: hidden; }
     #opening .line i { display: block; height: 100%; border-radius: 2px; background: var(--fill); transform: translateX(-100%); transition: transform .5s ease-out; }
-    #opening .words { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #words { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     @media (prefers-reduced-motion: reduce) { #opening .line i { transition: none; } }
     #recovery[open] { box-sizing: border-box; border: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
@@ -97,7 +97,7 @@
       page.toggle('paper', mode === 'PAPER');
       page.toggle('contrast', mode === 'CONTRAST');
       if (installed && !document.documentElement.style.background) {
-        document.querySelector('meta[name="theme-color"]').content = mode === 'PAPER' ? '#f4f1ea' : '#151518';
+        document.querySelector('meta[name="theme-color"]').content = mode === 'PAPER' ? '#f4f1ea' : mode === 'CONTRAST' ? '#000000' : '#151518';
       }
     };
     try { wordperchLook(localStorage.getItem('wordperch.mode')); } catch (e) { wordperchLook(null); }
@@ -164,8 +164,8 @@
     </div>
     <canvas aria-hidden="true"></canvas>
     <div class="line" aria-hidden="true"><i></i></div>
-    <div class="words" role="status">WordPerch is opening</div>
   </div>
+  <div id="words" aria-live="polite"></div>
   <script>
     // The opening. The book is drawn by the page itself at once. A worker then plays one of the scenes over it, so the
     // app's start can't hold it up. The page's own bird lands on the book instead where that isn't possible, where the
@@ -225,6 +225,8 @@
       }
       function settle() {
         const place = seat();
+        // Until now it is in the corner, and a browser may already have painted that.
+        stage.style.visibility = 'visible';
         stage.style.transform = `translate(${place.x}px, ${place.y}px) scale(${place.scale})`;
         line.style.top = place.y + 58 * place.scale + 'px';
         worker?.postMessage({ place });
@@ -372,6 +374,17 @@
           return answer;
         };
       }
+
+      // A screen reader drops what is on the page before it has loaded, and what it was about to say when the focus moves. So
+      // the words come once the app has taken the focus, or when the wait is long. They outlast the opening by a second, so a
+      // short one is heard too. Orca takes role="status" for the browser's own status bar and stays silent.
+      const words = document.getElementById('words'), wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const [open, focused] = ['load', 'focusin'].map(name => new Promise(resolve => addEventListener(name, resolve, { once: true })));
+      open.then(() => Promise.race([focused.then(() => wait(150)), wait(2000)])).then(() => {
+        if (document.getElementById('recovery').open) return;
+        words.textContent = 'WordPerch is opening';
+        done.then(() => wait(1000)).then(() => words.remove());
+      });
 
       return {
         // Settles once the opening is gone and the page belongs to the app.

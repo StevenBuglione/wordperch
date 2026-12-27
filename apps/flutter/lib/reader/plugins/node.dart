@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../kit.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -182,7 +183,7 @@ class ViewPart extends StatelessWidget {
                 children: [
                   for (final option in choices)
                     ChoiceChip(
-                      label: Text(option['label'] as String),
+                      label: FitLine(Text(option['label'] as String)),
                       selected: option['value'] == selected,
                       onSelected: active == null
                           ? null

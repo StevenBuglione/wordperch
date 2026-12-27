@@ -4,7 +4,7 @@ use wordperch_creations_api::run::{Around, Language};
 
 use super::phrase::Tongue;
 use super::{happening, tongue};
-use crate::needs::needs;
+use crate::needs::{needs, only_lines};
 
 enum Rhythm {
     Week(String),
@@ -98,7 +98,7 @@ fn before(creation: &Creation, tongue: &dyn Tongue, language: Language) -> Strin
     }
 }
 
-const fn sees(need: Need, books: bool, language: Language) -> Option<&'static str> {
+const fn sees(need: Need, books: bool, lines: bool, language: Language) -> Option<&'static str> {
     Some(match (need, language) {
         (Need::Books, Language::English) => "your books",
         (Need::Books, Language::Spanish) => "tus libros",
@@ -106,6 +106,8 @@ const fn sees(need: Need, books: bool, language: Language) -> Option<&'static st
         (Need::Reading, Language::Spanish) if !books => "por dónde vas en tus libros",
         (Need::Reading, Language::English) => "how far you are in them",
         (Need::Reading, Language::Spanish) => "por dónde vas en ellos",
+        (Need::Notes, Language::English) if lines => "your highlights",
+        (Need::Notes, Language::Spanish) if lines => "tus resaltados",
         (Need::Notes, Language::English) => "your highlights and notes",
         (Need::Notes, Language::Spanish) => "tus resaltados y notas",
         (Need::Passages, Language::English) => "what you have read of a book",
@@ -117,15 +119,28 @@ const fn sees(need: Need, books: bool, language: Language) -> Option<&'static st
 fn may(creation: &Creation, language: Language) -> String {
     let needs = needs(creation);
     let books = needs.contains(&Need::Books);
-    let all: Vec<&str> = needs.iter().filter_map(|need| sees(*need, books, language)).collect();
+    let lines = only_lines(creation);
+    let sees = |need: &Need| sees(*need, books, lines, language);
+    let all: Vec<&str> = needs.iter().filter_map(sees).collect();
     let shelves = needs.contains(&Need::Shelve);
     let puts = match language {
         _ if !shelves => "",
         Language::English => "It can put books in the collection you choose, and you can take that back. ",
         Language::Spanish => "Puede poner libros en la colección que elijas, y puedes deshacerlo. ",
     };
-    let changes = shelves || needs.contains(&Need::ChangeBooks);
+    let writes = needs.contains(&Need::Write);
+    let adds = match language {
+        _ if !writes => "",
+        Language::English => {
+            "It adds to one page in your notes, its own. It never changes or removes anything you wrote. "
+        }
+        Language::Spanish => {
+            "Añade a una sola página de tus notas, la suya. Nunca cambia ni borra nada que hayas escrito. "
+        }
+    };
+    let changes = shelves || writes || needs.contains(&Need::ChangeBooks);
     let never = match (changes, needs.contains(&Need::Ask), language) {
+        (true, false, _) if writes => "",
         (false, false, Language::English) => "It can’t change anything, and it doesn’t ask an AI.",
         (false, false, Language::Spanish) => "No puede cambiar nada ni pregunta a una IA.",
         (false, true, Language::English) => "It can’t change anything.",
@@ -143,7 +158,7 @@ fn may(creation: &Creation, language: Language) -> String {
         [one] => format!("{can} {one}. "),
         [rest @ .., last] => format!("{can} {}{and}{last}. ", rest.join(", ")),
     };
-    format!("{list}{puts}{never}").trim_end().to_owned()
+    format!("{list}{puts}{adds}{never}").trim_end().to_owned()
 }
 
 pub(crate) fn around(around: Around<'_>, language: Language) -> String {
@@ -171,5 +186,23 @@ pub(crate) fn around(around: Around<'_>, language: Language) -> String {
         (Around::Found, Language::Spanish) => "Habría encontrado".to_owned(),
         (Around::Stopped, Language::English) => "It stopped: it didn’t work three times in a row.".to_owned(),
         (Around::Stopped, Language::Spanish) => "Se ha detenido: no ha funcionado tres veces seguidas.".to_owned(),
+        (Around::Dated(day), _) => tongue.dated(day),
+        (Around::Added { helper, book }, Language::English) => format!("{helper} added {book}"),
+        (Around::Added { helper, book }, Language::Spanish) => format!("{helper} añadió {book}"),
+        (Around::PageGone, Language::English) => {
+            "Its page isn’t in your notes any more, so it paused. Turn it on again and it starts a new page.".to_owned()
+        }
+        (Around::PageGone, Language::Spanish) => {
+            "Su página ya no está en tus notas, así que se ha pausado. Vuelve a activarlo y empezará una nueva."
+                .to_owned()
+        }
+        (Around::PageFull, Language::English) => {
+            "There’s no room left on its page, so it paused. Turn it on again and it starts a new page.".to_owned()
+        }
+        (Around::PageFull, Language::Spanish) => {
+            "Su página está llena, así que se ha pausado. Vuelve a activarlo y empezará una nueva.".to_owned()
+        }
+        (Around::Unwritten, Language::English) => "Your last few books would look like this".to_owned(),
+        (Around::Unwritten, Language::Spanish) => "Así quedarían tus últimos libros".to_owned(),
     }
 }

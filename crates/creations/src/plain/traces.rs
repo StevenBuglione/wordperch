@@ -48,9 +48,12 @@ pub(super) fn told_later(rule: &Rule, look: &Look) -> bool {
     by_work
         || rule.then.iter().any(|then| match &then.does {
             Deed::Join { books, .. } => *books == look.name,
-            Deed::Put { .. } | Deed::Set { .. } | Deed::Message { .. } | Deed::Shelve { .. } | Deed::Send { .. } => {
-                false
-            }
+            Deed::Put { .. }
+            | Deed::Set { .. }
+            | Deed::Message { .. }
+            | Deed::Shelve { .. }
+            | Deed::Write { .. }
+            | Deed::Send { .. } => false,
         })
 }
 
@@ -166,7 +169,12 @@ pub(super) fn picked_by_time(creation: &Creation, list: &str, field: &str) -> bo
                     .iter()
                     .any(|(name, value)| name == field && *value == Point::YesNo(true))
         }
-        Deed::Put { .. } | Deed::Message { .. } | Deed::Join { .. } | Deed::Shelve { .. } | Deed::Send { .. } => false,
+        Deed::Put { .. }
+        | Deed::Message { .. }
+        | Deed::Join { .. }
+        | Deed::Shelve { .. }
+        | Deed::Write { .. }
+        | Deed::Send { .. } => false,
     };
     creation
         .rules

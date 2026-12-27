@@ -109,7 +109,12 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> (
                 "invalid_preferences",
             )));
         }
-        intelligence_state(api, &call.parts, false, None, Some(change)).await
+        let looks = change.settings.look_for_books;
+        let state = intelligence_state(api, &call.parts, false, None, Some(change)).await?;
+        if looks == Some(true) {
+            api.adding.ai_agreed();
+        }
+        Ok(state)
     };
     (Private::Before, changed.await)
 }

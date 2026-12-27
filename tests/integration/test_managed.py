@@ -300,6 +300,17 @@ class ManagedTest(unittest.TestCase):
                 self.names[name].assert_not_called()
         self.assertEqual({"status"}, set(self.words()))
 
+    def test_the_status_and_a_dry_run_say_when_the_phones_signing_runs_out(self):
+        from datetime import datetime, timedelta, timezone
+        until = datetime.now(timezone.utc) + timedelta(days=5, hours=1)
+        (self.home / "iphone-signing.json").write_text(json.dumps({"build": 201, "until": until.isoformat()}))
+        with self.tool(NEXT), patch("builtins.print") as said:
+            self.household("update", "--dry-run")
+            self.names["status"](False)
+            self.names["iphone"].assert_not_called()
+        lines = [str(call.args[0]) for call in said.call_args_list]
+        self.assertEqual(2, sum("signing runs out in 5 days" in line for line in lines), lines)
+
     def test_ai_settings_replace_only_their_own_lines_and_come_back_when_the_update_fails(self):
         before = self.settings.read_text()
         text = "# from x\nexport WORDPERCH_AI_PROVIDERS=codex\nexport WORDPERCH_CODEX_PROGRAM='/new one'\n"

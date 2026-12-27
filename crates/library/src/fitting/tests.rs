@@ -432,3 +432,28 @@ fn a_book_that_is_another_file_of_one_that_is_there_asks_nothing_more() {
     let found = fitted(&unsure, &there);
     assert_eq!((edition(&found), asked(&found)), (Some("b1"), None));
 }
+
+#[test]
+fn a_record_backs_only_the_author_series_or_book_it_names_itself() {
+    let named = |name: &str, authors: &[&str]| Candidate {
+        name: name.to_owned(),
+        authors: owned(authors),
+        ..Candidate::default()
+    };
+    let record = placed("The Lantern Road", &["Ellison, Mara"], "The River Gate", 4.0);
+    let backs = |about: About, candidate: &Candidate| Library::backs(&record, about, candidate);
+    assert!(backs(About::Author, &named("Mara Ellison", &[])));
+    assert!(!backs(About::Author, &named("M. Ellison", &[])));
+    assert!(!backs(About::Author, &named("Martin Ellison", &[])));
+    assert!(backs(About::Series, &named("The River Gate Saga", &["Mara Ellison"])));
+    assert!(!backs(About::Series, &named("The River Gate", &["Otto Brandt"])));
+    assert!(!backs(About::Series, &named("The Salt Coast", &["Mara Ellison"])));
+    assert!(backs(About::Book, &named("Lantern Road", &["Mara Ellison"])));
+    assert!(!backs(About::Book, &named("The Salt Door", &["Mara Ellison"])));
+    let anonymous = new("The Lantern Road", &[]);
+    assert!(!Library::backs(
+        &anonymous,
+        About::Book,
+        &named("The Lantern Road", &["Mara Ellison"])
+    ));
+}

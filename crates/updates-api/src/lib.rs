@@ -107,6 +107,7 @@ mod tests {
             automatic,
             at: 1,
             problem: None,
+            returned: 0,
         }
     }
 

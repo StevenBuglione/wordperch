@@ -178,6 +178,29 @@ fn chapter_questions_wait_until_they_are_chosen_and_the_server_can_stop_them() {
 }
 
 #[test]
+fn looking_for_books_waits_for_a_yes_and_an_older_app_does_not_change_the_answer() {
+    let (_dir, store) = store();
+    let agreed = |tx: &Connection| -> Result<Value, Error> {
+        let state = settings::state::<Domains>(tx, "ann", false, None, &[], 50)?;
+        Ok(at(&state, "/settings/lookForBooks").clone())
+    };
+    store
+        .write(|tx| {
+            assert_eq!(agreed(tx)?, Value::Null);
+            settings::update(tx, "ann", &change(0, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(agreed(tx)?, Value::Null, "saving something else is no yes");
+            settings::update(tx, "ann", &change(1, &json!({"lookForBooks": true})), &[], 50)?;
+            settings::update(tx, "ann", &change(2, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(agreed(tx)?, true);
+            settings::update(tx, "ann", &change(3, &json!({"lookForBooks": false})), &[], 50)?;
+            settings::update(tx, "ann", &change(4, &json!({"keepNotes": true})), &[], 50)?;
+            assert_eq!(agreed(tx)?, false);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
 fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
     let (_dir, store) = store();
     let none: &[ModelOption] = &[];

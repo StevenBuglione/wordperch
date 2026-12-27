@@ -8,9 +8,9 @@ import '../../ui/couch/standing.dart';
 import '../../ui/wp_symbol.dart' show WpSymbol;
 import '../corners/icons.dart';
 import '../i18n/language.dart';
-import '../tv/panel.dart';
 import '../tv/pause/cards.dart';
 import '../tv/pause/desk.dart';
+import '../tv/pause/speed.dart' show showTvChoice;
 import 'couch_cards.dart';
 import 'film_told.dart';
 import 'scene_card.dart';
@@ -40,8 +40,8 @@ class FilmPanels {
           value: _now(subtitles, player.subtitle) ?? words.watchSubtitlesOff,
           icon: Icons.closed_caption_outlined,
           symbol: null,
-          run: () =>
-              unawaited(chooseSubtitles(context, player).whenComplete(chosen)),
+          run: (button) =>
+              unawaited(chooseSubtitles(button, player).whenComplete(chosen)),
         ),
       if (sounds.length > 1)
         (
@@ -49,8 +49,8 @@ class FilmPanels {
           value: _now(sounds, player.sound),
           icon: Icons.volume_up_outlined,
           symbol: null,
-          run: () =>
-              unawaited(chooseSound(context, player).whenComplete(chosen)),
+          run: (button) =>
+              unawaited(chooseSound(button, player).whenComplete(chosen)),
         ),
     ];
   }
@@ -180,28 +180,17 @@ Future<void> chooseSound(BuildContext context, FilmPlayer player) async {
 }
 
 Future<String?> _choose(
-  BuildContext context,
+  BuildContext button,
   String title,
   List<({String id, String name})> all,
   String? now,
-) => showTvPanel<String>(
-  context,
-  (context) => TvPanel(
+) async {
+  final chosen = await showTvChoice(
+    button,
     title,
-    ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
-      children: [
-        for (final (i, one) in all.indexed)
-          TvLine(
-            one.name,
-            icon: one.id == now ? Icons.check : null,
-            inset: one.id == now ? 0 : 52,
-            first: one.id == now || now == null && i == 0,
-            run: () => Navigator.pop(context, one.id),
-          ),
-      ],
-    ),
-  ),
-  dims: false,
-);
+    all,
+    all.where((one) => one.id == now).firstOrNull,
+    (one) => one!.name,
+  );
+  return chosen?.id;
+}

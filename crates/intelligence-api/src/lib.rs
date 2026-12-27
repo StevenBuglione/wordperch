@@ -11,6 +11,7 @@ pub mod gate;
 pub mod generation;
 pub mod openrouter;
 pub mod preferences;
+pub mod projects;
 pub mod returning;
 pub mod rules;
 pub mod settings;

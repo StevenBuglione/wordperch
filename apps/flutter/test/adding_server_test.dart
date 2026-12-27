@@ -84,7 +84,7 @@ class _Server {
       }),
     );
     addTearDown(api.close);
-    return ServerAdding(api);
+    return ServerAdding(api, 'ada');
   }
 
   _Json get body => jsonDecode(last.body) as _Json;

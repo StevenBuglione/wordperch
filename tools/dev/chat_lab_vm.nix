@@ -9,6 +9,7 @@
 # wordperch-content-helper built from the revision OLD_REVISION in chat_lab.py, and that revision's plugins/shelf as
 # shelf, with files in place of its links. The rehearsal sets the lab up with those. The results go to lab-out.
 # With lab = "notes" it rehearses the notes trial (notes_lab.py) instead, which needs only the server and an empty lab-out.
+# With lab = "round" it rehearses the round (round_lab.py), which needs the same.
 { checkout, programs ? "", lab ? "chat" }:
 let
   lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
@@ -53,14 +54,17 @@ in
           StandardOutput = "journal+console";
           StandardError = "journal+console";
           ExecStart = "${pkgs.python3}/bin/python3 -I tools/dev/${lab}_lab.py rehearse ${programs} --out /home/lab/results${if lab == "chat" then " --old /home/lab/old" else ""}";
-          # Only root can write to the shared folder, so the guest's root carries files in and out.
+          # The guest's root carries files in and out. Some hosts let only their own user write there, so `lab` is tried next.
           ExecStartPre = "+${carry "in" ''
             if [ -d /out/old ]; then cp -r /out/old /home/lab/old; chown -R lab /home/lab/old; fi
             if [ -d /out/go ]; then cp -r /out/go /home/lab/go; chown -R lab /home/lab/go; fi
           ''}";
           ExecStopPost = "+${carry "out" ''
-            cp -r /home/lab/results /out/ || true
-            journalctl -b --no-pager > /out/journal.log
+            journalctl -b --no-pager > /home/lab/journal.log
+            chown -R lab /home/lab/results /home/lab/journal.log || true
+            for one in results journal.log; do
+              cp -r /home/lab/$one /out/ || ${pkgs.util-linux}/bin/runuser -u lab -- cp -r /home/lab/$one /out/ || true
+            done
             systemctl poweroff --no-block
           ''}";
         };

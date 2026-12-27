@@ -50,6 +50,7 @@ pub(crate) struct Book {
     pub(crate) authors: Vec<String>,
     pub(crate) narrator: Option<String>,
     pub(crate) series: Option<String>,
+    pub(crate) series_number: Option<f64>,
     pub(crate) language: Option<String>,
     pub(crate) about: Option<String>,
     pub(crate) year: Option<u32>,
@@ -244,6 +245,12 @@ fn cover(files: &[Heard], alone: bool, pictures: &[String]) -> Option<String> {
     beside.cloned().or_else(|| inside.map(|file| file.path.clone()))
 }
 
+fn series_number(files: &[Heard]) -> Option<f64> {
+    let mut told = files.iter().filter_map(|file| file.told.as_ref()?.series_number);
+    let number = told.next()?;
+    told.all(|other| other.total_cmp(&number).is_eq()).then_some(number)
+}
+
 fn book(mut files: Vec<Heard>, alone: bool, pictures: &[String]) -> Book {
     order(&mut files);
     let (title, authors) = (title(&files), authors(&files));
@@ -253,6 +260,7 @@ fn book(mut files: Vec<Heard>, alone: bool, pictures: &[String]) -> Book {
         authors,
         narrator: text(|told| &told.narrator),
         series: text(|told| &told.series),
+        series_number: series_number(&files),
         language: text(|told| &told.language),
         about: text(|told| &told.about),
         year: files.iter().find_map(|file| file.told.as_ref()?.year),

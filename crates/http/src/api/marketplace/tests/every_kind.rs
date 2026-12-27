@@ -3,12 +3,20 @@ use std::collections::BTreeSet;
 use wordperch_backup_storage_api::Place;
 use wordperch_plugins::Kind;
 use wordperch_plugins_api::host::{Host as _, KAVITA, S3_STORAGE};
+use wordperch_testkit::library::data::{OWNER, READER};
+use wordperch_testkit::library::{ContractIds, ProtocolServer};
 
 use super::*;
 
 type Host = <crate::Tested as crate::Services>::PluginHost;
 
-const SAMPLES: [&str; 4] = ["hello-talk", "hello-music", "hello-video", "hello-voice"];
+const SAMPLES: [&str; 5] = [
+    "hello-library",
+    "hello-talk",
+    "hello-music",
+    "hello-video",
+    "hello-voice",
+];
 
 const fn example(kind: Kind) -> &'static str {
     match kind {
@@ -158,6 +166,45 @@ async fn a_plugin_of_every_kind_is_listed_and_can_be_turned_off_and_removed() {
         assert_eq!(nothing_is_hidden(&world, &host).await, BTreeSet::new());
         assert_eq!(host.info(id).unwrap(), None);
     }
+}
+
+#[tokio::test]
+async fn a_library_nobody_knows_is_added_and_linked_under_its_own_name() {
+    let mut world = World::new(passing()).await;
+    Arc::get_mut(&mut world.server).unwrap().config.identity.allow_http = true;
+    let host = world.server.plugin_host().await.unwrap();
+    host.set_developer(true).await.unwrap();
+    installed(&world, "hello-library").await;
+    let library = ProtocolServer::start(ContractIds::Text).await.unwrap();
+
+    let offered = world.ok("GET", "admin/libraries", Value::Null).await;
+    let kinds = offered["kinds"].as_array().unwrap();
+    let kind = kinds.iter().find(|kind| kind["id"] == "wasm:hello-library").unwrap();
+    assert_eq!(kind["name"], "Hello Library");
+    let added = json!({
+        "provider": kind["id"], "name": "The Quay", "location": library.base(), "credential": OWNER.secret,
+        "readerAccounts": true,
+    });
+    world.ok("POST", "admin/libraries", added).await;
+
+    let ann = world.reader("ann").await;
+    let (_, mine) = send(&world.server, "GET", "me/libraries", &ann, Value::Null).await;
+    let quay = mine["libraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "The Quay");
+    let quay = quay.unwrap_or_else(|| panic!("{mine}"));
+    assert_eq!(quay["state"], "not_linked");
+    let link = format!("me/libraries/{}", quay["id"].as_str().unwrap());
+    let (status, linked) = send(&world.server, "PUT", &link, &ann, json!({"secret": READER.secret})).await;
+    assert_eq!(status, 200, "{linked}");
+    let quay = linked["libraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|one| one["name"] == "The Quay");
+    assert_eq!(quay.unwrap()["state"], "linked");
 }
 
 #[test]

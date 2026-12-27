@@ -42,6 +42,7 @@ class ReadingModels {
             defaultModel: 'auto',
             keepNotes: current.settings.keepNotes,
             askAboutChapters: current.settings.askAboutChapters,
+            lookForBooks: current.settings.lookForBooks,
           )
         : IntelligencePreferences.fromJson({
             ...current.settings.toJson(),

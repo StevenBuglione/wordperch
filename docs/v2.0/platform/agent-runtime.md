@@ -25,9 +25,11 @@
 - **Its own service.** The server asks the user's systemd to listen on a private socket and to run `podman system service` when something connects. The unit is `wordperch-podman-<id>-<start>`. The ID comes from the state folder, so two installations never share one. Each start has its own name and socket, because an old helper can take longer to stop than the server waits, and it deletes its socket when it goes. The socket is `$XDG_RUNTIME_DIR/wordperch-podman-<id>/<start>.sock`, open only to the server's user. The owner doesn't turn on `podman.socket`.
 - **Why systemd starts it.** The packaged server runs with `NoNewPrivileges`, and rootless Podman needs the setuid `newuidmap` helper. Podman as a child of the server could fail after a restart. systemd starts it outside that limit, and the server keeps the limit.
 - **Starting and stopping.** It starts when needed, exits after 60 idle seconds and starts again on the next request. A running program keeps it up. The server stops it when it shuts down, even while Podman is still being opened, and replaces one that a crash left behind.
+- **Podman's own image rules.** Podman builds nothing without a `policy.json` that says which images it may use. Most systems bring it in `containers-common`. `wordperch doctor` looks where Podman looks (`image_rules.rs`): `~/.config/containers`, `/etc/containers` and `/usr/share/containers`. When there is none, it says so and gives the command that writes the usual file. The installer doesn't write it, because the file holds for everything the user runs in Podman.
 - **Reading never waits.** The server opens the sandbox only after it is serving. If Podman is missing, old, broken or slow, only agent tasks are off.
 - **Same storage as before.** The service uses the server user's normal Podman storage, so sign-ins made with Podman before #307 stay. A separate store would have lost them for no gain, because the same user owns both.
 - **Which Podman.** The first `podman` on the server's `PATH`, or the absolute path in `WORDPERCH_PODMAN`. 4.9 is the oldest release that passed the live check and the one Ubuntu 24.04 ships. Older ones are refused.
+- **How an owner gets Podman.** The installer runs without administrator rights, so it can't install a system package. When Podman is missing, `getting.rs` reads `/etc/os-release`, and `wordperch doctor` and **AI and X-Ray** show the install command for apt, dnf, zypper or pacman, followed by a restart of WordPerch. On Debian before 13, Ubuntu before 24.04 and systems built on that Ubuntu, the packaged Podman is older than 4.9, so they name the version that brings a newer one instead. On an unknown system there is no command, and in a container no advice.
 - **Sign-ins from Docker aren't moved.** Copying them would keep a second engine in the code to read secrets out of. Instead, the owner sees that readers must sign in again, and each reader sees that program as signed out. The old Docker volumes named `wp-agent-…` still hold those sign-ins. WordPerch doesn't touch them; the owner can remove them with `docker volume rm`.
 - **In a container.** A server that runs in a container has no systemd user session, so agent tasks stay off there. #307 tracks a companion container for that case.
 
@@ -54,6 +56,21 @@ The installed household server wasn't changed or tested.
 ```sh
 python3 tests/integration/agent_engine.py --busybox <static busybox> <podman> [<podman> ...]
 ```
+
+### Without a working Podman, and through an update
+
+On December 27, 2026 `server_manager.py --programs-only` passed on Debian 12, Ubuntu 24.04 and Fedora 45. It installed the packaged server of build 288 (`ec5520066`) in x86-64 virtual machines on an AMD Ryzen 9 5900X.
+
+| System | Kernel | Podman |
+| --- | --- | --- |
+| Debian 12 | 6.1.0-59 | 6.1.4, added from nixpkgs |
+| Ubuntu 24.04 | 6.8.0-155 | 6.1.4, added from nixpkgs |
+| Fedora 45 | 7.2.11 | 6.1.3, its own |
+
+- **Reading.** A page was read and the new place kept before Podman was there (Debian and Ubuntu; Fedora brings its own), and after a start with a Podman that never answers or always fails. With those two a page took 1.0 to 2.8 seconds. Each time the owner was told that Podman is missing or isn't ready.
+- **Signed in.** A stand-in program was installed and signed in to, and answered from its container. It answered with the same sign-in, from the same volumes, after `wordperch update` to a candidate of build 289 (`aeba49570`, with a newer database), after a power cut and after `wordperch rollback`.
+
+The program and its account were made up, so this says nothing about a vendor's own sign-in. Podman from a distribution's own packages was used only on Fedora. A later run on the same day, with bundles of the change that adds the advice, checked on Debian 12 and Ubuntu 24.04 what `wordperch doctor` says when Podman is missing. The command it gives on Ubuntu was not run, because the test machines reach no package server. In the gate, `whole_server.rs` starts the real server program with a missing, a failing and a silent Podman and reads a book from it.
 
 ## The sandbox
 

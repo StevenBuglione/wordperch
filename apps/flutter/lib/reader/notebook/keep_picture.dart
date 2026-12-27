@@ -6,7 +6,9 @@ import '../../data/api.dart' show Json;
 import '../../data/notebook/page_desk.dart';
 import '../../data/notebook/page_writer.dart';
 import '../../domain/notebook/block.dart';
+import '../../domain/notebook/note_page.dart';
 import '../../domain/notebook/steps.dart';
+import '../../domain/stage_event.dart';
 import '../../ui/haptics.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -19,44 +21,70 @@ Future<void> keepPicture(
   LibrarySession session,
   Json picture, {
   String? book,
+  String? about,
 }) async {
   final words = context.words;
-  final target = await pickPage(
+  final desk = session.pages;
+  final [askedPage, askedBlock] = switch (about?.split('/')) {
+    [final page, final block] => [page, block],
+    _ => ['', ''],
+  };
+  PageCard? from;
+  if (askedPage.isNotEmpty) {
+    await _on(desk, askedPage, (writer) async {
+      if (writer.page?.block(askedBlock)?.kind == LineKind.picture) {
+        from = writer.page!.card;
+      }
+      return null;
+    });
+  }
+  if (!context.mounted) return;
+  final target = await pickPictureSpot(
     context,
     session,
     title: words.answerKeep,
+    from: from,
+    branch: StageSource.named(picture['source']) == StageSource.whatIf,
     book: book,
   );
   if (target == null) return;
-  final desk = session.pages;
-  final id = freshId();
-  final trouble = await _on(desk, target.id, (writer) async {
+  final sources = [
+    if (book != null)
+      {
+        'kind': 'passage',
+        'book': book,
+        'chapter': ?picture['chapter'],
+        if (picture['place'] case final Map<dynamic, dynamic> place)
+          ...place.cast<String, dynamic>(),
+      },
+  ];
+  PageStep? undo;
+  final trouble = await _on(desk, target.page.id, (writer) async {
     final now = writer.page!;
-    writer.act([
-      InsertBlock(
-        PageBlock(
-          id: id,
-          wire: LineKind.picture.name,
-          text: '${picture['plain'] ?? ''}',
-          fields: picture,
-          sources: [
-            if (book != null)
-              {
-                'kind': 'passage',
-                'book': book,
-                'chapter': ?picture['chapter'],
-                if (picture['place'] case final Map<dynamic, dynamic> place)
-                  ...place.cast<String, dynamic>(),
-              },
-          ],
-        ),
-        spotOf(now, now.blocks.length),
-      ),
-    ]);
+    final old = target.replaces ? now.block(askedBlock) : null;
+    final beside = from?.id == target.page.id ? now.at(askedBlock) : -1;
+    final text = '${picture['plain'] ?? ''}';
+    final step = old == null
+        ? InsertBlock(
+            PageBlock(
+              id: freshId(),
+              wire: LineKind.picture.name,
+              text: text,
+              fields: picture,
+              sources: sources,
+            ),
+            spotOf(now, beside < 0 ? now.blocks.length : beside + 1),
+          )
+        : ChangeBlock(
+            old.copy(text: text, fields: picture, sources: sources),
+            old,
+          );
+    undo = step.undoneFrom(now);
+    writer.act([step]);
     await writer.sent();
     final trouble = writer.trouble;
     if (trouble == PageTrouble.waiting) return null;
-    if (trouble != null) writer.act([RemoveBlock(id)]);
+    if (trouble != null) writer.act([?undo]);
     return trouble;
   });
   if (!context.mounted) return;
@@ -74,8 +102,8 @@ Future<void> keepPicture(
     action: (
       label: words.readerUndo,
       tap: () => unawaited(
-        _on(desk, target.id, (writer) async {
-          writer.act([RemoveBlock(id)]);
+        _on(desk, target.page.id, (writer) async {
+          writer.act([?undo]);
           return null;
         }).then((trouble) {
           if (trouble != null && context.mounted) {

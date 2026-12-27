@@ -159,6 +159,8 @@ class SettingsFinder {
         (PhoneSetting.model, w.settingsModel),
         (PhoneSetting.keepNotes, w.phoneKeepNotes),
         (PhoneSetting.askAboutChapters, w.phoneAskAboutChapters),
+        if (session.adding?.looksUp ?? false)
+          (PhoneSetting.lookForBooks, w.phoneLookForBooks),
         (PhoneSetting.voiceAgent, w.talkVoice),
         (PhoneSetting.aiReadingLog, w.clientWhatAIHasRead),
         (PhoneSetting.aiApps, w.phoneAiApps),

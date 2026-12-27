@@ -31,6 +31,7 @@ pub struct Chat {
     pub question: String,
     pub history: History,
     pub about: Option<String>,
+    pub several: bool,
     pub known: Option<String>,
     pub notes: Option<String>,
     pub passages: Vec<String>,
@@ -39,6 +40,7 @@ pub struct Chat {
 }
 
 pub const TIDY: &str = "tidy";
+pub const PLACE: &str = "place_book";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Form {

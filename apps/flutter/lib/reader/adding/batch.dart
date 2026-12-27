@@ -15,6 +15,7 @@ import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../page_top.dart';
 import '../phone_chrome.dart';
+import 'ai_offer.dart';
 import 'card.dart';
 import 'desk.dart';
 import 'pieces.dart';
@@ -281,6 +282,10 @@ class BatchPage extends StatelessWidget {
                       : words.addingBatchReady
                 : _rest(words, batch),
           ),
+          if (batch.offersAi > 0) ...[
+            AiOfferPanel(desk, books: batch.offersAi),
+            gap(30),
+          ],
           if (stopped.isNotEmpty)
             ..._needs(
               words.addingBatchStopped(stopped.length, stopped.length),
