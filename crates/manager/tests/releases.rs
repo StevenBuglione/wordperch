@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 use common::page::Page;
 use common::{Build, Fault, Home, build, signed};
+use wordperch_manager::REQUEST_SERVICE;
 use wordperch_manager::releases::Blocked;
 use wordperch_manager_api::{
     Bundle, Change, Code, Install, Manager as _, Outcome, Problem, Removal, Source, Step, Wanted,
@@ -424,6 +425,16 @@ fn another_address_used_once_offers_nothing_afterwards() {
     server.home.manager().update_published(&once, true, &()).unwrap();
     server.home.manager().serving().unwrap();
     assert!(server.home.told().offer.is_none(), "its own address has nothing newer");
+}
+
+#[test]
+fn the_service_that_answers_the_app_may_reach_the_page() {
+    let server = Server::running(From::Page);
+    let unit = fs::read_to_string(server.home.path("units").join(REQUEST_SERVICE)).unwrap();
+    assert!(
+        unit.contains("RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6"),
+        "{unit}"
+    );
 }
 
 #[test]

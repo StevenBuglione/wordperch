@@ -1117,7 +1117,7 @@
             "string",
             "null"
           ],
-          "description": "The folder new versions come from. Null while someone updates by hand, from a file."
+          "description": "The folder or the address of releases that new versions come from. Null while someone updates by hand, from a file."
         },
         "newer": {
           "anyOf": [

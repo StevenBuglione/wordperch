@@ -47,7 +47,11 @@ class Page:
     def __init__(self, machine, work):
         self.machine, self.work, self.tool = machine, work, releaser()
         self.key, self.public = work / "key.pem", work / "key.pub"
-        subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", self.key], check=True)
+        plain = subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout"], check=True, capture_output=True).stdout
+        subprocess.run(["openssl", "ec", "-aes256", "-passout", "pass:a test phrase", "-out", self.key],
+                       input=plain, check=True, capture_output=True)
+        self.tool.getpass = lambda _: "a test phrase"
+        self.tool.unlock(self.key)
         self.public.write_text(self.tool.public_half(self.key))
         self.before = self.manager = None
         self.count = 0
@@ -131,10 +135,10 @@ def check(machine, wp, files, sign_in):
         wp.healthy(one, 40)
 
         page.publishes()
+        assert wp.ask("updates")["newer"]["build"] == two
         page.heard()
-        begun = server_requests.ask(machine)["latest"]
-        assert begun, "the app doesn't offer it"
-        server_requests.begins(machine)
+        assert server_requests.ask(machine)["newer"], "the app doesn't offer it"
+        begun = server_requests.begins(machine)
         server_requests.follow(machine, begun, "done")
         wp.healthy(two, 40)
         asked = page.heard()
