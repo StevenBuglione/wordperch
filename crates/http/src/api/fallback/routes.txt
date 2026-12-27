@@ -554,6 +554,8 @@ health
               (method:POST) *
               redeem
                 (method:POST) *
+              progress
+                (method:POST) *
             agreement
               (method:POST) *
             unresolved
