@@ -7,7 +7,10 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import signal
 import sys
+from tempfile import TemporaryDirectory
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from browser import sync_playwright  # noqa: E402
@@ -106,9 +109,121 @@ def check_interruption(browser):
         }""")
         assert blocked and waiting.evaluate("localStorage.getItem('counter')") == "2"
         print("Tab close, independent storage and stale write refusal passed")
+        refused = separate.evaluate("""() => {
+            Object.defineProperty(window, 'indexedDB', {value: {open() { throw new DOMException('Refused', 'SecurityError'); }}});
+            return new Promise(done => takeTurn(() => done('worked'), () => done('refused')));
+        }""")
+        assert refused == "refused", "a browser without its database has to say so"
+        print("Refused database passed")
     finally:
         context.close()
         unrelated.close()
+
+
+HOME = "http://127.0.0.1:34932/"
+SAVE = """() => new Promise((saved, refused) => takeTurn(() => {
+    localStorage.setItem('counter', String(Number(localStorage.getItem('counter')) + 1));
+    saved(Number(localStorage.getItem('counter')));
+}, () => refused(Error('refused'))))"""
+COUNTS = """() => new Promise(done => {
+    const open = indexedDB.open('wordperch.offline.lock', 1);
+    open.onsuccess = () => {
+        const read = open.result.transaction('lock').objectStore('lock').get('sequence');
+        read.onsuccess = () => { open.result.close(); done([read.result, Number(localStorage.getItem('wordperch.offline.sequence'))]); };
+    };
+})"""
+
+
+def check_late_tab(browser, engine):
+    """A tab that is only behind waits for the others, and never saves over them."""
+    context = isolated(browser)
+    try:
+        older, newer = context.new_page(), context.new_page()
+        for tab in (older, newer):
+            tab.goto(HOME)
+            install(tab)
+        assert older.evaluate(SAVE) == 1
+        assert newer.evaluate(SAVE) == 2
+        older.evaluate("""() => {
+            const get = Storage.prototype.getItem, behind = performance.now() + 700;
+            Storage.prototype.getItem = function(k) {
+                return k === 'wordperch.offline.sequence' && performance.now() < behind ? '1' : get.call(this, k);
+            };
+        }""")
+        assert older.evaluate(SAVE) == 3
+        if engine == "chromium":
+            session = context.new_cdp_session(older)
+            session.send("Page.setWebLifecycleState", {"state": "frozen"})
+            for expected in range(4, 24):
+                assert newer.evaluate(SAVE) == expected
+            newer.close()
+            session.send("Page.setWebLifecycleState", {"state": "active"})
+            assert older.evaluate(SAVE) == 24
+        print("Late tab passed")
+    finally:
+        context.close()
+
+
+def end(profile):
+    """Kill the browser of this profile, as a crash or a power cut would."""
+    def ours():
+        for line in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                if os.fsencode(profile) in line.read_bytes() and int(line.parent.name) != os.getpid():
+                    yield int(line.parent.name)
+            except OSError:
+                pass
+    deadline = time.monotonic() + 20
+    while pids := list(ours()):
+        assert time.monotonic() < deadline, "the browser is still running"
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.2)
+
+
+def check_crash(engine, options, home, rounds):
+    """A browser that lost its page storage in a crash can save again, in every tab it opens."""
+    lost = 0
+    with TemporaryDirectory() as profile:
+        def start(tabs):
+            context = engine.launch_persistent_context(profile, service_workers="block", **options)
+            context.route("**/*", lambda r: r.fulfill(status=200, content_type="text/html", body="<title>Queue test</title>"))
+            pages = [context.new_page() for _ in range(tabs)]
+            for page in pages:
+                page.goto(home)
+            return context, pages
+
+        context, (page,) = start(1)
+        install(page)
+        page.evaluate(SAVE)
+        for _ in range(rounds):
+            page.wait_for_timeout(1500)
+            for _ in range(25):
+                page.evaluate(SAVE)
+            end(profile)
+            try:
+                context.close()
+            except Exception:
+                pass
+            context, pages = start(2)
+            committed, visible = pages[0].evaluate(COUNTS)
+            lost += visible < committed
+            for each in pages:
+                install(each)
+            begun = time.monotonic()
+            found = [each.evaluate(SAVE) for each in pages + pages]
+            assert found == list(range(found[0], found[0] + 4)), found
+            assert time.monotonic() - begun < 8, "saving took too long after a crash"
+            committed, visible = pages[1].evaluate(COUNTS)
+            assert visible >= committed, (committed, visible)
+            pages[0].close()
+            page = pages[1]
+        context.close()
+    print(f"Killed at {home} and saved again; storage was behind {lost} of {rounds} times")
+    return lost
 
 
 if __name__ == "__main__":
@@ -132,3 +247,10 @@ if __name__ == "__main__":
             for modes in [(True, True), (False, False), (True, False), (None, None)]:
                 race(browser, modes, args.iterations)
             check_interruption(browser)
+            check_late_tab(browser, args.engine)
+        if args.engine != "firefox":
+            if args.engine == "webkit" and os.environ.get("WEBKIT_BIN"):
+                options = dict(executable_path=os.environ["WEBKIT_BIN"])
+            for home, rounds in ((HOME, 3), ("http://wordperch.test/", 1)):
+                lost = check_crash(getattr(play, args.engine), options, home, rounds)
+                assert lost or args.engine != "chromium", "Chromium lost nothing, so this proved nothing"

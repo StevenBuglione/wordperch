@@ -108,6 +108,7 @@
     <!-- Notices and connecting -->
     <string name="app_reviews_waiting_storage">Reviews are waiting for access to device storage.</string>
     <string name="app_card_changed_elsewhere">A card changed on another device. We kept the latest version.</string>
+    <string name="app_nothing_kept">Changes can’t be saved on this device right now. Stay connected to your server so nothing is lost.</string>
     <string name="app_note_changed_elsewhere">A note changed elsewhere. Open it in your notebook or its book to compare edits.</string>
     <plurals name="app_notes_refused">
         <item quantity="one">Your server turned down a note saved on this device.</item>
