@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/couch/jacket.dart';
 import 'package:wordperch_playground/reader/couch/notebook_page.dart';
 import 'package:wordperch_playground/reader/couch/notes.dart';
 import 'package:wordperch_playground/reader/couch/page_changes.dart';
+import 'package:wordperch_playground/reader/couch/picture.dart';
 import 'package:wordperch_playground/reader/front/couch/lit.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
@@ -451,6 +452,28 @@ void main() {
         },
       },
     );
+  });
+
+  testWidgets('a picture on the TV says once what it rests on', (tester) async {
+    await Couch.app(tester, (couch) async {
+      await _open(couch, 'Why Mara trusts the map');
+      const said =
+          'Mara trusts the map. The map was her mother’s. The ferryman doubts it.';
+      for (var i = 0; i < 14 && !couch.lit.contains(said); i++) {
+        await couch.press(Remote.arrowDown);
+      }
+      expect(couch.lit, contains(said));
+      await couch.press(Remote.select);
+      await couch.settle();
+      expect(find.text(said).hitTestable(), findsOneWidget);
+      final source = find.text('Chapter 1');
+      expect(
+        find.descendant(of: find.byType(CouchPicture).last, matching: source),
+        findsOneWidget,
+      );
+      expect(source.hitTestable(), findsNothing);
+      expect(find.text('Ask about this'), findsNothing);
+    });
   });
 
   testWidgets('a page the reader can no longer open says so', (tester) async {

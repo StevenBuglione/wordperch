@@ -171,4 +171,27 @@ fn a_picture_drawn_while_talking_stays_with_its_words() {
         ("picture", "Mara, tied to her brother.")
     );
     assert_eq!(kept.fields.as_ref().unwrap()["surface"], "agent-web");
+    let source = &kept.sources.as_ref().unwrap()[0];
+    assert_eq!((source.book.as_deref(), source.href.as_deref()), (Some("tide"), None));
+}
+
+#[test]
+fn a_picture_that_rests_on_a_sentence_names_the_passage() {
+    let bench = session();
+    let quote = "a promise was a promise";
+    let picture = |quote: &str| Line {
+        picture: Some(json!({"plain": "Mara, at the shore.", "chapter": 9, "quote": quote})),
+        ..line(LineKind::Picture, "")
+    };
+    let lines = vec![picture(quote), picture("words the book never had")];
+    let page = page_of(&make(&bench, "Mara", lines).unwrap());
+    let kept = bench.page(&page).blocks;
+    let sources: Vec<_> = kept.iter().map(|block| &block.sources.as_ref().unwrap()[0]).collect();
+    assert!(sources[0].href.is_some() && sources[0].start < sources[0].end);
+    assert_ne!(
+        sources[0].chapter,
+        Some(9),
+        "the book says which chapter it is, not the agent"
+    );
+    assert_eq!((&sources[1].href, sources[1].start), (&None, None));
 }

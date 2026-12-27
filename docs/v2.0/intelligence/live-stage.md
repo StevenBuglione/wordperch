@@ -162,3 +162,5 @@ A quantity that grows, with one point for each thing counted. The crowd spreads 
 The server saves the words as they are heard, and with each answer up to six of the pictures the voice reached, as message parts of type `card` and kind `picture`. The app draws them from the same catalog, still. A picture is kept as that answer left it, without its open question, so a control the reader moved later doesn't change it. A line quoted more than once in an answer is kept once, at its longest. An answer that played to its end is saved whole. One that was cut off ends at the last word heard.
 
 For a voice whose call wasn't saved, the app hands the words and the pictures to `saveTalk` when the call ends.
+
+A picture worth more than its chat is kept on a notebook page. [What a kept picture can do](notebook.md#what-a-kept-picture-can-do) describes that.

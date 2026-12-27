@@ -15,6 +15,7 @@ import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
 import '../data/tv_people.dart';
 import '../domain/ai_account.dart';
+import '../domain/chat_attachment.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
@@ -543,6 +544,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     CatalogBook? book,
     String? question,
     bool askNow = false,
+    ChatAttachment? about,
   }) async {
     if (!widget.reader.canAsk) return;
     if (newChatOn(context)) {
@@ -558,6 +560,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             book: book,
             question: question,
             askNow: askNow,
+            about: about,
           ),
           location: location,
         );
@@ -565,7 +568,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
       if (showingHistory) showHistory(false);
       tab(Destination.ask);
-      await hub.start(id, book: book, question: question, askNow: askNow);
+      await hub.start(
+        id,
+        book: book,
+        question: question,
+        askNow: askNow,
+        about: about,
+      );
       return;
     }
     if (displayOf(context).couch) {
@@ -1497,12 +1506,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session: session,
     visit: visitPassage,
     ask: widget.reader.canAsk
-        ? (book, question) => unawaited(
+        ? (book, question, {about}) => unawaited(
             openChat(
               null,
               book: book,
               question: question,
               askNow: question != null,
+              about: about,
             ),
           )
         : null,

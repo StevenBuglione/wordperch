@@ -4393,6 +4393,7 @@ class ReaderStrings {
   String pagesJournal(Object? v1) => _language == 'es' ? "$v1, diario" : kDebugMode && _language == 'en-XA' ? "⟦$v1, ĵöûŕñåļ ŏñé⟧" : "$v1, journal";
   String get pagesJournalEmpty => _language == 'es' ? "Resalta algo en este libro o escribe una página. Todo se reúne aquí, capítulo a capítulo." : kDebugMode && _language == 'en-XA' ? "⟦Ĥîĝĥļîĝĥţ šöɱéţĥîñĝ îñ ţĥîš ƀööķ, öŕ ŵŕîţé å þåĝé. Îţ åļļ ĝåţĥéŕš ĥéŕé, çĥåþţéŕ ƀý çĥåþţéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Highlight something in this book, or write a page. It all gathers here, chapter by chapter.";
   String get pagesJustThisLine => _language == 'es' ? "Solo esta línea. ¿Qué cambio?" : kDebugMode && _language == 'en-XA' ? "⟦Ĵûšţ ţĥîš ļîñé. Ŵĥåţ šĥöûļđ Î çĥåñĝé? ŏñé ţŵŏ ţĥŕ⟧" : "Just this line. What should I change?";
+  String pagesKeepBoth(Object? v1) => _language == 'es' ? "Guardar las dos en «$v1»" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ƀöţĥ öñ “$v1” ŏñé⟧" : "Keep both on “$v1”";
   String get pagesKindCallout => _language == 'es' ? "Recuadro" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöх ŏ⟧" : "Box";
   String get pagesKindChecklist => _language == 'es' ? "Lista de tareas" : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķļîšţ ŏñé⟧" : "Checklist";
   String get pagesKindHeading => _language == 'es' ? "Título de sección" : kDebugMode && _language == 'en-XA' ? "⟦Ĥéåđîñĝ ŏñ⟧" : "Heading";
@@ -4441,10 +4442,12 @@ class ReaderStrings {
   String get pagesPassageAway => _language == 'es' ? "Ahora no se puede abrir este pasaje." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåššåĝé çåñ’ţ ƀé öþéñéđ ŕîĝĥţ ñöŵ. ŏñé ţŵŏ ţĥŕé⟧" : "This passage can’t be opened right now.";
   String get pagesPeople => _language == 'es' ? "Personas" : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé ŏñ⟧" : "People";
   String get pagesPerson => _language == 'es' ? "Persona" : kDebugMode && _language == 'en-XA' ? "⟦Þéŕšöñ ŏñ⟧" : "Person";
+  String pagesPictureOn(Object? v1) => _language == 'es' ? "Imagen de «$v1»" : kDebugMode && _language == 'en-XA' ? "⟦Þîçţûŕé öñ “$v1” ŏñé⟧" : "Picture on “$v1”";
   String pagesQuestionMany(Object? v1) => _language == 'es' ? "$v1 preguntas abiertas" : kDebugMode && _language == 'en-XA' ? "⟦$v1 öþéñ ǫûéšţîöñš ŏñé⟧" : "$v1 open questions";
   String get pagesQuestionOne => _language == 'es' ? "1 pregunta abierta" : kDebugMode && _language == 'en-XA' ? "⟦1 öþéñ ǫûéšţîöñ ŏñé⟧" : "1 open question";
   String get pagesRecent => _language == 'es' ? "Páginas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ þåĝéš ŏñé⟧" : "Recent pages";
   String get pagesRedo => _language == 'es' ? "Rehacer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéđö ŏ⟧" : "Redo";
+  String pagesReplaceOn(Object? v1) => _language == 'es' ? "Reemplazar la imagen de «$v1»" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéþļåçé ţĥé þîçţûŕé öñ “$v1” ŏñé ţŵŏ⟧" : "Replace the picture on “$v1”";
   String get pagesRestDaily => _language == 'es' ? "Ya hay bastantes notas nuevas por hoy. El resto se escribirá mañana y no se pierde nada." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ’š éñöûĝĥ ñéŵ ñöţéš ƒöŕ ţöđåý. Ţĥé ŕéšţ ŵîļļ ƀé ŵŕîţţéñ ţöɱöŕŕöŵ, åñđ ñöţĥîñĝ îš ļöšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "That’s enough new notes for today. The rest will be written tomorrow, and nothing is lost.";
   String get pagesRestPlan => _language == 'es' ? "Queda poco de tu plan de IA, así que las notas nuevas esperan. No se pierde nada." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥéŕé’š ļîţţļé ļéƒţ öƒ ýöûŕ ÅÎ þļåñ, šö ñéŵ ñöţéš åŕé ŵåîţîñĝ. Ñöţĥîñĝ îš ļöšţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "There’s little left of your AI plan, so new notes are waiting. Nothing is lost.";
   String get pagesSavedHere => _language == 'es' ? "Guardado en este teléfono. Llegará a tu servidor cuando vuelvas a tener conexión." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋéđ öñ ţĥîš þĥöñé. Îţ ŵîļļ ŕéåçĥ ýöûŕ šéŕʋéŕ ŵĥéñ ýöû’ŕé ƀåçķ öñļîñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧" : "Saved on this phone. It will reach your server when you’re back online.";

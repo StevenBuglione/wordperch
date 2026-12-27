@@ -221,7 +221,8 @@ class CouchLine extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Press(
               '${picture['title'] ?? block.text}',
-              () => showCouchPicture(context, picture),
+              () =>
+                  showCouchPicture(context, {...picture, 'plain': block.text}),
               CouchPicture(
                 width: 720,
                 child: PictureCard(picture, null, ask: (_) {}),

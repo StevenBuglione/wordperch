@@ -31,6 +31,24 @@ void main() {
     expect(odd, 'a🌊');
   });
 
+  test('a picture from the notebook says where it is kept', () {
+    const picture = ChatAttachment(
+      kind: AttachmentKind.picture,
+      title: 'Who keeps the key',
+      scope: 'Picture on “Mara”',
+      body: 'Jory hides it from her.',
+      book: 'b',
+      from: 'page-1/block-2',
+    );
+    expect(ChatAttachment.fromJson(picture.toJson())!.context, {
+      'kind': 'note',
+      'label': 'Picture on “Mara”',
+      'book': 'b',
+      'quote': 'Jory hides it from her.',
+      'locator': 'page-1/block-2',
+    });
+  });
+
   test('typing after a slash narrows the actions', () {
     expect(ChatAction.matching('/').length, ChatAction.values.length);
     expect(ChatAction.matching('/re'), [ChatAction.recap]);
