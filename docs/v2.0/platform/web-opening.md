@@ -21,9 +21,11 @@ The page's own picture is used alone:
 
 The page remembers this in the browser under `wordperch.opening`, apart for a first visit and for later ones. With reduced motion, from the system or from WordPerch's settings, one still picture is shown.
 
+The page starts in the colour of the app's own page: dark, paper, or black in high contrast. As a Home Screen app the dark colour is a little lighter than in a tab, because the browser fills what the page can't reach with it.
+
 After a graphics error, "Try again" lets the app draw without the graphics chip. Every moving picture then takes time from the reader, so the opening and the bird on the sign-in page keep still, and nothing is warmed up.
 
-The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text.
+The security policy is unchanged. Everything comes from the reader's own server, and nothing is evaluated from text. [opening_page.py](../../../tests/integration/opening_page.py) checks this, the still picture and the colours in both engines.
 
 ## The scenes
 

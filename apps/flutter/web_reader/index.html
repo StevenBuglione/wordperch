@@ -41,7 +41,7 @@
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0A0A0B; }
     html.paper, html.paper body { background: #F4F1EA; }
     html.contrast, html.contrast body { background: #000; }
-    html.installed:not(.paper), html.installed:not(.paper) body { background: #151518; }
+    html.installed:not(.paper, .contrast), html.installed:not(.paper, .contrast) body { background: #151518; }
     html.tall, html.tall body { overflow: visible !important; }
     html.tall { height: var(--screen) !important; }
     html.tall body, html.tall #opening, html.tall #recovery { height: var(--screen) !important; bottom: auto !important; }
@@ -49,7 +49,7 @@
     #opening, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
     html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
     html.contrast #opening, html.contrast #recovery { background: #000; color: #fff; }
-    html.installed:not(.paper) #opening, html.installed:not(.paper) #recovery { background: #151518; }
+    html.installed:not(.paper, .contrast) #opening, html.installed:not(.paper, .contrast) #recovery { background: #151518; }
     #opening { overflow: hidden; pointer-events: none; }
     #opening > *, #opening .stage > * { position: absolute; }
     #opening canvas { inset: 0; width: 100%; height: 100%; }
@@ -97,7 +97,7 @@
       page.toggle('paper', mode === 'PAPER');
       page.toggle('contrast', mode === 'CONTRAST');
       if (installed && !document.documentElement.style.background) {
-        document.querySelector('meta[name="theme-color"]').content = mode === 'PAPER' ? '#f4f1ea' : '#151518';
+        document.querySelector('meta[name="theme-color"]').content = mode === 'PAPER' ? '#f4f1ea' : mode === 'CONTRAST' ? '#000000' : '#151518';
       }
     };
     try { wordperchLook(localStorage.getItem('wordperch.mode')); } catch (e) { wordperchLook(null); }
