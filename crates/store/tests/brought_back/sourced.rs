@@ -67,3 +67,34 @@ fn a_chosen_detail_returns_to_a_version_that_had_no_place_for_any() {
         assert_eq!(again.says(ANSWERS), ANSWER, "{schema}");
     }
 }
+
+const ASKED: &str = r#"
+    INSERT INTO book_lookup(connection_id,book,state,asked) VALUES
+        ('kavita','as the file says','left',0), ('kavita','none of these','unknown',1), ('kavita','by itself','certain',0);
+    INSERT INTO book_lookup(connection_id,book,state,asked,question_id,question) VALUES
+        ('kavita','still open','asking',1,'q1','[{"id":"r1","source":"new-source","record":{"title":"Tides"}}]')"#;
+const LOOKED_UP: &str =
+    "SELECT book,state,asked,question_id FROM book_lookup WHERE connection_id='kavita' ORDER BY book";
+
+#[test]
+fn nobody_is_asked_twice_which_book_it_is() {
+    let trip = Trip::new(newest(), Written::Everything).upgraded();
+    let earlier = asked(&open(&trip.at("live")), LOOKED_UP);
+    open(&trip.at("live")).execute_batch(ASKED).unwrap();
+    let writes = trip.back().writes.unwrap();
+    assert!(
+        !writes.left_out.iter().any(|one| one.contains("which book it is")),
+        "{:?}",
+        writes.left_out
+    );
+    let back = asked(&open(&trip.at("ready")), LOOKED_UP);
+    for kept in [
+        "as the file says|left|0",
+        "none of these|unknown|1",
+        "still open|asking|1|q1",
+    ] {
+        assert!(back.contains(kept), "{kept}: {back}");
+    }
+    assert!(!back.contains("by itself"), "looked up again without asking: {back}");
+    assert_eq!(earlier, "");
+}
