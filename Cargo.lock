@@ -6782,6 +6782,7 @@ dependencies = [
 name = "wordperch-content-helper"
 version = "0.0.0"
 dependencies = [
+ "encoding_rs",
  "image",
  "pdfium-render",
  "rustix",

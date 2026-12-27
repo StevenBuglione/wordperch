@@ -78,6 +78,7 @@ pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
             "video_descriptions",
             "video_pictures",
             "video_contents",
+            "video_subtitles",
             "screen_copies",
         ],
     ),

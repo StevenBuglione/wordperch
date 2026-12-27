@@ -593,4 +593,10 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
             "INSERT INTO video_contents VALUES('video.example','t-1','file',90000,'avc1.640028',1920,1080,'[]','[]')",
         ],
     ),
+    (
+        super::FILM_SUBTITLES,
+        &[
+            "INSERT INTO video_subtitles VALUES('video.example','t-1','file',0,'folder-2','The Harbour (2020)/trailer.en.srt','1:2:4','en',NULL,0,1)",
+        ],
+    ),
 ];

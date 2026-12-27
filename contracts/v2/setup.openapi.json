@@ -13387,7 +13387,7 @@
       ],
       "get": {
         "operationId": "playSubtitles",
-        "summary": "The subtitles inside what is playing, whole.",
+        "summary": "The subtitles inside what is playing and in files beside it, whole.",
         "parameters": [
           {
             "name": "ticket",
@@ -13401,6 +13401,48 @@
           "200": {
             "description": "Every track whose text can be read",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VideoSubtitles"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/play/{part}/subtitles/{track}": {
+      "parameters": [
+        {
+          "name": "part",
+          "in": "path",
+          "required": true,
+          "description": "The part to send. A file has only main.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        },
+        {
+          "name": "track",
+          "in": "path",
+          "required": true,
+          "description": "The file, by its id.",
+          "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      ],
+      "get": {
+        "operationId": "playSubtitleFile",
+        "summary": "One file with subtitles beside what is playing, as WebVTT.",
+        "description": "SubRip files and older text encodings are changed to WebVTT in UTF-8.",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket that is part of the address the video plays from.",
+            "schema": {"type": "string", "minLength": 43, "maxLength": 43}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The subtitles",
+            "content": {"text/vtt": {"schema": {"type": "string", "format": "binary"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -23829,7 +23871,15 @@
             "description": "Names the track while the film is open: letters, digits and hyphens, 40 at most."
           },
           "name": {"type": ["string", "null"]},
-          "language": {"type": ["string", "null"]}
+          "language": {"type": ["string", "null"]},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
         }
       },
       "RestoreStatus": {
@@ -26146,6 +26196,11 @@
             "minimum": 1
           },
           "marks": {"type": "array", "items": {"$ref": "#/components/schemas/VideoMark"}},
+          "subtitles": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/VideoSubtitleFile"},
+            "description": "The files with subtitles beside the film, for a player that finds the ones inside it by itself."
+          },
           "next": {"$ref": "#/components/schemas/VideoCard", "description": "The episode after this one."}
         }
       },
@@ -26203,14 +26258,47 @@
           "after": {"type": "string", "description": "Where the next page starts. Absent on the last one."}
         }
       },
+      "VideoSubtitleFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "address"],
+        "properties": {
+          "id": {"type": "string", "description": "The id of the same track among all subtitles."},
+          "address": {
+            "type": "string",
+            "description": "Where it is as WebVTT, below the server's address, with the ticket of what plays."
+          },
+          "language": {"type": "string", "description": "A tag such as en or pt-BR."},
+          "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          }
+        }
+      },
       "VideoSubtitleTrack": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "lines"],
         "properties": {
           "id": {"type": "string"},
-          "language": {"type": "string", "description": "The file's own code, usually three letters."},
+          "language": {
+            "type": "string",
+            "description": "The file's own code, usually three letters, or a tag such as pt-BR."
+          },
           "name": {"type": "string"},
+          "forced": {
+            "type": "boolean",
+            "description": "Only what is said or written in another language than the film's."
+          },
+          "sounds": {
+            "type": "boolean",
+            "description": "The sounds are written out too, for people who can't hear them."
+          },
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/VideoLine"}}
         }
       },

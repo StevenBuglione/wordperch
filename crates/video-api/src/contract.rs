@@ -4,10 +4,12 @@ use std::ops::Deref;
 use wordperch_core::db::Db;
 
 mod shelf;
+mod spoken;
 mod watch;
 
 pub use shelf::Lab;
 use shelf::{Bench, clip, film, typed};
+pub use spoken::subtitles_belong_to_one_copy_and_go_with_it;
 pub use watch::{
     a_film_tells_what_is_in_its_file, a_folder_can_be_kept_from_a_reader,
     a_place_outlives_the_plugin_that_had_the_film, films_and_series_stand_in_order_for_who_may_watch,
@@ -264,7 +266,8 @@ macro_rules! video_contract {
             a_place_outlives_the_plugin_that_had_the_film,
             the_next_episode_follows_the_last_one,
             a_folder_can_be_kept_from_a_reader,
-            a_film_tells_what_is_in_its_file
+            a_film_tells_what_is_in_its_file,
+            subtitles_belong_to_one_copy_and_go_with_it
         );
     };
     (@each $db:ty, $video:ty, $fresh:expr, $begin:expr; $($name:ident),+) => {

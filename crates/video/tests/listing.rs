@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use wordperch_video::Video;
 use wordperch_video_api::{
     ClipKind, Description, Drawn, Failure, FilePlace, Index, Item, Kind, Listed, Listing, Opened, Pending, Section,
-    Source, Version,
+    Source, Subtitled, Version,
 };
 
 type Rows = Vec<(&'static str, &'static str)>;
@@ -82,6 +82,10 @@ impl Source for Shelf {
     }
 
     fn artwork<'a>(&'a self, _: &'a [String]) -> Pending<'a, Vec<Drawn>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn subtitles<'a>(&'a self, _: &'a [String]) -> Pending<'a, Vec<Subtitled>> {
         Box::pin(async { Ok(Vec::new()) })
     }
 

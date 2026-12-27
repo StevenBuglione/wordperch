@@ -1,6 +1,6 @@
 use wordperch_core::db::Db;
 
-use crate::{File, FilePlace, Kind, PictureKind, Relation, Viewer};
+use crate::{File, FilePlace, Kind, PictureKind, Relation, Subtitles, Viewer};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
@@ -104,6 +104,7 @@ pub trait Films<D: Db> {
     fn card(db: &D::Conn, viewer: Viewer<'_>, work: &str) -> Result<Option<Card>, D::Failure>;
     fn about(db: &D::Conn, viewer: Viewer<'_>, work: &str) -> Result<Option<About>, D::Failure>;
     fn playable(db: &D::Conn, viewer: Viewer<'_>, work: &str) -> Result<Option<Playable>, D::Failure>;
+    fn subtitles(db: &D::Conn, source: &str, item: &str, version: &str) -> Result<Vec<Subtitles>, D::Failure>;
     fn picture(
         db: &D::Conn,
         viewer: Viewer<'_>,

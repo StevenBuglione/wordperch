@@ -26,6 +26,7 @@ const PLAY: Parameter = text(
     "What plays, as the answer to starting it named it.",
 );
 const PART: Parameter = text("part", Location::Path, "The part to send. A file has only main.");
+const TRACK: Parameter = text("track", Location::Path, "The file, by its id.");
 const PICTURE: Parameter = Parameter {
     name: "picture",
     location: Location::Path,
@@ -88,6 +89,10 @@ const BEFORE: Parameter = asked(
 );
 const FILE: &[Media] = &[Media {
     media_type: "video/*",
+    schema: BINARY,
+}];
+const WEBVTT: &[Media] = &[Media {
+    media_type: "text/vtt",
     schema: BINARY,
 }];
 const PICTURES: &[Media] = &[
@@ -348,7 +353,7 @@ pub(super) const PATHS: &[PathItem] = &[
         path: "/api/v2/play/{part}/subtitles",
         parameters: &[PART],
         operations: &[Operation {
-            summary: Some("The subtitles inside what is playing, whole."),
+            summary: Some("The subtitles inside what is playing and in files beside it, whole."),
             parameters: &[TICKET],
             ..operation(
                 Method::Get,
@@ -356,6 +361,27 @@ pub(super) const PATHS: &[PathItem] = &[
                 Needs::Ticketed(Permission::ReadOwn, None),
                 &[
                     reply("200", "Every track whose text can be read", json!(t::VideoSubtitles)),
+                    error("401"),
+                    error("404"),
+                    error("409"),
+                    error("503"),
+                ],
+            )
+        }],
+    },
+    PathItem {
+        path: "/api/v2/play/{part}/subtitles/{track}",
+        parameters: &[PART, TRACK],
+        operations: &[Operation {
+            summary: Some("One file with subtitles beside what is playing, as WebVTT."),
+            description: Some("SubRip files and older text encodings are changed to WebVTT in UTF-8."),
+            parameters: &[TICKET],
+            ..operation(
+                Method::Get,
+                "playSubtitleFile",
+                Needs::Ticketed(Permission::ReadOwn, None),
+                &[
+                    reply("200", "The subtitles", WEBVTT),
                     error("401"),
                     error("404"),
                     error("409"),

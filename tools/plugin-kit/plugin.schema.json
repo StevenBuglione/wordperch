@@ -1928,10 +1928,11 @@
           "items": {
             "enum": [
               "DETAILS",
-              "ARTWORK"
+              "ARTWORK",
+              "SUBTITLES"
             ]
           },
-          "description": "What else it can tell. DETAILS is what a film is about and its genres, ARTWORK its posters and pictures."
+          "description": "What else it can tell. DETAILS is what a film is about and its genres, ARTWORK its posters and pictures, SUBTITLES the subtitle files beside it."
         }
       }
     }
