@@ -14,6 +14,7 @@ use wordperch_library_api::home::editions::Editions as _;
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
+use wordperch_core::language::Language;
 use wordperch_library_api::catalog::query::Shown;
 use wordperch_library_api::home::books::{Book, Every};
 use wordperch_library_api::home::date::Date;
@@ -59,7 +60,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (private, result) = match route {
         Route::Reader => (Private::Before, page::home(api, &call.parts, false).await),
         Route::Display => (Private::Before, page::home(api, &call.parts, true).await),
-        Route::Admin => (Private::After, admin::view(api).await),
+        Route::Admin => (Private::After, admin::view(api, &call.parts).await),
         Route::AdminChange => (Private::After, admin::change(api, &mut call).await),
         Route::AddDate => (Private::After, admin::add_date(api, &mut call).await),
         Route::ChangeDate(id) => (Private::After, admin::change_date(api, &mut call, id).await),
@@ -85,6 +86,7 @@ struct Inputs {
     wpm: Option<i64>,
     history: shelves::History,
     themes: Vec<shelves::Theme>,
+    language: Language,
     missing_notes: bool,
 }
 

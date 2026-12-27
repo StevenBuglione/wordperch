@@ -1,4 +1,5 @@
 use super::{Accept, Accepted, Connection, HashSet, Result, Suggestion};
+use wordperch_core::language::Language;
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::suggestions::Suggestions<Sqlite> for crate::Library {
@@ -13,8 +14,9 @@ impl wordperch_library_api::suggestions::Suggestions<Sqlite> for crate::Library 
         principal: &str,
         books: Option<&HashSet<String, S>>,
         now: i64,
+        language: Language,
     ) -> Result<Vec<Suggestion>> {
-        super::list::<S>(db, principal, books, now)
+        super::list::<S>(db, principal, books, now, language)
     }
 
     #[inline]

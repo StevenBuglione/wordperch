@@ -55,10 +55,14 @@ fn a_shorter_keep_limit_prunes_ask_history() {
             ));
             let changed = account::change(db, "ann", &[("ask.keepDays".into(), "7".into())], NOW)?;
             assert_eq!(changed.values["ask.keepDays"], "7");
-            let log = account::ai_log::<wordperch_library::Library>(db, "ann")?;
+            let log = account::ai_log::<wordperch_library::Library>(db, "ann", wordperch_core::language::Language::English)?;
             assert_eq!(log.entries.len(), 1);
             assert_eq!(log.entries[0].why, "You asked: \u{201C}Who?\u{201D}");
             assert_eq!(log.entries[0].read, "The pages you had read");
+            let log = account::ai_log::<wordperch_library::Library>(db, "ann", wordperch_core::language::Language::Spanish)?;
+            assert_eq!(log.entries[0].title, "Un libro que ya no está en el servidor");
+            assert_eq!(log.entries[0].why, "Preguntaste: «Who?»");
+            assert_eq!(log.entries[0].read, "Las páginas que habías leído");
             assert_eq!(account::data(db, "ann")?.ask_keep_days, 7);
             Ok::<_, Error>(())
         })

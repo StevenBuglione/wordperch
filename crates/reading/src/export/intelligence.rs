@@ -22,14 +22,20 @@ pub(super) fn files<L: wordperch_reading_api::library::Library<wordperch_store::
         let text = serde_json::to_string(&Value::Object(intelligence)).map_err(failed)?;
         files.push((
             "intelligence.json",
-            "Model settings, private books and request history.",
+            o.language.pick(
+                "Model settings, private books and request history.",
+                "Ajustes de modelos, libros privados e historial de peticiones.",
+            ),
             text,
         ));
     }
     let asks = archive::pretty(&asks::<L>(db, principal, o, names)?).map_err(failed)?;
     files.push((
         "ask.json",
-        "The questions you asked and how far each answer was allowed to read. Answers are not kept.",
+        o.language.pick(
+            "The questions you asked and how far each answer was allowed to read. Answers are not kept.",
+            "Las preguntas que hiciste y hasta dónde podía leer cada respuesta. Las respuestas no se guardan.",
+        ),
         asks,
     ));
     Ok(())

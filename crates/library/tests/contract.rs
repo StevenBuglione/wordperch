@@ -4,6 +4,7 @@
 )]
 
 use rusqlite::Connection;
+use wordperch_core::language::Language;
 use wordperch_library::Library;
 use wordperch_library::showcase::Showcase;
 use wordperch_library_api::library_contract;
@@ -74,7 +75,7 @@ fn merged_notes_keep_their_authors_and_get_them_back_when_undone() {
     let agents = noted(&db, Some("Desk helper"), "Why does it stay lit?", 100);
     let own = noted(&db, None, "Ask about the oil.", 200);
     let everyone: Option<&std::collections::HashSet<String>> = None;
-    let offered = <Library as Suggestions<Sqlite>>::list(&db, "reader", everyone, 300).unwrap();
+    let offered = <Library as Suggestions<Sqlite>>::list(&db, "reader", everyone, 300, Language::English).unwrap();
     let merge = offered.iter().find(|s| s.kind == "merge").unwrap();
     let accept = Accept {
         operation: "00000000-0000-4000-8000-0000000000b1".into(),

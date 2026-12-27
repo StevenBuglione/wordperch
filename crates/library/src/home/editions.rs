@@ -5,6 +5,7 @@ use wordperch_store::CachedReads as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
+use wordperch_core::language::Language;
 use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
@@ -242,6 +243,23 @@ pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result
     Ok(edition)
 }
 
+pub fn said(db: &Connection, mut edition: Edition, language: Language) -> Result<Edition> {
+    let Some(day) = Date::parse(&edition.day).filter(|_| language != Language::English) else {
+        return Ok(edition);
+    };
+    let owner = dates(db)?;
+    let active = calendar::active(day, &owner, &[], language);
+    for row in &mut edition.rows {
+        let pinned = row.pinned.then(|| calendar::pinned(&row.theme, day, &owner, language));
+        let found = pinned.flatten();
+        if let Some(now) = found.as_ref().or_else(|| active.iter().find(|a| a.id == row.theme)) {
+            row.title.clone_from(&now.title);
+            row.why.clone_from(&now.why);
+        }
+    }
+    Ok(edition)
+}
+
 pub fn stored(db: &Connection, day: Date) -> rusqlite::Result<Option<Edition>> {
     let body: Option<String> = db
         .query_row_cached("SELECT body FROM home_edition WHERE day=?", [day.to_string()], |r| {
@@ -324,8 +342,8 @@ fn candidates<'b>(db: &Connection, all: &'b [Labelled], day: Date, s: &Settings)
     let recent = featured(db, day)?;
     let kept = |id: &str| s.holidays || !calendar::HOLIDAYS.contains(&id);
     let pinned = s.pinned.as_deref().filter(|p| kept(p));
-    let pinned = pinned.and_then(|p| calendar::pinned(p, day, &owner));
-    let active = calendar::active(day, &owner, &s.off)
+    let pinned = pinned.and_then(|p| calendar::pinned(p, day, &owner, Language::English));
+    let active = calendar::active(day, &owner, &s.off, Language::English)
         .into_iter()
         .filter(|a| Some(a.id.as_str()) != s.pinned.as_deref() && kept(&a.id));
     let none = Vec::new();

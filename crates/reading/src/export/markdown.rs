@@ -2,7 +2,8 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
-use wordperch_core::utf16;
+use wordperch_core::language::Language;
+use wordperch_core::{gone, utf16};
 use wordperch_store::{Error, Result};
 
 use super::{Options, file_name, int, tags, utc_date};
@@ -30,11 +31,15 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
         if o.book.as_ref().is_some_and(|b| *b != book) {
             continue;
         }
-        let book_title = names.title::<L>(&book)?;
+        let book_title = gone::said(names.title::<L>(&book)?, o.language);
         let title = file_name(&book_title);
         let chapter = r.get::<_, Option<i64>>(1)?.map(int);
         let (quote, body, id): (String, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
-        let file = note_file(&title, chapter, &quote, &body, &id, &mut used);
+        let numbered = chapter.map(|chapter| match o.language {
+            Language::English => format!("Chapter {chapter}"),
+            Language::Spanish => format!("Capítulo {chapter}"),
+        });
+        let file = note_file(&title, numbered.as_deref(), &quote, &body, &id, &mut used);
         let author: Option<String> = r.get(8)?;
         let called = called.at(&r.get::<_, String>(9)?, &r.get::<_, String>(10)?, int(r.get(11)?))?;
         let note = note_md(&Note {
@@ -58,14 +63,23 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
     for (title, files) in &by_book {
         let listed: Vec<String> = files.iter().map(|f| format!("- [[{title}/{f}|{f}]]")).collect();
         let text = format!(
-            "# {title}\n\nExported from your WordPerch server on {}.\n\n{}\n",
+            "# {title}\n\n{} {}.\n\n{}\n",
+            o.language.pick(
+                "Exported from your WordPerch server on",
+                "Exportado desde tu servidor WordPerch el"
+            ),
             utc_date(now),
             listed.join("\n")
         );
         entries.push((format!("{}/{title}.md", o.folder), text.into_bytes()));
     }
     if by_book.is_empty() && pages.is_empty() {
-        entries.push((format!("{}/README.md", o.folder), b"No notes to export yet.\n".to_vec()));
+        entries.push((
+            format!("{}/README.md", o.folder),
+            o.language
+                .pick("No notes to export yet.\n", "Todavía no hay notas que exportar.\n")
+                .into(),
+        ));
     }
     let pages = pages.into_iter();
     entries.extend(pages.map(|(file, text)| (format!("{}/Notebook/{file}.md", o.folder), text.into_bytes())));
@@ -74,7 +88,7 @@ pub(super) fn markdown<L: wordperch_reading_api::library::Library<wordperch_stor
 
 fn note_file(
     title: &str,
-    chapter: Option<i32>,
+    numbered: Option<&str>,
     quote: &str,
     body: &str,
     id: &str,
@@ -92,8 +106,8 @@ fn note_file(
         }
     };
     let words = file_name(&words);
-    let mut file = match chapter {
-        Some(chapter) => format!("Chapter {chapter} - {words}"),
+    let mut file = match numbered {
+        Some(numbered) => format!("{numbered} - {words}"),
         None => words,
     };
     if !used.insert(format!("{title}/{file}")) {

@@ -172,6 +172,11 @@ impl Registry {
         self.publish();
     }
 
+    pub fn lose_file(&self, path: &str) {
+        lock(&self.state).files.remove(path);
+        self.publish();
+    }
+
     pub fn hold_file(&self, path: &str, after: usize) {
         lock(&self.state).held.insert(path.to_owned(), after);
     }

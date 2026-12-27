@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use wordperch_core::language::Language;
 use wordperch_jobs_api::Action;
 use wordperch_jobs_api::alerts::AlertKind;
 use wordperch_jobs_api::backup::{
@@ -18,7 +19,7 @@ fn only_the_nightly_job_makes_nightly_backups() {
 
 #[test]
 fn each_reason_a_restore_stopped_has_its_own_advice() {
-    let general = restore_advice("anything else");
+    let general = restore_advice("anything else", Language::English);
     assert_eq!(
         general,
         "Something went wrong. Try again, and check the server's log if it happens again."
@@ -35,7 +36,7 @@ fn each_reason_a_restore_stopped_has_its_own_advice() {
     ];
     let mut seen = BTreeSet::from([general]);
     for (reason, words) in expected {
-        let advice = restore_advice(reason);
+        let advice = restore_advice(reason, Language::English);
         assert!(advice.contains(words), "{reason}: {advice}");
         assert!(seen.insert(advice), "{reason} repeats another reason's advice");
     }

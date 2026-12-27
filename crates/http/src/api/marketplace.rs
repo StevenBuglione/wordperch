@@ -13,7 +13,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use wordperch_contract::types::{MarketplaceGet, PluginProblem, PluginUpdateKind, PluginUpdatesChange};
+use wordperch_contract::types::{MarketplaceGet, PluginUpdateKind, PluginUpdatesChange};
 use wordperch_plugins_api::host::Host as _;
 use wordperch_plugins_api::market::Market as _;
 use wordperch_store::Error;
@@ -21,6 +21,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, finish, sent_from_here};
 use super::people::agreeing::{self, Word};
+use super::plugins::refusal::{refusal, said_in};
 use super::plugins::registries::refused;
 use super::plugins::{Plugins, source_request};
 use super::support::{error, language, private, private_json, query};
@@ -104,7 +105,9 @@ pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    Ok(finish(Private::After, dispatch(api, &mut call, route).await))
+    let language = language(&call.parts);
+    let result = dispatch(api, &mut call, route).await;
+    Ok(finish(Private::After, said_in(result, language)))
 }
 
 async fn dispatch<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
@@ -220,13 +223,7 @@ async fn update<S: Services>(
 }
 
 fn problem(status: StatusCode, code: &str, detail: &str) -> Stop {
-    Stop::Reply(private_json(
-        status,
-        &PluginProblem {
-            code: code.to_owned(),
-            detail: detail.to_owned(),
-        },
-    ))
+    Stop::Reply(refusal(status, code, detail))
 }
 
 fn conflict(code: &str, detail: &str) -> Stop {

@@ -141,7 +141,7 @@ class SampleMarket {
         gets: ['Live voice conversations about what you’re reading'],
         know: [
           'You need a voice server of your own, or an account with a compatible voice service.',
-          'Enter its address and key under Live voice.',
+          'You connect it on this page, with its address and key.',
         ],
       ),
       'sees': ['What you say or type, and the passage on your screen'],

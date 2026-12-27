@@ -4,6 +4,7 @@ pub(super) mod folders;
 pub(super) mod library;
 mod opening;
 mod providers;
+pub(super) mod refusal;
 pub(super) mod registries;
 mod suggestions;
 mod supplied;
@@ -311,7 +312,9 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     };
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    Ok(finish(Private::After, dispatch(api, &plugins, &mut call, route).await))
+    let language = super::support::language(&call.parts);
+    let result = dispatch(api, &plugins, &mut call, route).await;
+    Ok(finish(Private::After, refusal::said_in(result, language)))
 }
 
 async fn dispatch<S: Services>(
@@ -334,7 +337,7 @@ async fn dispatch<S: Services>(
         Route::AddRegistry => registries::add(api, plugins, call).await,
         Route::RegistryAccess(id) => registries::access(api, plugins, call, id).await,
         Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
-        Route::Listing(id) => registries::listing(plugins, id).await,
+        Route::Listing(id) => registries::listing(plugins, id, super::support::language(&call.parts)).await,
         Route::InstallFrom(id) => registries::install(api, plugins, call, id).await,
         Route::Mine => registries::mine(api, plugins, &call.parts).await,
         Route::Choose(id) => registries::choose(api, plugins, call, id).await,

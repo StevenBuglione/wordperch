@@ -8,6 +8,7 @@ mod editions;
 
 use std::collections::BTreeSet;
 
+use wordperch_core::language::Language;
 use wordperch_library::home::shelves::{Ask, Book, History, MAX_BOOKS, MAX_ROWS, MIN_BOOKS, Row, Theme, curate};
 use wordperch_library_api::home::date::Date;
 
@@ -93,6 +94,7 @@ struct Home {
     history: History,
     themes: Vec<Theme>,
     missing_notes: bool,
+    language: Language,
 }
 
 impl Default for Home {
@@ -104,6 +106,7 @@ impl Default for Home {
             history: history(),
             themes: Vec::new(),
             missing_notes: true,
+            language: Language::English,
         }
     }
 }
@@ -119,6 +122,7 @@ impl Home {
             history: &self.history,
             themes: &self.themes,
             missing_notes: self.missing_notes,
+            language: self.language,
         })
     }
 
@@ -348,4 +352,24 @@ fn the_rows_hold_all_day_and_change_with_the_day() {
         on(APRIL).row("short").unwrap().books,
         on("2026-04-03").row("short").unwrap().books
     );
+}
+
+#[test]
+fn a_shelf_is_the_same_in_spanish_but_for_its_words() {
+    let english = Home::default();
+    let spanish = Home {
+        language: Language::Spanish,
+        ..Home::default()
+    };
+    let (english, spanish) = (english.rows(), spanish.rows());
+    let picked = |rows: &[Row]| -> Vec<Vec<String>> { rows.iter().map(|row| row.books.clone()).collect() };
+    assert_eq!(picked(&english), picked(&spanish));
+    let told: Vec<&str> = spanish.iter().map(|row| row.title.as_str()).collect();
+    assert!(told.contains(&"Lo siguiente en tus series"), "{told:?}");
+    for (one, other) in english.iter().zip(&spanish) {
+        assert_ne!((&one.title, &one.why), (&other.title, &other.why));
+        for ((_, said), (_, dicho)) in one.notes.iter().zip(&other.notes) {
+            assert!(said.contains("in your library") && dicho.contains("en tu biblioteca"));
+        }
+    }
 }

@@ -1,6 +1,7 @@
 use rusqlite::{Connection, Row, params};
 
-use wordperch_jobs_api::{Registered, ServerJob};
+use wordperch_core::language::Language;
+use wordperch_jobs_api::{Registered, ServerJob, titles};
 
 #[derive(Debug)]
 struct Line {
@@ -37,23 +38,25 @@ impl Line {
     }
 }
 
-pub fn list(db: &Connection, registered: Registered, now: i64) -> rusqlite::Result<Vec<ServerJob>> {
-    read(db, None, registered, now)
+pub fn list(db: &Connection, registered: Registered, language: Language, now: i64) -> rusqlite::Result<Vec<ServerJob>> {
+    read(db, None, registered, language, now)
 }
 
 pub fn for_reader(
     db: &Connection,
     principal: &str,
     registered: Registered,
+    language: Language,
     now: i64,
 ) -> rusqlite::Result<Vec<ServerJob>> {
-    read(db, Some(principal), registered, now)
+    read(db, Some(principal), registered, language, now)
 }
 
 fn read(
     db: &Connection,
     principal: Option<&str>,
     registered: Registered,
+    language: Language,
     now: i64,
 ) -> rusqlite::Result<Vec<ServerJob>> {
     let filter = if principal.is_some() {
@@ -96,7 +99,7 @@ fn read(
             ServerJob {
                 id: line.id.clone(),
                 kind: line.kind.clone(),
-                title: line.title.clone(),
+                title: titles::said(&line.title, language),
                 reader: if principal.is_some() { None } else { line.reader.clone() },
                 state: line.state.clone(),
                 done: line.done,
@@ -106,7 +109,7 @@ fn read(
                 advice: line
                     .failure
                     .as_deref()
-                    .map(|reason| registered.advice(&line.kind, reason).to_owned()),
+                    .map(|reason| registered.advice(&line.kind, reason, language).to_owned()),
                 actions,
                 created_at: line.created_at,
                 started_at: line.started_at,

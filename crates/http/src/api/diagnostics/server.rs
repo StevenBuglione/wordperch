@@ -119,7 +119,7 @@ async fn told<S: Services>(api: &Arc<Api<S>>, language: Language) -> Result<Resp
                     bytes: whole(held.bytes),
                     paused: held.paused,
                     development_readers,
-                    collector: S::Telemetry::collector(db)?.map(|kept| handle.diagnostics.sending.told(kept)),
+                    collector: S::Telemetry::collector(db)?.map(|kept| handle.diagnostics.sending.told(kept, language)),
                 })
             })
         })

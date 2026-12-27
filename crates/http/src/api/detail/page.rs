@@ -19,6 +19,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use wordperch_content::contents::Entry;
+use wordperch_core::language::Language;
 use wordperch_core::numeric::Wrap as _;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states;
@@ -475,16 +476,28 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
     }
 }
 
-fn category(key: &str) -> &'static str {
+impl BookDetail {
+    pub(super) fn said_in(mut self, language: Language) -> Self {
+        for item in &mut self.enrichments {
+            item.category = category(&item.field_key, language);
+        }
+        for note in &mut self.notes {
+            notes::say_untitled(note, language);
+        }
+        self
+    }
+}
+
+fn category(key: &str, language: Language) -> &'static str {
     let key = key.to_lowercase();
     if key.contains("recap") || key.contains("summary") {
-        "Chapter recap"
+        language.pick("Chapter recap", "Resumen del capítulo")
     } else if key.contains("cast") || key.contains("character") {
-        "The cast"
+        language.pick("The cast", "Los personajes")
     } else if key.contains("quiz") || key.contains("question") {
-        "Chapter quiz"
+        language.pick("Chapter quiz", "Cuestionario del capítulo")
     } else {
-        "Book guide"
+        language.pick("Book guide", "Guía del libro")
     }
 }
 
@@ -524,7 +537,7 @@ fn load_book_detail<S: Services>(
         .into_iter()
         .map(|f| EnrichmentItem {
             title: field_title(&f.field_key),
-            category: category(&f.field_key),
+            category: category(&f.field_key, Language::English),
             field_key: f.field_key,
             value_text: f.value_text,
             quote: f.quote,

@@ -2,7 +2,7 @@ use serde::Serialize;
 use wordperch_contract::types::{PluginNeed, PluginStatus};
 use wordperch_core::language::Language;
 use wordperch_kavita_api::client::Adapt as _;
-use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind, Members as _};
+use wordperch_library_api::members::{AdminLibraries, AdminLibrary, LibraryKind, Members as _, kinds as built_in};
 use wordperch_library_api::offline::PLUGIN_OFF;
 use wordperch_plugins_api::host::{Host as _, KAVITA};
 
@@ -86,7 +86,7 @@ pub(in crate::api) async fn present<S: Services>(
     language: Language,
 ) -> Presented {
     let mut kinds = Vec::new();
-    for it in listed.kinds {
+    for it in built_in(language) {
         let plugin = match plugin_of(&it.id) {
             Some(id) => need(api, id, language).await,
             None => None,

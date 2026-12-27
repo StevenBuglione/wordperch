@@ -8,3 +8,4 @@ pub mod push;
 pub mod sender;
 pub mod targets;
 pub mod vapid;
+pub mod words;

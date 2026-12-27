@@ -23,6 +23,7 @@ mod recovery;
 mod signed;
 
 use std::sync::{Arc, Mutex};
+use wordperch_core::language::Language;
 
 use serde_json::json;
 use tempfile::TempDir;
@@ -320,7 +321,11 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
     let mut nameless = entry("Fixture.Bad", "1.0.0", &[]);
     nameless.publisher = " ".into();
     let w = world(vec![entry("fixture.greeter", "1.0.0", &["storage"]), old, nameless]);
-    let listing = w.registries.listing(&w.id, &FakeHost::default()).await.unwrap();
+    let listing = w
+        .registries
+        .listing(&w.id, &FakeHost::default(), Language::English)
+        .await
+        .unwrap();
     assert_eq!(listing.name.as_deref(), Some("Stand-in Registry"));
     let verdicts: Vec<_> = listing
         .plugins
@@ -359,7 +364,10 @@ async fn a_listing_says_what_may_be_installed_and_why_not() {
         listing.plugins[0].signed_by.as_deref(),
         Some(w.stand_in.key_id().as_str())
     );
-    let other = w.registries.listing("nope", &FakeHost::default()).await;
+    let other = w
+        .registries
+        .listing("nope", &FakeHost::default(), Language::English)
+        .await;
     assert_eq!(
         refused(other),
         ("registry_not_found", 404, "That registry isn't added.".into())
@@ -384,7 +392,7 @@ async fn an_unreadable_or_oversized_catalog_is_refused() {
     for (raw, detail) in cases {
         w.stand_in.set_catalog(Some(raw));
         assert_eq!(
-            refused(w.registries.listing(&w.id, &host).await),
+            refused(w.registries.listing(&w.id, &host, Language::English).await),
             ("invalid_registry_index", 502, detail.into())
         );
     }
@@ -394,7 +402,10 @@ async fn an_unreadable_or_oversized_catalog_is_refused() {
         502,
         "The registry sent more than it listed.".into(),
     );
-    assert_eq!(refused(w.registries.listing(&w.id, &host).await), too_large);
+    assert_eq!(
+        refused(w.registries.listing(&w.id, &host, Language::English).await),
+        too_large
+    );
 }
 
 #[tokio::test]
@@ -409,7 +420,7 @@ async fn a_catalog_needs_a_signature_from_a_trusted_key() {
             "The registry's catalog isn't signed by a key you trust for it.".to_owned(),
         );
         assert_eq!(
-            refused(w.registries.listing(&w.id, &host).await),
+            refused(w.registries.listing(&w.id, &host, Language::English).await),
             unsigned,
             "{signing:?}"
         );
@@ -425,7 +436,7 @@ async fn a_registry_that_hands_out_anonymous_tokens_is_read() {
     let w = world(vec![entry("fixture.greeter", "1.0.0", &[])]);
     w.stand_in.require_token();
     let host = FakeHost::default();
-    let listing = w.registries.listing(&w.id, &host).await.unwrap();
+    let listing = w.registries.listing(&w.id, &host, Language::English).await.unwrap();
     assert_eq!(listing.plugins.len(), 1);
     assert!(w.stand_in.requests().contains(&"GET /token".to_owned()));
 }
@@ -443,7 +454,10 @@ async fn a_registry_added_before_oci_says_what_to_do() {
         })
         .unwrap();
     assert_eq!(w.registries.registries().unwrap().registries.len(), 1, "still listed");
-    let old = w.registries.listing(&w.id, &FakeHost::default()).await;
+    let old = w
+        .registries
+        .listing(&w.id, &FakeHost::default(), Language::English)
+        .await;
     assert_eq!(
         refused(old),
         (

@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use super::{
-    ACQUISITION, Book, Feed, NAVIGATION, Navigation, REALM, SEARCH_TYPE, SIGN_IN, basic, content_type, file_name,
-    number, open_search, segment,
+    ACQUISITION, Book, Feed, NAVIGATION, Navigation, REALM, SEARCH_TYPE, basic, content_type, file_name, number,
+    open_search, segment, sign_in,
 };
 use serde_json::Value;
+use wordperch_core::language::Language;
 
 fn vectors() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/opds/vectors.json");
@@ -63,7 +64,10 @@ fn feeds_are_written_as_the_jdk_writes_them() {
         assert_eq!(feed(case).render(), text(&case["xml"]), "{}", case["name"]);
     }
     for case in vectors["openSearch"].as_array().unwrap() {
-        assert_eq!(open_search(case["base"].as_str().unwrap()), text(&case["xml"]));
+        assert_eq!(
+            open_search(case["base"].as_str().unwrap(), Language::English),
+            text(&case["xml"])
+        );
     }
 }
 
@@ -120,6 +124,16 @@ fn served_headers_are_the_routes_constants() {
     for record in refused {
         assert_eq!(header(record, "www-authenticate"), [REALM]);
         assert_eq!(header(record, "content-type"), ["text/plain; charset=UTF-8"]);
-        assert_eq!(text(&record["body"]), SIGN_IN);
+        assert_eq!(text(&record["body"]), sign_in(Language::English));
     }
+}
+
+#[test]
+fn a_reading_app_is_told_in_its_language() {
+    let search = open_search("https://books.example.org", Language::Spanish);
+    assert!(
+        search.contains("Busca los libros que puedes leer en WordPerch"),
+        "{search}"
+    );
+    assert!(sign_in(Language::Spanish).starts_with("Inicia sesión"));
 }

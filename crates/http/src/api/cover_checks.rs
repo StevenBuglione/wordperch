@@ -5,8 +5,10 @@ use std::time::Duration;
 use sha2::{Digest as _, Sha256};
 use wordperch_content::cover::check_file;
 use wordperch_content::helper::{Helper, HelperError};
+use wordperch_core::language::Language;
 use wordperch_folders_api::NATIVE;
 use wordperch_jobs_api::kinds::{COVER_CHECK, Kind, WHOLE_COVERS};
+use wordperch_jobs_api::titles;
 use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_kavita_api::Failure;
 use wordperch_kavita_api::client::{Adapt as _, Client};
@@ -85,7 +87,7 @@ pub(super) async fn queue<S: Services>(api: &Arc<Api<S>>, connection: &str, prin
                     id: &id,
                     kind: COVER_CHECK.id,
                     subject: &subject,
-                    title: "Check the covers",
+                    title: titles::check_covers(Language::English),
                     principal: Some(&p),
                 };
                 store.write(|tx| Ok::<_, Error>(S::Jobs::submit(tx, job, now())?))?;

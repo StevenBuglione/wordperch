@@ -38,6 +38,8 @@ enum MarketplaceAction {
 extension MarketplaceItemFacts on MarketplaceItem {
   bool get isAi => category == MarketplaceCategory.ai;
 
+  bool get isVoiceService => id == 'wordperch-realtime';
+
   bool get isInstalled =>
       installed != null &&
       (isUpdating || !isInstalling) &&

@@ -3,6 +3,7 @@ mod service;
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest as _, Sha256};
+use wordperch_core::language::Language;
 use wordperch_core::numeric::Saturate;
 
 use crate::catalog::spot::{Spot, in_a_series};
@@ -39,7 +40,7 @@ fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     if gaps.len() > 100 { Vec::new() } else { gaps }
 }
 
-fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32]) -> Option<String> {
+fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32], language: Language) -> Option<String> {
     let (from, to) = (from?, to?);
     if to <= from {
         return None;
@@ -51,19 +52,24 @@ fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32]) -> Option<S
         .collect();
     numbers.sort_unstable();
     let (first, last) = (*numbers.first()?, *numbers.last()?);
-    let run = numbers.len() > 2 && usize::try_from(last - first).is_ok_and(|span| span == numbers.len() - 1);
-    let which = if numbers.len() == 1 {
-        format!("Book {first}")
-    } else if run {
-        format!("Books {first} to {last}")
-    } else {
-        let (_, before) = numbers.split_last()?;
-        let head: Vec<String> = before.iter().map(i32::to_string).collect();
-        format!("Books {} and {last}", head.join(", "))
-    };
-    Some(format!(
-        "{which} {} in your library",
-        if numbers.len() == 1 { "isn't" } else { "aren't" }
+    if numbers.len() == 1 {
+        return Some(language.pick(
+            format!("Book {first} isn't in your library"),
+            format!("El libro {first} no está en tu biblioteca"),
+        ));
+    }
+    if numbers.len() > 2 && usize::try_from(last - first).is_ok_and(|span| span == numbers.len() - 1) {
+        return Some(language.pick(
+            format!("Books {first} to {last} aren't in your library"),
+            format!("Los libros {first} a {last} no están en tu biblioteca"),
+        ));
+    }
+    let (_, before) = numbers.split_last()?;
+    let head: Vec<String> = before.iter().map(i32::to_string).collect();
+    let head = head.join(", ");
+    Some(language.pick(
+        format!("Books {head} and {last} aren't in your library"),
+        format!("Los libros {head} y {last} no están en tu biblioteca"),
     ))
 }
 
@@ -197,9 +203,12 @@ impl<'a> Rules<'a> {
         let picked = self.take(stale)?;
         Some(Row::plain(
             "shelf",
-            "Back on your shelf",
+            self.ask.language.pick("Back on your shelf", "De vuelta en tu estante"),
             picked,
-            "Started, then left for six months or more",
+            self.ask.language.pick(
+                "Started, then left for six months or more",
+                "Empezados y sin tocar desde hace seis meses o más",
+            ),
         ))
     }
 
@@ -240,7 +249,12 @@ impl<'a> Rules<'a> {
                 continue;
             }
             if self.ask.missing_notes
-                && let Some(text) = skipped_text(s.get(last).and_then(|b| b.number), book.number, &gaps_in(s))
+                && let Some(text) = skipped_text(
+                    s.get(last).and_then(|b| b.number),
+                    book.number,
+                    &gaps_in(s),
+                    self.ask.language,
+                )
             {
                 notes.retain(|(id, _)| *id != book.id);
                 notes.push((book.id.clone(), text));
@@ -254,9 +268,14 @@ impl<'a> Rules<'a> {
             notes,
             ..Row::plain(
                 "series",
-                "Next in your series",
+                self.ask
+                    .language
+                    .pick("Next in your series", "Lo siguiente en tus series"),
                 picked,
-                "What comes next in series you're reading",
+                self.ask.language.pick(
+                    "What comes next in series you're reading",
+                    "Lo que sigue en las series que estás leyendo",
+                ),
             )
         })
     }
@@ -279,9 +298,14 @@ impl<'a> Rules<'a> {
         let picked = self.take(ids)?;
         Some(Row::plain(
             "authors",
-            "Unread from authors you finish",
+            self.ask
+                .language
+                .pick("Unread from authors you finish", "Sin leer de autores que terminas"),
             picked,
-            "By writers whose books you've finished",
+            self.ask.language.pick(
+                "By writers whose books you've finished",
+                "De autores cuyos libros has terminado",
+            ),
         ))
     }
 
@@ -316,9 +340,15 @@ impl<'a> Rules<'a> {
         let picked = self.take(near.into_iter().map(|(_, _, id)| id).collect())?;
         Some(Row::plain(
             "because",
-            format!("Because you read {}", seed.title),
+            self.ask.language.pick(
+                format!("Because you read {}", seed.title),
+                format!("Porque leíste {}", seed.title),
+            ),
             picked,
-            format!("{first}, like the last book you finished"),
+            self.ask.language.pick(
+                format!("{first}, like the last book you finished"),
+                format!("{first}, como el último libro que terminaste"),
+            ),
         ))
     }
 
@@ -339,9 +369,14 @@ impl<'a> Rules<'a> {
         let picked = self.take(ids)?;
         Some(Row::plain(
             "short",
-            "Short reads for tonight",
+            self.ask
+                .language
+                .pick("Short reads for tonight", "Lecturas cortas para esta noche"),
             picked,
-            "Under two hours at your reading speed",
+            self.ask.language.pick(
+                "Under two hours at your reading speed",
+                "Menos de dos horas a tu ritmo de lectura",
+            ),
         ))
     }
 }

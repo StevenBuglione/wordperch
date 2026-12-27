@@ -2,6 +2,7 @@ use super::date::Date;
 use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Theme {
@@ -86,6 +87,6 @@ pub struct DateInput {
 }
 
 pub trait Admin<D: Db> {
-    fn view(db: &D::Conn, connection: &str, today: Date, now: i64) -> Result<Home, D::Failure>;
+    fn view(db: &D::Conn, connection: &str, today: Date, now: i64, language: Language) -> Result<Home, D::Failure>;
     fn change(db: &D::Conn, connection: &str, today: Date, change: &Change, now: i64) -> Result<(), D::Failure>;
 }

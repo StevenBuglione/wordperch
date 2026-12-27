@@ -9,6 +9,7 @@ use wasmtime::Engine;
 use wasmtime::component::{HasSelf, Linker};
 use wordperch_contract::types::{PluginInfo, PluginStatus};
 use wordperch_core::language::Language;
+use wordperch_plugins_api::words;
 use wordperch_store::StoreError;
 
 use crate::bindings::backup_storage::wordperch::plugin::storage_service;
@@ -493,7 +494,12 @@ impl Host {
         known
             .iter()
             .map(|entry| match entry {
-                Entry::Invalid { file, problem } => Ok(unreadable(file, file, PluginStatus::Invalid, problem)),
+                Entry::Invalid { file, problem } => Ok(unreadable(
+                    file,
+                    file,
+                    PluginStatus::Invalid,
+                    &words::said(problem, language),
+                )),
                 Entry::Java { file, id } => Ok(unreadable(id, file, PluginStatus::Failed, built_for_java(language))),
                 Entry::Valid { file, package } => {
                     let record = state::record(&self.0.services.store, &package.manifest.id)?;
