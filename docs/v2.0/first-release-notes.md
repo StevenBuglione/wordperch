@@ -78,7 +78,7 @@ Did something go wrong? [Tell us](https://github.com/StevenBuglione/wordperch/is
 | One command installs it | Tried with a stand-in release page, last on Ubuntu 24.04 ([#344](https://github.com/StevenBuglione/wordperch/issues/344#issuecomment-8119624654)) | **Not true until the release is signed and uploaded.** Then try it once from GitHub itself ([#347](https://github.com/StevenBuglione/wordperch/issues/347)) |
 | A secure address with Tailscale | [One real account](platform/server-address.md#checking-and-updating-it), with a browser. No phone | – |
 | Updating and going back | [Rehearsals](WP-10-OPERATIONS.md#rehearsal-with-two-versions), and from the app on an emulator ([#346](https://github.com/StevenBuglione/wordperch/issues/346#issuecomment-8119625301)) | – |
-| Whom the server contacts | [Recorded in a virtual machine](platform/server-manager.md#what-a-server-contacts-by-itself) | The record is in round 291, not on `main` yet |
+| Whom the server contacts | [Recorded in a virtual machine](platform/server-manager.md#what-a-server-contacts-by-itself) | – |
 | What we don't know yet | [Release readiness](release-readiness.md) | Take a line out when the owner's sitting has shown it |
 
 The app shows [its own short list](../../deploy/whats-new/0.1.0.txt) under **Your server → Updates**. It says what to do first, for someone who installs WordPerch for the first time.
