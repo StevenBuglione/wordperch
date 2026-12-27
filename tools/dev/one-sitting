@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""A throwaway server with everything the owner's one-sitting list needs.
+
+    tools/dev/one-sitting up --bundle wordperch-0.1.0-287-linux-x86_64.tar
+    tools/dev/one-sitting status
+    tools/dev/one-sitting address https://NAME:PORT      the address a phone reaches it at, once you have set one up
+    tools/dev/one-sitting down
+
+It runs from a release bundle in a box of its own, on this computer only, and never touches another WordPerch server.
+The sign-ins are in private/sign-in.txt in its folder. See docs/contributing/one-sitting.md.
+"""
+import argparse
+from pathlib import Path
+import shutil
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from one_sitting import books, place, shelf, sounds  # noqa: E402
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def material(folder, own_books, long):
+    program = sounds.espeak()
+    if not program:
+        raise place.Refused("espeak-ng is missing. It speaks the recordings and the episodes.")
+    say("Writing the books…")
+    books.write(folder / "made/books")
+    for file in sorted(own_books.glob("*.epub")) if own_books else ():
+        shutil.copy(file, folder / "made/books")
+    say("Speaking the recordings, in six formats…")
+    sounds.recordings(folder / "made/recordings", program)
+    if long:
+        sounds.long_recording(folder / "made/recordings")
+    say("Making the music and the two episodes…")
+    sounds.music(folder / "shared/Music")
+    sounds.episodes(folder / "shared/Films", program)
+
+
+def up(args):
+    folder = place.kept_apart(args.folder)
+    if place.running():
+        raise place.Refused("it is running already. Take it down first.")
+    if place.told(folder):
+        raise place.Refused(f"{folder} holds an earlier one. Take it down first.")
+    if folder.exists() and any(folder.iterdir()):
+        raise place.Refused(f"{folder} isn't empty.")
+    missing = [name for name in ("bwrap", "ffmpeg", "zstd", "tar", "systemd-run") if not shutil.which(name)]
+    if missing:
+        raise place.Refused(f"{', '.join(missing)} is missing.")
+    if args.books and not list(args.books.glob("*.epub")):
+        raise place.Refused(f"{args.books} has no .epub files.")
+    place.free(args.port)
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    facts = dict(port=args.port, build=0)
+    place.tell(folder, facts)
+    manifest = place.unpack(args.bundle, folder / "app")
+    facts |= {name: manifest[name] for name in ("build", "commit", "version")}
+    place.tell(folder, facts)
+    say(f"Build {facts['build']}, commit {facts['commit'][:9]}.")
+    material(folder, args.books, args.long)
+    shelf.fill(folder, facts, say)
+    say(f"Ready at http://127.0.0.1:{args.port}/reader/ (this computer only).\nThe sign-ins are in {folder}/private/sign-in.txt.")
+
+
+def held(args):
+    folder = place.kept_apart(args.folder)
+    facts = place.told(folder)
+    if facts is None:
+        raise place.Refused(f"there is none in {folder}.")
+    return folder, facts
+
+
+def status(args):
+    folder, facts = held(args)
+    say(f"Build {facts['build']} in {folder}, {'running' if place.running() else 'stopped'}, http://127.0.0.1:{facts['port']}/reader/"
+        + (f", {facts['address']}/reader/" if facts.get("address") else ""))
+
+
+def address(args):
+    folder, facts = held(args)
+    given = args.url.rstrip("/")
+    if not given.startswith("https://") or "/" in given[8:]:
+        raise place.Refused("give the whole address without a path, such as https://name.example:8450. The apps accept only https.")
+    facts["address"] = given
+    place.tell(folder, facts)
+    place.stop()
+    shelf.start(folder, facts)
+    shelf.write_sign_in(folder, facts)
+    status(args)
+
+
+def down(args):
+    folder, _ = held(args)
+    place.stop()
+    shutil.rmtree(folder)
+    say(f"Stopped, and {folder} is gone.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--folder", type=Path, default=place.default_folder(), help="where it lives (default: %(default)s)")
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+    one = commands.add_parser("up", help="set it up and start it")
+    one.add_argument("--bundle", type=Path, required=True, help="a release's .tar")
+    one.add_argument("--port", type=int, default=18830)
+    one.add_argument("--books", type=Path, help="a folder with public-domain .epub files to add")
+    one.add_argument("--no-long", dest="long", action="store_false", help="leave out the two-hour recording for the download steps")
+    one.set_defaults(run=up)
+    commands.add_parser("status", help="say whether it runs, and where").set_defaults(run=status)
+    one = commands.add_parser("address", help="tell it the https address it is reached at, and restart it")
+    one.add_argument("url")
+    one.set_defaults(run=address)
+    commands.add_parser("down", help="stop it and delete everything it made").set_defaults(run=down)
+    args = parser.parse_args()
+    args.run(args)
+
+
+if __name__ == "__main__":
+    main()
