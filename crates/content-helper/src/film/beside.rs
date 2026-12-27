@@ -46,12 +46,11 @@ fn without(text: &str, open: char, close: char, marks: impl Fn(char) -> bool) ->
     while let Some((before, after)) = rest.split_once(open) {
         out.push_str(before);
         let mark = after.chars().next().is_some_and(&marks);
-        match after.split_once(close).filter(|_| mark) {
-            Some((_, later)) => rest = later,
-            None => {
-                out.push(open);
-                rest = after;
-            }
+        if let Some((_, later)) = after.split_once(close).filter(|_| mark) {
+            rest = later;
+        } else {
+            out.push(open);
+            rest = after;
         }
     }
     out.push_str(rest);

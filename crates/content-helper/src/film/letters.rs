@@ -30,9 +30,9 @@ fn usual(language: &str) -> Option<&'static Encoding> {
 fn wide(bytes: &[u8]) -> Option<&'static Encoding> {
     let some = bytes.get(..LOOKED_AT).unwrap_or(bytes);
     let (mut first, mut second) = (0_usize, 0_usize);
-    for pair in some.chunks_exact(2) {
-        first += usize::from(pair.first() == Some(&0));
-        second += usize::from(pair.last() == Some(&0));
+    for [one, other] in some.as_chunks::<2>().0 {
+        first += usize::from(*one == 0);
+        second += usize::from(*other == 0);
     }
     let enough = some.len() / 8;
     if second > enough && second > first {
