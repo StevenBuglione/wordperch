@@ -319,6 +319,8 @@ A screen reader says the way back first, then the title, then the content. Float
 
 `test/heard_order_test.dart` opens every page in `phone_pages.dart` on a phone, and `test/keyboard_reach_test.dart` does so in a wide window. They fail if anything lower in the same pane is heard before the way back or the title. The reading pages are the exception: there the words of the book come first.
 
+A page that moves between frames under a `GlobalKey` needs `SaidAfresh` (`lib/ui/said_afresh.dart`) directly under that key. A page that is covered, or whose tab is not open, is not in the screen reader's tree, so Flutter doesn't notice that its old frame is gone. The next frame then fails with `identical(childRenderObject, parentRenderObject)`. `SaidAfresh` drops what was said about the page whenever it moves. `test/window_resized_test.dart` makes the window narrow and wide again on every page, both open and covered.
+
 ## Screen readers behind a sheet
 
 Flutter 3.50.3 and 3.50.4 can throw `Null check operator used on a null value` in `PipelineOwner.flushSemantics` when a sheet, dialog or menu covers a page. It involves a button scrolled out of sight on the covered page, and depends on what else on that page changes in the same frames, so it comes and goes with timing. Only a phone with a screen reader or another accessibility service on runs that code. That frame's news for the screen reader is then lost. Flutter fixed it in [flutter/flutter#192724](https://github.com/flutter/flutter/pull/192724), which isn't in a stable release yet.

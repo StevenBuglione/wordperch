@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/clear_top.dart';
 import '../../ui/full_sheet.dart';
 import '../../ui/riding_title.dart';
+import '../../ui/said_afresh.dart';
 import '../../ui/small_title.dart';
 import '../../ui/spoken_turn.dart';
 import '../../ui/top_middle.dart';
@@ -148,7 +149,7 @@ class _UnderFloatingState extends State<UnderFloating> {
 
   @override
   Widget build(BuildContext context) {
-    final child = KeyedSubtree(key: _kept, child: widget.child);
+    final child = SaidAfresh(key: _kept, child: widget.child);
     if (!widget.floats) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

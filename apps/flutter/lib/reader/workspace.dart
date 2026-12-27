@@ -22,6 +22,7 @@ import '../domain/study_shortcuts.dart';
 import '../kit.dart';
 import '../speech/format_check.dart';
 import '../ui/couch/resume_key.dart';
+import '../ui/said_afresh.dart';
 import 'activity_page.dart';
 import 'again.dart';
 import 'ask.dart';
@@ -1949,19 +1950,23 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final activity = d.mobile
         ? const SizedBox.shrink()
         : ActivityButton(session, openChat);
-    final body = IndexedStack(
+    final body = SaidAfresh(
       key: pageStack,
-      index: selected.index,
-      children: [
-        for (final item in Destination.values)
-          TickerMode(
-            enabled: item == selected,
-            child: HeroMode(
+      child: IndexedStack(
+        index: selected.index,
+        children: [
+          for (final item in Destination.values)
+            TickerMode(
               enabled: item == selected,
-              child: used.contains(item) ? page(item) : const SizedBox.shrink(),
+              child: HeroMode(
+                enabled: item == selected,
+                child: used.contains(item)
+                    ? page(item)
+                    : const SizedBox.shrink(),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
     if (d.couch) {
       return ResumeKey(

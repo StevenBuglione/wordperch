@@ -588,11 +588,12 @@ final phonePages = <PhonePage>[
   _link('?All chats', ['chats']),
   PhonePage('A new chat on a page', (t) => t.show(ChatRoute(t.session))),
   PhonePage('Choose a book', (t) async {
+    final session = t.session;
     t.start(
       showChatSheet<ChatChoice>(
         t.context,
         (w) => w.notesChooseBook,
-        (scroll) => ChatBookPicker(t.session, scroll: scroll),
+        (scroll) => ChatBookPicker(session, scroll: scroll),
       ),
     );
     await t.settle();

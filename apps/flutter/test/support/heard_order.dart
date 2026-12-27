@@ -60,6 +60,7 @@ String? heardOutOfOrder(
   WidgetTester tester,
   String name, {
   bool panes = false,
+  bool complete = true,
 }) {
   final heard = _heard(tester);
   final all = heard.map((said) => said.words.split('\n').first).join(' | ');
@@ -69,7 +70,7 @@ String? heardOutOfOrder(
         : _wayBack.contains(said.words),
   );
   final title = heard.indexWhere((said) => said.heading, back + 1);
-  if (back < 0 && title < 0 && !_untitled.contains(name)) {
+  if (complete && back < 0 && title < 0 && !_untitled.contains(name)) {
     return '$name has neither a way back nor a title: $all';
   }
   for (final at in [back, title].where((at) => at >= 0)) {

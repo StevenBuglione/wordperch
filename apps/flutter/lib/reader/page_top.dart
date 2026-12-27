@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../ui/clear_top.dart';
 import '../ui/glass_surface.dart';
 import '../ui/riding_title.dart';
+import '../ui/said_afresh.dart';
 import '../ui/spoken_turn.dart';
 import '../ui/standing_title.dart';
 import 'phone_chrome.dart';
@@ -33,8 +34,10 @@ class ReachTop extends StatefulWidget {
 class _ReachTopState extends State<ReachTop> {
   final _kept = GlobalKey();
 
-  Widget _content(double room) =>
-      Builder(key: _kept, builder: (context) => widget.builder(context, room));
+  Widget _content(double room) => SaidAfresh(
+    key: _kept,
+    child: Builder(builder: (context) => widget.builder(context, room)),
+  );
 
   @override
   Widget build(BuildContext context) {
