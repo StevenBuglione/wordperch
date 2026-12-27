@@ -526,6 +526,8 @@ health
             (method:GET) *
             favorites
               (method:PUT) *
+          ready
+            (method:POST) *
           (method:GET) *
           {provider}
             sign-in

@@ -575,6 +575,7 @@ class StudioLibrary {
         !tv) {
       return _talk.reply(path, r.method, r.body, state);
     }
+    if (path == 'me/ai/ready') return http.Response('', 204);
     if (path == 'me/voice/ready') {
       talksReadied++;
       return http.Response('', 204);

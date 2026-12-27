@@ -111,7 +111,8 @@ class Remote:
         labels = self.wait("display pairing", lambda texts: any(map(pattern.fullmatch, texts)))
         code, = (s.replace(" ", "") for s in labels if pattern.fullmatch(s))
         candidate = wp.request("pairings/review", body={"code": code}, session=reader)[0]
-        wp.request("pairings/" + candidate["id"] + "/approve", body={"code": code}, session=reader, status=204)
+        wp.request("pairings/" + candidate["id"] + "/approve", body={"code": code, "ai": True}, session=reader,
+                   status=204)
 
 
 def seed(folder, wp, reader):

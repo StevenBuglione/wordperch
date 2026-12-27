@@ -7,6 +7,7 @@ import '../../../domain/study_entry.dart';
 import '../../../kit.dart';
 import '../../../ui/adaptive.dart';
 import '../../i18n/language.dart';
+import '../placed.dart';
 import 'words.dart';
 
 class ChangeCard extends StatelessWidget {
@@ -101,7 +102,7 @@ class ChangeCard extends StatelessWidget {
             text(
               w.notesProposalFrom(
                 change.sources
-                    .map((n) => n.location.isEmpty ? n.book : n.location)
+                    .map((n) => n.location.isEmpty ? n.book : n.placeIn(w))
                     .join(', '),
               ),
               13,
@@ -166,7 +167,7 @@ class _Compare extends StatelessWidget {
         text(
           n.location.isEmpty
               ? w.notesBefore
-              : w.notesProposalBeforeAt(n.location),
+              : w.notesProposalBeforeAt(n.placeIn(w)),
           13,
           color: muted,
         ),

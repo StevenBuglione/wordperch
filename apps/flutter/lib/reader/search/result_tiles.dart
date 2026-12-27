@@ -14,6 +14,7 @@ import '../cover_press.dart';
 import '../cover_slot.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/placed.dart';
 
 class MatchTile extends StatelessWidget {
   const MatchTile(
@@ -334,19 +335,13 @@ class NoteMatch extends StatelessWidget {
         words = noteWords(note['body'] as String? ?? '');
     final body = previewed(withoutGaps(words.front)),
         answer = previewed(withoutGaps(words.back));
-    final chapter = note['chapter']?.toString() ?? '';
+    final chapter = notePlace(w, note);
     final label = switch (note['kind']) {
       'highlight' => w.librarySearchYourHighlight,
       'note' => w.librarySearchYourNote,
       _ => w.librarySearchStudyNote,
     };
-    final details = [
-      label,
-      if (chapter.isNotEmpty &&
-          !chapter.contains('/') &&
-          !chapter.contains('.htm'))
-        chapter,
-    ].join(', ');
+    final details = [label, if (chapter.isNotEmpty) chapter].join(', ');
     final title = body.isNotEmpty
         ? body
         : quote ?? note['title'] as String? ?? label;

@@ -304,6 +304,22 @@ So building on the owner's server satisfies the unmodified-binary and no-redistr
 
 **Recheck** on any change to Anthropic's legal page, the Agent SDK note, Claude's sign-in flow or the binary version, and before any installer, store or commercial hosting. Every [common rule](#common-rules) still applies.
 
+### Ready before the first question
+
+When a chat comes on screen, the app names its chosen account with `POST /api/v2/me/ai/ready`, at most once a minute for the same account. The server then does what doesn't depend on the question. The reply is always 204 and says nothing about the account.
+
+| Account | What is made ready | What isn't |
+| --- | --- | --- |
+| Claude | The bridge to WordPerch's tools, and [whose plan pays](#claude-subscription) if no kept result says so. This early check runs in a container without a network, so it can't contact Anthropic. It ends after 3 seconds. | An answer's container, a question |
+| ChatGPT | The bridge and the empty home that [a call also uses](../platform/voice-agents.md#ready-before-the-call). It goes after two minutes. | The sign-in in that home, the program, a question |
+| OpenRouter, Antigravity | Nothing | |
+
+- **No request by itself.** Nothing is sent to a provider and none of the reader's allowance is used.
+- **One for each reader.** A second screen, or asking again, never starts a second one.
+- **A question never waits for Claude's check.** If it comes while the check still runs, the check's result is dropped and the question makes its own, as it does without a check. The real check took [0.7 to 2 seconds](implementation.md#claudes-check-without-a-network), which is too long to wait for.
+- **Only for a reader who could ask now.** Nothing starts if the reader hasn't agreed, isn't allowed to use the account, is signed out as far as WordPerch knows, or is already getting an answer. A paired TV can't ask for it.
+- **A failure changes nothing.** The early check never says "signed out" to the reader. The question then does its own check.
+
 ### Antigravity
 
 **December 13, 2026 · AI-12 · [#70](https://github.com/StevenBuglione/wordperch/issues/70).** **Eligible: each adult reader's own Google account, Explain first, hosted per reader on the server.** This is an owner decision with disclosure. Google's retention terms and the CLI's local-only sign-out don't block the route. Instead, the reader must see and acknowledge them. [#320](https://github.com/StevenBuglione/wordperch/issues/320) builds the route as the [Antigravity plugin](#antigravity-plugin), and widens it from Explain to chat and the other reading tasks. It is off until a server's owner installs the plugin, approves it and accepts Google's terms. **It is built, not qualified:** see [what is and isn't qualified](qualification.md#antigravity-plugin). This decision replaces the deferral recorded under [#19](https://github.com/StevenBuglione/wordperch/issues/19). The owner authorized one sign-in with their personal Google account and synthetic requests for the evidence. The [lab record](provider-lab.md#antigravity-reassessment--december-13-2026) has the commands and observations.
