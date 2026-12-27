@@ -12,6 +12,7 @@ import '../account_enrollment.dart';
 import '../components.dart';
 import '../devices/approval_prompt.dart';
 import '../devices/words.dart';
+import '../front/parts.dart' show largeText;
 import '../i18n/language.dart';
 import '../password_field.dart';
 import '../phone_sign_in.dart';
@@ -168,6 +169,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
         !loading &&
         password.text.isNotEmpty &&
         (here || current.text.isNotEmpty);
+    final takesKeyboard = !busy && !largeText(context);
     void typed(String _) => setState(() => problem = null);
     return SetupStepPage(
       title: w.choosePasswordTitle,
@@ -203,7 +205,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
               ),
               if (!here)
                 TakesKeyboard(
-                  ready: !busy,
+                  ready: takesKeyboard,
                   builder: (focus) => PasswordField(
                     current,
                     focus: focus,
@@ -215,7 +217,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
                 ),
               TakesKeyboard(
                 key: const ValueKey('new'),
-                ready: here && !busy,
+                ready: here && takesKeyboard,
                 builder: (focus) => PasswordField(
                   password,
                   focus: focus,
