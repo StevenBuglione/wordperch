@@ -58,7 +58,7 @@ class BookPanels {
         value: null,
         icon: null,
         symbol: (listens ? ReadingWay.focus : ReadingWay.listen).mark,
-        run: () => tv.swap(goesOn: true),
+        run: (_) => tv.swap(goesOn: true),
       ),
       if (speed != null)
         (
@@ -66,7 +66,7 @@ class BookPanels {
           value: speedSaid(words, speed),
           icon: Icons.speed,
           symbol: null,
-          run: () => unawaited(showTvSpeeds(context, tv)),
+          run: (button) => unawaited(showTvSpeeds(button, tv)),
         ),
       if (acts.music case final run?)
         (
@@ -74,7 +74,7 @@ class BookPanels {
           value: null,
           icon: CornerIcons.music,
           symbol: null,
-          run: run,
+          run: (_) => run(),
         ),
     ];
   }

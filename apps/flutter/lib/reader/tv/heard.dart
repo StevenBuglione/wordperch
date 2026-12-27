@@ -219,14 +219,14 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           value: speedSaid(words, book.rate),
           icon: Icons.speed,
           symbol: null,
-          run: () => unawaited(_speed(context)),
+          run: (button) => unawaited(_speed(button)),
         ),
         (
           name: words.readerListenSleepTimer,
           value: sleepLabel(book.sleep, words),
           icon: CornerIcons.sleep,
           symbol: null,
-          run: () => unawaited(_sleep(context)),
+          run: (button) => unawaited(_sleep(button)),
         ),
       ]
       ..panels = heardPanels(
