@@ -10,6 +10,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 
 ## iPhone
 
+- #113 (background music): Play music, start Listen, then start and end a call, and let the music go on. Do it twice. Each one is heard at once, the app never stands still, and the music comes back by itself.
 - #312 (Define the shared A2UI card catalog and qualify the Flutter renderer): Listen to the five story pictures with VoiceOver, about five minutes. Use a synthetic or public-domain book. Everything should be said once, in this order, and nothing should be said as just "button" or "image".
   - **In the chat, any one picture (30 seconds).** One button that says the picture's words. Double-tap it: "Close", then the same words, then the chapter as a button, such as "Chapter 2".
   - **In a live conversation, the passage (30 seconds).** The words, then the quote as a button with the hint "What is happening here?".
