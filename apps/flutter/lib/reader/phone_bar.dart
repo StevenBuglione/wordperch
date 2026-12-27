@@ -326,7 +326,7 @@ class _ListeningBarState extends State<_ListeningBar>
       return PhoneTabPlaces(
         row: Rect.lerp(row, PortraitDock.tucked, tucked)!.deflate(18 * gone),
         full: width - PortraitDock.lift,
-        search: writing > 0 ? null : PortraitDock.search(width, t),
+        search: writing > 0 || gone == 1 ? null : PortraitDock.search(width, t),
         folded: 1 - (1 - PortraitDock.gather(t)) * (1 - tucked),
         presence: 1 - gone,
         melt: math.max(PortraitDock.melt(t), PortraitDock.melt(writing)),

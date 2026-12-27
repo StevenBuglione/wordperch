@@ -29,6 +29,7 @@ class ChatDock extends StatefulWidget {
     this.dock,
     this.live,
     this.bar = false,
+    this.headed = false,
     super.key,
   });
   final ChatDesk desk;
@@ -37,7 +38,7 @@ class ChatDock extends StatefulWidget {
   final Widget? Function(ValueNotifier<double> fold)? dock;
   final VoidCallback? talk;
   final LiveTalk? live;
-  final bool bar;
+  final bool bar, headed;
 
   static const header = 64.0;
   static const over = PortraitDock.height + PortraitDock.gap;
@@ -205,7 +206,9 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     final side = (box.maxWidth - width) / 2;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final typing = keyboard && goal == 0;
-    final dock = typing && !widget.bar ? null : widget.dock?.call(desk.fold);
+    final dock = typing && !widget.bar && !widget.headed
+        ? null
+        : widget.dock?.call(desk.fold);
     return BookTint(
       desk.session,
       desk.bookTitle == null
@@ -246,7 +249,7 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                         gone: () => typing
                             ? 1
                             : const Interval(0, .62).transform(_focus),
-                        player: widget.bar
+                        player: widget.bar || widget.headed && typing
                             ? () => _held(width, typing: typing)
                             : null,
                         writing: goal == 1,
@@ -303,6 +306,12 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
     );
   }
 
+  double _free(double room) => switch (widget) {
+    ChatDock(bar: true) when !tight => room - ChatDock.header - ChatDock.over,
+    ChatDock(bar: true) || ChatDock(headed: true) => room - ChatDock.header,
+    _ => room,
+  };
+
   Widget _composer(
     BuildContext context,
     double side,
@@ -346,12 +355,8 @@ class _ChatDockState extends State<ChatDock> with TickerProviderStateMixin {
                       settled: focused || widget.alone
                           ? width
                           : width - PortraitDock.beside,
-                      room: !widget.bar
-                          ? room
-                          : tight
-                          ? room - ChatDock.header
-                          : room - ChatDock.header - ChatDock.over,
-                      clear: widget.bar,
+                      room: _free(room),
+                      clear: widget.bar || widget.headed,
                       panel: panel,
                       talk: widget.talk,
                       live: widget.live,

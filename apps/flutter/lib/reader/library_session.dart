@@ -56,6 +56,7 @@ import 'focus/profile.dart';
 import 'held_book.dart';
 import 'held_covers.dart';
 import 'listening/heard_book.dart';
+import 'listening_dock.dart';
 import 'music/desk.dart';
 import 'reading_spot.dart';
 import 'ready_chapter.dart';
@@ -253,6 +254,7 @@ class LibrarySession extends ChangeNotifier {
   ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
+  void Function(ListeningItem item)? openListening;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
   final heard = ValueNotifier<HeardBook?>(null);
   ValueChanged<CatalogBook>? catchUpOn;
