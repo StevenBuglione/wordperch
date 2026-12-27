@@ -82,6 +82,11 @@ async fn admin<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
 async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     sent_from_here(api, parts)?;
     let registered = registered(api).await;
+    back_up_by_hand(api).await?;
+    listed(api, registered).await
+}
+
+pub(super) async fn back_up_by_hand<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     let id = wordperch_store::uuid()?;
     api.db(move |store| {
         store.write(|tx| {
@@ -100,7 +105,7 @@ async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     })
     .await?;
     WAKE.notify_one();
-    listed(api, registered).await
+    Ok(())
 }
 
 async fn control<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String, action: String) -> Result<Response, Stop> {

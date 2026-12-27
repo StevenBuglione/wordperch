@@ -344,7 +344,7 @@ async fn copy<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     if !on {
         return Err(not_set_up());
     }
-    super::backups::back_up_now(api).await?;
+    super::jobs::back_up_by_hand(api).await?;
     Ok(private_json(StatusCode::ACCEPTED, &listed(api, language(parts)).await?))
 }
 

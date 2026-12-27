@@ -13,6 +13,12 @@ impl Server {
         assert_eq!(begun.status, 202, "{}", begun.body);
     }
 
+    pub(super) fn by_hand(&self) -> usize {
+        let found = self.as_owner("GET", "admin/backups").body;
+        let backups = found["backups"].as_array().unwrap().iter();
+        backups.filter(|backup| backup["origin"] == "manual").count()
+    }
+
     pub(super) fn until_failed(&self) -> String {
         self.until("copying fails", || !self.storage()["problem"].is_null());
         let problem = self.storage()["problem"].clone();
@@ -192,9 +198,9 @@ fn a_storage_that_fails_is_told_and_never_holds_up_the_backup() {
         (Trouble::Full, "storage_full"),
     ] {
         bucket.s3.suffers(move |_| Some(trouble));
-        let before = server.newest("nightly");
+        let before = server.by_hand();
         server.copy_now();
-        server.until("the backup is made", || server.newest("nightly") != before);
+        server.until("the backup is made", || server.by_hand() != before);
         assert_eq!(server.until_failed(), reason);
         server.until("the owner is told", || server.alerts().contains(&failing));
         assert_eq!(
@@ -214,13 +220,13 @@ fn a_storage_that_fails_is_told_and_never_holds_up_the_backup() {
     let hiccups = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&hiccups);
     let sent = server.storage()["last"]["sentAt"].clone();
-    let name = server.newest("nightly");
+    let before = server.by_hand();
     bucket
         .s3
         .suffers(move |_| (counted.fetch_add(1, Ordering::Relaxed) < 2).then_some(Trouble::Broken));
     server.copy_now();
     server.until("the copy gets through", || {
-        server.newest("nightly") != name && server.storage()["last"]["sentAt"] != sent
+        server.by_hand() != before && server.storage()["last"]["sentAt"] != sent
     });
     assert!(hiccups.load(Ordering::Relaxed) > 2);
     assert_eq!(
