@@ -550,7 +550,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               undoController: promptHistory,
               focusNode: promptFocus,
               autofocus: autoFocus,
-              enabled: !saving,
               minLines: 1,
               maxLines: 4,
               decoration: InputDecoration(
@@ -726,7 +725,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                             autofocus:
                                                 autoFocus &&
                                                 format == EntryFormat.note,
-                                            enabled: !saving,
                                             minLines: format == EntryFormat.note
                                                 ? 7
                                                 : 4,
@@ -768,7 +766,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                               child: hints,
                                             )
                                           : hints,
-                                      editable: !saving,
                                       header: Padding(
                                         padding: EdgeInsets.only(top: edge.top),
                                         child: header(quote),
