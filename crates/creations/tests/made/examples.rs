@@ -235,15 +235,15 @@ fn a_finished_book_goes_into_the_collection_that_was_chosen() {
     library.shelves.insert("Ghosts".to_owned(), Vec::new());
     let kept = Kept::new();
     let event = || Because::Event(row(&[("book", Value::Book("b4".to_owned()))], &[]));
-    let run = |chosen: &BTreeMap<_, _>| Made::run(&creation, "keep", &asked(chosen, &kept, event()), &library, NOBODY);
     let chosen = BTreeMap::from([("shelf".to_owned(), text("Ghosts"))]);
+    let run = |library: &MadeUp| Made::run(&creation, "keep", &asked(&chosen, &kept, event()), library, NOBODY);
     let put = Change::Shelve {
         shelf: "Ghosts".to_owned(),
         book: "b4".to_owned(),
     };
-    assert_eq!(run(&chosen).unwrap().changes, [put]);
-    let gone = BTreeMap::from([("shelf".to_owned(), text("Letters"))]);
-    assert_eq!(run(&gone), Err(Stopped::ChooseAgain("shelf".to_owned())));
+    assert_eq!(run(&library).unwrap().changes, [put]);
+    library.gone.push(text("Ghosts"));
+    assert_eq!(run(&library), Err(Stopped::ChooseAgain("shelf".to_owned())));
 }
 
 #[test]

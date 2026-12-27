@@ -183,8 +183,8 @@ async fn a_finished_book_goes_into_the_collection_and_can_be_taken_back() {
 async fn a_collection_someone_shares_is_read_and_never_written_to() {
     let shelves = Shelves::with_a_list().await;
     shelves.stocked.run(
-        "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
-         SELECT 'someone-else',connection_id,upstream_id+900,'Mae',key_ciphertext,1 FROM library_reader WHERE id=?",
+        "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,key_in_vault,active)
+         SELECT 'someone-else',connection_id,upstream_id+900,'Mae',key_ciphertext,key_in_vault,1 FROM library_reader WHERE id=?",
         [&shelves.stocked.ada],
     );
     shelves.stocked.run(
