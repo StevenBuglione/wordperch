@@ -70,7 +70,7 @@ class _Entry extends StatelessWidget {
                   optical: true,
                   tracking: -.2,
                   height: 1.35,
-                  lines: 6,
+                  lines: largeText(context) ? null : 6,
                 ),
               ],
             ],

@@ -143,6 +143,7 @@ void main() {
     await tour.tap('Keep');
     expect(find.textContaining('14 December 2026'), findsNothing);
     expect(tour.labels, isNot(contains('Show it on the TV')));
+    expect(find.bySemanticsLabel('On'), findsOneWidget);
     await tour.tap('Open Reading diary');
     expect(opened, ['sample-diary']);
     await tour.tap('Changes');
