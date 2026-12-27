@@ -25,12 +25,19 @@ FOCUSED = """() => {
   const e = document.activeElement;
   return !e || e === document.body ? '' : (e.getAttribute('aria-label') || e.textContent || '').trim();
 }"""
+# What has the focus, for the message of a run that failed.
+HELD = """() => {
+  const e = document.activeElement, {x, y, width, height} = e.getBoundingClientRect();
+  const name = (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40);
+  return `${Math.round(performance.now())} ms ${location.hash} ${e.tagName}#${e.id} ${e.getAttribute('role')} ` +
+    `"${name}" ${[x, y, width, height].map(Math.round)}`;
+}"""
 
 
 class Tablet:
     def __init__(self, engine, page, screens):
         self.engine, self.page, self.screens = engine, page, screens
-        self.found, self.moved = [], []
+        self.found, self.moved, self.trail = [], [], []
 
     def turn(self, size):
         self.page.set_viewport_size(dict(width=size[0], height=size[1]))
@@ -66,8 +73,10 @@ class Tablet:
         raise AssertionError(f"Tab never reached {name}. It passed {passed}.")
 
     def press(self, key):
+        self.trail.append(f"before {key}: {self.page.evaluate(HELD)}")
         self.page.keyboard.press(key)
         self.page.wait_for_timeout(500)
+        self.trail.append(f"after {key}: {self.page.evaluate(HELD)}")
 
 
 def verify(engine, screens=None):
@@ -131,7 +140,8 @@ def verify(engine, screens=None):
             assert not errors, errors
             print(engine.name, "keyboard, Escape, names, whole controls and a kept draft with large text passed", flush=True)
         except Exception:
-            print("\n".join(tablet.found), page.locator("body").aria_snapshot()[-1500:], flush=True)
+            print("\n".join(tablet.found + tablet.trail + [f"at the end: {page.evaluate(HELD)}"]), flush=True)
+            print(page.locator("body").aria_snapshot()[-1500:], flush=True)
             raise
         finally:
             context.close()
