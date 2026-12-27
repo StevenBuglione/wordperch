@@ -12,8 +12,8 @@
     <string name="library_more">Más</string>
     <string name="library_listen">Escuchar</string>
     <string name="library_up_next">A continuación</string>
-    <string name="library_recently_added">Añadidos recientemente</string>
-    <string name="library_recently_added_heading">Añadidos recientemente</string>
+    <string name="library_recently_added">Recién añadidos</string>
+    <string name="library_recently_added_heading">Recién añadidos</string>
     <string name="library_browse_library">Explorar la biblioteca</string>
     <string name="library_search_your_library">Buscar libros</string>
     <string name="library_see_series">Ver la serie</string>

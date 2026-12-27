@@ -1175,7 +1175,7 @@ class ReaderStrings {
   String get appRowBecause => _language == 'es' ? "Porque leíste" : kDebugMode && _language == 'en-XA' ? "⟦Ɓéçåûšé ýöû ŕéåđ ŏñé ţ⟧" : "Because you read";
   String get appRowBorrowed => _language == 'es' ? "Prestados" : kDebugMode && _language == 'en-XA' ? "⟦Ɓöŕŕöŵéđ ŏñ⟧" : "Borrowed";
   String get appRowCatchup => _language == 'es' ? "Ponte al día" : kDebugMode && _language == 'en-XA' ? "⟦Çåţçĥ ûþ ŏñ⟧" : "Catch up";
-  String get appRowRecent => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
+  String get appRowRecent => _language == 'es' ? "Recién añadidos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
   String get appRowSeason => _language == 'es' ? "De temporada y temáticos" : kDebugMode && _language == 'en-XA' ? "⟦Šéåšöñåļ åñđ ţĥéɱéđ ŏñé ţŵ⟧" : "Seasonal and themed";
   String get appRowSeries => _language == 'es' ? "Lo siguiente en tus series" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ îñ ýöûŕ šéŕîéš ŏñé ţŵ⟧" : "Next in your series";
   String get appRowShelf => _language == 'es' ? "De vuelta en tu estante" : kDebugMode && _language == 'en-XA' ? "⟦Ɓåçķ öñ ýöûŕ šĥéļƒ ŏñé ţ⟧" : "Back on your shelf";
@@ -1975,10 +1975,10 @@ class ReaderStrings {
   String get couchSizeNote => _language == 'es' ? "Para la página de un libro." : kDebugMode && _language == 'en-XA' ? "⟦Ƒöŕ ţĥé þåĝé öƒ å ƀööķ. ŏñé ţŵŏ⟧" : "For the page of a book.";
   String get couchSources => _language == 'es' ? "De dónde sale" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé ţĥîš çöɱéš ƒŕöɱ ŏñé ţŵ⟧" : "Where this comes from";
   String get couchStart => _language == 'es' ? "Empezar" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŏñ⟧" : "Start";
-  String get couchStay => _language == 'es' ? "Quedarse" : kDebugMode && _language == 'en-XA' ? "⟦Šţåý ŏ⟧" : "Stay";
+  String get couchStay => _language == 'es' ? "Seguir conectado" : kDebugMode && _language == 'en-XA' ? "⟦Šţåý ŏ⟧" : "Stay";
   String get couchStoppedRow => _language == 'es' ? "Donde te quedaste" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥéŕé Ýöû Šţöþþéđ ŏñé ţ⟧" : "Where You Stopped";
   String get couchStreak => _language == 'es' ? "Días seguidos" : kDebugMode && _language == 'en-XA' ? "⟦Đåýš îñ å ŕöŵ ŏñé⟧" : "Days in a row";
-  String get couchTalkOnPhone => _language == 'es' ? "Para hablar con tu libro en voz alta, empieza una conversación en vivo en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţö ţåļķ ŵîţĥ ýöûŕ ƀööķ öûţ ļöûđ, šţåŕţ å ļîʋé çöñʋéŕšåţîöñ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "To talk with your book out loud, start a live conversation on your phone.";
+  String get couchTalkOnPhone => _language == 'es' ? "Para hablar con tu libro en voz alta, empieza una conversación en directo en tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ţö ţåļķ ŵîţĥ ýöûŕ ƀööķ öûţ ļöûđ, šţåŕţ å ļîʋé çöñʋéŕšåţîöñ öñ ýöûŕ þĥöñé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "To talk with your book out loud, start a live conversation on your phone.";
   String get couchTheme => _language == 'es' ? "Color de la página" : kDebugMode && _language == 'en-XA' ? "⟦Þåĝé çöļöŕ ŏñé⟧" : "Page color";
   String get couchThemeNote => _language == 'es' ? "El papel detrás de las palabras cuando lees." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé þåþéŕ ƀéĥîñđ ţĥé ŵöŕđš ŵĥéñ ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕé⟧" : "The paper behind the words when you read.";
   String get couchThinking => _language == 'es' ? "Pensando…" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîñķîñĝ… ŏñé⟧" : "Thinking…";
@@ -2568,8 +2568,8 @@ class ReaderStrings {
   String libraryReadingThis(Object? v1) => _language == 'es' ? "Leyendo $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ $v1 ŏñ⟧" : "Reading $v1";
   String get libraryReadingTime => _language == 'es' ? "Tiempo de lectura" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđîñĝ ţîɱé ŏñé⟧" : "Reading time";
   String get libraryRecent => _language == 'es' ? "Recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ ŏñ⟧" : "Recent";
-  String get libraryRecentlyAdded => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
-  String get libraryRecentlyAddedHeading => _language == 'es' ? "Añadidos recientemente" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý Åđđéđ ŏñé⟧" : "Recently Added";
+  String get libraryRecentlyAdded => _language == 'es' ? "Recién añadidos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý åđđéđ ŏñé⟧" : "Recently added";
+  String get libraryRecentlyAddedHeading => _language == 'es' ? "Recién añadidos" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţļý Åđđéđ ŏñé⟧" : "Recently Added";
   String get libraryReconnect => _language == 'es' ? "Vuelve a conectar tu biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçöññéçţ ýöûŕ ļîƀŕåŕý ŏñé ţŵŏ⟧" : "Reconnect your library";
   String get libraryReconnectNote => _language == 'es' ? "Tu sesión en WordPerch sigue abierta. Actualiza la clave de tu biblioteca para volver a ver tus libros." : kDebugMode && _language == 'en-XA' ? "⟦Ýöû’ŕé šţîļļ šîĝñéđ îñ ţö ŴöŕđÞéŕçĥ. Ûþđåţé ýöûŕ ļîƀŕåŕý ķéý ţö šéé ýöûŕ ƀööķš åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧" : "You’re still signed in to WordPerch. Update your library key to see your books again.";
   String get libraryReconnectNoteTv => _language == 'es' ? "Actualiza la conexión de tu biblioteca en el teléfono y vuelve a intentarlo." : kDebugMode && _language == 'en-XA' ? "⟦Ûþđåţé ýöûŕ ļîƀŕåŕý çöññéçţîöñ öñ ýöûŕ þĥöñé, ţĥéñ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Update your library connection on your phone, then try again.";
@@ -5046,7 +5046,7 @@ class ReaderStrings {
   String get setupPairCamera => _language == 'es' ? "Usa la cámara de tu teléfono." : kDebugMode && _language == 'en-XA' ? "⟦Ûšé ýöûŕ þĥöñé'š çåɱéŕå. ŏñé ţŵŏ⟧" : "Use your phone's camera.";
   String get setupPairNewCode => _language == 'es' ? "Nuevo código" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ çöđé ŏñ⟧" : "New code";
   String get setupPairQr => _language == 'es' ? "Código para escanear con la cámara de tu teléfono" : kDebugMode && _language == 'en-XA' ? "⟦Çöđé ţö šçåñ ŵîţĥ ýöûŕ þĥöñé'š çåɱéŕå ŏñé ţŵŏ ţĥŕ⟧" : "Code to scan with your phone's camera";
-  String get setupPairStepApprove => _language == 'es' ? "Permite este televisor allí. Abrirá tu biblioteca sola" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ŢṼ ţĥéŕé. Îţ öþéñš ýöûŕ ļîƀŕåŕý ƀý îţšéļƒ ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Allow this TV there. It opens your library by itself";
+  String get setupPairStepApprove => _language == 'es' ? "Permite este televisor allí. Tu biblioteca se abrirá sola" : kDebugMode && _language == 'en-XA' ? "⟦Åļļöŵ ţĥîš ŢṼ ţĥéŕé. Îţ öþéñš ýöûŕ ļîƀŕåŕý ƀý îţšéļƒ ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Allow this TV there. It opens your library by itself";
   String get setupPairStepPoint => _language == 'es' ? "Apunta la cámara al código" : kDebugMode && _language == 'en-XA' ? "⟦Þöîñţ ýöûŕ çåɱéŕå åţ ţĥé çöđé ŏñé ţŵŏ ţ⟧" : "Point your camera at the code";
   String get setupPairTitle => _language == 'es' ? "Escanea para iniciar sesión" : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ţö šîĝñ îñ ŏñé⟧" : "Scan to sign in";
   String get setupPairWaiting => _language == 'es' ? "Esperando a tu teléfono. El código se renueva cada pocos minutos." : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ƒöŕ ýöûŕ þĥöñé. Ţĥé çöđé ŕéƒŕéšĥéš éʋéŕý ƒéŵ ɱîñûţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Waiting for your phone. The code refreshes every few minutes.";

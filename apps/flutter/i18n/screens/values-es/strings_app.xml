@@ -34,7 +34,7 @@
     <string name="app_row_also">También leyendo</string>
     <string name="app_row_upnext">A continuación</string>
     <string name="app_row_borrowed">Prestados</string>
-    <string name="app_row_recent">Añadidos recientemente</string>
+    <string name="app_row_recent">Recién añadidos</string>
     <string name="app_row_series">Lo siguiente en tus series</string>
     <string name="app_row_authors">Sin leer de autores que terminas</string>
     <string name="app_row_short">Lecturas cortas para esta noche</string>
@@ -80,7 +80,7 @@
     <string name="setup_pair_title">Escanea para iniciar sesión</string>
     <string name="setup_pair_camera">Usa la cámara de tu teléfono.</string>
     <string name="setup_pair_step_point">Apunta la cámara al código</string>
-    <string name="setup_pair_step_approve">Permite este televisor allí. Abrirá tu biblioteca sola</string>
+    <string name="setup_pair_step_approve">Permite este televisor allí. Tu biblioteca se abrirá sola</string>
     <string name="setup_pair_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="setup_pair_waiting">Esperando a tu teléfono. El código se renueva cada pocos minutos.</string>
     <string name="setup_pair_new_code">Nuevo código</string>
