@@ -146,7 +146,7 @@ def verify(engine, width, height, name):
                 send()
             visit("ask")
             expect(button(page, WORDS.composerDictate)).to_be_visible()
-            leave(WORDS.composerDictate, WORDS.composerHistory)
+            leave(WORDS.composerDictate, WORDS.appTabNotes)
             visit("")
             click(page, "The Lantern")
             click(page, WORDS.libraryStart)

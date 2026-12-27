@@ -268,7 +268,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
         if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/"):
             errors.append("Off-origin request")
         if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
-            errors.append("Unexpected AI write")
+            errors.append(f"Unexpected AI write: {req.method} {path}")
 
     context.on("request", inspect)
     page.goto(origin + "/reader/")

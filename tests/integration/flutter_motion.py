@@ -151,11 +151,13 @@ def journey(browser, context, origin, size):
     expect(button(page, WORDS.notesNewNote)).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     tap(button(page, WORDS.notesNewNote))
-    expect(button(page, "The Lantern")).to_be_in_viewport()
+    # A wide window lists the books with notes beside this page, so the first button may be one of those.
+    book = page.get_by_role("button", name="The Lantern", exact=True).last
+    expect(book).to_be_in_viewport()
     page.wait_for_timeout(400)
     text = "Mara gave Jory the old iron key by the river."
     with measure("editor"):
-        tap(button(page, "The Lantern"))
+        tap(book)
         expect(page.get_by_role("textbox", name=re.compile("Thought|Write a thought"))).to_be_visible()
     with measure("typing"):
         page.keyboard.type(text, delay=25)
