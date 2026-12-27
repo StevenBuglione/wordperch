@@ -171,6 +171,7 @@ fn adding_conflicts(code: &str) -> Option<u16> {
         "added_library_fixed"
             | "book_already_shared"
             | "book_joined"
+            | "no_library"
             | "nothing_to_undo"
             | "question_changed"
             | "suggestion_changed"

@@ -103,9 +103,8 @@ class LibrarySession extends ChangeNotifier {
       await downloads!.keeper?.kept.connect();
     } on Object catch (_) {}
     try {
-      if (await downloads!.books.connect() && !_disposed) {
-        unawaited(downloads?.reached());
-      }
+      await downloads!.books.connect();
+      if (!_disposed) unawaited(downloads?.reached());
       if (!_disposed) downloads?.watchPictures(_screenPixels);
     } on Object catch (_) {}
   }

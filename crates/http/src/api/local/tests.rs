@@ -42,9 +42,19 @@ impl Client {
     async fn request(&self, path: &str, cookie: &str, body: Value, status: u16) -> (Value, String) {
         let verb = if matches!(
             path,
-            "me" | "me/preferences" | "me/libraries" | "notebook" | "auth/methods" | "me/credentials"
+            "me" | "me/preferences"
+                | "me/libraries"
+                | "notebook"
+                | "auth/methods"
+                | "me/credentials"
+                | "books"
+                | "home"
+                | "me/ai"
+                | "me/shelves"
         ) {
             "GET"
+        } else if path.starts_with("notes/") {
+            "PATCH"
         } else {
             "POST"
         };
@@ -104,6 +114,21 @@ async fn no_library_is_needed_to_enroll_sign_in_recover_and_revoke() {
     let (linked, _) = cx.request("me/libraries", cookie, Value::Null, 200).await;
     assert_eq!(linked["libraries"], json!([]));
     cx.request("me/libraries", "", Value::Null, 401).await;
+    for path in ["books", "home", "me/ai", "me/shelves"] {
+        let (told, _) = cx.request(path, cookie, Value::Null, 409).await;
+        assert_eq!(told["code"], "no_library", "{path}");
+        let (told, _) = cx.request(path, "", Value::Null, 401).await;
+        assert_eq!(told["code"], "sign_in_required", "{path}");
+    }
+    let note = "9b0f3f0e-6a4e-4a5e-8d3c-2f1f6f0b7a11";
+    let added = json!({"id":note,"href":"one","start":1,"end":2,"quote":"a","body":"b"});
+    for (path, body) in [
+        (format!("notes/{note}"), json!({"body":"Mine"})),
+        ("books/b1/notes".to_owned(), added),
+    ] {
+        let (told, _) = cx.request(&path, cookie, body, 503).await;
+        assert_eq!(told["code"], "reader_unavailable", "{path} waits on the phone");
+    }
     let (notes, _) = cx.request("notebook", cookie, Value::Null, 200).await;
     assert_eq!(notes["notes"], json!([]));
     let login = json!({"username":"ada","password":password});
@@ -112,6 +137,8 @@ async fn no_library_is_needed_to_enroll_sign_in_recover_and_revoke() {
     let second = second.split(';').next().unwrap();
     cx.request("auth/logout-all", cookie, Value::Null, 204).await;
     cx.request("me", second, Value::Null, 401).await;
+    let (told, _) = cx.request("books", cookie, Value::Null, 401).await;
+    assert_eq!(told["code"], "sign_in_required", "signed out");
     let new_password = "A river runs beneath the bridge";
     let reset = json!({"username":"ada","password":new_password,"recoveryCode":enrolled["recoveryCode"]});
     let (changed, header) = cx.request("auth/recover", "", reset.clone(), 200).await;
