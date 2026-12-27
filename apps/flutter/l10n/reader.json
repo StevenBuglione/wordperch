@@ -9706,6 +9706,34 @@
     "en": "I’ve checked",
     "es": "Ya lo comprobé"
   },
+  "aiHistoryTitle": {
+    "en": "Recent sign-ins",
+    "es": "Inicios de sesión recientes"
+  },
+  "aiHistoryIn": {
+    "en": "Signed in",
+    "es": "Sesión iniciada"
+  },
+  "aiHistoryOut": {
+    "en": "Signed out",
+    "es": "Sesión cerrada"
+  },
+  "aiHistoryKeyIn": {
+    "en": "Key added",
+    "es": "Clave añadida"
+  },
+  "aiHistoryKeyOut": {
+    "en": "Key removed",
+    "es": "Clave quitada"
+  },
+  "aiHistoryRefused": {
+    "en": "%1$s asked for a new sign-in",
+    "es": "%1$s pidió iniciar sesión de nuevo"
+  },
+  "aiHistoryKeyRefused": {
+    "en": "%1$s refused the key",
+    "es": "%1$s rechazó la clave"
+  },
   "aiAccountUnsure": {
     "en": "Couldn’t confirm removal. Check access at %1$s.",
     "es": "No se pudo confirmar que se quitó. Comprueba el acceso en %1$s."

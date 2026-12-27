@@ -88,6 +88,7 @@ fn claude_entry(wiring: &Wiring) -> (Entry, ClaudeProvider) {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
+        .noting(wiring.keys)
         .continuing(&wiring.begun)
         .ending_access_at(Some(CLAUDE_SESSIONS.into()));
     (
@@ -166,6 +167,7 @@ fn plugged(wiring: &Wiring, supplied: &Arc<Supplied>) -> Plugged {
     });
     let connections = ReaderProviders::new(Arc::new(provider.clone()))
         .remembering(&wiring.store)
+        .noting(wiring.keys)
         .agreeing(agreements)
         .ending_access_at(supply.disclosure.as_ref().and_then(|shown| shown.manage.clone()));
     let method = match supply.sign_in {
