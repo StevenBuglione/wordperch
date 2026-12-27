@@ -7,6 +7,7 @@ import '../../domain/chat_projects.dart';
 import '../../domain/chat_shelf.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
@@ -173,7 +174,7 @@ class _ProjectFormState extends State<ProjectForm> {
       final saved = await widget.save(name.text.trim(), goal.text.trim(), [
         for (final book in chosen) book.id!,
       ]);
-      if (mounted) Navigator.pop(context, saved);
+      if (mounted) leavePage(context, saved);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() => saving = false);

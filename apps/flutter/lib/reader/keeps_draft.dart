@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/leave_page.dart';
 import 'i18n/language.dart';
 import 'notes/writing.dart';
 
@@ -50,7 +51,7 @@ class _KeepsDraft extends State<KeepsDraft> {
       destructive: true,
     );
     _asking = false;
-    if (leaves && mounted) Navigator.pop(context);
+    if (leaves && mounted) leavePage(context);
   }
 
   @override
