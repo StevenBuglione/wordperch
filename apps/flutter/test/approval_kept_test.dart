@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,9 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart';
 import 'package:wordperch_playground/data/biometrics.dart';
 import 'package:wordperch_playground/reader/devices/approval_prompt.dart';
+import 'package:wordperch_playground/reader/empty_library.dart';
+
+import 'support/phone_tour.dart';
 
 const _asking = AdminApprovalRequest(
   id: 'ask',
@@ -20,6 +24,8 @@ const _asking = AdminApprovalRequest(
 );
 
 void main() {
+  setUpAll(PhoneTour.loadFonts);
+
   Future<void> rest(WidgetTester tester) async {
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 25));
@@ -61,7 +67,6 @@ void main() {
       addTearDown(api.close);
       await tester.pumpWidget(
         MaterialApp(
-          builder: (_, child) => Overlay.wrap(child: child!),
           home: Scaffold(
             body: Center(
               child: Builder(
@@ -71,6 +76,7 @@ void main() {
                       context,
                       AdminDoor(api, biometrics: const NoBiometrics()),
                       _asking,
+                      me: 'reader',
                     ),
                   ),
                   child: const Text('open'),
@@ -106,4 +112,86 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     });
   }
+
+  testWidgets(
+    'an answer is confirmed, and another admin is asked about by name',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(402, 874)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = Api(
+        Uri.parse('https://reader.invalid'),
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      addTearDown(api.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => unawaited(
+                  askIsThisYou(
+                    context,
+                    AdminDoor(api, biometrics: const NoBiometrics()),
+                    _asking,
+                    me: 'ada',
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await rest(tester);
+      expect(find.text('Is this reader?'), findsOneWidget);
+      expect(find.textContaining('your account'), findsNothing);
+      expect(find.text('Yes, it’s reader'), findsOneWidget);
+
+      await tester.tap(find.text('It isn’t them. Sign it out'));
+      await rest(tester);
+      expect(find.text('Signed out'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
+
+  testWidgets('someone without a library yet is asked too', (tester) async {
+    http.Response json(Object body) => http.Response(jsonEncode(body), 200);
+    await PhoneTour.run(
+      tester,
+      screen: const Size(402, 874),
+      replies: {
+        'me': () => json({
+          'id': 'noor',
+          'name': 'Noor',
+          'role': 'reader',
+          'libraryAvailable': false,
+          'wordPerchAccount': true,
+        }),
+        'GET me/libraries': () => json({'libraries': <Object>[]}),
+        'GET me/admin': () => json({
+          'linked': true,
+          'trusted': true,
+          'open': true,
+          'canLink': false,
+          'afterCode': false,
+          'unclaimed': false,
+          'canAsk': false,
+          'password': true,
+          'passkey': false,
+          'deviceSecret': false,
+        }),
+        'GET me/admin/requests': () => json({
+          'requests': [_asking.toJson()],
+        }),
+      },
+      (tour) async {
+        await tour.settle();
+        expect(find.byType(EmptyLibrary), findsOneWidget);
+        expect(find.text('Is this reader?'), findsOneWidget);
+      },
+    );
+  });
 }

@@ -4,6 +4,7 @@ import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 import '../../data/reader_grants.dart';
 import '../account_controls.dart';
+import '../admin/plugin_grants.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -110,14 +111,9 @@ class LibraryConnections extends StatelessWidget {
 }
 
 String _permission(ReaderStrings w, String value) => switch (value) {
-  'library:read' => w.adminPluginMayLibraryRead,
-  'storage' => w.adminPluginMayStorage,
   'folders:read' => w.connectMayFolders,
   'text:read' => w.connectMayText,
-  _ when value.startsWith('network:') => w.adminPluginMayNetwork(
-    value.substring(8),
-  ),
-  _ => value,
+  _ => pluginMay(w, value),
 };
 
 String _about(ReaderStrings w, Json row) => [

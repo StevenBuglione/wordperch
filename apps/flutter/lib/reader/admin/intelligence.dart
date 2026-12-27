@@ -183,9 +183,9 @@ class _OpenModels extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (open['on'] != true && !fixed)
+          if (!fixed)
             PhoneGroup([
-              PhoneToggle(w.adminOpenRouterSwitch, false, allow),
+              PhoneToggle(w.adminOpenRouterSwitch, open['on'] == true, allow),
             ], footer: w.adminOpenRouterNote),
           if (open['on'] == true)
             PhoneGroup(

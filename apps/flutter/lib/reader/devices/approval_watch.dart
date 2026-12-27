@@ -9,8 +9,14 @@ import '../lock/scope.dart';
 import 'approval_prompt.dart';
 
 class ApprovalWatch extends StatefulWidget {
-  const ApprovalWatch(this.api, {required this.child, super.key});
+  const ApprovalWatch(
+    this.api, {
+    required this.me,
+    required this.child,
+    super.key,
+  });
   final Api api;
+  final String me;
   final Widget child;
   @override
   State<ApprovalWatch> createState() => _ApprovalWatch();
@@ -58,7 +64,7 @@ class _ApprovalWatch extends State<ApprovalWatch> with WidgetsBindingObserver {
         await _lock?.whenOpen();
         if (!mounted) return;
         _seen.add(asking.id);
-        await askIsThisYou(context, door, asking);
+        await askIsThisYou(context, door, asking, me: widget.me);
         _asking = false;
       }
     } on Object catch (_) {

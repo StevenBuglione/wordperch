@@ -50,7 +50,6 @@ void main() {
     addTearDown(api.close);
     await tester.pumpWidget(
       MaterialApp(
-        builder: (_, child) => Overlay.wrap(child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -59,6 +58,7 @@ void main() {
                   context,
                   AdminDoor(api, biometrics: const NoBiometrics()),
                   _asking,
+                  me: 'reader',
                 ),
               ),
               child: const Text('open'),

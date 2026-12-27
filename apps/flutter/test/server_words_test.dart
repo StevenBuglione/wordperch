@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/admin/feedback.dart';
 import 'package:wordperch_playground/reader/admin/jobs.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
-import 'package:wordperch_playground/reader/admin/plugin_registry.dart';
+import 'package:wordperch_playground/reader/admin/plugin_grants.dart';
 import 'package:wordperch_playground/reader/admin/plugins.dart';
 import 'package:wordperch_playground/reader/i18n/language.dart';
 
@@ -54,12 +54,20 @@ void main() {
   test('what a plugin asks for and does is said in both languages', () {
     bothLanguages([
       'library:read',
+      'library:provide',
+      'library:write',
       'storage',
       'text:read',
       'folders:read',
       'network:service',
       'network:books.example',
-    ], describe);
+      'events:book.finished',
+      'events:chapter.completed',
+      'events:highlight.created',
+      'events:note.created',
+      'events:quiz.completed',
+      'events:book.added',
+    ], pluginMay);
     bothLanguages([
       'RUNNING',
       'AWAITING_APPROVAL',
