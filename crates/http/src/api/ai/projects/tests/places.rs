@@ -16,7 +16,7 @@ async fn told(world: &World, project: &str, steps: Vec<Step>) -> Vec<Value> {
     world.script.told.lock().unwrap().clone()
 }
 
-async fn finish(world: &World, edition: &str) {
+fn finish(world: &World, edition: &str) {
     world.read(ANN, edition, "one", 4_000);
     world.read(ANN, edition, "two", 3_000);
     world.read(ANN, edition, "three", 1_500);
@@ -25,7 +25,7 @@ async fn finish(world: &World, edition: &str) {
 #[tokio::test]
 async fn each_book_is_open_only_up_to_its_own_place() {
     let world = World::new();
-    finish(&world, "e1").await;
+    finish(&world, "e1");
     world.read(ANN, "e2", "one", 900);
     let project = super::project(&world, &[BOOK, OTHER_BOOK]).await;
     let told = told(
@@ -42,7 +42,7 @@ async fn each_book_is_open_only_up_to_its_own_place() {
 #[tokio::test]
 async fn going_back_in_one_book_hides_what_may_tell_of_it() {
     let world = World::new();
-    finish(&world, "e1").await;
+    finish(&world, "e1");
     world.read(ANN, "e2", "one", 900);
     let project = super::project(&world, &[BOOK, OTHER_BOOK]).await;
     let thread = chat_in(&world, &project, None).await;
@@ -76,7 +76,7 @@ async fn going_back_in_one_book_hides_what_may_tell_of_it() {
     assert_eq!((&told[0]["chats"], told.len()), (&json!([]), 2), "{told:?}");
     assert!(!told[1].to_string().contains("has the lantern"), "{told:?}");
     assert_eq!(world.known(), None);
-    finish(&world, "e1").await;
+    finish(&world, "e1");
     assert_eq!(page(&world, &project).await["chatCount"], 2, "it comes back further on");
 }
 

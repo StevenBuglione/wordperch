@@ -129,14 +129,19 @@ pub(in crate::api) fn notes<S: Services>(
         });
         ledger.drew_on.extend(others);
         if let Around::Project(team) = around {
-            draw_on_team(&mut ledger, team, &about)?;
+            draw_on_team(&mut ledger, team, &about, work)?;
         }
         lines.push(said);
     }
     Ok((!lines.is_empty()).then(|| lines.join("\n")))
 }
 
-fn draw_on_team(ledger: &mut Ledger, team: &[TeamBook], about: &HashSet<String>) -> Result<()> {
+fn draw_on_team(
+    ledger: &mut Ledger,
+    team: &[TeamBook],
+    about: &HashSet<String>,
+    work: impl Fn(&str) -> rusqlite::Result<String>,
+) -> Result<()> {
     for book in team {
         if about.contains(&work(&book.id)?) {
             ledger.draws_on(&book.id);
