@@ -1,5 +1,6 @@
 use serde_json::json;
 use wordperch_contract::types::NotePageChangeOrigin;
+use wordperch_core::language::Language;
 use wordperch_notebook::Notebook;
 use wordperch_notebook_api::{Notebook as _, Step};
 
@@ -33,7 +34,7 @@ fn a_page_as_markdown_keeps_headings_lists_quotes_and_links() {
         json!({"kind": "prompt", "text": "Who lit it?", "fields": {"answer": "Ada."}}),
     ];
     bench.done(HAND, vec![Step::Make(page("a", Some("tide"), &blocks))]);
-    let markdown = Notebook::markdown::<Shelf>(&bench.db, "ann", "my-page-a").unwrap();
+    let markdown = Notebook::markdown::<Shelf>(&bench.db, "ann", "my-page-a", Language::English).unwrap();
     let expected = "\
 # Page a
 
@@ -90,7 +91,7 @@ fn an_export_gives_every_page_a_file_its_links_can_find() {
     titled("c", "", &[json!({"kind": "link", "fields": {"id": "my-page-b"}})]);
     titled("d", "The tide book", &[]);
     bench.make("e", &[]);
-    let pages = Notebook::exported_markdown::<Shelf>(&bench.db, "ann", Some("tide")).unwrap();
+    let pages = Notebook::exported_markdown::<Shelf>(&bench.db, "ann", Some("tide"), Language::English).unwrap();
     let files: Vec<&str> = pages.iter().map(|page| page.file.as_str()).collect();
     assert_eq!(
         files,
@@ -102,9 +103,40 @@ fn an_export_gives_every_page_a_file_its_links_can_find() {
     assert!(text("Untitled").contains("[[Light a study 2]]"));
     assert!(text("Untitled").starts_with("---\nwordperch_page: my-page-c\nkind: page\nbook: \"The tide book\"\n"));
     assert_eq!(
-        Notebook::exported_markdown::<Shelf>(&bench.db, "ann", None)
+        Notebook::exported_markdown::<Shelf>(&bench.db, "ann", None, Language::English)
             .unwrap()
             .len(),
         5
     );
+}
+
+#[test]
+fn an_export_is_worded_in_the_language_asked_for() {
+    let bench = Bench::new();
+    let passage = |id: &str, chapter: &str| {
+        json!({"id": id, "kind": "passage", "text": "The lamp turns.", "fields": {"chapter": chapter},
+            "sources": [{"kind": "passage", "book": "tide", "chapter": 3}]})
+    };
+    let blocks = [passage("n", "3"), passage("s", "Chapter 4"), passage("t", "The stair")];
+    let mut new = page("a", Some("tide"), &blocks);
+    new.title = String::new();
+    bench.done(HAND, vec![Step::Make(new)]);
+    for (language, file, chapters) in [
+        (Language::English, "Untitled", ["Chapter 3", "Chapter 4", "The stair"]),
+        (
+            Language::Spanish,
+            "Sin título",
+            ["Capítulo 3", "Capítulo 4", "The stair"],
+        ),
+    ] {
+        let pages = Notebook::exported_markdown::<Shelf>(&bench.db, "ann", None, language).unwrap();
+        assert_eq!(pages[0].file, file);
+        let one = Notebook::markdown::<Shelf>(&bench.db, "ann", "my-page-a", language).unwrap();
+        assert_eq!(one.file, file);
+        assert!(one.text.starts_with(&format!("# {file}\n")));
+        for chapter in chapters {
+            let line = format!("*The tide book*, {chapter}");
+            assert!(one.text.contains(&line) && pages[0].text.contains(&line), "{line}");
+        }
+    }
 }

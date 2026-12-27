@@ -155,7 +155,7 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     let starts = starts(api, reader, book).await?;
     let mut told = json!({
         "available": refusal.is_none(),
-        "account": picked.map_or_default(|picked| picked.found.agent.about().name.clone()),
+        "account": picked.map_or_default(|picked| agents::named(picked.found.agent.about(), language(parts))),
         "code": refusal.as_ref().map(|r| r.0),
         "reason": refusal.map(|r| r.1),
     });

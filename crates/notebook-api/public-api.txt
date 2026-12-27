@@ -49,7 +49,7 @@ trait Notebook< D : Db >::fn choose_layout (db : & D :: Conn , reader : & str , 
 trait Notebook< D : Db >::fn diary (db : & D :: Conn , reader : & str , page : & str) -> Result < Diary , D :: Failure >
 trait Notebook< D : Db >::fn drafted < P : Ports < D > > (db : & D :: Conn , reader : & str , writing : & Writing) -> Result < Edits , D :: Failure >
 trait Notebook< D : Db >::fn export < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str >) -> Result < Value , D :: Failure >
-trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > ,) -> Result < Vec < Markdown > , D :: Failure >
+trait Notebook< D : Db >::fn exported_markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , book : Option < & str > , language : Language ,) -> Result < Vec < Markdown > , D :: Failure >
 trait Notebook< D : Db >::fn forget_diary < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
 trait Notebook< D : Db >::fn forget_tidied < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
 trait Notebook< D : Db >::fn has_room_for_a_page (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
@@ -62,7 +62,7 @@ trait Notebook< D : Db >::fn judged_whole (whole : & Whole , answer : & Value) -
 trait Notebook< D : Db >::fn keep_trial < P : Ports < D > > (db : & D :: Conn , reader : & str , by : Keeper < '_ > , now : i64 ,) -> Result < Option < Applied > , D :: Failure >
 trait Notebook< D : Db >::fn last_written (db : & D :: Conn , reader : & str , page : Option < & str > , since : i64) -> Result < Option < String > , D :: Failure >
 trait Notebook< D : Db >::fn leave_trial (db : & D :: Conn , reader : & str) -> Result < () , D :: Failure >
-trait Notebook< D : Db >::fn markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str) -> Result < Markdown , D :: Failure >
+trait Notebook< D : Db >::fn markdown < P : Ports < D > > (db : & D :: Conn , reader : & str , page : & str , language : Language ,) -> Result < Markdown , D :: Failure >
 trait Notebook< D : Db >::fn new_scraps < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Vec < NoteScrap > , D :: Failure >
 trait Notebook< D : Db >::fn packet < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64) -> Result < Option < Packet > , D :: Failure >
 trait Notebook< D : Db >::fn page (db : & D :: Conn , reader : & str , page : & str) -> Result < NotePage , D :: Failure >

@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 use wordperch_contract::types::{NoteAuthor, NoteSource};
+use wordperch_core::language::Language;
 use wordperch_core::{java, utf16};
 use wordperch_notebook_api::{Markdown, Ports};
 use wordperch_store::{Connection, Result, Sqlite};
@@ -13,7 +14,11 @@ use crate::read::same_books;
 const NAME: usize = 80;
 const DAY: i64 = 86_400_000;
 
-fn file_name(title: &str) -> String {
+fn untitled(language: Language) -> &'static str {
+    language.pick("Untitled", "Sin título")
+}
+
+fn file_name(title: &str, language: Language) -> String {
     let spaced: String = title
         .chars()
         .map(|c| {
@@ -26,19 +31,23 @@ fn file_name(title: &str) -> String {
         .collect();
     let joined = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
     let name = utf16::take(joined.trim_matches('.'), NAME).trim().to_owned();
-    if name.is_empty() { "Untitled".to_owned() } else { name }
+    if name.is_empty() {
+        untitled(language).to_owned()
+    } else {
+        name
+    }
 }
 
 struct Names(HashMap<String, String>);
 
 impl Names {
-    fn of(pages: &[Page], taken: impl Iterator<Item = String>) -> Self {
-        let mut used: HashSet<String> = taken.map(|title| file_name(&title).to_lowercase()).collect();
+    fn of(pages: &[Page], taken: impl Iterator<Item = String>, language: Language) -> Self {
+        let mut used: HashSet<String> = taken.map(|title| file_name(&title, language).to_lowercase()).collect();
         let mut names = HashMap::new();
         let mut oldest: Vec<&Page> = pages.iter().collect();
         oldest.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
         for page in oldest {
-            let name = file_name(&page.title);
+            let name = file_name(&page.title, language);
             let mut unique = name.clone();
             let mut more = 2;
             while !used.insert(unique.to_lowercase()) {
@@ -167,6 +176,7 @@ fn plain(text: &str) -> String {
 struct Writer<'a, P> {
     db: &'a Connection,
     names: &'a Names,
+    language: Language,
     book: Option<&'a str>,
     counts: Vec<i64>,
     ports: std::marker::PhantomData<P>,
@@ -183,8 +193,12 @@ impl<P: Ports<Sqlite>> Writer<'_, P> {
         };
         let chapter = said(content.fields.get("chapter")).or_else(|| content.chapter().map(|n| n.to_string()));
         let chapter = chapter.map(|chapter| {
-            if chapter.chars().all(|c| c.is_ascii_digit()) {
-                format!("Chapter {chapter}")
+            let number = chapter.strip_prefix("Chapter ").unwrap_or(&chapter);
+            if number.chars().all(|c| c.is_ascii_digit()) {
+                match self.language {
+                    Language::English => format!("Chapter {number}"),
+                    Language::Spanish => format!("Capítulo {number}"),
+                }
             } else {
                 chapter
             }
@@ -274,27 +288,36 @@ impl<P: Ports<Sqlite>> Writer<'_, P> {
     }
 }
 
-fn heading(page: &Page) -> &str {
-    if page.title.is_empty() { "Untitled" } else { &page.title }
+fn heading(page: &Page, language: Language) -> &str {
+    if page.title.is_empty() {
+        untitled(language)
+    } else {
+        &page.title
+    }
 }
 
 fn day(at: i64) -> String {
     java::local_date(at.div_euclid(DAY))
 }
 
-fn written<P: Ports<Sqlite>>(db: &Connection, page: &Page, names: &Names) -> Result<Markdown> {
+fn written<P: Ports<Sqlite>>(db: &Connection, page: &Page, names: &Names, language: Language) -> Result<Markdown> {
     let mut writer = Writer::<P> {
         db,
         names,
+        language,
         book: page.book.as_deref(),
         counts: Vec::new(),
         ports: std::marker::PhantomData,
     };
     let body = writer.body(&blocks(db, &page.id)?)?;
-    let text = format!("# {}\n\n{body}", heading(page));
+    let text = format!("# {}\n\n{body}", heading(page, language));
     Ok(Markdown {
         title: page.title.clone(),
-        file: names.0.get(&page.id).cloned().unwrap_or_else(|| file_name(&page.title)),
+        file: names
+            .0
+            .get(&page.id)
+            .cloned()
+            .unwrap_or_else(|| file_name(&page.title, language)),
         text: format!("{}\n", text.trim_end()),
     })
 }
@@ -317,18 +340,23 @@ fn fronted(page: &Page, book: Option<&str>, text: &str) -> String {
     front + text
 }
 
-pub(crate) fn one<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str) -> Result<Markdown> {
+pub(crate) fn one<P: Ports<Sqlite>>(db: &Connection, reader: &str, id: &str, language: Language) -> Result<Markdown> {
     let page = live_page(db, reader, id)?;
     let names = Names(
         all_pages(db, reader)?
             .iter()
-            .map(|page| (page.id.clone(), file_name(&page.title)))
+            .map(|page| (page.id.clone(), file_name(&page.title, language)))
             .collect(),
     );
-    written::<P>(db, &page, &names)
+    written::<P>(db, &page, &names, language)
 }
 
-pub(crate) fn every<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Option<&str>) -> Result<Vec<Markdown>> {
+pub(crate) fn every<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    book: Option<&str>,
+    language: Language,
+) -> Result<Vec<Markdown>> {
     let pages = all_pages(db, reader)?;
     let mut titles: HashMap<&str, String> = HashMap::new();
     for book in pages.iter().filter_map(|page| page.book.as_deref()) {
@@ -336,7 +364,7 @@ pub(crate) fn every<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Optio
             titles.insert(book, P::title(db, book)?);
         }
     }
-    let names = Names::of(&pages, titles.values().cloned());
+    let names = Names::of(&pages, titles.values().cloned(), language);
     let only = book.map(|book| same_books::<P>(db, reader, book)).transpose()?;
     let mut out = Vec::new();
     for page in &pages {
@@ -346,7 +374,7 @@ pub(crate) fn every<P: Ports<Sqlite>>(db: &Connection, reader: &str, book: Optio
         if !wanted {
             continue;
         }
-        let mut text = written::<P>(db, page, &names)?;
+        let mut text = written::<P>(db, page, &names, language)?;
         let title = page.book.as_deref().and_then(|book| titles.get(book));
         text.text = fronted(page, title.map(String::as_str), &text.text);
         out.push(text);

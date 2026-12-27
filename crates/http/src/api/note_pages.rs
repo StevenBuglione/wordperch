@@ -198,7 +198,9 @@ async fn history<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) ->
 }
 
 async fn markdown<S: Services>(api: &Arc<Api<S>>, parts: &Parts, page: String) -> Result<Response, Stop> {
-    let read = move |db: &Connection, grant: &Grant, _: i64| S::Notebook::markdown::<Ports<S>>(db, &grant.id, &page);
+    let language = language(parts);
+    let read =
+        move |db: &Connection, grant: &Grant, _: i64| S::Notebook::markdown::<Ports<S>>(db, &grant.id, &page, language);
     let page = personal(api, parts, false, false, read).await?;
     let mut reply = Response::new(Body::from(page.text));
     let headers = reply.headers_mut();
