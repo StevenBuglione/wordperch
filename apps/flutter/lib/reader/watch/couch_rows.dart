@@ -26,6 +26,7 @@ class CouchWatching extends StatelessWidget {
       words.watchContinue,
       count: going.length,
       size: WideCard.home,
+      id: (i) => going[i].within?.series ?? going[i].work,
       name: (i) => filmSpoken(words, going[i]),
       open: (i) => unawaited(playFilm(context, session, going[i], book)),
       hold: (cell, i) => unawaited(showFilmMenu(cell, session, going[i], book)),
