@@ -546,6 +546,8 @@ health
                 (method:POST) *
             agreement
               (method:POST) *
+            unresolved
+              (method:DELETE) *
             answer
               (method:POST) *
             (method:DELETE) *
