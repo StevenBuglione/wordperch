@@ -11,6 +11,7 @@ QUESTION = "Who holds the key?"
 LINKS = ("ask/{book}/{question}", "ask/{book}", "ask", "chats", "book/{book}", "reader/{book}", "listen/{book}", "debrief/{book}/1",
          "finished/{book}", "search/{question}", "notebook", "highlights", "inbox", "settings/intelligence", "export")
 WAIT = 1500
+READY = "/api/v2/me/ai/ready"
 
 
 def verify(engine, width, height):
@@ -21,6 +22,9 @@ def verify(engine, width, height):
 
         def record(request):
             path = urlsplit(request.url).path
+            # An open chat gets its account ready on the server. That sends nothing to a provider.
+            if path == READY:
+                return
             if request.method != "GET" and ("/ai/" in path or "/intelligence/run" in path or "/voice/" in path):
                 asked.append(f"{request.method} {path}")
 
