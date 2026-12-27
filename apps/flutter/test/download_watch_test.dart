@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/offline/download_sign.dart';
@@ -145,6 +147,28 @@ void main() {
     await settle(tester);
     expect(await kept.whole('night-ferry'), isNotNull);
     expect(server.asked.skip(before).where((one) => one.part == 0), isEmpty);
+  });
+
+  watched('Pause takes the notice away before a slow piece has arrived', (
+    tester,
+    server,
+    phone,
+    sign,
+  ) async {
+    final line = Completer<void>();
+    server.slow = line.future;
+    await phone.keep();
+    await settle(tester);
+    expect(sign.up, isTrue);
+    sign.pause!('night-ferry');
+    await settle(tester);
+    expect(sign.up, isFalse);
+    final raised = sign.raised;
+    line.complete();
+    await settle(tester);
+    expect(sign.raised, raised);
+    expect(server.asked, hasLength(1));
+    expect((await phone.keeper.kept.of('night-ferry'))!.paused, isTrue);
   });
 
   watched('a paused download stays paused after a restart', (

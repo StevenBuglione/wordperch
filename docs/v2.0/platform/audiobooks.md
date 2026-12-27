@@ -158,7 +158,7 @@ Android freezes an app about a minute after it leaves the screen. While a record
 - **Time limit:** Android lets these services run for [six hours in any 24 while the app is in the background](https://developer.android.com/develop/background-work/services/fgs/timeout), all downloads together. Then the service ends and the download counts as paused. Opening WordPerch starts the time anew, and the download goes on from where it was.
 - **Google Play** asks for a declaration of each service type in the Play Console. WordPerch isn't published there.
 
-On 26 December 2026 the Android 16 phone emulator saved on over a slow connection for two minutes behind the home screen and for almost three with the screen off. It also did so with notifications refused, and while another recording played. With the limit shortened to a minute, the service ended without an error, Android froze the app, and the download went on when it was opened. Deep sleep (Doze) and a real phone are not checked.
+On 26 December 2026 the Android 16 phone emulator saved on over a slow connection for two minutes behind the home screen and for almost three with the screen off. It also did so with notifications refused, and while another recording played. With the limit shortened to a minute, the service ended without an error, Android froze the app, and the download went on when it was opened. Pause took the notice away within a third of a second on that connection, and after a restart the book's menu offered to go on from the same percentage. Deep sleep (Doze) and a real phone are not checked.
 
 ## In the reader's own data
 

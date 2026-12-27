@@ -42,6 +42,7 @@ class AudiobookServer {
   final saves = <http.Request>[];
   final asked = <({int part, int from, int to})>[];
   int breaksAfter = -1;
+  Future<void>? slow;
   String reader = 'alice';
   String? refusal;
   String tag = '"one"';
@@ -122,7 +123,10 @@ class AudiobookServer {
         'chapters': chapters,
       });
     }
-    if (int.tryParse(path.last) case final part?) return _part(request, part);
+    if (int.tryParse(path.last) case final part?) {
+      await slow;
+      return _part(request, part);
+    }
     if (path.last == 'me') {
       return _json({
         'id': reader,
