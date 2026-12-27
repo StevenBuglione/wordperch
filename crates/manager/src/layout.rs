@@ -116,6 +116,10 @@ impl Place {
         self.under("updates")
     }
 
+    pub fn downloads(&self) -> PathBuf {
+        self.under("downloads")
+    }
+
     pub fn work(&self) -> PathBuf {
         self.under("work")
     }

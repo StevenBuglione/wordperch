@@ -5,7 +5,7 @@ use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::search::Search as _;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::copies::{Copies as _, Gone};
 use wordperch_library_api::notes::Notes as _;
 
 use axum::http::StatusCode;
@@ -113,8 +113,9 @@ pub(super) async fn search_for<S: Services>(
                     covers,
                 };
                 let (mut found, started) = catalog_results::<S>(db, who, &seen, &libraries, text)?;
-                if may_know_of_gone::<S>(db, &asking, &seen)? {
-                    add_gone::<S>(db, &p, &mut found)?;
+                let gone = S::LibraryCopies::gone(db, &p)?;
+                if !gone.is_empty() && may_know_of_gone::<S>(db, &asking, &seen)? {
+                    add_gone::<S>(db, &p, gone, &mut found)?;
                 }
                 Ok((found, started))
             })
@@ -124,10 +125,15 @@ pub(super) async fn search_for<S: Services>(
     Ok(found)
 }
 
-fn add_gone<S: Services>(db: &rusqlite::Connection, principal: &str, found: &mut Results) -> rusqlite::Result<()> {
+fn add_gone<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    gone: Vec<Gone>,
+    found: &mut Results,
+) -> rusqlite::Result<()> {
     let words = fold(&found.query);
     let words = words.split_whitespace().collect::<Vec<_>>();
-    let matching = S::LibraryCopies::gone(db, principal)?.into_iter().filter(|gone| {
+    let matching = gone.into_iter().filter(|gone| {
         let told = fold(&format!(
             "{} {}",
             gone.title,

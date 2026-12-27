@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Makes everything a WordPerch server release holds, in one folder (#347). It never publishes anything.
+
+    tools/release/release build --output FOLDER [--web FOLDER] [--draft]
+    tools/release/release sign FOLDER --key KEY (--before LIST | --first)
+                             [--manager PROGRAM] [--blocked FILE]
+
+build needs Nix, and Flutter unless --web names a reader that is already built. It makes the bundle for each supported
+system and the archive of sources. --draft allows licence texts that still have to be put right, and isn't for publishing.
+sign is the step only the release key's owner can do. It needs openssl and asks once for the key's passphrase. It
+signs each bundle, writes the signed list of releases and the install script. --before is the releases.json that is
+published now, and --first says there is none. The versions in --blocked, or else deploy/blocked-releases.json, are
+blocked. A folder without bundles makes a new list alone, which is how a version is blocked later. That needs --manager,
+the `wordperch` program from a bundle, to write it.
+docs/v2.0/platform/server-manager.md says what to upload where.
+"""
+import argparse
+import base64
+from getpass import getpass
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[2]
+SYSTEMS = ["x86_64", "aarch64"]
+RELEASES = "https://github.com/StevenBuglione/wordperch/releases/download/downloads/"
+PAYLOAD = "application/vnd.in-toto+json"
+PASSPHRASE = "WORDPERCH_RELEASE_PASSPHRASE"
+STEPS = "unsigned"
+LISTED = "downloads"
+
+
+def run(*command, **options):
+    return subprocess.run([str(part) for part in command], check=True, **options)
+
+
+def member(bundle, name):
+    with tarfile.open(bundle) as archive:
+        return archive.extractfile(name).read()
+
+
+def openssl(*words, **options):
+    """The passphrase goes in the environment, where only this user's programs can read it, and never on a command line."""
+    return run("openssl", *words, "-passin", f"env:{PASSPHRASE}", env={PASSPHRASE: "", **os.environ}, **options)
+
+
+def unlock(key):
+    if "ENCRYPTED" in key.read_text():
+        os.environ[PASSPHRASE] = getpass(f"Passphrase of {key}: ")
+
+
+def public_half(key):
+    return openssl("ec", "-in", key, "-pubout", capture_output=True, text=True).stdout
+
+
+def signature(key, content):
+    """A cosign bundle for content's digest, as `cosign sign` makes one with a key and no transparency log."""
+    statement = {"_type": "https://in-toto.io/Statement/v1", "predicateType": "https://sigstore.dev/cosign/sign/v1",
+                 "subject": [{"digest": {"sha256": hashlib.sha256(content).hexdigest()}}], "predicate": {}}
+    payload = json.dumps(statement, separators=(",", ":")).encode()
+    message = f"DSSEv1 {len(PAYLOAD)} {PAYLOAD} {len(payload)} ".encode() + payload
+    signed = openssl("dgst", "-sha256", "-sign", key, input=message, stdout=subprocess.PIPE).stdout
+    return json.dumps({
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json", "verificationMaterial": {"publicKey": {"hint": ""}},
+        "dsseEnvelope": {"payload": base64.b64encode(payload).decode(), "payloadType": PAYLOAD,
+                         "signatures": [{"sig": base64.b64encode(signed).decode()}]},
+    }).encode()
+
+
+def bundles(folder):
+    return sorted(folder.glob("wordperch-*-linux-*.tar"))
+
+
+def build(args):
+    folder = args.output / STEPS
+    if folder.exists():
+        sys.exit(f"release: {folder} is there already")
+    web = args.web
+    for processor in SYSTEMS:
+        run(ROOT / "tools/release/bundle", "--processor", processor, "--output", folder.resolve(),
+            *(["--web", web.resolve()] if web else []), cwd=ROOT)
+        web = web or ROOT / "apps/flutter/build/reader"
+    run(ROOT / "tools/release/bundle-sources", "--output", folder.resolve(), *(["--draft"] if args.draft else []), cwd=ROOT)
+    print(f"Built for {' and '.join(SYSTEMS)} in {folder}. The release key's owner signs it next.")
+
+
+def manager_for_this_computer(made, given, work):
+    if given:
+        return given.resolve()
+    for bundle in made:
+        if bundle.name.endswith(f"-{platform.machine()}.tar"):
+            program = work / "manager"
+            program.write_bytes(member(bundle, "wordperch"))
+            program.chmod(0o700)
+            return program
+    sys.exit("release: name the wordperch program that writes the list with --manager")
+
+
+def script(managers):
+    text = (ROOT / "deploy/install.sh").read_text().replace("@RELEASES@", RELEASES)
+    for processor in SYSTEMS:
+        text = text.replace(f"@SUM_{processor}@", hashlib.sha256(managers[processor]).hexdigest())
+    return text
+
+
+def sign(args):
+    made = bundles(args.folder / STEPS)
+    versions = {json.loads(member(bundle, "manifest.json"))["version"] for bundle in made}
+    systems = [bundle.stem.rsplit("-", 1)[1] for bundle in made]
+    if made and (len(versions) != 1 or sorted(systems) != sorted(SYSTEMS)):
+        sys.exit(f"release: {args.folder / STEPS} has to hold one version for {' and '.join(SYSTEMS)}")
+    unlock(args.key)
+    listed = args.folder / LISTED
+    listed.mkdir()
+    with TemporaryDirectory() as work:
+        work = Path(work)
+        manager = manager_for_this_computer(made, args.manager, work)
+        public = work / "release.pub"
+        public.write_text(public_half(args.key))
+        signed = []
+        release = args.folder / f"v{next(iter(versions), '')}"
+        if made:
+            release.mkdir()
+        for bundle in made:
+            proof = work / "signature.json"
+            proof.write_bytes(signature(args.key, member(bundle, "manifest.json")))
+            run(manager, "bundle", "sign", "--file", bundle, "--signature", proof, "--output", release / bundle.name)
+            signed += ["--bundle", release / bundle.name]
+        for sources in (args.folder / STEPS).glob("*-sources.tar"):
+            shutil.copy(sources, release / sources.name)
+        run(manager, "bundle", "list", *signed, "--under", f"../{release.name}", "--key", public,
+            *(["--before", args.before] if args.before else []),
+            "--blocked", args.blocked, "--output", listed / "releases.json")
+        (listed / "releases.json.sigstore").write_bytes(signature(args.key, (listed / "releases.json").read_bytes()))
+    if made:
+        managers = {system: member(bundle, "wordperch") for system, bundle in zip(systems, made)}
+        for system, program in managers.items():
+            (listed / f"wordperch-linux-{system}").write_bytes(program)
+        (listed / "install.sh").write_text(script(managers))
+        print(f"Signed. Upload the files in {release} to its release first, then those in {listed}.")
+    else:
+        print(f"Signed. Upload the files in {listed}.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True)
+    building = commands.add_parser("build")
+    building.add_argument("--output", type=Path, required=True)
+    building.add_argument("--web", type=Path)
+    building.add_argument("--draft", action="store_true")
+    building.set_defaults(does=build)
+    signing = commands.add_parser("sign")
+    signing.add_argument("folder", type=Path)
+    signing.add_argument("--key", type=Path, required=True)
+    before = signing.add_mutually_exclusive_group(required=True)
+    before.add_argument("--before", type=Path)
+    before.add_argument("--first", action="store_true")
+    signing.add_argument("--manager", type=Path)
+    signing.add_argument("--blocked", type=Path, default=ROOT / "deploy/blocked-releases.json")
+    signing.set_defaults(does=sign)
+    args = parser.parse_args()
+    args.does(args)
+
+
+if __name__ == "__main__":
+    main()
