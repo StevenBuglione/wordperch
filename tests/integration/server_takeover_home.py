@@ -88,7 +88,7 @@ class Site:
         connection = HTTPConnection("127.0.0.1", self.port, timeout=30)
         try:
             connection.request(method, "/api/v2/" + path, None if body is None else json.dumps(body), {
-                "Host": "127.0.0.1:18796", "Origin": ORIGIN, "Content-Type": "application/json",
+                "Host": f"127.0.0.1:{self.door}", "Origin": f"http://127.0.0.1:{self.door}", "Content-Type": "application/json",
                 **({"Cookie": cookie} if cookie else {}), **(headers or {})})
             response = connection.getresponse()
             return response.status, response.getheader("Set-Cookie") or "", response.read()

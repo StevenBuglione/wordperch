@@ -17,6 +17,7 @@ class ListenButton extends StatefulWidget {
     required this.here,
     required this.open,
     required this.hold,
+    this.again = false,
     super.key,
   });
   final LibrarySession session;
@@ -24,6 +25,7 @@ class ListenButton extends StatefulWidget {
   final HereTime? here;
   final VoidCallback open;
   final void Function(BuildContext button) hold;
+  final bool again;
 
   @override
   State<ListenButton> createState() => _ListenButtonState();
@@ -93,7 +95,11 @@ class _ListenButtonState extends State<ListenButton> {
   Widget build(BuildContext context) {
     final words = context.words, place = widget.here;
     final reads = _reads = _now;
-    final name = reads ? words.couchPause : words.settingsListen;
+    final name = reads
+        ? words.couchPause
+        : widget.again
+        ? words.libraryListenAgain
+        : words.settingsListen;
     final icon = reads ? Icons.pause : Icons.play_arrow_rounded;
     return CouchButton(
       name,

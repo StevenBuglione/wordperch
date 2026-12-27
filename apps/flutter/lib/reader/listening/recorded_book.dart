@@ -47,6 +47,7 @@ class RecordedBook extends ChangeNotifier
       ..onSignal = _signal
       ..onPlace = _place
       ..onSeek = _seekTo;
+    _journal.finishes = _atEnd;
     _open(book.audiobook.place);
     _life = AppLifecycleListener(onResume: () => unawaited(_look()));
   }
@@ -96,7 +97,10 @@ class RecordedBook extends ChangeNotifier
   Timer? _slow, _landed, _stop, _timer, _saving;
   HeardRest? _rests;
   void Function(HeardRest? rest)? afterwards;
+  void Function(bool over)? finished;
   late final _outside = RecordedOutside(this, output);
+
+  bool _atEnd(RecordedPlace place) => recording.leftFrom(place) == 0;
 
   void _open(AudiobookPlace? saved) {
     _at = _kept = saved == null
@@ -205,6 +209,7 @@ class RecordedBook extends ChangeNotifier
       _moves++;
       _at = Recording.beginning;
       _drop();
+      finished?.call(false);
     }
     _interrupted = false;
     error = null;
@@ -404,6 +409,7 @@ class RecordedBook extends ChangeNotifier
     _at = (part: _at.part, at: recording.lengths[_at.part] ?? _at.at);
     unawaited(_keep());
     _notify();
+    finished?.call(true);
     if (goesOn) afterwards?.call(rest);
   }
 

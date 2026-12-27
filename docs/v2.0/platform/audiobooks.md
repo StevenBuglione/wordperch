@@ -74,13 +74,15 @@ A place also names the `version` of the file list it was made from. If files wer
 
 It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
 
-If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+If another device is more than 30 seconds further on, the player says which device and when. A device whose own place is the end of the recording also asks when the other place is an earlier one, because the reader has begun again there. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
 A file that changed since the server's last look can't be played until it is read again. The player then says so in the line of the chapter, keeps the cover, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
+
+Hearing a recording to its end marks the book as finished, as the button at the end of a text does, so its page and the statistics know the day. Playing it again from the beginning clears the mark and keeps the day in the statistics. Without the server the place is still sent later, but the day isn't recorded.
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
 

@@ -1175,7 +1175,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     contents: () => _contents(r),
                     close: () => setState(() => carried = false),
                   ),
-                if (reader == null && saved == null) cancelOpening(context),
+                if (reader == null &&
+                    saved == null &&
+                    !displayOf(context).couch)
+                  cancelOpening(context),
               ],
             ),
           ),
@@ -1699,9 +1702,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     );
   }
 
-  void retryOpen() => setState(() {
-    opened = open();
-  });
+  void retryOpen() {
+    setState(() {
+      opened = open()..ignore();
+      _recalls = widget.recalls;
+    });
+    if (_recalls) unawaited(_recall());
+  }
 
   Widget cancelOpening(BuildContext context) {
     final button = circle(context.words.clientCloseBook, Icons.close, close);

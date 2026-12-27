@@ -19,6 +19,8 @@ mod admitted;
 mod closed;
 #[path = "replace/helpers.rs"]
 mod helpers;
+#[path = "replace/links.rs"]
+mod links;
 #[path = "replace/narrowed.rs"]
 mod narrowed;
 #[path = "replace/older.rs"]

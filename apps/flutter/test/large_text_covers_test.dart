@@ -23,7 +23,15 @@ class _LikeAndroid extends TextScaler {
   double get textScaleFactor => chosen;
 }
 
-const _shapes = [(1.0, 3), (1.65, 2), (2.0, 1), (3.12, 1)];
+const _shapes = [
+  (1.0, 3),
+  (1.24, 3),
+  (1.3, 2),
+  (1.65, 2),
+  (1.88, 2),
+  (2.0, 1),
+  (3.12, 1),
+];
 const _pages = {'A shelf', 'Books'};
 
 http.Response _shelved() => http.Response(
@@ -57,7 +65,8 @@ void main() {
 
   test('covers follow the size a person chose, not how one text grew', () {
     expect(CoversShown.at(TextScaler.noScaling), CoversShown.grid);
-    expect(CoversShown.at(const TextScaler.linear(1.35)), CoversShown.grid);
+    expect(CoversShown.at(const TextScaler.linear(1.24)), CoversShown.grid);
+    expect(CoversShown.at(const _LikeAndroid(1.3)), CoversShown.pairs);
     expect(CoversShown.at(const _LikeAndroid(1.6)), CoversShown.pairs);
     expect(CoversShown.at(const _LikeAndroid(2)), CoversShown.list);
   });
@@ -96,7 +105,7 @@ void main() {
                   .didExceedMaxLines,
               isFalse,
             );
-            if (scale == 1) return;
+            if (across == 3) return;
             final cut = [
               ...brokenWords(tester, upTo: 14).where(
                 (said) =>

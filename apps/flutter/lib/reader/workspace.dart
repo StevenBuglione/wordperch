@@ -22,6 +22,7 @@ import '../kit.dart';
 import '../speech/format_check.dart';
 import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
+import 'again.dart';
 import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
@@ -53,6 +54,7 @@ import 'front/couch/library.dart';
 import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
+import 'front/reading_button.dart';
 import 'front/sideways.dart';
 import 'guest/host.dart';
 import 'held_book.dart';
@@ -696,6 +698,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
     session
       ..readBook = ((book) => unawaited(read(book)))
+      ..readAgain = ((book, {way}) => unawaited(again(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
       ..searchFor = searchFor;
@@ -1133,6 +1136,29 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           null,
           displayOf(context).couch,
         );
+
+  bool _beginning = false;
+  Future<void> again(CatalogBook book, [ReadingWay? way]) async {
+    if (_beginning || listening.saving) return;
+    final recording = book.heard?.playable ?? false;
+    _beginning = true;
+    try {
+      if (!recording && listening.item != null) {
+        if (!await finishListening(context, listening) || !mounted) return;
+        setState(() {});
+      }
+      if (!await beginAgain(context, session, book, recording: recording)) {
+        return;
+      }
+    } finally {
+      _beginning = false;
+    }
+    if (!mounted) return;
+    if (recording) return playBook(context, session, book, chapter: 0);
+    if (way == ReadingWay.listen) return hear(book);
+    if (way == null) return read(book);
+    await readIn(session, book, way, () => unawaited(read(book)));
+  }
 
   Rect? _boundsOf(GlobalKey? dock) =>
       switch ((dock ?? dockKey).currentContext?.findRenderObject()) {
