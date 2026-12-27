@@ -29,7 +29,8 @@ class Catalog(TestCase):
             (self.root / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.root / name)
         # The rest of the Flutter check is stood in for: it passes, so only the texts can stop it.
-        (self.root / "tools/i18n/flutter_catalog.py").write_text("")
+        for name in ("flutter_catalog.py", "unused_texts.py"):
+            (self.root / "tools/i18n" / name).write_text("")
         for name in ("dart-lints", "flutter-tests"):
             (self.root / "tools/dev" / name).write_text("")
         programs = self.root / "programs"

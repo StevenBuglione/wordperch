@@ -12,6 +12,8 @@ The catalogs are in [apps/flutter/i18n/screens](../../apps/flutter/i18n/screens)
 
 Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML.
 
+Add a text together with the screen that shows it. `python3 tools/i18n/unused_texts.py`, part of the gate, names every text whose name stands nowhere in `apps/flutter/lib`. With `--remove` it takes them out of every language, and `tools/i18n/catalog pseudo` and `flutter_catalog.py` then bring the rest up to date. A text chosen while the app runs is safe as long as the code chooses between getters, such as `words.closeBook`, and never builds a name.
+
 `dart run tool/spoken.dart`, part of the gate, finds English text in the app's code that belongs in the catalogs. `tool/spoken.allow.json` lists what may stay: product names, typefaces, units and text no reader sees, each with its exact words and a reason. Its `left` numbers count the texts in each file that haven't moved yet, and they only go down. Lower a file's number when you move its words. Run it with `--list` to see them. It looks for several words together, a word beside a value and single capitalized words, so a lone lowercase word can slip past. In code without a `BuildContext`, `shownWords` holds the catalog of the language the app shows.
 
 ## What the server writes

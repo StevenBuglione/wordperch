@@ -34,7 +34,6 @@
         <item quantity="other">%1$d tareas de IA en espera</item>
     </plurals>
     <string name="ai_tally_finished">Tareas de IA terminadas</string>
-    <string name="ai_indicator_done">Listo</string>
 
     <!-- Activity -->
     <string name="ai_activity_title">Actividad</string>
@@ -127,11 +126,9 @@
     <string name="ai_thread_writing">%1$s · escribiendo %2$s</string>
 
     <!-- A chat -->
-    <string name="ai_send_unreachable">No se pudo contactar con tu servidor. No se envió nada.</string>
     <string name="ai_send_no_model">Conecta una cuenta de IA para preguntar. No se envió nada.</string>
     <string name="ai_send_busy">Este chat aún está respondiendo. Vuelve a preguntar cuando termine.</string>
     <string name="ai_send_unsupported">Este tipo de chat aún no admite preguntas nuevas. No se envió nada.</string>
-    <string name="ai_send_refused">Tu servidor no aceptó la pregunta. No se envió nada.</string>
     <string name="ai_placeholder_follow_up">Haz otra pregunta</string>
     <string name="ai_placeholder_explain">Pregunta sobre este pasaje</string>
     <string name="ai_placeholder_words">Pregunta sobre una palabra</string>
@@ -150,10 +147,7 @@
     <string name="ai_ask_again">Volver a preguntar</string>
     <string name="ai_send">Enviar</string>
     <string name="ai_remove_context">No incluir %1$s</string>
-    <string name="ai_model_chip_description">Modelo: %1$s. Cambiar</string>
     <string name="ai_model_sheet_title">Modelo para este chat</string>
-    <string name="ai_any_free_model">Cualquier modelo gratuito</string>
-    <string name="ai_connect_another">Conectar otra cuenta</string>
     <string name="ai_selected_passage">Pasaje seleccionado</string>
     <string name="ai_open_full_screen">Abrir a pantalla completa</string>
 
@@ -195,29 +189,17 @@
     </plurals>
 
     <!-- AI accounts -->
-    <string name="ai_sign_in">Iniciar sesión</string>
-    <string name="ai_state_connected">Conectada</string>
-    <string name="ai_state_not_for_you">No disponible para ti</string>
-    <string name="ai_state_unavailable">No disponible ahora mismo</string>
-    <string name="ai_state_needs_sign_in">Tienes que volver a iniciar sesión</string>
-    <string name="ai_state_not_connected">Sin conectar</string>
     <string name="ai_chatgpt_privacy">Envía a OpenAI el pasaje que elijas y tu pregunta.</string>
     <string name="ai_free_cost">Modelos gratuitos · no se cobra nada</string>
     <string name="ai_free_privacy">Los modelos gratuitos pueden guardar y usar lo que envías, incluidos pasajes de libros.</string>
     <string name="ai_paid_router_cost">Se cobra a tu propia clave de OpenRouter, dentro de los límites que fijes.</string>
     <string name="ai_paid_router_privacy">Solo modelos sin retención de datos. Envía a OpenRouter el pasaje que elijas y tu pregunta.</string>
     <string name="ai_connect_title">Conectar una cuenta</string>
-    <string name="ai_connect_note">Tu inicio de sesión o tu clave se quedan en tu servidor. Cada respuesta indica qué cuenta usó y qué se envió.</string>
-    <string name="ai_connect_unreachable">No se pudo contactar con tu servidor.</string>
     <string name="ai_connect_none">El propietario de tu servidor no ha activado Claude, ChatGPT ni OpenRouter.</string>
-    <string name="ai_openrouter_free">OpenRouter · modelos gratuitos</string>
 
     <!-- Before a chat first uses a free model -->
     <string name="ai_free_title">Antes de usar un modelo gratuito</string>
-    <string name="ai_free_cost_note">Gratis a través de OpenRouter. No se te cobra nada.</string>
-    <string name="ai_free_queue_note">Responde una solicitud a la vez, así que una respuesta puede esperar su turno.</string>
     <string name="ai_free_privacy_note">El proveedor del modelo gratuito puede guardar los pasajes, las notas y las preguntas que envía WordPerch, y usarlos para mejorar su servicio. No lo uses para nada que quieras mantener en privado.</string>
-    <string name="ai_free_same_agreement">Es el mismo acuerdo que en Ajustes, para todos tus dispositivos. Puedes retirarlo allí y elegir otro modelo cuando quieras.</string>
     <string name="ai_free_scan">Escanea con tu teléfono para aceptar allí. Aquí no hay que escribir nada.</string>
     <string name="ai_free_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="ai_free_save_failed">No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.</string>
@@ -281,7 +263,6 @@
         <item quantity="other">%1$d respuestas nuevas</item>
     </plurals>
     <string name="ai_chats_about">Chats sobre %1$s</string>
-    <string name="ai_book_open_chat">Abrir chat</string>
     <string name="ai_book_forget_title">¿Olvidar esto?</string>
     <plurals name="ai_book_due">
         <item quantity="one">%1$d tarjeta pendiente</item>
