@@ -6,6 +6,7 @@ class TopVeil {
   static const day = TopVeil(near: .2, wide: .29, rich: 1.5);
 
   static const holds = 32.0, fall = 61.0, ends = .2, bar = 54.0;
+  static const reach = 42.0, low = 48.0;
   static const blurHolds = 48.0, blurFall = 40.0;
   static const nearBlur = 7.0, wideBlur = 30.0, alone = .95;
   static const waits = 6.0, arrives = 16.0;
@@ -29,8 +30,9 @@ class TopVeil {
     required double clock,
     required double shown,
   }) {
-    final needed = foot - holds;
-    return needed > clock ? clock + (needed - clock) * shown : clock;
+    final down = foot - clock;
+    final stands = ((down - reach) / (low - reach)).clamp(0.0, 1.0);
+    return clock + (down - holds) * _eased(stands) * shown;
   }
 
   static double arrived(double above) =>

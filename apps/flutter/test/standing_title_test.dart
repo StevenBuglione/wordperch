@@ -182,10 +182,20 @@ void main() {
   test('the fade only moves for a title that stands low', () {
     double under(double foot, [double shown = 1]) =>
         TopVeil.under(foot, clock: 59, shown: shown);
-    expect(under(59 + 31), 59);
-    expect(under(59 + 51), 59 + 51 - TopVeil.holds);
-    expect(under(59 + 51, .5), closeTo(59 + (51 - TopVeil.holds) / 2, .001));
-    expect(under(59 + 51, 0), 59);
+    const apple = 31.0, library = 39.0, chats = 41.0, settings = 49.0;
+    expect(under(59 + apple), 59);
+    expect(under(59 + library), 59);
+    expect(under(59 + chats), 59);
+    expect(under(59 + settings), 59 + settings - TopVeil.holds);
+    expect(
+      under(59 + settings, .5),
+      closeTo(59 + (settings - TopVeil.holds) / 2, .001),
+    );
+    expect(under(59 + settings, 0), 59);
+    for (var foot = apple; foot < 80; foot += .5) {
+      final covered = TopVeil.share(foot - (under(59 + foot) - 59));
+      expect(covered, greaterThan(.9), reason: 'a title ending at $foot');
+    }
   });
 }
 
