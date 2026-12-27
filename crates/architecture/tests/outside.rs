@@ -20,8 +20,14 @@ const DEVELOPERS: &[&str] = &[
 ];
 
 const CONTACTED: &[(&str, &str)] = &[
-    ("api.github.com", "asks GitHub for a newer version, unless WORDPERCH_UPDATE_CHECK is off"),
-    ("api.push.apple.com", "a notification to an iPhone, with the server's own key"),
+    (
+        "api.github.com",
+        "asks GitHub for a newer version, unless WORDPERCH_UPDATE_CHECK is off",
+    ),
+    (
+        "api.push.apple.com",
+        "a notification to an iPhone, with the server's own key",
+    ),
     ("api.sandbox.push.apple.com", "the same for a development build"),
     ("auth.openai.com", "signs a ChatGPT account out"),
     ("chatgpt.com", "a ChatGPT account the person added"),
@@ -37,7 +43,10 @@ const CONTACTED: &[(&str, &str)] = &[
     ("platform.openai.com", "how OpenAI keeps what it is sent"),
     ("readwise.io", "Readwise, once a person connects it"),
     ("rustup.rs", "a hint for people who write plugins"),
-    ("snapshot.debian.org", "the packages an AI program's container is made from"),
+    (
+        "snapshot.debian.org",
+        "the packages an AI program's container is made from",
+    ),
 ];
 
 const NAMES: &[(&str, &str)] = &[
@@ -48,7 +57,10 @@ const NAMES: &[(&str, &str)] = &[
     ("schemas.openid.net", "a claim in a sign-in"),
     ("sigstore.dev", "the kind of a signature"),
     ("wordperch.app", "the id of the voice cards, which no code opens"),
-    ("wordperch.org", "the id of a plugin's build statement, which no code opens"),
+    (
+        "wordperch.org",
+        "the id of a plugin's build statement, which no code opens",
+    ),
     ("www.idpf.org", "EPUB"),
     ("www.w3.org", "XML and HTML"),
 ];
@@ -111,7 +123,11 @@ fn written(top: &Path) -> BTreeMap<String, BTreeSet<String>> {
         let root = top.join(root);
         assert!(root.exists(), "{} moved: update this list", root.display());
         for file in files(&root) {
-            let path = file.strip_prefix(top).unwrap_or(&file).to_string_lossy().replace('\\', "/");
+            let path = file
+                .strip_prefix(top)
+                .unwrap_or(&file)
+                .to_string_lossy()
+                .replace('\\', "/");
             if !shipped(&path) {
                 continue;
             }
@@ -129,14 +145,20 @@ fn every_outside_address_is_known_and_none_is_run_by_the_project() {
     let workspace = Workspace::load().expect("cargo metadata");
     let written = written(&workspace.root);
     let known: BTreeSet<&str> = CONTACTED.iter().chain(NAMES).map(|(host, _)| *host).collect();
-    let new: Vec<_> = written.iter().filter(|(host, _)| !known.contains(host.as_str())).collect();
+    let new: Vec<_> = written
+        .iter()
+        .filter(|(host, _)| !known.contains(host.as_str()))
+        .collect();
     assert!(
         new.is_empty(),
         "WordPerch contacts nothing the project runs. Say in CONTACTED or NAMES who runs these and when they are asked: {new:#?}"
     );
     let gone: Vec<_> = known.iter().filter(|host| !written.contains_key(**host)).collect();
     assert!(gone.is_empty(), "nothing names these any more: {gone:#?}");
-    let ours: Vec<_> = CONTACTED.iter().filter(|(host, _)| host.contains("wordperch")).collect();
+    let ours: Vec<_> = CONTACTED
+        .iter()
+        .filter(|(host, _)| host.contains("wordperch"))
+        .collect();
     assert!(ours.is_empty(), "the project runs no service: {ours:#?}");
 }
 
