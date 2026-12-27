@@ -34,7 +34,7 @@ def button(page, name):
         return page.get_by_role("button", name=re.compile(r"^The Lantern(, .*)?$")).first
     if name in (WORDS.readerChromePlay, WORDS.readerPlaybackPause):
         # An upright phone has no button for it in Focus. The word itself starts and stops, and says the speed too.
-        held = page.get_by_role("button", name=re.compile(rf"^{name} [\d,.]+ wpm"))
+        held = page.get_by_role("button", name=re.compile(rf"^{name}\b.* [\d,.]+ wpm$"))
         return page.get_by_role("button", name=name, exact=True).or_(held).first
     if name == WORDS.libraryStart:
         # The first page of a book that was never opened, wherever it stands: its own page, Home or the welcome.
