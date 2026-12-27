@@ -115,7 +115,7 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
 
 ## How it looks
 
-Drawn by `home_every_display_test.dart` with invented books, from the top of Home to its end:
+Drawn by `home_every_display_test.dart` with invented books. Each picture scrolls from the top of Home to its end, left to right and then down:
 
 ![Home on a phone](../../images/home/phone.jpg)
 
