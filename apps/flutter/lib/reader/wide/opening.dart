@@ -15,6 +15,8 @@ import '../front/parts.dart';
 import '../front/resume_watch.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import 'home_beside.dart';
+import 'parts.dart';
 import 'room.dart';
 
 class WideOpening extends StatelessWidget {
@@ -23,6 +25,7 @@ class WideOpening extends StatelessWidget {
     this.book, {
     required this.details,
     this.passage,
+    this.beside,
     this.read,
     this.listen,
     super.key,
@@ -32,6 +35,7 @@ class WideOpening extends StatelessWidget {
   final BookAction details;
   final BookAction? read, listen;
   final String? passage;
+  final Widget? beside;
 
   static double coverHeight(BuildContext context) {
     final page = MediaQuery.sizeOf(context);
@@ -96,6 +100,11 @@ class WideOpening extends StatelessWidget {
               ),
             ),
           ),
+          if (beside case final more?)
+            Transform.translate(
+              offset: const Offset(UiEdge.page, 0),
+              child: SizedBox(width: HomeBeside.width, child: Measured(more)),
+            ),
         ],
       ),
     );

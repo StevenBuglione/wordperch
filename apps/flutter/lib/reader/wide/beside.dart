@@ -42,6 +42,17 @@ class ListBeside extends StatelessWidget {
   static double _list(double width, double letters) =>
       (width * .27).clamp(248.0, 320.0) * letters.clamp(1, 1.3);
 
+  static double _from(double width, double letters) =>
+      WideRoom.side(width) + UiEdge.page + _list(width, letters) + _apart;
+
+  static double _spare(double width, double from) =>
+      WideRoom.side(width) - WideRoom.side(width - from);
+
+  static ({double start, double width}) seat(double width, double letters) {
+    final from = _from(width, letters);
+    return (start: from, width: width - from - _spare(width, from));
+  }
+
   @override
   Widget build(BuildContext context) {
     final around = MediaQuery.of(context);
@@ -49,8 +60,8 @@ class ListBeside extends StatelessWidget {
     final side = WideRoom.side(width);
     final list = _list(width, _letters(context)) + 2 * UiEdge.page;
     final start = side - UiEdge.page;
-    final from = start + list + _apart;
-    final spare = side - WideRoom.side(width - from);
+    final from = _from(width, _letters(context));
+    final spare = _spare(width, from);
     final chrome = context.dependOnInheritedWidgetOfExactType<PhoneChrome>();
     final behind = PhoneChrome.backgroundOf(context);
     final drop = TopMiddle.of(context) > 0 ? WideTabs.height + 10 : 0.0;
@@ -113,13 +124,14 @@ class ListLine extends StatelessWidget {
     required this.run,
     this.detail,
     this.leading,
+    this.trailing,
     this.chosen = false,
     this.hold,
     super.key,
   });
   final String name;
   final String? detail;
-  final Widget? leading;
+  final Widget? leading, trailing;
   final bool chosen;
   final VoidCallback run;
   final VoidCallback? hold;
@@ -153,6 +165,7 @@ class ListLine extends StatelessWidget {
                   children: [
                     ?leading,
                     Expanded(child: _words(tone)),
+                    ?trailing,
                   ],
                 ),
               ),

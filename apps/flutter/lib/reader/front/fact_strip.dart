@@ -162,7 +162,7 @@ class FactStrip extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(top: row > 0 ? 16 : 0),
                   child: i < cells.length
-                      ? _face(context, cells[i])
+                      ? FactFace(cells[i])
                       : const SizedBox.shrink(),
                 ),
             ],
@@ -183,13 +183,19 @@ class FactStrip extends StatelessWidget {
               endIndent: 6,
               color: Tones.of(context).ink.withValues(alpha: .2),
             ),
-          _face(context, cell),
+          FactFace(cell),
         ],
       ],
     ),
   );
+}
 
-  Widget _face(BuildContext context, FactCell cell) => MergeSemantics(
+class FactFace extends StatelessWidget {
+  const FactFace(this.cell, {super.key});
+  final FactCell cell;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

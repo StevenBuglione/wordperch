@@ -14,6 +14,7 @@ import '../chats/arriving.dart';
 import '../chats/waiting.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
 import '../wide/column.dart';
 import 'book_tint.dart';
 import 'chips.dart';
@@ -58,6 +59,7 @@ class ChatPage extends StatelessWidget {
       final edge = PhoneChrome.backgroundOf(context);
       final tone = Tones.of(context);
       const header = 64.0;
+      final lit = BesideList.of(context) != null;
       return BookTint(
         desk.session,
         book,
@@ -65,32 +67,34 @@ class ChatPage extends StatelessWidget {
           fit: StackFit.expand,
           clipBehavior: Clip.none,
           children: [
-            Positioned(
-              top: -edge.top,
-              left: -edge.left,
-              right: -edge.right,
-              bottom: -edge.bottom,
-              child: IgnorePointer(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    BookLight(
-                      desk.session,
-                      arriving == null ? desk.book : null,
-                      const SizedBox.expand(),
-                      navigation: true,
-                      dim: .18,
-                    ),
-                    if (tone == Tones.paper && book != null) PaperGlow(colors),
-                    AnimatedOpacity(
-                      opacity: desk.empty && arriving == null ? .12 : .86,
-                      duration: motion(context, 600),
-                      child: ColoredBox(color: tone.navigationCanvas),
-                    ),
-                  ],
+            if (!lit)
+              Positioned(
+                top: -edge.top,
+                left: -edge.left,
+                right: -edge.right,
+                bottom: -edge.bottom,
+                child: IgnorePointer(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      BookLight(
+                        desk.session,
+                        arriving == null ? desk.book : null,
+                        const SizedBox.expand(),
+                        navigation: true,
+                        dim: .18,
+                      ),
+                      if (tone == Tones.paper && book != null)
+                        PaperGlow(colors),
+                      AnimatedOpacity(
+                        opacity: desk.empty && arriving == null ? .12 : .86,
+                        duration: motion(context, 600),
+                        child: ColoredBox(color: tone.navigationCanvas),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: desk.focus.unfocus,

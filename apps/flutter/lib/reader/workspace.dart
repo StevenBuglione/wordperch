@@ -100,6 +100,7 @@ import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
 import 'wide/ask_field.dart';
+import 'wide/chats.dart';
 import 'wide/column.dart';
 import 'wide/composer_turn.dart';
 import 'wide/frame.dart';
@@ -1692,6 +1693,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             account: account,
             escape: stepBack,
             light: WorkspaceLight(session, selected, homeScroll),
+            seat: chats && selected == Destination.ask ? WideChats.seat : null,
             composer: writing && selected == Destination.ask
                 ? ListenableBuilder(
                     listenable: Listenable.merge([rooms, hub.desk, calling]),

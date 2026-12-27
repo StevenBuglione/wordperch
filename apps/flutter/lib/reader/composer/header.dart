@@ -9,6 +9,7 @@ import '../chats/arriving.dart';
 import '../chats/line.dart';
 import '../i18n/language.dart';
 import '../phone_chrome.dart';
+import '../wide/beside.dart';
 import 'desk.dart';
 
 class ChatHeader extends StatelessWidget {
@@ -35,6 +36,7 @@ class ChatHeader extends StatelessWidget {
     final model = desk.chat.selected;
     final account = PhoneChrome.accountOf(context);
     final name = model?.label ?? context.words.composerPickModel;
+    final beside = BesideList.of(context) != null;
     final talking = title != null && (arriving != null || !desk.empty);
     final leading = [
       if (back case final leave?)
@@ -47,7 +49,7 @@ class ChatHeader extends StatelessWidget {
             size: 46,
           ),
         )
-      else if (showHistory case final open?)
+      else if (showHistory case final open? when !beside)
         SharedPiece(
           'chats',
           lands: true,
@@ -68,7 +70,7 @@ class ChatHeader extends StatelessWidget {
         const SizedBox.shrink()
       else if (desk.empty && account != null)
         account
-      else
+      else if (!beside)
         GlassSurface(
           child: circle(
             context.words.composerFresh,

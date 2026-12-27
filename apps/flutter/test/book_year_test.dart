@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/book_overview.dart';
 import 'package:wordperch_playground/reader/book_year.dart';
 import 'package:wordperch_playground/reader/cover_press.dart';
 import 'package:wordperch_playground/reader/front/couch/details.dart';
+import 'package:wordperch_playground/reader/wide/book_facts.dart';
 
 import 'support/front_library.dart';
 import 'support/phone_tour.dart';
@@ -61,6 +62,11 @@ void main() {
       };
       expect(tv['First published'], rows['First published']);
       expect(tv['This edition'], rows['This edition']);
+      final beside = {
+        for (final fact in bookFacts(context, detail)) fact.label: fact.value,
+      };
+      expect(beside['First published'], short);
+      expect(beside, isNot(contains('This edition')));
     });
   }
 

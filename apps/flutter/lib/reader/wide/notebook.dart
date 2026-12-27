@@ -115,6 +115,7 @@ class WideNotebook extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: UiEdge.page),
                 child: NotesResting(rest),
               ),
+            _all(context),
             for (final book in books)
               ListLine(
                 book.title,
@@ -146,6 +147,14 @@ class WideNotebook extends StatelessWidget {
     );
   }
 
+  Widget _all(BuildContext context) => ListLine(
+    context.words.pagesAll,
+    detail: context.words.pagesAllDetail,
+    leading: _sign(context, Icons.highlight_outlined),
+    chosen: older,
+    run: showOlder,
+  );
+
   List<Widget> _rest(BuildContext context) {
     final w = context.words;
     final due = shelf.due.length;
@@ -162,13 +171,6 @@ class WideNotebook extends StatelessWidget {
             ),
           ),
         ),
-      ListLine(
-        w.pagesAll,
-        detail: w.pagesAllDetail,
-        leading: _sign(context, Icons.highlight_outlined),
-        chosen: older,
-        run: showOlder,
-      ),
       if (shelf.desk.lastWay != null)
         ListLine(
           w.notebookLookWay,

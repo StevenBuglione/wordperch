@@ -14,6 +14,7 @@ import 'front/series_order.dart';
 import 'i18n/language.dart';
 import 'i18n/language_names.dart';
 import 'notes/placed.dart';
+import 'wide/book_facts.dart';
 
 class BookSynopsis extends StatelessWidget {
   const BookSynopsis(
@@ -156,11 +157,12 @@ class BookInformation extends StatelessWidget {
     final languages = languageNames(w);
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
+    final above = FactsAbove.of(context);
     Widget fact(String label, Widget child) {
       if (phone) {
         final stacked =
             MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
-            MediaQuery.sizeOf(context).width < 350;
+            MediaQuery.sizeOf(context).width < (told ? 300 : 350);
         final title = text(label, 16, color: muted, phone: PhoneText.second);
         return Container(
           constraints: const BoxConstraints(minHeight: 50),
@@ -263,7 +265,9 @@ class BookInformation extends StatelessWidget {
           },
           gap(phone ? 22 : 2),
         ],
-        if (people.isNotEmpty)
+        if (above && people.length < 2)
+          const SizedBox.shrink()
+        else if (people.isNotEmpty)
           fact(
             w.libraryBookFactAuthors(people.length),
             Wrap(
@@ -282,8 +286,9 @@ class BookInformation extends StatelessWidget {
                 : link(seriesName, series!),
           ),
         for (final year in yearFacts(context, detail))
-          fact(year.name, text(year.value, phone ? 17 : 14)),
-        if (detail.genres.isNotEmpty)
+          if (!above || year.name != w.addingFactFirstPublished)
+            fact(year.name, text(year.value, phone ? 17 : 14)),
+        if (detail.genres.length > (above ? 1 : 0))
           fact(
             w.libraryBookFactGenres,
             text(detail.genres.join(', '), phone ? 17 : 14),

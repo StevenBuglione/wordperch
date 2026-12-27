@@ -136,13 +136,15 @@ class ShelfRow extends StatelessWidget {
     this.book,
     this.open, {
     this.last = false,
+    this.under = false,
+    this.linked = false,
     this.standing,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction open;
-  final bool last;
+  final bool last, under, linked;
   final String? standing;
 
   @override
@@ -161,7 +163,14 @@ class ShelfRow extends StatelessWidget {
         ?this.standing ?? bookStanding(context, book),
       ].join(', '),
       () => open(book),
-      ShelfLine(session, book, standing: standing, last: last),
+      ShelfLine(
+        session,
+        book,
+        standing: standing,
+        last: last,
+        under: under,
+        linked: linked,
+      ),
       radius: UiCorner.cell,
       grow: false,
     );
@@ -174,18 +183,22 @@ class ShelfLine extends StatelessWidget {
     this.book, {
     required this.standing,
     required this.last,
+    this.under = false,
+    this.linked = false,
     this.edge = UiEdge.page,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final String? standing;
-  final bool last;
+  final bool last, under, linked;
   final double edge;
 
   @override
   Widget build(BuildContext context) {
     final large = largeText(context);
+    final stacked = large || under;
+    final cover = SeatedCover(session, CoverRef.of(book), 66, widest: 48);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: edge),
       child: Row(
@@ -196,7 +209,7 @@ class ShelfLine extends StatelessWidget {
             height: 86,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: SeatedCover(session, CoverRef.of(book), 66, widest: 48),
+              child: linked ? linkedCover(context, book.id, cover) : cover,
             ),
           ),
           Expanded(
@@ -223,7 +236,7 @@ class ShelfLine extends StatelessWidget {
                         ),
                         for (final line in [
                           ?book.author,
-                          if (large) ?standing,
+                          if (stacked) ?standing,
                         ]) ...[
                           gap(2),
                           text(
@@ -237,7 +250,7 @@ class ShelfLine extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (standing case final note? when !large)
+                  if (standing case final note? when !stacked)
                     text(
                       note,
                       PhoneText.second.size,
