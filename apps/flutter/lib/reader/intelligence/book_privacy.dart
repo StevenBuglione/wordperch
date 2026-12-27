@@ -52,15 +52,15 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
       policy = await widget.store.read();
       if (!initial) {
         message = conflict
-            ? 'Privacy changed on another device. Showing the latest setting.'
-            : 'Checked the current setting on your server.';
+            ? shownWords.optionsPrivacyChangedElsewhere
+            : shownWords.optionsPrivacyChecked;
       }
     } on Object catch (e) {
       policy = null;
       profileChanged = changed(e);
       message = profileChanged
-          ? 'Your profile changed. Reopen WordPerch before editing privacy.'
-          : 'Couldn’t verify privacy. Check your connection.';
+          ? shownWords.optionsPrivacyProfileChanged
+          : shownWords.optionsPrivacyVerifyFailed;
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -17,7 +17,11 @@ class MetadataJobs extends StatelessWidget {
         children: [
           section(
             context.words.clientPreparationJobs,
-            '${data['running'] ?? 0} running · ${data['queued'] ?? 0} queued · ${data['failed'] ?? 0} failed',
+            context.words.adminPrepareCounts(
+              data['running'] ?? 0,
+              data['queued'] ?? 0,
+              data['failed'] ?? 0,
+            ),
           ),
           if (jobs.isEmpty) empty(context.words.clientNoJobsYet),
           for (final job in jobs)
@@ -25,9 +29,14 @@ class MetadataJobs extends StatelessWidget {
               text(job['title'] as String, 17, bold: true),
               Text(
                 [
-                  job['visibility'] == 'shared' ? 'All readers' : job['reader'],
+                  job['visibility'] == 'shared'
+                      ? context.words.adminJobAllReaders
+                      : job['reader'],
                   job['state'],
-                  '${job['completedStages'] ?? 0} of ${job['totalStages'] ?? 1}',
+                  context.words.adminJobAmount(
+                    job['completedStages'] ?? 0,
+                    job['totalStages'] ?? 1,
+                  ),
                   job['reason'],
                   dateAt(context, job['createdAt'] as int?),
                 ].nonNulls.join(' · '),
