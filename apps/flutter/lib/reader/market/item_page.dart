@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/api/models.g.dart' show PluginFolders;
 import '../../data/marketplace.dart';
+import '../../ui/whole_words.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_downloads.dart';
 import '../admin/common.dart';
@@ -374,14 +376,25 @@ class _Heading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(
-            item.name_,
-            27,
-            weight: FontWeight.w700,
-            tracking: -.6,
-            height: 1.12,
-            phone: PhoneText.title,
-          ),
+          child: !stacksRows(context)
+              ? text(
+                  item.name_,
+                  27,
+                  weight: FontWeight.w700,
+                  tracking: -.6,
+                  height: 1.12,
+                  phone: PhoneText.title,
+                )
+              : LayoutBuilder(
+                  builder: (context, room) => WholeWords(
+                    item.name_,
+                    PhoneText.title.size,
+                    room: room.maxWidth,
+                    weight: FontWeight.w700,
+                    tracking: -.6,
+                    height: 1.12,
+                  ),
+                ),
         ),
         if (item.maker.isNotEmpty) ...[
           const SizedBox(height: 5),

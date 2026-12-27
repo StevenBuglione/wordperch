@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../approval/provider_mark.dart';
 import '../../domain/marketplace.dart';
 import '../../kit.dart';
+import '../../ui/worded_end.dart';
 import '../../ui/wp_glyph.dart';
 import '../admin/agent_program_row.dart';
 import '../i18n/language.dart';
@@ -66,7 +67,7 @@ class MarketIcon extends StatelessWidget {
   }
 }
 
-class MarketCapsule extends StatelessWidget {
+class MarketCapsule extends StatelessWidget implements WordedEnd {
   const MarketCapsule(this.label, this.run, {this.about, this.fill, super.key});
   final Color? fill;
   final String label;

@@ -66,10 +66,12 @@ class _HouseholdDevicesPage extends State<HouseholdDevicesPage> {
                 subtitle: deviceActivity(context, device.lastActiveAt),
                 leading: WpGlyph(deviceIcon(device.kind), size: 26),
                 disclosure: false,
-                trailing: text(
+                trailing: Text(
                   w.settingsSignOut,
-                  PhoneType.heading,
-                  color: Tones.of(context).accent,
+                  style: type(
+                    PhoneType.heading,
+                    color: Tones.of(context).accent,
+                  ),
                 ),
                 onTap: busy ? null : () => signOut(device),
               ),

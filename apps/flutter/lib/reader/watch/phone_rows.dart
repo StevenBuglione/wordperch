@@ -19,39 +19,48 @@ import 'with_films.dart';
 import 'words.dart';
 
 class PhoneWatching extends StatelessWidget {
-  const PhoneWatching(this.session, this.book, {super.key});
+  const PhoneWatching(
+    this.session,
+    this.book, {
+    required this.films,
+    super.key,
+  });
   final LibrarySession session;
   final BookAction book;
+  final bool films;
 
   static const _width = 260.0;
 
   @override
-  Widget build(BuildContext context) => WithFilms(session.films, (context) {
-    final going = session.films.going;
-    final tv = PlaysOnTv(session, book);
-    if (going.isEmpty) return tv;
-    final row = Padding(
-      padding: const EdgeInsets.only(top: 46),
-      child: PhoneLane(
-        context.words.watchContinue,
-        width: _width,
-        count: going.length,
-        cell: (context, i) => filmStill(
-          context,
-          session.films,
-          going[i],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session.films,
+    builder: (context, _) {
+      final going = session.films.going;
+      final tv = PlaysOnTv(session, book);
+      if (!films || going.isEmpty) return tv;
+      final row = Padding(
+        padding: const EdgeInsets.only(top: 46),
+        child: PhoneLane(
+          context.words.watchContinue,
           width: _width,
-          open: () => unawaited(playFilm(context, session, going[i], book)),
-          hold: (cell) =>
-              unawaited(showFilmMenu(cell, session, going[i], book)),
+          count: going.length,
+          cell: (context, i) => filmStill(
+            context,
+            session.films,
+            going[i],
+            width: _width,
+            open: () => unawaited(playFilm(context, session, going[i], book)),
+            hold: (cell) =>
+                unawaited(showFilmMenu(cell, session, going[i], book)),
+          ),
         ),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [tv, row],
-    );
-  });
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [tv, row],
+      );
+    },
+  );
 }
 
 class PhoneFilms extends StatelessWidget {

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/hint_ink.dart';
 import '../../ui/reader_sheet.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -151,21 +152,24 @@ Color formInk(Tones tone) => tone == Tones.paper || tone == Tones.phoneDark
     ? Colors.white
     : Colors.black;
 
-InputDecoration preferenceInput(BuildContext context, String hint) =>
-    InputDecoration(
-      hintText: hint,
-      hintStyle: type(17, color: hintInk(context), tracking: -.12),
-      filled: false,
-      border: InputBorder.none,
-      enabledBorder: InputBorder.none,
-      focusedBorder: InputBorder.none,
-      disabledBorder: InputBorder.none,
-      errorBorder: InputBorder.none,
-      focusedErrorBorder: InputBorder.none,
-      errorMaxLines: 3,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-    );
+InputDecoration preferenceInput(BuildContext context, String hint) {
+  final (plain, whole) = WholeLabel.of(context, hint);
+  return InputDecoration(
+    hintText: plain,
+    hint: whole,
+    hintStyle: type(17, color: hintInk(context), tracking: -.12),
+    filled: false,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+    errorMaxLines: 3,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+  );
+}
 
 Future<DateTime?> pickFinishDate(
   BuildContext context,

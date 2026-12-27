@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/takes_keyboard.dart';
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../password_field.dart';
@@ -155,7 +156,8 @@ Future<Map<String, String>?> ownerForm(
                             : TextInputAction.done
                       : TextInputAction.next,
                   decoration: InputDecoration(
-                    labelText: f.label,
+                    labelText: WholeLabel.of(c, f.label).$1,
+                    label: WholeLabel.of(c, f.label).$2,
                     helperText: f.hint,
                     helperMaxLines: phone ? 12 : 4,
                     helperStyle: phone

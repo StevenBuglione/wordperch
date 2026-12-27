@@ -66,6 +66,7 @@ class _CouchHomeState extends State<CouchHome> {
     seen: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
   )..show(home.featured);
   int? _wpm;
+  bool _films = false;
 
   LibrarySession get session => widget.session;
   Discovery get home => widget.home;
@@ -76,14 +77,19 @@ class _CouchHomeState extends State<CouchHome> {
     final wpm = StyleScope.pace(context).wpm;
     if (wpm == _wpm) return;
     _wpm = wpm;
-    _feed = HomeFeed(session, home, wpm);
+    _load();
+  }
+
+  void _load() {
+    _feed = HomeFeed(session, home, _wpm!);
+    _films = session.films.known;
   }
 
   @override
   void didUpdateWidget(CouchHome oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.home == home) return;
-    _feed = HomeFeed(session, home, _wpm!);
+    _load();
     _evening.show(home.featured);
   }
 
@@ -324,7 +330,7 @@ class _CouchHomeState extends State<CouchHome> {
               open: widget.details,
             ),
             gap(74),
-            CouchWatching(session, widget.details),
+            if (_films) CouchWatching(session, widget.details),
             ..._lanes(context, first),
           ],
         ),
