@@ -689,6 +689,32 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
 - **Only with films.** The TV Library's *To Watch* with *Films* and *TV Series*, the phone's *Films & Series* and
   *Continue Watching* exist only while the reader may watch something. The page *Films and trailers* in the server's
   settings exists only while a video plugin is installed.
+- **The bar above the tabs** shows what this reader last had open, a book or a film. *Continue Watching* says when a film
+  was last watched (`lastWatchedAt`, absent once it is finished with no next episode), Home says when a book was last
+  read (`lastReadAt`), and the later one is shown. Nothing is asked for more often because of it. Leaving a film shows it
+  there at once. Opening a book, or *Show My Book Instead* in the bar's card, brings the book back until a film is
+  watched again.
+- **A film goes on in the bar.** Swiping the player down, or *Minimize*, shrinks the picture into the bar, where it keeps
+  running through all tabs and pages. The bar then has pause and close. *Close* stops the film and saves the place, in the
+  bar and full size alike. Opening or hearing a book ends it, since the bar can show only one of the two. A call pauses it.
+  The next episode follows as it does full size, and where that would ask *Still watching?* the bar goes back to rest.
+  `FilmRun` holds the one player and outlives the page that shows it. A browser has a single video element for a film,
+  which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame and keeps it
+  out of sight while no place shows it.
+- **A running film can be paused on every page of Chats.** The bar rides on top of the message field, and stays above the
+  keyboard in the list of chats. While someone writes with the keyboard up, or holds the phone sideways, `FilmCapsule` in
+  the chat's header has the picture and pause instead. A chat opened on its own always has the capsule. The message field
+  never grows over either of them. A film at rest leaves Chats as it was.
+- **So can a book that is heard, and its music.** A chat's header has the book's cover and pause (`ListeningCapsule`), and
+  the message field stays below it. The list of chats keeps the bar, also above the keyboard. `StillHeard` remembers that
+  the book was heard on this page, so pausing it doesn't take the button away. A chat opened over the page being read has
+  the music's cover and pause (`MusicCapsule`). A book that is open without sound leaves Chats as it was.
+- **Whatever plays can be paused on every other page too**: Settings, a note being written, Search and the Library with the
+  keyboard up. Each page opens inside a `SoundRoom`. Every bar and capsule with a pause announces itself there
+  (`SoundControl`). When a page has none and something plays, the room floats the usual bar at its foot, above the
+  keyboard, and tells the page how much space it takes. On a phone lying down with the keyboard up, the small capsule
+  stands at the side, so the writing keeps its height. `SoundHost` passes on what plays. Sheets and menus that are open
+  for a moment have no bar of their own. A TV has neither.
 - **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
   to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for

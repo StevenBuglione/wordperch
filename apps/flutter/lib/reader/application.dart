@@ -52,6 +52,8 @@ import 'quiet_warm_up.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'signed_in_check.dart';
+import 'sound_host.dart';
+import 'sound_room.dart';
 import 'television.dart';
 import 'welcome.dart';
 import 'wide/escape.dart';
@@ -373,7 +375,11 @@ class _ReaderApplication extends State<ReaderApplication>
                           child: _curtained(
                             EscapeCloses(
                               pages: () => routes.navigator,
-                              child: KeyboardDrag(child!),
+                              child: KeyboardDrag(
+                                widget.api.isDisplay
+                                    ? child!
+                                    : SoundHost(child: child!),
+                              ),
                             ),
                           ),
                         ),
@@ -527,15 +533,18 @@ class _ReaderApplication extends State<ReaderApplication>
                   ).copyWith(viewInsets: phoneInsets),
                   child: ApprovalWatch(
                     widget.api,
-                    child: Workspace(
-                      access,
-                      reader,
-                      reset,
-                      safeBottom: safeBottom,
-                      initial: link,
-                      takeHandoff: widget.browser ? widget.takeHandoff : null,
-                      takePair: widget.browser ? widget.takePair : null,
-                      takeAgent: widget.browser ? widget.takeAgent : null,
+                    child: SoundRoom(
+                      root: true,
+                      Workspace(
+                        access,
+                        reader,
+                        reset,
+                        safeBottom: safeBottom,
+                        initial: link,
+                        takeHandoff: widget.browser ? widget.takeHandoff : null,
+                        takePair: widget.browser ? widget.takePair : null,
+                        takeAgent: widget.browser ? widget.takeAgent : null,
+                      ),
                     ),
                   ),
                 ),

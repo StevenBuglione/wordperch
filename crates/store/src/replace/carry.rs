@@ -4,7 +4,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, ErrorCode, OptionalExtension as _, Transaction, params_from_iter};
 
 use super::status::Effects;
-use super::{Access, Foreseen, closed, foreseen, helpers, narrowed, withdrawn};
+use super::{Access, Foreseen, admitted, choices, closed, foreseen, helpers, narrowed, private_books, withdrawn};
 use crate::snapshot::{ADDED_TODAY, KEPT_TODAY};
 
 pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::Result<Effects> {
@@ -13,8 +13,8 @@ pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::
     to.pragma_update(None, "foreign_keys", true)?;
     let withdrawn = withdrawn::known(&from);
     let permissions = narrowed::known(&from).ok();
+    let known = withdrawn.complete && permissions.is_some();
     let Foreseen { passwords, passkeys } = foreseen::compared(&from, &to, &withdrawn);
-    let access_kept = withdrawn.complete && permissions.is_some();
     let tx = to.transaction()?;
     for table in KEPT_TODAY.iter().rev() {
         if !columns(&tx, table)?.is_empty() && !columns(&from, table)?.is_empty() {
@@ -33,19 +33,23 @@ pub(super) fn today(current: &Path, staged: &Path, access: Access) -> rusqlite::
         narrowed::keep(&tx, permissions)?;
     }
     helpers::stay_off(&from, &tx)?;
-    if access == Access::AsToday {
-        closed::keep(&from, &tx)?;
+    let readers = admitted::known(&from, &tx)?;
+    let mut kept = admitted::keep(&from, &tx, (access, &readers))?;
+    kept &= private_books::keep(&from, &tx)?;
+    match access {
+        Access::AsBackedUp => kept &= choices::keep(&from, &tx, &readers)?,
+        Access::AsToday => closed::keep(&from, &tx)?,
     }
     tx.commit()?;
     Ok(Effects {
-        access_kept,
+        access_kept: known && kept,
         tvs_signed_out,
         passwords: passwords.map(|names| if access == Access::AsToday { Vec::new() } else { names }),
         passkeys,
     })
 }
 
-fn columns(db: &Connection, table: &str) -> rusqlite::Result<Vec<String>> {
+pub(super) fn columns(db: &Connection, table: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT name FROM pragma_table_info(?)")?
         .query_map([table], |row| row.get(0))?
         .collect()

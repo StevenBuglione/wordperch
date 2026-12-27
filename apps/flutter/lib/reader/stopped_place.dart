@@ -3,6 +3,7 @@ import '../data/catalog.dart';
 import '../data/progress.dart';
 import '../domain/catch_up.dart';
 import '../domain/text_anchor.dart';
+import 'again.dart';
 import 'reading_session.dart';
 
 class StoppedPlace {
@@ -44,7 +45,9 @@ class StoppedPlace {
 
   void follow() {
     if (r.closed) return;
-    if (_further case final there? when !_beyond(there)) _further = null;
+    if (_further case final there? when !_beyond(there) && !startedAgain) {
+      _further = null;
+    }
     final now = _kept?.turnedTo(_shown);
     _kept = now != null && now.held ? now : null;
   }
@@ -96,12 +99,20 @@ class StoppedPlace {
         there == at.chapter && checkpoint.offset > at.offset + apart;
   }
 
+  bool get startedAgain {
+    final last = r.journal.saved ?? r.journal.initial;
+    if (last == null) return false;
+    return (r.fractionAt(last.href, last.offset) ?? 0) * 100 >= finishedPercent;
+  }
+
   Future<void> lookElsewhere() async {
     if (r.editions.saved != null || r.editions.api.isDisplay) return;
     try {
       final found = await r.journal.elsewhere();
       if (r.closed) return;
-      _further = found != null && _beyond(found) ? found : null;
+      _further = found != null && (_beyond(found) || startedAgain)
+          ? found
+          : null;
       r.refresh();
     } on ApiFailure catch (_) {}
   }

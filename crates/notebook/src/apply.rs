@@ -125,7 +125,8 @@ fn books(step: &Step) -> Vec<&str> {
                     NoteOperation::Move(_)
                     | NoteOperation::Remove(_)
                     | NoteOperation::Title(_)
-                    | NoteOperation::Layout(_) => {}
+                    | NoteOperation::Layout(_)
+                    | NoteOperation::Kind(_) => {}
                 }
             }
         }

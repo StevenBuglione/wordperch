@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use wordperch_intelligence_api::voice::acts::{Answer, Call, Chapter, Command, Kept, Source, Typed};
 
-use crate::actions::{Session, kept, library, reading};
+use crate::actions::{NAMED, ONLY_NAMED, Session, kept, library, reading};
 use crate::world::{World, run};
 
 type Pending = JoinHandle<Answer>;
@@ -269,6 +269,79 @@ async fn a_place_the_reader_did_not_name_is_shown_before_anything_moves() {
     talk.says("Go to chapter three.").await;
     assert_eq!(calls(&world, chapter(3)).await.unwrap().unwrap()["state"], "asking");
     assert_eq!(talk.device.json().await["ahead"], true, "past what they have read");
+}
+
+#[tokio::test]
+async fn a_chapter_is_called_by_its_printed_number_or_a_name_the_reader_has_reached() {
+    let world = library().await;
+    run(
+        &world.store,
+        "INSERT INTO reading_chapter(edition_id, href, utf16_offset, ends, number, title, starts, listed, words) VALUES
+           ('e1', 'c1.xhtml', 0, 32, 1, 'Low Water', 1, 1, 0),
+           ('e1', 'c2.xhtml', 0, 56, NULL, 'The Ferry', 1, 1, 0),
+           ('e1', 'c3.xhtml', 0, 27, NULL, 'The Drowning', 1, 1, 0)",
+    );
+    let mut talk = Session::behind(&world, reading(14)).await;
+    let mut told = Vec::new();
+    for (words, which) in [
+        ("Go to the previous chapter.", Chapter::Previous),
+        ("Go to the next chapter.", Chapter::Next),
+        ("Go to the next chapter.", Chapter::Next),
+    ] {
+        talk.says(words).await;
+        let answer = calls(&world, Command::Chapter(which));
+        let action = talk.device.json().await;
+        if action["type"] == "question" {
+            assert_eq!(answer.await.unwrap().unwrap()["state"], "asking");
+            talk.says("Yes, go there.").await;
+            let answer = calls(&world, Command::Chapter(which));
+            let action = talk.device.json().await;
+            talk.performs(&action, false).await;
+            told.push(answer.await.unwrap().unwrap());
+        } else {
+            talk.performs(&action, false).await;
+            told.push(answer.await.unwrap().unwrap());
+        }
+    }
+    let called: Vec<_> = told
+        .iter()
+        .map(|one| (one["listedChapter"].as_i64(), one["chapterName"].as_str()))
+        .collect();
+    assert_eq!(
+        called,
+        [
+            (Some(1), None),
+            (None, Some("The Ferry")),
+            (None, Some("a later chapter"))
+        ],
+        "{told:?}"
+    );
+}
+
+#[tokio::test]
+async fn an_agent_hears_that_the_chapters_have_only_names() {
+    let world = library().await;
+    run(&world.store, NAMED);
+    run(&world.store, ONLY_NAMED);
+    let mut talk = Session::behind(&world, reading(14)).await;
+    talk.says("Go to chapter one.").await;
+    assert_eq!(refused(&world, chapter(1)).await, "voice_chapters_only_named");
+    for (words, listed) in [
+        ("Could you hop over and open chapter one for me?", 1),
+        ("Would you jump me to the third chapter now?", 3),
+    ] {
+        talk.says(words).await;
+        let told = refused(&world, Command::Chapter(Chapter::Listed(listed))).await;
+        assert_eq!(told, "voice_chapters_only_named", "counted by the agent: {words}");
+    }
+    let typed = writes(&world, "m1", "go to chapter 1", chapter(1)).await.unwrap();
+    assert_eq!(typed, Err("voice_chapters_only_named"));
+    talk.nothing_more().await;
+    talk.says("Open the chapter called Low Waters.").await;
+    let answer = calls(&world, Command::Chapter(Chapter::Listed(1))).await;
+    assert_eq!(answer.unwrap().unwrap()["state"], "asking");
+    let question = talk.device.json().await;
+    assert_eq!(question["place"], json!({"href": "c1.xhtml", "offset": 0}));
 }
 
 #[tokio::test]

@@ -42,6 +42,7 @@ class Television extends StatelessWidget {
           child: MediaQuery(
             data: data.copyWith(
               size: size,
+              textScaler: CanvasScaler(data.textScaler, scale),
               devicePixelRatio: data.devicePixelRatio / scale,
               padding: inset(data.padding),
               viewPadding: inset(data.viewPadding),
@@ -84,4 +85,23 @@ class Television extends StatelessWidget {
       ),
     ),
   );
+}
+
+class CanvasScaler extends TextScaler {
+  const CanvasScaler(this.chosen, this.canvas);
+  final TextScaler chosen;
+  final double canvas;
+
+  @override
+  double scale(double size) => chosen.scale(size / canvas) * canvas;
+
+  @override
+  double get textScaleFactor => scale(14) / 14;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CanvasScaler && other.chosen == chosen && other.canvas == canvas;
+
+  @override
+  int get hashCode => Object.hash(chosen, canvas);
 }

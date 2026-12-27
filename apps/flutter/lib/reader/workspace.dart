@@ -9,6 +9,7 @@ import '../data/api.dart';
 import '../data/api/models.g.dart' show HomeHighlight;
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/films.dart' show VideoCard;
 import '../data/plays_here.dart';
 import '../data/reading_settings.dart';
 import '../data/system_shelf.dart';
@@ -21,6 +22,7 @@ import '../kit.dart';
 import '../speech/format_check.dart';
 import '../ui/couch/resume_key.dart';
 import 'activity_page.dart';
+import 'again.dart';
 import 'ask.dart';
 import 'awake.dart';
 import 'book_route.dart';
@@ -52,6 +54,7 @@ import 'front/couch/library.dart';
 import 'front/couch/linked_cover.dart';
 import 'front/couch/search.dart';
 import 'front/couch/shell.dart';
+import 'front/reading_button.dart';
 import 'front/sideways.dart';
 import 'guest/host.dart';
 import 'held_book.dart';
@@ -96,14 +99,21 @@ import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'shelf_player.dart';
 import 'shelves.dart';
+import 'sound_host.dart';
+import 'sound_room.dart';
 import 'step_aside.dart';
+import 'still_heard.dart';
 import 'tablet_sidebar.dart';
 import 'tv/dock.dart';
 import 'tv/heard_dock.dart';
 import 'tv/playing.dart';
 import 'tv_link.dart';
 import 'tv_type_hint.dart';
-import 'watch/open.dart' show watchOnTv;
+import 'watch/film_run.dart';
+import 'watch/film_strip.dart';
+import 'watch/held_film.dart';
+import 'watch/open.dart' show openFilm, openRun, playFilm, watchOnTv;
+import 'watch/run_strip.dart';
 import 'wide/ask_field.dart';
 import 'wide/chats.dart';
 import 'wide/column.dart';
@@ -191,7 +201,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     listening,
     session.readingSpot,
     calling,
-    if (!session.api.isDisplay) session.tvOffer,
+    if (!session.api.isDisplay) ...[
+      session.tvOffer,
+      session.lastFilm,
+      session.filmRun,
+    ],
   ]);
 
   void called() {
@@ -219,6 +233,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           opened: rememberChat,
           read: read,
           listen: (book) => unawaited(hear(book)),
+          notes: notesDoors,
         )
         ..live.on.addListener(called)
         ..desk.writing.addListener(wrote);
@@ -613,7 +628,15 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     super.initState();
     if (!session.api.isDisplay) recallMenu();
     session.readingSpot.addListener(changedSpot);
-    session.sounding.follow(listening, calling);
+    if (!session.api.isDisplay) {
+      session.lastFilm.addListener(changedSpot);
+      session.filmRun.addListener(changedSpot);
+    }
+    session.sounding
+      ..follow(listening, calling)
+      ..addListener(heardBook);
+    heardInChats.addListener(changedSpot);
+    sounds?.desk.value = (session: session, calling: calling, bar: shelfPlayer);
     session.elsewhere.watch();
     session.api.onChanged = session.elsewhere.made;
     _back = AppLifecycleListener(
@@ -626,7 +649,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (mounted) toast(context, message);
     });
     unheardFormats.addListener(_heardFormats);
-    unawaited(learnFormats());
+    FormatCheck.whenNeeded();
     _watch = DownloadWatch.of(session.downloads?.keeper, () => context.words);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -678,6 +701,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     });
     session
       ..readBook = ((book) => unawaited(read(book)))
+      ..readAgain = ((book, {way}) => unawaited(again(book, way)))
       ..putDown = listening.putDown
       ..showBook = open
       ..searchFor = searchFor;
@@ -687,6 +711,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         unawaited(openHanded(context, session, tv, notesDoors()));
     session
       ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..openListening = openListening
       ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
     session.keepDocked = (book) async {
@@ -753,6 +778,10 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.readingSpot.removeListener(changedSpot);
+    if (!session.api.isDisplay) {
+      session.lastFilm.removeListener(changedSpot);
+      session.filmRun.removeListener(changedSpot);
+    }
     if (_offers) session.tvOffer.removeListener(changedSpot);
     _offering?.dispose();
     _turns?.dispose();
@@ -760,7 +789,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     _hub?.live.on.removeListener(called);
     _hub?.desk.writing.removeListener(wrote);
     _hub?.dispose();
-    session.sounding.leave();
+    sounds?.desk.value = null;
+    heardInChats.dispose();
+    session.sounding
+      ..removeListener(heardBook)
+      ..leave();
     calling.dispose();
     _tvDock?.dispose();
     dropTvSign();
@@ -776,6 +809,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   PrimaryBar nestedNavigation(BuildContext c) {
     final size = displayOf(c);
     void returnToShelf() {
+      session.filmRun.value?.hands.stow();
       final nav = Navigator.of(c);
       final book = ModalRoute.of(c);
       if (size.mobile && book != null && book.isCurrent && !book.isFirst) {
@@ -881,6 +915,14 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
         when calling.value && !(inChats && hub.desk.writing.value)) {
       return CallStrip(session, live, key: key);
     }
+    final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
+    if (session.filmRun.value case final run?) {
+      return RunStrip(run, runDoors(run), key: key);
+    }
+    final rests = !session.api.isDisplay && prefs.enabled('resume');
+    if (session.lastFilm.card case final film? when rests) {
+      return FilmStrip(session, film, filmDoors(film), key: key);
+    }
     final item = listening.visibleItem;
     final offer = displayOf(c).mobile && !session.api.isDisplay
         ? session.tvOffer
@@ -892,7 +934,6 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     if (spot == null || !d.mobile) {
       return null;
     }
-    final prefs = StyleScope.of(c)?.settings.chrome ?? Personalization.defaults;
     if (!prefs.enabled('resume')) return null;
     return ResumeStrip(
       session,
@@ -910,6 +951,57 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           : null,
       key: key,
     );
+  }
+
+  FilmDoors filmDoors(VideoCard film) => (
+    resume: () =>
+        unawaited(playFilm(context, session, film, open, rises: true)),
+    page: () => unawaited(openFilm(context, session, film, open)),
+    startOver: () =>
+        unawaited(playFilm(context, session, film, open, beginning: true)),
+    seen: () => unawaited(session.films.watched(film.work, watched: true)),
+    book: listening.item == null && session.readingSpot.value == null
+        ? null
+        : session.lastFilm.showBook,
+  );
+
+  FilmDoors runDoors(FilmRun run) {
+    final showBook = listening.item != null || session.readingSpot.value != null
+        ? () {
+            unawaited(run.close());
+            session.lastFilm.showBook();
+          }
+        : null;
+    return (
+      resume: () => unawaited(openRun(context, session, run)),
+      page: () {
+        if (run.watching.card case final film?) {
+          unawaited(openFilm(context, session, film, open));
+        }
+      },
+      startOver: () {
+        unawaited(run.watching.goTo(Duration.zero));
+        unawaited(openRun(context, session, run));
+      },
+      seen: () => unawaited(_seen(run)),
+      book: showBook,
+    );
+  }
+
+  Future<void> _seen(FilmRun run) async {
+    final film = run.watching.card;
+    await run.close();
+    if (film != null) await session.films.watched(film.work, watched: true);
+  }
+
+  void bookOpened() {
+    unawaited(session.closeFilm());
+    session.lastFilm.bookOpened();
+  }
+
+  void heardBook() {
+    if (!session.sounding.on || calling.value || listening.item == null) return;
+    bookOpened();
   }
 
   void _offerTv({required bool on}) {
@@ -930,6 +1022,22 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
 
   bool get expandedEditor =>
       selected == Destination.notebook && inspectingNote && !highlights;
+
+  bool get _filmBar => session.filmRun.value != null && !calling.value;
+
+  late final sounds = SoundHost.of(context);
+  late final heardInChats = StillHeard(
+    session.sounding.changes,
+    () => session.sounding.plays,
+    watching: false,
+  );
+
+  bool get _heardBar =>
+      heardInChats.value && session.filmRun.value == null && !calling.value;
+
+  void openListening(ListeningItem item) => unawaited(
+    item.heard ? playRecording(item.player) : read(item.book, null, null, true),
+  );
 
   bool get _asksHere =>
       selected == Destination.ask &&
@@ -986,7 +1094,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
             settings: RouteSettings(arguments: location),
             reduced: MediaQuery.disableAnimationsOf(context),
             from: over?.from,
-            builder: (_) => page,
+            builder: (_) => SoundRoom(page),
           ),
         ),
       );
@@ -1034,6 +1142,29 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           displayOf(context).couch,
         );
 
+  bool _beginning = false;
+  Future<void> again(CatalogBook book, [ReadingWay? way]) async {
+    if (_beginning || listening.saving) return;
+    final recording = book.heard?.playable ?? false;
+    _beginning = true;
+    try {
+      if (!recording && listening.item != null) {
+        if (!await finishListening(context, listening) || !mounted) return;
+        setState(() {});
+      }
+      if (!await beginAgain(context, session, book, recording: recording)) {
+        return;
+      }
+    } finally {
+      _beginning = false;
+    }
+    if (!mounted) return;
+    if (recording) return playBook(context, session, book, chapter: 0);
+    if (way == ReadingWay.listen) return hear(book);
+    if (way == null) return read(book);
+    await readIn(session, book, way, () => unawaited(read(book)));
+  }
+
   Rect? _boundsOf(GlobalKey? dock) =>
       switch ((dock ?? dockKey).currentContext?.findRenderObject()) {
         final RenderBox box when box.hasSize =>
@@ -1057,6 +1188,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     bool contents = false,
   }) async {
     if (listening.saving || atBook) return;
+    bookOpened();
     final same = door.holds(book.id);
     if (listening.item != null && !same) {
       if (!await finishListening(context, listening) || !mounted) {
@@ -1093,6 +1225,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
   ]) async {
     if (listening.saving) return;
     if (book.recorded) return playBook(context, session, book);
+    bookOpened();
     final parked = listening.item;
     final same =
         parked != null &&
@@ -1152,8 +1285,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
               setState(() => listening.park((book: reading, player: player)));
               if (session.api.isDisplay) {
                 controlDocked((book: reading, player: player));
-                unawaited(player.r.save().catchError((Object _) => false));
               }
+              unawaited(
+                player.r
+                    .save()
+                    .catchError((Object _) => false)
+                    .whenComplete(session.lookAgain),
+              );
             },
             startListening: listen,
             speaks: speaks,
@@ -1274,6 +1412,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       if (next == Destination.library) search.visitLibrary();
       selected = next;
       used.add(next);
+      heardInChats.watching = next == Destination.ask;
     });
     session.elsewhere.turned();
   }
@@ -1477,18 +1616,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           toggleHistory: showHistory,
           back: back,
           models: (button) => unawaited(hub.models(button)),
+          film: session.filmRun.value,
+          barred: true,
           playing: switch (listening.item) {
             null => null,
-            final item => ListeningCapsule(
-              session,
-              item,
-              () => unawaited(
-                item.heard
-                    ? playRecording(item.player)
-                    : read(item.book, null, null, true),
-              ),
-            ),
+            final item => ListeningCapsule(session, item),
           },
+          headed: _heardBar,
           safeBottom: widget.safeBottom,
         ),
       ),
@@ -1705,6 +1839,12 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       );
     }
     if (d.roomy) {
+      final bar = player == null
+          ? null
+          : StepAside(
+              PlayerAside(session, player, home: selected == Destination.home),
+              0,
+            );
       return PopScope(
         canPop: selected == Destination.home,
         onPopInvokedWithResult: (popped, _) {
@@ -1726,24 +1866,18 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                       hub.desk,
                       active: true,
                       safeBottom: 0,
+                      bar: _filmBar,
+                      headed: _heardBar,
                       talk: hub.talk,
                       live: hub.live,
                     ),
                   )
                 : null,
-            heldWidth: _asksHere ? WideColumn.words : null,
-            held: _asksHere
-                ? AskField(hub.desk)
-                : player == null
-                ? null
-                : StepAside(
-                    PlayerAside(
-                      session,
-                      player,
-                      home: selected == Destination.home,
-                    ),
-                    0,
-                  ),
+            heldWidth: _asksHere ? WideColumn.talk : null,
+            over: _asksHere && (_filmBar || _heardBar && !writing) ? bar : null,
+            headed: _heardBar,
+            field: hub.desk.height,
+            held: _asksHere ? AskField(hub.desk) : bar,
             child: CollectionChrome(
               collectionBar,
               removedBook: removedBook,
@@ -1790,6 +1924,8 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
                 active: selected == Destination.ask,
                 safeBottom: widget.safeBottom,
                 dock: dock,
+                bar: _filmBar,
+                headed: _heardBar,
                 talk: hub.talk,
                 live: hub.live,
               ),

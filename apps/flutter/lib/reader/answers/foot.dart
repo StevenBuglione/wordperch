@@ -70,7 +70,8 @@ String copiedAnswer(
 
 String sourcesTold(ReaderStrings words, List<AnswerSource> sources) {
   final web = sources.where((s) => s.kind == SourceKind.web).length;
-  final pages = sources.length - web;
+  final notes = sources.where((s) => s.kind == SourceKind.note).length;
+  final pages = sources.length - web - notes;
   return [
     if (pages > 0)
       pages == 1 ? words.answerPassageOne : words.answerPassages(pages),
@@ -114,6 +115,63 @@ class SourcesLine extends StatelessWidget {
       grow: false,
       radius: 10,
     );
+  }
+}
+
+class NotesUsed extends StatelessWidget {
+  const NotesUsed(this.sources, {required this.place, super.key});
+  final List<AnswerSource> sources;
+  final OpenPlace? place;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = AnswerType.of(context);
+    final words = context.words;
+    final notes = [
+      for (final source in sources)
+        if (source.kind == SourceKind.note) source,
+    ];
+    if (notes.isEmpty) return const SizedBox.shrink();
+    final pages = {for (final note in notes) note.page};
+    final first = notes.first;
+    final said = pages.length == 1
+        ? words.placeOf(first)
+        : words.answerFromNotes(pages.length);
+    final go = pages.length == 1
+        ? place?.call(first)
+        : () => unawaited(showSources(context, notes, place));
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          WpGlyph(
+            Icons.edit_note,
+            size: glyphBeside(context, 17),
+            color: look.quiet,
+          ),
+          gap(7),
+          Flexible(
+            child: Text(
+              said,
+              style: look.label.copyWith(fontSize: 15),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (go != null) ...[
+            gap(4),
+            WpGlyph(
+              Icons.chevron_right,
+              size: glyphBeside(context, 13),
+              color: look.quiet,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (go == null) return row;
+    return Press(said, go, row, grow: false, radius: 10);
   }
 }
 
@@ -193,7 +251,9 @@ class AnswerFoot extends StatelessWidget {
       ],
     );
     final large = MediaQuery.textScalerOf(context).scale(15) > 21;
-    final told = sources.isEmpty ? null : SourcesLine(sources, place: place);
+    final told = sources.every((s) => s.kind == SourceKind.note)
+        ? null
+        : SourcesLine(sources, place: place);
     if (large && told != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,6 +305,7 @@ class SourceList extends StatelessWidget {
       final head = switch (source.kind) {
         SourceKind.web => words.answerFromWeb,
         SourceKind.chat => words.answerMarkChat,
+        SourceKind.note => words.answerMarkNote,
         SourceKind.book => words.placeOf(source),
       };
       groups.putIfAbsent(head, () => []).add(source);
@@ -322,6 +383,8 @@ class SourceList extends StatelessWidget {
                       Text(said, style: look.small),
                       if (web && said != source.site)
                         Text(source.site, style: look.label),
+                      if (source.noteTitle case final title? when title != said)
+                        Text(title, style: look.label),
                     ],
                   ),
           ),
@@ -340,7 +403,9 @@ class SourceList extends StatelessWidget {
     return Press(
       said,
       () {
-        if (source.kind == SourceKind.chat) Navigator.pop(context);
+        if (source.kind == SourceKind.chat || source.kind == SourceKind.note) {
+          Navigator.pop(context);
+        }
         leave();
       },
       row,

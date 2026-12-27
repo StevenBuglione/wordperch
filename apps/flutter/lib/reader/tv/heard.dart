@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../corners/icons.dart';
 import '../couch/music.dart';
 import '../front/couch/lit.dart';
+import '../front/seated_cover.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_options.dart' show sleepLabel;
@@ -17,6 +18,7 @@ import 'foot.dart';
 import 'heard_panels.dart';
 import 'heard_picture.dart';
 import 'held.dart';
+import 'pause/cards.dart' show PauseStrip;
 import 'pause/desk.dart';
 import 'pause/line.dart';
 import 'pause/speed.dart';
@@ -217,19 +219,25 @@ class _TvHeardState extends State<TvHeard> implements PauseTrack {
           value: speedSaid(words, book.rate),
           icon: Icons.speed,
           symbol: null,
-          run: () => unawaited(_speed(context)),
+          run: (button) => unawaited(_speed(button)),
         ),
         (
           name: words.readerListenSleepTimer,
           value: sleepLabel(book.sleep, words),
           icon: CornerIcons.sleep,
           symbol: null,
-          run: () => unawaited(_sleep(context)),
+          run: (button) => unawaited(_sleep(button)),
         ),
       ]
       ..panels = heardPanels(
         words,
         book,
+        cover: SeatedCover(
+          widget.session,
+          CoverRef.of(widget.jacket),
+          PauseStrip.tall,
+          marked: false,
+        ),
         close: widget.close,
         music: switch (book.music) {
           final music? when music.offered => () => unawaited(

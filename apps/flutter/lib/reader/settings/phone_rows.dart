@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
+import '../../ui/fit_words.dart';
 import '../../ui/heard_focus.dart';
 import '../../ui/hold_menu.dart';
 import '../../ui/menu_source.dart';
@@ -238,18 +239,22 @@ class PhoneRow extends StatelessWidget {
     final quiet = PerchLook.quiet(context);
     final flush = !inset && SettingsPane.holds(context);
     final forward = onTap != null && disclosure;
-    final label = text(
+    final beside = 80.0 + (leading == null ? 0 : 50) + (forward ? 23 : 0);
+    final label = FitWords(
       title,
-      emphasis ? PhoneType.emphasis : PhoneType.row,
-      weight: emphasis ? FontWeight.w600 : FontWeight.w400,
-      tracking: -.12,
-      color: tint ?? tone.ink,
+      beside: beside,
+      typeOn(
+        context,
+        emphasis ? PhoneType.emphasis : PhoneType.row,
+        weight: emphasis ? FontWeight.w600 : FontWeight.w400,
+        tracking: -.12,
+        color: tint ?? tone.ink,
+      ),
     );
-    final shown = text(
+    final shown = FitWords(
       value ?? '',
-      PhoneType.row,
-      tracking: -.2,
-      color: valueColor ?? quiet,
+      beside: beside,
+      typeOn(context, PhoneType.row, tracking: -.2, color: valueColor ?? quiet),
     );
     final choice = menu && trailing != null
         ? Row(

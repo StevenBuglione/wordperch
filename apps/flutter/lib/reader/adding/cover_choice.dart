@@ -12,6 +12,7 @@ import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import '../../domain/own_cover.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/sendable_picture.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/cover_faces.dart';
@@ -126,11 +127,14 @@ class _CoverChoiceState extends State<CoverChoice> {
     });
     OwnCover? after;
     final wrong = await problemIn(context, () async {
-      after = await switch (tried.way) {
-        _Pick.picture => covers.choose(book.id, tried.picture!.bytes),
-        _Pick.drawn => covers.chooseDrawn(book.id),
-        _Pick.back => covers.takeBack(book.id),
-      };
+      after = await holdPage(
+        context,
+        () => switch (tried.way) {
+          _Pick.picture => covers.choose(book.id, tried.picture!.bytes),
+          _Pick.drawn => covers.chooseDrawn(book.id),
+          _Pick.back => covers.takeBack(book.id),
+        },
+      );
     });
     if (!mounted) return;
     if (wrong != null) {
@@ -141,7 +145,7 @@ class _CoverChoiceState extends State<CoverChoice> {
     }
     widget.session.showCover(book.id, tried.picture?.image);
     CoverFaces.of(widget.session).again(book.id);
-    Navigator.pop(context, after);
+    leavePage(context, after);
   }
 
   @override

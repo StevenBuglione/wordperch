@@ -68,6 +68,7 @@ The command serializes maintenance, chooses the next private build number and re
 | The Mac disconnected during source transfer or compilation | Rerun `update` from the same commit. It preserves a partial source upload and resends from Git, or waits for an existing signing job. If the signing state is unclear, inspect the private `archive.log` on the Mac. |
 | The iPhone install may have completed before a disconnect | Run `push-iphone`. It verifies the paired phone and skips a matching build even if the Mac no longer has the archive. |
 | The phone already has a higher build or the identity changed | Stop and check the target and signing identity. Preserve the installed app. |
+| `Expired iPhone provisioning profile` | Renew the profile in Xcode on the Mac, then run the same command again. It signs the app anew. Until then the server and the phone stay as they are. |
 | Apply the active build to a separately approved TV | `./tools/release/household push-tv` |
 
 The optional iPhone status check asks the paired Mac to read the installed version. It never builds, signs or installs anything. It returns a failure for a mismatch, a missing app or a phone it cannot verify within a minute. The usual maintenance exit code 75 still takes priority. If the phone is ahead of the server, investigate the difference before attempting another update.

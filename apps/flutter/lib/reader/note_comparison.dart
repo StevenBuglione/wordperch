@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/api.dart';
 import '../data/notes.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 
@@ -30,8 +31,11 @@ class _NoteComparison extends State<NoteComparison> {
     if (saving || !queue.active) return;
     setState(() => saving = true);
     try {
-      await queue.resolve(widget.change, mineAt: mine ? note.revision : null);
-      if (mounted) Navigator.pop(context, true);
+      await holdPage(
+        context,
+        () => queue.resolve(widget.change, mineAt: mine ? note.revision : null),
+      );
+      if (mounted) leavePage(context, true);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -117,7 +121,7 @@ class _NoteComparison extends State<NoteComparison> {
                       () => choose(server, false),
                     ),
                     TextButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.maybePop(context),
                       child: Text(context.words.notesCompareLater),
                     ),
                   ],

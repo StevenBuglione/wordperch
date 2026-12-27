@@ -4,6 +4,7 @@ import '../data/api.dart';
 import '../kit.dart';
 import '../ui/reader_segments.dart';
 import '../ui/wp_glyph.dart';
+import 'first_met.dart';
 import 'i18n/language.dart';
 
 class PhoneXrayPanel extends StatelessWidget {
@@ -196,7 +197,7 @@ class PhoneXrayIndex extends StatelessWidget {
     final count = entry['mentions'] as int?;
     final total = entry['total'] as int;
     final caption = scope == 'book' || count == null
-        ? w.readerXrayMentionsFirst(total, total, entry['firstChapter'])
+        ? metInBook(w, total, entry['firstChapter'])
         : [
             scope == 'page'
                 ? w.readerXrayLinePage(count, count)

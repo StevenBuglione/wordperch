@@ -12,6 +12,7 @@ import '../data/remote.dart';
 import '../domain/arrival.dart';
 import '../kit.dart';
 import '../ui/glass_menu.dart';
+import '../ui/leave_page.dart';
 import '../ui/spoken_return.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
@@ -133,7 +134,7 @@ class _BookActions extends State<BookActions> {
     setState(() => busy = true);
     try {
       await readOnTv(widget.session, device, widget.book);
-      if (mounted) Navigator.pop(context, device);
+      if (mounted) leavePage(context, device);
     } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -171,9 +172,9 @@ class _BookActions extends State<BookActions> {
     if (!mounted || busy) return;
     setState(() => busy = true);
     try {
-      await task();
+      await holdPage(context, task);
       widget.session.refresh();
-      if (mounted) Navigator.pop(context);
+      if (mounted) leavePage(context);
     } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -263,10 +264,7 @@ class _BookActions extends State<BookActions> {
   void openLoans(Lending lending, BookLoans loans) {
     final kept = widget.answers, changed = widget.session.refresh;
     open((context) async {
-      final given = await showPage<bool>(
-        context,
-        LoanPage(lending, loans, changed),
-      );
+      final given = await showLoans(context, lending, loans, changed);
       if (given == true) return BookMenuResult.returned;
       if (context.mounted) await kept?.askLoans();
       return null;

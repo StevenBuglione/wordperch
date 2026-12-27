@@ -124,6 +124,31 @@ void main() {
     expect(writer.trouble, isNull);
   });
 
+  test(
+    'a new page on a book that can’t be opened waits for the book',
+    () async {
+      remote.closedBooks.add('b');
+      final writer = desk.fresh(book: 'b')
+        ..act(const [
+          InsertBlock(PageBlock(id: 'x', text: 'Mine'), (after: null, near: 0)),
+        ]);
+      await settle();
+      final id = writer.id;
+      expect(writer.trouble, PageTrouble.waiting);
+      expect(remote.tried, 1);
+      expect(await desk.store.unsent(), [id]);
+
+      remote.closedBooks.clear();
+      desk.dispose();
+      desk = restarted();
+      await desk.resume();
+      await settle();
+      expect(remote.pages.keys, ['p', id]);
+      expect(server(id), ['Mine']);
+      expect(phone.data.values.nonNulls, isEmpty);
+    },
+  );
+
   test('a new page nobody wrote on leaves nothing', () async {
     final empty = desk.fresh(book: 'b');
     desk.close(empty);

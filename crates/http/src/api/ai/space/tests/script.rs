@@ -49,6 +49,7 @@ pub(in crate::api) fn keep(text: &str) -> Step {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::api) struct Asked {
     pub(in crate::api) known: Option<String>,
+    pub(in crate::api) notes: Option<String>,
     pub(in crate::api) earlier: Vec<String>,
     pub(in crate::api) names: Vec<String>,
     pub(in crate::api) whole: String,
@@ -60,6 +61,7 @@ fn whole(request: &TaskRequest) -> String {
         &request.question,
         &request.about,
         &request.known,
+        &request.notes,
         &request.book,
         &request.subject,
         &request.word,
@@ -233,6 +235,7 @@ impl AccountProvider for Scripted {
             self.script.token.lock().unwrap().clone_from(&opened.token);
             self.script.asked.lock().unwrap().push(Asked {
                 known: request.known.clone(),
+                notes: request.notes.clone(),
                 earlier: request.earlier.iter().map(|turn| turn.text.clone()).collect(),
                 names: opened.names.clone(),
                 whole: whole(&request),

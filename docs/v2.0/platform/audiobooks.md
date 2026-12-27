@@ -41,7 +41,7 @@ The author is the author tag, or else the album artist, or else the artist. The 
 
 ## When folders are read
 
-A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. Removed books leave the list. A reader's place is kept in case the book comes back.
+A folder's audiobooks are looked at on every fifth pass of the folder worker, about every five minutes, and with **Scan now**. A folder the worker hasn't met since the server started is looked at on its next pass, within a minute. If a reader plays a file that has changed or gone since the last look, the answer is `audiobook_changed` and that library is looked at right away, at most once every five seconds. Only files that are new or changed are opened. While more files wait, the next look comes after two seconds. When the program that reads the files fails, that says nothing about the file, so the file is tried again at the first look after 1 minute, 10 minutes, 1 hour and 1 day. After five failures it counts as unreadable until it changes. A file the program did read and couldn't make sense of isn't tried again. Until a changed file is read, its book stays as it was. Removed books leave the list. A reader's place is kept in case the book comes back.
 
 ## Listening
 
@@ -74,13 +74,15 @@ A place also names the `version` of the file list it was made from. If files wer
 
 It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
 
-If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+If another device is more than 30 seconds further on, the player says which device and when. A device whose own place is the end of the recording also asks when the other place is an earlier one, because the reader has begun again there. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 
 A file that changed since the server's last look can't be played until it is read again. The player then says so in the line of the chapter, keeps the cover, asks every two seconds, and goes on at the same place by itself. After three minutes, or when the reader pauses, it stops asking. A download waits in the same way.
 
 On Android the book is shown in the notification area while it plays, on an iPhone on the lock screen. `playBook` asks for that with `showOutside` when it opens the book.
+
+Hearing a recording to its end marks the book as finished, as the button at the end of a text does, so its page and the statistics know the day. Playing it again from the beginning clears the mark and keeps the day in the statistics. Without the server the place is still sent later, but the day isn't recorded.
 
 After going to another device's place, `goBack` returns to the place the reader left and saves it.
 
@@ -110,7 +112,19 @@ Files are sent as they are, so the device has to know the format. `python3 tests
 
 WebKit on Linux decodes through GStreamer, so it says nothing about Safari. `tests/integration/safari_formats.py` therefore asks Safari itself. Nothing can touch its page, so it shows that a file opens and moves to a chapter, and not that it is heard. No real phone, tablet or TV has been tried, and WAV isn't in this check.
 
-A browser or iPhone can claim a format and then fail to open it: Safari answers "maybe" for Ogg Vorbis, and iOS calls it playable. So `learnFormats` opens a silent file of each uncertain format when the reader starts, in browsers and on iPhone and iPad. If a silent M4A opens and the Ogg or Opus file doesn't, Home, the book's page and the player say that the device can't play this format, in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+Only Ogg Vorbis and Opus are in doubt. `playsHere` asks about one of them when a list, a book's page or the player shows a recording in it, once for each until the app is started again. Nothing is asked at the start, and nothing at all in a library without such recordings. `FormatCheck` finds the answer without playing anything:
+
+- **iPhone and iPad:** the app looks for the decoder in the system's own list. No player is made and the sound session isn't touched. iOS calls Ogg Vorbis playable, so that answer isn't used.
+- **Browsers:** `canPlayType` is asked first, and "probably" and an empty answer settle it. Safari says "probably" for Ogg Vorbis and then can't open it, so a yes from an Apple browser doesn't count for this format. Only when the answer is open is a silent file opened, muted and never played, after a silent M4A has shown that the browser opens sounds at all.
+- **Android:** plays them all and isn't asked.
+
+No answer within two seconds means unknown. The page never waits, and an unknown format keeps its Listen button. For a format that doesn't play, Home, the book's page and the player say so in place of Listen. A book that also has a text opens as a text. `format` in a book's `recording` names the format its files share, and is missing when they differ.
+
+On 26 December 2026 another app played a tone on the Android phone emulator while WordPerch was opened, found an Ogg and an Opus recording in Search and showed the Ogg one's page. The other app kept the sound and went on until Listen was pressed. On a real iPhone, still to be tried with a library that has a recording in each format:
+
+1. Play music in another app. Open WordPerch, wait for Home, open the Ogg recording's page, then the Opus one's. The music never stops, dips or restarts, and Control Center still shows it.
+2. The Ogg page says that the iPhone can't play it. The Opus page has Listen, and Listen plays it and pauses the music.
+3. The same with the music on Bluetooth headphones, and with WordPerch opened from closed.
 
 If only some files can't play, the book opens as usual. Its page says how many chapters are affected, for example "2 chapters can't play on this iPhone", and so does the player when it opens. The chapter lists show "Can't play here" in place of those chapters' length. The page works this out from the recording's own files, so lists of books don't carry it.
 

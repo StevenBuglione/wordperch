@@ -238,6 +238,8 @@ async fn an_audiobook_in_progress_is_read_like_a_book() {
         (&id, recording)
     );
     assert_eq!(home["featured"]["progressPercent"], json!(75));
+    let heard = home["featured"]["lastReadAt"].as_i64().unwrap();
+    assert!((now() - heard).abs() < 60, "{heard}");
     assert_eq!(shelf.get("books?status=reading&sort=opened").await["total"], json!(1));
 
     let over = shelf.ask(&shelf.ann, "POST", &path("start-over"), Value::Null).await;

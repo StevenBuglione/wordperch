@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/takes_keyboard.dart';
 import '../../ui/whole_label.dart';
@@ -69,9 +70,9 @@ Future<Map<String, String>?> ownerForm(
           busy = true;
           problem = null;
         });
-        final refusal = await send(values);
+        final refusal = await holdPage(c, () => send(values));
         if (!c.mounted) return;
-        if (refusal == null) return Navigator.pop(c, values);
+        if (refusal == null) return leavePage(c, values);
         rebuild(() {
           busy = false;
           problem = refusal;
@@ -206,7 +207,10 @@ Future<Map<String, String>?> ownerForm(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(c),
+              child: Text(cancel),
+            ),
             FilledButton(
               onPressed: ready() && !busy ? finish : null,
               child: busy
@@ -228,7 +232,7 @@ Future<Map<String, String>?> ownerForm(
         ],
         busy: busy,
         main: (label: save, run: ready() ? finish : null),
-        second: (label: cancel, run: () => Navigator.pop(c)),
+        second: (label: cancel, run: busy ? null : () => Navigator.pop(c)),
       );
     },
   );

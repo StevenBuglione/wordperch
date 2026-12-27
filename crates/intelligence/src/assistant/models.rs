@@ -220,6 +220,7 @@ impl Runner<'_> {
             question: Some(brief.question.clone()),
             about: brief.about.clone(),
             known: brief.known.clone(),
+            notes: brief.notes.clone(),
             earlier: earlier.collect(),
             subject: subject.map(str::to_owned),
             ..TaskRequest::new(
@@ -296,6 +297,7 @@ impl Runner<'_> {
             left_out: chat.history.left_out,
             about: chat.about,
             known: chat.known,
+            notes: chat.notes,
             prose: true,
             aloud: chat.aloud,
             drawing: chat.drawing,

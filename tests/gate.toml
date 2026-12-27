@@ -37,6 +37,7 @@ browser = [
 reader = [
   "tests/integration/reader_javascript.py",
   "tests/integration/reader_firefox_canvas.py",
+  "tests/integration/reader_firefox.py",      # needs Firefox beside the clone
 ]
 
 # Tests that another part of the gate runs.
@@ -92,6 +93,7 @@ files = [
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
   "tests/integration/server_doctor.py",
+  "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",
   "tests/integration/server_mixed.py",
@@ -258,6 +260,7 @@ files = [
   "tests/integration/server_agent.py",
   "tests/integration/server_manager.py",
   "tests/integration/server_takeover.py",
+  "tests/integration/sitting_machine.py",
 ]
 
 [[by_hand]]

@@ -11,7 +11,7 @@ use wordperch_intelligence_api::assistant::models::Chat;
 use wordperch_intelligence_api::assistant::pictures::with_pictures;
 use wordperch_intelligence_api::rules::conversation::message_text;
 use wordperch_intelligence_api::rules::history::history;
-use wordperch_intelligence_api::rules::spaces::with_sources;
+use wordperch_intelligence_api::rules::spaces::{settle_text, with_sources};
 use wordperch_intelligence_api::spaces::{SharedLedger, open};
 use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
 use wordperch_signals::hub::Forget;
@@ -25,10 +25,13 @@ use super::super::reading::param;
 use super::super::support::private;
 use super::connected::connected;
 use super::space;
+use super::space::noted::{Noted, notes};
 use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
 use crate::Services;
 use crate::api::access::{Token, private_to_ai};
 use crate::hosts::{Answerer, SharedAccounts};
+
+const LARGEST_MESSAGE: usize = 128 * 1024;
 
 pub(super) async fn threads_route<S: Services>(
     api: &Arc<Api<S>>,
@@ -186,7 +189,7 @@ pub(super) async fn send_route<S: Services>(
 ) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
+    let input: Outgoing = call.json(LARGEST_MESSAGE, "ai_message_too_long").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     may_ask(api, token.as_ref(), display).await?;
     api.floor.wrote(&reader, &input.operation_id);
@@ -266,10 +269,16 @@ async fn open_answer<S: Services>(
     reader: &super::super::catalog::Reader,
     question: Question,
 ) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
+    let ledger = SharedLedger::default();
+    let (who, words, shared) = (reader.grant.id.clone(), text_of(&question.message), Arc::clone(&ledger));
+    let noted = api
+        .db(move |store| store.read(|db| notes::<S>(db, &who, None, &words, Noted::Written(&shared))))
+        .await?;
     let chat = Chat {
         title: utf16::take(&text_of(&question.message), 300).into_owned(),
         question: message_text(&question.message),
         history: history(&question.earlier),
+        notes: noted,
         ..Chat::default()
     };
     let turned = Turned {
@@ -279,7 +288,9 @@ async fn open_answer<S: Services>(
         over: None,
     };
     let written = Box::pin(super::super::ask::talk(api, reader, chat, turned)).await?;
-    Ok(answers::chat_parts(written.text))
+    let mut ledger = open(&ledger);
+    let text = settle_text(&written.text, &mut ledger);
+    Ok(with_sources(answers::chat_parts(text), &ledger))
 }
 
 async fn thread_answer<S: Services>(

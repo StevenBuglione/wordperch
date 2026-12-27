@@ -376,6 +376,7 @@ class PageWriter extends ChangeNotifier {
         if (!_closed) notifyListeners();
       } on ApiFailure catch (error) {
         if (_closed) return;
+        if (error.code == 'book_not_found') return _wait();
         if (error.status == 404) {
           await _rebear(draft);
           continue;
@@ -416,6 +417,22 @@ class PageWriter extends ChangeNotifier {
     _delay = (_delay * 2).clamp(2, 60);
   }
 
+  Future<void> removePair(String pair) async {
+    await remote.removePair(pair);
+    final draft = _draft;
+    if (draft == null || _closed) return;
+    draft.receive(
+      draft.base.copy(
+        pairs: [
+          for (final kept in draft.base.pairs)
+            if (kept.id != pair) kept,
+        ],
+      ),
+    );
+    await _keep();
+    if (!_closed) notifyListeners();
+  }
+
   Future<void> _bear(PageDraft draft) async {
     final made = await remote.create(draft.base.card, _id);
     _mine.add(made.change);
@@ -443,6 +460,7 @@ class PageWriter extends ChangeNotifier {
     _draft = PageDraft(NotePage(card: card), freshId)
       ..act([
         if (now.title.isNotEmpty) TitlePage(now.title),
+        if (now.card.kind != card.kind) KindPage(now.card.kind),
         for (final (i, block) in blocks.indexed)
           InsertBlock(block, (
             after: i == 0 ? null : blocks[i - 1].id,

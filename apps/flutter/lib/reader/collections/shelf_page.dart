@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/leave_page.dart';
 import '../account_controls.dart';
 import '../collection_chrome.dart';
 import '../components.dart';
@@ -14,9 +15,14 @@ import '../cover_grid.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../search/find_page.dart';
+import '../search/library_answers.dart';
+import '../search/library_find.dart';
 import '../settings/heading.dart';
 import '../shelves.dart';
+import '../wide/arrows.dart';
 import '../wide/column.dart';
+import '../wide/find_field.dart';
 import 'arrange.dart';
 import 'shelf_editor.dart';
 
@@ -46,6 +52,30 @@ class _ShelfPageView extends State<ShelfPageView> {
   int wpm = 0;
   String? cursor;
   int revision = 0;
+  final scroll = ScrollController();
+  late final find = LibraryFind(
+    widget.session,
+    list: scroll,
+    within: widget.list
+        ? FindIn.books(books)
+        : FindIn.shelf('all', shelf: widget.id, shown: books),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    find.addListener(_found);
+  }
+
+  @override
+  void dispose() {
+    find.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void _found() => setState(() {});
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -106,9 +136,9 @@ class _ShelfPageView extends State<ShelfPageView> {
     if (!ok || !mounted || busy) return;
     setState(() => busy = true);
     try {
-      await widget.session.shelves.remove(widget.id);
+      await holdPage(context, () => widget.session.shelves.remove(widget.id));
       widget.session.refresh();
-      if (mounted) Navigator.pop(context);
+      if (mounted) leavePage(context);
     } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -147,104 +177,135 @@ class _ShelfPageView extends State<ShelfPageView> {
         : 'Choose Add to collection from a book’s menu.';
   }
 
+  Widget _facts(BuildContext context, Json info, {Widget? field}) {
+    final d = displayOf(context);
+    final words = context.words;
+    final canEdit =
+        !widget.list && !widget.session.api.isDisplay && info['mine'] != false;
+    return SliverPadding(
+      padding: EdgeInsets.symmetric(
+        horizontal: d.abreast ? WideColumn.side(context) : d.inset,
+        vertical: 16,
+      ),
+      sliver: SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              [
+                '$total ${total == 1 ? 'book' : 'books'}',
+                if (info['kind'] == 'smart')
+                  ShelfDraft(true, original: info).summary,
+                if (info['owner'] != null)
+                  'Shared by ${info['owner']}'
+                else if (info['shared'] == true)
+                  'Shared with your household',
+              ].join(' · '),
+              style: TextStyle(fontSize: d.couch ? 22 : 15),
+            ),
+            if (info['description'] case final String description)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(description),
+              ),
+            if (canEdit && !busy) ...[
+              gap(14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  action(words.libraryHomeEdit, Icons.edit_outlined, edit),
+                  if ((info['books'] as int? ?? 0) > 1)
+                    action(words.libraryShelfArrange, Icons.swap_vert, arrange),
+                  action(words.settingsDelete, Icons.delete_outline, delete),
+                ],
+              ),
+            ],
+            if (field != null) ...[gap(18), field],
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _shown(BuildContext context) => [
+    CoverGrid(widget.session, books, widget.open, framed: true),
+    SliverToBoxAdapter(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: busy
+              ? const CircularProgressIndicator.adaptive()
+              : failure != null
+              ? Notice(
+                  humanError(failure!),
+                  retry: () => load(more: books.isNotEmpty && cursor != null),
+                )
+              : cursor != null
+              ? action(
+                  context.words.libraryShowMore,
+                  Icons.expand_more,
+                  () => load(more: true),
+                )
+              : books.isEmpty && shelf != null
+              ? Notice(empty(shelf!))
+              : const SizedBox.shrink(),
+        ),
+      ),
+    ),
+  ];
+
+  Widget _wide(BuildContext context, String? hint) => CustomScrollView(
+    slivers: [
+      const SliverToBoxAdapter(child: HeadingRoom()),
+      if (shelf case final info?)
+        _facts(
+          context,
+          info,
+          field: hint == null
+              ? null
+              : SizedBox(
+                  width: 340,
+                  child: FindField(
+                    hint,
+                    field: find.input,
+                    glass: false,
+                    changed: find.type,
+                    entered: () => find.type(find.input.text, now: true),
+                  ),
+                ),
+        ),
+      if (hint != null && find.searching)
+        ArrowReach(LibraryAnswers(widget.session, find, widget.open))
+      else
+        ..._shown(context),
+      const SliverToBoxAdapter(child: CollectionClearance()),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final info = shelf;
-    final canEdit =
-        info != null &&
-        !widget.list &&
-        !widget.session.api.isDisplay &&
-        info['mine'] != false;
+    final hint = d.couch || info == null || (total ?? 0) == 0
+        ? null
+        : findHint(context.words, find.within);
     return Subpage.flowing(
       (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
-      (context) => CustomScrollView(
-        slivers: [
-          const SliverToBoxAdapter(child: HeadingRoom()),
-          if (info != null)
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: d.abreast ? WideColumn.side(context) : d.inset,
-                vertical: 16,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      [
-                        '$total ${total == 1 ? 'book' : 'books'}',
-                        if (info['kind'] == 'smart')
-                          ShelfDraft(true, original: info).summary,
-                        if (info['owner'] != null)
-                          'Shared by ${info['owner']}'
-                        else if (info['shared'] == true)
-                          'Shared with your household',
-                      ].join(' · '),
-                      style: TextStyle(fontSize: d.couch ? 22 : 15),
-                    ),
-                    if (info['description'] case final String description)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(description),
-                      ),
-                    if (canEdit && !busy) ...[
-                      gap(14),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: [
-                          action(
-                            context.words.libraryHomeEdit,
-                            Icons.edit_outlined,
-                            edit,
-                          ),
-                          if ((info['books'] as int? ?? 0) > 1)
-                            action(
-                              context.words.libraryShelfArrange,
-                              Icons.swap_vert,
-                              arrange,
-                            ),
-                          action(
-                            context.words.settingsDelete,
-                            Icons.delete_outline,
-                            delete,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+      (context) => d.couch || d.abreast
+          ? _wide(context, hint)
+          : FindPage(
+              widget.session,
+              find,
+              widget.open,
+              hint: hint,
+              top: const HeadingRoom(),
+              bottom: const CollectionClearance(),
+              slivers: [
+                if (info != null) _facts(context, info),
+                ..._shown(context),
+              ],
             ),
-          CoverGrid(widget.session, books, widget.open, framed: true),
-          SliverToBoxAdapter(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: busy
-                    ? const CircularProgressIndicator.adaptive()
-                    : failure != null
-                    ? Notice(
-                        humanError(failure!),
-                        retry: () =>
-                            load(more: books.isNotEmpty && cursor != null),
-                      )
-                    : cursor != null
-                    ? action(
-                        context.words.libraryShowMore,
-                        Icons.expand_more,
-                        () => load(more: true),
-                      )
-                    : books.isEmpty && info != null
-                    ? Notice(empty(info))
-                    : const SizedBox.shrink(),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(child: CollectionClearance()),
-        ],
-      ),
     );
   }
 }

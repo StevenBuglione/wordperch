@@ -1,6 +1,9 @@
 #![expect(clippy::expect_used, reason = "contract tests fail by panicking")]
 
-use crate::{Conversation, Failure, Harness, Input, Operation, OperationKind, Outcome, Output, Problem, Session, Task};
+use crate::{
+    AccountState, Conversation, Failure, Harness, Input, Operation, OperationKind, Outcome, Output, Problem, Session,
+    Task,
+};
 
 const KINDS: [OperationKind; 4] = [
     OperationKind::Account,
@@ -94,16 +97,18 @@ pub async fn it_refuses_an_operation_it_does_not_support(harness: &dyn Harness) 
 }
 
 pub async fn a_program_that_exits_early_ends_the_session_as_a_failure(harness: &dyn Harness) {
-    for (kind, mut session) in each(harness).await {
-        let outputs = session
-            .handle(Input::Exited(Some(1)))
-            .await
-            .expect("an exit is handled");
-        assert!(
-            matches!(ending(&outputs), Some(Outcome::Failed(_))),
-            "{kind:?} should fail when its program exits, not {outputs:?}"
-        );
-        assert!(!session.is_open());
+    for code in [None, Some(1)] {
+        for (kind, mut session) in each(harness).await {
+            let outputs = session.handle(Input::Exited(code)).await.expect("an exit is handled");
+            let nobody_is_signed_in = kind == OperationKind::Account
+                && code.is_some()
+                && outputs.contains(&Output::Account(AccountState::SignedOut));
+            assert!(
+                nobody_is_signed_in || matches!(ending(&outputs), Some(Outcome::Failed(_))),
+                "{kind:?} should fail when its program exits with {code:?}, not {outputs:?}"
+            );
+            assert!(!session.is_open());
+        }
     }
 }
 

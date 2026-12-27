@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import 'again.dart';
 import 'book_labels.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -27,6 +28,7 @@ class PhoneBookActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final again = book.over ? session.readAgain : null;
     if (book.heard case final copy? when copy.playable) {
       return Wrap(
         alignment: WrapAlignment.center,
@@ -39,11 +41,13 @@ class PhoneBookActions extends StatelessWidget {
             (context, playing) => action(
               playing != null
                   ? words.readerPlaybackPause
+                  : again != null
+                  ? words.libraryListenAgain
                   : copy.percent == null
                   ? words.libraryListen
                   : words.libraryBookResume,
               playing != null ? Icons.pause_rounded : Icons.play_arrow_rounded,
-              playing?.pause ?? listen,
+              playing?.pause ?? (again == null ? listen : () => again(book)),
               primary: true,
               prominent: true,
               size: 50,
@@ -62,6 +66,9 @@ class PhoneBookActions extends StatelessWidget {
         final mode = state.connectionState == ConnectionState.waiting
             ? session.returningWay(book.id) ?? state.data ?? ReadingWay.page
             : state.data ?? ReadingWay.page;
+        if (again != null) {
+          return _ReadAgain(mode, (way) => again(book, way: way));
+        }
         final resume = book.percent > 0;
         final (name, icon) = readingAction(words, mode, resume);
         final listening = mode == ReadingWay.listen;
@@ -98,6 +105,40 @@ class PhoneBookActions extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ReadAgain extends StatelessWidget {
+  const _ReadAgain(this.mode, this.again);
+  final ReadingWay mode;
+  final ValueChanged<ReadingWay> again;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final aloud = mode == ReadingWay.listen;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      runSpacing: 10,
+      spacing: 11,
+      children: [
+        action(
+          aloud ? words.libraryListenAgain : words.libraryReadAgain,
+          readingAction(words, mode, false).$2,
+          () => again(mode),
+          primary: true,
+          prominent: true,
+          size: 50,
+        ),
+        if (!aloud)
+          circle(
+            words.libraryListenAgain,
+            Icons.headphones_outlined,
+            () => again(ReadingWay.listen),
+            size: 50,
+          ),
+      ],
     );
   }
 }

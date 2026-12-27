@@ -8,16 +8,10 @@ MusicOutput makeMusicOutput() =>
     (Zone.current[MusicOutput] as MusicOutput Function()?)?.call() ??
     NativeMusic();
 
-Future<bool> soundOpens(MusicSound sound) async {
-  final player = NativeMusic();
-  try {
-    return await player
-        .load(sound)
-        .timeout(const Duration(seconds: 5), onTimeout: () => true);
-  } finally {
-    player.dispose();
-  }
-}
+Future<bool?> soundKnown(String type) =>
+    NativeMusic.channel.invokeMethod<bool>('known', {'type': type});
+
+OpensSound? get soundOpens => null;
 
 class NativeMusic implements MusicOutput {
   NativeMusic() : this._();

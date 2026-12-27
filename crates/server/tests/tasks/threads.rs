@@ -163,6 +163,7 @@ async fn a_message_is_answered_once_at_a_time() {
                 scope: None,
                 line: None,
                 depends: None,
+                drew_on: Vec::new(),
             })
         })
     });
@@ -216,4 +217,41 @@ async fn a_message_is_answered_once_at_a_time() {
         threads.send("ann", "t1", &bad, &accounts, answerer),
         Err(Error::Failure("invalid_question"))
     ));
+}
+
+#[tokio::test]
+async fn a_message_past_the_longest_is_refused_and_one_at_it_is_kept_whole() {
+    let (_dir, store) = store();
+    let threads = Arc::new(Threads::new(Tasks::new(Arc::clone(&store))));
+    let accounts = no_accounts();
+    let new = new_thread("ask", Some("account:openrouter"));
+    threads.create("ann", &new, None, "t1", accounts.as_ref()).unwrap();
+    let answerer: Answerer = Arc::new(|_question| {
+        Box::pin(async {
+            Ok(Answer {
+                parts: vec![Part::Text { text: "Read.".into() }],
+                scope: None,
+                line: None,
+                depends: None,
+                drew_on: Vec::new(),
+            })
+        })
+    });
+    let post = |letters: usize| {
+        let message = Outgoing {
+            text: "é".repeat(letters),
+            operation_id: OP.into(),
+            context: vec![],
+            choice: Some(ModelChoice::account("account:openrouter")),
+        };
+        threads.send("ann", "t1", &message, &accounts, Arc::clone(&answerer))
+    };
+    assert!(matches!(post(12_001), Err(Error::Failure("ai_message_too_long"))));
+    let kept = post(12_000).unwrap();
+    assert_eq!(
+        kept.message.parts,
+        [Part::Text {
+            text: "é".repeat(12_000)
+        }]
+    );
 }

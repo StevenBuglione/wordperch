@@ -15,6 +15,7 @@ use super::shelving;
 use crate::Services;
 use crate::api::account::Stop;
 use crate::api::browse::DEFAULT_WPM;
+use crate::api::changes::Change;
 use crate::api::{Api, catalog, diagnostics, served};
 
 const LOOK: Duration = Duration::from_secs(30);
@@ -67,11 +68,18 @@ pub(in crate::api) async fn round<S: Services>(api: &Arc<Api<S>>, now: i64) -> R
         .await?;
     for (principal, causes) in by_reader(due, happened) {
         let reached = reach(api, &principal).await;
-        api.db(move |store| match reached {
-            Ok(opened) => every::<S>(store, &opened, &causes, now),
-            Err(_) => store.write(|tx| S::Helpers::later(tx, &principal, now + limits::RETRY)),
-        })
-        .await?;
+        let reader = principal.clone();
+        let ran = api
+            .db(move |store| match reached {
+                Ok(opened) => every::<S>(store, &opened, &causes, now),
+                Err(_) => store
+                    .write(|tx| S::Helpers::later(tx, &principal, now + limits::RETRY))
+                    .map(|()| false),
+            })
+            .await?;
+        if ran {
+            let _nobody_waits = api.live.changed(&reader, Change::Shelf);
+        }
     }
     Ok(())
 }
@@ -190,25 +198,25 @@ fn tell<S: Services>(db: &Connection, helper: &str, principal: &str, message: &M
     S::LibraryInbox::post(db, &post, now)
 }
 
-fn every<S: Services>(store: &Store, opened: &Opened, causes: &[Cause], now: i64) -> Result<()> {
-    let failed = causes
-        .iter()
-        .filter(|one| turn::<S>(store, opened, one, now).is_err())
-        .count();
+fn every<S: Services>(store: &Store, opened: &Opened, causes: &[Cause], now: i64) -> Result<bool> {
+    let turns: Vec<_> = causes.iter().map(|one| turn::<S>(store, opened, one, now)).collect();
+    let ran = turns.iter().any(|turn| matches!(turn, Ok(true)));
+    let failed = turns.iter().filter(|turn| turn.is_err()).count();
     if failed == 0 {
-        return Ok(());
+        return Ok(ran);
     }
     tracing::warn!(failed, "helpers of a reader are tried again later");
     let principal = &opened.reader.grant.id;
-    store.write(|tx| S::Helpers::later(tx, principal, now + limits::RETRY))
+    store.write(|tx| S::Helpers::later(tx, principal, now + limits::RETRY))?;
+    Ok(ran)
 }
 
-fn turn<S: Services>(store: &Store, opened: &Opened, cause: &Cause, now: i64) -> Result<()> {
+fn turn<S: Services>(store: &Store, opened: &Opened, cause: &Cause, now: i64) -> Result<bool> {
     let Some(causing) = causing(cause) else {
-        return Ok(());
+        return Ok(false);
     };
     let Some(turn) = store.read(|db| tried::<S>(db, opened, cause, now))? else {
-        return Ok(());
+        return Ok(false);
     };
     let settle = Settle {
         helper: causing.helper,
@@ -220,9 +228,12 @@ fn turn<S: Services>(store: &Store, opened: &Opened, cause: &Cause, now: i64) ->
         now,
     };
     store.write(|tx| match shelving::settle::<S>(tx, settle)? {
-        Ok(Settled::Now {
-            message: Some(message), ..
-        }) => tell::<S>(tx, causing.helper, causing.principal, &message, now),
-        Ok(Settled::Now { message: None, .. } | Settled::Before { .. } | Settled::Quiet) | Err(_) => Ok(()),
+        Ok(Settled::Now { message, .. }) => {
+            if let Some(message) = message {
+                tell::<S>(tx, causing.helper, causing.principal, &message, now)?;
+            }
+            Ok(true)
+        }
+        Ok(Settled::Before { .. } | Settled::Quiet) | Err(_) => Ok(false),
     })
 }

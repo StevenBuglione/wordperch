@@ -11,7 +11,8 @@
 
 `run` starts the tests side by side and prints how long each took and how many it skipped. It finds test_*.py, *.test.mjs
 and Go tests by name, so a new one runs without being listed. With --clone a skipped test fails, because no other part of
-the gate can run it. Node and Go come from Nix where they aren't installed; on a
+the gate can run it. A check that ends with code 77 can't run here, and says why: it is named as not run. With --every
+it fails instead, so the gate never passes without it. Node and Go come from Nix where they aren't installed; on a
 builder with neither, their tests are named as not run. tools/dev/flutter-gate runs the plain and --server ones, and
 tools/dev/main-gate the --clone ones and, in two parts, the --browser ones.
 """
@@ -36,6 +37,7 @@ NAMED = re.compile(r"(^|/)(test_[^/]+\.py|[^/]+_test\.(py|go|dart)|[^/]+\.test\.
                    r"|^tests/integration/")
 BUILT = {".git", ".dart_tool", "build", "node_modules", "target", "__pycache__", ".gradle", "Pods"}
 LIMIT = 900
+CANT_RUN = 77
 # The lists in the table that each option for a browser runs.
 BROWSERS = {"browser": ("reader", "browser"), "app-browser": ("browser",), "reader": ("reader",)}
 DART = "apps/flutter/test/"
@@ -200,6 +202,7 @@ def main():
     where.add_argument("--server", dest="group", action="store_const", const="server")
     for option in BROWSERS:
         where.add_argument(f"--{option}", dest="group", action="store_const", const=option)
+    parser.add_argument("--every", action="store_true", help="fail when a check can't run on this machine")
     options = parser.parse_args()
     tests = Tests(ROOT)
     problems = list(tests.problems())
@@ -208,11 +211,20 @@ def main():
     if options.action == "check" or problems:
         print(f"test-files: {len(tests.all)} test files, {len(problems)} problems")
         return 1 if problems else 0
-    failed = []
+    if "reader" in BROWSERS.get(options.group, ()):
+        page = subprocess.run([sys.executable, ROOT / "apps/flutter/tool/built_from.py", "check",
+                               ROOT / "apps/flutter/build/reader"], stderr=subprocess.PIPE, text=True)
+        if page.returncode:
+            sys.exit(f"test-files: {page.stderr.strip()}")
+    failed, missed = [], []
     with tempfile.TemporaryDirectory(prefix="wordperch-test-files-") as home:
         work, absent = jobs(tests, options.group, home)
         with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
             for name, code, seconds, skipped, output in pool.map(run, work):
+                if code == CANT_RUN and not options.every:
+                    missed.append(name)
+                    print(f"NOT RUN         {name}: {output.strip()}", flush=True)
+                    continue
                 if skipped and options.group == "clone":
                     code, output = 1, output + "\nNo other part of the gate can run what it skipped."
                 note = ", {} skipped here{}{}".format(*skipped.partition("; ")) if skipped else ""
@@ -224,7 +236,8 @@ def main():
                     print("".join(f"          {line}\n" for line in output.splitlines()), end="")
     for name in absent:
         print(f"not run         {name}: this machine has neither its language nor Nix")
-    print(f"test-files: {len(work) - len(failed)} of {len(work)} passed")
+    print(f"test-files: {len(work) - len(failed) - len(missed)} of {len(work)} passed"
+          + (f", {len(missed)} not run here" if missed else ""))
     if failed:
         print(f"test-files: failed: {' '.join(failed)}", file=sys.stderr)
     return 1 if failed else 0

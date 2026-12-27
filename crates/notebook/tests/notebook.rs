@@ -19,6 +19,8 @@ mod journals;
 mod markdown;
 #[path = "notebook/measuring.rs"]
 mod measuring;
+#[path = "notebook/pairs.rs"]
+mod pairs;
 #[path = "notebook/places.rs"]
 mod places;
 #[path = "notebook/quiet.rs"]
@@ -27,6 +29,8 @@ mod quiet;
 mod random;
 #[path = "notebook/reading.rs"]
 mod reading;
+#[path = "notebook/recalling.rs"]
+mod recalling;
 #[path = "notebook/replaying.rs"]
 mod replaying;
 #[path = "notebook/tidying.rs"]

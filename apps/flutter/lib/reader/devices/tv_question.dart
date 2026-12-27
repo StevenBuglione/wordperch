@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/remote.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -320,11 +321,14 @@ class _TvTurnPageState extends State<TvTurnPage> {
       _problem = null;
     });
     try {
-      await RemoteControl(widget.session.api).answer(widget.tv.id, yes: yes);
+      await holdPage(
+        context,
+        () => RemoteControl(widget.session.api).answer(widget.tv.id, yes: yes),
+      );
       if (!mounted) return;
       if (yes) Haptics.success();
       widget.done();
-      Navigator.pop(context);
+      leavePage(context);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {

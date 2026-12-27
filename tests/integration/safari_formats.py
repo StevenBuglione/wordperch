@@ -7,6 +7,7 @@ right length and moves to a chapter. It doesn't show that anything is heard. The
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import base64
 import json
 import queue
 import re
@@ -15,16 +16,21 @@ import sys
 import threading
 
 TALES = Path(__file__).resolve().parents[1] / "fixtures/audiobooks"
-TYPES = {"m4b": "audio/mp4", "m4a": "audio/mp4", "mp3": "audio/mpeg", "flac": "audio/flac", "ogg": "audio/ogg",
+TYPES = {"m4b": "audio/mp4", "m4a": "audio/mp4", "mp3": "audio/mpeg", "flac": "audio/flac",
+         "ogg": "audio/ogg; codecs=vorbis",
          "opus": "audio/ogg; codecs=opus"}
+# What the reader itself opens when a browser's answer can't be trusted, in the way it opens it.
+SILENT = {name: f"data:{TYPES[name].split(';')[0]};base64,"
+          + base64.b64encode((Path(__file__).resolve().parents[2] / f"apps/flutter/assets/quiet.{name}").read_bytes()).decode()
+          for name in ("m4a", "ogg", "opus")}
 PAGE = """<!DOCTYPE html><meta name="viewport" content="width=device-width"><h1>WordPerch sounds</h1><script>
-const types = %s, wait = (a, name) => new Promise(done => {
+const types = %s, silent = %s, wait = (a, name) => new Promise(done => {
   const end = said => { clearTimeout(late); done(said); }, late = setTimeout(() => done('nothing after 10 s'), 10000);
   a.addEventListener(name, () => end(''), {once: true});
   a.addEventListener('error', () => end('error ' + (a.error?.code ?? '') + ' ' + (a.error?.message ?? '')), {once: true});
 });
 (async () => {
-  const found = {browser: navigator.userAgent, formats: {}};
+  const found = {browser: navigator.userAgent, formats: {}, silent: {}};
   for (const [name, type] of Object.entries(types)) {
     const a = document.createElement('audio'), said = {claims: a.canPlayType(type)};
     a.preload = 'auto';
@@ -41,9 +47,18 @@ const types = %s, wait = (a, name) => new Promise(done => {
     }
     found.formats[name] = said;
   }
+  for (const [name, address] of Object.entries(silent)) {
+    const a = document.createElement('audio');
+    a.muted = true;
+    a.preload = 'metadata';
+    const opened = wait(a, 'loadedmetadata'), began = performance.now();
+    a.src = address;
+    a.load();
+    found.silent[name] = {problem: await opened, ms: Math.round(performance.now() - began)};
+  }
   await fetch('/said', {method: 'POST', body: JSON.stringify(found)});
 })();
-</script>""" % json.dumps(TYPES)
+</script>""" % (json.dumps(TYPES), json.dumps(SILENT))
 answers = queue.Queue()
 
 
@@ -85,6 +100,8 @@ def main():
     for name, one in said["formats"].items():
         well = not one["problem"] and abs((one["length"] or 0) - 12) < 1 and abs(one["at"] - 9.5) < .5
         print("ok " if well else "NOT", name, one)
+    for name, one in said["silent"].items():
+        print("silent", name, one)
 
 
 if __name__ == "__main__":

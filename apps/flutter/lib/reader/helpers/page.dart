@@ -8,6 +8,7 @@ import '../../domain/helper_words.dart';
 import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/riding_title.dart';
 import '../components.dart';
 import '../front/group_light.dart';
@@ -41,6 +42,7 @@ class _HelperPageState extends State<HelperPage> {
   late Helper? _helper = widget.ready;
   Object? _problem;
   bool _busy = false, _pressing = false;
+  int _asked = 0;
 
   LibrarySession get session => widget.session;
   HelperDesk get _desk => session.helpers;
@@ -63,21 +65,23 @@ class _HelperPageState extends State<HelperPage> {
   }
 
   Future<void> _load() async {
+    final asked = ++_asked;
     try {
       final found = await _desk.page(widget.id);
-      if (!mounted) return;
+      if (!mounted || asked != _asked) return;
       setState(() {
         _helper = found;
         _problem = null;
       });
     } on Object catch (error) {
-      if (mounted) setState(() => _problem = error);
+      if (mounted && asked == _asked) setState(() => _problem = error);
     }
   }
 
   Future<void> _do(Future<Helper> Function() change) async {
     if (_busy) return;
     _busy = true;
+    _asked++;
     try {
       final found = await change();
       if (mounted) setState(() => _helper = found);
@@ -123,8 +127,8 @@ class _HelperPageState extends State<HelperPage> {
     }
     try {
       _busy = true;
-      await _desk.remove(widget.id);
-      if (mounted) Navigator.pop(context);
+      await holdPage(context, () => _desk.remove(widget.id));
+      if (mounted) leavePage(context);
     } on Object catch (error) {
       _busy = false;
       if (mounted) toast(context, helperProblem(context, error));

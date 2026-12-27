@@ -9,6 +9,7 @@ import '../../ui/couch/button.dart';
 import '../../ui/couch/notice.dart';
 import '../../ui/couch/people.dart';
 import '../../ui/couch/standing.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../cover_wall.dart';
@@ -288,7 +289,7 @@ class _IsItYouState extends State<IsItYou> {
         setState(() => _state = _Ask.refused);
       case TurnReply.gone:
         showCouchNotice(context, context.words.whoGone(widget.person.name));
-        Navigator.pop(context);
+        leavePage(context);
     }
   }
 

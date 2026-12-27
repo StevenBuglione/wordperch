@@ -138,3 +138,20 @@ async fn a_helper_that_cannot_be_settled_holds_up_nobody_else() {
     shelves.at(due + 300).await;
     assert_eq!(shelves.count("helper_run"), 2);
 }
+
+#[tokio::test]
+async fn an_open_page_hears_that_a_helper_ran() {
+    let shelves = Shelves::new().await;
+    shelves.keep("sunday-pick", json!([]), 1).await;
+    let live = &shelves.stocked.linked.house.server.live;
+    let (page, other) = (live.reader(&shelves.stocked.ada), live.reader("somebody-else"));
+    let (known, theirs) = (live.mark(&page), live.mark(&other));
+    let due = shelves.next();
+    shelves.at(due - 1).await;
+    assert_eq!(live.mark(&page), known);
+    shelves.at(due).await;
+    let heard = live.mark(&page);
+    assert_ne!(heard, known);
+    shelves.at(due + 30).await;
+    assert_eq!((live.mark(&page), live.mark(&other)), (heard, theirs));
+}

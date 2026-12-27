@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/remote.dart';
 import '../../kit.dart';
 import '../../ui/haptics.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -46,7 +47,10 @@ class _TvPassageNoteState extends State<TvPassageNote> {
     setState(() => _saving = true);
     final notes = widget.session.notes, w = context.words;
     try {
-      final saved = await widget.anchor.note(notes, _note.text);
+      final saved = await holdPage(
+        context,
+        () => widget.anchor.note(notes, _note.text),
+      );
       if (!mounted) return;
       Haptics.success();
       toast(
@@ -55,7 +59,7 @@ class _TvPassageNoteState extends State<TvPassageNote> {
             ? w.readerNoteSavedOnDevice
             : w.tvRemoteNoteSaved,
       );
-      Navigator.pop(context);
+      leavePage(context);
     } on Object catch (e) {
       if (!mounted) return;
       toast(context, humanError(e));

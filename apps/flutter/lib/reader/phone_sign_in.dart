@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
+import '../ui/whole_label.dart';
 import 'i18n/language.dart';
 import 'perch/look.dart';
 import 'settings/form_sheet.dart';
@@ -8,8 +9,10 @@ import 'settings/form_sheet.dart';
 InputDecoration phoneCredential(BuildContext context, String label) {
   if (PerchLook.on(context)) return perchFace(label, perchQuiet(context));
   final tone = Tones.of(context);
+  final (plain, whole) = WholeLabel.of(context, label);
   return InputDecoration(
-    labelText: label,
+    labelText: plain,
+    label: whole,
     labelStyle: type(17, color: tone.secondary, tracking: -.24),
     floatingLabelStyle: type(17, color: tone.accent),
     filled: false,

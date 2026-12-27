@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/listening_dock.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
+import 'package:wordperch_playground/reader/tv/pause/view.dart';
 import 'package:wordperch_playground/reader/watch/open.dart';
 import 'package:wordperch_playground/reader/watch/phone_rows.dart';
 import 'package:wordperch_playground/reader/watch/picture.dart';
@@ -307,6 +308,39 @@ void main() {
       await scene.tester.pump(const Duration(seconds: 11));
       await scene.tour.settle();
       expect(scene.player.opened.last.path, endsWith('brass-2.mp4'));
+    });
+
+    _visit('says that a trailer is paused', tv: true, (scene) async {
+      await scene.play('lamp', trailer: true);
+      scene.player.becomes(FilmState.playing, at: const Duration(seconds: 5));
+      await scene.tour.settle(4);
+      expect(find.byType(PauseView), findsNothing);
+      await scene.press(LogicalKeyboardKey.select);
+      final view = find.byType(PauseView);
+      Finder told(String words) =>
+          find.descendant(of: view, matching: find.text(words));
+      for (final words in ['Trailer', 'The Lamp Room', '0:05']) {
+        expect(told(words), findsOneWidget, reason: words);
+      }
+      expect(told('Info'), findsNothing);
+      await scene.press(LogicalKeyboardKey.arrowDown);
+      await scene.press(LogicalKeyboardKey.select);
+      expect(scene.player.state, FilmState.playing);
+      expect(view, findsNothing);
+      expect(scene.server.reports, isEmpty);
+    });
+
+    _visit('never offers the episode that just ended', tv: true, (scene) async {
+      await scene.play('brass-3');
+      Iterable<String> going() => scene.session.films.going.map((o) => o.work);
+      expect(going(), contains('brass-3'));
+      scene.player.becomes(FilmState.ended);
+      scene.server.places.remove('brass-3');
+      await scene.tour.settle(2);
+      await scene.tester.pump(const Duration(seconds: 11));
+      await scene.tour.settle();
+      expect(scene.player.opened.last.path, endsWith('brass-4.mp4'));
+      expect(going(), isNot(contains('brass-3')));
     });
 
     _visit('Back stops the next episode', tv: true, (scene) async {
@@ -657,7 +691,7 @@ void main() {
 
     _visit('opens a series at the episode to watch', (scene) async {
       await scene.film('brass');
-      await scene.tour.tapStarting('Resume S1 E3');
+      await scene.tour.tapStarting('Resume S1, E3');
       expect(scene.player.opened.single.path, endsWith('brass-3.mp4'));
     });
 

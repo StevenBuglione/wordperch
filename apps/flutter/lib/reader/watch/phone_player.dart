@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,10 +17,14 @@ import '../front/parts.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../live/clear.dart' show Measured;
-import 'film_on_tv.dart';
-import 'film_outside.dart';
+import 'film_face.dart';
+import 'film_route.dart';
+import 'film_run.dart';
 import 'film_screen.dart';
+import 'film_seat.dart';
+import 'film_stage.dart';
 import 'next_card.dart';
+import 'picture.dart';
 import 'play_on_tv.dart';
 import 'round_key.dart';
 import 'seek_line.dart';
@@ -30,33 +35,29 @@ class PhonePlayer extends StatefulWidget {
   const PhonePlayer(
     this.session,
     this.card,
-    this.watching, {
+    this.run, {
     this.trailer = false,
     this.beginning = false,
+    this.runs = false,
     this.from,
     super.key,
   });
   final LibrarySession session;
   final VideoCard card;
-  final Watching watching;
-  final bool trailer, beginning;
+  final FilmRun run;
+  final bool trailer, beginning, runs;
   final Duration? from;
 
   @override
   State<PhonePlayer> createState() => _PhonePlayerState();
 }
 
-class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
-  Watching get watching => widget.watching;
+class _PhonePlayerState extends State<PhonePlayer> {
+  Watching get watching => widget.run.watching;
   final _node = FocusNode(debugLabel: 'the film');
-  late final _outside = FilmOutside(
-    FilmOnTv(watching, resume: () => unawaited(watching.resume())),
-    widget.session.films,
-    widget.session.sounding,
-  );
-  bool _shown = true, _away = false;
+  bool _shown = true;
   Timer? _rest;
-  bool _held = false;
+  bool _held = false, _minimized = false;
   final _footHeight = ValueNotifier<double>(0);
 
   static const _patience = Duration(seconds: 4);
@@ -65,58 +66,32 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    widget.session.sounding
-      ..hush()
-      ..addListener(_yield);
     watching.addListener(_changed);
-    unawaited(
-      watching.start(
+    if (!widget.runs) {
+      widget.run.start(
         widget.card,
         trailer: widget.trailer,
         beginning: widget.beginning,
-        at: widget.from,
-      ),
-    );
+        from: widget.from,
+      );
+    }
     _wait();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _outside.speak(context.words);
+    widget.run.speak(context.words);
   }
 
   @override
   void dispose() {
-    _outside.dispose();
-    widget.session.sounding.removeListener(_yield);
-    WidgetsBinding.instance.removeObserver(this);
     _rest?.cancel();
-    watching
-      ..removeListener(_changed)
-      ..dispose();
+    watching.removeListener(_changed);
+    if (!_minimized) unawaited(widget.run.close());
     _node.dispose();
     _footHeight.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _away = false;
-      case AppLifecycleState.hidden || AppLifecycleState.paused:
-        if (_away) return;
-        _away = true;
-        unawaited(watching.pause());
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        return;
-    }
-  }
-
-  void _yield() {
-    if (widget.session.sounding.on) unawaited(watching.pause());
   }
 
   void _changed() {
@@ -151,6 +126,32 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     if (went && mounted) _leave();
   }
 
+  void _pull(DragStartDetails _) {
+    if (!widget.run.minimizes) return;
+    FilmRoute.of(
+      context,
+    )?.pull(FilmStage.travel(context, FilmFace.shapeOf(watching.player)));
+  }
+
+  void _pulled([DragEndDetails? drag]) {
+    final route = FilmRoute.of(context);
+    if (route == null || !route.pulled) return;
+    if (route.release(drag?.primaryVelocity ?? 0)) _minimize();
+  }
+
+  void _minimize() {
+    final route = FilmRoute.of(context);
+    if (route == null || !route.isCurrent || !widget.run.minimizes) return;
+    Haptics.press();
+    _minimized = true;
+    final screen = MediaQuery.sizeOf(context);
+    widget.run.minimize(
+      upright:
+          !kIsWeb && screen.width > screen.height && screen.shortestSide < 500,
+    );
+    route.drop();
+  }
+
   void _tap() {
     if (_shown && MediaQuery.accessibleNavigationOf(context)) return;
     setState(() => _shown = !_shown);
@@ -169,7 +170,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
       case LogicalKeyboardKey.escape:
         _leave();
       case LogicalKeyboardKey.space || LogicalKeyboardKey.mediaPlayPause:
-        if (event is KeyDownEvent) _does(watching.toggle);
+        if (event is KeyDownEvent) _does(widget.run.toggle);
       case LogicalKeyboardKey.arrowLeft:
         _does(() => watching.step(-1));
       case LogicalKeyboardKey.arrowRight:
@@ -187,23 +188,34 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     child: ToneScope(
       Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.dark,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: Colors.transparent,
         body: Focus(
           focusNode: _node,
           autofocus: true,
           onKeyEvent: _key,
           child: ListenableBuilder(
             listenable: watching,
-            builder: (context, _) => Stack(
-              fit: StackFit.expand,
-              children: [
-                GestureDetector(
+            builder: (context, _) => GestureDetector(
+              excludeFromSemantics: true,
+              onVerticalDragStart: _pull,
+              onVerticalDragUpdate: (drag) =>
+                  FilmRoute.of(context)?.drag(drag.delta.dy),
+              onVerticalDragEnd: _pulled,
+              onVerticalDragCancel: _pulled,
+              child: FilmStage(
+                shape: FilmFace.shapeOf(watching.player),
+                picture: FilmFace.stage(watching.player, widget.run.hands),
+                still: FilmPicture.wide(
+                  widget.session.films,
+                  watching.card ?? widget.card,
+                  width: FilmFrame.drawn,
+                ),
+                touch: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _tap,
-                  child: FilmScreen(watching.player),
                 ),
-                ..._over(context),
-              ],
+                over: _over(context),
+              ),
             ),
           ),
         ),
@@ -221,7 +233,18 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     final close = Positioned(
       top: top,
       left: side,
-      child: RoundKey(context.words.commonClose, Icons.close, _leave),
+      child: Row(
+        spacing: 10,
+        children: [
+          if (!widget.trailer && FilmRoute.of(context) != null)
+            RoundKey(
+              context.words.watchMinimize,
+              Icons.keyboard_arrow_down,
+              _minimize,
+            ),
+          RoundKey(context.words.commonClose, Icons.close, _leave),
+        ],
+      ),
     );
     if (state == FilmState.failed) {
       return [
@@ -238,7 +261,9 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     }
     if (watching.over && next != null) {
       return [
-        const IgnorePointer(child: ColoredBox(color: Color(0xb3000000))),
+        const IgnorePointer(
+          child: BesideGlass(ColoredBox(color: Color(0xb3000000))),
+        ),
         Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(24, top + 60, 24, edge.bottom + 24),
@@ -265,7 +290,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
     final low = edge.bottom + (wide ? 10.0 : 22.0);
     return [
       if (state == FilmState.opening || state == FilmState.waiting)
-        const IgnorePointer(child: FilmWaits(44)),
+        const IgnorePointer(child: BesideGlass(FilmWaits(44))),
       IgnorePointer(
         ignoring: !_shown,
         child: ExcludeSemantics(
@@ -309,7 +334,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
             child: child!,
           ),
           child: IgnorePointer(
-            child: Center(child: FilmLine(line, wide ? 22 : 19)),
+            child: BesideGlass(Center(child: FilmLine(line, wide ? 22 : 19))),
           ),
         ),
     ];
@@ -340,7 +365,7 @@ class _PhonePlayerState extends State<PhonePlayer> with WidgetsBindingObserver {
               child: PhoneTransport(
                 playing ? words.readerPlaybackPause : words.settingsPlay,
                 playing ? TransportMark.pause : TransportMark.play,
-                () => _does(watching.toggle),
+                () => _does(widget.run.toggle),
                 size: big * .46,
               ),
             ),

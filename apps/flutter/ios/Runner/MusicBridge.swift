@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import Flutter
 import MediaPlayer
@@ -32,6 +33,10 @@ final class MusicBridge {
   private func handle(_ call: FlutterMethodCall, _ reply: @escaping FlutterResult) {
     if call.method == "othersPlaying" {
       reply(AVAudioSession.sharedInstance().isOtherAudioPlaying && !Self.sounding)
+      return
+    }
+    if call.method == "known" {
+      reply(((call.arguments as? [String: Any])?["type"] as? String).flatMap(Self.known))
       return
     }
     guard let values = call.arguments as? [String: Any], let id = values["player"] as? Int else {
@@ -77,6 +82,19 @@ final class MusicBridge {
       return
     }
     reply(nil)
+  }
+
+  private static func known(_ type: String) -> Bool? {
+    let codecs: [String: AudioFormatID] = [
+      "audio/ogg; codecs=opus": kAudioFormatOpus, "audio/ogg; codecs=vorbis": 0x766F_7262,
+    ]
+    guard let codec = codecs[type] else { return nil }
+    let property = kAudioFormatProperty_DecodeFormatIDs
+    var size: UInt32 = 0
+    guard AudioFormatGetPropertyInfo(property, 0, nil, &size) == noErr, size > 0 else { return nil }
+    var decoded = [AudioFormatID](repeating: 0, count: Int(size) / MemoryLayout<AudioFormatID>.size)
+    guard AudioFormatGetProperty(property, 0, nil, &size, &decoded) == noErr else { return nil }
+    return decoded.contains(codec)
   }
 
   private func openSession() {

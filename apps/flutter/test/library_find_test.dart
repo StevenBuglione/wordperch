@@ -344,6 +344,22 @@ void main() {
     expect(_titles(find), ['Harbour']);
   });
 
+  testWidgets('a collection without a connection finds its own kept books', (
+    tester,
+  ) async {
+    final harbour = _kept('Harbour', 'Mae Linden');
+    final session = _Session()
+      ..catalog.away = true
+      ..downloads = _Downloads([harbour, _kept('Anchor', 'Mae Linden')]);
+    final find = start(
+      session,
+      FindIn.shelf('all', shelf: 'winter', shown: [harbour.book]),
+    )..type('linden', now: true);
+    await tester.pump();
+    expect(_titles(find), ['Harbour']);
+    expect(find.found!.kept, isTrue);
+  });
+
   testWidgets('clearing returns to the same place in the list', (tester) async {
     final scroll = ScrollController(), session = _Session();
     addTearDown(scroll.dispose);

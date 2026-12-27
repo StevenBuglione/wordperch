@@ -53,7 +53,7 @@ class BookSeries extends StatelessWidget {
         _Volume(
           session,
           book,
-          book.volumeNumber ?? '${i + 1}',
+          books.numberAt(i),
           standing: placeStanding(context, book.id == here.id ? here : book),
           here: book.id == here.id,
           open: open,
@@ -73,7 +73,7 @@ class _Volume extends StatelessWidget {
   });
   final LibrarySession session;
   final CatalogBook book;
-  final String number;
+  final String? number;
   final String? standing;
   final bool here;
   final BookAction open;
@@ -97,7 +97,7 @@ class _Volume extends StatelessWidget {
             ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 18),
               child: text(
-                number,
+                number ?? '',
                 PhoneText.body.size,
                 color: here ? tone.ink : tone.coverCaption,
                 weight: FontWeight.w600,
@@ -144,7 +144,7 @@ class _Volume extends StatelessWidget {
           : CoverPress(
               session,
               book,
-              [number, book.title, ?standing].join(', '),
+              [?number, book.title, ?standing].join(', '),
               () => open(book),
               line,
               radius: UiCorner.cell,

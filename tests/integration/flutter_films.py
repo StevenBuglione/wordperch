@@ -22,7 +22,7 @@ from flutter_reader import accessible, button, click, note_errors, sign_in
 ROOT = Path(__file__).resolve().parents[2]
 FILM = ROOT / "tests/fixtures/films/walk.mp4"
 PLUGIN = "wordperch-video-files"
-PLACE, THUMB, SECONDS_AHEAD = "Place in the film", 22, 45
+PLACE, THUMB, SECONDS_AHEAD = "Place in the film", 22, 30
 NAME, LENGTH = "The Long Walk", 100
 VIDEO = """() => {
     const seen = root => [...root.querySelectorAll('*')].flatMap(e => e.shadowRoot ? [e, ...seen(e.shadowRoot)] : [e])
@@ -31,6 +31,18 @@ VIDEO = """() => {
                     wide: film.videoWidth, frames: film.getVideoPlaybackQuality?.().totalVideoFrames ?? 0,
                     problem: film.error?.message}
 }"""
+
+WATCH = """() => {
+    const seen = root => [...root.querySelectorAll('*')].flatMap(e => e.shadowRoot ? [e, ...seen(e.shadowRoot)] : [e])
+    const film = seen(document).find(e => e.tagName === 'VIDEO'), log = window.heldUp = {events: []}
+    for (const name of ['pause', 'waiting', 'stalled', 'emptied', 'seeking'])
+        film.addEventListener(name, () => log.events.push(name))
+    const at = film.currentTime, since = performance.now()
+    log.behind = () => performance.now() - since - (film.currentTime - at) * 1000
+    log.same = () => seen(document).filter(e => e.tagName === 'VIDEO').every(e => e === film) && film.isConnected
+    log.box = () => film.getBoundingClientRect().toJSON()
+}"""
+HELD_UP = "() => ({events: heldUp.events, behind: heldUp.behind(), same: heldUp.same(), box: heldUp.box()})"
 
 
 def until(what, look, seconds=20):
@@ -187,6 +199,45 @@ class Screen:
             return said and abs(int(said) - at // 5 * 5) <= (5 if at % 5 < 1 or at % 5 > 4 else 0) and said
         return until("shown the subtitles of this moment", look)
 
+    def minimizes(self):
+        """The film shrinks into the bar and runs on through tabs and pages, one element that never stops, and back."""
+        page = self.page
+        page.evaluate(WATCH)
+        self.shown()
+        full = page.evaluate(HELD_UP)["box"]
+        click(page, "Minimize")
+        bar = page.get_by_role("button", name=re.compile("^Open Player, "))
+        expect(bar).to_be_visible()
+        page.wait_for_timeout(900)
+        self.shot("minimized")
+        small = page.evaluate(HELD_UP)["box"]
+        assert small["width"] < full["width"] / 3 and small["y"] > self.size[1] * .7, (full, small)
+        for tab in ("Home", "Library", "Notebook", "Library"):
+            page.get_by_role("tab", name=tab, exact=True).or_(button(page, tab)).first.click()
+            page.wait_for_timeout(900)
+            expect(bar).to_be_visible()
+        self.shot("minimized-elsewhere")
+        page.get_by_role("tab", name="Chats", exact=True).or_(button(page, "Chats")).first.click()
+        page.wait_for_timeout(900)
+        expect(bar).to_be_visible()
+        self.shot("minimized-in-chats")
+        held = page.evaluate(HELD_UP)
+        assert not {"pause", "emptied", "seeking"} & set(held["events"]) and abs(held["behind"]) < 150, held
+        click(page, "Pause")
+        until("paused in the bar", lambda: self.film()["paused"])
+        click(page, "Play")
+        until("went on in the bar", lambda: not self.film()["paused"])
+        page.wait_for_timeout(600)
+        bar.click()
+        self.shown()
+        page.wait_for_timeout(900)
+        self.shot("full-size-again")
+        after = page.evaluate(HELD_UP)
+        assert after["same"] and after["events"].count("pause") == 1, after
+        assert not {"emptied", "seeking"} & set(after["events"]), after
+        assert abs(after["box"]["width"] - full["width"]) < 2, (full, after)
+        return f"the film's clock was {held['behind']:.0f} ms behind after shrinking and five tabs"
+
     def turn(self):
         """Lays a phone on its side. The film goes on and fills the new height."""
         if self.size[0] < self.size[1]:
@@ -207,6 +258,8 @@ def goes_on(starts, follows, wp, work, size, pictures):
         began = first.plays_from(0, 12)
         assert began["wide"] == 256, began
         first.shot("plays")
+
+        print(first.engine, "minimized", first.minimizes(), flush=True)
 
         first.shown()
         click(first.page, "Subtitles")

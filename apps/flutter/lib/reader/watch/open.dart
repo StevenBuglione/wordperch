@@ -6,7 +6,6 @@ import '../../data/api.dart';
 import '../../data/films.dart';
 import '../../data/remote.dart';
 import '../../data/watching.dart';
-import '../../kit.dart';
 import '../../ui/glass_menu.dart';
 import '../collection_chrome.dart';
 import '../components.dart';
@@ -16,7 +15,10 @@ import '../shelves.dart';
 import 'couch_film.dart';
 import 'couch_player.dart';
 import 'film_desk.dart';
+import 'film_face.dart';
 import 'film_panels.dart' show FilmExit;
+import 'film_route.dart';
+import 'film_run.dart';
 import 'inline_player.dart';
 import 'phone_film.dart';
 import 'phone_player.dart';
@@ -48,41 +50,66 @@ Future<void> playFilm(
   BookAction book, {
   bool trailer = false,
   bool beginning = false,
+  bool rises = false,
   Duration? from,
   String? on,
 }) async {
   final couch = displayOf(context).couch;
+  if (session.filmRun.value case final run?) {
+    if (trailer) {
+      unawaited(run.watching.pause());
+    } else if (!beginning &&
+        from == null &&
+        run.watching.card?.work == card.work) {
+      return openRun(context, session, run);
+    } else {
+      unawaited(run.close());
+    }
+  }
   final player =
       session.films.player?.call() ??
       makeFilmPlayer(session.films.subtitlesOf, couch: couch);
   final watching = Watching(session.films, player);
-  Widget page(BuildContext _) => couch
-      ? CouchPlayer(
-          session,
-          card,
-          watching,
-          trailer: trailer,
-          beginning: beginning,
-          from: from,
-        )
-      : PhonePlayer(
-          session,
-          card,
-          watching,
-          trailer: trailer,
-          beginning: beginning,
-          from: from,
-        );
-  final exit = await Navigator.of(context, rootNavigator: true).push<FilmExit>(
-    PageRouteBuilder(
+  final Route<FilmExit> route;
+  if (couch) {
+    route = PageRouteBuilder(
       settings: const RouteSettings(name: 'film'),
-      transitionDuration: motion(context, couch ? 0 : 280),
-      reverseTransitionDuration: motion(context, couch ? 0 : 220),
-      pageBuilder: (context, _, _) => page(context),
-      transitionsBuilder: (_, shown, _, child) =>
-          couch ? child : FadeTransition(opacity: shown, child: child),
-    ),
-  );
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) => CouchPlayer(
+        session,
+        card,
+        watching,
+        trailer: trailer,
+        beginning: beginning,
+        from: from,
+      ),
+    );
+  } else {
+    final run = FilmRun(session, watching);
+    if (!trailer) _pocket(context, run);
+    route = FilmRoute(
+      seats: session.filmSeats,
+      rises: rises,
+      reduced: MediaQuery.disableAnimationsOf(context),
+      landing: run.leave,
+      lifted: run.hands.lift,
+      arrived: run.sit,
+      gone: run.hands.land,
+      page: (_) => PhonePlayer(
+        session,
+        card,
+        run,
+        trailer: trailer,
+        beginning: beginning,
+        from: from,
+      ),
+    );
+  }
+  final exit = await Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push<FilmExit>(route);
   if (exit == null || !context.mounted) return;
   final last = watching.card ?? card;
   switch (exit) {
@@ -95,6 +122,38 @@ Future<void> playFilm(
       if (linked == null) return;
       book(bookOfFilm(linked));
   }
+}
+
+void _pocket(BuildContext context, FilmRun run) {
+  final overlay = Navigator.of(context, rootNavigator: true).overlay;
+  if (overlay == null) return;
+  run.hands.keep(
+    overlay,
+    (_) => FilmFace.pocket(run.watching.player, run.hands),
+  );
+}
+
+Future<void> openRun(
+  BuildContext context,
+  LibrarySession session,
+  FilmRun run,
+) async {
+  final card = run.watching.card;
+  if (card == null || !run.small || run.hands.staged) return;
+  run.expand();
+  await Navigator.of(context, rootNavigator: true).push<void>(
+    FilmRoute(
+      seats: session.filmSeats,
+      rises: true,
+      runs: true,
+      reduced: MediaQuery.disableAnimationsOf(context),
+      landing: run.leave,
+      lifted: run.hands.lift,
+      arrived: run.sit,
+      gone: run.hands.land,
+      page: (_) => PhonePlayer(session, card, run, runs: true),
+    ),
+  );
 }
 
 Future<void> watchHere(

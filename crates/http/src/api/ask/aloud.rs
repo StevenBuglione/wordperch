@@ -8,11 +8,13 @@ use wordperch_intelligence_api::rules::history::{self, History};
 use wordperch_intelligence_api::rules::spaces::KeyFilter;
 use wordperch_intelligence_api::tasks::store::{Start, Tasks as _};
 use wordperch_intelligence_api::voice::session::Question;
+use wordperch_store::Store;
 
 use super::open::{Turned, talk};
 use super::{LONGEST_QUESTION, choose, refused, scope_of};
 use crate::api::Api;
 use crate::api::account::Stop;
+use crate::api::ai::space::noted::{Noted, notes};
 use crate::api::catalog::Reader;
 use crate::api::running::{self, Calls};
 use crate::api::voice::chat;
@@ -34,11 +36,15 @@ pub(in crate::api) async fn aloud<S: Services>(
         history,
         about: None,
         known: None,
+        notes: None,
         passages: Vec::new(),
         aloud: Some(question.aloud),
         drawing: None,
     };
+    let (who, book, words) = (reader.grant.id.clone(), about.book.clone(), chat.question.clone());
+    let noted = move |store: &Store| store.read(|db| notes::<S>(db, &who, book.as_deref(), &words, Noted::Spoken));
     let Some(book) = about.book.as_deref() else {
+        chat.notes = api.db(noted).await?;
         return Ok(talk(api, reader, chat, turned).await?.text);
     };
     let (name, edition, scope) = scope_of(api, reader, book).await?;
@@ -56,6 +62,7 @@ pub(in crate::api) async fn aloud<S: Services>(
     };
     let (_ledger, known) = space.unzip();
     chat.known = known.flatten();
+    chat.notes = api.db(noted).await?;
     let tasks = running::tasks(api)?;
     let calls = Calls {
         api: Arc::clone(api),

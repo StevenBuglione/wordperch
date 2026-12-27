@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/special_day.dart';
+import '../../ui/leave_page.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -129,8 +130,8 @@ class _DaySheetState extends State<_DaySheet> {
       _problem = null;
     });
     try {
-      await work();
-      if (mounted) Navigator.pop(context, true);
+      await holdPage(context, work);
+      if (mounted) leavePage(context, true);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -249,7 +250,10 @@ class _DaySheetState extends State<_DaySheet> {
       danger: old == null
           ? null
           : (label: w.commonRemove, run: () => unawaited(_remove(old))),
-      second: (label: w.commonCancel, run: () => Navigator.pop(context)),
+      second: (
+        label: w.commonCancel,
+        run: _busy ? null : () => Navigator.pop(context),
+      ),
     );
   }
 }

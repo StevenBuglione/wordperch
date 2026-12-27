@@ -2,7 +2,7 @@
 import json
 from browser import expect, sync_playwright
 
-from flutter_reader import button, choose_tab, click, older_notes, open_reader, reading_server
+from flutter_reader import NOTE, button, choose_tab, click, older_notes, open_reader, reading_server
 
 
 def verify(engine, width, height):
@@ -36,7 +36,7 @@ def verify(engine, width, height):
                 click(page, label)
             if width < 845:
                 older_notes(page)
-            click(page, "Chapter 1 The Lantern")
+            click(page, NOTE)
             choose_tab(page, "Explain")
             expect(button(page, "About this answer")).to_be_visible()
             assert not reads

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/fit_words.dart';
 import '../../ui/motion.dart';
 import '../../ui/typography.dart';
 import 'look.dart';
@@ -46,16 +47,17 @@ class PerchHeading extends StatelessWidget {
         ),
         Semantics(
           header: true,
-          child: Text(
+          child: FitWords(
             title,
-            textAlign: TextAlign.center,
-            style: type(
+            beside: 92,
+            type(
               PhoneText.title.size,
               weight: FontWeight.w700,
               tracking: -.7,
               height: 1.16,
               color: perchPalette(context).ink,
             ),
+            align: TextAlign.center,
           ),
         ),
         if (about case final line? when !typing || !roomy)

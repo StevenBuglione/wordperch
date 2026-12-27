@@ -3,14 +3,18 @@ import 'package:flutter/widgets.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../domain/reading_pace.dart';
+import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_standing.dart';
 import 'chapter_name.dart';
 import 'facts.dart';
 import 'front/cover_faces.dart';
+import 'held_card.dart';
 import 'held_catch_up.dart';
+import 'held_facts.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listening/heard_cover.dart';
 import 'listening/heard_words.dart';
 import 'listening_dock.dart';
 import 'player_seat.dart';
@@ -32,7 +36,7 @@ enum HeldMove {
       way == null ? null : values.where((move) => move.way == way).firstOrNull;
 }
 
-class HeldBook {
+class HeldBook implements HeldFacts {
   const HeldBook(
     this.session,
     this.book,
@@ -55,8 +59,12 @@ class HeldBook {
        heard = false,
        moves = const {HeldMove.about, HeldMove.contents};
 
+  @override
+  String get title => book.title;
+  @override
   PlayerSeat get seat =>
       PlayerSeat(CoverFaces.shapeOf(session, book), heard: heard);
+  @override
   bool get offers => lines != null || moves.isNotEmpty;
 
   factory HeldBook.spot(
@@ -136,6 +144,23 @@ class HeldBook {
   final Listenable? changes;
   final HeldCatchUp? catchUp;
   final bool heard;
+
+  @override
+  Widget cover() => heard
+      ? HeardCover(session, book, PlayerSeat.cardOf(heard: true).size)
+      : BookCover(session, book, 56, cut: CoverCut.whole);
+
+  @override
+  Widget card(HeldHand hand) => HeldCard(
+    this,
+    head: hand.head,
+    shown: hand.shown,
+    across: hand.across,
+    settle: hand.settle,
+    open: hand.open,
+    choose: (move) => move.way == way ? hand.open() : hand.choose(move),
+    leave: hand.leave,
+  );
 
   List<String> told(ReaderStrings words) => [
     ...?lines?.call(words).map(Facts.joined),

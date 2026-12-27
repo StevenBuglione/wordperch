@@ -60,35 +60,36 @@ class AuthorFace extends StatelessWidget {
             _ => null,
           },
         ),
-        (context, status) => GroupLight(
+        light: (page) => GroupLight(
           session,
           switch (next?.book ?? shelf.books.firstOrNull) {
             final book? => CoverRef.of(book),
             null => null,
           },
           below: !roomy && portrait.place == PortraitPlace.across,
-          child: ListView(
-            key: PageStorageKey(('front-author', author.id)),
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.only(
-              bottom: PhoneChrome.clearanceOf(context) + 24,
-            ),
-            children: [
-              AuthorOpening(
-                session,
-                author,
-                portrait,
-                authorStanding(context, shelf),
-                status: status,
-                changes: changes,
-                beside: roomy ? _told(context, shelf, changes) : null,
-              ),
-              if (roomy)
-                ..._wide(context, shelf, next)
-              else
-                ..._sections(context, shelf, next, portrait.place, changes),
-            ],
+          child: page,
+        ),
+        (context, status) => ListView(
+          key: PageStorageKey(('front-author', author.id)),
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.only(
+            bottom: PhoneChrome.clearanceOf(context) + 24,
           ),
+          children: [
+            AuthorOpening(
+              session,
+              author,
+              portrait,
+              authorStanding(context, shelf),
+              status: status,
+              changes: changes,
+              beside: roomy ? _told(context, shelf, changes) : null,
+            ),
+            if (roomy)
+              ..._wide(context, shelf, next)
+            else
+              ..._sections(context, shelf, next, portrait.place, changes),
+          ],
         ),
       ),
     );

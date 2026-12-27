@@ -3,12 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
+import '../ui/reader_sheet.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'recording_keep.dart';
+import 'settings/form_sheet.dart';
+import 'settings/heading.dart';
+import 'settings/phone_rows.dart';
 
 String _date(BuildContext context, int seconds) =>
     _day(MaterialLocalizations.of(context), seconds);
@@ -102,16 +107,38 @@ class _LoanActions extends State<LoanActions> {
   );
 }
 
-class LoanPage extends StatefulWidget {
-  const LoanPage(this.lending, this.initial, this.changed, {super.key});
+Future<bool?> showLoans(
+  BuildContext context,
+  Lending lending,
+  BookLoans loans,
+  VoidCallback changed,
+) async {
+  ModalRoute<Object?>? sheet;
+  final given = await showPhoneFormOf<bool>(
+    context,
+    Builder(
+      builder: (context) {
+        sheet = ModalRoute.of(context);
+        return LoanSheet(lending, loans, changed);
+      },
+    ),
+  );
+  if (given != true) await sheet?.completed;
+  return given;
+}
+
+class LoanSheet extends StatefulWidget {
+  const LoanSheet(this.lending, this.initial, this.changed, {super.key});
   final Lending lending;
   final BookLoans initial;
   final VoidCallback changed;
   @override
-  State<LoanPage> createState() => _LoanPageState();
+  State<LoanSheet> createState() => _LoanSheet();
 }
 
-class _LoanPageState extends State<LoanPage> {
+class _LoanSheet extends State<LoanSheet> {
+  static const _indent = 58.0;
+
   late BookLoans data = widget.initial;
   late BorrowedCopy? borrowed = data.borrowed;
   bool busy = false;
@@ -124,10 +151,10 @@ class _LoanPageState extends State<LoanPage> {
       message = null;
     });
     try {
-      message = await write();
+      message = await holdPage(context, write);
       if (message == null) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.pop(context, true);
+        if (mounted) {
+          leavePage(context, true);
         } else {
           widget.changed();
         }
@@ -142,113 +169,127 @@ class _LoanPageState extends State<LoanPage> {
   }
 
   Widget row(IconData icon, String label, Future<String?> Function() write) =>
-      ListTile(
-        leading: WpGlyph(icon),
-        title: Text(label),
+      PhoneRow(
+        label,
+        leading: WpGlyph(icon, size: 24, color: Tones.of(context).ink),
+        disclosure: false,
         onTap: busy ? null : () => change(write),
       );
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _borrowed(BorrowedCopy loan) {
     final words = context.words, dates = MaterialLocalizations.of(context);
-    return Subpage.flowing(
-      borrowed == null ? words.libraryMenuLend : words.libraryMenuBorrowed,
-      (context) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: ListView(
-            padding: flowInsets(
-              context,
-              EdgeInsets.all(onPhone(context, UiEdge.page, 22)),
-            ),
-            children: [
-              if (borrowed case final loan?) ...[
-                text(
-                  words.libraryMenuBorrowedNote(
-                    loan.lender,
-                    _day(dates, loan.dueAt),
-                  ),
-                  17,
-                  height: 1.5,
-                ),
-                gap(16),
-                if (loan.canRenew)
-                  row(Icons.update, words.libraryMenuRenew, () async {
-                    final next = await widget.lending.renew(loan.id);
-                    borrowed = next;
-                    return words.libraryMenuRenewed(_day(dates, next.dueAt));
-                  })
-                else
-                  text(
-                    context.words.clientYouVeRenewedItOnceAlready,
-                    15,
-                    color: muted,
-                  ),
-                row(
-                  Icons.undo,
-                  words.libraryMenuGiveBack(loan.lender),
-                  () async {
-                    await widget.lending.end(loan.id);
-                    return null;
-                  },
-                ),
-              ] else ...[
-                text(
-                  data.enabled
-                      ? context.words.clientLendItToSomeoneInYourHousehold
-                      : context.words.clientYourServerSOwnerHasTurnedLending,
-                  17,
-                  height: 1.5,
-                ),
-                gap(16),
-                for (final copy in data.lent)
-                  row(
-                    Icons.person_outline,
-                    words.libraryMenuAskBack(
-                      copy.borrower,
+    return [
+      PhoneGroup(
+        [
+          if (loan.canRenew)
+            row(Icons.update, words.libraryMenuRenew, () async {
+              final next = await widget.lending.renew(loan.id);
+              borrowed = next;
+              return words.libraryMenuRenewed(_day(dates, next.dueAt));
+            }),
+          row(Icons.undo, words.libraryMenuGiveBack(loan.lender), () async {
+            await widget.lending.end(loan.id);
+            return null;
+          }),
+        ],
+        indent: _indent,
+        footer: [
+          if (!loan.canRenew) words.clientYouVeRenewedItOnceAlready,
+          words.libraryMenuBorrowedNote(loan.lender, _day(dates, loan.dueAt)),
+        ].join(' '),
+      ),
+    ];
+  }
+
+  List<Widget> _own() {
+    final words = context.words, dates = MaterialLocalizations.of(context);
+    final rows = [
+      for (final copy in data.lent)
+        row(
+          Icons.person_outline,
+          words.libraryMenuAskBack(copy.borrower, _day(dates, copy.dueAt)),
+          () async {
+            await widget.lending.end(copy.id);
+            data = await widget.lending.load();
+            return words.libraryMenuAskedBack(copy.borrower);
+          },
+        ),
+      if (data.enabled)
+        for (final reader in data.candidates)
+          row(
+            Icons.people_outline,
+            words.libraryMenuLendTo(reader.name),
+            () async {
+              data = await widget.lending.lend(reader.id);
+              final copy = data.lent
+                  .where((c) => c.borrower == reader.name)
+                  .firstOrNull;
+              return copy == null
+                  ? words.libraryMenuLentTo(reader.name)
+                  : words.libraryMenuLentUntil(
+                      reader.name,
                       _day(dates, copy.dueAt),
-                    ),
-                    () async {
-                      await widget.lending.end(copy.id);
-                      data = await widget.lending.load();
-                      return words.libraryMenuAskedBack(copy.borrower);
-                    },
-                  ),
-                if (data.enabled)
-                  for (final reader in data.candidates)
-                    row(
-                      Icons.people_outline,
-                      words.libraryMenuLendTo(reader.name),
-                      () async {
-                        data = await widget.lending.lend(reader.id);
-                        final copy = data.lent
-                            .where((c) => c.borrower == reader.name)
-                            .firstOrNull;
-                        return copy == null
-                            ? words.libraryMenuLentTo(reader.name)
-                            : words.libraryMenuLentUntil(
-                                reader.name,
-                                _day(dates, copy.dueAt),
-                              );
-                      },
-                    ),
-                if (data.enabled &&
-                    data.lent.isEmpty &&
-                    data.candidates.isEmpty)
-                  text(
-                    context.words.clientThereSNoOneElseInYour,
-                    15,
-                    color: muted,
-                  ),
-              ],
-              if (busy) const LinearProgressIndicator(),
-              if (message != null)
-                Semantics(liveRegion: true, child: Text(message!)),
-            ],
+                    );
+            },
+          ),
+    ];
+    final note = data.enabled
+        ? words.clientLendItToSomeoneInYourHousehold
+        : words.clientYourServerSOwnerHasTurnedLending;
+    return [
+      if (rows.isNotEmpty)
+        PhoneGroup(rows, indent: _indent, footer: note)
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+          child: text(
+            data.enabled ? words.clientThereSNoOneElseInYour : note,
+            PhoneType.row,
+            height: 1.35,
           ),
         ),
-      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        gap(9),
+        const SheetGrip(),
+        SettingsHeading(
+          borrowed == null ? words.libraryMenuLend : words.libraryMenuBorrowed,
+          leading: circle(
+            words.commonClose,
+            Icons.close_rounded,
+            () => Navigator.maybePop(context),
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (message case final said?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: text(said, PhoneType.row, height: 1.35),
+                    ),
+                  ),
+                ...switch (borrowed) {
+                  final loan? => _borrowed(loan),
+                  null => _own(),
+                },
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

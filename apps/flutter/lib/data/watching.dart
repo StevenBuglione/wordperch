@@ -80,6 +80,7 @@ class Watching extends ChangeNotifier {
   bool get trailer => _trailer;
   FilmTrouble? get trouble => _trouble;
   bool get over => _over;
+  bool get ran => _ran;
   VideoCard? get next => _play?.next;
   int? get nextIn => _nextIn;
   bool get asks => _over && next != null && _untouched >= mostUntouched;
@@ -111,9 +112,10 @@ class Watching extends ChangeNotifier {
     bool beginning = false,
     Duration? at,
   }) async {
-    final turn = ++_turn;
+    final turn = ++_turn, before = _play != null;
     await _leave();
     if (turn != _turn || _closed) return;
+    if (before) unawaited(films.look(again: true));
     _card = card;
     _trailer = trailer;
     _about = null;
@@ -455,7 +457,7 @@ class Watching extends ChangeNotifier {
   Future<void> close() async {
     _turn++;
     await _leave();
-    await films.look(again: true);
+    await films.lookAfresh();
   }
 
   @override
@@ -463,11 +465,22 @@ class Watching extends ChangeNotifier {
     if (!_closed) super.notifyListeners();
   }
 
-  @override
-  void dispose() {
+  Future<void>? _ending;
+  Future<void> _end() {
     _closed = true;
     player.removeListener(_heard);
-    unawaited(close().whenComplete(player.dispose));
+    return _ending ??= close().whenComplete(player.dispose);
+  }
+
+  Future<void> finish() {
+    final ended = _end();
+    dispose();
+    return ended;
+  }
+
+  @override
+  void dispose() {
+    unawaited(_end());
     super.dispose();
   }
 }

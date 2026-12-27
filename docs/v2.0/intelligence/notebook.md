@@ -59,11 +59,11 @@ The existing highlights and notes, `reader_note`, stay as they are and remain th
 
 `notebook_page_search` and `notebook_block_search` are indexes that triggers keep up to date. They match any three letters or more in a row, as chat search does.
 
-Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. An app that doesn't know a kind shows its text.
+Block kinds match what the app's editor already has: paragraph, heading, list, numbered list, checklist, callout, divider, passage, link, person, table and question. A `picture` block holds one of [the live stage's pictures](live-stage.md) with its plain text, so what the agent drew while talking can stay on the page. The reader can keep one too: open the picture in the chat, tap **Keep in notebook** and choose a page or name a new one. The block names the book it came from, so it is kept from AI with that book. An app that doesn't know a kind shows its text.
 
-**Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
+**Changes, not whole pages.** The app and the agent send small operations (`insert`, `change`, `move`, `remove`, `title`, `kind`, `layout`) with an operation id and the revision they started from. The server applies them all or none. Operations on blocks nobody else touched are accepted even if the page moved on. A block changed since is a conflict: the server returns the current one and the app keeps the reader's text. Sending the same operation id again changes nothing.
 
-A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout is the exception: the last one chosen wins.
+A move counts as an edit of the block, so changing the words of a block that moved since is a conflict too. The layout and the page's kind are the exceptions: the last one chosen wins.
 
 **Undo.** Each part of a page remembers which change it is the result of. Undoing a change puts back only the parts that still are its result, on every page it touched, so later edits stay. The answer lists what it left alone. A page the change had made goes away if nothing was added since, and stays without the untouched blocks otherwise. Undoing twice is the same as undoing once. An undo raises the revision, so an app that missed it gets a conflict instead of overwriting it.
 
@@ -152,6 +152,7 @@ Notes that were dropped, or refused because the plan was used up, are asked for 
 | The story so far | 1,800 characters |
 | The reader's own rules that apply to this book | 240 characters each. With none, nothing about rules is sent. |
 | Quiet questions the reader answered and the book hasn't settled | 3, with what they chose |
+| Lines from their notes on other books that share at least two words with the newest scraps | 4, each with the passage it is about. With none, nothing about other books is sent. |
 
 It uses the reader's default account, or the first connected one if they chose none. It goes through the same gate as a question they ask: the same limits, privacy checks and receipt. It shows in Activity as "Tidy notes on" and the book's title, and can be stopped there. The model gets no tools, and a tool it asks for anyway is refused. Its answer may be 6,000 tokens at most and take five minutes.
 
@@ -296,6 +297,41 @@ Whether the notes get worse when their request asks for more isn't known yet. On
 
 **Where it meets another book.** Up to four lines from each of the newest note pages about the reader's other books go along, up to 9,000 characters in all. Such a line names a source in both books, and the other book may be mentioned nowhere else on the page. It carries the reader's place in both, so a model can't read it when either book is private or the reader hasn't reached that far again. Making the other book private, or forgetting it, removes these lines and takes them out of the page's history. The rest of the page stays.
 
+## Answers from the notes
+
+A question the notes already answer needs no search of the book ([#333](https://github.com/StevenBuglione/wordperch/issues/333)). Before a chat's request is sent, the server looks for the question's words in the reader's pages and puts the lines that fit into it, under a heading that says they are information. No model takes part in the search, and there is no setting. When nothing fits, the request is exactly what it would be without notes.
+
+- **How much.** At most 6 lines and 1,500 characters, 240 of them for one line. A line shares at least half of the question's words that matter. Lines on this book come first.
+- **Which.** Only lines whose every source the reader has reached, in every book the line rests on. A line that names no place stays within its own book's chats. Private books are left out in the search itself, so they never take another line's room or show in a count. A line that isn't shown leaves no trace: the request is the same as if it didn't exist.
+- **What the answer shows.** Each line has a key such as `[n1]`. The server turns the keys it gave out into sources with `origin: "note"`, `page` and `block`, and drops any other. The app says "From your note" with the page's title under the answer and opens the page at that line. The stored answer keeps no words of the note. They are read when the chat is opened, so an edited line shows its new words and a deleted one says so.
+- **Where.** Typed chats, with a book or without, and spoken questions. A spoken question gets only the notes on its own book and says no keys.
+- **Later privacy.** An answer that used a note on another book is left out of later requests once that book is private. See [books private from AI](book-space.md#books-private-from-ai).
+
+[`recall.rs`](../../../crates/notebook/src/recall.rs) finds the lines and [`noted.rs`](../../../crates/http/src/api/ai/space/noted.rs) puts them into the request. A test keeps 10,000 pages and checks that a search stays quick.
+
+What one search costs, measured on December 26, 2026 with the gate's build profile on a workstation that was busy with other work:
+
+| Pages | The question's words are | Time | Instructions |
+|---|---|---|---|
+| 20 | on one page | 0.4 ms | 2.6 million |
+| 20 | on every page | 2.4 ms | 9.7 million |
+| 10,000 | on one page | 1.0 to 2.6 ms | 10 million |
+| 10,000 | on every page | 79 ms | 654 million |
+
+Known limits: reading another book again from the start doesn't hide an answer that was already given in a different book's chat. In scripts without spaces, a word matches only as written. A highlight counts once it is on a page.
+
+## Links between two books
+
+While a session is tidied, the same request also carries up to four related lines from notes on the reader's other books. The answer may tie at most two of them to a line it writes, with one sentence about why. No request is made for this alone.
+
+- **What is shown.** Both passages and the sentence, on both pages. A link needs a passage on each side.
+- **What is refused.** A link the server never offered a line for, one between two lines of the same book, a sentence that tells what the reader hasn't reached in either book, and anything about a private book. The books are checked again when the answer comes back.
+- **Every time it is read**, both places and both books' privacy are checked again. A link waits, unseen, while either book is private or the reader has gone back.
+- **Remove is final.** The words are erased and the row stays, so the same two pages or passages are never tied again, from either side. That memory goes when one of the pages is deleted for good.
+- **Forgetting either book** deletes its links. An export of the whole account carries them. An export of one book doesn't, because half of each belongs to another.
+
+They are kept in `notebook_pair` ([`pairs.rs`](../../../crates/notebook/src/pairs.rs)). A TV shows them and removes nothing. The lines where [a finished book](#a-finished-book-on-one-page) meets another are part of that page and are edited there.
+
 ## Keeping notes your own way
 
 [#332](https://github.com/StevenBuglione/wordperch/issues/332) lets a reader say how they like their notes kept, by voice, by typing or by hand. Nobody has to: with no rules and the default layout, the requests to the model are exactly what they were before, which a test checks against fingerprints of them.
@@ -321,11 +357,12 @@ Forgetting a book deletes its rules and its trial. Rules and the layout are in t
 | `GET /api/v2/me/notebook` | What the Notes tab shows: recent pages, a journal for each book and one thing worth knowing |
 | `GET /api/v2/me/notebook/pages?q=&book=&kind=&before=` | Finds pages, newest first, 60 at a time |
 | `POST /api/v2/me/notebook/pages` | Makes a page, with up to 500 blocks to start with |
-| `GET /api/v2/me/notebook/pages/{page}` | One page with its blocks, what it links to and what links to it |
+| `GET /api/v2/me/notebook/pages/{page}` | One page with its blocks, what it links to, what links to it and its `pairs` with other books |
 | `DELETE /api/v2/me/notebook/pages/{page}` | Deletes a page and returns the change, which can be undone for 30 days |
 | `POST /api/v2/me/notebook/pages/{page}/changes` | Applies operations and returns the page's new revision, the change and the blocks it touched |
 | `GET /api/v2/me/notebook/pages/{page}/changes?before=` | What was changed, newest first, 50 at a time |
 | `GET /api/v2/me/notebook/pages/{page}/markdown` | The page as Markdown |
+| `DELETE /api/v2/me/notebook/pairs/{pair}` | Removes a link between two books, for good |
 | `POST /api/v2/me/notebook/changes/{change}/undo` | Undoes one change, across every page it touched, and says what it left alone |
 | `GET /api/v2/me/notebook/books/{book}?before=` | A book's journal: its pages, open questions, scraps not filed yet, and `canMakeOnePage` once it can be put on one page |
 | `POST /api/v2/me/notebook/books/{book}/one-page` | Puts a finished book on one page or brings that page up to date, and returns the task |
@@ -406,6 +443,8 @@ The Notes tab, a book's journal and the page are built for the phone. Tablet, we
 Undo takes back an agent's newest change first, then the reader's own steps, then earlier changes from the server.
 
 Every line can also be moved from its menu, and from VoiceOver's actions, without dragging.
+
+**What it's about**, in the page's menu, says whether a page is an idea, a person, a question, the story so far or anything else. Tidying never changes it. The page of a finished book keeps its kind. Undoing the change that made a page leaves the page if the reader has said what it is about since.
 
 To check it, run `flutter test test/page_writer_test.dart test/note_page_test.dart test/domain/notebook` in `apps/flutter`, and `tests/integration/flutter_notes_tab.py` against a server and the release reader. In Studio, the scenes are `notes`, `journal`, `notePage`, `notePageLong` (500 lines) and `notesOlder`. The sample pages are made up.
 

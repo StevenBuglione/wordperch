@@ -8,6 +8,7 @@ import '../../ui/clear_top.dart';
 import '../../ui/riding_title.dart';
 import '../../ui/whole_words.dart';
 import '../../ui/wp_glyph.dart';
+import '../again.dart';
 import '../artwork.dart';
 import '../book_material.dart';
 import '../book_overview.dart';
@@ -23,6 +24,7 @@ import '../listening/recorded_line.dart';
 import '../loan_actions.dart';
 import '../phone_book_actions.dart';
 import '../shelves.dart' show BookShelf;
+import '../watch/phone_rows.dart';
 import 'arrows.dart';
 import 'book_facts.dart';
 import 'book_series.dart';
@@ -61,7 +63,11 @@ class WideBookPage extends StatelessWidget {
   final bool whole;
   final Key? jacketKey;
 
+  static const apart = 36.0;
   static const _columns = 760.0, _factsFrom = 1080.0;
+
+  static double _before(List<Widget> parts, int i) =>
+      i > 0 && parts[i - 1] is PhoneFilmsOfBook ? 0 : apart;
 
   static bool _told(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= _factsFrom &&
@@ -96,9 +102,9 @@ class WideBookPage extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: side),
                     sliver: chapters(detail),
                   ),
-                  for (final part in more)
+                  for (final (i, part) in more.indexed)
                     SliverPadding(
-                      padding: const EdgeInsets.only(top: 36),
+                      padding: EdgeInsets.only(top: _before(more, i)),
                       sliver: SliverToBoxAdapter(
                         child: WideRow(part, bleeds: part is BookShelf),
                       ),
@@ -129,11 +135,11 @@ class WideBookPage extends StatelessWidget {
                                   child: Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
-                                    spacing: 34,
                                     children: [
-                                      for (final part in more)
+                                      for (final (i, part) in more.indexed)
                                         Padding(
                                           padding: EdgeInsetsDirectional.only(
+                                            top: i == 0 ? 0 : _before(more, i),
                                             end: side,
                                           ),
                                           child: Measured(
@@ -178,15 +184,21 @@ class WideBookPage extends StatelessWidget {
     final heard = known.recording;
     final told = _told(context);
     final length = readingLength(context, known);
-    final said = known.recorded && known.percent <= 0
+    final said = known.over
+        ? finishedOn(context, known.finishedAt)
+        : known.recorded && known.percent <= 0
         ? ''
-        : HomeOpening.standing(
-                context,
-                known,
-                saved?.book.id == known.id ? saved : null,
-              )
-              .where((part) => part != author && !(told && part == length))
-              .join('  ·  ');
+        : [
+            for (final part in HomeOpening.standing(
+              context,
+              known,
+              saved?.book.id == known.id ? saved : null,
+            ))
+              if (part != author && !(told && part == length)) part,
+            if (detail.count case final count?
+                when !told && !short && detail.starting)
+              context.words.libraryChapterCount(count, count),
+          ].join('  ·  ');
     final facts = _told(context)
         ? bookFacts(context, detail)
         : const <FactCell>[];

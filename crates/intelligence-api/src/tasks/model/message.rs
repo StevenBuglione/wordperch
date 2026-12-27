@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::thread::{Context, Scope};
 use super::{ReasoningSource, ReasoningState, Role, Sent, TaskProvider, ToolCall, ToolState};
+use crate::rules::conversation::PICTURE;
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -91,6 +92,10 @@ pub enum Part {
         thread: Option<String>,
         #[serde(default)]
         message_id: Option<String>,
+        #[serde(default)]
+        page: Option<String>,
+        #[serde(default)]
+        block: Option<String>,
     },
     #[serde(rename = "openui")]
     OpenUi {
@@ -139,6 +144,7 @@ impl Part {
             } => quote.clone().unwrap_or_else(|| label.clone()),
             Self::Problem { message, .. } => message.clone(),
             Self::FollowUps { items } => items.join("\n"),
+            Self::Card { kind, data } if kind == PICTURE => data["plain"].as_str().unwrap_or_default().to_owned(),
             Self::Citation { origin: Some(_), .. }
             | Self::OpenUi { .. }
             | Self::Action { .. }
@@ -167,6 +173,8 @@ impl Wire for Part {
                 origin,
                 thread,
                 message_id,
+                page,
+                block,
             } => Obj::typed(mode, "citation")
                 .put("label", label.as_str())
                 .opt("chapter", *chapter)
@@ -181,6 +189,8 @@ impl Wire for Part {
                 .some("origin", origin.as_deref())
                 .some("thread", thread.as_deref())
                 .some("messageId", message_id.as_deref())
+                .some("page", page.as_deref())
+                .some("block", block.as_deref())
                 .done(),
             Self::OpenUi { program, components } => Obj::typed(mode, "openui")
                 .put("program", program.as_str())

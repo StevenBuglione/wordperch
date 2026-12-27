@@ -36,6 +36,20 @@ Unlike `wordperch backup restore`, this keeps everyone signed in, paired TVs pai
 - An agent token that may only read in either one may only read afterwards. Its reader can let it make changes again.
 - A reader keeps the smaller set of libraries, downloads, uploads, metadata edits, AI use and request limits. A reading app and an API key reach only what their reader may, so they narrow with it. A key's own scopes and libraries never change after it's made.
 - Group rules for single sign-on are today's, each narrowed by the backup's rule for the same group. If the server has no group rules today, the backup's return.
+- Who may listen to music, who may watch films and who may edit shared book details is exactly as it is today. These lists don't record when somebody was taken off, so the narrower of the two couldn't be undone. An admin who was taken off the films isn't let in again by a backup from before the films.
+- A book that its library has refused someone since doesn't open for them offline.
+- A shared book that its reader has made private since stays private to them, also after going back to an older version. If the backup had it joined with another book, it's taken apart again. A book that is private in the backup is private again.
+- What a reader closed since stays closed: a collection they no longer share or have deleted isn't shared, and a book they keep from AI, or a title they keep off the TV, stays that way.
+- A consent they withdrew stays withdrawn: to an AI service, to a reading voice, to talking with an assistant and to spending with their own key. So does one whose terms have changed since. The lower spending limit counts. An admin's agreement to ask an outside source follows the same rule.
+- AI settings that limit what may be used, and "Keep notes" when it's off, stay as strict as the stricter side.
+- An automation that was paused, deleted or pointed elsewhere since comes back paused, and one that sends less today sends no more afterwards. A plugin a reader turned off stays off.
+- A link between two books that a reader removed from their Notebook stays removed, and WordPerch doesn't make it again. If it was made after the backup, that is still remembered as long as both pages are in the backup.
+
+A book, unlike a collection, that was deleted since comes back the way it was shared in the backup.
+
+After a restore is undone, what was shared or allowed after the backup may need sharing or allowing again, because the server can't tell whether a person closed it or the restore did. The page says so before the owner confirms.
+
+All of this is about people both have. On a new, empty server the backup's own access returns.
 
 The server remembers keys, passkeys and read-only tokens that the restored backup never had, so restoring another backup later doesn't revive them either. Undoing a restore brings back reader permissions and group rules as they were before it. A profile deleted or a passkey removed by a build older than this one left no record, so those return. If the server can't read part of what was taken away, it keeps the rest, the restore goes on, and the finished page says so. If it can't read today's sign-ins, it restores nothing and keeps what it had.
 
@@ -170,7 +184,7 @@ If an upgrade fails with an error rather than an interruption, the copy stays an
 
 ### Rehearsal with two versions
 
-On December 26, 2026, an update was tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, and from the released build 286 to a build of the 288 round, both on Debian 12. No data was lost in either.
+On December 26 and 27, 2026, updates were tried there and back on throwaway virtual machines, for [#80](https://github.com/StevenBuglione/wordperch/issues/80). `server_manager.py --mixed-only` repeats it with any two bundles. It was run from build 273 to a build of the 285 round, from the released build 286 to an early build of the 288 round, and from build 287 to a later build of that round (0e68d905e), all on Debian 12. No data was lost in any of them.
 
 | What was tried | What happened |
 | --- | --- |
@@ -179,15 +193,38 @@ On December 26, 2026, an update was tried there and back on throwaway virtual ma
 | The computer lost its network for 30 seconds during the update | The update finished. |
 | Going back from the 285 round to 273 | All 17 things written since came back. Nothing was left out. |
 | Going back from the 288 round to 286 | All 24 things that 286 has a place for came back: a reading place, the open copy of a book, Notebook pages, an inbox message, a film's place and marks, and dates on the home page. The answer named the helper, its history and its reader's settings as left out. They stay in the kept file. |
+| Going back from the 288 round to 287 | 28 of the 30 things written since came back, among them a helper with its history and settings. The answer named what 287 has no place for: an AI account that may still be open at its provider, what a helper put in a collection, and what the helper waits for. They stay in the kept file. |
 | Adding the same writes again | Nothing changed. |
 | Too little room for the update | It was refused at once, and nothing changed. |
-| The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened. |
+| The disk filled during the update | The server ended ready on the old or the new version, with everything in place. Filled while unpacking, rehearsing or stopping, it stayed on the old one. In later steps either happened, and not always the same in each run. |
 
 While the disk was full, the server didn't answer in some steps. It answered again once there was room.
 
 **A page turned less than two seconds before the app is killed can be lost.** The app saves a place about a second and a half after the last turn.
 
-**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. Only Debian was tried this way. The household updater, signed TV updates and expired signing weren't part of it.
+**What this doesn't show.** The apps were the web readers from the bundles, at a phone's size in Chromium. They share their Dart code with the phone apps, but no phone took part. No plugin there had films, so the film and its marks were put into the database by hand. So were the open AI account, what the helper waits for and what it put in a collection. Only Debian was tried this way. Signed TV updates weren't part of it.
+
+### Rehearsal of the household updater
+
+On December 27, 2026, `tools/release/household` updated a server on a throwaway Debian 12 machine that WordPerch's manager runs, from build 287 to builds made from an early 288. `server_manager.py --household-only` repeats it. After every step the server had the same identity, note, reading place and signed-in devices.
+
+| What was tried | What happened |
+| --- | --- |
+| `update --dry-run` | It said what it would build. It changed nothing, asked no Mac and left the server running. With uncommitted changes in the checkout it refused. |
+| The build failed | The server kept running and the phone kept its app. |
+| The phone was away | The server was updated, and the log said to retry only the phone. The same command then updated only the phone, without restarting the server. |
+| The phone accepted an app and still ran the old one | The updater didn't call it done. |
+| Nobody waited for the update | It finished in the background, and `follow` said so. |
+| The new version stopped by itself after starting | The server went back to the earlier build. The phone got nothing. |
+| The updater was killed while the manager made its backup | The manager finished the update by itself. The same command then finished the phone. |
+| The power was cut while the versions were switched | The server came back on the new version. The same command then finished the phone. |
+| The iPhone's signing had run out | The update stopped before the server and the phone. After a renewal the same command went on. |
+
+The last one found a fault, now fixed: an app signed with a profile that had since run out was refused each time under the same build number, even after a renewal. It's now set aside and signed again. Nothing warns before a profile runs out.
+
+**What this doesn't show.** The Mac, Apple's tools and the phone were stand-ins, so no app was signed or installed. The bundles were ready beforehand, so nothing was built in the machine. The record that the manager took this server over was written by hand. Signed TV updates weren't part of it.
+
+**A broken update.** The complete run of `server_manager.py` from 286 to the early build of the 288 round passed on Debian 12 as well. The updater was killed, and the power cut, at each of nine steps of an update. Each time the update was finished or undone. Versions that couldn't start went back by themselves, and what was written on a version with a newer database was kept when going back.
 
 ### Roll back and keep later writes
 

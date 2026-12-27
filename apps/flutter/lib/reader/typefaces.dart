@@ -7,6 +7,7 @@ import '../data/device_picker.dart'
 import '../data/reader_fonts.dart';
 import '../domain/reader_font.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
@@ -202,15 +203,16 @@ class _FamilyState extends State<_Family> {
     if (!mounted) return;
     setState(() => busy = true);
     try {
-      if (remove) {
-        await widget.fonts.remove(face.id);
-      } else {
-        await widget.fonts.rename(face.id, next);
-        name = next;
-      }
+      await holdPage(
+        context,
+        () => remove
+            ? widget.fonts.remove(face.id)
+            : widget.fonts.rename(face.id, next),
+      );
+      if (!remove) name = next;
       if (!mounted) return;
       if (!widget.fonts.catalog!.families.containsKey(name)) {
-        Navigator.pop(context);
+        leavePage(context);
         return;
       }
       sample = widget.fonts.load('font:$name');

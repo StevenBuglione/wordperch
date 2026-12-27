@@ -138,6 +138,9 @@ def pitch(sound):
 
 
 class Companion:
+    # Where the server is inside the machine: its own address, the one its people use, and its data.
+    server, origin, data = "http://127.0.0.1:18790", "http://127.0.0.1:18796", f"{STABLE}/data"
+
     def __init__(self, trial, program):
         self.trial, self.program, self.id, self.thread = trial, program, None, None
 
@@ -159,30 +162,40 @@ class Companion:
             time.sleep(1)
         return state
 
-    def set_up(self):
-        """The owner adds the plugin and its program, and a reader signs in to it and turns its voice on."""
-        home, machine, ask = self.trial.home, self.trial.machine, self.ask
-        owner, reader = home.cookies["owner"], home.cookies[READER]
+    def installs(self):
+        """The owner adds the plugin and its program."""
+        machine, ask = self.trial.machine, self.ask
+        owner = self.trial.home.cookies["owner"]
         ask("PUT", "admin/plugin-developer", {"on": True}, owner)
         subprocess.run([*machine.ssh("ada"), "cat > companion.wasm"], input=plugin(self.program.read_bytes()), check=True)
-        said = machine.run("curl -s -X POST -H 'Content-Type: application/wasm' -H 'Origin: http://127.0.0.1:18796' -H @- "
-                           "--data-binary @companion.wasm http://127.0.0.1:18790/api/v2/admin/plugins", stdin=f"Cookie: {owner}\n")
+        said = machine.run("curl -s -X POST -H 'Content-Type: application/wasm' "
+                           f"-H 'Origin: {self.origin}' -H @- "
+                           f"--data-binary @companion.wasm {self.server}/api/v2/admin/plugins", stdin=f"Cookie: {owner}\n")
         assert json.loads(said).get("status") == "AWAITING_APPROVAL", said
         ask("POST", f"admin/plugins/{PROGRAM}/approve", {"permissions": []}, owner)
         # The server finds the program as if it had downloaded it before, because the machine reaches nothing.
         machine.send(self.program, "companion.program")
         digest = sha256(self.program.read_bytes()).hexdigest()
-        machine.run(f"install -D -m 600 companion.program {STABLE}/data/state/agent-programs/{digest}")
+        machine.run(f"install -D -m 600 companion.program {self.data}/state/agent-programs/{digest}")
         self.id = self.runtime()["id"]
         ask("PUT", f"admin/agent-runtime/{self.id}/downloads", {"approved": True, "terms": TERMS}, owner)
-        self.ready()
+        return self.ready()
+
+    def set_up(self):
+        """The owner's part, and a reader who signs in to the program and turns its voice on."""
+        self.installs()
+        home, ask = self.trial.home, self.ask
+        owner, reader = home.cookies["owner"], home.cookies[READER]
         ask("POST", "admin/link", {"password": home.password(READER), "deviceSecret": False}, f"{reader}; {owner}")
         self.signs_in(READER)
         voice = self.mine(ask("GET", "me/voice/agents")["agents"])
         ask("PUT", f"admin/voice/owner/{self.id}", {"on": True, "agreed": voice["turnOn"]["version"]}, f"{reader}; {owner}")
-        self.thread = ask("POST", "me/ai/threads", {"mode": "ask", "choice": {"account": self.mine(ask("GET", "me/ai/models")["accounts"])["id"]}})["id"]
-
+        self.opens_thread()
         self.signs_in("bob")
+
+    def opens_thread(self):
+        account = self.mine(self.ask("GET", "me/ai/models")["accounts"])["id"]
+        self.thread = self.ask("POST", "me/ai/threads", {"mode": "ask", "choice": {"account": account}})["id"]
 
     def signs_in(self, name):
         cookie = self.trial.home.cookies[name]

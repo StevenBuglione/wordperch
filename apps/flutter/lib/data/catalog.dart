@@ -199,6 +199,7 @@ class CatalogBook {
   final BorrowedCopy? loan;
   final RecordedCopy? recording;
   bool get recorded => recording?.alone ?? false;
+  bool get silent => recorded && !recording!.playable;
   RecordedCopy? get heard => switch (recording) {
     final copy? when copy.alone || copy.latest && copy.playable => copy,
     _ => null,
@@ -343,4 +344,10 @@ class Catalog {
     );
     return (reply: reply, tag: reply.headers['etag']);
   }
+}
+
+extension SeriesNumbers on List<CatalogBook> {
+  String? numberAt(int index) =>
+      this[index].volumeNumber ??
+      (any((book) => book.number != null) ? null : '${index + 1}');
 }

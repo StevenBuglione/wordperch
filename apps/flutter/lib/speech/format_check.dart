@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -7,10 +8,12 @@ import '../data/plays_here.dart';
 import 'music_output.dart';
 import 'native_music.dart' if (dart.library.js_interop) 'web_music.dart';
 
-typedef OpensSound = Future<bool> Function(MusicSound sound);
-
-const _always = ('m4a', 'audio/mp4');
-const _sometimes = [('ogg', 'audio/ogg'), ('opus', 'audio/ogg; codecs=opus')];
+const _limit = Duration(seconds: 2);
+const _certain = ('m4a', 'audio/mp4');
+const _types = {
+  'ogg': 'audio/ogg; codecs=vorbis',
+  'opus': 'audio/ogg; codecs=opus',
+};
 
 class _Quiet implements MusicSound {
   _Quiet(this.type, this.bytes);
@@ -29,19 +32,42 @@ class _Quiet implements MusicSound {
   void close() {}
 }
 
-Future<void> learnFormats({OpensSound opens = soundOpens}) async {
-  if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS) return;
-  Future<bool> plays((String, String) kind) async {
-    final (name, type) = kind;
-    final data = await rootBundle.load('assets/quiet.$name');
-    return opens(_Quiet(type, data.buffer.asUint8List()));
+class FormatCheck {
+  FormatCheck({KnowsSound? knows, OpensSound? opens})
+    : _knows = knows ?? soundKnown,
+      _opens = opens ?? soundOpens;
+  final KnowsSound _knows;
+  final OpensSound? _opens;
+  final _asked = <String>{};
+
+  static final _here = FormatCheck();
+  static void whenNeeded() => whenFormatNeeded = _here.ask;
+
+  void ask(String format) => unawaited(learn(format));
+
+  Future<void> learn(String format) async {
+    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS) return;
+    if (!_asked.add(format)) return;
+    final plays = await _found(
+      format,
+    ).timeout(_limit, onTimeout: () => null).catchError((Object _) => null);
+    if (plays == false) {
+      unheardFormats.value = {...unheardFormats.value, format};
+    }
   }
 
-  try {
-    if (!await plays(_always)) return;
-    unheardFormats.value = {
-      for (final kind in _sometimes)
-        if (!await plays(kind)) kind.$1,
-    };
-  } on Object catch (_) {}
+  Future<bool?> _found(String format) async {
+    final type = _types[format]!;
+    if (await _knows(type) case final known?) return known;
+    final opens = _opens;
+    if (opens == null || await _knows(_certain.$2) == false) return null;
+    if (!await opens(await _quiet(_certain))) return null;
+    return opens(await _quiet((format, type)));
+  }
+
+  static Future<MusicSound> _quiet((String, String) kind) async {
+    final (name, type) = kind;
+    final data = await rootBundle.load('assets/quiet.$name');
+    return _Quiet(type, data.buffer.asUint8List());
+  }
 }

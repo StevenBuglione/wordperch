@@ -81,6 +81,7 @@ regex = "1"
 rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
+wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-content = { path = "../content" }
 wordperch-creations-api = { path = "../creations-api" }
 wordperch-helpers-api = { path = "../helpers-api" }

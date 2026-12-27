@@ -51,7 +51,7 @@ The agent programs are static Go for both processors. The server has Mozilla's r
 - a library has another version than the one whose licence was read;
 - a file of the bundle fits no rule, or its notice is missing or empty.
 
-`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. `tools/licences/test_licences.py` breaks each rule once.
+`tools/release/bundle` runs the last check on the finished folder, web reader included, just before it packs. A new file is noticed earlier: `tools/dev/flutter-reader` checks every file of the web reader it built, and `tools/licences/test_licences.py` every asset the app's pubspec names. That test also breaks each rule once.
 
 After an update of nixpkgs, compare the named library's licence with its text in `tools/licences/texts` and write the new version in `parts.toml`. When the text still comes from another version of the library, `read` there says which. When code is ported from another project, add that project to `texts/followed.txt`. No check can notice that by itself.
 
@@ -396,6 +396,8 @@ With `--nights-only` it moves the clock of each machine instead. A server update
 With `--journey-only` it follows one server through its whole life, with one person's reading. The person sets up the server, opens a book and reads on after an update that changes the database. Going back returns the older database with what was read since. A version that starts but never becomes ready is undone after ten minutes with all the reading in place. Uninstalling keeps the books, and installing again finds the same page. It then deletes everything on request.
 
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
+
+With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
 
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 

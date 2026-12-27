@@ -44,6 +44,20 @@ void main() {
     },
   );
 
+  test('an answer about a note is shown before the book has a place', () {
+    BookAnswer answer(int? upTo) => BookAnswer.fromJson({
+      'question': _question,
+      'title': 'Your passage',
+      'upTo': upTo,
+      'moments': [
+        {..._moment, 'chapter': 2},
+      ],
+    }, _question);
+    expect(answer(null).moments, hasLength(1));
+    expect(answer(2).moments, hasLength(1));
+    expect(() => answer(1), throwsFormatException);
+  });
+
   test('an answer without a program is laid out by its parts', () {
     const program = 'root = Stack([Summary(), Trail()])';
     const parts = ['Summary', 'Trail'];

@@ -69,6 +69,7 @@ class FilmPicture extends StatefulWidget {
 
 class _FilmPictureState extends State<FilmPicture> {
   Future<MemoryImage?>? _picture;
+  MemoryImage? _ready;
   (String, String?, int)? _asked;
 
   void _ask(BuildContext context) {
@@ -79,6 +80,7 @@ class _FilmPictureState extends State<FilmPicture> {
     final asks = (widget.work, one?.version, width);
     if (asks == _asked) return;
     _asked = asks;
+    _ready = one == null ? null : widget.films.drawn(widget.work, one, width);
     _picture = one == null
         ? null
         : widget.films.picture(widget.work, one, width);
@@ -91,6 +93,7 @@ class _FilmPictureState extends State<FilmPicture> {
     if (picture == null) return widget.missing;
     return FutureBuilder(
       future: picture,
+      initialData: _ready,
       builder: (context, found) => switch (found.data) {
         final image? => Image(
           image: image,

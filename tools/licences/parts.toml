@@ -217,7 +217,13 @@ by = ["web/assets/assets/LOBE-ICONS-LICENSE.txt"]
 files = ["web/assets/assets/welcome/*"]
 by = ["web/assets/assets/welcome/SOURCES.txt"]
 
-# Any other font or picture under assets has to say whose it is, in a rule of its own above.
+# 0.3 seconds of silence in each format, which the app plays to find out what a device can open. WordPerch made them with
+# ffmpeg's own silence, `ffmpeg -f lavfi -i anullsrc=r=8000:cl=mono -t 0.3`: nothing in them is recorded or borrowed.
+[[notices]]
+files = ["web/assets/assets/quiet.m4a", "web/assets/assets/quiet.ogg", "web/assets/assets/quiet.opus"]
+by = ["share/wordperch/licences/wordperch.txt"]
+
+# Any other font, picture or sound under assets has to say whose it is, in a rule of its own above.
 [[notices]]
 files = [
   "web/assets/assets/*.txt", "web/assets/packages/*", "web/assets/shaders/*", "web/assets/NOTICES", "web/assets/*Manifest.*",

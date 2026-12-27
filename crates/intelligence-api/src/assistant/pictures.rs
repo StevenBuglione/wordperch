@@ -33,6 +33,8 @@ pub fn citation(picture: &Value) -> Option<Part> {
         origin: None,
         thread: None,
         message_id: None,
+        page: None,
+        block: None,
     })
 }
 

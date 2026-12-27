@@ -22,6 +22,7 @@ import 'phone_collection.dart';
 import 'phone_collection_light.dart';
 import 'rereads.dart';
 import 'shelves.dart';
+import 'sound_room.dart';
 import 'volume_row.dart';
 
 Future<void> showGroup(
@@ -62,12 +63,12 @@ Future<void> showGroup(
           settings: settings,
           transitionDuration: Duration.zero,
           reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, _, _) => page,
+          pageBuilder: (_, _, _) => SoundRoom(page),
         )
       : CupertinoPageRoute<void>(
           settings: settings,
           allowSnapshotting: false,
-          builder: (_) => page,
+          builder: (_) => SoundRoom(page),
         );
   return Navigator.of(context).push<void>(route);
 }

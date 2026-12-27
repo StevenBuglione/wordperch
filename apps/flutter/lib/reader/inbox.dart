@@ -6,6 +6,7 @@ import '../data/discovery.dart';
 import '../data/helpers.dart' show HelperEdit;
 import '../data/reader_account.dart';
 import '../kit.dart';
+import '../ui/leave_page.dart';
 import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'admin/common.dart' show dateAt;
@@ -157,14 +158,17 @@ class _FeedbackPage extends State<FeedbackPage> {
     if (sending || input.text.trim().isEmpty) return;
     setState(() => sending = true);
     try {
-      await widget.account.send(
-        widget.book != null ? 'book' : kind,
-        input.text,
-        book: widget.book,
+      await holdPage(
+        context,
+        () => widget.account.send(
+          widget.book != null ? 'book' : kind,
+          input.text,
+          book: widget.book,
+        ),
       );
       if (mounted) {
         toast(context, context.words.clientSentToYourAdministrator);
-        Navigator.pop(context);
+        leavePage(context);
       }
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));

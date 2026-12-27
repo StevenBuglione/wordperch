@@ -19,12 +19,14 @@ class AiAccount {
       disclosure = v.disclosure,
       question = v.question,
       manage = v.manage,
+      history = v.history ?? const [],
       tasks = v.tasks ?? const [] {
     if (!validProvider(id)) throw const ApiFailure(502, 'invalid_provider');
   }
   final String id, label, domain, state, method;
   final String? reason, cost, privacy, harness, monogram, manage;
   final List<String> tasks;
+  final List<wire.AiSignInEvent> history;
   final wire.AiDisclosure? disclosure;
   final wire.AiQuestion? question;
   final int? lastUsed;

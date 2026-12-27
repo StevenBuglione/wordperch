@@ -57,7 +57,7 @@ Pages use the PDF routes: `GET /api/v2/editions/{edition}/pages` for the layout 
 
 - `crates/content/tests/vectors/comic.rs` and `crates/content-helper/tests/comic.rs` read each fixture and check its pages, order, spreads and metadata against the recorded vectors.
 - The conformance suite (`crates/conformance/src/suite/prepare.rs` and `detail.rs`) prepares them through a library and checks pages, completion, bookmarks, downloads and the next issue.
-- `apps/flutter/test/printed_reader_test.dart` checks spreads, turning and right-to-left reading. `apps/flutter/test/saved_books_test.dart` keeps a comic on the device and reads it without the server.
+- `apps/flutter/test/printed_reader_test.dart` checks spreads, turning and right-to-left reading.
 
 ## Not yet
 

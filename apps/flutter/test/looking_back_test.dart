@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
+import 'package:wordperch_playground/reader/again.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/reading_spot.dart';
 
@@ -18,7 +19,13 @@ final _texts = {
 final _stop = _texts['b']!.length ~/ 2;
 
 class _Server {
-  _Server({required this.away, this.status = 'reading', this.finishedAt});
+  _Server({
+    required this.away,
+    this.status = 'reading',
+    this.finishedAt,
+    int? stopped,
+  }) : stopped = stopped ?? _stop;
+  final int stopped;
   final Duration away;
   final String status;
   final int? finishedAt;
@@ -74,11 +81,20 @@ class _Server {
           if (elsewhere case final place?) return json(place);
           return json({
             'href': 'b',
-            'offset': _stop,
+            'offset': stopped,
             'revision': 3,
             'savedAt':
                 DateTime.now().subtract(away).millisecondsSinceEpoch ~/ 1000,
           });
+        }
+        final known = request.headers['If-Match'];
+        if (elsewhere case final place?
+            when known != '"${place['revision']}"') {
+          return http.Response(
+            jsonEncode({'code': 'checkpoint_changed', 'current': place}),
+            412,
+            headers: {'content-type': 'application/json'},
+          );
         }
         final sent = jsonDecode(request.body) as Json;
         saves.add(sent);
@@ -219,5 +235,42 @@ void main() {
     await r.stopped.lookElsewhere();
     r.seek(_stop + 1900);
     expect(r.stopped.further, isNull);
+  });
+
+  Json begun() => {'href': 'a', 'offset': 40, 'revision': 5, 'savedAt': 1};
+
+  test('a device left at the end offers the new reading', () async {
+    final server = _Server(away: Duration.zero, stopped: _texts['b']!.length);
+    final r = await server.open();
+    server.elsewhere = begun();
+    r.seek(_stop);
+    r.changed = true;
+    expect(await r.save(), isFalse);
+    expect(server.saves, isEmpty);
+    expect(r.stopped.further?.href, 'a');
+    r.seek(_stop + 300);
+    expect(r.stopped.further, isNotNull);
+    await r.stopped.goFurther();
+    expect((r.section, r.offset), (0, 40));
+    expect(r.stopped.further, isNull);
+  });
+
+  test('a device in the middle still saves over one that is behind', () async {
+    final server = _Server(away: Duration.zero);
+    final r = await server.open();
+    server.elsewhere = begun();
+    r.seek(_stop + 300);
+    r.changed = true;
+    expect(await r.save(), isTrue);
+    expect(server.saves.single['href'], 'b');
+  });
+
+  test('a new reading is saved at the beginning', () async {
+    final server = _Server(away: Duration.zero, stopped: _texts['b']!.length);
+    final r = await server.open();
+    await toTheBeginning(r);
+    expect(server.saves.single, containsPair('href', 'a'));
+    expect(server.saves.single, containsPair('offset', 0));
+    expect(r.stopped.startedAgain, isFalse);
   });
 }

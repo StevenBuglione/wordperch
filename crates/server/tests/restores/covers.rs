@@ -10,9 +10,9 @@ const RED: [u8; 3] = [200, 20, 20];
 const BLUE: [u8; 3] = [20, 20, 200];
 const HELPER: &str = "wordperch-content-helper";
 
-struct Answer {
-    status: u16,
-    body: Vec<u8>,
+pub(super) struct Answer {
+    pub(super) status: u16,
+    pub(super) body: Vec<u8>,
 }
 
 impl Server {
@@ -37,14 +37,14 @@ impl Server {
         }
     }
 
-    fn chooses(&self, reader: &str, book: &str, picture: &[u8]) -> Value {
+    pub(super) fn chooses(&self, reader: &str, book: &str, picture: &[u8]) -> Value {
         let answer = self.exchanges("PUT", &format!("books/{book}/own-cover"), reader, picture);
         let said = serde_json::from_slice(&answer.body).unwrap_or(Value::Null);
         assert_eq!(answer.status, 200, "{said}");
         said
     }
 
-    fn cover(&self, reader: &str, book: &str) -> Answer {
+    pub(super) fn cover(&self, reader: &str, book: &str) -> Answer {
         self.exchanges("GET", &format!("books/{book}/cover"), reader, b"")
     }
 
@@ -55,7 +55,7 @@ impl Server {
     }
 }
 
-fn photo(width: u32, height: u32) -> Vec<u8> {
+pub(super) fn photo(width: u32, height: u32) -> Vec<u8> {
     let picture = RgbImage::from_fn(width, height, |x, _| Rgb(if x < width / 2 { RED } else { BLUE }));
     let mut jpeg = Cursor::new(Vec::new());
     DynamicImage::ImageRgb8(picture)
