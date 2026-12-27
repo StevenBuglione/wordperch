@@ -37,6 +37,7 @@ browser = [
 reader = [
   "tests/integration/reader_javascript.py",
   "tests/integration/reader_firefox_canvas.py",
+  "tests/integration/reader_firefox.py",      # needs Firefox beside the clone
 ]
 
 # Tests that another part of the gate runs.

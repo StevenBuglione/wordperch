@@ -63,6 +63,8 @@ set -eu
 # --app-browser --reader: this one can run its browser tests in two parts.
 name=files${2:-}
 echo "$name" >>../steps
+# The gate must ask for every check, or one that can't run on its computer would be passed over.
+if [[ $name == files--reader && ${3:-} != "--every" ]]; then exit 1; fi
 if [[ ${SIMULATE:-} == "$name" ]]; then exit 1; fi
 """)
         for stage, output in (("review", ""), ("reader", "reader/main.dart.js"), ("native", "native/android/reader.apk")):
