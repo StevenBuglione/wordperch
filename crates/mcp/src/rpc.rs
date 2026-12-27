@@ -145,7 +145,12 @@ fn dispatch(caller: Caller<'_>, method: &str, params: &Json) -> Result<Dispatch,
                 }
                 Caller::Turn { offers, .. } => {
                     let pages = if offers.pages { tools::PAGES_INSTRUCTIONS } else { "" };
-                    format!("{}{pages}", tools::OPEN_TURN_INSTRUCTIONS)
+                    let about = if offers.project {
+                        tools::PROJECT_INSTRUCTIONS
+                    } else {
+                        tools::OPEN_TURN_INSTRUCTIONS
+                    };
+                    format!("{about}{pages}")
                 }
             };
             let result = json!({

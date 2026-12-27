@@ -35,6 +35,8 @@ Each server serves `/release-notes`: Release Please's `CHANGELOG.md` as it was w
 
 ## Record each candidate
 
+[Is WordPerch ready for its first release?](release-readiness.md) has what was tried on each system and device, and what wasn't.
+
 Before an approved household update, or a prerelease, record these in the update's issue or PR. Keep the server address, device identifiers and personal books out of it.
 
 - **Scope:** the issues and PRs included, and anything deliberately left out.

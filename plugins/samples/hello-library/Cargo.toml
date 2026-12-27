@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-sample-hello-library"
-description = "The Hello Library sample as a plugin package: it installs and starts. Its library provider is hello-library-contract."
+description = "The Hello Library sample: it connects a library that speaks the WordPerch Library Protocol, as `wordperch-plugin new library` makes it."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,9 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-wordperch-plugin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wordperch-plugin-library.workspace = true
 
 [lints]
 workspace = true

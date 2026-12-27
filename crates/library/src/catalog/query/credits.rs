@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rusqlite::{Connection, Params};
+use wordperch_content::order::by_number;
 use wordperch_core::names::Filed;
 use wordperch_library_api::catalog::query::scoped;
 
@@ -153,7 +154,7 @@ fn linked(this: &View, db: &Connection, placements: &Placements) -> rusqlite::Re
          CROSS JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
          CROSS JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
              AND w.upstream_chapter=b.upstream_chapter AND w.person_id=k.person_id
-         WHERE {} ORDER BY b.upstream_series, b.number, b.rowid",
+         WHERE {} ORDER BY b.upstream_series, (b.number IS NULL), b.number, b.position, b.rowid",
         view_visible(this)
     );
     db.prepare_cached(&sql)?
@@ -216,10 +217,7 @@ fn slot<'a>(
         if theirs != Some(series) {
             continue;
         }
-        let first = number
-            .zip(theirs_number)
-            .is_some_and(|(number, theirs)| number < theirs);
-        if first {
+        if by_number(number, theirs_number).is_lt() {
             return after.or(Some(at));
         }
         after = Some(at + 1);

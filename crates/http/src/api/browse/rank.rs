@@ -1,12 +1,8 @@
+use wordperch_content::order::by_number;
 use wordperch_library_api::catalog::query::Book;
 
 pub(super) fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
-    rows.sort_by(|a, b| match (a.number, b.number) {
-        (Some(x), Some(y)) => x.total_cmp(&y),
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, None) => std::cmp::Ordering::Equal,
-    });
+    rows.sort_by(|a, b| by_number(a.number, b.number));
     rows
 }
 

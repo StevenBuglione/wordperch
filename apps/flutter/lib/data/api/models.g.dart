@@ -3045,6 +3045,7 @@ final class AiBookSpace {
     required this.cardsDue,
     required this.hasRecap,
     required this.hasQuiz,
+    this.moved,
   });
 
   factory AiBookSpace.fromJson(Json json) => AiBookSpace(
@@ -3062,6 +3063,7 @@ final class AiBookSpace {
     cardsDue: switch (json['cardsDue']) { final v? => (v as num).toInt(), _ => throw const FormatException('cardsDue') },
     hasRecap: switch (json['hasRecap']) { final v? => v as bool, _ => throw const FormatException('hasRecap') },
     hasQuiz: switch (json['hasQuiz']) { final v? => v as bool, _ => throw const FormatException('hasQuiz') },
+    moved: switch (json['moved']) { null => null, final v => [for (final e in v as List) AiMovedChats.fromJson(e as Json)] },
   );
 
   final String book;
@@ -3078,6 +3080,7 @@ final class AiBookSpace {
   final int cardsDue;
   final bool hasRecap;
   final bool hasQuiz;
+  final List<AiMovedChats>? moved;
 
   Json toJson() => {
     'book': book,
@@ -3094,6 +3097,7 @@ final class AiBookSpace {
     'cardsDue': cardsDue,
     'hasRecap': hasRecap,
     'hasQuiz': hasQuiz,
+    if (moved != null) 'moved': [for (final e in moved!) e.toJson()],
   };
 }
 
@@ -3719,6 +3723,30 @@ final class AiModels {
   };
 }
 
+final class AiMovedChats {
+  const AiMovedChats({
+    required this.project,
+    required this.name_,
+    required this.chats,
+  });
+
+  factory AiMovedChats.fromJson(Json json) => AiMovedChats(
+    project: switch (json['project']) { final v? => v as String, _ => throw const FormatException('project') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    chats: switch (json['chats']) { final v? => (v as num).toInt(), _ => throw const FormatException('chats') },
+  );
+
+  final String project;
+  final String name_;
+  final int chats;
+
+  Json toJson() => {
+    'project': project,
+    'name': name_,
+    'chats': chats,
+  };
+}
+
 enum AiPartType {
   text('text'),
   citation('citation'),
@@ -3803,6 +3831,7 @@ final class AiPart {
     this.messageId,
     this.page,
     this.block,
+    this.book,
     this.program,
     this.components,
     this.action,
@@ -3842,6 +3871,7 @@ final class AiPart {
     messageId: switch (json['messageId']) { null => null, final v => v as String },
     page: switch (json['page']) { null => null, final v => v as String },
     block: switch (json['block']) { null => null, final v => v as String },
+    book: switch (json['book']) { null => null, final v => v as String },
     program: switch (json['program']) { null => null, final v => v as String },
     components: switch (json['components']) { null => null, final v => [for (final e in v as List) e as String] },
     action: switch (json['action']) { null => null, final v => AiAction.fromJson(v as Json) },
@@ -3880,6 +3910,7 @@ final class AiPart {
   final String? messageId;
   final String? page;
   final String? block;
+  final String? book;
   final String? program;
   final List<String>? components;
   final AiAction? action;
@@ -3918,6 +3949,7 @@ final class AiPart {
     if (messageId != null) 'messageId': messageId!,
     if (page != null) 'page': page!,
     if (block != null) 'block': block!,
+    if (book != null) 'book': book!,
     if (program != null) 'program': program!,
     if (components != null) 'components': components!,
     if (action != null) 'action': action!.toJson(),
@@ -3947,6 +3979,150 @@ final class AiPlanUse {
   Json toJson() => {
     'used': used,
     if (resetsAt != null) 'resetsAt': resetsAt!,
+  };
+}
+
+final class AiProject {
+  const AiProject({
+    required this.id,
+    required this.name_,
+    required this.goal,
+    required this.books,
+    required this.chatCount,
+    required this.updatedAt,
+  });
+
+  factory AiProject.fromJson(Json json) => AiProject(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    goal: switch (json['goal']) { final v? => v as String, _ => throw const FormatException('goal') },
+    books: switch (json['books']) { final v? => [for (final e in v as List) AiProjectBook.fromJson(e as Json)], _ => throw const FormatException('books') },
+    chatCount: switch (json['chatCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('chatCount') },
+    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
+  );
+
+  final String id;
+  final String name_;
+  final String goal;
+  final List<AiProjectBook> books;
+  final int chatCount;
+  final int updatedAt;
+
+  Json toJson() => {
+    'id': id,
+    'name': name_,
+    'goal': goal,
+    'books': [for (final e in books) e.toJson()],
+    'chatCount': chatCount,
+    'updatedAt': updatedAt,
+  };
+}
+
+final class AiProjectBook {
+  const AiProjectBook({
+    required this.id,
+    required this.title,
+    required this.standing,
+  });
+
+  factory AiProjectBook.fromJson(Json json) => AiProjectBook(
+    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
+    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
+    standing: switch (json['standing']) { final v? => v as String, _ => throw const FormatException('standing') },
+  );
+
+  final String id;
+  final String title;
+  final String standing;
+
+  Json toJson() => {
+    'id': id,
+    'title': title,
+    'standing': standing,
+  };
+}
+
+final class AiProjectChange {
+  const AiProjectChange({
+    this.name_,
+    this.goal,
+    this.books,
+  });
+
+  factory AiProjectChange.fromJson(Json json) => AiProjectChange(
+    name_: switch (json['name']) { null => null, final v => v as String },
+    goal: switch (json['goal']) { null => null, final v => v as String },
+    books: switch (json['books']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final String? name_;
+  final String? goal;
+  final List<String>? books;
+
+  Json toJson() => {
+    if (name_ != null) 'name': name_!,
+    if (goal != null) 'goal': goal!,
+    if (books != null) 'books': books!,
+  };
+}
+
+final class AiProjectSpace {
+  const AiProjectSpace({
+    required this.project,
+    required this.ai,
+    required this.chats,
+    required this.chatCount,
+    required this.laterChats,
+    required this.archivedChats,
+    required this.known,
+    required this.laterKnown,
+  });
+
+  factory AiProjectSpace.fromJson(Json json) => AiProjectSpace(
+    project: switch (json['project']) { final v? => AiProject.fromJson(v as Json), _ => throw const FormatException('project') },
+    ai: switch (json['ai']) { final v? => v as bool, _ => throw const FormatException('ai') },
+    chats: switch (json['chats']) { final v? => [for (final e in v as List) AiThread.fromJson(e as Json)], _ => throw const FormatException('chats') },
+    chatCount: switch (json['chatCount']) { final v? => (v as num).toInt(), _ => throw const FormatException('chatCount') },
+    laterChats: switch (json['laterChats']) { final v? => (v as num).toInt(), _ => throw const FormatException('laterChats') },
+    archivedChats: switch (json['archivedChats']) { final v? => (v as num).toInt(), _ => throw const FormatException('archivedChats') },
+    known: switch (json['known']) { final v? => [for (final e in v as List) AiKnown.fromJson(e as Json)], _ => throw const FormatException('known') },
+    laterKnown: switch (json['laterKnown']) { final v? => (v as num).toInt(), _ => throw const FormatException('laterKnown') },
+  );
+
+  final AiProject project;
+  final bool ai;
+  final List<AiThread> chats;
+  final int chatCount;
+  final int laterChats;
+  final int archivedChats;
+  final List<AiKnown> known;
+  final int laterKnown;
+
+  Json toJson() => {
+    'project': project.toJson(),
+    'ai': ai,
+    'chats': [for (final e in chats) e.toJson()],
+    'chatCount': chatCount,
+    'laterChats': laterChats,
+    'archivedChats': archivedChats,
+    'known': [for (final e in known) e.toJson()],
+    'laterKnown': laterKnown,
+  };
+}
+
+final class AiProjects {
+  const AiProjects({
+    required this.projects,
+  });
+
+  factory AiProjects.fromJson(Json json) => AiProjects(
+    projects: switch (json['projects']) { final v? => [for (final e in v as List) AiProject.fromJson(e as Json)], _ => throw const FormatException('projects') },
+  );
+
+  final List<AiProject> projects;
+
+  Json toJson() => {
+    'projects': [for (final e in projects) e.toJson()],
   };
 }
 
@@ -4699,7 +4875,8 @@ enum AiTaskEventType {
   thread('thread'),
   message('message'),
   space('space'),
-  notebook('notebook');
+  notebook('notebook'),
+  project('project');
 
   const AiTaskEventType(this.wire);
   final String wire;
@@ -4740,6 +4917,7 @@ final class AiTaskEvent {
     this.thread,
     this.message,
     this.book,
+    this.project,
     this.page,
     this.revision,
     this.change,
@@ -4758,6 +4936,7 @@ final class AiTaskEvent {
     thread: switch (json['thread']) { null => null, final v => AiThread.fromJson(v as Json) },
     message: switch (json['message']) { null => null, final v => AiMessage.fromJson(v as Json) },
     book: switch (json['book']) { null => null, final v => v as String },
+    project: switch (json['project']) { null => null, final v => v as String },
     page: switch (json['page']) { null => null, final v => v as String },
     revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
     change: switch (json['change']) { null => null, final v => v as String },
@@ -4775,6 +4954,7 @@ final class AiTaskEvent {
   final AiThread? thread;
   final AiMessage? message;
   final String? book;
+  final String? project;
   final String? page;
   final int? revision;
   final String? change;
@@ -4792,6 +4972,7 @@ final class AiTaskEvent {
     if (thread != null) 'thread': thread!.toJson(),
     if (message != null) 'message': message!.toJson(),
     if (book != null) 'book': book!,
+    if (project != null) 'project': project!,
     if (page != null) 'page': page!,
     if (revision != null) 'revision': revision!,
     if (change != null) 'change': change!,
@@ -4870,6 +5051,8 @@ final class AiThread {
     required this.mode,
     this.book,
     this.bookTitle,
+    this.project,
+    this.projectName,
     this.pinned = false,
     this.archived = false,
     this.choice,
@@ -4888,6 +5071,8 @@ final class AiThread {
     mode: switch (json['mode']) { final v? => v as String, _ => throw const FormatException('mode') },
     book: switch (json['book']) { null => null, final v => v as String },
     bookTitle: switch (json['bookTitle']) { null => null, final v => v as String },
+    project: switch (json['project']) { null => null, final v => v as String },
+    projectName: switch (json['projectName']) { null => null, final v => v as String },
     pinned: switch (json['pinned']) { null => false, final v => v as bool },
     archived: switch (json['archived']) { null => false, final v => v as bool },
     choice: switch (json['choice']) { null => null, final v => AiModelChoice.fromJson(v as Json) },
@@ -4905,6 +5090,8 @@ final class AiThread {
   final String mode;
   final String? book;
   final String? bookTitle;
+  final String? project;
+  final String? projectName;
   final bool pinned;
   final bool archived;
   final AiModelChoice? choice;
@@ -4922,6 +5109,8 @@ final class AiThread {
     'mode': mode,
     if (book != null) 'book': book!,
     if (bookTitle != null) 'bookTitle': bookTitle!,
+    if (project != null) 'project': project!,
+    if (projectName != null) 'projectName': projectName!,
     'pinned': pinned,
     'archived': archived,
     if (choice != null) 'choice': choice!.toJson(),
@@ -4941,6 +5130,7 @@ final class AiThreadChange {
     this.pinned,
     this.archived,
     this.choice,
+    this.project,
   });
 
   factory AiThreadChange.fromJson(Json json) => AiThreadChange(
@@ -4948,18 +5138,21 @@ final class AiThreadChange {
     pinned: switch (json['pinned']) { null => null, final v => v as bool },
     archived: switch (json['archived']) { null => null, final v => v as bool },
     choice: switch (json['choice']) { null => null, final v => AiModelChoice.fromJson(v as Json) },
+    project: switch (json['project']) { null => null, final v => v as String },
   );
 
   final String? title;
   final bool? pinned;
   final bool? archived;
   final AiModelChoice? choice;
+  final String? project;
 
   Json toJson() => {
     if (title != null) 'title': title!,
     if (pinned != null) 'pinned': pinned!,
     if (archived != null) 'archived': archived!,
     if (choice != null) 'choice': choice!.toJson(),
+    if (project != null) 'project': project!,
   };
 }
 
@@ -15803,10 +15996,35 @@ final class MusicSources {
   };
 }
 
+final class NewAiProject {
+  const NewAiProject({
+    required this.name_,
+    this.goal,
+    this.books,
+  });
+
+  factory NewAiProject.fromJson(Json json) => NewAiProject(
+    name_: switch (json['name']) { final v? => v as String, _ => throw const FormatException('name') },
+    goal: switch (json['goal']) { null => null, final v => v as String },
+    books: switch (json['books']) { null => null, final v => [for (final e in v as List) e as String] },
+  );
+
+  final String name_;
+  final String? goal;
+  final List<String>? books;
+
+  Json toJson() => {
+    'name': name_,
+    if (goal != null) 'goal': goal!,
+    if (books != null) 'books': books!,
+  };
+}
+
 final class NewAiThread {
   const NewAiThread({
     required this.mode,
     this.book,
+    this.project,
     this.title,
     this.choice,
   });
@@ -15814,18 +16032,21 @@ final class NewAiThread {
   factory NewAiThread.fromJson(Json json) => NewAiThread(
     mode: switch (json['mode']) { final v? => v as String, _ => throw const FormatException('mode') },
     book: switch (json['book']) { null => null, final v => v as String },
+    project: switch (json['project']) { null => null, final v => v as String },
     title: switch (json['title']) { null => null, final v => v as String },
     choice: switch (json['choice']) { null => null, final v => AiModelChoice.fromJson(v as Json) },
   );
 
   final String mode;
   final String? book;
+  final String? project;
   final String? title;
   final AiModelChoice? choice;
 
   Json toJson() => {
     'mode': mode,
     if (book != null) 'book': book!,
+    if (project != null) 'project': project!,
     if (title != null) 'title': title!,
     if (choice != null) 'choice': choice!.toJson(),
   };
@@ -22731,6 +22952,7 @@ final class ServerChange {
     required this.automatic,
     required this.at,
     this.problem,
+    this.returned,
   });
 
   factory ServerChange.fromJson(Json json) => ServerChange(
@@ -22741,6 +22963,7 @@ final class ServerChange {
     automatic: switch (json['automatic']) { final v? => v as bool, _ => throw const FormatException('automatic') },
     at: switch (json['at']) { final v? => (v as num).toInt(), _ => throw const FormatException('at') },
     problem: switch (json['problem']) { null => null, final v => ServerFault.fromJson(v as Json) },
+    returned: switch (json['returned']) { null => null, final v => (v as num).toInt() },
   );
 
   final ServerChangeKind kind;
@@ -22750,6 +22973,7 @@ final class ServerChange {
   final bool automatic;
   final int at;
   final ServerFault? problem;
+  final int? returned;
 
   Json toJson() => {
     'kind': kind.toJson(),
@@ -22759,6 +22983,7 @@ final class ServerChange {
     'automatic': automatic,
     'at': at,
     if (problem != null) 'problem': problem!.toJson(),
+    if (returned != null) 'returned': returned!,
   };
 }
 

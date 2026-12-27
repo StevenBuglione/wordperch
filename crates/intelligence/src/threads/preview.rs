@@ -7,6 +7,7 @@ use wordperch_intelligence_api::spaces::Fence;
 use wordperch_store::Result;
 
 use crate::assistant::decode;
+use crate::spaces::{FENCE, VISIBLE, fences};
 use crate::tasks::model::Part;
 
 struct Last {
@@ -17,26 +18,17 @@ struct Last {
     failed: bool,
 }
 
-fn last(db: &Connection, thread: &str, at: Option<&Fence>, answers: bool) -> Result<Option<Last>> {
-    let none = Fence {
-        book: String::new(),
-        edition: String::new(),
-        section: 0,
-        offset: 0,
-    };
-    let fence = at.unwrap_or(&none);
-    let mut statement = db.prepare_cached(
-        "SELECT m.id, m.role='reader', m.seq=(SELECT max(n.seq) FROM ai_message n WHERE n.thread_id=:thread),
-            substr(m.text,1,2000), instr(m.parts,'\"type\":\"problem\"')>0 FROM ai_message m
-            WHERE m.thread_id=:thread AND (NOT :answers OR m.role='assistant')
-            AND (:open OR EXISTS (SELECT 1 FROM ai_place p WHERE p.subject='message' AND p.subject_id=m.id
-                AND p.edition_id=:edition AND (p.section,p.utf16_offset)<=(:section,:offset)))
-            ORDER BY m.seq DESC LIMIT 1",
-    )?;
+fn last(db: &Connection, thread: &str, at: Option<&[Fence]>, answers: bool) -> Result<Option<Last>> {
+    let mut statement = db.prepare_cached(&format!(
+        "{FENCE}SELECT m.id, m.role='reader', m.seq=(SELECT max(n.seq) FROM ai_message n WHERE n.thread_id=:thread),
+            substr(m.text,1,2000), instr(m.parts,'\"type\":\"problem\"')>0
+            FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+            WHERE m.thread_id=:thread AND (NOT :answers OR m.role='assistant') AND (:open OR ({VISIBLE}))
+            ORDER BY m.seq DESC LIMIT 1"
+    ))?;
     let found = statement.query_row(
         named_params! {
-            ":thread": thread, ":answers": answers, ":open": at.is_none(),
-            ":edition": fence.edition, ":section": fence.section, ":offset": fence.offset,
+            ":thread": thread, ":answers": answers, ":open": at.is_none(), ":fences": fences(at.unwrap_or_default()),
         },
         |r| {
             Ok(Last {
@@ -80,7 +72,7 @@ fn answered(db: &Connection, answer: &Last) -> Result<String> {
     Ok(words.or_else(card).unwrap_or_else(|| NO_ANSWER.to_owned()))
 }
 
-pub(super) fn line(db: &Connection, thread: &str, at: Option<&Fence>) -> Result<Option<String>> {
+pub(super) fn line(db: &Connection, thread: &str, at: Option<&[Fence]>) -> Result<Option<String>> {
     let Some(newest) = last(db, thread, at, false)? else {
         return Ok(None);
     };

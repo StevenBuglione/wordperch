@@ -222,5 +222,6 @@ fn changed(change: Change) -> t::ServerChange {
             cause: fault.cause,
             needs_person: fault.needs_person,
         }),
+        returned: i64::try_from(change.returned).ok().filter(|count| *count > 0),
     }
 }

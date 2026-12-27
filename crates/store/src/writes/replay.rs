@@ -13,6 +13,7 @@ use super::{Changes, ImportedWrites, Row, WritesError, add, check};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Wins {
     Newest,
+    Missing,
     Incoming,
 }
 
@@ -153,6 +154,11 @@ impl<'a> Replaying<'a> {
                 match outcome {
                     Replay::Applied => {
                         add(&mut self.counts.applied, kind.name, 1);
+                        add(
+                            &mut self.counts.out_of_sight,
+                            kind.name,
+                            usize::from(!kind.is_seen(&values)),
+                        );
                         let partly = partly || self.leaves_out(kind.table, kind.follows, columns, row);
                         add(&mut self.counts.partly, kind.name, usize::from(partly));
                     }
@@ -179,7 +185,7 @@ impl<'a> Replaying<'a> {
         if !exists(self.db, kind.table, kind.key, &key_of(kind.key, values)?)? {
             return Ok(Err("new ones have to be set up again".to_owned()));
         }
-        if self.wins == Wins::Newest || same(self.db)? {
+        if self.wins != Wins::Incoming || same(self.db)? {
             let kept = usize::from(!same(self.db)?);
             add(&mut self.counts.kept_newer, kind.name, kept);
             return Ok(Ok(()));
@@ -274,7 +280,7 @@ impl<'a> Replaying<'a> {
             insert(self.db, kind.table, values)?;
             return Ok(Replay::Applied);
         };
-        if self.wins == Wins::Newest {
+        if self.wins != Wins::Incoming {
             let existing: Vec<Json> = existing.into_iter().map(|(_, value)| value).collect();
             let order = kind.newer.iter().map(|c| long_or_zero(values.get(*c)));
             let compared = order.zip(existing.iter().map(|value| long_or_zero(Some(value))));
@@ -283,10 +289,13 @@ impl<'a> Replaying<'a> {
                 None | Some(Ordering::Equal) => return self.same_or_newer(kind, values),
                 Some(Ordering::Greater) => {}
             }
-            if row
+            let differs = row
                 .get(BEFORE)
-                .is_none_or(|before| before.as_array() != Some(&existing))
-            {
+                .is_none_or(|before| before.as_array() != Some(&existing));
+            if differs && self.wins == Wins::Missing {
+                return Ok(Replay::KeptNewer);
+            }
+            if differs {
                 let replaced = self.whole(kind, &given)?;
                 self.replaced.push((kind.name, replaced));
             }
@@ -314,7 +323,7 @@ impl<'a> Replaying<'a> {
         Ok(row)
     }
 
-    fn put_part(&self, part: &Part, owner: &Row, given: Option<&Json>) -> Result<bool, WritesError> {
+    pub(super) fn put_part(&self, part: &Part, owner: &Row, given: Option<&Json>) -> Result<bool, WritesError> {
         let Some(Json::Array(given)) = given else {
             return Ok(false);
         };
@@ -378,7 +387,7 @@ impl<'a> Replaying<'a> {
         let key = key_of(kind.key, values)?;
         let (sql, given) = match self.wins {
             Wins::Incoming => (matching(kind.key), bound(key.iter().copied())?),
-            Wins::Newest => {
+            Wins::Newest | Wins::Missing => {
                 let names: Vec<&str> = values.keys().map(String::as_str).collect();
                 (matching(&names), bound(values.values())?)
             }
@@ -407,18 +416,18 @@ impl<'a> Replaying<'a> {
     }
 }
 
-fn only(row: &Row, columns: &[String]) -> Row {
+pub(super) fn only(row: &Row, columns: &[String]) -> Row {
     row.iter()
         .filter(|(name, _)| columns.contains(name))
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect()
 }
 
-fn matching(columns: &[&str]) -> String {
+pub(super) fn matching(columns: &[&str]) -> String {
     joined(columns, " AND ", |c| format!("{c} IS ?"))
 }
 
-fn insert(db: &Connection, table: &str, values: &Row) -> Result<(), WritesError> {
+pub(super) fn insert(db: &Connection, table: &str, values: &Row) -> Result<(), WritesError> {
     let names: Vec<&str> = values.keys().map(String::as_str).collect();
     let sql = format!(
         "INSERT INTO {table}({}) VALUES({})",
@@ -429,7 +438,7 @@ fn insert(db: &Connection, table: &str, values: &Row) -> Result<(), WritesError>
     Ok(())
 }
 
-fn update(db: &Connection, table: &str, key: &[&str], values: &Row) -> Result<(), WritesError> {
+pub(super) fn update(db: &Connection, table: &str, key: &[&str], values: &Row) -> Result<(), WritesError> {
     let updates: Vec<(&str, &Json)> = values
         .iter()
         .filter(|(name, _)| !key.contains(&name.as_str()))
@@ -449,13 +458,13 @@ fn update(db: &Connection, table: &str, key: &[&str], values: &Row) -> Result<()
     Ok(())
 }
 
-fn cannot_hold(error: &rusqlite::Error) -> bool {
+pub(super) fn cannot_hold(error: &rusqlite::Error) -> bool {
     error
         .sqlite_error()
         .is_some_and(|error| error.extended_code.get() == rusqlite::ffi::SQLITE_CONSTRAINT_CHECK)
 }
 
-fn reason(error: &rusqlite::Error) -> String {
+pub(super) fn reason(error: &rusqlite::Error) -> String {
     let message = if let rusqlite::Error::SqliteFailure(_, Some(message)) = error {
         message.clone()
     } else if let rusqlite::Error::SqlInputError { msg, .. } = error {

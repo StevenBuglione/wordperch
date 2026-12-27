@@ -179,7 +179,8 @@
     <string name="settings_use_other_server">Usar otro servidor</string>
     <string name="settings_change">Cambiar</string>
     <string name="settings_change_server_title">¿Cambiar de servidor?</string>
-    <string name="settings_change_server_body">Esto cierra tu sesión en %1$s en este dispositivo. Tu biblioteca se queda en ese servidor.</string>
+    <string name="settings_change_server_body">Esto cierra tu sesión en %1$s en este dispositivo y quita los libros y las grabaciones guardados en él. Tu biblioteca se queda en ese servidor.</string>
+    <string name="settings_change_server_unreached">No se pudo contactar con %1$s para cerrar la sesión, así que este dispositivo puede seguir en su lista.</string>
     <string name="settings_use_other_server_note">Cierra la sesión de este dispositivo en el servidor actual.</string>
     <string name="settings_privacy_summary">Lo que leyó la IA</string>
     <string name="settings_account">Cuenta</string>

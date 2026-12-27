@@ -311,6 +311,10 @@ reader's own yes, as [every action does](#one-implementation-two-ways-in). A voi
 | `reading` | Closes the microphone, silences what is left of the voice, and reads aloud from `place` |
 | `finished` | Nothing plays, and the book is there |
 
+A call that began on Home opens the book first. It then reads aloud from exactly that place: the usual step back of a few
+sentences after a long break is left out, because the reader has just heard the recap. A book with a recording opens the
+recording at its own place.
+
 About 10 seconds of silence after the closing question end the call with `finished`. A voice that forgot to ask gets one
 line asking it to offer, and only once. With `remember`, the first question gets 20 seconds. A voice that takes no typed
 line can't be reminded, so without a closing question it gets 20 seconds too. Silence never starts the book, and nothing

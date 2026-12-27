@@ -21,8 +21,8 @@ class FilmStage extends StatelessWidget {
   final Widget touch;
   final List<Widget> over;
 
-  static const _ground = Interval(0, .7);
-  static const _controls = Interval(.6, 1);
+  static const _ground = Interval(0, FilmRoute.covered);
+  static const _controls = Interval(FilmRoute.covered, 1);
 
   static Rect full(Size screen, double shape) => Alignment.center.inscribe(
     applyBoxFit(BoxFit.contain, Size(shape, 1), screen).destination,
@@ -58,7 +58,7 @@ class FilmStage extends StatelessWidget {
       builder: (context, _) {
         final flies = route != null && route.flies;
         final shown = flies ? route.animation!.value.clamp(0.0, 1.0) : 1.0;
-        final seat = shown < 1 ? route!.seats.place : null;
+        final seat = shown < 1 ? route!.seat : null;
         final place = shown == 1
             ? full
             : Rect.lerp(seat ?? _low(context, screen), full, shown)!;

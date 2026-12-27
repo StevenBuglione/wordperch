@@ -68,7 +68,7 @@ class ChatGroupView extends StatelessWidget {
     );
     final lead = face.lead;
     final shown = 1 + face.next.length + face.pinned.length;
-    final rest = rooms.more(book, held: shown + face.rest, shown: shown);
+    final rest = rooms.more(room, held: shown + face.rest, shown: shown);
     final session = rooms.desk.session;
     final go = room == null ? () => open(lead) : () => enter(room);
     Widget actions(SavedChat chat, Widget child) => ChatActions(

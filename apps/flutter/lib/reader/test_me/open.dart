@@ -11,14 +11,16 @@ import 'page.dart';
 
 Future<TestRound?> testRoundFor(
   LibrarySession session,
-  CatalogBook book,
-) async {
+  CatalogBook book, {
+  TestRound? unanswered,
+}) async {
   final source = session.testRounds;
-  if (source == null || session.offline || book.loan != null) return null;
+  if (source == null || book.loan != null) return null;
+  if (session.offline) return unanswered;
   try {
     return await source.round(book.id);
   } on Object catch (_) {
-    return null;
+    return unanswered;
   }
 }
 

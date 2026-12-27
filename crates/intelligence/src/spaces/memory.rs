@@ -7,27 +7,25 @@ use wordperch_intelligence_api::rules::spaces::{
     LATER_TITLE, Likeness, asks_to_forget, lesson, likeness, plain, restates,
 };
 use wordperch_intelligence_api::spaces::{
-    Fence, ITEMS_PER_ANSWER, ITEMS_PER_BOOK, Known, Ledger, Lesson, Shelf, Source, Space, Subject,
+    Fence, ITEMS_PER_ANSWER, ITEMS_PER_BOOK, Known, Ledger, Lesson, Mark, Shelf, Shut, Sight, Source, Space, Subject,
 };
 use wordperch_store::{CachedReads as _, Error, Result};
 
 use crate::threads::names::{Among, Names};
 
-use super::places::{fence, here, place_of};
-use super::{TELLS_PRIVATE, TITLED, book_of};
+use super::places::{here, place_of};
+use super::sight::{KNOWN, TELLS_SHUT};
+use super::{FENCE, TELLS_PRIVATE, TITLED, books_of, books_of_chat, fences, held as inside, private_items, sight};
 
-type Spot = (i32, i32);
-
-fn sources(db: &Connection, names: &Names, item: &str, at: &Fence) -> Result<Vec<Source>> {
+fn sources(db: &Connection, names: &Names, item: &str, at: &[Fence]) -> Result<Vec<Source>> {
     let mut statement = db.prepare_cached(&format!(
-        "SELECT t.id, m.id, {TITLED} FROM ai_memory_source s
+        "{FENCE}SELECT t.id, m.id, {TITLED} FROM ai_memory_source s
             JOIN ai_message m ON m.id=s.message_id JOIN ai_thread t ON t.id=m.thread_id
             WHERE s.memory_id=:item ORDER BY m.created_at DESC, m.seq DESC"
     ))?;
-    let found = statement.query_map(
-        named_params! {":item": item, ":edition": at.edition, ":section": at.section, ":offset": at.offset},
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-    )?;
+    let found = statement.query_map(named_params! {":item": item, ":fences": fences(at)}, |r| {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+    })?;
     let mut sources = Vec::new();
     for (thread, message, titled) in found.collect::<rusqlite::Result<Vec<(String, String, bool)>>>()? {
         let title = if titled {
@@ -44,17 +42,15 @@ fn sources(db: &Connection, names: &Names, item: &str, at: &Fence) -> Result<Vec
     Ok(sources)
 }
 
-fn known(db: &Connection, reader: &str, space: &Space, at: &Fence) -> Result<Vec<Known>> {
-    let mut statement = db.prepare_cached(
-        "SELECT k.id,k.text,k.kind,k.by_reader,k.created_at,k.updated_at FROM ai_memory k
-            JOIN ai_place p ON p.subject='item' AND p.subject_id=k.id AND p.edition_id=:edition
-            WHERE k.principal_id=:reader AND k.space=:space AND k.space_id=:id
-            AND (p.section,p.utf16_offset)<=(:section,:offset) ORDER BY k.updated_at DESC, k.rowid DESC",
-    )?;
+fn known(db: &Connection, reader: &str, space: &Space, at: &[Fence]) -> Result<Vec<Known>> {
+    let mut statement = db.prepare_cached(&format!(
+        "{FENCE}SELECT k.id,k.text,k.kind,k.by_reader,k.created_at,k.updated_at FROM ai_memory k
+            WHERE k.principal_id=:reader AND k.space=:space AND k.space_id=:id AND {KNOWN}
+            ORDER BY k.updated_at DESC, k.rowid DESC"
+    ))?;
     let rows = statement.query_map(
         named_params! {
-            ":reader": reader, ":space": space.kind(), ":id": space.id(),
-            ":edition": at.edition, ":section": at.section, ":offset": at.offset,
+            ":reader": reader, ":space": space.kind(), ":id": space.id(), ":fences": fences(at),
         },
         |r| {
             Ok(Known {
@@ -72,30 +68,35 @@ fn known(db: &Connection, reader: &str, space: &Space, at: &Fence) -> Result<Vec
     if items.is_empty() {
         return Ok(items);
     }
-    let names = Names::read(db, reader, Among::Book(book_of(space)))?;
+    let names = Names::read(db, reader, Among::Space(space))?;
     for item in &mut items {
         item.sources = sources(db, &names, &item.id, at)?;
     }
     Ok(items)
 }
 
-pub fn shelf(db: &Connection, reader: &str, space: &Space, at: Option<&Fence>) -> Result<Shelf> {
+pub fn shelf(db: &Connection, reader: &str, space: &Space, at: &Sight) -> Result<Shelf> {
     let items: i64 = db.query_row_cached(
         "SELECT count(*) FROM ai_memory WHERE principal_id=? AND space=? AND space_id=?",
         [reader, space.kind(), space.id()],
         |r| r.get(0),
     )?;
     let archived_chats = db.query_row_cached(
-        "SELECT count(*) FROM ai_thread WHERE principal_id=? AND book_id=? AND archived=1",
-        [reader, book_of(space)],
+        &format!(
+            "SELECT count(*) FROM ai_thread t WHERE t.principal_id=:reader AND {} AND t.archived=1",
+            inside(space)
+        ),
+        named_params! {":reader": reader, ":space": space.id()},
         |r| r.get(0),
     )?;
-    let known = match at {
-        Some(at) => known(db, reader, space, at)?,
-        None => Vec::new(),
-    };
+    let mut known = known(db, reader, space, &at.fences)?;
+    let later = items - i64::try_from(known.len()).unwrap_or(i64::MAX);
+    if !at.shut.is_empty() {
+        let closed = private_items(db, reader, space, &at.shut)?;
+        known.retain(|item| !closed.contains(&item.id));
+    }
     Ok(Shelf {
-        later: items - i64::try_from(known.len()).unwrap_or(i64::MAX),
+        later,
         known,
         archived_chats,
     })
@@ -163,13 +164,39 @@ fn add_source(db: &Connection, item: &str, message: &str) -> Result<()> {
     Ok(())
 }
 
-fn set_place(db: &Connection, item: &str, edition: &str, (section, offset): Spot) -> Result<()> {
+fn set_places(db: &Connection, item: &str, marks: &[Mark]) -> Result<()> {
     db.execute("DELETE FROM ai_place WHERE subject='item' AND subject_id=?", [item])?;
-    db.execute(
-        "INSERT INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own) VALUES('item',?,?,?,?,1)",
-        params![item, edition, section, offset],
+    let mut statement = db.prepare_cached(
+        "INSERT OR IGNORE INTO ai_place(subject,subject_id,edition_id,section,utf16_offset,own,book_id)
+            VALUES('item',?,?,?,?,1,?)",
     )?;
+    for mark in marks {
+        if let Some((section, offset)) = mark.place {
+            statement.execute(params![item, mark.edition, section, offset, mark.book])?;
+        }
+    }
     Ok(())
+}
+
+fn rests_on(db: &Connection, item: &str) -> Result<HashSet<String>> {
+    Ok(db
+        .prepare_cached("SELECT DISTINCT book_id FROM ai_place WHERE subject='item' AND subject_id=?")?
+        .query_map([item], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+fn sooner(db: &Connection, item: &str, marks: &[Mark]) -> Result<bool> {
+    let books = rests_on(db, item)?;
+    for mark in marks {
+        let sooner = match place_of(db, Subject::Item, item, &mark.edition)? {
+            Some(place) => mark.place <= Some(place),
+            None => books.is_empty() || books.contains(&mark.book),
+        };
+        if !sooner {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 struct New<'a> {
@@ -178,8 +205,7 @@ struct New<'a> {
     text: &'a str,
     kind: &'static str,
     question: &'a str,
-    edition: &'a str,
-    place: Spot,
+    places: &'a [Mark],
     now: i64,
 }
 
@@ -198,7 +224,7 @@ fn insert(db: &Connection, id: String, new: &New<'_>) -> Result<String> {
         ],
     )?;
     add_source(db, &id, new.question)?;
-    set_place(db, &id, new.edition, new.place)?;
+    set_places(db, &id, new.places)?;
     Ok(id)
 }
 
@@ -228,9 +254,8 @@ fn absorbed(db: &Connection, new: &New<'_>, held: &[Held], in_sight: &dyn Fn(&st
         match likeness(&item.text, new.text) {
             Likeness::Same => {
                 add_source(db, &item.id, new.question)?;
-                let place = place_of(db, Subject::Item, &item.id, new.edition)?;
-                if place.is_none_or(|place| new.place < place) {
-                    set_place(db, &item.id, new.edition, new.place)?;
+                if sooner(db, &item.id, new.places)? {
+                    set_places(db, &item.id, new.places)?;
                 }
                 db.execute(
                     "UPDATE ai_memory SET updated_at=? WHERE id=?",
@@ -247,6 +272,33 @@ fn absorbed(db: &Connection, new: &New<'_>, held: &[Held], in_sight: &dyn Fn(&st
     Ok(None)
 }
 
+fn held_here(db: &Connection, thread: &str, space: &Space) -> Result<bool> {
+    Ok(db.query_row_cached(
+        &format!(
+            "SELECT EXISTS (SELECT 1 FROM ai_thread t WHERE t.id=:thread AND {})",
+            inside(space)
+        ),
+        named_params! {":thread": thread, ":space": space.id()},
+        |r| r.get(0),
+    )?)
+}
+
+fn learned<C: crate::Config>(db: &Connection, reader: &str, question: &str, books: &[String]) -> Result<Vec<Mark>> {
+    let mut marks = super::furthest::<C>(db, reader, books)?;
+    for mark in &mut marks {
+        let asked = place_of(db, Subject::Message, question, &mark.edition)?;
+        mark.place = mark.place.max(Some(asked.ok_or(Error::Failure("memory_unplaced"))?));
+    }
+    Ok(marks)
+}
+
+const fn kept_for(space: &Space) -> &'static str {
+    match space {
+        Space::Book(_) => "Kept for this book's chats",
+        Space::Project(_) => "Kept for this project's chats",
+    }
+}
+
 pub fn remember<C: crate::Config>(
     db: &Connection,
     space: &Space,
@@ -260,17 +312,13 @@ pub fn remember<C: crate::Config>(
     let text = lesson(said.text)?;
     teachable(db, ledger)?;
     let reader = ledger.reader.clone();
-    let book = book_of(space);
-    let (edition, here) = here::<C>(db, &reader, book)?;
-    let asked = place_of(db, Subject::Message, &ledger.question, &edition)?;
-    let place = asked.ok_or(Error::Failure("memory_unplaced"))?.max(here);
-    let at = fence::<C>(db, &reader, book)?.ok_or(Error::Failure("memory_unplaced"))?;
-    let in_sight = |item: &str| {
-        place_of(db, Subject::Item, item, &edition)
-            .ok()
-            .flatten()
-            .is_some_and(|place| place <= (at.section, at.offset))
-    };
+    if !held_here(db, &ledger.thread, space)? {
+        return Err(Error::Failure("memory_unplaced"));
+    }
+    let books = books_of_chat(db, &reader, &ledger.thread)?;
+    let places = learned::<C>(db, &reader, &ledger.question, &books)?;
+    let at = sight::<C>(db, &reader, &books_of(db, &reader, space)?)?;
+    let in_sight = |item: &str| sight::known(db, item, &at.fences).unwrap_or(false);
     let question = ledger.question.clone();
     let new = New {
         reader: &reader,
@@ -278,8 +326,7 @@ pub fn remember<C: crate::Config>(
         text: &text,
         kind: said.kind.as_str(),
         question: &question,
-        edition: &edition,
-        place,
+        places: &places,
         now,
     };
     let mut held = held(db, &reader, space)?;
@@ -323,36 +370,54 @@ pub fn remember<C: crate::Config>(
     Ok(Told {
         json: json!({"kept": true, "key": key}),
         count: 1,
-        summary: "Kept for this book's chats".to_owned(),
+        summary: kept_for(space).to_owned(),
     })
 }
 
 pub fn space_of(db: &Connection, reader: &str, item: &str) -> Result<Space> {
-    db.query_row_cached(
-        "SELECT space_id FROM ai_memory WHERE id=? AND principal_id=? AND space='book'",
-        [item, reader],
-        |r| r.get(0),
-    )
-    .optional()?
-    .map(Space::Book)
-    .ok_or(Error::Failure("ai_known_not_found"))
+    let found: Option<(String, String)> = db
+        .query_row_cached(
+            "SELECT space, space_id FROM ai_memory WHERE id=? AND principal_id=?",
+            [item, reader],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let (kind, id) = found.ok_or(Error::Failure("ai_known_not_found"))?;
+    Ok(if kind == "project" {
+        Space::Project(id)
+    } else {
+        Space::Book(id)
+    })
 }
 
 pub fn correct<C: crate::Config>(db: &Connection, reader: &str, item: &str, text: &str, now: i64) -> Result<Known> {
     let missing = || Error::Failure("ai_known_not_found");
     let text = plain(text).map_err(|_| Error::Failure("invalid_ai_known"))?;
     let space = space_of(db, reader, item)?;
-    let at = fence::<C>(db, reader, book_of(&space))?.ok_or_else(missing)?;
-    let place = place_of(db, Subject::Item, item, &at.edition)?
-        .filter(|place| *place <= (at.section, at.offset))
-        .ok_or_else(missing)?;
-    let (edition, here) = here::<C>(db, reader, book_of(&space))?;
+    let books = books_of(db, reader, &space)?;
+    let at = sight::<C>(db, reader, &books)?.fences;
+    if !sight::known(db, item, &at)? {
+        return Err(missing());
+    }
     db.execute(
         "UPDATE ai_memory SET text=?, by_reader=1, updated_at=? WHERE id=?",
         params![text, now, item],
     )?;
-    let written = here.min((at.section, at.offset));
-    set_place(db, item, &edition, place.max(written))?;
+    let mut marks = Vec::with_capacity(at.len());
+    for fence in &at {
+        let (edition, here) = here::<C>(db, reader, &fence.book)?;
+        let written = here.min((fence.section, fence.offset));
+        let place = place_of(db, Subject::Item, item, &edition)?;
+        marks.push(Mark {
+            subject: Subject::Item,
+            id: item.to_owned(),
+            book: fence.book.clone(),
+            edition,
+            place: place.max(Some(written)),
+            own: true,
+        });
+    }
+    set_places(db, item, &marks)?;
     let items = known(db, reader, &space, &at)?;
     items.into_iter().find(|known| known.id == item).ok_or_else(missing)
 }
@@ -362,11 +427,12 @@ fn restated(db: &Connection, reader: &str, space: &Space, item: &str) -> Result<
         db.query_row_cached("SELECT text, learned FROM ai_memory WHERE id=?", [item], |r| {
             Ok((r.get(0)?, r.get(1)?))
         })?;
-    let mut statement = db.prepare_cached(
+    let mut statement = db.prepare_cached(&format!(
         "SELECT m.id, m.text FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
-            WHERE t.principal_id=? AND t.book_id=? AND m.kept_out=0",
-    )?;
-    let mut rows = statement.query([reader, book_of(space)])?;
+            WHERE t.principal_id=:reader AND {} AND m.kept_out=0",
+        inside(space)
+    ))?;
+    let mut rows = statement.query(named_params! {":reader": reader, ":space": space.id()})?;
     let mut found = Vec::new();
     while let Some(r) = rows.next()? {
         let said: String = r.get(1)?;
@@ -423,7 +489,12 @@ pub fn forget_asked(db: &Connection, ledger: &Ledger, key: &str, now: i64) -> Re
     Ok(Told {
         json: json!({"forgotten": text, "note": "It is gone for good. Tell the reader, and don't bring it up again."}),
         count: 1,
-        summary: "Forgotten for this book's chats".to_owned(),
+        summary: if ledger.team.is_some() {
+            "Forgotten for this project's chats"
+        } else {
+            "Forgotten for this book's chats"
+        }
+        .to_owned(),
     })
 }
 
@@ -455,17 +526,64 @@ pub fn kept_out(db: &Connection, thread: &str) -> Result<HashSet<String>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
+pub fn told_of(db: &Connection, thread: &str, shut: &[Shut]) -> Result<HashSet<String>> {
+    Ok(db
+        .prepare_cached(&format!(
+            "SELECT m.id FROM ai_message m WHERE m.thread_id=:thread AND {TELLS_SHUT}"
+        ))?
+        .query_map(named_params! {":thread": thread, ":shut": sight::shut(shut)}, |r| {
+            r.get(0)
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn rehome(db: &Connection, thread: &str, from: Option<&Space>, to: Option<&Space>) -> Result<()> {
+    let Some(from) = from else {
+        return Ok(());
+    };
+    let own = "FROM ai_memory_source s JOIN ai_message m ON m.id=s.message_id WHERE s.memory_id=ai_memory.id";
+    let only = format!(
+        "space=:kind AND space_id=:space AND EXISTS (SELECT 1 {own} AND m.thread_id=:thread)
+            AND NOT EXISTS (SELECT 1 {own} AND m.thread_id<>:thread)"
+    );
+    let shared = "DELETE FROM ai_memory_source WHERE message_id IN (SELECT id FROM ai_message WHERE thread_id=:thread)
+        AND memory_id IN (SELECT k.id FROM ai_memory k WHERE k.space=:kind AND k.space_id=:space
+            AND EXISTS (SELECT 1 FROM ai_memory_source s JOIN ai_message m ON m.id=s.message_id
+                WHERE s.memory_id=k.id AND m.thread_id<>:thread))";
+    db.execute(
+        shared,
+        named_params! {":kind": from.kind(), ":space": from.id(), ":thread": thread},
+    )?;
+    if let Some(to) = to {
+        db.execute(
+            &format!("UPDATE ai_memory SET space=:to, space_id=:home WHERE {only}"),
+            named_params! {
+                ":kind": from.kind(), ":space": from.id(), ":thread": thread, ":to": to.kind(), ":home": to.id(),
+            },
+        )?;
+    } else {
+        db.execute(
+            &format!("DELETE FROM ai_memory WHERE {only}"),
+            named_params! {":kind": from.kind(), ":space": from.id(), ":thread": thread},
+        )?;
+    }
+    Ok(())
+}
+
 pub fn forget_all(db: &Connection, reader: &str, space: &Space, now: i64) -> Result<()> {
     let latest: i64 = db.query_row_cached(
-        "SELECT max(?3, coalesce((SELECT max(m.created_at) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
-                WHERE t.principal_id=?1 AND t.book_id=?2),0),
-            coalesce((SELECT max(created_at) FROM ai_memory WHERE principal_id=?1 AND space='book' AND space_id=?2),0))",
-        params![reader, book_of(space), now],
+        &format!(
+            "SELECT max(:now, coalesce((SELECT max(m.created_at) FROM ai_message m JOIN ai_thread t ON t.id=m.thread_id
+                WHERE t.principal_id=:reader AND {}),0), coalesce((SELECT max(created_at) FROM ai_memory
+                WHERE principal_id=:reader AND space=:kind AND space_id=:space),0))",
+            inside(space)
+        ),
+        named_params! {":now": now, ":reader": reader, ":kind": space.kind(), ":space": space.id()},
         |r| r.get(0),
     )?;
     db.execute(
-        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,'book',?,?)",
-        params![reader, book_of(space), latest],
+        "INSERT OR REPLACE INTO ai_forgotten(principal_id,subject,subject_id,forgotten_at) VALUES(?,?,?,?)",
+        params![reader, space.kind(), space.id(), latest],
     )?;
     Ok(())
 }

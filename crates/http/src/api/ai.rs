@@ -1,4 +1,5 @@
 pub(super) mod connected;
+mod projects;
 pub(super) mod space;
 mod threads;
 
@@ -42,6 +43,7 @@ pub(super) enum SpaceRoute {
     ForgetAll { book: String },
     Correct { id: String },
     Forget { id: String },
+    Project(projects::ProjectRoute),
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +103,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
                 _ => return None,
             }
         }
+        (method, rest) if !display && rest.starts_with("projects") => Route::Space(SpaceRoute::Project(
+            projects::route(method, rest.strip_prefix("projects")?)?,
+        )),
         (method, rest) if !display && rest.starts_with("known/") => {
             let id = id(rest.strip_prefix("known/")?)?;
             match *method {
@@ -118,23 +123,25 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
                 _ => return None,
             }
         }
-        (method, rest) if rest.starts_with("threads/") => {
-            let path = rest.strip_prefix("threads/")?;
-            match (method, path.split_once('/')) {
-                (&Method::GET, None) => Route::Thread { id: id(path)?, display },
-                (&Method::PATCH, None) => Route::Change { id: id(path)?, display },
-                (&Method::DELETE, None) => Route::Delete { id: id(path)?, display },
-                (&Method::POST, Some((thread, "stop"))) => Route::Stop {
-                    id: id(thread)?,
-                    display,
-                },
-                (&Method::POST, Some((thread, "messages"))) => Route::Send {
-                    id: id(thread)?,
-                    display,
-                },
-                _ => return None,
-            }
-        }
+        (method, rest) if rest.starts_with("threads/") => thread_part(method, rest.strip_prefix("threads/")?, display)?,
+        _ => return None,
+    })
+}
+
+fn thread_part(method: &Method, path: &str, display: bool) -> Option<Route> {
+    let id = |raw: &str| super::segment(raw);
+    Some(match (method, path.split_once('/')) {
+        (&Method::GET, None) => Route::Thread { id: id(path)?, display },
+        (&Method::PATCH, None) => Route::Change { id: id(path)?, display },
+        (&Method::DELETE, None) => Route::Delete { id: id(path)?, display },
+        (&Method::POST, Some((thread, "stop"))) => Route::Stop {
+            id: id(thread)?,
+            display,
+        },
+        (&Method::POST, Some((thread, "messages"))) => Route::Send {
+            id: id(thread)?,
+            display,
+        },
         _ => return None,
     })
 }
@@ -176,6 +183,7 @@ async fn serve_space<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Spa
         SpaceRoute::ForgetAll { book } => forget_all_route(api, &call.parts, book).await,
         SpaceRoute::Correct { id } => correct_route(api, call, id).await,
         SpaceRoute::Forget { id } => forget_route(api, &call.parts, id).await,
+        SpaceRoute::Project(route) => projects::serve(api, call, route).await,
     }
 }
 

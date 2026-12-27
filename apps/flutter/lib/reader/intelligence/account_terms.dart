@@ -67,7 +67,6 @@ class AccountTerms extends StatelessWidget {
             child: FitWords(
               w.connectManageAt(page.host),
               const TextStyle(),
-              beside: 100,
               align: TextAlign.center,
             ),
           ),

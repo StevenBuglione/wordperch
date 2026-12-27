@@ -175,6 +175,7 @@ class SampleRounds implements TestRounds {
   final TestJudged judged;
   final said = <String>[];
   int asked = 0;
+  bool reached = true;
   Completer<void> reading = Completer()..complete();
 
   static const _from = BookLine(_home, 22, href: 'chapter-22', end: 60);
@@ -198,6 +199,7 @@ class SampleRounds implements TestRounds {
   @override
   Future<TestRound?> round(String book) async {
     asked++;
+    if (!reached) throw const ApiFailure(0, 'unreachable');
     return found;
   }
 

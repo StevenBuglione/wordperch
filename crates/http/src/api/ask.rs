@@ -38,7 +38,7 @@ use super::access::Token;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::ai::connected::choice_for;
 use super::ai::space::brief;
-use super::ai::space::noted::{Noted, notes};
+use super::ai::space::noted::{Around, Noted, notes};
 use super::book::with_book_titled;
 use super::catalog::{Reader, reader};
 use super::running::{self, Calls};
@@ -317,7 +317,7 @@ async fn conversation<S: Services>(
     let words = question.to_owned();
     let (known, noted) = read_current(&calls.api, &calls.reader, move |db, user| {
         let known = brief::<S>(db, user, &book, &shared)?;
-        let noted = notes::<S>(db, user, Some(&book), &words, Noted::Written(&shared))?;
+        let noted = notes::<S>(db, user, Around::Book(&book), &words, Noted::Written(&shared))?;
         Ok((known, noted))
     })
     .await?;
@@ -333,6 +333,7 @@ async fn conversation<S: Services>(
                     question: message_text(&chat.message),
                     history: history::history(&chat.earlier),
                     about: pending.brief.about.clone(),
+                    several: false,
                     known: pending.brief.known.clone(),
                     notes: pending.brief.notes.clone(),
                     passages: pending.brief.excerpts.clone(),

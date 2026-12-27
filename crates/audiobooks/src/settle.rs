@@ -132,12 +132,13 @@ fn store(db: &Connection, connection: &str, book: &Book, known: Option<&str>, no
     };
     if known.is_some() {
         db.execute(
-            "UPDATE audiobook SET title=?,authors=?,series=?,language=?,about=?,year=?,isbn=?,cover=?,missing_since=NULL
+            "UPDATE audiobook SET title=?,authors=?,series=?,series_number=?,language=?,about=?,year=?,isbn=?,cover=?,missing_since=NULL
              WHERE id=(SELECT audiobook_id FROM audiobook_recording WHERE id=?)",
             params![
                 book.title,
                 authors,
                 book.series,
+                book.series_number,
                 book.language,
                 book.about,
                 book.year,
@@ -160,14 +161,15 @@ fn store(db: &Connection, connection: &str, book: &Book, known: Option<&str>, no
     } else {
         let id = wordperch_store::uuid()?;
         db.execute(
-            "INSERT INTO audiobook(id,connection_id,title,authors,series,language,about,year,isbn,cover,added_at)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO audiobook(id,connection_id,title,authors,series,series_number,language,about,year,isbn,cover,added_at)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             params![
                 id,
                 connection,
                 book.title,
                 authors,
                 book.series,
+                book.series_number,
                 book.language,
                 book.about,
                 book.year,

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::script::{Step, keep, say};
 use super::world::{ANN, BOOK, World, first_text, lines};
 use crate::{Services, Tested};
-use wordperch_intelligence_api::spaces::{Fence, SpacesCalls as _};
+use wordperch_intelligence_api::spaces::{Fence, Sight, SpacesCalls as _};
 
 const LATE: &str = "Thinks Corvane stole the lantern.";
 
@@ -224,17 +224,20 @@ async fn an_answer_is_ahead_by_its_place_and_not_by_a_number() {
             world
                 .db
                 .execute(
-                    "INSERT INTO ai_place VALUES('message', ?, 'e1', 0, ?, 1)",
-                    rusqlite::params![answer, place],
+                    "INSERT INTO ai_place VALUES('message', ?, 'e1', 0, ?, 1, ?)",
+                    rusqlite::params![answer, place, BOOK],
                 )
                 .unwrap();
         }
     }
-    let at = |offset| Fence {
-        book: BOOK.to_owned(),
-        edition: "e1".to_owned(),
-        section: 0,
-        offset,
+    let at = |offset| Sight {
+        fences: vec![Fence {
+            book: BOOK.to_owned(),
+            edition: "e1".to_owned(),
+            section: 0,
+            offset,
+        }],
+        shut: Vec::new(),
     };
     let ahead = |id: &str, offset| {
         let found = <Tested as Services>::AiSpaces::answers_ahead(&world.db, id, &at(offset)).unwrap();

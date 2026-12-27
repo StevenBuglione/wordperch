@@ -182,6 +182,7 @@ class _SearchFoundState extends State<SearchFound> {
             widget.session,
             book,
             widget.open,
+            linked: true,
             last:
                 book == books.last &&
                 series.isEmpty &&

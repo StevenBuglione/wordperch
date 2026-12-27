@@ -214,7 +214,15 @@ class FoundChats extends StatelessWidget {
 }
 
 class ChatTile extends StatelessWidget {
-  const ChatTile(this.rooms, this.chat, this.now, {this.words = '', super.key});
+  const ChatTile(
+    this.rooms,
+    this.chat,
+    this.now, {
+    this.words = '',
+    this.flat = false,
+    super.key,
+  });
+  final bool flat;
   final ChatRooms rooms;
   final SavedChat chat;
   final DateTime now;
@@ -243,7 +251,7 @@ class ChatTile extends StatelessWidget {
                       color: Tones.of(context).secondary,
                     ),
                   )
-                : CoverFan(rooms.desk.session, chat.books, width),
+                : CoverFan(rooms.desk.session, chat.books, width, flat: flat),
           ),
           Expanded(
             child: Column(

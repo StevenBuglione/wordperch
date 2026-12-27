@@ -81,13 +81,15 @@ class AuthorSourcesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final lookups = AuthorLookups(api);
     return PhoneOwnerStyle(
-      child: PhoneSettingsPage(context.words.authorSourcesTitle, rides: true, [
-        Live<AuthorSources>(
-          load: lookups.load,
-          busy: (sources) => sources.busy,
-          builder: (context, sources, live) => _Sources(lookups, sources, live),
-        ),
-      ]),
+      child:
+          PhoneSettingsPage(context.words.authorSourcesTitle, pictured: true, [
+            Live<AuthorSources>(
+              load: lookups.load,
+              busy: (sources) => sources.busy,
+              builder: (context, sources, live) =>
+                  _Sources(lookups, sources, live),
+            ),
+          ]),
     );
   }
 }

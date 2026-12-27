@@ -26,6 +26,10 @@ pub(super) fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
     Ok(remaining)
 }
 
+fn lower(one: Decimal, other: Decimal) -> Decimal {
+    if other < one { other } else { one }
+}
+
 fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, endpoint: &Endpoint) -> Value {
     let mut packet = Map::new();
     packet.insert("model".into(), json!(route.model));
@@ -73,12 +77,19 @@ fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, end
     Value::Object(packet)
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    pub request: Decimal,
+    pub answer: Decimal,
+}
+
 pub struct Prepared {
     pub request: TaskRequest,
     pub format: RouterFormat,
     pub key: Secret,
     pub endpoint: Endpoint,
     pub ceiling: Decimal,
+    pub limits: Limits,
     pub packet: Value,
     pub model: String,
     pub free_only: bool,
@@ -177,16 +188,34 @@ impl OpenRouter {
         }
         let packet = packet(&self.route, &format, request, &endpoint);
         let ceiling = self.ceiling(&format, &packet, &endpoint, request.max_cost, remaining)?;
+        let limits = self.limits(&endpoint, request.max_cost, remaining);
         Ok(Prepared {
             request: request.clone(),
             format,
             key,
             endpoint,
             ceiling,
+            limits,
             packet,
             model: self.route.model.clone(),
             free_only: self.free_only,
         })
+    }
+
+    fn limits(&self, endpoint: &Endpoint, max_cost: Option<i64>, remaining: Decimal) -> Limits {
+        if endpoint.free {
+            return Limits {
+                request: Decimal::ZERO,
+                answer: Decimal::ZERO,
+            };
+        }
+        let answer = max_cost.map_or(remaining, |bound| {
+            lower(Decimal::from_int(bound).shifted(-6), remaining)
+        });
+        Limits {
+            request: lower(self.route.ceiling_usd, answer),
+            answer,
+        }
     }
 
     fn ceiling(
@@ -232,10 +261,16 @@ impl OpenRouter {
 
     pub async fn settle(&self, prepared: &Prepared, answer: &Answer) -> Result<TaskResult, Failure> {
         let whole = self.checked(prepared, &answer.completions).await?;
-        if whole.cost > prepared.ceiling {
+        if let Some(one) = answer.completions.iter().find(|c| c.cost > prepared.limits.request) {
             return Err(Failure::with(
                 Problem::Failed,
-                format!("{} cost more than the route's ceiling", whole.id),
+                format!("{} cost more than one request may", one.id),
+            ));
+        }
+        if whole.cost > prepared.limits.answer {
+            return Err(Failure::with(
+                Problem::Failed,
+                format!("the answer that ended with {} cost more than one answer may", whole.id),
             ));
         }
         let draft = prepared

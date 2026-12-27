@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/chat_shelf.dart';
@@ -8,6 +10,7 @@ import '../chats/actions.dart';
 import '../chats/cover.dart';
 import '../chats/light.dart';
 import '../chats/line.dart';
+import '../chats/projects.dart';
 import '../chats/rooms.dart';
 import '../chats/search.dart';
 import '../chats/undo.dart';
@@ -139,15 +142,80 @@ class _WideChatsState extends State<WideChats> {
             children: [
               if (looking)
                 for (final chat in search.found) _line(context, chat, now)
-              else
+              else ...[
+                ..._projects(context),
                 for (final group in chatGroupsByBook(chats))
                   ..._group(context, group, now),
+              ],
             ],
           ),
         ),
         UndoBar(rooms),
       ],
     );
+  }
+
+  Future<void> _make(BuildContext context) async {
+    final made = await newProject(context, rooms);
+    if (made != null) widget.enter(ProjectRoom(made));
+  }
+
+  List<Widget> _projects(BuildContext context) {
+    final projects = rooms.projects;
+    if (projects == null) return const [];
+    final w = context.words;
+    final tone = Tones.of(context);
+    final inside = rooms.chats
+        ?.where((chat) => chat.id == _chosen)
+        .firstOrNull
+        ?.project;
+    if (projects.isEmpty) {
+      return [
+        const SizedBox(height: 14),
+        ListLine(
+          w.aiProjectNew,
+          leading: SizedBox(
+            width: 28,
+            child: WpGlyph(Icons.add, size: 20, color: tone.accent),
+          ),
+          run: () => unawaited(_make(context)),
+        ),
+      ];
+    }
+    return [
+      ListTop(
+        w.aiProjects,
+        trailing: Press(
+          w.aiProjectNew,
+          () => unawaited(_make(context)),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 0, 8),
+            child: WpGlyph(Icons.add, size: 20, color: tone.accent),
+          ),
+          grow: false,
+          radius: UiCorner.cell,
+        ),
+      ),
+      for (final project in projects)
+        ListLine(
+          project.name,
+          key: ValueKey('project ${project.id}'),
+          detail: project.chats == 0
+              ? null
+              : w.aiProjectChats(project.chats, project.chats),
+          leading: ProjectCovers(rooms, project, 28),
+          trailing: WpGlyph(
+            Icons.chevron_right,
+            size: 15,
+            color: tone.coverCaption,
+          ),
+          chosen: switch (rooms.room) {
+            final room? => room.key == ProjectRoom(project).key,
+            _ => inside == project.id,
+          },
+          run: () => widget.enter(ProjectRoom(project)),
+        ),
+    ];
   }
 
   List<Widget> _group(BuildContext context, ChatGroup group, DateTime now) {

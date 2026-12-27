@@ -9,6 +9,7 @@ mod catalog;
 mod consents;
 mod gate_ledger;
 mod preferences;
+mod projects;
 mod returning;
 mod settings;
 mod spaces;

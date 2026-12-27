@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet};
 use sha2::{Digest as _, Sha256};
 use wordperch_core::numeric::Saturate;
 
+use crate::catalog::spot::{Spot, in_a_series};
+
 pub use wordperch_library_api::home::shelves::{Ask, Book, DEFAULT_WPM, History, Row, Theme};
 
 pub const MIN_BOOKS: usize = 3;
@@ -104,12 +106,12 @@ impl<'a> Rules<'a> {
             }
         }
         for list in &mut by_series {
-            list.sort_by(|a, b| {
-                let numbers = match (a.number, b.number) {
-                    (Some(x), Some(y)) => x.total_cmp(&y),
-                    (x, y) => x.is_none().cmp(&y.is_none()),
-                };
-                numbers.then(a.position.cmp(&b.position))
+            in_a_series(list, |book| Spot {
+                from: [if book.gathered { &book.id } else { "" }, ""],
+                number: book.number,
+                title: &book.title,
+                position: book.position,
+                book: &book.id,
             });
         }
         let finished: HashSet<&str> = ask.history.finished.iter().map(String::as_str).collect();

@@ -24,7 +24,7 @@ class PluginsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MarketPage(context.words.marketTitle, [
     PluginsBody(api, custom: custom),
-  ], rides: true);
+  ], pictured: true);
 }
 
 typedef _Shown = ({Marketplace shop, PluginUpdates? updates});

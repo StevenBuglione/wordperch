@@ -96,6 +96,7 @@ class NotesToolbar extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: recentWidth),
             child: Row(
+              spacing: 6,
               children: [
                 Expanded(
                   child: Semantics(

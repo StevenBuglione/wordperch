@@ -659,7 +659,9 @@ dependencies = [
 name = "wordperch-sample-hello-library"
 version = "0.0.0"
 dependencies = [
- "wordperch-plugin",
+ "serde",
+ "serde_json",
+ "wordperch-plugin-library",
 ]
 
 [[package]]

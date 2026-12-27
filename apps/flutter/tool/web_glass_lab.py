@@ -16,6 +16,8 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from web_glass_server import serve  # noqa: E402
+sys.path.append(str(Path(__file__).resolve().parents[3] / "tools/dev"))
+import silent  # noqa: E402,F401  Nothing started here can make a sound.
 
 HOOKS = """
 if (location.search.includes('fade=1')) {

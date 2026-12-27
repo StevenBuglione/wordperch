@@ -71,6 +71,7 @@ The check comes before the request is read, so someone who may not make a reques
 | Refused | Answer |
 | --- | --- |
 | Nobody is signed in | 401 `sign_in_required` |
+| The reader is signed in to WordPerch, but has no library yet, or none they may see | 409 `no_library`. A note, bookmark or card review sent then gets `reader_unavailable`, which every version of the app takes as "keep it and send it later" |
 | Administration isn't open, or was opened from another sign-in | 403 `owner_required`. The app then asks the admin to confirm |
 | An API key without the scope | 403 `api_key_scope` |
 | A switch is off, or it isn't theirs | 403 `permission_denied` |

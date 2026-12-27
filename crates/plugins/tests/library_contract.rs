@@ -64,6 +64,6 @@ async fn an_unreachable_library_is_unavailable_and_never_shows_the_credential() 
 #[test]
 fn a_component_that_imports_beyond_the_world_is_refused() {
     let service = Arc::new(ContractUpstream::new());
-    let refused = opened("hello-library", &service).expect_err("hello-library is a plugin, not a library provider");
+    let refused = opened("hello-assistant", &service).expect_err("hello-assistant is no library provider");
     assert!(refused.to_string().contains("imports"), "{refused}");
 }

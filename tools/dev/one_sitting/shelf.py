@@ -57,7 +57,7 @@ class Desk:
     """One reader at the server, and the books by title."""
 
     def __init__(self, site, who):
-        self.site, self.who, self.books = site, who, {}
+        self.site, self.who, self.books, self.numbers = site, who, {}, {}
         self.id = self.ask("me")["id"]
 
     def ask(self, path, body=None, **more):
@@ -71,6 +71,7 @@ class Desk:
                 rows += page["books"]
                 cursor = f"&cursor={page['nextCursor']}" if page.get("nextCursor") else None
             self.books = {one["title"]: one["id"] for one in rows}
+            self.numbers = {one["title"]: one.get("number") for one in rows}
             return wanted <= set(self.books)
         self.site.until("listed every book", look)
 
@@ -226,10 +227,10 @@ def joined(site, admin, desk):
 
 
 def numbered(desk):
-    """Gives the recordings their numbers in the series, as the Details page does. A recording's file can't say it (287, 288),
-    and without a number nothing says which recording follows which."""
+    """Gives the recordings their numbers in the series, as the Details page does. Their files say them too, but builds before
+    290 don't read that."""
     for title, book in desk.books.items():
-        if title.startswith(SERIES):
+        if title.startswith(SERIES) and desk.numbers[title] is None:
             desk.ask(f"books/{book}/details/number", dict(value=int(title[-1])), method="PUT")
 
 

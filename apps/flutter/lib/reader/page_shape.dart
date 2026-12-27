@@ -221,7 +221,7 @@ class PageShape {
     if (!free && (block.kind == BlockKind.heading || !_tight(block))) {
       return const [];
     }
-    final accepted = <int>[];
+    final accepted = <int>[], refused = <int>{};
     final spare = free
         ? scaler.scale(style.fontSize!) * (spacing.justify ? .8 : 1.7)
         : double.infinity;
@@ -235,7 +235,21 @@ class PageShape {
       );
       final painter = _paint(run.span);
       try {
-        final next = _nextBreak(block, run, painter, line, spare, accepted);
+        if (accepted.isNotEmpty &&
+            !_endsLine(painter, run, accepted.last - block.start)) {
+          refused.add(accepted.removeLast());
+          line--;
+          continue;
+        }
+        final next = _nextBreak(
+          block,
+          run,
+          painter,
+          line,
+          spare,
+          accepted,
+          refused,
+        );
         if (next == null) return accepted;
         accepted.add(next.$1);
         line = next.$2;
@@ -245,6 +259,12 @@ class PageShape {
     }
   }
 
+  static bool _endsLine(TextPainter painter, ParagraphRun run, int at) {
+    final after = run.visualIndex(at);
+    final mark = after - 1;
+    return painter.getLineBoundary(TextPosition(offset: mark)).end == after;
+  }
+
   (int, int)? _nextBreak(
     TextBlock block,
     ParagraphRun run,
@@ -252,6 +272,7 @@ class PageShape {
     int from,
     double spare,
     List<int> accepted,
+    Set<int> refused,
   ) {
     final lines = painter.computeLineMetrics();
     for (var i = from; i + 1 < lines.length; i++) {
@@ -260,7 +281,7 @@ class PageShape {
       );
       final shown = painter.getLineBoundary(below).start;
       final start = block.start + run.sourceIndex(shown);
-      final cut = _cutWord(start, block, accepted);
+      final cut = _cutWord(start, block, accepted, refused);
       if (cut != null) return (cut, i + 1);
       final room = width - lines[i].left - lines[i].width;
       if (_rules == null || room < spare) continue;
@@ -270,8 +291,9 @@ class PageShape {
       }
       final points = _rules.points(source.substring(word.$1, word.$2));
       for (final point in points.reversed) {
-        if (_width(word.$1, word.$1 + point) <= room - .5) {
-          return (word.$1 + point, i + 1);
+        final cut = word.$1 + point;
+        if (!refused.contains(cut) && _width(start, cut) <= room - .5) {
+          return (cut, i + 1);
         }
       }
     }
@@ -283,7 +305,7 @@ class PageShape {
   bool _joined(int at) =>
       _letter.hasMatch(source[at - 1]) && _letter.hasMatch(source[at]);
 
-  int? _cutWord(int at, TextBlock block, List<int> accepted) {
+  int? _cutWord(int at, TextBlock block, List<int> accepted, Set<int> refused) {
     if (at <= block.start || at >= block.end) return null;
     if (accepted.contains(at) || !_joined(at)) return null;
     var from = at, to = at;
@@ -298,6 +320,7 @@ class PageShape {
     for (final point in places) {
       if (point > 0 &&
           from + point <= at &&
+          !refused.contains(from + point) &&
           _width(from, from + point) <= width - .5) {
         return from + point;
       }
