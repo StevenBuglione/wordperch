@@ -172,6 +172,12 @@
     <string name="library_book_borrowed_until">Prestado por %1$s hasta el %2$s</string>
     <string name="library_book_original_file">Archivo original</string>
     <string name="library_book_original_note">El archivo tal como lo guarda tu biblioteca, con su propio diseño, para abrirlo en otra app.</string>
+    <string name="library_copies_title">Leer desde</string>
+    <string name="library_copy_unavailable">No disponible</string>
+    <string name="library_copy_comic">Cómic</string>
+    <string name="library_copy_chosen">Leer abre este</string>
+    <string name="library_book_your_notes">Tus notas</string>
+    <string name="library_book_unavailable_why">Ninguna biblioteca de aquí tiene ya este libro. Tu lugar y tus notas se conservan.</string>
     <string name="library_book_download_original">Descargar el original</string>
     <string name="library_book_original_downloading">El archivo original se está descargando.</string>
     <string name="library_book_download_failed">No se pudo descargar. %1$s</string>

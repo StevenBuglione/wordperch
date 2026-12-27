@@ -663,6 +663,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
     });
     session.readBook = (book) => unawaited(read(book));
+    session.putDown = listening.putDown;
     session.readFrom = (book, {place, way}) =>
         unawaited(read(book, place, null, false, null, null, null, null, way));
     session.takeHanded = (tv) =>

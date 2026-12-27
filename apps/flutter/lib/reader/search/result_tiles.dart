@@ -159,6 +159,7 @@ class BookMatch extends StatelessWidget {
             ? series
             : context.words.librarySearchSeriesBook(series, number),
       if (!phone || book.author == null) ?year,
+      if (book.unavailable) context.words.libraryCopyUnavailable,
     ].join(phone ? '\n' : ' · ');
     return MatchTile(
       book.title,

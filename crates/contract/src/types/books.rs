@@ -2,6 +2,8 @@ mod annotations;
 mod ask;
 pub(super) mod catch_up;
 pub(super) mod chapter_question;
+mod detail;
+mod place_elsewhere;
 mod printed;
 mod shelf_counts;
 mod study;
@@ -23,6 +25,8 @@ pub use catch_up::{
 pub use chapter_question::{
     ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack, ChapterQuestionShown, ChapterQuestions,
 };
+pub use detail::{BookCopy, BookDetail};
+pub use place_elsewhere::PlaceElsewhere;
 pub use printed::PrintedStart;
 pub use shelf_counts::ShelfCounts;
 pub use study::{
@@ -40,7 +44,7 @@ pub use xray::{
 
 use serde::{Deserialize, Serialize};
 
-use super::{BookRecording, BorrowedLoan, HomeBook, HomeNote, ProviderId};
+use super::{BookRecording, BorrowedLoan, ProviderId};
 use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -77,45 +81,6 @@ pub struct BookAbout {
 pub struct BookAuthor {
     pub id: ProviderId,
     pub name: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
-pub struct BookDetail {
-    pub book: HomeBook,
-    pub can_read: bool,
-    pub sections: Vec<SectionInfo>,
-    #[wire(
-        description = "The book's own table of contents, in its order. Absent when the book has none with usable names."
-    )]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub contents: Option<Vec<ContentsEntry>>,
-    #[wire(
-        description = "Where each chapter the book prints begins, in order. When two listed ones begin in one file, count these and not the sections. Absent when they aren't known yet."
-    )]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub printed_chapters: Option<Vec<PrintedStart>>,
-    pub enrichments: Vec<BookEnrichment>,
-    pub notes: Vec<HomeNote>,
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub about: Option<BookAbout>,
-    #[wire(description = "The series the book is part of, when it holds several books, with each of them.")]
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub series: Option<BookSeries>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    #[wire(
-        optional,
-        description = "Someone added this book and shared it, so an admin can remove it from the library. Only an admin is told."
-    )]
-    pub shared: bool,
-    #[wire(description = "The cover someone chose for the book, and what is beneath it. Absent on a display.")]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub own_cover: Option<BookOwnCover>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Wire)]
@@ -329,6 +294,12 @@ pub struct ReadingCopy {
         schema = r#"{"type": ["string", "null"], "enum": ["another_edition", null], "description": "The reader's place was in another edition of this book and its text isn't in this one word for word: it opens at the section with the same title, else at the start, and the reader is told \"Your place was in another edition\" (#188)."}"#
     )]
     pub place_notice: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        description = "Where the reader last was, when that was in another copy, its passage isn't in this one and this one has an older place of its own. Ask which of the two they want. This is the start of the section with the same title."
+    )]
+    pub place_elsewhere: Option<PlaceElsewhere>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -535,6 +506,12 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub genres: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[wire(
+        optional,
+        description = "No library here has the book any more. Only Search says so, to someone who read it."
+    )]
+    pub unavailable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

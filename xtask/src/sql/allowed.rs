@@ -282,6 +282,11 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the synced libraries' IDs, quoted into the statement",
     ),
     allow(
+        "crates/library/src/copies/held.rs",
+        "held",
+        "the reader's visible-libraries condition beside this file's own conditions",
+    ),
+    allow(
         "crates/library/src/copies.rs",
         "one",
         "a helper given whole statements: its callers' literals are checked where they are written",

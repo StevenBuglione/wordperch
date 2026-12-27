@@ -13,6 +13,7 @@ import 'chapter_name.dart';
 import 'components.dart';
 import 'cover_stage.dart';
 import 'front/reading_length.dart';
+import 'gone_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listening/recorded_line.dart';
@@ -27,6 +28,7 @@ class BookHeading extends StatelessWidget {
     required this.listen,
     required this.more,
     required this.showChapters,
+    required this.notes,
     required this.writer,
     this.series,
     required this.tab,
@@ -36,7 +38,7 @@ class BookHeading extends StatelessWidget {
   });
   final LibrarySession session;
   final Details detail;
-  final VoidCallback read, listen, more, showChapters;
+  final VoidCallback read, listen, more, showChapters, notes;
   final int tab;
   final Key? jacketKey;
   final bool docked;
@@ -48,7 +50,9 @@ class BookHeading extends StatelessWidget {
     final d = displayOf(context);
     final book = detail.book;
     final w = context.words;
-    final actions = _BookControls(session, detail, read, listen, more);
+    final actions = detail.unavailable
+        ? GoneBook(detail, notes, centred: !d.sideTitle)
+        : _BookControls(session, detail, read, listen, more);
     final centered = !d.sideTitle;
     final tv = d.couch;
     final phone = d.mobile && !d.short;

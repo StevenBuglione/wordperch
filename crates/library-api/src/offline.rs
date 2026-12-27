@@ -23,6 +23,12 @@ pub trait Offline<D: Db> {
     fn is_digest(sha: &str) -> bool;
     fn original(originals: &Path, sha: &str) -> std::path::PathBuf;
     fn copy(db: &D::Conn, work: &str, originals: &Path) -> Result<Option<(String, String, String)>, D::Error>;
+    fn copy_of_reader(
+        db: &D::Conn,
+        principal: &str,
+        work: &str,
+        originals: &Path,
+    ) -> Result<Option<(String, String, String)>, D::Error>;
     fn kept(db: &D::Conn, sha: &str, bytes: i64, now: i64) -> Result<(), D::Error>;
     fn read(db: &D::Conn, sha: &str, now: i64) -> Result<(), D::Error>;
     fn reconcile(db: &D::Conn, originals: &Path, now: i64) -> Result<(), D::Error>;

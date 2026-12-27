@@ -30,6 +30,7 @@ import 'book_sections.dart';
 import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
+import 'copies.dart';
 import 'cover_stage.dart';
 import 'desktop_escape.dart';
 import 'device_style.dart';
@@ -114,6 +115,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
         rate,
       );
     }
+    session.tellGone(widget.book.id, gone: details.unavailable);
     shared = details.shared;
     if (mounted) setState(() => now = details.book);
     awaitChapters(details);
@@ -571,6 +573,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
       writer: session.offline ? null : author,
       read: (book) => widget.read(book, null),
       listen: widget.listen,
+      notes: () => unawaited(select(1)),
       retry: refresh,
       chapters: chapters,
       beside: beside,
@@ -590,19 +593,22 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
       writer: widget.session.offline ? null : author,
       read: (book) => widget.read(book, null),
       listen: widget.listen,
+      notes: () => unawaited(select(1)),
       chapters: chapters,
       beside: beside,
     ),
   );
 
-  Widget chapters(Details v) => PhoneChapters(
-    v,
-    (href) => go(v.book, href),
-    preparing: preparing(v),
-    heading: BookTabs(v, 0, select, 0),
-    whole: wholeChapters,
-    showWhole: () => setState(() => wholeChapters = true),
-  );
+  Widget chapters(Details v) => v.unavailable
+      ? const SliverToBoxAdapter()
+      : PhoneChapters(
+          v,
+          (href) => go(v.book, href),
+          preparing: preparing(v),
+          heading: BookTabs(v, 0, select, 0),
+          whole: wholeChapters,
+          showWhole: () => setState(() => wholeChapters = true),
+        );
 
   List<Widget> beside(Details v) {
     final session = widget.session;
@@ -706,6 +712,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
                 ),
         ),
         if (told) ...[?kept, ?keeps],
+        if (!displayOf(source).mobile) ...copies(v, source),
         if (v.opens &&
             v.book.loan == null &&
             !session.offline &&
@@ -734,12 +741,34 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             !session.api.isDisplay &&
             !session.offline &&
             v.book.loan == null &&
+            !v.unavailable &&
             session.reader.permissions['download'] != false)
           OriginalFile(session.api, v.book),
         if (v.enrichments.isNotEmpty) BookGuide(v),
       ],
     );
   }
+
+  List<Widget> copies(Details v, BuildContext source) => [
+    if (v.copies.isNotEmpty && !widget.session.offline)
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FrontHeading(source.words.libraryCopiesTitle),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: displayOf(source).mobile ? UiEdge.page : 0,
+            ),
+            child: BookCopies(
+              widget.session.api,
+              v.book,
+              v.copies,
+              () => widget.read(v.book, null),
+            ),
+          ),
+        ],
+      ),
+  ];
 
   Widget moreButton() => Builder(
     builder: (anchor) => GlassSurface(
@@ -784,6 +813,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
               listen: () => widget.listen(v.book),
               more: menu,
               showChapters: () => select(0),
+              notes: () => unawaited(select(1)),
               writer: session.offline ? null : author,
               series: openSeries,
             ),
@@ -796,14 +826,14 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             showWhole: () => setState(() => wholeSynopsis = true),
           ),
         ),
-        PhoneChapters(
-          v,
-          (href) => go(v.book, href),
-          preparing: preparing(v),
-          heading: BookTabs(v, 0, select, 0),
-          whole: wholeChapters,
-          showWhole: () => setState(() => wholeChapters = true),
-        ),
+        chapters(v),
+        for (final part in copies(v, context))
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 28),
+              child: part,
+            ),
+          ),
         if (series.isNotEmpty)
           SliverToBoxAdapter(
             child: Padding(
@@ -879,6 +909,7 @@ class _BookDetails extends State<BookDetails> with Rereads<BookDetails> {
             listen: () => widget.listen(v.book),
             more: menu,
             showChapters: () => select(0),
+            notes: () => unawaited(select(1)),
             writer: session.offline ? null : author,
             series: openSeries,
           ),

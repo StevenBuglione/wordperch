@@ -1,7 +1,29 @@
 use super::{Connection, Copy, Result};
+use wordperch_library_api::catalog::query::View;
+use wordperch_library_api::copies::{Gone, Held};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::copies::Copies<Sqlite> for crate::Library {
+    #[inline]
+    fn held(
+        db: &Connection,
+        view: &View,
+        principal: &str,
+        work: &str,
+        silent: &[String],
+    ) -> rusqlite::Result<Vec<Held>> {
+        super::held(db, view, principal, work, silent)
+    }
+
+    #[inline]
+    fn last_read(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<Vec<String>> {
+        super::last_read(db, principal, work)
+    }
+
+    #[inline]
+    fn gone(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Gone>> {
+        super::gone(db, principal)
+    }
     #[inline]
     fn candidates(db: &Connection, work: &str, principal: &str, edition: Option<&str>) -> rusqlite::Result<Vec<Copy>> {
         super::candidates(db, work, principal, edition)

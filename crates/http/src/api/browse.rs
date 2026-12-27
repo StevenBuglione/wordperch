@@ -26,6 +26,8 @@ use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query, View};
 use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::copies::Gone;
+use wordperch_library_api::cover_checks::CoverState;
 use wordperch_library_api::home::cinema::Writer;
 use wordperch_library_api::recordings::Recording;
 use wordperch_library_api::shelves;
@@ -98,6 +100,8 @@ pub(super) struct ShelfBook {
     first_published: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     recording: Option<Recording>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unavailable: bool,
 }
 
 #[derive(Serialize)]
@@ -142,6 +146,18 @@ impl ShelfBook {
             authors: Vec::new(),
             first_published: None,
             recording: None,
+            unavailable: false,
+        }
+    }
+
+    pub(super) fn gone(gone: Gone, percent: i32) -> Self {
+        Self {
+            author: gone.author,
+            progress_percent: percent,
+            status: if percent >= 99 { "finished" } else { "reading" },
+            cover_state: Some(CoverState::None.name()),
+            unavailable: true,
+            ..Self::named(gone.book, gone.title, String::new())
         }
     }
 

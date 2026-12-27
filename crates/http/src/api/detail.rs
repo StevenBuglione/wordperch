@@ -1,3 +1,4 @@
+mod held;
 mod names;
 mod next;
 mod open;
@@ -23,13 +24,14 @@ use super::Api;
 use super::access;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
 use super::adding::shared;
-use super::book::{any_copy, with_book};
+use super::book::{any_copy, hidden, with_book};
 use super::browse::{ShelfBook, add_own_facts};
 use super::catalog::{Reader, combined_with, reader};
 use super::own_cover;
 use super::prepare;
 use crate::Services;
 
+pub(in crate::api) use held::may_know_of_gone;
 pub(in crate::api) use page::{SectionInfo, book_detail};
 
 #[derive(Debug, Clone)]
@@ -133,11 +135,29 @@ struct Shown {
     shared: bool,
     #[serde(rename = "ownCover", skip_serializing_if = "Option::is_none")]
     own_cover: Option<BookOwnCover>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    copies: Vec<held::BookCopy>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unavailable: bool,
 }
 
 async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
-    let detail = book_detail(api, &reader, &book, display).await?;
+    let detail = match book_detail(api, &reader, &book, display).await {
+        Err(Stop::Fail(Error::Failure("book_not_found"))) => {
+            let gone = held::unavailable(api, &reader, &book, display).await?;
+            let detail = gone.ok_or_else(hidden)?;
+            return Ok(ok(&Shown {
+                detail,
+                shared: false,
+                own_cover: None,
+                copies: Vec::new(),
+                unavailable: true,
+            }));
+        }
+        other => other?,
+    };
+    let copies = held::copies(api, &reader, &book).await?;
     let own_cover = if display {
         None
     } else {
@@ -152,6 +172,8 @@ async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, bo
         detail,
         shared,
         own_cover,
+        copies,
+        unavailable: false,
     }))
 }
 

@@ -2470,9 +2470,11 @@ class ReaderStrings {
   String libraryBookSavingPercent(Object? v1) => _language == 'es' ? "Guardando, $v1 %." : kDebugMode && _language == 'en-XA' ? "⟦Šåʋîñĝ, $v1%. ŏñé⟧" : "Saving, $v1%.";
   String libraryBookSeriesBooks(int count, Object? v1, Object? v2) => _language == 'es' ? (count == 1 ? "$v1, $v2 libro" : "$v1, $v2 libros") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1, $v2 ƀööķ ŏñ⟧" : "⟦$v1, $v2 ƀööķš ŏñ⟧") : (count == 1 ? "$v1, $v2 book" : "$v1, $v2 books");
   String get libraryBookSpoilerSafe => _language == 'es' ? "sin spoilers" : kDebugMode && _language == 'en-XA' ? "⟦šþöîļéŕ-šåƒé ŏñé⟧" : "spoiler-safe";
+  String get libraryBookUnavailableWhy => _language == 'es' ? "Ninguna biblioteca de aquí tiene ya este libro. Tu lugar y tus notas se conservan." : kDebugMode && _language == 'en-XA' ? "⟦Ñöñé öƒ ýöûŕ ļîƀŕåŕîéš ĥåš ţĥîš ƀööķ ñöŵ. Ýöûŕ þļåçé åñđ ýöûŕ ñöţéš åŕé ķéþţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "None of your libraries has this book now. Your place and your notes are kept.";
   String libraryBookWordsThousands(Object? v1) => _language == 'es' ? "$v1 mil" : kDebugMode && _language == 'en-XA' ? "⟦$v1ķ ŏ⟧" : "${v1}k";
   String get libraryBookXrayNote => _language == 'es' ? "Los personajes y lugares solo se muestran hasta donde vas. Los chats responden de la misma forma." : kDebugMode && _language == 'en-XA' ? "⟦Þéöþļé åñđ þļåçéš šĥöŵ öñļý ûþ ţö ŵĥéŕé ýöû åŕé. Çĥåţš åñšŵéŕ ţĥé šåɱé ŵåý. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "People and places show only up to where you are. Chats answer the same way.";
   String get libraryBookXraySafe => _language == 'es' ? "X-Ray no hace spoilers" : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý šţåýš šþöîļéŕ-šåƒé ŏñé ţŵŏ⟧" : "X-Ray stays spoiler-safe";
+  String get libraryBookYourNotes => _language == 'es' ? "Tus notas" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ Ñöţéš ŏñé⟧" : "Your Notes";
   String get libraryBooks => _language == 'es' ? "Libros" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ŏñ⟧" : "Books";
   String get libraryBooksFailed => _language == 'es' ? "Tus libros no se cargaron" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ƀööķš đîđñ’ţ ļöåđ ŏñé ţŵŏ⟧" : "Your books didn’t load";
   String get libraryBooksFailedNote => _language == 'es' ? "Inténtalo de nuevo o pregunta a quien administra tu servidor." : kDebugMode && _language == 'en-XA' ? "⟦Ţŕý åĝåîñ, öŕ åšķ ţĥé þéŕšöñ ŵĥö ŕûñš ýöûŕ šéŕʋéŕ. ŏñé ţŵŏ ţĥŕéé ƒ⟧" : "Try again, or ask the person who runs your server.";
@@ -2502,6 +2504,10 @@ class ReaderStrings {
   String get libraryContinueReading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧" : "Continue reading";
   String get libraryContinueReadingHeading => _language == 'es' ? "Seguir leyendo" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧" : "Continue Reading";
   String libraryContinueTitle(Object? v1) => _language == 'es' ? "Seguir con $v1" : kDebugMode && _language == 'en-XA' ? "⟦Çöñţîñûé $v1 ŏñé⟧" : "Continue $v1";
+  String get libraryCopiesTitle => _language == 'es' ? "Leer desde" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ƒŕöɱ ŏñé⟧" : "Read from";
+  String get libraryCopyChosen => _language == 'es' ? "Leer abre este" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ öþéñš ţĥîš öñé ŏñé ţŵ⟧" : "Read opens this one";
+  String get libraryCopyComic => _language == 'es' ? "Cómic" : kDebugMode && _language == 'en-XA' ? "⟦Çöɱîç ŏñ⟧" : "Comic";
+  String get libraryCopyUnavailable => _language == 'es' ? "No disponible" : kDebugMode && _language == 'en-XA' ? "⟦Ûñåʋåîļåƀļé ŏñé⟧" : "Unavailable";
   String get libraryDetails => _language == 'es' ? "Detalles" : kDebugMode && _language == 'en-XA' ? "⟦Đéţåîļš ŏñ⟧" : "Details";
   String get libraryDied => _language == 'es' ? "Muerte" : kDebugMode && _language == 'en-XA' ? "⟦Đîéđ ŏ⟧" : "Died";
   String get libraryEditBiography => _language == 'es' ? "Editar la biografía" : kDebugMode && _language == 'en-XA' ? "⟦Éđîţ ƀîöĝŕåþĥý ŏñé⟧" : "Edit biography";
@@ -4532,8 +4538,10 @@ class ReaderStrings {
   String get phoneVoiceReply => _language == 'es' ? "Haz otra pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ å ƒöļļöŵ-ûþ ŏñé⟧" : "Ask a follow-up";
   String get phoneVoiceType => _language == 'es' ? "Escribe una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé å ǫûéšţîöñ ŏñé⟧" : "Type a question";
   String get phoneYourServer => _language == 'es' ? "Tu servidor" : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ šéŕʋéŕ ŏñé⟧" : "Your server";
+  String get placeGoThere => _language == 'es' ? "Ir allí" : kDebugMode && _language == 'en-XA' ? "⟦Ĝö ţĥéŕé ŏñ⟧" : "Go there";
   String get placeKeepHere => _language == 'es' ? "Conservar este" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ţĥîš þļåçé ŏñé⟧" : "Keep this place";
   String get placeKeepThere => _language == 'es' ? "Conservar el más avanzado" : kDebugMode && _language == 'en-XA' ? "⟦Ķééþ ţĥé ƒûŕţĥéŕ þļåçé ŏñé ţŵŏ⟧" : "Keep the further place";
+  String placeOtherCopy(Object? v1, Object? v2) => _language == 'es' ? "En otra copia de este libro llegaste a «$v1». Aquí estás en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Îñ åñöţĥéŕ çöþý öƒ ţĥîš ƀööķ ýöû ĝöţ ţö “$v1”. Ĥéŕé ýöû åŕé åţ “$v2”. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "In another copy of this book you got to “$v1”. Here you are at “$v2”.";
   String placeTwoBody(Object? v1, Object? v2) => _language == 'es' ? "Otro dispositivo está en «$v1». Aquí estás en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Åñöţĥéŕ đéʋîçé îš åţ “$v1”. Ĥéŕé ýöû åŕé åţ “$v2”. ŏñé ţŵŏ ţĥŕéé⟧" : "Another device is at “$v1”. Here you are at “$v2”.";
   String placeTwoNamed(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1 está en «$v2». Aquí estás en «$v3»." : kDebugMode && _language == 'en-XA' ? "⟦$v1 îš åţ “$v2”. Ĥéŕé ýöû åŕé åţ “$v3”. ŏñé ţŵŏ ţ⟧" : "$v1 is at “$v2”. Here you are at “$v3”.";
   String placeUnsentBody(Object? v1, Object? v2) => _language == 'es' ? "Este dispositivo tiene un lugar en «$v1» que nunca se envió a tu servidor. El tuyo está en «$v2»." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš đéʋîçé ĥåš å þļåçé åţ “$v1” ţĥåţ ŵåš ñéʋéŕ šéñţ ţö ýöûŕ šéŕʋéŕ. Ýöûŕ öŵñ îš åţ “$v2”. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧" : "This device has a place at “$v1” that was never sent to your server. Your own is at “$v2”.";

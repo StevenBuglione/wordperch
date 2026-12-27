@@ -141,6 +141,8 @@ contract::shelves::fn a_collection_keeps_its_books_in_order_and_is_shared < D , 
 contract::shelves::fn a_smart_shelf_keeps_its_rules_and_refuses_books < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Shelves < D > ,
 contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Offline < D > ,
 copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Copy { pub id : String , pub work : String , pub series : String , pub chapter : String , pub connection : String , }
+copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Gone { pub book : String , pub title : String , pub author : Option < String > , }
+copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Held { pub id : String , pub connection : String , pub section : String , pub format : Option < String > , pub bytes : Option < i64 > , }
 copies::trait Copies< D : Db >
 copies::trait Copies< D : Db >::fn added (db : & D :: Conn , book : & str) -> Result < Option < (String , bool) > , D :: Error >
 copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -> Result < Vec < Copy > , D :: Error >
@@ -148,6 +150,9 @@ copies::trait Copies< D : Db >::fn alone (db : & D :: Conn , connection : & str 
 copies::trait Copies< D : Db >::fn candidates (db : & D :: Conn , work : & str , principal : & str , edition : Option < & str >) -> Result < Vec < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn find_or_create (db : & D :: Conn , connection : & str , series : & str , chapter : & str , now : i64 , identified : impl FnOnce () -> Result < Option < String > , D :: Error > ,) -> Result < Copy , D :: Failure >
 copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < Copy > , D :: Error >
+copies::trait Copies< D : Db >::fn gone (db : & D :: Conn , principal : & str) -> Result < Vec < Gone > , D :: Error >
+copies::trait Copies< D : Db >::fn held (db : & D :: Conn , view : & View , principal : & str , work : & str , silent : & [String]) -> Result < Vec < Held > , D :: Error >
+copies::trait Copies< D : Db >::fn last_read (db : & D :: Conn , principal : & str , work : & str) -> Result < Vec < String > , D :: Error >
 copies::trait Copies< D : Db >::fn listed (db : & D :: Conn , connection : & str , chapter : & str) -> Result < Option < (String , String) > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn open_to_all (db : & D :: Conn , book : & str) -> Result < Option < String > , D :: Error >
@@ -443,6 +448,7 @@ offline::trait Offline< D : Db >::fn books (db : & D :: Conn , principal : & str
 offline::trait Offline< D : Db >::fn candidates < S : std :: hash :: BuildHasher > (db : & D :: Conn , protected : & std :: collections :: HashSet < String , S > ,) -> Result < Vec < Candidate > , D :: Error >
 offline::trait Offline< D : Db >::fn confirm (db : & D :: Conn , principal : & str , work : & str , title : & str , now : i64) -> Result < () , D :: Error >
 offline::trait Offline< D : Db >::fn copy (db : & D :: Conn , work : & str , originals : & Path) -> Result < Option < (String , String , String) > , D :: Error >
+offline::trait Offline< D : Db >::fn copy_of_reader (db : & D :: Conn , principal : & str , work : & str , originals : & Path ,) -> Result < Option < (String , String , String) > , D :: Error >
 offline::trait Offline< D : Db >::fn evict (db : & D :: Conn , candidate : & Candidate , now : i64) -> Result < bool , D :: Error >
 offline::trait Offline< D : Db >::fn forget_reader (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
 offline::trait Offline< D : Db >::fn is_digest (sha : & str) -> bool

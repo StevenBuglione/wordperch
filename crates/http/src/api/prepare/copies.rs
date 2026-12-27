@@ -4,6 +4,7 @@ mod tests;
 
 use super::super::Api;
 use super::super::account::Stop;
+use super::super::book::Pick;
 use super::super::catalog::Reader;
 use crate::Services;
 use std::sync::Arc;
@@ -33,7 +34,9 @@ pub(super) async fn offline_copy<S: Services>(
                 let Some(title) = S::LibraryOffline::title(tx, &reader.grant.id, &book, now)? else {
                     return Ok(None);
                 };
-                let Some((edition, sha, version)) = S::LibraryOffline::copy(tx, &book, &originals)? else {
+                let Some((edition, sha, version)) =
+                    S::LibraryOffline::copy_of_reader(tx, &reader.grant.id, &book, &originals)?
+                else {
                     return Ok(None);
                 };
                 S::LibraryOffline::read(tx, &sha, now)?;
@@ -47,6 +50,7 @@ pub(super) async fn offline_copy<S: Services>(
                     text_version: version,
                     layout: None,
                     place_notice: carried.place_notice(),
+                    place_elsewhere: carried.elsewhere,
                 }))
             })
         })
@@ -102,7 +106,7 @@ pub(super) fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &s
             .flatten()
             .is_some();
         if kept {
-            if let Ok(readable) = super::access::open(&api, &reader, &next).await {
+            if let Ok(readable) = super::access::open(&api, &reader, &next, Pick::Reading).await {
                 drop(super::access::close(&api, &reader, &next, &readable, Ok(())).await);
             }
         } else {

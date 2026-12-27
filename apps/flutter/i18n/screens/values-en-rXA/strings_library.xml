@@ -159,6 +159,12 @@
     <string name="library_book_borrowed_until">⟦Ɓöŕŕöŵéđ ƒŕöɱ %1$s ûñţîļ %2$s ŏñé ţŵ⟧</string>
     <string name="library_book_original_file">⟦Öŕîĝîñåļ ƒîļé ŏñé⟧</string>
     <string name="library_book_original_note">⟦Ţĥé ƒîļé åš ýöûŕ ļîƀŕåŕý ķééþš îţ, ŵîţĥ îţš öŵñ ļåýöûţ, ţö öþéñ îñ åñöţĥéŕ åþþ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="library_copies_title">⟦Ŕéåđ ƒŕöɱ ŏñé⟧</string>
+    <string name="library_copy_unavailable">⟦Ûñåʋåîļåƀļé ŏñé⟧</string>
+    <string name="library_copy_comic">⟦Çöɱîç ŏñ⟧</string>
+    <string name="library_copy_chosen">⟦Ŕéåđ öþéñš ţĥîš öñé ŏñé ţŵ⟧</string>
+    <string name="library_book_your_notes">⟦Ýöûŕ Ñöţéš ŏñé⟧</string>
+    <string name="library_book_unavailable_why">⟦Ñöñé öƒ ýöûŕ ļîƀŕåŕîéš ĥåš ţĥîš ƀööķ ñöŵ. Ýöûŕ þļåçé åñđ ýöûŕ ñöţéš åŕé ķéþţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
     <string name="library_book_download_original">⟦Đöŵñļöåđ öŕîĝîñåļ ŏñé ţ⟧</string>
     <string name="library_book_original_downloading">⟦Ţĥé öŕîĝîñåļ ƒîļé îš đöŵñļöåđîñĝ. ŏñé ţŵŏ ţĥ⟧</string>
     <string name="library_book_download_failed">⟦Çöûļđñ'ţ đöŵñļöåđ îţ. %1$s ŏñé ţŵŏ⟧</string>

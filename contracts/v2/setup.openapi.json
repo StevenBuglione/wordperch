@@ -8225,6 +8225,12 @@
         "parameters": [
           {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
           {
+            "name": "copy",
+            "in": "query",
+            "description": "One of the book's copies, to read that one from now on. Without it, the copy last read opens, or the first in the order of the libraries.",
+            "schema": {"type": "string", "maxLength": 64}
+          },
+          {
             "name": "opening",
             "in": "query",
             "description": "Whether the reader is opening the book, which is the default. Send `false` to download or export it. Its place and percentage then stay as they were.",
@@ -17589,6 +17595,21 @@
           }
         }
       },
+      "BookCopy": {
+        "type": "object",
+        "required": ["id", "library"],
+        "properties": {
+          "id": {"type": "string", "description": "Send it as copy when preparing the book, to read this one."},
+          "library": {"type": "string", "description": "The library's name."},
+          "format": {"type": "string", "description": "epub, pdf or comic, when the library says so."},
+          "bytes": {
+            "type": "integer",
+            "description": "The size of the file, known once the server has fetched it.",
+            "minimum": 0,
+            "format": "int64"
+          }
+        }
+      },
       "BookDetail": {
         "type": "object",
         "required": ["book", "canRead", "sections", "enrichments", "notes"],
@@ -17620,6 +17641,15 @@
           "ownCover": {
             "$ref": "#/components/schemas/BookOwnCover",
             "description": "The cover someone chose for the book, and what is beneath it. Absent on a display."
+          },
+          "copies": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/BookCopy"},
+            "description": "The copies this reader can read, the one Read opens first. Left out when there is no choice."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only someone who read it still finds it, with their notes."
           }
         }
       },
@@ -18761,7 +18791,8 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "As for ReadingCopy."
-          }
+          },
+          "placeElsewhere": {"$ref": "#/components/schemas/PlaceElsewhere", "description": "As for ReadingCopy."}
         }
       },
       "DisplayCandidate": {"$ref": "#/components/schemas/DisplayDevice"},
@@ -21737,6 +21768,11 @@
         }
       },
       "PersonRole": {"type": "string", "enum": ["admin", "reader"]},
+      "PlaceElsewhere": {
+        "type": "object",
+        "required": ["href", "offset"],
+        "properties": {"href": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}}
+      },
       "PluginChange": {
         "type": "object",
         "required": ["kind", "id", "name", "icon", "to", "how", "at", "canGoBack"],
@@ -22787,6 +22823,10 @@
             "type": ["string", "null"],
             "enum": ["another_edition", null],
             "description": "The reader's place was in another edition of this book and its text isn't in this one word for word: it opens at the section with the same title, else at the start, and the reader is told \"Your place was in another edition\" (#188)."
+          },
+          "placeElsewhere": {
+            "$ref": "#/components/schemas/PlaceElsewhere",
+            "description": "Where the reader last was, when that was in another copy, its passage isn't in this one and this one has an older place of its own. Ask which of the two they want. This is the start of the section with the same title."
           }
         }
       },
@@ -24244,6 +24284,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "At most four genres in the library's order, without codes, names or places. Only when one book is asked for, never in a list, and left out when none is known."
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "No library here has the book any more. Only Search says so, to someone who read it."
           }
         }
       },

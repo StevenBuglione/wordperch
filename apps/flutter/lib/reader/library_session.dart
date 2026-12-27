@@ -223,6 +223,7 @@ class LibrarySession extends ChangeNotifier {
   bool hasOpenedBook = false, phoneResume = false;
   void Function(CatalogBook book)? readBook;
   void Function(CatalogBook book, {String? place, HeldMove? way})? readFrom;
+  ValueChanged<String>? putDown;
   void Function(RemoteNow tv)? takeHanded;
   void Function(HeardBook book)? playRecording;
   bool Function(HeardBook ended, HeardBook next)? followRecording;
@@ -256,8 +257,30 @@ class LibrarySession extends ChangeNotifier {
     if (_disposed) return;
     hasOpenedBook = true;
     readingSpot.value = spot;
-    if (spot != null) unawaited(_adding?.opened(spot.book.id));
+    if (spot == null) return;
+    _gone.remove(spot.book.id);
+    unawaited(_adding?.opened(spot.book.id));
   }
+
+  final _gone = <String>{};
+  void tellGone(String book, {required bool gone}) {
+    if (_disposed) return;
+    if (!gone) {
+      _gone.remove(book);
+      return;
+    }
+    _gone.add(book);
+    putDown?.call(book);
+    if (readingSpot.value?.book.id != book) return;
+    hasOpenedBook = false;
+    readingSpot.value = null;
+    if (_home case final home?) unawaited(_show(home));
+  }
+
+  CatalogBook? _next(Discovery home) => [
+    ?home.askBook,
+    ...home.reading,
+  ].where((book) => !_gone.contains(book.id)).firstOrNull;
 
   Future<void> _shelve(Discovery home) async {
     if (!SystemShelf.supported || api.isDisplay) return;
@@ -380,7 +403,7 @@ class LibrarySession extends ChangeNotifier {
         if (!result.canRead) {
           readingSpot.value = null;
         } else if (!hasOpenedBook) {
-          final book = result.askBook;
+          final book = _next(result);
           if (book != null && _holds(book)) return result;
           if (book != null && book.percent < 100) {
             final settings = ReadingSettings.open(book.id, reader: reader.id);

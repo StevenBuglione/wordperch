@@ -60,15 +60,37 @@ fn is_file(path: &Path) -> bool {
 }
 
 pub fn copy(db: &Connection, work: &str, originals: &Path) -> rusqlite::Result<Option<(String, String, String)>> {
+    kept_among(db, work, originals, None)
+}
+
+pub fn copy_of_reader(
+    db: &Connection,
+    principal: &str,
+    work: &str,
+    originals: &Path,
+) -> rusqlite::Result<Option<(String, String, String)>> {
+    let read = crate::copies::last_read(db, principal, work)?;
+    kept_among(db, work, originals, (!read.is_empty()).then_some(&read))
+}
+
+fn kept_among(
+    db: &Connection,
+    work: &str,
+    originals: &Path,
+    copies: Option<&Vec<String>>,
+) -> rusqlite::Result<Option<(String, String, String)>> {
     let mut statement = db.prepare_cached(
-        "SELECT e.id,e.source_sha256,e.text_version FROM reading_edition e
-         LEFT JOIN offline_original o ON o.sha256=e.source_sha256
+        "SELECT e.id,e.source_sha256,e.text_version,(SELECT json_group_array(copy_id) FROM library_copy_edition WHERE edition_id=e.id)
+         FROM reading_edition e LEFT JOIN offline_original o ON o.sha256=e.source_sha256
          WHERE e.series_id=? AND o.evicted_at IS NULL ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC",
     )?;
     let mut rows = statement.query([work])?;
     while let Some(row) = rows.next()? {
         let sha: String = row.get(1)?;
-        if is_digest(&sha) && is_file(&original(originals, &sha)) {
+        let within: String = row.get(3)?;
+        let within: Vec<String> = serde_json::from_str(&within).unwrap_or_default();
+        let another = copies.is_some_and(|read| !within.is_empty() && !within.iter().any(|copy| read.contains(copy)));
+        if !another && is_digest(&sha) && is_file(&original(originals, &sha)) {
             return Ok(Some((row.get(0)?, sha, row.get(2)?)));
         }
     }

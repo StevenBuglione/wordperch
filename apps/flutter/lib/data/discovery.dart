@@ -117,7 +117,10 @@ class Discovery {
 
 class Details {
   Details.fromJson(Json data)
-    : book = CatalogBook.fromJson(data['book'] as Json),
+    : book = CatalogBook.fromJson({
+        ...data['book'] as Json,
+        'unavailable': data['unavailable'],
+      }),
       canRead = data['canRead'] == true,
       shared = data['shared'] == true,
       sections = items(data, 'sections'),
@@ -126,10 +129,15 @@ class Details {
       _stopped = (data['book'] as Json)['sectionHref'] as String?,
       _told = (data['printedChapters'] as List?)?.cast<Json>(),
       enrichments = items(data, 'enrichments'),
+      copies = [
+        for (final copy in items(data, 'copies')) wire.BookCopy.fromJson(copy),
+      ],
+      unavailable = data['unavailable'] == true,
       about = data['about'] as Json? ?? {},
       series = data['series'] as Json? ?? {};
   final CatalogBook book;
-  final bool canRead, shared;
+  final bool canRead, shared, unavailable;
+  final List<wire.BookCopy> copies;
   bool get opens => canRead || book.recorded && book.recording!.playable;
   final List<Json> sections, notes, contents, enrichments;
   final String? _stopped;

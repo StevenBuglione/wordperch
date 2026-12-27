@@ -1,5 +1,7 @@
 use wordperch_core::db::Db;
 
+use crate::catalog::query::View;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {
     pub id: String,
@@ -9,7 +11,26 @@ pub struct Copy {
     pub connection: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub id: String,
+    pub connection: String,
+    pub section: String,
+    pub format: Option<String>,
+    pub bytes: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gone {
+    pub book: String,
+    pub title: String,
+    pub author: Option<String>,
+}
+
 pub trait Copies<D: Db> {
+    fn held(db: &D::Conn, view: &View, principal: &str, work: &str, silent: &[String]) -> Result<Vec<Held>, D::Error>;
+    fn last_read(db: &D::Conn, principal: &str, work: &str) -> Result<Vec<String>, D::Error>;
+    fn gone(db: &D::Conn, principal: &str) -> Result<Vec<Gone>, D::Error>;
     fn candidates(db: &D::Conn, work: &str, principal: &str, edition: Option<&str>) -> Result<Vec<Copy>, D::Error>;
     fn of(db: &D::Conn, connection: &str, work: &str) -> Result<Option<Copy>, D::Error>;
     fn all(db: &D::Conn, connection: &str) -> Result<Vec<Copy>, D::Error>;

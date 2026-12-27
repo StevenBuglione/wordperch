@@ -165,13 +165,66 @@ fn a_place_found_word_for_word_opens_there_without_a_message() {
         let carried = open(db, "book", new, NOW + 1);
         assert!(!carried.lost_place);
         assert_eq!(place(db, new), Some(at("chapter-2.xhtml", 12)));
+    });
+}
+
+fn long_ago(db: &Connection, edition: &str) {
+    db.execute(
+        "UPDATE reading_checkpoint SET saved_at=saved_at-600 WHERE edition_id=?",
+        [edition],
+    )
+    .unwrap();
+}
+
+#[test]
+fn going_back_to_a_copy_follows_the_newest_place_by_its_passage() {
+    check(|db, old, new| {
+        open(db, "book", old, NOW);
+        read_to(db, old, "old-2.xhtml", 12);
+        long_ago(db, old);
         read_to(db, new, "watch.xhtml", 11);
+        let carried = open(db, "book", old, NOW + 1);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
+        assert_eq!(place(db, old), Some(at("old-4.xhtml", 11)));
+        let revision = position::checkpoint(db, "ann", old).unwrap().unwrap().revision;
         open(db, "book", old, NOW + 2);
         assert_eq!(
-            place(db, old),
-            Some(at("old-2.xhtml", 12)),
-            "an edition with its own place keeps it"
+            position::checkpoint(db, "ann", old).unwrap().unwrap().revision,
+            revision,
+            "opening it again moves nothing"
         );
+    });
+}
+
+#[test]
+fn an_older_place_in_another_copy_never_moves_the_newest_one() {
+    check(|db, old, new| {
+        read_to(db, new, "watch.xhtml", 11);
+        long_ago(db, new);
+        read_to(db, old, "old-2.xhtml", 12);
+        let carried = open(db, "book", old, NOW);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
+        assert_eq!(place(db, old), Some(at("old-2.xhtml", 12)));
+    });
+}
+
+#[test]
+fn a_newer_place_not_found_is_told_and_moves_nothing_until_the_reader_chooses() {
+    check(|db, old, new| {
+        read_to(db, new, "watch.xhtml", 11);
+        long_ago(db, new);
+        read_to(db, old, "old-2.xhtml", 65);
+        for again in 0..2 {
+            let carried = open(db, "book", new, NOW + again);
+            assert!(carried.lost_place);
+            let there = carried.elsewhere.unwrap();
+            assert_eq!((there.href.as_str(), there.offset), ("chapter-2.xhtml", 0));
+            assert_eq!(place(db, new), Some(at("watch.xhtml", 11)));
+        }
+        read_to(db, new, "watch.xhtml", 12);
+        long_ago(db, old);
+        let carried = open(db, "book", new, NOW + 9);
+        assert_eq!((carried.lost_place, carried.elsewhere), (false, None));
     });
 }
 

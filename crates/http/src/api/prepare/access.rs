@@ -10,7 +10,7 @@ use wordperch_store::{Error, now};
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
-use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
+use crate::api::book::{Order, Own, Pick, forget, own_copy, permitted_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, combined, current, library_failed, scheduled};
 
 pub(in crate::api) struct Readable<K> {
@@ -59,12 +59,13 @@ pub(in crate::api) async fn open<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
+    pick: Pick<'_>,
 ) -> Result<Readable<S::KavitaClient>, Stop> {
     let opened = async {
         let readable = if let Some(loan) = super::super::book::open_loan(api, reader, book).await? {
             with_loan(api, reader, loan).await?
         } else {
-            let (own, order) = own_copy(api, reader, book, !super::verified_lately(api, book)).await?;
+            let (own, order) = permitted_copy(api, reader, book, !super::verified_lately(api, book), pick).await?;
             readable(own, order, true, None)
         };
         if !readable.upstream.can_download {

@@ -7815,6 +7815,14 @@
     "en": "Another device is at “%1$s”. Here you are at “%2$s”.",
     "es": "Otro dispositivo está en «%1$s». Aquí estás en «%2$s»."
   },
+  "placeOtherCopy": {
+    "en": "In another copy of this book you got to “%1$s”. Here you are at “%2$s”.",
+    "es": "En otra copia de este libro llegaste a «%1$s». Aquí estás en «%2$s»."
+  },
+  "placeGoThere": {
+    "en": "Go there",
+    "es": "Ir allí"
+  },
   "placeUnsentBody": {
     "en": "This device has a place at “%1$s” that was never sent to your server. Your own is at “%2$s”.",
     "es": "Este dispositivo tiene un lugar en «%1$s» que nunca se envió a tu servidor. El tuyo está en «%2$s»."

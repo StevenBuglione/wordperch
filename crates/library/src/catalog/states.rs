@@ -112,7 +112,7 @@ fn to_the_first_chapters_end(after: &[SectionWords]) -> i64 {
         .sum()
 }
 
-fn first_creator(fields: Option<&str>) -> Option<String> {
+pub(crate) fn first_creator(fields: Option<&str>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields?).ok()?;
     match value.get("creators")?.as_array()?.first()? {
         serde_json::Value::String(s) => Some(s.clone()),

@@ -28,7 +28,7 @@ use wordperch_content::helper::{Helper, Limits};
 use wordperch_kavita_api::download::MAX_ORIGINAL_BYTES;
 use wordperch_library_api::offline;
 use wordperch_reading_api::prepared;
-use wordperch_reading_api::prepared::Contents;
+use wordperch_reading_api::prepared::{Contents, Elsewhere};
 use wordperch_store::{Error, now};
 
 pub(in crate::api) use files::{Dirs, temp};
@@ -45,7 +45,7 @@ pub(in crate::api) async fn comic_issue<S: Services>(
 }
 
 use super::account::Stop;
-use super::book::{WHOLE_SERIES, refused};
+use super::book::{Pick, WHOLE_SERIES, refused};
 use super::catalog::Reader;
 use super::{Api, diagnostics};
 use crate::Services;
@@ -77,6 +77,8 @@ pub(in crate::api) struct ReadingCopy {
     pub(in crate::api) layout: Option<String>,
     #[serde(default)]
     pub(in crate::api) place_notice: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::api) place_elsewhere: Option<Elsewhere>,
 }
 
 #[derive(Debug, Clone)]
@@ -163,9 +165,19 @@ pub(in crate::api) async fn prepare<S: Services>(
     book: &str,
     purpose: Purpose,
 ) -> Result<ReadingCopy, Stop> {
+    prepare_copy(api, reader, book, purpose, Pick::Reading).await
+}
+
+pub(in crate::api) async fn prepare_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    purpose: Purpose,
+    pick: Pick<'_>,
+) -> Result<ReadingCopy, Stop> {
     let (staged, selected, source) = match Box::pin(diagnostics::job(
         "prepare_book",
-        stage(api, reader, book),
+        stage(api, reader, book, pick),
         |stop| match stop {
             Stop::Library(code) | Stop::Fail(Error::Failure(code)) => Some(*code),
             Stop::Fail(_) | Stop::Reply(_) => None,
@@ -173,7 +185,7 @@ pub(in crate::api) async fn prepare<S: Services>(
     ))
     .await
     {
-        Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
+        Err(Stop::Library(code)) if offline::DOWN.contains(&code) && !matches!(pick, Pick::Copy(_)) => {
             return Box::pin(offline_copy(api, reader, book, purpose))
                 .await?
                 .ok_or(Stop::Library(code));
@@ -239,8 +251,13 @@ struct StoreInput {
     purpose: Purpose,
 }
 
-async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<(Staged, String, Reader), Stop> {
-    let mut readable = Box::pin(access::open(api, reader, book)).await?;
+async fn stage<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    pick: Pick<'_>,
+) -> Result<(Staged, String, Reader), Stop> {
+    let mut readable = Box::pin(access::open(api, reader, book, pick)).await?;
     let result = Box::pin(fetch(api, reader, book, &mut readable)).await;
     let staged = access::close(api, reader, book, &readable, result).await?;
     Ok((staged, readable.copy, readable.upstream.source))
@@ -483,6 +500,7 @@ async fn store<S: Services>(
                         text_version: input.text_version.clone(),
                         layout,
                         place_notice: carried.place_notice(),
+                        place_elsewhere: carried.elsewhere,
                     },
                     original != book,
                 ))

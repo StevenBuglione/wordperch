@@ -43,6 +43,16 @@ impl wordperch_library_api::offline::Offline<Sqlite> for crate::Library {
     }
 
     #[inline]
+    fn copy_of_reader(
+        db: &Connection,
+        principal: &str,
+        work: &str,
+        originals: &Path,
+    ) -> rusqlite::Result<Option<(String, String, String)>> {
+        super::copy_of_reader(db, principal, work, originals)
+    }
+
+    #[inline]
     fn kept(db: &Connection, sha: &str, bytes: i64, now: i64) -> rusqlite::Result<()> {
         super::kept(db, sha, bytes, now)
     }

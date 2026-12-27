@@ -215,6 +215,16 @@ pub(in crate::operations) const PATHS: &[PathItem] = &[
                     schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
                 },
                 Parameter {
+                    name: "copy",
+                    location: Location::Query,
+                    required: None,
+                    description: Some(
+                        "One of the book's copies, to read that one from now on. Without it, the copy last read opens, or the first in the order of the libraries.",
+                    ),
+                    deprecated: false,
+                    schema: Schema::Json(r#"{"type": "string", "maxLength": 64}"#),
+                },
+                Parameter {
                     name: "opening",
                     location: Location::Query,
                     required: None,

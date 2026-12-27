@@ -89,7 +89,8 @@ class StudioLibrary {
       : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   late final _places = <String, Json>{
-    if (state == 'edition') 'test': {'href': 'b', 'offset': 0, 'revision': 1},
+    if (const {'edition', 'editionTwo'}.contains(state))
+      'test': {'href': 'b', 'offset': 0, 'revision': 1},
     'test': ?novel?.place,
   };
   late final _talk = SampleTalk(ownersVoice: antigravity);
@@ -976,6 +977,11 @@ class StudioLibrary {
     return null;
   }
 
+  Json get _lastElsewhere => {
+    if (state.startsWith('edition')) 'placeNotice': 'another_edition',
+    if (state == 'editionTwo') 'placeElsewhere': {'href': 'c', 'offset': 0},
+  };
+
   http.Response? _edition(int i, String path, http.Request request) {
     final copy = {
       'title': books[i]['title'],
@@ -985,10 +991,7 @@ class StudioLibrary {
       'textVersion': '1',
     };
     if (path.endsWith('/prepare')) {
-      return jsonReply({
-        ...copy,
-        if (state.startsWith('edition')) 'placeNotice': 'another_edition',
-      });
+      return jsonReply({...copy, ..._lastElsewhere});
     }
     if (path.endsWith('/markup')) {
       final href = request.url.queryParameters['href'];
@@ -1062,8 +1065,7 @@ class StudioLibrary {
       final at = _refs.indexOf(href).clamp(0, titles.length - 1);
       return jsonReply({
         ...copy,
-        if (state.startsWith('edition') && path.endsWith('/open'))
-          'placeNotice': 'another_edition',
+        if (path.endsWith('/open')) ..._lastElsewhere,
         'href': _refs[at],
         'sections': [
           for (final (j, t) in texts.indexed)

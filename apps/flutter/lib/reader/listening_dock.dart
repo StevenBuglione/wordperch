@@ -74,6 +74,13 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     if (!_saving) unawaited(player.save().catchError((Object _) => false));
   }
 
+  void putDown(String book) {
+    if (_item case final item?
+        when item.book.id == book && !item.player.canPause) {
+      _stop();
+    }
+  }
+
   Future<bool> finish() async {
     final item = _item;
     if (item == null) return true;

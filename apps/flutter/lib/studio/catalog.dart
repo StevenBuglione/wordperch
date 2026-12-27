@@ -109,6 +109,7 @@ const states = {
   'returning': 'Six weeks since the last page',
   'edition': 'Another edition of a book',
   'editionStart': 'Another edition without the chapter',
+  'editionTwo': 'Two places in two copies of a book',
   'owner': 'Sample owner',
   'restricted': 'Ask restricted',
   'noAccount': 'No AI account',

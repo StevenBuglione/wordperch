@@ -95,14 +95,14 @@ pub use authors::{
 };
 pub use books::{
     Arriving, AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab,
-    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookDetail, BookEnrichment, BookFoundCover,
+    AskTabEntriesItem, BookAbout, BookAuthor, BookCatchUp, BookCopy, BookDetail, BookEnrichment, BookFoundCover,
     BookFoundCoverKind, BookLoans, BookOwnCover, BookSeries, CatalogProgress, CatchUpAsk, CatchUpChapter, CatchUpLine,
     CatchUpPerson, CatchUpPlace, CatchUpPlain, CatchUpRemark, CatchUpState, CatchUpTold, Challenge, ChapterDebrief,
     ChapterPeople, ChapterPeopleState, ChapterPerson, ChapterQuestion, ChapterQuestionAnswer, ChapterQuestionBack,
     ChapterQuestionShown, ChapterQuestions, ContentsEntry, CoverBook, CoverChoice, CoverState, DebriefMoment,
-    LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
-    PrintedStart, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes,
-    ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
+    LendInput, LentLoan, LetterAt, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PlaceElsewhere,
+    PreparedStudy, PrintedStart, ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput,
+    ReaderNotes, ReadingCopy, ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook,
     ShelfBookRating, ShelfBookStatus, ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest,
     StudyRun, StudySave, StudySaveFormat, StudySource, Suggestion, SuggestionFields, Suggestions, TestChapter,
     TestChoice, TestJudge, TestJudged, TestJudging, TestKind, TestQuestion, TestRound, TestSpan, TrialChoice,
@@ -323,6 +323,7 @@ fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AutomationTestResult>();
     registry.include::<BookAbout>();
     registry.include::<BookAuthor>();
+    registry.include::<BookCopy>();
     registry.include::<BookDetail>();
     registry.include::<BookEnrichment>();
     registry.include::<BookHistory>();
@@ -525,6 +526,7 @@ fn register_se_to_sp(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
     registry.include::<ContentsEntry>();
+    registry.include::<PlaceElsewhere>();
     registry.include::<PrintedStart>();
     registry.include::<SeriesDetail>();
     registry.include::<SeriesGroup>();

@@ -1,3 +1,5 @@
+mod pick;
+
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
@@ -26,6 +28,7 @@ use super::catalog::{Opening, Reader, Upstream, current, library_failed, with_up
 use super::own_cover::{self, Chosen};
 use super::prepare::access::{lent_copy, lost};
 use crate::Services;
+pub(super) use pick::Pick;
 
 pub(super) const WHOLE_SERIES: &str = "0";
 
@@ -148,7 +151,10 @@ async fn selected_copy<S: Services>(
     edition: Option<&str>,
 ) -> Result<(Own<S::KavitaClient>, Lent), Stop> {
     match open_loan(api, reader, book).await? {
-        None => Ok((permitted_copy(api, reader, book, false, edition).await?.0, None)),
+        None => {
+            let pick = edition.map_or(Pick::First, Pick::Edition);
+            Ok((permitted_copy(api, reader, book, false, pick).await?.0, None))
+        }
         Some(loan) => {
             let (own, _, lender) = lent_copy(api, reader, &loan).await?;
             Ok((own, Some((loan, lender))))
@@ -340,31 +346,55 @@ pub(super) async fn own_copy<S: Services>(
     book: &str,
     order: bool,
 ) -> Result<(Own<S::KavitaClient>, Order), Stop> {
-    permitted_copy(api, reader, book, order, None).await
+    permitted_copy(api, reader, book, order, Pick::First).await
 }
 
-async fn permitted_copy<S: Services>(
+pub(super) async fn permitted_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     order: bool,
-    edition: Option<&str>,
+    pick: Pick<'_>,
 ) -> Result<(Own<S::KavitaClient>, Order), Stop> {
-    let edition = edition.map(str::to_owned);
+    let edition = pick.edition();
     let sources = super::catalog::available(api, reader).await?;
     let (id, principal) = (book.to_owned(), reader.grant.id.clone());
-    let candidates = api
-        .db(move |store| store.read(|db| Ok(S::LibraryCopies::candidates(db, &id, &principal, edition.as_deref())?)))
+    let stays = matches!(pick, Pick::Reading);
+    let (candidates, read) = api
+        .db(move |store| {
+            store.read(|db| {
+                let read = if stays {
+                    S::LibraryCopies::last_read(db, &principal, &id)?
+                } else {
+                    Vec::new()
+                };
+                Ok((
+                    S::LibraryCopies::candidates(db, &id, &principal, edition.as_deref())?,
+                    read,
+                ))
+            })
+        })
         .await?;
     let mut failure = None;
+    let mut silent = false;
     for copy in candidates {
+        if !pick.allows(&copy.id) {
+            continue;
+        }
+        let own_reading = read.contains(&copy.id);
+        if silent && !own_reading {
+            break;
+        }
         let Some(source) = sources.iter().find(|r| r.connection == copy.connection) else {
             continue;
         };
         match from_source(api, source, copy, order).await {
             Ok((own, files)) => return Ok((Own { beside: sources, ..own }, files)),
             Err(Stop::Fail(Error::Failure("book_not_found"))) => {}
-            Err(stop @ Stop::Library(_)) => failure = Some(stop),
+            Err(stop @ Stop::Library(_)) => {
+                silent |= own_reading;
+                failure = Some(stop);
+            }
             Err(other) => return Err(other),
         }
     }

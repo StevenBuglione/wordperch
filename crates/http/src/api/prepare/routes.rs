@@ -21,7 +21,7 @@ use crate::Services;
 use crate::api::Api;
 use crate::api::access::Token;
 use crate::api::account::{Call, Private, Stop, early, finish, library, ok, token, trusted, untrusted};
-use crate::api::book::{checked_edition, in_edition, refused};
+use crate::api::book::{Pick, checked_edition, in_edition, refused};
 use crate::api::catalog::{Reader, reader};
 use crate::api::reading::param;
 use crate::api::support::private;
@@ -127,7 +127,9 @@ async fn prepare<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) ->
         Some("false") => super::Purpose::Background,
         _ => super::Purpose::Opening,
     };
-    let copy = super::prepare(api, &reader, &book, purpose).await?;
+    let chosen = param(parts, "copy");
+    let pick = chosen.as_deref().map_or(Pick::Reading, Pick::Copy);
+    let copy = super::prepare_copy(api, &reader, &book, purpose, pick).await?;
     Ok(ok(&copy))
 }
 
