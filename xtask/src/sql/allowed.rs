@@ -362,6 +362,16 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the migration files, which the migration itself runs",
     ),
     allow(
+        "crates/store/src/replace/admitted.rs",
+        "grants",
+        "the statement each of the three access lists has in `LISTS`, a constant of the same file",
+    ),
+    allow(
+        "crates/store/src/replace/admitted.rs",
+        "keep_list",
+        "the statements each of the three access lists has in `LISTS`, a constant of the same file",
+    ),
+    allow(
         "crates/store/src/replace/carry.rs",
         "today",
         "one `DELETE` per table in `KEPT_TODAY`, a list in the code",
