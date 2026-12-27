@@ -103,7 +103,11 @@ fn a_private_book_whose_owner_the_backup_does_not_know_is_shown_to_nobody() {
     install.sql(SHARED);
     let backup = back_up(&install);
     install.sql(MADE_PRIVATE);
-    install.sql("UPDATE added_library SET owner_id='bea' WHERE shared=0");
+    install.sql(
+        "INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
+           VALUES('eve','c1','9','Eve',x'01',1);
+         UPDATE added_library SET owner_id='eve' WHERE shared=0",
+    );
     restore(&install, &backup);
     assert_eq!(places(&install), ["diary 0 - private ", "road 1 - everyone "]);
 }
