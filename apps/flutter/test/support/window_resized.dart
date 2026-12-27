@@ -4,10 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
 
-import 'support/heard_order.dart';
-import 'support/phone_pages.dart';
-import 'support/phone_tour.dart';
-import 'support/steady_binding.dart';
+import 'heard_order.dart';
+import 'phone_pages.dart';
+import 'phone_tour.dart';
+import 'steady_binding.dart';
 
 const _wide = Size(1440, 900), _narrow = Size(560, 900);
 
@@ -24,11 +24,14 @@ Future<void> _thereAndBack(PhoneTour tour) async {
   await _resize(tour, _wide);
 }
 
-void main() {
+const windowResizedParts = 6;
+
+void checkWindowResized(int part) {
   SteadyTestBinding.ensureInitialized();
   setUpAll(PhoneTour.loadFonts);
 
-  for (final page in phonePages) {
+  for (final (at, page) in phonePages.indexed) {
+    if (at % windowResizedParts != part - 1) continue;
     testWidgets('${page.name} is kept when the window changes size', (
       tester,
     ) async {
@@ -71,6 +74,7 @@ void main() {
     });
   }
 
+  if (part != 1) return;
   testWidgets('a tab you left is kept when the window changes size', (
     tester,
   ) async {

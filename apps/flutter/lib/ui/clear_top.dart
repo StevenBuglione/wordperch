@@ -11,7 +11,6 @@ import 'full_sheet.dart';
 import 'glass_layer.dart';
 import 'ground.dart';
 import 'ground_sheet.dart';
-import 'standing_title.dart';
 import 'tones.dart';
 
 class TopBarShown extends InheritedWidget {
@@ -130,9 +129,7 @@ class _ClearTopState extends State<ClearTop> {
             ground: GroundSheet.of(context),
             status: ClearTop.status(context) - SystemBlur.room(context),
             starts: FullSheet.holds(context),
-            titles: TitleStand.of(context),
-            clocked: ClearTop.status(context) > 0,
-            enabled: widget.enabled,
+            enabled: widget.enabled && ClearTop.status(context) > 0,
             blurred: !SystemBlur.of(context),
             alone: !ClearTop.canBlur && !SystemBlur.of(context),
             dissolves: OnSharedLight.of(context),
@@ -157,8 +154,6 @@ class _Fade extends SingleChildRenderObjectWidget {
     required this.page,
     required this.ground,
     required this.starts,
-    required this.titles,
-    required this.clocked,
     required this.enabled,
     required this.blurred,
     required this.alone,
@@ -169,8 +164,7 @@ class _Fade extends SingleChildRenderObjectWidget {
   final ValueNotifier<double> above;
   final Animation<double> shown;
   final double until, status;
-  final bool solid, starts, clocked, enabled, blurred, alone, dissolves;
-  final StandingTitles? titles;
+  final bool solid, starts, enabled, blurred, alone, dissolves;
   final Tones tones;
   final Color page;
   final GroundView? ground;
@@ -184,13 +178,8 @@ class _Fade extends SingleChildRenderObjectWidget {
       renderObject.style = this;
 }
 
-abstract interface class TopFade {
-  double get scrolled;
-  double coverAt(double down);
-}
-
-class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
-  _RenderFade(this._above, this._style) : _until = _style.until;
+class _RenderFade extends RenderProxyBox implements GroundWatcher {
+  _RenderFade(this._above, this._style);
   final ValueNotifier<double> _above;
 
   _Fade _style;
@@ -208,8 +197,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
         old.tones != value.tones) {
       markNeedsPaint();
     }
-    _until += value.until - old.until;
-    value.titles?.ask();
     _changed();
   }
 
@@ -220,29 +207,9 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
 
   Color get _page => _style.page;
 
-  double _until, _titled = 0;
-
-  void _measure() {
-    final clock = _style.until;
-    final (:foot, :shown) = attached && hasSize
-        ? _style.titles!.over(this, within: clock + TopVeil.below)
-        : (foot: null, shown: 0.0);
-    _titled = shown;
-    final until = foot == null
-        ? clock
-        : TopVeil.under(foot, clock: clock, shown: shown);
-    if ((until - _until).abs() >= .5) {
-      _until = until;
-      markNeedsPaint();
-    }
-    _changed();
-  }
-
   void _changed() {
     final next = _style.enabled
-        ? TopVeil.arrived(_above.value) *
-              _style.shown.value *
-              (_style.clocked ? 1 : _titled)
+        ? TopVeil.arrived(_above.value) * _style.shown.value
         : 0.0;
     if (next == _strength) return;
     if ((next > 0) != (_strength > 0)) markNeedsCompositingBitsUpdate();
@@ -255,23 +222,14 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     act(_changed);
     final shown = _style.shown;
     on ? shown.addListener(_changed) : shown.removeListener(_changed);
-    final titles = _style.titles;
-    on ? titles?.addListener(_measure) : titles?.removeListener(_measure);
     final soft = _SoftLayer.source;
     on ? soft.addListener(markNeedsPaint) : soft.removeListener(markNeedsPaint);
     on ? _style.ground?.add(this) : _style.ground?.remove(this);
   }
 
-  @override
-  double get scrolled => _above.value;
-
-  @override
-  double coverAt(double down) => _style.solid
-      ? (down <= _until + TopVeil.bar ? _strength : 0)
-      : _strength * TopVeil.share(down - _until);
-
-  Rect _bar(double below) =>
-      _around.inflateRect(Rect.fromLTRB(0, 0, size.width, _until + below));
+  Rect _bar(double below) => _around.inflateRect(
+    Rect.fromLTRB(0, 0, size.width, _style.until + below),
+  );
 
   @override
   void look(GroundView view, Duration now) {
@@ -306,12 +264,6 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
   }
 
   @override
-  void performLayout() {
-    super.performLayout();
-    _style.titles?.ask();
-  }
-
-  @override
   void detach() {
     _listen(false);
     super.detach();
@@ -336,7 +288,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     if (_style.dissolves) return _dissolve(context, offset);
     final paper = _style.tones == Tones.paper;
     final tone = paper ? TopVeil.day : TopVeil.night;
-    final until = offset.dy + _until;
+    final until = offset.dy + _style.until;
     final held = layer;
     final veiled = held is _VeiledLayer ? held : _VeiledLayer();
     layer = veiled
@@ -373,10 +325,10 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     _soft.layer = null;
     final held = layer;
     final mask = held is ShaderMaskLayer ? held : ShaderMaskLayer();
-    final top = Rect.fromLTRB(0, 0, size.width, _until + TopVeil.below);
+    final top = Rect.fromLTRB(0, 0, size.width, _style.until + TopVeil.below);
     layer = mask
       ..shader = _fall(
-        _until,
+        _style.until,
         (share) =>
             Color.from(alpha: 1 - _strength * share, red: 1, green: 1, blue: 1),
       )
@@ -403,7 +355,7 @@ class _RenderFade extends RenderProxyBox implements GroundWatcher, TopFade {
     bool edge = false,
   }) {
     final area = _bar(edge ? TopVeil.bar : TopVeil.below).shift(offset);
-    final until = offset.dy + _until, most = hidden * _strength;
+    final until = offset.dy + _style.until, most = hidden * _strength;
     context.canvas.drawRect(
       area,
       edge
