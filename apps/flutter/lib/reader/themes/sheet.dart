@@ -7,6 +7,7 @@ import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/reader_sheet.dart';
 import '../../ui/reading_tray.dart' show readingResize;
+import '../../ui/sheet_pull.dart';
 import '../../ui/symbol_view.dart';
 import '../device_style.dart';
 import '../display_options.dart';
@@ -89,7 +90,10 @@ class _ThemesSheetState extends State<ThemesSheet> {
           child: PopScope<void>(
             canPop: !customizing,
             onPopInvokedWithResult: (popped, _) {
-              if (!popped) _show(customize: false);
+              if (popped) return;
+              SheetPull.away(context)
+                  ? Navigator.pop(context)
+                  : _show(customize: false);
             },
             child: _placed(context),
           ),

@@ -11,6 +11,7 @@ import '../../ui/reader_sheet.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../keeps_draft.dart';
 import '../library_session.dart';
 import '../settings/form_sheet.dart';
 import 'cover.dart';
@@ -199,131 +200,139 @@ class _ProjectFormState extends State<ProjectForm> {
     final w = context.words;
     final foot = MediaQuery.viewPaddingOf(context).bottom;
     final books = _shown;
-    return Column(
-      children: [
-        const SheetGrip(),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              circle(
-                w.commonClose,
-                Icons.close_rounded,
-                () => Navigator.pop(context),
-              ),
-              Expanded(
-                child: BarTitle(
-                  text(
-                    widget.fresh ? w.aiProjectNew : w.aiProjectEdit,
-                    18,
-                    bold: true,
-                    lines: 2,
-                    align: TextAlign.center,
-                    phone: PhoneText.body,
+    return KeepsDraft(
+      [name, goal],
+      busy: saving,
+      child: Column(
+        children: [
+          const SheetGrip(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                circle(
+                  w.commonClose,
+                  Icons.close_rounded,
+                  () => Navigator.pop(context),
+                ),
+                Expanded(
+                  child: BarTitle(
+                    text(
+                      widget.fresh ? w.aiProjectNew : w.aiProjectEdit,
+                      18,
+                      bold: true,
+                      lines: 2,
+                      align: TextAlign.center,
+                      phone: PhoneText.body,
+                    ),
                   ),
                 ),
-              ),
-              FormAction(
-                widget.fresh ? w.aiProjectMake : w.commonSave,
-                _ready ? () => unawaited(_save()) : null,
-              ),
-            ],
+                FormAction(
+                  widget.fresh ? w.aiProjectMake : w.commonSave,
+                  _ready ? () => unawaited(_save()) : null,
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: CustomScrollView(
-            controller: widget.scroll,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                sliver: SliverList.list(
-                  children: [
-                    AnimatedSize(
-                      duration: motion(context, 260),
-                      curve: curve,
-                      child: chosen.isEmpty
-                          ? const SizedBox(width: double.infinity)
-                          : Padding(
-                              padding: const EdgeInsets.only(bottom: 18),
-                              child: Center(
-                                child: CoverSpread(widget.session, chosen, 92),
+          Expanded(
+            child: CustomScrollView(
+              controller: widget.scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      AnimatedSize(
+                        duration: motion(context, 260),
+                        curve: curve,
+                        child: chosen.isEmpty
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: Center(
+                                  child: CoverSpread(
+                                    widget.session,
+                                    chosen,
+                                    92,
+                                  ),
+                                ),
                               ),
-                            ),
-                    ),
-                    _Line(
-                      name,
-                      w.aiProjectName,
-                      limit: ChatProject.longestName,
-                      size: 22,
-                      weight: FontWeight.w600,
-                      autofocus: widget.fresh && widget.name.isEmpty,
-                    ),
-                    gap(10),
-                    _Line(
-                      goal,
-                      w.aiProjectGoal,
-                      limit: ChatProject.longestGoal,
-                      lines: 3,
-                    ),
-                    gap(26),
-                    Semantics(
-                      header: true,
-                      child: text(
-                        w.aiProjectBooks,
-                        22,
-                        bold: true,
-                        tracking: -.6,
-                        phone: PhoneText.heading,
                       ),
-                    ),
-                    gap(10),
-                    _Line(
-                      find,
-                      w.aiProjectFindBook,
-                      limit: 200,
-                      icon: Icons.search,
-                      changed: _typed,
-                    ),
-                    gap(18),
-                  ],
+                      _Line(
+                        name,
+                        w.aiProjectName,
+                        limit: ChatProject.longestName,
+                        size: 22,
+                        weight: FontWeight.w600,
+                        autofocus: widget.fresh && widget.name.isEmpty,
+                      ),
+                      gap(10),
+                      _Line(
+                        goal,
+                        w.aiProjectGoal,
+                        limit: ChatProject.longestGoal,
+                        lines: 3,
+                      ),
+                      gap(26),
+                      Semantics(
+                        header: true,
+                        child: text(
+                          w.aiProjectBooks,
+                          22,
+                          bold: true,
+                          tracking: -.6,
+                          phone: PhoneText.heading,
+                        ),
+                      ),
+                      gap(10),
+                      _Line(
+                        find,
+                        w.aiProjectFindBook,
+                        limit: 200,
+                        icon: Icons.search,
+                        changed: _typed,
+                      ),
+                      gap(18),
+                    ],
+                  ),
                 ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + foot),
-                sliver: SliverLayoutBuilder(
-                  builder: (context, box) {
-                    final across = (box.crossAxisExtent / 118).floor().clamp(
-                      2,
-                      6,
-                    );
-                    final width =
-                        (box.crossAxisExtent - 16 * (across - 1)) / across;
-                    final words =
-                        MediaQuery.textScalerOf(context).scale(14) * 1.25 * 2;
-                    return SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: across,
-                        crossAxisSpacing: 16,
-                        mainAxisSpacing: 18,
-                        mainAxisExtent: width * jacket + 9 + words,
-                      ),
-                      itemCount: books.length,
-                      itemBuilder: (context, i) => _Pick(
-                        widget.session,
-                        books[i],
-                        width,
-                        picked: chosen.any((book) => book.id == books[i].id),
-                        tap: () => _tap(books[i]),
-                      ),
-                    );
-                  },
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 28 + foot),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, box) {
+                      final across = (box.crossAxisExtent / 118).floor().clamp(
+                        2,
+                        6,
+                      );
+                      final width =
+                          (box.crossAxisExtent - 16 * (across - 1)) / across;
+                      final words =
+                          MediaQuery.textScalerOf(context).scale(14) * 1.25 * 2;
+                      return SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: across,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 18,
+                          mainAxisExtent: width * jacket + 9 + words,
+                        ),
+                        itemCount: books.length,
+                        itemBuilder: (context, i) => _Pick(
+                          widget.session,
+                          books[i],
+                          width,
+                          picked: chosen.any((book) => book.id == books[i].id),
+                          tap: () => _tap(books[i]),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

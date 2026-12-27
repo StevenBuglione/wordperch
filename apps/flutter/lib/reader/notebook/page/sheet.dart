@@ -38,7 +38,9 @@ class NotesSheet extends StatelessWidget {
     final keys = MediaQuery.viewInsetsOf(context).bottom;
     final height = MediaQuery.sizeOf(context).height;
     return SizedBox(
-      height: math.min(height * .84, height - 80),
+      height: keys > 0 && height < 520
+          ? height
+          : math.min(height * .84, height - 80),
       child: Column(
         children: [
           const Padding(
@@ -78,18 +80,25 @@ class NotesSheet extends StatelessWidget {
           ),
           ?top,
           Expanded(
-            child: CustomScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                ...slivers,
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height:
-                        math.max(keys, MediaQuery.paddingOf(context).bottom) +
-                        28,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: keys),
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  ...slivers,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height:
+                          math.max(
+                            0,
+                            MediaQuery.paddingOf(context).bottom - keys,
+                          ) +
+                          28,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

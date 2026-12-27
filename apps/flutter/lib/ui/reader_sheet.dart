@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
 import 'form_card.dart';
 import 'motion.dart';
+import 'sheet_pull.dart';
 import 'tokens.dart';
 import 'tones.dart';
 
@@ -55,25 +54,29 @@ Future<T?> showReaderSheet<T>({
       builder: (_) => ToneScope(tones, child: Builder(builder: builder)),
     );
   }
+  final shape = rounded
+      ? const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(UiCorner.sheet),
+          ),
+        )
+      : null;
+  final clip = rounded ? Clip.antiAlias : Clip.none;
+  final pulls = !display.couch && !edgeToEdge;
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
     routeSettings: routeSettings,
     isScrollControlled: true,
     useSafeArea: !edgeToEdge,
+    enableDrag: !pulls,
     showDragHandle: false,
     constraints: constraints,
     elevation: 0,
-    shape: rounded
-        ? const RoundedSuperellipseBorder(
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(UiCorner.sheet),
-            ),
-          )
-        : null,
-    clipBehavior: rounded ? Clip.antiAlias : Clip.none,
+    shape: pulls ? null : shape,
+    clipBehavior: pulls ? Clip.none : clip,
     barrierColor: shade,
-    backgroundColor: backgroundColor,
+    backgroundColor: pulls ? Colors.transparent : backgroundColor,
     sheetAnimationStyle:
         sheetAnimationStyle ??
         (phone && !MediaQuery.disableAnimationsOf(context)
@@ -87,69 +90,49 @@ Future<T?> showReaderSheet<T>({
                 duration: motion(context, timing.open),
                 reverseDuration: motion(context, timing.close),
               )),
-    builder: (c) => phone
-        ? ToneScope(
-            tones,
-            child: edgeToEdge
-                ? Builder(builder: builder)
-                : SheetHeaderPull(child: Builder(builder: builder)),
-          )
-        : builder(c),
+    builder: (_) {
+      final content = Builder(builder: builder);
+      final sheet = pulls
+          ? SheetPull(
+              child: _Face(
+                color: backgroundColor,
+                shape: shape,
+                clip: clip,
+                child: content,
+              ),
+            )
+          : content;
+      return phone ? ToneScope(tones, child: sheet) : sheet;
+    },
   );
 }
 
-class SheetHeaderPull extends StatefulWidget {
-  const SheetHeaderPull({required this.child, super.key});
+class _Face extends StatelessWidget {
+  const _Face({
+    required this.color,
+    required this.shape,
+    required this.clip,
+    required this.child,
+  });
+  final Color? color;
+  final ShapeBorder? shape;
+  final Clip clip;
   final Widget child;
 
   @override
-  State<SheetHeaderPull> createState() => _PullState();
-}
-
-class _PullState extends State<SheetHeaderPull> {
-  PointerDownEvent? start;
-
-  void up(PointerUpEvent e) {
-    final from = start;
-    if (from == null || from.pointer != e.pointer) return;
-    start = null;
-    final distance = e.position - from.position;
-    final height = context.size?.height ?? MediaQuery.sizeOf(context).height;
-    final threshold = (height * .17).clamp(72.0, 156.0);
-    if (distance.dy < threshold || distance.dx.abs() > distance.dy * .75) {
-      return;
-    }
-    final route = ModalRoute.of(context);
-    if (route is! ModalBottomSheetRoute) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          route.isCurrent &&
-          route.animation?.status != AnimationStatus.reverse) {
-        unawaited(route.navigator?.maybePop());
-      }
-    });
-    WidgetsBinding.instance.scheduleFrame();
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), sheets = theme.bottomSheetTheme;
+    return Material(
+      color:
+          color ??
+          sheets.modalBackgroundColor ??
+          sheets.backgroundColor ??
+          theme.colorScheme.surfaceContainerLow,
+      shape: shape ?? sheets.shape,
+      clipBehavior: clip,
+      child: child,
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => Listener(
-    behavior: HitTestBehavior.translucent,
-    onPointerDown: (e) {
-      start = start == null && e.localPosition.dy <= 72 ? e : null;
-    },
-    onPointerMove: (e) {
-      final from = start;
-      if (from == null || from.pointer != e.pointer) return;
-      final distance = e.position - from.position;
-      if (distance.dy < -10 ||
-          distance.dx.abs() > 14 && distance.dx.abs() > distance.dy) {
-        start = null;
-      }
-    },
-    onPointerCancel: (_) => start = null,
-    onPointerUp: up,
-    child: widget.child,
-  );
 }
 
 class SheetGrip extends StatelessWidget {
