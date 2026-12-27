@@ -104,9 +104,10 @@ def journey(browser, context, origin, size):
         peaks.append(renderer_peak(browser))
 
     page = enter("library")
-    # The Library opens on its shelves. The whole grid is one step in.
     expect(button(page, WORDS.librarySortMenu)).to_be_visible(timeout=15000)
-    tap(find_all_books(page)[0])
+    if width < 600:
+        # A phone's Library opens on its shelves. The whole grid is one step in. Wider windows show it at once.
+        tap(find_all_books(page)[0])
     book = button(page, "The Lantern")
     expect(book).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(600)

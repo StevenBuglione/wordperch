@@ -1,7 +1,7 @@
 """The reader keeps its UI language without touching books or user content."""
 import re
 from browser import expect, sync_playwright
-from flutter_reader import accessible, button, click, open_reader, reading_server, settings
+from flutter_reader import accessible, button, click, leave_settings, open_reader, reading_server, settings
 from wording import WORDS, Words
 
 SPANISH = Words("es")
@@ -32,9 +32,7 @@ def verify(engine, width, height):
             select("Español", "es")
             expect(page.get_by_role("heading", name=SPANISH.phoneThemeText)).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
-            if width < 600:
-                click(page, SPANISH.commonBack)
-                click(page, SPANISH.commonClose)
+            leave_settings(page, SPANISH)
             click(page, SPANISH.appTabHome)
             expect(button(page, SPANISH.appTabHome)).to_be_visible()
             expect(button(page, SPANISH.appTabNotes)).to_be_visible()

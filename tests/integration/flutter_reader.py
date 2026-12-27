@@ -137,7 +137,9 @@ def scroll_to(page, target):
 def expect_no_composer(page):
     """Without an AI account, a phone offers to connect one where the message box would be."""
     expect(button(page, WORDS.composerConnect)).to_be_visible()
-    expect(page.locator("flt-semantics-host").get_by_role("textbox")).to_have_count(0)
+    fields = page.locator("flt-semantics-host").get_by_role("textbox")
+    # Beside the chat, a wide window's list has a field to search it.
+    expect(fields).to_have_count(page.get_by_role("textbox", name=WORDS.aiChatsSearch, exact=True).count())
     expect(button(page, WORDS.composerSend)).to_have_count(0)
 
 
@@ -155,6 +157,21 @@ def choose_tab(page, name):
 def settings(page):
     """Open Settings. A phone's account button is Settings."""
     click(page, WORDS.settingsAccount)
+
+
+def account_page(page):
+    """Open the reader's own page in Settings. Its row starts with the reader's name where the list stays beside it."""
+    page.get_by_role("button", name=re.compile(rf"^(\S+ )?{WORDS.settingsAccount}\b")).first.click()
+
+
+def leave_settings(page, words=WORDS):
+    """Go back to the books from a page of Settings. A wide window's Settings have a button for it beside the list."""
+    leave = button(page, words.wideSettingsLeave)
+    if page.viewport_size["width"] >= 600:
+        leave.click()
+    else:
+        click(page, words.commonBack)
+        click(page, words.commonClose)
 
 
 def sign_out(page):
@@ -331,7 +348,7 @@ def verify():
                 click(page, WORDS.commonClose)
             click(page, WORDS.appTabHome)
             settings(page)
-            page.get_by_role("button", name=re.compile(f"^{WORDS.settingsAccount}")).first.click()
+            account_page(page)
             sign_out(page)
             expect(button(page, WORDS.optionsAccountSignIn)).to_be_visible()
         assert not errors, errors

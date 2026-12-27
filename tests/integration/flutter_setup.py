@@ -14,6 +14,32 @@ from intelligence_demo import fixture_server, sample_publication, stop, wait_for
 from wording import WORDS
 
 
+FRAMES = """() => new Promise(done => {
+    let count = 0
+    const tick = () => { count++; requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+    setTimeout(() => done(count), 1000)
+})"""
+
+
+def at_rest(page, target):
+    """Wait until the target stays where it is. Home moves its buttons while the library arrives."""
+    before = None
+    for _ in range(60):
+        box = target.bounding_box()
+        if box and box == before:
+            return
+        before = box
+        page.wait_for_timeout(250)
+    raise AssertionError("The button never held still.")
+
+
+def code_in(log):
+    """The setup code in the log, which a failure doesn't print."""
+    found = re.search(r"setup\?code=([\w-]{43})", log.read_text())
+    return found[1] if found else "no code"
+
+
 def printed_link(log, process):
     """The setup link a server nobody owns prints when it starts."""
     for _ in range(200):
@@ -39,8 +65,14 @@ def verify(browser, screens=None, text=1, size=(402, 874)):
             page.add_init_script("addEventListener('DOMContentLoaded', () => "
                                  f"document.documentElement.style.fontSize = '{16 * text}px')")
         page.set_default_timeout(15000)
-        errors = []
+        errors, waiting = [], {}
         note_errors(page.context, wp.origin, errors)
+        page.on("request", lambda r: waiting.setdefault(r, time.monotonic()))
+        for end in ("requestfinished", "requestfailed"):
+            page.on(end, lambda r: waiting.pop(r, None))
+        answers = []
+        page.on("response", lambda r: answers.append((time.monotonic(), f"{r.status} {r.request.method} {r.url.rsplit('/api/', 1)[-1]}"))
+                if "/api/" in r.url else None)
         count = 0
 
         def shot(name):
@@ -94,6 +126,7 @@ def verify(browser, screens=None, text=1, size=(402, 874)):
             button(page, WORDS.setupContinueSetup).wait_for()
             page.get_by_text("Carry on setting up to add your books").first.wait_for()
             shot("finished-later")
+            at_rest(page, button(page, WORDS.setupContinueSetup))
             click(page, WORDS.setupContinueSetup)
             heading("Set up your server")
             page.reload()
@@ -138,6 +171,24 @@ def verify(browser, screens=None, text=1, size=(402, 874)):
         except Exception:
             if screens:
                 page.screenshot(path=screens / "failed.png")
+            # A stuck page looks the same whether the server or the page stopped. These tell them apart.
+            now = time.monotonic()
+            print("Errors on the page:", errors, flush=True)
+            told = page.locator("flt-semantics-host").aria_snapshot()
+            for name, wait in (("on its own", 4000), ("frames counted", 0), ("the mouse moved", 1500)):
+                if name == "frames counted":
+                    print("Frames in a second:", page.evaluate(FRAMES), flush=True)
+                elif name == "the mouse moved":
+                    page.mouse.move(size[0] / 2, size[1] / 2)
+                page.wait_for_timeout(wait)
+                now_told = page.locator("flt-semantics-host").aria_snapshot()
+                print(f"The page changed after {name}:", now_told != told, flush=True)
+                told = now_told
+            print("The server says", wp.request("setup/status")[0], flush=True)
+            print("Requests without an answer:", [(r.method, r.url.rsplit("/api/", 1)[-1], f"{now - at:.1f} s")
+                                                 for r, at in waiting.items()], flush=True)
+            print("The last answers:", *(f"{now - at:.1f} s before: {said}" for at, said in answers[-12:]), sep="\n  ", flush=True)
+            print("The server's log:", log.read_text()[-3000:].replace(code_in(log), "…"), flush=True)
             raise
         finally:
             context.close()

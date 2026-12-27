@@ -84,7 +84,7 @@ def verify(engine, width, height, name):
 
         def holds(words):
             """The browser learns what a message box holds only while it has the focus."""
-            box = page.locator("flt-semantics-host").get_by_role("textbox").last
+            box = page.locator("flt-semantics-host").locator("textarea").last
             focus_field(page, box)
             expect(box).to_have_value(words)
 

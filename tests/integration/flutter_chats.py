@@ -21,6 +21,13 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors,
                            allowed_ai_writes={allowed("PATCH"), allowed("DELETE")})
 
+        phone = width < 600
+
+        def chats_list():
+            """A wide window keeps the list beside the chat."""
+            if phone:
+                click(page, WORDS.composerHistory)
+
         def composer():
             expect_no_composer(page)
 
@@ -32,17 +39,22 @@ def verify(engine, width, height):
             page.mouse.up()
             page.wait_for_timeout(350)
 
+        def patched():
+            return page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith("/" + path))
+
         page.on("request", lambda r: writes.append(r.method) if "/ai/" in r.url and r.method != "GET" else None)
         try:
             click(page, WORDS.clientCloseBook)
             click(page, WORDS.commonBack)
             click(page, WORDS.appTabChats)
-            click(page, WORDS.composerHistory)
-            expect(page).to_have_url(re.compile("#/chats$"))
+            chats_list()
+            if phone:
+                expect(page).to_have_url(re.compile("#/chats$"))
             saved = page.get_by_role("button", name=re.compile("^Ferry crossing, (Pinned, )?" + ("The Lantern")))
             expect(saved).to_be_visible()
             chat_menu()
-            click(page, WORDS.aiChatsPinShort)
+            with patched():
+                click(page, WORDS.aiChatsPinShort)
             assert wp.request(path, session=reader)[0]["thread"]["pinned"]
             saved.click()
             composer()
@@ -53,20 +65,19 @@ def verify(engine, width, height):
             # The other session changes this thread while its screen stays
             # open. No question or model request is needed for this event.
             changed = "Return ferry"
-            click(page, WORDS.composerHistory)
+            chats_list()
 
             def titled(name):
                 # A phone keeps the title of an unanswered chat in its list.
                 return page.get_by_role("button", name=re.compile(f"^{name}, "))
-                return page.get_by_role("banner", name=re.compile(rf"^{name}\b")).or_(
-                    page.get_by_role("heading", name=re.compile(rf"^{name}\b"))).first
 
             wp.request(path, method="PATCH", body=dict(title=changed), session=reader)
             expect(titled(changed)).to_be_visible()
             wp.request(path, method="PATCH", body=dict(title=title), session=reader)
             expect(titled(title)).to_be_visible()
             chat_menu()
-            click(page, WORDS.aiUnpin)
+            with patched():
+                click(page, WORDS.aiUnpin)
             assert not wp.request(path, session=reader)[0]["thread"].get("pinned", False)
             chat_menu()
             click(page, WORDS.settingsDelete)

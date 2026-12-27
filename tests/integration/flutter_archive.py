@@ -5,7 +5,7 @@ import re
 from zipfile import ZipFile
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, signed_out, open_reader, reading_server
+from flutter_reader import accessible, account_page, button, click, signed_out, open_reader, reading_server
 from wording import WORDS
 
 
@@ -51,7 +51,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            choose("^Account")
+            account_page(page)
             choose("^Your data")
             choose("Export your data")
             original = download()

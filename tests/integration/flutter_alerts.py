@@ -2,7 +2,7 @@
 import re
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, open_reader, reading_server, sign_out
+from flutter_reader import accessible, button, click, leave_settings, open_reader, reading_server, settings, sign_out
 from wording import WORDS
 
 DEVICE = """() => {
@@ -77,12 +77,8 @@ def verify(engine, width, height):
             page.get_by_role("button", name=re.compile("^Send a test alert")).first.click()
             page.wait_for_timeout(450)
             assert [c[0] for c in calls] == ["PUT", "POST"]
-            if page.viewport_size["width"] < 600:
-                click(page, WORDS.commonBack)
-                click(page, WORDS.commonClose)
-            else:
-                click(page, WORDS.appTabHome)
-            click(page, WORDS.settingsAccount)
+            leave_settings(page)
+            settings(page)
             sign_out(page)
             expect(button(page, WORDS.optionsAccountSignIn)).to_be_visible()
             assert [c[0] for c in calls] == ["PUT", "POST", "DELETE"]

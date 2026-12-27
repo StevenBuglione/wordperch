@@ -24,7 +24,7 @@ def verify(engine, width, height):
             page.goto(wp.origin + "/reader/#/highlights")
             accessible(page)
             expect(button(page, WORDS.notesHighlightsExportLabel)).to_be_visible()
-            field = page.get_by_role("textbox").first
+            field = page.get_by_role("textbox").last
             focus_field(page, field)
             page.keyboard.type("zzyyxx")
             expect(page.get_by_text(WORDS.notesHighlightsNoMatchTitle, exact=True)).to_be_visible()

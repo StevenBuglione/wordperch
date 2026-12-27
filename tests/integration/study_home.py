@@ -1,4 +1,4 @@
-"""Verify study shortcuts against a temporary server and a synthetic library."""
+"""Verify saved study notes against a temporary server and a synthetic library."""
 import argparse
 from contextlib import closing, contextmanager
 import json
@@ -151,9 +151,6 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         def button(name):
             return page.get_by_role("button", name=name)
 
-        def sideways_phone(width, height):
-            return screen["width"] < 600 and width > height
-
         button(WORDS.readerNotebook).first.wait_for()
         for width, height in sizes:
             page.set_viewport_size(dict(width=width, height=height))
@@ -163,18 +160,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
                 page.mouse.wheel(0, 440)
                 page.wait_for_timeout(600)
             capture(str(width))
-            shortcuts = ["1 card due", "Saved explanation", "Saved recap"]
-            if not sideways_phone(width, height):
-                # Only a phone held sideways has study shortcuts on Home. Everywhere else the Notebook has them.
-                assert not any(button(label).count() for label in shortcuts), (width, height)
-                shortcuts = []
-            for label in shortcuts:
-                control = button(label)
-                control.wait_for()
-                bounds = control.bounding_box()
-                assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width + 1, (width, label, bounds)
-                assert bounds["y"] >= 0 and bounds["y"] + bounds["height"] <= height + 1, (height, label, bounds)
-                assert bounds["height"] >= 44, (width, label, bounds)
+            # The Notebook has them, in every window.
+            assert not any(button(label).count() for label in ("1 card due", "Saved explanation", "Saved recap")), (width, height)
             if width == 320:
                 page.mouse.wheel(0, -1000)
                 page.wait_for_timeout(500)
@@ -230,13 +217,13 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             # On a stale canvas the passage is still painted where the button should
             # be. In the fixture its serif lines fill 13–14% of this box, the button 6–8%.
             ink = demo.painted(page, picker.bounding_box(), lambda lit: .03 < lit < .11)
-            assert .03 < ink < .11, ("Sources only not painted", ink)
+            assert .03 < ink < .11, ("Connect an AI account not painted", ink)
 
         with page.expect_response("**/books/*/intelligence/run") as explained:
             activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
         assert explained.value.ok
         original = explained.value.request.post_data_json
-        picker = button("Sources only").first
+        picker = button(WORDS.composerConnect).first
         picker.wait_for()
         page.wait_for_timeout(400)
         capture(f"{sizes[0][0]}-source")
@@ -250,43 +237,24 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
             """Every request about an answer since the explanation, by its last part."""
             return [r.url.split("/")[-1] for r in writes if "/intelligence/" in r.url]
 
-        open_settings(page, activate)
-        back = page.get_by_role("button", name=WORDS.commonBack, exact=True)
-        privacy = page.get_by_role("switch", name=WORDS.optionsPrivacyKeepPrivate)
-        privacy.wait_for()
-        assert privacy.get_attribute("aria-checked") == "false"
-        bounds = privacy.bounding_box()
-        assert bounds and bounds["height"] >= 44 and bounds["y"] + bounds["height"] <= sizes[-1][1], bounds
-        title = page.get_by_role("heading", name=WORDS.settingsIntelligenceSummary, exact=True).bounding_box()
-        assert bounds["y"] >= title["y"] + title["height"], ("The page starts under its title", title, bounds)
+        # This server offers no AI accounts. The way to connect one opens and goes again. An account
+        # may be connected now, so the page explains the passage once more.
+        activate(picker)
+        page.get_by_role("heading", name=WORDS.composerConnect, exact=True).wait_for()
         page.wait_for_timeout(500)
-        capture(f"{sizes[0][0]}-settings")
-        # This server offers no AI accounts, and the page says so. A provider such as ChatGPT has its own row only
-        # when the server offers it: the browser's device-only "Personal accounts" previews went with #27 (4dd09683).
-        page.get_by_text("No model connected", exact=False).first.wait_for()
+        capture(f"{sizes[0][0]}-connect")
         assert not button("ChatGPT").count()
-        # A page under Models and privacy opens and comes back without writing anything.
-        listing = WORDS.phoneAiRequests
-        activate(button(listing).first)
-        empty = page.get_by_text(WORDS.settingsNoRecentRequests, exact=True)
-        empty.wait_for()
-        page.wait_for_timeout(300)
-        capture(f"{sizes[0][0]}-activity")
-        bounds = empty.bounding_box()
-        # The sentence lights about 500 pixels at every size, however tall its row is. A stale canvas lights none.
-        area = bounds["width"] * bounds["height"]
-        lit = demo.painted(page, bounds, lambda share: share * area > 440) * area
-        assert lit > 440, (f"{listing} did not paint", lit)
-        page.go_back()
-        privacy.wait_for()
-        page.wait_for_timeout(350)
-        assert not writes and page.url == wp.origin + "/reader/#/notebook"
-        activate(back)
+        with page.expect_response("**/books/*/intelligence/run") as explained:
+            page.keyboard.press("Escape")
+        assert explained.value.ok
+        original = explained.value.request.post_data_json
+        page.get_by_role("heading", name=WORDS.composerConnect, exact=True).wait_for(state="detached")
         picker.wait_for()
         page.wait_for_timeout(500)
+        assert asked() == ["prepare", "run"] and page.url == wp.origin + "/reader/#/notebook", (asked(), page.url)
+        writes.clear()
         capture(f"{sizes[0][0]}-back")
         check_picker()
-        assert not writes
         # Following the citation and coming back shows the first answer again instead of asking for another.
         def follow_citation():
             passage = button("Read passage").first
@@ -324,7 +292,7 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
 
             book = explained.value.url.split("/books/")[1].split("/")[0]
             check_book_privacy(page, wp, reader, book, capture)
-            assert asked()[2:] == ["prepare", "run"]
+            assert asked() == ["restore", "restore"], asked()
         assert not errors
     finally:
         context.close()
@@ -350,16 +318,6 @@ def answered(page, url, answer):
         page.unroute(url, handle)
 
 
-def open_settings(page, activate):
-    """Open the page about models and this book's privacy from the explanation's source menu."""
-    activate(page.get_by_role("button", name=WORDS.settingsSourcesOnly).first)
-    item = page.get_by_role("button", name=WORDS.settingsIntelligenceSummary, exact=True)
-    item.wait_for()
-    page.wait_for_timeout(350)
-    activate(item)
-    page.get_by_role("heading", name=WORDS.settingsIntelligenceSummary, exact=True).wait_for()
-
-
 def check_book_privacy(page, wp, reader, book, capture):
     """Exercise the desktop switch, conflict resolution and read-only recovery."""
     def activate(control):
@@ -371,11 +329,8 @@ def check_book_privacy(page, wp, reader, book, capture):
     def stale_tab(route):
         route.continue_(headers={**route.request.headers, "x-wordperch-reader": "someone-else"})
 
-    # The page of settings and the picker of a model name the same switch differently.
-    privacy = page.get_by_role("switch", name=re.compile("|".join(
-        re.escape(name) for name in (WORDS.optionsPrivacyKeepPrivate, WORDS.libraryMenuKeepPrivate))))
-    picker = button("Sources only").first
-    back = page.get_by_role("button", name=WORDS.commonBack, exact=True)
+    privacy = page.get_by_role("switch", name=re.compile("^" + re.escape(WORDS.libraryMenuKeepPrivate)))
+    more = button(WORDS.clientBookActions).first
     path = f"me/books/{book}/intelligence"
     lookup = f"me/intelligence?book={book}"
     person = wp.request("me", session=reader)[0]["id"]
@@ -384,41 +339,36 @@ def check_book_privacy(page, wp, reader, book, capture):
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
 
-    def leave_settings():
-        activate(back)
-        picker.wait_for()
+    def open_menu():
+        more.wait_for()
         page.wait_for_timeout(350)
+        activate(more)
+        entry = page.get_by_role("button", name=WORDS.settingsSectionPrivacy, exact=True)
+        entry.wait_for()
+        page.wait_for_timeout(500)
+        activate(entry)
 
-    def open_private_picker():
-        activate(picker)
-        page.get_by_text(WORDS.composerPickModel, exact=True).wait_for()
-        privacy.wait_for()
-        page.wait_for_timeout(400)
+    def close_menu():
+        # The first press goes back from Privacy to the menu, the second closes it.
+        for _ in range(2):
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(600)
+        more.wait_for()
+        assert not privacy.count()
 
-    page.goto(wp.origin + "/reader/#/")
+    page.goto(wp.origin + f"/reader/#/book/{book}")
     page.reload()
     accessible(page)
-    open_saved(page, EXPLANATION, activate)
-    page.wait_for_timeout(350)
-    activate(page.get_by_role("tab", name=WORDS.aiFeatureExplain, exact=True))
-    picker.wait_for()
-    page.wait_for_timeout(350)
     # A tab left open while the browser moved to another reader shows neither reader's settings.
     page.route(lambda url: "/me/intelligence" in url, stale_tab)
-    open_settings(page, activate)
+    open_menu()
     page.get_by_text("Your profile changed.", exact=False).first.wait_for()
     page.wait_for_timeout(350)
-    assert not privacy.count() and not button(WORDS.phoneAiRequests).count()
+    assert not privacy.count()
     capture("profile-changed")
     page.unroute_all()
-    leave_settings()
-    open_settings(page, activate)
-    privacy.wait_for()
-    with page.expect_response("**/me/intelligence/usage") as usage:
-        activate(button(WORDS.phoneAiRequests))
-    assert usage.value.ok and usage.value.request.headers.get("x-wordperch-reader") == person
-    page.get_by_role("heading", name=WORDS.phoneAiRequests, exact=True).wait_for()
-    page.go_back()
+    close_menu()
+    open_menu()
     privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "false"
     wp.request(path, session=peer, method="PUT", body={"revision": 0, "private": True})
@@ -431,12 +381,11 @@ def check_book_privacy(page, wp, reader, book, capture):
     assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 1
     page.wait_for_timeout(350)
     capture("privacy-conflict")
-    leave_settings()
-    open_private_picker()
-    capture("private-book")
-    assert not button(WORDS.settingsIntelligenceSummary).count()
-    assert page.url == wp.origin + "/reader/#/notebook"
+    close_menu()
+    open_menu()
+    privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "true"
+    capture("private-book")
     activate(privacy)
     confirm = button(WORDS.optionsPrivacyUseUsual)
     confirm.wait_for()
@@ -450,12 +399,8 @@ def check_book_privacy(page, wp, reader, book, capture):
         activate(confirm)
     assert relaxed.value.ok
     confirm.wait_for(state="detached")
-    # Once the book isn't private, the picker offers the usual settings again.
-    with page.expect_response("**/" + lookup):
-        page.keyboard.press("Escape")
-    picker.wait_for()
-    page.wait_for_timeout(350)
-    open_settings(page, activate)
+    close_menu()
+    open_menu()
     privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "false"
 
@@ -504,12 +449,12 @@ def check_book_privacy(page, wp, reader, book, capture):
     assert refused == ["PUT"], refused
     assert not privacy.count() and not retry.count() and len(changes) == 5
     capture("privacy-stale")
-    leave_settings()
-    open_private_picker()
+    close_menu()
+    open_menu()
+    privacy.wait_for()
     assert privacy.get_attribute("aria-checked") == "true" and len(changes) == 5
     assert wp.request(lookup, session=peer)[0]["bookRevision"] == 3
-    page.keyboard.press("Escape")
-    picker.wait_for()
+    close_menu()
 
 
 def run(out, webkit, citation_only=False):
@@ -531,7 +476,7 @@ def run(out, webkit, citation_only=False):
         finally:
             browser.close()
     # Report success only after saved_study has checked the server's durable state.
-    print("Verified citation and reading position" if citation_only else "Verified saved study shortcuts", *engine)
+    print("Verified citation and reading position" if citation_only else "Verified saved study notes", *engine)
 
 
 if __name__ == "__main__":

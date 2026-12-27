@@ -1,14 +1,23 @@
 """Exercise browser speech callbacks and real checkpoints using synthetic speech."""
 from browser import expect, sync_playwright
 
-from flutter_reader import button, click, open_reader, reading_modes, reading_server
+from flutter_reader import button, click, open_reader, reading_server
 from wording import WORDS
 
 
 def leave(page):
     """Close the player. Minimizing keeps the book in the small player below the page."""
-    click(page, WORDS.readerChromeMore)
     click(page, WORDS.clientCloseBook)
+
+
+def back_in(page, width):
+    """Return to the book. On a phone the small player stands for it, and its page shows no second button."""
+    if width < 600:
+        expect(button(page, WORDS.libraryStart)).to_have_count(0)
+        click(page, WORDS.libraryContinueListening)
+    else:
+        # Four characters rounds to zero percent, so the button still says Start.
+        click(page, WORDS.libraryStart)
 
 
 def verify(browser, width, height):
@@ -35,17 +44,13 @@ def verify(browser, width, height):
                     }
                 }
             }""")
-            # Listen on Details is temporary. Opening and leaving the paused
-            # player must preserve the book's chosen reading mode.
+            # Listen is the way back into the book once it was used. Opening and leaving it says nothing.
             click(page, WORDS.clientCloseBook)
             click(page, WORDS.settingsListen)
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == []
             leave(page)
-            click(page, WORDS.libraryStart)
-            expect(button(page, WORDS.clientReadingMode)).to_be_visible()
-            reading_modes(page)
-            click(page, WORDS.settingsListen)
+            back_in(page, width)
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == []
             click(page, WORDS.readerChromePlay)
@@ -54,12 +59,7 @@ def verify(browser, width, height):
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
             leave(page)
-            # Four characters rounds to zero percent. The full label follows
-            # the saved mode, the compact version only indicates progress.
-            label = "Start"
-            expect(button(page, label)).to_be_visible()
-            expect(button(page, WORDS.settingsListen)).to_have_count(0)
-            click(page, label)
+            back_in(page, width)
             expect(button(page, WORDS.readerChromePlay)).to_be_visible()
             assert page.evaluate("events") == [spoken, stopped]
             _, reader = wp.sign_in()

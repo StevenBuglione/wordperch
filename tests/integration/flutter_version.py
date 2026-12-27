@@ -44,7 +44,7 @@ def verify(engine, width, height):
             route.fulfill(json={"build": build + 1, "version": version})
 
         page.route("**/api/v2/release", newer)
-        about = page.get_by_role("button", name=re.compile("^Help")).first
+        about = page.get_by_role("button", name=re.compile(f"^{WORDS.settingsHelp}\\b")).first
         page.mouse.move(*(size // 2 for size in page.viewport_size.values()))
         for _ in range(12):
             if about.count():

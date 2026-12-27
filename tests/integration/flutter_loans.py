@@ -55,7 +55,7 @@ def verify(engine, width, height):
             assert not renewed["canRenew"] and renewed["dueAt"] - loan["dueAt"] == 21 * 86400
             borrower.get_by_text("Give it back to reader", exact=True).click()
             expect(button(borrower, WORDS.libraryLibrary)).to_be_visible()
-            click(page, WORDS.commonBack)
+            click(page, WORDS.commonClose)
             click(page, WORDS.clientBookActions)
             page.get_by_text(WORDS.libraryMenuLend, exact=True).click()
             page.get_by_text("Lend to other", exact=True).click()

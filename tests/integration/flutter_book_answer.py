@@ -10,6 +10,7 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors, service_workers='block')
 
         def old_server(route):
+            """An app can be newer than its server. This server's answer names no reading limit, as the book has no place yet."""
             req = route.request
             if req.post_data_json.get("mode") == "progress":
                 return route.continue_()

@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, click, focus_field, open_reader, reading_server
+from flutter_reader import accessible, account_page, click, focus_field, open_reader, reading_server
 from wording import WORDS
 
 
@@ -28,7 +28,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            row("^Account").click()
+            account_page(page)
             row("^Advanced").click()
             row("Automations").click()
             row("Markdown folder").click()

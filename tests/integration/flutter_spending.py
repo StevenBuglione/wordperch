@@ -43,7 +43,9 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings/intelligence")
             accessible(page)
-            page.get_by_role("button", name=re.compile("^AI accounts")).first.click()
+            if width < 600:
+                # A phone keeps the accounts on a page of their own.
+                click(page, WORDS.phoneAiAccounts)
             page.get_by_role("button", name=re.compile("OpenRouter")).first.click()
             toggle = page.get_by_role("switch", name=re.compile("Free models only"))
             with page.expect_response(lambda r: r.url == wp.origin + prefs and r.request.method == "PATCH") as save:
