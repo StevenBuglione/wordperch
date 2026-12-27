@@ -188,9 +188,8 @@ class _DetailState extends State<_Detail> {
           (w) => kavita
               ? w.settingsRemoveKavitaTitle
               : w.settingsRemoveCredentialTitle(credentialTitle(w, entry)),
-          (w) => kavita
-              ? w.kavitaRemoveNote
-              : w.connectRemoveNote(entry.service),
+          (w) =>
+              kavita ? w.kavitaRemoveNote : w.connectRemoveNote(entry.service),
           (w) => w.commonRemove,
         ) ||
         !mounted) {
