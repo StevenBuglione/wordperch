@@ -196,14 +196,69 @@ impl<'a> Replaying<'a> {
     }
 
     fn replay(&mut self, kind: &Kind, values: &Row, row: &Row) -> Result<(Replay, bool), WritesError> {
-        let outcome = self.put(kind, values, row)?;
+        let outcome = match kind.closes {
+            Some(switch) => self.put_unless_closed(kind, switch, values, row)?,
+            None => self.put(kind, values, row)?,
+        };
         let mut partly = false;
-        if matches!(outcome, Replay::Applied) {
-            for part in kind.parts {
-                partly |= self.put_part(part, values, row.get(&part.label()))?;
+        match outcome {
+            Replay::Applied => {
+                for part in kind.parts {
+                    partly |= self.put_part(part, values, row.get(&part.label()))?;
+                }
             }
+            Replay::Same if self.holds_other_parts(kind, values, row)? => return Ok((Replay::KeptNewer, false)),
+            Replay::Same | Replay::KeptNewer => {}
         }
         Ok((outcome, partly))
+    }
+
+    fn put_unless_closed(&mut self, kind: &Kind, switch: &str, values: &Row, row: &Row) -> Result<Replay, WritesError> {
+        let key = key_of(kind.key, values)?;
+        let turned_off = long_or_zero(values.get(switch)) == 1;
+        let columns = [kind.key, &[switch]].concat();
+        let already_off = exists(
+            self.db,
+            kind.table,
+            &columns,
+            &[key.as_slice(), &[&Json::from(1)]].concat(),
+        )?;
+        let mut kept = values.clone();
+        if already_off && !turned_off {
+            kept.insert(switch.to_owned(), 1.into());
+            if self.wins == Wins::Incoming {
+                let why = format!("{}: allowed again since, so it has to be allowed again", kind.name);
+                add(&mut self.counts.skipped, why, 1);
+            }
+        }
+        let outcome = self.put(kind, &kept, row)?;
+        if turned_off && !already_off && !matches!(outcome, Replay::Applied) {
+            let sql = format!("UPDATE {} SET {switch}=1 WHERE {}", kind.table, matching(kind.key));
+            self.db.prepare(&sql)?.execute(params_from_iter(bound(key)?))?;
+            return Ok(Replay::Applied);
+        }
+        Ok(outcome)
+    }
+
+    fn holds_other_parts(&self, kind: &Kind, values: &Row, row: &Row) -> Result<bool, WritesError> {
+        if kind.parts.is_empty() {
+            return Ok(false);
+        }
+        let mut held = values.clone();
+        add_parts(self.db, kind, &mut held)?;
+        for part in kind.parts {
+            let columns = part.carried(&columns_of(self.db, "main", part.table)?);
+            let listed = |from: &Row| -> Vec<Row> {
+                let rows = from.get(&part.label()).and_then(Json::as_array);
+                let rows = rows.into_iter().flatten().filter_map(Json::as_object);
+                rows.map(|row| only(row, &columns)).collect()
+            };
+            let (here, given) = (listed(&held), listed(row));
+            if here.len() != given.len() || given.iter().any(|row| !here.contains(row)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn put(&mut self, kind: &Kind, values: &Row, row: &Row) -> Result<Replay, WritesError> {

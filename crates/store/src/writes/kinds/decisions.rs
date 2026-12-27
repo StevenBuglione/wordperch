@@ -298,6 +298,7 @@ fn every_name_in_the_lists_is_a_column_of_its_table() {
             .iter()
             .chain(kind.newer)
             .chain(kind.follows)
+            .chain(&kind.closes)
             .chain(listed)
             .chain(required)
         {

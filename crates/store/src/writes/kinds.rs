@@ -2,6 +2,7 @@ mod chats;
 mod choices;
 #[cfg(test)]
 mod decisions;
+mod helpers;
 mod library;
 mod notebook;
 mod reading;
@@ -23,6 +24,7 @@ pub(super) struct Kind {
     pub(super) only_changes: Option<&'static [&'static str]>,
     pub(super) uncompared: &'static [&'static str],
     pub(super) follows: &'static [&'static str],
+    pub(super) closes: Option<&'static str>,
     pub(super) only: &'static str,
     pub(super) parts: &'static [Part],
 }
@@ -106,6 +108,7 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
         only_changes: None,
         uncompared: &[],
         follows: &[],
+        closes: None,
         only: FULL,
         parts: &[],
     }
@@ -131,6 +134,7 @@ pub(super) fn all() -> impl DoubleEndedIterator<Item = &'static Kind> {
         .chain(chats::KINDS)
         .chain(choices::KINDS)
         .chain(library::KINDS)
+        .chain(helpers::KINDS)
 }
 
 pub(super) fn thing(table: &str) -> &'static str {
@@ -145,6 +149,7 @@ pub(super) fn thing(table: &str) -> &'static str {
         "ai_thread" => "chat",
         "reader_shelf" => "shelf",
         "screen_works" => "film",
+        "helper" => "helper",
         _ => "study note",
     }
 }
