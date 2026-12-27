@@ -763,6 +763,35 @@ def failure_cases(bundle, root, install, expected):
             if lines and not result.get("serverStarted"):
                 result["log"] = lines[-1][-200:]
         out[name] = result
+
+    changed = out["differentKey"]
+    assert changed.get("positionsInTheDatabase"), changed
+    assert changed.get("connectingKavitaAgain") == "accepted" and changed.get("positionAfterConnecting") == "kept", changed
+
+    # The right key comes back after a reader connected again under the other one.
+    env, log = env_for("differentKey", root / "wordperch/key.tink"), cases / "differentKey/right-key.log"
+    process = subprocess.Popen([str(install / "bin/wordperch")], env=env, stdout=open(log, "w"),
+                               stderr=subprocess.STDOUT, start_new_session=True)
+    wp, alice, bob = WordPerch(env["WORDPERCH_PORT"]), expected["readers"]["alice"], expected["readers"]["bob"]
+
+    def place(reader, session):
+        state, _ = wp.request(f"editions/{reader['edition']}/progress", session=session, status=(200, 204, 401, 403, 404, 409, 503))
+        return "kept" if (state or {}).get("offset") == reader["state"]["progress"]["offset"] else (state or {}).get("code") or "missing"
+
+    try:
+        wp.wait(process, 60)
+        _, owner = wp.request("setup/claim", body={"code": cli(install, env, "admin", "recover").stdout.strip(),
+                                                   "name": "Rehearsal owner"}, status=201)
+        _, session = wp.enroll(owner, "bob", bob["id"])
+        back = out["rightKeyBack"] = {"readerWhoChangedNothing": place(bob, session)}
+        _, session = wp.sign_in("alice")
+        back["readerWhoConnectedAgain"] = place(alice, session)
+        wp.request("me/credentials/library/kavita", method="PUT", body={"secret": alice["key"]}, session=session)
+        back["afterConnectingOnceMore"] = place(alice, session)
+        assert back == {"readerWhoChangedNothing": "kept", "readerWhoConnectedAgain": "sign_in_required",
+                        "afterConnectingOnceMore": "kept"}, back
+    finally:
+        stop(process)
     return out
 
 

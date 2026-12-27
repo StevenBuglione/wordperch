@@ -129,20 +129,23 @@ It then damages copies of the set to show how an incomplete backup fails.
 
 ### Rehearsal of December 27, 2026
 
-The whole recovery again, with the Rust server as people install it: the release bundle of build 292 (`d37564455`), unpacked and unchanged.
+The whole recovery again, with the Rust server as people install it: the release bundle of build 295 (`6cff06eb7`), unpacked and unchanged.
 
 | | Source | Target |
 | --- | --- | --- |
 | Host | NixOS 26.11, kernel 6.18, x86_64, 24 cores | Ubuntu 24.04.4, kernel 6.8, x86_64, 16 cores, 31 GB |
-| WordPerch | 0.1.0, build 292, schema 158 | The same bundle, schema 158 after restore |
+| WordPerch | 0.1.0, build 295, schema 160 | The same bundle, schema 160 after restore |
 | Kavita | 0.9.1.4, pinned image `sha256:31181a32…` in Docker 29.9 | 0.9.1.4, the same image's program files run without Docker |
 
-The recovery set was 11 files and 768 MB, and took 7.4 seconds to copy on the local network. From the copied set to the last check, recovery took 9.8 seconds: Kavita was ready after 6.0 s and WordPerch after 8.8 s. Every check above passed, and the target directory was removed afterwards. The damaged and incomplete sets were refused as in December's first rehearsal below, with the same messages.
+The recovery set was 11 files and 769 MB, and took 7.9 seconds to copy on the local network. From the copied set to the last check, recovery took 8.4 seconds: Kavita was ready after 5.1 s and WordPerch after 7.9 s. Every check above passed, and the target directory was removed afterwards. The damaged and incomplete sets were refused as in December's first rehearsal below, with the same messages.
 
 What happened without the right key:
 
 - **The key is missing.** The server starts and readers can sign in, but asking for their place in a book answers `reader_unavailable`, and connecting Kavita again is refused the same way. Their places are still in the database.
-- **A different key.** Readers can sign in, and their places are still in the database. Connecting Kavita again failed with `storage_unavailable`, so they couldn't reach their books. This was a fault in the server, fixed after build 292: a reader can connect again, and putting the right key back opens everything that wasn't connected again in between. The rehearsal hasn't been repeated with that fix yet.
+- **A different key.** Readers can sign in, and their places are still in the database. Until they connect Kavita again, their books answer `sign_in_required`. After that their places are back.
+- **The right key comes back later.** A reader who changed nothing in between gets in at once. One who connected Kavita again under the other key has to do it once more, and then has their place too.
+
+The same rehearsal with build 292 found that nobody could connect Kavita again under a different key. That is fixed in build 295.
 
 ### Rehearsal of December 13, 2026
 
