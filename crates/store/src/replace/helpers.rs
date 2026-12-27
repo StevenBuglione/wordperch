@@ -31,10 +31,7 @@ fn readers(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {
 }
 
 fn everybody(from: &Connection, to: &Transaction<'_>) -> rusqlite::Result<()> {
-    if from
-        .prepare("SELECT 1 FROM helper_server WHERE off=1")?
-        .exists([])?
-    {
+    if from.prepare("SELECT 1 FROM helper_server WHERE off=1")?.exists([])? {
         to.execute(
             "INSERT INTO helper_server(id, off) VALUES(1, 1) ON CONFLICT(id) DO UPDATE SET off=1",
             [],

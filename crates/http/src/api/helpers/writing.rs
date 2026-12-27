@@ -13,6 +13,7 @@ use wordperch_helpers_api::{Cause, Clock, Edit, Helper, Helpers as _, New, Outco
 use wordperch_store::{Connection, Error, Result, now};
 
 use super::pages::{INVALID, Made, ahead, allowed, bare, fingerprint, made, page_of, zone};
+use super::shelving;
 use super::told::lost;
 use super::{Opened, asking, opened};
 use crate::Services;
