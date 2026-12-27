@@ -111,6 +111,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   NoteDraft? _left;
   late bool _ready = widget.notes.drafts == null;
   bool _over = false;
+  Annotation? _savedSoFar;
   Timer? _resting;
   AppLifecycleListener? _life;
   Annotation? get _noted => widget.original ?? widget.draft;
@@ -168,14 +169,14 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     _resting?.cancel();
     final drafts = widget.notes.drafts;
     if (drafts == null || !_ready || _over) return;
-    final note = _noted, p = widget.passage, left = _left;
+    final note = _savedSoFar ?? _noted, p = widget.passage, left = _left;
     unawaited(
       drafts.keep(
         NoteDraft(
           id: note?.id ?? id,
           place: _place,
-          quote: note?.quote ?? p!.text.substring(p.start, p.end),
-          source: note == null ? source : left?.source ?? source,
+          quote: _noted?.quote ?? p!.text.substring(p.start, p.end),
+          source: _savedSoFar?.body ?? left?.source ?? source,
           revision: note == null ? null : left?.revision ?? note.revision,
           entry: current,
         ),
@@ -310,48 +311,68 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     super.dispose();
   }
 
+  String? get _unready => !current.complete
+      ? context.words.clientFillInBothPartsBeforeSaving
+      : current.body.length > 8000
+      ? context.words.clientShortenThisAnnotationTo8000Characters
+      : null;
+
+  Future<Annotation> _send(String body) async {
+    if (_savedSoFar case final saved?) return widget.notes.edit(saved, body);
+    if (widget.draft case final draft?) {
+      return Notebook(widget.notes).finish(draft, body);
+    }
+    final p = widget.passage;
+    if (p == null) return widget.notes.edit(_startedFrom, body);
+    return widget.notes.create(
+      p.book,
+      href: p.href,
+      text: p.text,
+      start: p.start,
+      end: p.end,
+      chapter: p.chapter,
+      sectionBase: widget.sectionBase,
+      body: body,
+      id: id,
+    );
+  }
+
+  static const _sendsForLateLetters = 1;
+
   Future<void> save() async {
     if (saving || !await _wordsArrived() || !mounted) return;
-    final body = current.body;
-    if (!current.complete) {
-      toast(context, context.words.clientFillInBothPartsBeforeSaving);
-      return;
-    }
-    if (body.length > 8000) {
-      toast(context, context.words.clientShortenThisAnnotationTo8000Characters);
-      return;
-    }
+    if (_unready case final why?) return toast(context, why);
     setState(() => saving = true);
-    _keepDraft();
-    final p = widget.passage;
     try {
-      final saved = widget.draft != null
-          ? await Notebook(widget.notes).finish(widget.draft!, body)
-          : p == null
-          ? await widget.notes.edit(_startedFrom, body)
-          : await widget.notes.create(
-              p.book,
-              href: p.href,
-              text: p.text,
-              start: p.start,
-              end: p.end,
-              chapter: p.chapter,
-              sectionBase: widget.sectionBase,
-              body: body,
-              id: id,
-            );
-      if (saved.body == body || saved.body == body.trim()) _finished();
-      if (!mounted) return;
-      if (widget.notes.queue?.conflict(saved.id) != null) {
-        setState(() => comparing = true);
-        return;
+      for (var late = 0; late <= _sendsForLateLetters; late++) {
+        final body = current.body;
+        _keepDraft();
+        final saved = await _send(body);
+        final whole = saved.body == body || saved.body == body.trim();
+        if (!mounted) {
+          if (whole) _finished();
+          return;
+        }
+        if (widget.notes.queue?.conflict(saved.id) != null) {
+          if (whole) _finished();
+          setState(() => comparing = true);
+          return;
+        }
+        if (saved.body == current.body || saved.body == current.body.trim()) {
+          _finished();
+          widget.onSaved?.call(saved.id);
+          return leavePage(context, true);
+        }
+        if (whole) {
+          setState(() {
+            _savedSoFar = saved;
+            _left = null;
+          });
+          _keepDraft();
+        }
+        if (!whole || _unready != null) break;
       }
-      if (saved.body != current.body && saved.body != current.body.trim()) {
-        toast(context, context.words.clientAnEarlierVersionWasSavedYourCurrent);
-      } else {
-        widget.onSaved?.call(saved.id);
-        leavePage(context, true);
-      }
+      toast(context, context.words.clientAnEarlierVersionWasSavedYourCurrent);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {

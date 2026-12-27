@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +48,7 @@ class _Desk {
   final store = MemoryStore();
   final sent = <Map<String, dynamic>>[];
   bool changed = false;
+  Completer<void>? slow;
 
   Iterable<dynamic> get kept => switch (store.data['notes.drafts.$_owner']) {
     final String raw => jsonDecode(raw) as List,
@@ -89,7 +91,18 @@ class _Desk {
     WidgetTester tester,
     Future<void> Function(PhoneTour tour) body, {
     Size screen = const Size(402, 874),
-  }) => PhoneTour.run(tester, body, screen: screen, replies: {'*': _answer});
+  }) => PhoneTour.run(
+    tester,
+    body,
+    screen: screen,
+    replies: {
+      '*': (http.BaseRequest request) async {
+        final answer = _answer(request);
+        if (answer != null) await slow?.future;
+        return answer;
+      },
+    },
+  );
 }
 
 Finder get _field => find.byType(TextField).hitTestable().first;
@@ -150,6 +163,57 @@ void main() {
       expect(desk.kept, hasLength(1));
       await tour.tap('Save');
       expect(desk.sent.single['body'], _after);
+      expect(desk.kept, isEmpty);
+    });
+  });
+
+  testWidgets('words that come while it saves are saved as well', (
+    tester,
+  ) async {
+    final desk = _Desk()..slow = Completer();
+    const more = '$_after Nobody knew.';
+    await desk.tour(tester, (tour) async {
+      await desk.open(tour, note: _note());
+      await tester.enterText(_field, _after);
+      await tester.tap(find.text('Save').hitTestable());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.widget<TextField>(_field).controller!.text = more;
+      desk.slow!.complete();
+      await tour.settle(8);
+      expect(desk.sent.map((it) => it['body']), [_after, more]);
+      expect(desk.sent.map((it) => it['expectedRevision']), [3, 4]);
+      expect(find.byType(AnnotationEditor), findsNothing);
+      expect(desk.kept, isEmpty);
+    });
+  });
+
+  testWidgets('who writes on while it saves keeps the editor and the words', (
+    tester,
+  ) async {
+    final desk = _Desk();
+    await desk.tour(tester, (tour) async {
+      await desk.open(tour, note: _note());
+      await tester.enterText(_field, _after);
+      final field = tester.widget<TextField>(_field).controller!;
+      desk.slow = Completer();
+      await tester.tap(find.text('Save').hitTestable());
+      for (final more in ['$_after Nobody', '$_after Nobody knew.']) {
+        await tester.pump(const Duration(milliseconds: 200));
+        field.text = more;
+        final answered = desk.slow!;
+        desk.slow = Completer();
+        answered.complete();
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      desk.slow = null;
+      await tour.settle(4);
+      expect(desk.sent, hasLength(2));
+      expect(find.textContaining('Your current text is still'), findsWidgets);
+      expect(desk.kept.single, containsPair('front', '$_after Nobody knew.'));
+      await tour.tap('Save');
+      expect(desk.sent.last['body'], '$_after Nobody knew.');
+      expect(desk.sent.last['expectedRevision'], 4);
+      expect(find.byType(AnnotationEditor), findsNothing);
       expect(desk.kept, isEmpty);
     });
   });
