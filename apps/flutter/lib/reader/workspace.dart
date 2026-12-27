@@ -2020,10 +2020,13 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       }
       return true;
     }
-    if (selected == Destination.notebook &&
-        (notebookKey.currentState?.back() == true ||
-            notebookStage.currentState?.back() == true)) {
-      return true;
+    if (selected == Destination.notebook) {
+      final stage = notebookStage.currentState;
+      if (stage?.back(onlyPages: true) == true ||
+          notebookKey.currentState?.back() == true ||
+          stage?.back() == true) {
+        return true;
+      }
     }
     return false;
   }
