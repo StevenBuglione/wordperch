@@ -115,10 +115,10 @@ class Downloads {
       await sendHeard();
       for (final one in await keeper.kept.all()) {
         if (item != null && one.id != item.id) continue;
-        if (one.waiting) {
+        if (one.waiting && !keeper.shelf.refused(one.id)) {
           stayed++;
         } else {
-          await keeper.stop(one.id);
+          await _dropRecording(one);
         }
       }
     }
@@ -456,6 +456,13 @@ class Downloads {
     await books.drop(entry.id);
   }
 
+  Future<void> _dropRecording(KeptRecording one) async {
+    final sounds = keeper;
+    if (sounds == null) return;
+    if (one.waiting) await sounds.shelf.setAside(one.id);
+    await sounds.stop(one.id);
+  }
+
   Future<bool> _signedIn() async =>
       _active && (await Accounts(api).me()).id == reader && _active;
 
@@ -470,7 +477,7 @@ class Downloads {
       }
       for (final one in await keeper?.kept.all() ?? const <KeptRecording>[]) {
         if (!_active) return;
-        if (await _refused(one.book.id)) await keeper?.stop(one.id);
+        if (await _refused(one.book.id)) await _dropRecording(one);
       }
     } on Object catch (_) {
     } finally {
