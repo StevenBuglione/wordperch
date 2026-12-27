@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show AxisDirection, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/wide/beside.dart';
 
+import 'support/heard_order.dart';
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
 import 'support/steady_binding.dart';
@@ -114,13 +115,18 @@ void main() {
   for (final page in phonePages.where(
     (page) => !_elsewhere.containsKey(page.name),
   )) {
-    testWidgets('${page.name} can be used with a keyboard', (tester) async {
+    testWidgets('${page.name} can be used with a keyboard and heard in order', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await PhoneTour.run(
         tester,
         (tour) async {
           await (_wide[page.name] ?? page.open)(tour);
           expect(_outOfReach(tester), isEmpty, reason: page.name);
+          if (!inAnotherOrder.containsKey(page.name)) {
+            expect(heardOutOfOrder(tester, page.name, panes: true), isNull);
+          }
         },
         screen: _screen,
         state: page.state,

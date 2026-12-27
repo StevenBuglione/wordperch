@@ -2,12 +2,16 @@
 // Resolve writes only when the transaction commits. A failed legacy import
 // must leave the original item available in localStorage.
 (() => {
+  const mustAnswer = wordperchQueues.answerLimit();
+
   function access(name, mode, value) {
     return new Promise((resolve, reject) => {
       const open = indexedDB.open('wordperch.books', 1);
       let cancelled = false;
       open.onupgradeneeded = () => open.result.createObjectStore('files');
       open.onblocked = open.onerror = () => { cancelled = true; reject(); };
+      // Without a limit a silent database would keep a book on "Loading…". Once refused, it comes from the server.
+      mustAnswer(open, open.onerror);
       open.onsuccess = () => {
         const db = open.result;
         if (cancelled) { db.close(); return; }
