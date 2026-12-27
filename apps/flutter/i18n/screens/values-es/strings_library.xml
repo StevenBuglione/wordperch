@@ -118,7 +118,7 @@
     <string name="library_home_cast">Quién es quién</string>
     <string name="library_home_quick_quiz">Cuestionario rápido</string>
     <string name="library_home_practice_again">Practicar de nuevo</string>
-    <string name="library_home_about_book">Sobre el libro</string>
+    <string name="library_home_about_book">Acerca del libro</string>
     <string name="library_home_library_offline">Biblioteca sin conexión. Los libros abiertos se siguen pudiendo leer.</string>
     <string name="library_home_check_connection">Revisa la conexión de este dispositivo y vuelve a intentarlo.</string>
     <string name="library_home_cant_reach">No se puede conectar con tu servidor</string>

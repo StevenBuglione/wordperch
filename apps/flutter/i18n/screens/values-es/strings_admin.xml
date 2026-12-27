@@ -644,7 +644,7 @@
     <!-- Readers' own Claude plans (#155) -->
     <string name="admin_claude_question_terms">Las condiciones de Anthropic. Ejecutar Claude en un servicio alojado puede requerir las Condiciones comerciales de Anthropic. Tú gestionas este servidor, así que decides si se aplican a tu propio uso.</string>
     <string name="admin_claude_question_code">El código de un solo uso. El dispositivo de cada lector pasa una vez el código de inicio de sesión de Claude a su propio inicio de sesión en tu servidor. WordPerch nunca lo guarda ni lo lee.</string>
-    <string name="admin_claude_question_plan">Solo inicio de sesión con plan. Se rechazan los inicios de sesión de Console, con clave de API y en la nube, porque solo se ha revisado el inicio de sesión con plan.</string>
+    <string name="admin_claude_question_plan">Solo se puede iniciar sesión con un plan de Claude. Las demás formas, como una clave de API, se rechazan, porque solo esta se ha revisado.</string>
     <string name="admin_claude_question_use">Uso normal. Claude responde aquí a una explicación cada vez, con sus herramientas, ajustes y memoria desactivados.</string>
     <string name="admin_claude_question_trust">Tu confianza. El inicio de sesión de Claude de cada lector se guarda en su propio volumen en tu servidor. Cualquiera que controle el servidor o sus copias de seguridad podría leerlo.</string>
     <string name="admin_claude_readers">Planes de Claude de los propios lectores</string>
@@ -677,7 +677,7 @@
     <string name="admin_codex_off">Desactivado. Al activarlo, tú, el lector con la sesión iniciada aquí, serás la única persona que puede usarlo.</string>
     <string name="admin_codex_term_plan">Tu propio plan de ChatGPT, a través del propio programa de OpenAI en el servidor que gestionas: OpenAI lo documenta para tu propia máquina sin pantalla.</string>
     <string name="admin_codex_term_only_you">Solo tú puedes iniciar sesión en él aquí. Las cuentas de otras personas esperan la respuesta de OpenAI sobre servidores compartidos.</string>
-    <string name="admin_codex_term_explain">Explicar se ejecuta con él en el entorno aislado, con el pasaje que elegiste, y también la voz de abajo cuando está activada. Ambos cuentan para los límites de tu plan.</string>
+    <string name="admin_codex_term_explain">Funciona separado de todo lo demás en tu servidor. Explicar lo usa con el pasaje que elegiste, y también la voz de abajo cuando está activada. Ambos cuentan para los límites de tu plan.</string>
     <string name="admin_codex_term_vault">Tu inicio de sesión se queda en el almacén cifrado de este servidor. Cualquiera que controle el servidor o sus copias de seguridad podría usarlo.</string>
     <string name="admin_codex_needs_reader">Primero inicia sesión en el lector con tu propia cuenta en este navegador y luego actívalo.</string>
     <string name="admin_rollback_nothing">No hay nada a lo que volver.</string>
@@ -685,8 +685,8 @@
     <string name="admin_codex_voice_switch">Permitir la voz de ChatGPT del operador</string>
     <string name="admin_codex_voice_needs_plan">Primero activa el plan de arriba.</string>
     <!-- %1$s is the operator's name. -->
-    <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o computadora, nunca en un televisor.</string>
-    <string name="admin_codex_voice_on_you">Activada para ti, en tu propio teléfono, tableta o computadora, nunca en un televisor.</string>
+    <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o ordenador, nunca en un televisor.</string>
+    <string name="admin_codex_voice_on_you">Activada para ti, en tu propio teléfono, tableta o ordenador, nunca en un televisor.</string>
     <string name="admin_codex_voice_off">Desactivada. Al activarla, el operador puede hablar con ChatGPT sobre el pasaje que está leyendo.</string>
     <string name="admin_codex_voice_term_personal">Solo para uso no comercial. Los términos de OpenAI limitan la voz de ChatGPT a un uso no comercial, como tu propia lectura en casa.</string>
     <string name="admin_codex_voice_term_microphone">El micrófono solo se abre después de tocar Hablar, para una pregunta cada vez, y el lector muestra cuándo está escuchando.</string>

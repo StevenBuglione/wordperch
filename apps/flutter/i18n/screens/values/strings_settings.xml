@@ -1153,7 +1153,7 @@
     <string name="connect_approve">Approve</string>
     <string name="connect_approve_named">Approve %1$s?</string>
     <string name="connect_catalog_note">Add this catalog to your reading app, then sign in with the username and password made below. Other apps don’t sync your place with WordPerch.</string>
-    <string name="connect_mcp_note">Add this as a remote MCP server in your AI app and send the token made below as a Bearer token.</string>
+    <string name="connect_mcp_note">In your AI app, add an MCP server with this address. When the app asks for a token, paste the one you make below.</string>
     <string name="connect_ending">Ending %1$s</string>
     <string name="connect_revoke_app_note">That app won’t be able to browse or download your books.</string>
     <string name="connect_revoke_agent_note">That agent won’t be able to reach your library.</string>

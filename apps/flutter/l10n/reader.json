@@ -160,8 +160,8 @@
     "es": "Comprueba el destino sin enviar tus datos de lectura."
   },
   "clientChooseAWebAssemblyPluginPackage": {
-    "en": "Choose a WebAssembly plugin package (.wasm).",
-    "es": "Elige un paquete de complemento WebAssembly (.wasm)."
+    "en": "Choose a WordPerch plugin file. Its name ends in .wasm.",
+    "es": "Elige un archivo de complemento de WordPerch. Su nombre termina en .wasm."
   },
   "clientChoosingBooksSendsTheirTextToYour": {
     "en": "Choosing books sends their text to your server’s own model. Nothing leaves your server.",
@@ -464,8 +464,8 @@
     "es": "Sus libros desaparecerán de tus estanterías hasta que vuelvas a conectarla."
   },
   "clientJavaPluginsNoLongerRun": {
-    "en": "Java plugins no longer run on WordPerch. Install this plugin’s WebAssembly (.wasm) version.",
-    "es": "Los complementos de Java ya no funcionan en WordPerch. Instala la versión WebAssembly (.wasm) de este complemento."
+    "en": "This plugin was made for an older WordPerch. Install its newer version, a file whose name ends in .wasm.",
+    "es": "Este complemento se hizo para un WordPerch más antiguo. Instala su versión nueva, un archivo cuyo nombre termina en .wasm."
   },
   "clientJustifyText": {
     "en": "Justify text",
@@ -1248,8 +1248,8 @@
     "es": "Tu servidor aún no puede responder con esta cuenta."
   },
   "clientYourServerCantInstallWebAssemblyPlugins": {
-    "en": "Your server can’t install WebAssembly plugins yet. Update WordPerch on your server, then try again.",
-    "es": "Tu servidor aún no puede instalar complementos WebAssembly. Actualiza WordPerch en tu servidor e inténtalo de nuevo."
+    "en": "Your server is too old for this plugin. Update WordPerch on your server, then try again.",
+    "es": "Tu servidor es demasiado antiguo para este complemento. Actualiza WordPerch en tu servidor e inténtalo de nuevo."
   },
   "clientYourServerSOwnerHasTurnedLending": {
     "en": "Your server’s owner has turned lending off.",
@@ -2056,8 +2056,8 @@
     "es": "Programas de IA"
   },
   "adminProgramsHelp": {
-    "en": "Your server downloads each program from its own maker and runs it in a sandbox.",
-    "es": "Tu servidor descarga cada programa de su propio creador y lo ejecuta en un entorno aislado."
+    "en": "Your server downloads each program from its own maker and keeps it apart from everything else on the server.",
+    "es": "Tu servidor descarga cada programa de su propio creador y lo mantiene separado de todo lo demás en el servidor."
   },
   "adminProgramClaudeUse": {
     "en": "For people with a Claude plan",
@@ -3629,7 +3629,7 @@
   },
   "devicesTv": {
     "en": "TV",
-    "es": "TV"
+    "es": "Televisor"
   },
   "devicesUnknown": {
     "en": "Unknown device",
@@ -3677,7 +3677,7 @@
   },
   "devicesConnectTvNote": {
     "en": "Open WordPerch on your TV to see its code.",
-    "es": "Abre WordPerch en tu TV para ver su código."
+    "es": "Abre WordPerch en tu televisor para ver su código."
   },
   "devicesThisDevice": {
     "en": "This device",
@@ -7605,7 +7605,7 @@
   },
   "remoteOnYourTv": {
     "en": "On your TV",
-    "es": "En tu TV"
+    "es": "En tu televisor"
   },
   "remoteOnNamed": {
     "en": "On %1$s",
@@ -7613,7 +7613,7 @@
   },
   "remoteTypeOnTv": {
     "en": "Type on your TV",
-    "es": "Escribe en tu TV"
+    "es": "Escribe en tu televisor"
   },
   "remoteOpen": {
     "en": "Open the remote",
@@ -7625,7 +7625,7 @@
   },
   "remoteChooseTv": {
     "en": "Choose a TV",
-    "es": "Elegir una TV"
+    "es": "Elegir un televisor"
   },
   "remoteLargerText": {
     "en": "Larger text",
@@ -7689,7 +7689,7 @@
   },
   "remoteHomeNote": {
     "en": "Choose a book to read on the TV, or hold any book in your library.",
-    "es": "Elige un libro para leerlo en la TV, o mantén pulsado cualquier libro de tu biblioteca."
+    "es": "Elige un libro para leerlo en el televisor, o mantén pulsado cualquier libro de tu biblioteca."
   },
   "remoteOffTitle": {
     "en": "Not on right now",
@@ -7697,7 +7697,7 @@
   },
   "remoteOffNote": {
     "en": "Open WordPerch on the TV, and it shows here.",
-    "es": "Abre WordPerch en la TV y aparecerá aquí."
+    "es": "Abre WordPerch en el televisor y aparecerá aquí."
   },
   "remotePercent": {
     "en": "%1$s% read",
@@ -7737,15 +7737,15 @@
   },
   "remoteScanWrong": {
     "en": "That isn’t a TV’s code. Open WordPerch on your TV and point at the code there.",
-    "es": "Ese no es el código de una TV. Abre WordPerch en tu TV y apunta al código que aparece allí."
+    "es": "Ese no es el código de un televisor. Abre WordPerch en tu televisor y apunta al código que aparece allí."
   },
   "remoteCodeEnded": {
     "en": "That code has ended. The TV shows a new one now.",
-    "es": "Ese código ha caducado. La TV muestra ahora uno nuevo."
+    "es": "Ese código ha caducado. El televisor muestra ahora uno nuevo."
   },
   "remoteConnected": {
     "en": "Connected. Your TV opens your library.",
-    "es": "Conectada. Tu TV abre tu biblioteca."
+    "es": "Conectado. Tu televisor abre tu biblioteca."
   },
   "tvPairType": {
     "en": "Or in WordPerch on your phone, open Settings, Devices, Connect TV and type",
@@ -7753,7 +7753,7 @@
   },
   "tvReachOffline": {
     "en": "This TV isn’t connected",
-    "es": "Esta tele no está conectada"
+    "es": "Este televisor no está conectado"
   },
   "tvReachOfflineNote": {
     "en": "Check the Wi-Fi or the network cable. WordPerch then carries on by itself.",
@@ -7765,15 +7765,15 @@
   },
   "tvReachTailscaleOffNote": {
     "en": "This TV reaches your server through Tailscale. Open Tailscale and turn it on. WordPerch then carries on by itself.",
-    "es": "Esta tele llega a tu servidor a través de Tailscale. Abre Tailscale y actívalo. Después, WordPerch continúa solo."
+    "es": "Este televisor llega a tu servidor a través de Tailscale. Abre Tailscale y actívalo. Después, WordPerch continúa solo."
   },
   "tvReachTailscaleMissing": {
     "en": "Tailscale isn’t on this TV",
-    "es": "Tailscale no está en esta tele"
+    "es": "Tailscale no está en este televisor"
   },
   "tvReachTailscaleMissingNote": {
     "en": "This TV reaches your server through Tailscale. Install Tailscale on this TV and sign in. WordPerch then carries on by itself.",
-    "es": "Esta tele llega a tu servidor a través de Tailscale. Instala Tailscale en esta tele e inicia sesión. Después, WordPerch continúa solo."
+    "es": "Este televisor llega a tu servidor a través de Tailscale. Instala Tailscale en este televisor e inicia sesión. Después, WordPerch continúa solo."
   },
   "tvReachGetTailscale": {
     "en": "Get Tailscale",
@@ -7785,11 +7785,11 @@
   },
   "tvSignInLost": {
     "en": "This TV’s saved sign-in can’t be read, so it needs to connect again. Your books and your place in them are safe on your server.",
-    "es": "No se puede leer el inicio de sesión guardado en esta tele, así que hay que conectarla de nuevo. Tus libros y por dónde ibas siguen a salvo en tu servidor."
+    "es": "No se puede leer el inicio de sesión guardado en este televisor, así que hay que conectarlo de nuevo. Tus libros y por dónde ibas siguen a salvo en tu servidor."
   },
   "tvSignInLostAddress": {
     "en": "This TV’s saved sign-in can’t be read. Enter your server’s address to connect again.",
-    "es": "No se puede leer el inicio de sesión guardado en esta tele. Escribe la dirección de tu servidor para conectarla de nuevo."
+    "es": "No se puede leer el inicio de sesión guardado en este televisor. Escribe la dirección de tu servidor para conectarlo de nuevo."
   },
   "tvPairNew": {
     "en": "The last code ended. Here is a new one.",
@@ -7797,7 +7797,7 @@
   },
   "remoteTvFound": {
     "en": "Found your TV",
-    "es": "Encontramos tu TV"
+    "es": "Encontramos tu televisor"
   },
   "tvListenStartsIn": {
     "en": "Next in %1$d seconds",
@@ -7957,7 +7957,7 @@
   },
   "couchTypeHow": {
     "en": "Open WordPerch on your phone and tap this TV. What you type appears here.",
-    "es": "Abre WordPerch en tu teléfono y toca esta TV. Lo que escribas aparece aquí."
+    "es": "Abre WordPerch en tu teléfono y toca este televisor. Lo que escribas aparece aquí."
   },
   "couchAskAloud": {
     "en": "Ask aloud",
@@ -8041,7 +8041,7 @@
   },
   "couchVoiceUsual": {
     "en": "This TV’s voice",
-    "es": "La voz de esta tele"
+    "es": "La voz de este televisor"
   },
   "couchReader": {
     "en": "Reading as",
@@ -8053,11 +8053,11 @@
   },
   "couchDisconnectAsk": {
     "en": "Disconnect this TV?",
-    "es": "¿Desconectar esta tele?"
+    "es": "¿Desconectar este televisor?"
   },
   "couchDisconnectNote": {
     "en": "Your books, notes and place stay safe on your server. You can link this TV again at any time.",
-    "es": "Tus libros, notas y posición siguen a salvo en tu servidor. Puedes volver a vincular esta tele cuando quieras."
+    "es": "Tus libros, notas y posición siguen a salvo en tu servidor. Puedes volver a vincular este televisor cuando quieras."
   },
   "couchDisconnect": {
     "en": "Disconnect",
@@ -8073,7 +8073,7 @@
   },
   "couchTvName": {
     "en": "This TV’s name",
-    "es": "Nombre de esta tele"
+    "es": "Nombre de este televisor"
   },
   "couchThemeNote": {
     "en": "The paper behind the words when you read.",
@@ -8097,11 +8097,11 @@
   },
   "couchVoiceNote": {
     "en": "The voice that reads books aloud on this TV.",
-    "es": "La voz que lee los libros en esta tele."
+    "es": "La voz que lee los libros en este televisor."
   },
   "couchLinkedNote": {
     "en": "This TV is linked to this reader.",
-    "es": "Esta tele está vinculada a este lector."
+    "es": "Este televisor está vinculado a este lector."
   },
   "couchLicencesNote": {
     "en": "The free software WordPerch is built with.",
@@ -8129,7 +8129,7 @@
   },
   "couchMusicCannotPlay": {
     "en": "This TV can’t play this music.",
-    "es": "Esta tele no puede reproducir esta música."
+    "es": "Este televisor no puede reproducir esta música."
   },
   "couchMusicPlace": {
     "en": "Choose on your phone where this music plays.",
@@ -8145,7 +8145,7 @@
   },
   "couchTypeOnTv": {
     "en": "Use the TV’s keyboard",
-    "es": "Usar el teclado de la TV"
+    "es": "Usar el teclado del televisor"
   },
   "couchCatchUp": {
     "en": "Catch me up",
@@ -8305,7 +8305,7 @@
   },
   "withTvTitle": {
     "en": "With your TV",
-    "es": "Con tu TV"
+    "es": "Con tu televisor"
   },
   "withTvAnswerOn": {
     "en": "Answers on %1$s",
@@ -8325,7 +8325,7 @@
   },
   "withTvTakeOff": {
     "en": "Take it off the TV",
-    "es": "Quitar de la TV"
+    "es": "Quitar del televisor"
   },
   "withTvRemote": {
     "en": "Remote",
@@ -8377,11 +8377,11 @@
   },
   "remoteShowOnTv": {
     "en": "Show on TV",
-    "es": "Mostrar en la TV"
+    "es": "Mostrar en el televisor"
   },
   "remoteOnTheTv": {
     "en": "On the TV",
-    "es": "En la TV"
+    "es": "En el televisor"
   },
   "remoteHighlighted": {
     "en": "Highlighted",
@@ -8397,11 +8397,11 @@
   },
   "remoteUpToTheTv": {
     "en": "Up to where the TV is",
-    "es": "Hasta donde va la TV"
+    "es": "Hasta donde va el televisor"
   },
   "remoteSinceChapter": {
     "en": "Since chapter %1$s · up to where the TV is",
-    "es": "Desde el capítulo %1$s · hasta donde va la TV"
+    "es": "Desde el capítulo %1$s · hasta donde va el televisor"
   },
   "remoteLastSeen": {
     "en": "Last seen",
@@ -8449,11 +8449,11 @@
   },
   "withTvBack": {
     "en": "Back on the TV",
-    "es": "Atrás en la TV"
+    "es": "Atrás en el televisor"
   },
   "withTvHome": {
     "en": "Home on the TV",
-    "es": "Inicio en la TV"
+    "es": "Inicio en el televisor"
   },
   "withTvType": {
     "en": "Type on %1$s",
@@ -8537,7 +8537,7 @@
   },
   "withTvGone": {
     "en": "That’s no longer waiting on the TV.",
-    "es": "Eso ya no está esperando en la TV."
+    "es": "Eso ya no está esperando en el televisor."
   },
   "withTvTalkHere": {
     "en": "Talk or type here",
@@ -9189,11 +9189,11 @@
   },
   "watchHideOnTv": {
     "en": "Don’t Show on the TV",
-    "es": "No mostrar en la TV"
+    "es": "No mostrar en el televisor"
   },
   "watchAllowOnTv": {
     "en": "Show on the TV Again",
-    "es": "Volver a mostrar en la TV"
+    "es": "Volver a mostrar en el televisor"
   },
   "watchStopped": {
     "en": "Stopped on %1$s · %2$s",
@@ -9209,7 +9209,7 @@
   },
   "watchPlayOnTv": {
     "en": "Play on a TV",
-    "es": "Ver en una TV"
+    "es": "Ver en un televisor"
   },
   "watchHere": {
     "en": "Watch here",
@@ -9557,7 +9557,7 @@
   },
   "whoGone": {
     "en": "%1$s isn’t on this TV any more.",
-    "es": "%1$s ya no está en esta tele."
+    "es": "%1$s ya no está en este televisor."
   },
   "whoIsItYou": {
     "en": "%1$s, is it you?",
@@ -9589,15 +9589,15 @@
   },
   "whoRemove": {
     "en": "Take %1$s off this TV",
-    "es": "Quitar a %1$s de esta tele"
+    "es": "Quitar a %1$s de este televisor"
   },
   "whoRemoveAsk": {
     "en": "Take %1$s off this TV?",
-    "es": "¿Quitar a %1$s de esta tele?"
+    "es": "¿Quitar a %1$s de este televisor?"
   },
   "whoRemoveNote": {
     "en": "Their books, notes and places stay on your server. The others on this TV stay.",
-    "es": "Sus libros, notas y posiciones siguen en tu servidor. Los demás se quedan en esta tele."
+    "es": "Sus libros, notas y posiciones siguen en tu servidor. Los demás se quedan en este televisor."
   },
   "whoRemoveYes": {
     "en": "Take off",
@@ -9613,7 +9613,7 @@
   },
   "tvAskFirstOff": {
     "en": "Anyone at this TV can switch to you.",
-    "es": "Cualquiera ante esta tele puede cambiar a ti."
+    "es": "Cualquiera ante este televisor puede cambiar a ti."
   },
   "tvAskFirstOn": {
     "en": "When someone switches to you, this phone asks if it’s you.",
@@ -9621,19 +9621,19 @@
   },
   "tvUseAi": {
     "en": "Use my AI on this TV",
-    "es": "Usar mi IA en esta tele"
+    "es": "Usar mi IA en este televisor"
   },
   "tvUseAiOn": {
     "en": "This TV can use your AI account.",
-    "es": "Esta tele puede usar tu cuenta de IA."
+    "es": "Este televisor puede usar tu cuenta de IA."
   },
   "tvUseAiOff": {
     "en": "This TV can’t use your AI account. You can turn this on later under Devices.",
-    "es": "Esta tele no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
+    "es": "Este televisor no puede usar tu cuenta de IA. Puedes activarlo más tarde en Dispositivos."
   },
   "tvUseAiNote": {
     "en": "When this is on, questions asked at this TV use your AI account.",
-    "es": "Si está activado, lo que se pregunte en esta tele usará tu cuenta de IA."
+    "es": "Si está activado, lo que se pregunte en este televisor usará tu cuenta de IA."
   },
   "tvAiOff": {
     "en": "Turn this on from your phone.",
@@ -9641,7 +9641,7 @@
   },
   "tvAiOffHow": {
     "en": "Open Settings, Devices, then this TV, and turn on “Use my AI on this TV”. If it isn’t there, update WordPerch on your phone.",
-    "es": "Abre Ajustes, Dispositivos, esta tele y activa «Usar mi IA en esta tele». Si no aparece, actualiza WordPerch en tu teléfono."
+    "es": "Abre Ajustes, Dispositivos, este televisor y activa «Usar mi IA en este televisor». Si no aparece, actualiza WordPerch en tu teléfono."
   },
   "tvByUse": {
     "en": "Also what I pay for by use",
@@ -9649,15 +9649,15 @@
   },
   "tvByUseNote": {
     "en": "Questions asked at this TV use your AI account. What you pay for by use costs you money.",
-    "es": "Lo que se pregunte en esta tele usará tu cuenta de IA. Lo que pagas por uso te cuesta dinero."
+    "es": "Lo que se pregunte en este televisor usará tu cuenta de IA. Lo que pagas por uso te cuesta dinero."
   },
   "tvByUseOffHow": {
     "en": "This model costs you money each time. Open Settings, Devices, then this TV, and turn on “Also what I pay for by use”. If it isn’t there, update WordPerch on your phone.",
-    "es": "Este modelo te cuesta dinero cada vez. Abre Ajustes, Dispositivos, esta tele y activa «También lo que pago por uso». Si no aparece, actualiza WordPerch en tu teléfono."
+    "es": "Este modelo te cuesta dinero cada vez. Abre Ajustes, Dispositivos, este televisor y activa «También lo que pago por uso». Si no aparece, actualiza WordPerch en tu teléfono."
   },
   "tvAskFirstNote": {
     "en": "When someone at this TV switches to you, your phone asks if it’s you. Without it, anyone there can switch to you.",
-    "es": "Cuando alguien ante esta tele cambie a ti, tu teléfono preguntará si eres tú. Si no, cualquiera podrá cambiar a ti."
+    "es": "Cuando alguien ante este televisor cambie a ti, tu teléfono preguntará si eres tú. Si no, cualquiera podrá cambiar a ti."
   },
   "tvTurnAsk": {
     "en": "Read as %1$s on %2$s?",
@@ -10089,7 +10089,7 @@
   },
   "wideTvAskFirstNote": {
     "en": "When someone at this TV switches to you, your own devices ask if it’s you. Without it, anyone there can switch to you.",
-    "es": "Cuando alguien ante esta tele cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
+    "es": "Cuando alguien ante este televisor cambie a ti, tus dispositivos preguntarán si eres tú. Si no, cualquiera podrá cambiar a ti."
   },
   "specialDays": {
     "en": "Special days",

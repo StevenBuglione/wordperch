@@ -734,7 +734,7 @@
     <!-- Readers' own Claude plans (#155) -->
     <string name="admin_claude_question_terms">Anthropic’s terms. Running Claude in a hosted service may need Anthropic’s Commercial Terms. You run this server, so you decide whether they apply to your own use.</string>
     <string name="admin_claude_question_code">The one-time code. Each reader’s device passes Claude’s sign-in code once to their own sign-in on your server. WordPerch never keeps or reads it.</string>
-    <string name="admin_claude_question_plan">Plan sign-in only. Console, API key and cloud sign-ins are refused, because only plan sign-in has been reviewed.</string>
+    <string name="admin_claude_question_plan">Only signing in with a Claude plan works. Other ways, such as an API key, are refused, because only this one has been reviewed.</string>
     <string name="admin_claude_question_use">Ordinary use. Claude answers one Explain at a time here, with its tools, settings and memory off.</string>
     <string name="admin_claude_question_trust">Your trust. Each reader’s Claude sign-in is kept in their own volume on your server. Anyone who controls the server or its backups could read it.</string>
     <string name="admin_claude_readers">Readers’ own Claude plans</string>
@@ -769,7 +769,7 @@
     <string name="admin_codex_off">Off. Turning it on makes you, the reader signed in here, the only person who can use it.</string>
     <string name="admin_codex_term_plan">Your own ChatGPT plan, through OpenAI’s own program on the server you run: OpenAI documents this for your own headless machine.</string>
     <string name="admin_codex_term_only_you">Only you can sign in to it here. Other people’s accounts wait for OpenAI’s answer on shared servers.</string>
-    <string name="admin_codex_term_explain">Explain runs on it in the sandbox, with the passage you chose, and so does the voice below once it’s on. Both count against your plan’s limits.</string>
+    <string name="admin_codex_term_explain">It runs apart from everything else on your server. Explain uses it with the passage you chose, and so does the voice below once it’s on. Both count against your plan’s limits.</string>
     <string name="admin_codex_term_vault">Your sign-in stays in this server’s encrypted vault. Anyone who controls the server or its backups could use it.</string>
     <string name="admin_codex_needs_reader">Sign in to the reader as yourself in this browser first, then turn this on.</string>
     <string name="admin_rollback_nothing">There is nothing to roll back to.</string>

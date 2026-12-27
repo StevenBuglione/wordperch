@@ -11,6 +11,7 @@
     "crates/agents/src/debian.rs": "Why an AI program can't be built or run. It goes to the log; people see a sentence from marketplace/why.rs.",
     "crates/agents/src/engine.rs": "Why an AI program can't be built or run. It goes to the log; people see a sentence from marketplace/why.rs.",
     "crates/agents/src/helpers.rs": "Why an AI program can't be built or run. It goes to the log; people see a sentence from marketplace/why.rs.",
+    "crates/agents/src/host.rs": "A wrong setting of the server program, written to its log as it starts.",
     "crates/agents/src/images.rs": "Why an AI program can't be built or run. It goes to the log; people see a sentence from marketplace/why.rs.",
     "crates/agents/src/libraries.rs": "Why an AI program can't be built or run. It goes to the log; people see a sentence from marketplace/why.rs.",
     "crates/agents/src/recipes.rs": "A wrong setting of the server program, written to its log as it starts.",
@@ -72,7 +73,9 @@
     "crates/http/src/api/study_ops/plan/run.rs": "The app says this in the reader's language, by the code sent with it.",
     "crates/http/src/api/support.rs": "A technical error that ends in the log.",
     "crates/http/src/api/test_me/judging.rs": "A stable English line that the app says in the reader's language: see apps/flutter/lib/reader/thinking/words.dart and activity_words.dart.",
+    "crates/http/src/api/tidying.rs": "A step and a heading the app says itself (thinkingNotesDoing, activity_words.dart), and a job's title said by jobs-api/titles.rs.",
     "crates/http/src/api/tidying/filing.rs": "A stable English line that the app says in the reader's language: see apps/flutter/lib/reader/thinking/words.dart and activity_words.dart.",
+    "crates/http/src/api/tidying/whole.rs": "A step and a heading the app says itself (thinkingNotesDoing, activity_words.dart), and a job's title said by jobs-api/titles.rs.",
     "crates/http/src/api/updates/asked.rs": "Only in tests.",
     "crates/http/src/api/updates/told.rs": "Only in tests.",
     "crates/http/src/api/voice/helper.rs": "Read by the AI, not by a person.",
@@ -205,16 +208,9 @@
     "crates/wire-derive/": "A tool for developers."
   },
   "english": {
-    "crates/agents/src/discovery.rs": 1,
-    "crates/agents/src/host.rs": 1,
-    "crates/agents/src/recipes/document.rs": 2,
-    "crates/agents/src/recipes/supplied.rs": 1,
-    "crates/http/src/api/tidying/whole.rs": 1,
-    "crates/http/src/api/tidying.rs": 2,
-    "crates/http/src/release.rs": 2,
     "crates/intelligence-api/src/assistant/answers.rs": 2,
     "crates/notebook/src/markdown.rs": 1,
-    "crates/providers/src/remote.rs": 1,
-    "crates/providers-api/src/catalog.rs": 2
+    "crates/providers-api/src/catalog.rs": 2,
+    "crates/providers/src/remote.rs": 1
   }
 }

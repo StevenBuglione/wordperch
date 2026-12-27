@@ -7,7 +7,7 @@ use crate::engine::Engine;
 
 pub const NOT_RUNNING: &str = "Podman is installed but isn't answering on your server";
 pub const NONE: &str = crate::service::NONE;
-pub const NOT_ROOTLESS: &str = "Podman must run rootless, as the server's own user and never as root";
+pub const NOT_ROOTLESS: &str = "Podman must run as the server's own user, never as root";
 pub const OLDEST: (u32, u32) = (4, 9);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,8 +100,9 @@ pub async fn detect(sockets: &[EngineSocket], uid: Option<u32>) -> EngineStatus 
         };
         if !supported(&facts.version) {
             let (major, minor) = OLDEST;
+            let oldest = format!("{major}.{minor}");
             refused = Some(format!(
-                "Podman {} is too old. WordPerch needs {major}.{minor} or newer",
+                "Podman {} is too old. WordPerch needs {oldest} or newer",
                 facts.version
             ));
             continue;

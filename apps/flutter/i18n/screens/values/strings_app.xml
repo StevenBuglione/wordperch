@@ -248,9 +248,9 @@
     <string name="setup_kavita_too_old">This Kavita is too old for WordPerch. Update Kavita, then try again.</string>
     <string name="setup_kavita_key_rejected">Kavita didn't accept that Auth Key. In Kavita, open your user settings, copy an Auth Key again and paste it here.</string>
     <string name="setup_kavita_other_origin">This installation is already bound to a different Kavita origin.</string>
-    <string name="setup_kavita_format">Check the Kavita URL and verification key format.</string>
+    <string name="setup_kavita_format">That address or Auth Key doesn’t look right. Check both.</string>
     <string name="setup_kavita_owner_again">Sign in as the owner again, then try once more.</string>
-    <string name="setup_kavita_failed">Could not verify Kavita. Check the server address, TLS and supported version.</string>
+    <string name="setup_kavita_failed">Couldn’t check Kavita. Check its address, and that it’s a version WordPerch works with.</string>
     <string name="setup_kavita_unreachable">Could not reach WordPerch. Try again.</string>
     <string name="setup_kavita_address">Kavita address</string>
     <string name="setup_kavita_address_help">The address this server reaches Kavita at. For managed Kavita, enter http://kavita:5000.</string>

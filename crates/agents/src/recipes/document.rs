@@ -247,15 +247,15 @@ impl Document {
     }
 
     pub fn missing(&self, platform: &str) -> String {
-        let why = self
-            .unavailable
-            .get(platform)
-            .map_or("This recipe has no download for it", String::as_str);
-        format!(
-            "{} {} isn't available for this server's processor ({platform}): {why}",
-            program(&self.program).map_or("This program", |p| p.name.as_ref()),
-            self.version
-        )
+        let known = program(&self.program);
+        let name = known.as_ref().map_or(self.program.as_str(), |p| p.name.as_ref());
+        let version = &self.version;
+        match self.unavailable.get(platform) {
+            Some(why) => format!("{name} {version} isn't available for this server's processor ({platform}): {why}"),
+            None => format!(
+                "{name} {version} isn't available for this server's processor ({platform}): This recipe has no download for it"
+            ),
+        }
     }
 }
 

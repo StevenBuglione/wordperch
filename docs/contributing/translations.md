@@ -93,6 +93,7 @@ The Spanish draft uses neutral Spanish, addresses the reader as *tú* and uses s
 | invitation code | código de invitación |
 | device | dispositivo |
 | TV (the device) | televisor |
+| computer | ordenador |
 | TV (in a product's name, such as Android TV) | TV |
 | pair, unpair (a TV) | vincular, desvincular |
 | download, upload | descargar, subir |
