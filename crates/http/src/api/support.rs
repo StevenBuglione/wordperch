@@ -35,8 +35,13 @@ pub(crate) fn private_json<T: Serialize>(status: StatusCode, value: &T) -> Respo
     response
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct Refused(pub(crate) String);
+
 pub(crate) fn error(status: StatusCode, code: &str) -> Response {
-    private_json(status, &serde_json::json!({ "code": code }))
+    let mut response = private_json(status, &serde_json::json!({ "code": code }));
+    response.extensions_mut().insert(Refused(code.to_owned()));
+    response
 }
 
 pub(crate) fn library_failure(code: &'static str) -> Response {

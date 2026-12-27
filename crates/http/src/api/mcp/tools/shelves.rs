@@ -14,7 +14,7 @@ use super::super::super::book::{in_edition, with_book_titled};
 use super::super::super::browse::{ShelfBook, own};
 use super::super::super::catalog::{Reader, for_agent};
 use super::super::super::changes;
-use super::super::super::prepare::still;
+use super::super::super::prepare::require_current;
 use super::{Fail, LISTED, failure, open_to_ai};
 use crate::Services;
 
@@ -38,9 +38,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess) -
     let listed = api
         .db(move |store| {
             store.read(|db| {
-                if !still::<S>(db, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                require_current::<S>(db, &reader)?;
                 Ok(S::LibraryShelves::list(db, &reader.grant.id, &reader.connection, None)?.mine)
             })
         })

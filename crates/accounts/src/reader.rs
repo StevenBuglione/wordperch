@@ -292,6 +292,48 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
     Ok(found.optional()?.is_some())
 }
 
+pub fn require_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<()> {
+    if still_current(db, grant, connection, now)? {
+        return Ok(());
+    }
+    let Some(admitted) = admitted_now(db, grant, now)? else {
+        return Err(Error::Failure("sign_in_required"));
+    };
+    Err(Error::Failure(
+        if crate::upstream::refused(db, &grant.id, connection)? {
+            crate::upstream::KEY_REJECTED
+        } else if still_current(db, &admitted, connection, now)? {
+            crate::upstream::RELINKED
+        } else if crate::local::enrolled(db, &grant.id)? {
+            "no_library"
+        } else {
+            "sign_in_required"
+        },
+    ))
+}
+
+fn admitted_now(db: &Connection, grant: &Grant, now: i64) -> Result<Option<Grant>> {
+    if !grant.key && !grant.display {
+        return Ok(crate::local::by_digest(db, grant.digest, now)?.filter(|found| found.id == grant.id));
+    }
+    let fence = if grant.key {
+        db.query_row_cached(
+            "SELECT key_ciphertext FROM library_reader WHERE id=?",
+            params![grant.id],
+            |row| Ok(column_bytes(row.get_ref(0)?)),
+        )
+    } else {
+        db.query_row_cached(
+            "SELECT r.key_ciphertext FROM display_device d JOIN library_reader r ON r.id=d.principal_id
+             WHERE r.id=? AND d.verifier=? AND d.expires_at>?",
+            params![grant.id, grant.digest.as_slice(), now],
+            |row| Ok(column_bytes(row.get_ref(0)?)),
+        )
+    }
+    .optional()?;
+    Ok(fence.map(|fence| Grant { fence, ..grant.clone() }))
+}
+
 pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
     reading(store, token, display, now, |_, _, _| Ok(())).map(|(grant, ())| grant)
 }

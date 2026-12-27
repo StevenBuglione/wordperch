@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import '../../domain/waiting_writes.dart';
 import '../api.dart';
 import '../asked_place.dart';
 import '../progress.dart';
 import '../which_reading.dart';
-import 'notes.dart' show retryNote;
 import 'saved_copy.dart';
 import 'storage.dart';
 
@@ -151,7 +151,7 @@ class LeftPlaces {
           if (arrived) sent++;
         }
       } on ApiFailure catch (failure) {
-        if (retryNote(failure) || failure.code == 'book_not_found') continue;
+        if (!neverStorable(failure)) continue;
       }
       await remove(place);
     }

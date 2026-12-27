@@ -477,12 +477,13 @@ fn unavailable(code: &str) -> Option<u16> {
         | "reader_unavailable"
         | "catalog_not_ready"
         | "provider_unavailable"
+        | "upstream_unavailable"
         | "ai_answer_unusable"
         | "local_provider_unavailable"
         | "transcription_unavailable"
         | "push_relay_off" => 503,
         "no_space" => 507,
-        "sign_in_required" | "invalid_account_credentials" => 401,
+        "sign_in_required" | "upstream_key_rejected" | "invalid_account_credentials" => 401,
         _ => return None,
     })
 }

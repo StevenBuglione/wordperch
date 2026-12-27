@@ -72,10 +72,12 @@ The check comes before the request is read, so someone who may not make a reques
 | --- | --- |
 | Nobody is signed in | 401 `sign_in_required` |
 | The reader is signed in to WordPerch, but has no library yet, or none they may see | 409 `no_library`. A note, bookmark or card review sent then gets `reader_unavailable`, which every version of the app takes as "keep it and send it later" |
-| The library refused the reader's key | 401 `upstream_key_rejected`, also for a request that was under way when another one met the refusal. Requests that begin afterwards get `no_library`. The app asks to reconnect after either |
+| The library refused the reader's key | 401 `upstream_key_rejected`, also for a request that was under way when another one met the refusal. Requests that begin afterwards get `no_library`. The app asks to reconnect after either. What an app sends from its queue [gets `reader_unavailable`](offline.md#when-something-waiting-may-leave-the-queue) |
 | Administration isn't open, or was opened from another sign-in | 403 `owner_required`. The app then asks the admin to confirm |
 | An API key without the scope | 403 `api_key_scope` |
 | A switch is off, or it isn't theirs | 403 `permission_denied` |
+
+Many requests check once more, just before they answer or save, that the reader may still have the book. The end of a sign-in and the loss of a library are different things there. `Reader::require_current` in `crates/accounts` first asks whether the sign-in would still be let in, and only then what became of the library: the key was refused (`upstream_key_rejected`), the library was linked again in the meantime (`upstream_unavailable`, so the app tries again) or there is none any more (`no_library`). Only the end of the sign-in itself is `sign_in_required`.
 
 A handler that shows more to an admin asks the same function through `access::of(parts)?.may(...)`. `crates/architecture/tests/permissions.rs` rejects reading the administration cookie or an administration session anywhere else. It also rejects a handler that looks at the person's role, `access.rs` included. Something an admin sees or gets without opening administration asks for `OpenAdministration`. Only the page that changes a role and the notice about it name one.
 

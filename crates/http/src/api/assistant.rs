@@ -104,9 +104,7 @@ async fn read_current<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 block(db, &g.id)
             })
         })
@@ -282,9 +280,7 @@ fn signed_in_turn<S: Services>(
     request: &TurnRequest,
 ) -> wordperch_store::Result<TurnResponse> {
     let now = now();
-    if !S::AccountsReader::still_current(tx, grant, connection, now)? {
-        return Err(Error::Failure("sign_in_required"));
-    }
+    S::AccountsReader::require_current(tx, grant, connection, now)?;
     S::AiTurns::run_turn::<Ports<S>>(tx, &grant.id, request, now)
 }
 

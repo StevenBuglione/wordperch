@@ -290,9 +290,7 @@ async fn people_in<S: Services>(
                 if !S::LibraryCatalogQuery::view_allows(&seen, db, &listed)? {
                     return Err(Error::Failure("book_not_found"));
                 }
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &known, &b)?;
                 Ok(Some(people_matching(&scope, &text, &b, &listed.title)))
             })
@@ -311,9 +309,7 @@ async fn people_in<S: Services>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !S::AccountsReader::still_current(db, &g, &c, now())? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
+                S::AccountsReader::require_current(db, &g, &c, now())?;
                 let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
                 Ok(people_matching(&scope, &text, &b, &title))
             })

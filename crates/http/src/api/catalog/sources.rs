@@ -5,6 +5,7 @@ use tokio::sync::mpsc;
 
 use super::reached::Way;
 use super::{Api, Arc, KEY_REJECTED, Reach, Reader, Services, Stop, Upstream, query, with_upstream};
+use crate::api::prepare::require_current;
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_folders_api::NATIVE;
 use wordperch_library_api::catalog::query::QueryCalls as _;
@@ -176,14 +177,14 @@ async fn alone<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstre
 }
 
 pub(super) async fn no_longer_linked<S: Services>(api: &Arc<Api<S>>, reader: &Reader, otherwise: &'static str) -> Stop {
-    let (linked, connection) = (reader.linked.clone(), reader.connection.clone());
-    let refused = api
-        .db(move |store| store.read(|db| S::AccountsUpstream::was_refused(db, &linked, &connection)))
-        .await;
-    match refused {
-        Ok(true) => Stop::Library(KEY_REJECTED),
-        Ok(false) => Stop::Fail(Error::Failure(otherwise)),
-        Err(failed) => failed.into(),
+    let reader = reader.clone();
+    match api
+        .db(move |store| store.read(|db| require_current::<S>(db, &reader)))
+        .await
+    {
+        Ok(()) => Stop::Fail(Error::Failure(otherwise)),
+        Err(Error::Failure(KEY_REJECTED)) => Stop::Library(KEY_REJECTED),
+        Err(why) => why.into(),
     }
 }
 

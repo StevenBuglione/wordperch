@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
+import '../domain/waiting_writes.dart';
 import 'api.dart';
 import 'asked_place.dart';
 import 'device_storage.dart';
@@ -182,7 +183,8 @@ class WaitingPlaces {
         await save(there.revision, place.reading);
       }
     } on ApiFailure catch (e) {
-      if (e.unavailable || e.signedOut) rethrow;
+      if (holdsForAll(e)) rethrow;
+      if (!neverStorable(e)) return;
     }
     if (_all![book] == place) await sent(book);
   }
