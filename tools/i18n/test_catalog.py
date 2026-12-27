@@ -30,7 +30,8 @@ class Catalog(TestCase):
             shutil.copy(ROOT / name, self.root / name)
         # The rest of the Flutter check is stood in for: it passes, so only the texts can stop it.
         (self.root / "tools/i18n/flutter_catalog.py").write_text("")
-        (self.root / "tools/dev/dart-lints").write_text("")
+        for name in ("dart-lints", "flutter-tests"):
+            (self.root / "tools/dev" / name).write_text("")
         programs = self.root / "programs"
         programs.mkdir()
         for name in ("flutter", "dart"):
@@ -39,7 +40,6 @@ class Catalog(TestCase):
         self.env = dict(os.environ, PATH=f"{programs}:{os.environ['PATH']}")
         for folder in ("lib", "tool", "test"):
             (self.root / "apps/flutter" / folder).mkdir(parents=True)
-        (self.root / "apps/flutter/test/drawn_test.dart").write_text("@Tags(['impeller'])\n")
         self.write("values", ENGLISH)
         self.write("values-es", SPANISH)
         kit = self.root / "apps/flutter/i18n/kit"
