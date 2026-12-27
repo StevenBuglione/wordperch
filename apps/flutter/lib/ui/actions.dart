@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'access_scope.dart';
 import 'adaptive.dart';
+import 'circle_mark.dart';
 import 'couch/standing.dart';
 import 'navigation_mark.dart';
 import 'press.dart';
@@ -69,21 +70,13 @@ Widget action(
               if (prominent && icon != null)
                 NavigationMark(icon, tones.resolve(ink), 22)
               else if (icon != null)
-                WpGlyph(
-                  icon,
-                  color: tones.resolve(ink),
-                  size:
-                      only &&
-                          (icon == Icons.arrow_back_ios_new ||
-                              icon == Icons.close_rounded) &&
-                          displayOf(c).mobile
-                      ? h * .76
-                      : only
-                      ? h * (icon == Icons.play_arrow_rounded ? .48 : .50)
-                      : tv
-                      ? 28
-                      : 20,
-                ),
+                only
+                    ? CircleMark(icon, h, color: tones.resolve(ink))
+                    : WpGlyph(
+                        icon,
+                        color: tones.resolve(ink),
+                        size: tv ? 28 : 20,
+                      ),
               if (!only) ...[
                 if (icon != null) gap(8),
                 Flexible(

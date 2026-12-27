@@ -14,6 +14,7 @@ import 'motion.dart';
 import 'navigation_mark.dart';
 import 'phone_tab_places.dart';
 import 'press.dart';
+import 'symbol_view.dart';
 import 'tones.dart';
 import 'typography.dart';
 
@@ -45,6 +46,11 @@ class PhoneTabFold extends InheritedWidget {
 
 Color chosenTabColor(BuildContext context) =>
     GlassLook.of(context).chosen(Tones.of(context));
+
+final _swell = {
+  Icons.auto_stories_outlined: 1.16,
+  Icons.chat_bubble_outline_rounded: 1.06,
+};
 
 class PhoneTabs extends StatefulWidget {
   const PhoneTabs({
@@ -364,12 +370,13 @@ class _PhoneTabsState extends State<PhoneTabs>
                       child: Builder(
                         builder: (context) {
                           final tone = Tones.of(context);
-                          return NavigationMark(
-                            search.icon,
-                            search.selected
+                          return SymbolView(
+                            WpSymbol.find,
+                            size: 32,
+                            weight: SymbolWeight.medium,
+                            color: search.selected
                                 ? chosenTabColor(context)
                                 : tone.ink,
-                            26 - 2 * folded,
                           );
                         },
                       ),
@@ -503,10 +510,10 @@ class _PhoneTabsState extends State<PhoneTabs>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           colored(
-                            (color) => NavigationMark(
-                              tab.icon,
-                              color,
-                              icon - 2 * folded,
+                            (color) => Transform.scale(
+                              scale: large ? 1 : _swell[tab.icon] ?? 1.12,
+                              alignment: Alignment(0, .75 * (1 - folded)),
+                              child: NavigationMark(tab.icon, color, icon),
                             ),
                           ),
                           if (widget.labels)

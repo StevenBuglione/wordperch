@@ -7,11 +7,11 @@ import '../../data/arrival.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/circle_mark.dart';
 import '../../ui/eased_text.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/menu_button.dart';
 import '../../ui/top_row.dart';
-import '../../ui/wp_glyph.dart';
 import '../collection_chrome.dart';
 import '../collection_page.dart';
 import '../collections/shelf_index.dart';
@@ -598,7 +598,7 @@ class _Arrange extends StatelessWidget {
       child: SizedBox.square(
         dimension: 44,
         child: Center(
-          child: WpGlyph(Icons.tune, size: 22, color: Tones.of(context).ink),
+          child: CircleMark(Icons.tune, 44, color: Tones.of(context).ink),
         ),
       ),
     );
