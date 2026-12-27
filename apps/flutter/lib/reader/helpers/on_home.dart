@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/catalog.dart';
 import '../../data/helpers.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../front/parts.dart';
 import '../front/seated_cover.dart';
@@ -109,6 +110,7 @@ class _HelperOfferState extends State<HelperOffer> {
     if (_closed) return const SizedBox.shrink();
     final words = context.words;
     final tone = Tones.of(context);
+    final wide = displayOf(context).abreast;
     return Padding(
       padding: const EdgeInsets.fromLTRB(UiEdge.page, 46, UiEdge.page, 0),
       child: Stack(
@@ -116,13 +118,21 @@ class _HelperOfferState extends State<HelperOffer> {
           FrontPanel(
             [words.helpersDoorAsk, words.helpersDoorNote].join(', '),
             _look,
-            padding: const EdgeInsets.fromLTRB(20, 20, 56, 20),
+            padding: wide
+                ? const EdgeInsets.fromLTRB(18, 16, 56, 16)
+                : const EdgeInsets.fromLTRB(20, 20, 56, 20),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: wide
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               spacing: 18,
               children: [
                 if (widget.book case final book? when !largeText(context))
-                  SeatedCover(widget.session, CoverRef.of(book), 112),
+                  SeatedCover(
+                    widget.session,
+                    CoverRef.of(book),
+                    wide ? 64 : 112,
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
