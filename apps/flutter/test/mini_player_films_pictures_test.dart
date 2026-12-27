@@ -157,7 +157,10 @@ void main() {
     final tester = set.tour.tester;
     await tester.tap(bar().first);
     await tester.pump();
-    for (var i = 1; i <= 12; i++) {
+    await save(tester, 'opening/00');
+    await tester.pump();
+    await save(tester, 'opening/01');
+    for (var i = 2; i <= 12; i++) {
       await tester.pump(const Duration(milliseconds: 40));
       await save(tester, 'opening/${'$i'.padLeft(2, '0')}');
     }

@@ -7492,10 +7492,12 @@ class ReaderStrings {
   String get watchLanguageZhHant => _language == 'es' ? "Chino (tradicional)" : kDebugMode && _language == 'en-XA' ? "⟦Çĥîñéšé (Ţŕåđîţîöñåļ) ŏñé ţŵ⟧" : "Chinese (Traditional)";
   String get watchMarkUnwatched => _language == 'es' ? "Marcar como no vista" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ åš Ñöţ Ŵåţçĥéđ ŏñé ţŵ⟧" : "Mark as Not Watched";
   String get watchMarkWatched => _language == 'es' ? "Marcar como vista" : kDebugMode && _language == 'en-XA' ? "⟦Ṁåŕķ åš Ŵåţçĥéđ ŏñé⟧" : "Mark as Watched";
+  String get watchMinimize => _language == 'es' ? "Minimizar" : kDebugMode && _language == 'en-XA' ? "⟦Ṁîñîɱîžé ŏñ⟧" : "Minimize";
   String get watchNext => _language == 'es' ? "Siguiente episodio" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ Éþîšöđé ŏñé⟧" : "Next Episode";
   String watchNextIn(Object? v1) => _language == 'es' ? "Empieza en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţš îñ $v1 ŏñé⟧" : "Starts in $v1";
   String get watchNow => _language == 'es' ? "Ahora" : kDebugMode && _language == 'en-XA' ? "⟦Ñöŵ ŏ⟧" : "Now";
   String get watchOneSeason => _language == 'es' ? "1 temporada" : kDebugMode && _language == 'en-XA' ? "⟦1 šéåšöñ ŏñ⟧" : "1 season";
+  String get watchOpenPlayer => _language == 'es' ? "Abrir el reproductor" : kDebugMode && _language == 'en-XA' ? "⟦Öþéñ Þļåýéŕ ŏñé⟧" : "Open Player";
   String get watchPlace => _language == 'es' ? "Punto de la película" : kDebugMode && _language == 'en-XA' ? "⟦Þļåçé îñ ţĥé ƒîļɱ ŏñé ţ⟧" : "Place in the film";
   String get watchPlayNow => _language == 'es' ? "Ver ahora" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý Ñöŵ ŏñ⟧" : "Play Now";
   String watchPlayOn(Object? v1) => _language == 'es' ? "Ver en $v1" : kDebugMode && _language == 'en-XA' ? "⟦Þļåý öñ $v1 ŏñ⟧" : "Play on $v1";

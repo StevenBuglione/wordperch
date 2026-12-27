@@ -8,6 +8,7 @@ import '../held_facts.dart';
 import '../held_parts.dart';
 import '../i18n/language.dart';
 import '../portrait_dock.dart';
+import 'film_run.dart';
 import 'film_seat.dart';
 import 'words.dart';
 
@@ -37,11 +38,20 @@ class FilmBeside implements HeldPlace {
 }
 
 class HeldFilm implements HeldFacts {
-  const HeldFilm(this.films, this.film, this.words, this.doors);
+  const HeldFilm(
+    this.films,
+    this.film,
+    this.words,
+    this.doors, {
+    required this.line,
+    this.run,
+  });
   final Films films;
   final VideoCard film;
   final ReaderStrings words;
   final FilmDoors doors;
+  final String line;
+  final FilmRun? run;
 
   @override
   String get title => filmName(words, film);
@@ -50,10 +60,16 @@ class HeldFilm implements HeldFacts {
   @override
   HeldPlace get seat => const FilmBeside();
   @override
-  Widget cover() => FilmStill(films, film, seat.card.size);
+  Widget cover() => switch (run) {
+    final run? => FilmLive(run, film, seat.card.size, held: true),
+    null => FilmStill(films, film, seat.card.size),
+  };
 
-  FilmOffer get resume =>
-      (name: words.watchResume, mark: Icons.play_arrow, run: doors.resume);
+  FilmOffer get resume => (
+    name: run == null ? words.watchResume : words.watchOpenPlayer,
+    mark: run == null ? Icons.play_arrow : Icons.movie_outlined,
+    run: doors.resume,
+  );
 
   List<FilmOffer> get rest => [
     (
@@ -90,8 +106,10 @@ class HeldFilm implements HeldFacts {
         from: (at) => hand.settle(at) - Offset(hand.across * (1 - at), 0),
         child: HeldHead(
           title,
-          [filmLine(words, film)],
-          spoken: '${words.watchResumeWhich(title)}, ${filmLine(words, film)}',
+          [line],
+          spoken: run == null
+              ? '${words.watchResumeWhich(title)}, $line'
+              : '$title, $line',
           start: seat.card.right + HeldCardSize.beside,
           open: hand.open,
           key: hand.head,

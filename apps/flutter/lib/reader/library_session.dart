@@ -65,6 +65,7 @@ import 'tv_controls.dart';
 import 'tv_link.dart';
 import 'tv_watch.dart';
 import 'watch/film_on_tv.dart';
+import 'watch/film_run.dart';
 import 'watch/film_seat.dart';
 
 class LibrarySession extends ChangeNotifier {
@@ -204,6 +205,8 @@ class LibrarySession extends ChangeNotifier {
     owner: ownerKey(api.server, reader.id, display: api.isDisplay),
   );
   final filmSeats = FilmSeats();
+  final filmRun = ValueNotifier<FilmRun?>(null);
+  Future<void> closeFilm() async => filmRun.value?.close();
   final sounding = Sounding();
   late final account = ReaderAccount(api)..unread.addListener(_attend);
   late final alerts = DeviceAlerts(account, reader.id);
@@ -585,6 +588,8 @@ class LibrarySession extends ChangeNotifier {
     helpers.dispose();
     music.dispose();
     trailers.dispose();
+    unawaited(closeFilm());
+    filmRun.dispose();
     lastFilm.dispose();
     filmSeats.dispose();
     films.dispose();

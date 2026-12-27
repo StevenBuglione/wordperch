@@ -694,6 +694,13 @@ anywhere, extracting streams from web pages, and telling the reading assistant a
   read (`lastReadAt`), and the later one is shown. Nothing is asked for more often because of it. Leaving a film shows it
   there at once. Opening a book, or *Show My Book Instead* in the bar's card, brings the book back until a film is
   watched again.
+- **A film goes on in the bar.** Swiping the player down, or *Minimize*, shrinks the picture into the bar, where it keeps
+  running through all tabs and pages. The bar then has pause and close. *Close* stops the film and saves the place, in the
+  bar and full size alike. Opening or hearing a book ends it, since the bar can show only one of the two. A call pauses it.
+  The next episode follows as it does full size, and where that would ask *Still watching?* the bar goes back to rest.
+  `FilmRun` holds the one player and outlives the page that shows it. A browser has a single video element for a film,
+  which stops when it leaves the page, so `FilmHands` moves that element from place to place in one frame and keeps it
+  out of sight while no place shows it.
 - **Home comes with its films.** Home, the films and *Continue Watching* are asked for at the same time, and Home waits up
   to a second for the last two, so nothing moves down after it has appeared. A later answer shows with the next Home.
 - **On a wide Library** (web and iPad) they are a pill after *Listening*. It shows their posters in the order chosen for

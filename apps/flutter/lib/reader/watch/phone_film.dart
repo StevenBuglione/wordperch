@@ -461,7 +461,23 @@ class _PlayKey extends StatelessWidget {
   final VoidCallback run;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: desk.session.filmRun,
+    builder: (context, running, _) => running == null
+        ? _rest(context)
+        : ListenableBuilder(
+            listenable: running.watching,
+            builder: (context, _) => running.watching.card?.work == card.work
+                ? FrontButton(
+                    context.words.watchOpenPlayer,
+                    run,
+                    icon: Icons.play_arrow,
+                  )
+                : _rest(context),
+          ),
+  );
+
+  Widget _rest(BuildContext context) {
     final words = context.words, tones = Tones.of(context);
     final face = tones.isDark ? Colors.black : tones.canvas;
     final left = card.left(words);
