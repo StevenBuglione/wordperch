@@ -95,6 +95,8 @@ if [[ -n $letters ]]; then
 fi
 python3 tool/openings.py "$out_tmp"
 WORDPERCH_GZIP_CACHE="$cache_root/.gz-cache" python3 tool/offline_shell.py "$out_tmp"
+# A file without a licence notice would stop the bundle much later (#347).
+python3 ../../tools/licences/licences.py web "$out_tmp"
 rm -rf "build/$output.previous"
 if test -d "build/$output"; then mv "build/$output" "build/$output.previous"; fi
 mv "$out_tmp" "build/$output"

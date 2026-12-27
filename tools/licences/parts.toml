@@ -217,7 +217,8 @@ by = ["web/assets/assets/LOBE-ICONS-LICENSE.txt"]
 files = ["web/assets/assets/welcome/*"]
 by = ["web/assets/assets/welcome/SOURCES.txt"]
 
-# A moment of silence in each format, made for WordPerch. The app plays it to find out what a device can play.
+# 0.3 seconds of silence in each format, which the app plays to find out what a device can open. WordPerch made them with
+# ffmpeg's own silence, `ffmpeg -f lavfi -i anullsrc=r=8000:cl=mono -t 0.3`: nothing in them is recorded or borrowed.
 [[notices]]
 files = ["web/assets/assets/quiet.m4a", "web/assets/assets/quiet.ogg", "web/assets/assets/quiet.opus"]
 by = ["share/wordperch/licences/wordperch.txt"]
