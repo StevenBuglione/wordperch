@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/backup_storage.dart';
+import '../../ui/whole_label.dart';
 import '../i18n/language.dart';
 import '../settings/phone_rows.dart';
 import 'common.dart';
@@ -88,7 +89,8 @@ class _RecoveryKeySheetState extends State<RecoveryKeySheet> {
         textInputAction: TextInputAction.go,
         maxLength: _length,
         decoration: InputDecoration(
-          labelText: w.copiesKeyEnd,
+          labelText: WholeLabel.of(context, w.copiesKeyEnd).$1,
+          label: WholeLabel.of(context, w.copiesKeyEnd).$2,
           counterText: '',
           border: InputBorder.none,
           filled: false,

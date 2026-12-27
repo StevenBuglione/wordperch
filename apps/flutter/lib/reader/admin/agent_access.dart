@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/agent_access.dart';
 import '../../data/agent_link.dart';
 import '../../data/api/models.g.dart' show AgentRequest;
+import '../../ui/whole_label.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../settings/heading.dart';
@@ -84,6 +85,11 @@ class _AgentEntry extends State<AgentEntry> {
     builder: (context, _) => _form(context),
   );
 
+  InputDecoration _labelled(String words) {
+    final (plain, whole) = WholeLabel.of(context, words);
+    return InputDecoration(labelText: plain, label: whole);
+  }
+
   Widget _form(BuildContext context) => panel([
     text(context.words.agentAccessTitle, 17, bold: true),
     Text(context.words.agentAccessEnterCode),
@@ -94,7 +100,7 @@ class _AgentEntry extends State<AgentEntry> {
       enableSuggestions: false,
       textCapitalization: TextCapitalization.characters,
       textInputAction: TextInputAction.go,
-      decoration: InputDecoration(labelText: context.words.agentAccessCode),
+      decoration: _labelled(context.words.agentAccessCode),
       onSubmitted: (_) => review(),
     ),
     gap(12),
