@@ -93,6 +93,7 @@ files = [
   "tests/integration/seed_managed_kavita.py",
   "tests/integration/serve.py",
   "tests/integration/server_doctor.py",
+  "tests/integration/server_contacts.py",
   "tests/integration/server_household.py",
   "tests/integration/server_image.py",
   "tests/integration/server_journey.py",

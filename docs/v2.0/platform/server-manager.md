@@ -131,6 +131,16 @@ host: <the address's host>
 
 There is no version, ID, address of the server, name of a program, cookie or referring page, also after a redirect. The choice is made on this computer from a list that is the same for everyone. Whoever runs the address sees what every download shows: the network address it came from and the time. An update then downloads one bundle, whose name says the version and processor. `looking_for_updates_sends_a_plain_download_and_nothing_else` in [`crates/manager/tests/releases.rs`](../../../crates/manager/tests/releases.rs) compares every byte. The server's own look for a newer version at GitHub, which other installations use, is off here (`WORDPERCH_UPDATE_CHECK=off`).
 
+### What a server contacts by itself
+
+Nothing that the project runs, because the project runs no service. Setup, reading, an update from a file, going back, two nights and removal contact nobody at all. Setup looks for a Kavita under two names on the home network, `kavita` and `kavita.local`. Only asking for a release goes out, to GitHub. An installation made from a release asks there again [at night](#at-night), until someone turns that off.
+
+`tests/integration/server_manager.py --contacts-only` records this. The virtual machine's own network card writes down every packet, so nothing inside the machine can hide from it, and the run fails if anything else shows up. A distribution sets its clock and looks for its own updates. Those requests are listed apart. With `--internet` the machine reaches the internet, which shows whether an answer from outside leads to more.
+
+`crates/architecture/tests/outside.rs` keeps it so in every check before a push. Each outside address in the code has to be in its list, with who is asked and when. One run by the project is refused.
+
+A server that wasn't installed by the manager, such as one in Docker, asks GitHub once a day whether there is a newer version. `WORDPERCH_UPDATE_CHECK=off` stops that. [PRIVACY.md](../../../PRIVACY.md) says what such a request shows. What a person adds, such as an AI account, Tailscale or notifications, contacts whoever runs it.
+
 ### The install command
 
 ```sh
@@ -412,6 +422,8 @@ With `--programs-only` it reads a book on a server whose Podman is missing, sile
 With `--mixed-only` two versions of the app and of the server meet: an old app, already open and opened again, on the updated server, and a new app on the server that went back. An update runs while the computer has no network, and the disk fills at each step of an update. The apps are the web readers from the two bundles at a phone's size in Chromium. [What the rehearsal found](../WP-10-OPERATIONS.md#rehearsal-with-two-versions).
 
 With `--household-only` a server is updated from a checkout with `tools/release/household`, which updates the household and its iPhone together. A stand-in answers for the Mac, Apple's signing tools and the phone. [What that rehearsal found](../WP-10-OPERATIONS.md#rehearsal-of-the-household-updater).
+
+With `--contacts-only` it records every name a server looks up and every host it contacts, from setup to removal. [What it showed](#what-a-server-contacts-by-itself).
 
 `wordperch takeover` hands over [a household server from before the manager](server-takeover.md), and `tests/integration/server_takeover.py` runs that in virtual machines.
 

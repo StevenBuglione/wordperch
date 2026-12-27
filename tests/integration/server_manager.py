@@ -24,6 +24,8 @@ page of releases inside the machine, updates from it and reads everything that w
 --programs-only reads without a working AI sandbox, and keeps a stand-in program's sign-in through an update, a power cut
 and going back (#307). It takes Podman and the program from Nix, and any newer bundle.
 --household-only updates a server from a checkout with tools/release/household, with a stand-in for the Mac and the phone.
+--contacts-only records every name a server looks up and every host it contacts from set-up to removal (#342). It never
+uses --newer. With --internet its machine reaches the internet, but no other computer at home.
 
 The images have no Podman. --podman names one in /nix/store to copy into the machine once WordPerch is installed, so the
 rest of the run also shows that AI sign-ins survive and that doctor finds the sandbox.
@@ -46,6 +48,7 @@ import time
 import traceback
 from uuid import uuid4
 
+import server_contacts
 import server_doctor
 import server_household
 import server_journey
@@ -121,8 +124,9 @@ def image(system, folder):
 
 
 class Machine:
-    def __init__(self, system, base, qemu, work):
-        self.system, self.qemu, self.work = system, qemu, work
+    def __init__(self, system, base, qemu, work, record=False, internet=False):
+        self.system, self.qemu, self.work, self.internet = system, qemu, work, internet
+        self.heard = work / "heard.pcap" if record else None
         self.name = f"wordperch-343-{system}-{uuid4().hex[:8]}"
         self.key = work / "ssh-key"
         call("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "wordperch-test", "-f", self.key)
@@ -149,8 +153,9 @@ class Machine:
              "-device", "virtio-blk-pci,drive=disk,bootindex=1",
              "-blockdev", f"driver=vvfat,node-name=seed,dir={self.work}/seed,label=cidata,read-only=on",
              "-device", "virtio-blk-pci,drive=seed",
-             "-netdev", f"user,id=net,restrict=on,hostfwd=tcp:127.0.0.1:{self.port}-:22", "-device", "virtio-net-pci,netdev=net",
-             "-device", "virtio-rng-pci")
+             "-netdev", f"user,id=net,{'ipv6=off' if self.internet else 'restrict=on'},hostfwd=tcp:127.0.0.1:{self.port}-:22",
+             "-device", "virtio-net-pci,netdev=net", "-device", "virtio-rng-pci",
+             *(("-object", f"filter-dump,id=heard,netdev=net,file={self.heard}") if self.heard else ()))
         try:
             self.wait()
             self.run("cloud-init status --wait || true", user="root", timeout=300)
@@ -332,7 +337,7 @@ def bundles(args, work):
     if args.address_only:
         first = build["build"]
         return {"one": (args.bundle, first), "two": (repack(args.bundle, work, args.images, "two", first + 1), first + 1)}, {}
-    if (args.requests_only or args.nights_only or args.releases_only) and not args.newer:
+    if (args.requests_only or args.nights_only or args.releases_only or args.contacts_only) and not args.newer:
         first = build["build"]
         steps = (("two", 1, None), ("three", 2, None), ("broken", 3, NEVER_STARTS))
         return {"one": (args.bundle, first), **{
@@ -505,7 +510,7 @@ def uninstalls(machine, wp, files):
 def check(system, args, files, bad):
     with TemporaryDirectory(prefix=f"wordperch-343-{system}-", dir=args.work) as folder:
         with told(system, "the machine started"):
-            machine = Machine(system, image(system, args.images), args.qemu, Path(folder)).__enter__()
+            machine = Machine(system, image(system, args.images), args.qemu, Path(folder), args.contacts_only, args.internet).__enter__()
         try:
             wp = Wordperch(machine)
             for name, (file, _) in {**files, **bad}.items() if not args.household_only else [("one", files["one"])]:
@@ -538,6 +543,13 @@ def check(system, args, files, bad):
                 with told(system, "updated at night, waited for a reader and refused who may not ask"):
                     machine.run("loginctl enable-linger ada", user="root")
                     server_nights.check(machine, wp, files, ORCHARD)
+                return
+            if args.contacts_only:
+                if args.internet:
+                    machine.run("for one in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do "
+                                "ip route add unreachable $one; done", user="root")
+                with told(system, "contacted no service run by the project, from set-up to removal"):
+                    server_contacts.check(machine, wp, files, ORCHARD)
                 return
             if args.releases_only:
                 with told(system, "installed and updated from a page of releases, and refused what it should"):
@@ -629,13 +641,15 @@ def main():
     parser.add_argument("--programs-only", action="store_true", help="check only reading without a sandbox and AI sign-ins through an update")
     parser.add_argument("--mixed-only", action="store_true", help="check only apps and servers of two versions, a full disk and a lost network")
     parser.add_argument("--household-only", action="store_true", help="check only tools/release/household, with a stand-in for its Mac and iPhone")
+    parser.add_argument("--contacts-only", action="store_true", help="record every name looked up and host contacted, from set-up to removal")
+    parser.add_argument("--internet", action="store_true", help="with --contacts-only, let the machine reach the internet")
     parser.add_argument("--qemu", type=Path, help="its folder in /nix/store, instead of the one on the PATH")
     parser.add_argument("--podman", type=Path, help="a Podman in /nix/store to copy into the machines")
     parser.add_argument("--images", type=lambda text: Path(text).resolve(), default=Path("target/machines").resolve())
     parser.add_argument("--work", type=Path, help="where to keep the machines' disks while they run")
     parser.add_argument("--system", action="append", choices=sorted(IMAGES))
     args = parser.parse_args()
-    if not args.newer and not (args.address_only or args.requests_only or args.nights_only or args.releases_only):
+    if not args.newer and not (args.address_only or args.requests_only or args.nights_only or args.releases_only or args.contacts_only):
         parser.error("--newer is needed")
     args.qemu = args.qemu or Path(shutil.which("qemu-system-x86_64")).resolve().parents[1]
     args.images.mkdir(parents=True, exist_ok=True)
