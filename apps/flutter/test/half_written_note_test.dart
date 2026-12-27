@@ -120,9 +120,7 @@ void main() {
         await desk.open(tour, note: _note());
         expect(find.textContaining(_back), findsNothing);
         await tester.enterText(_field, _after);
-        await tester.pump(const Duration(milliseconds: 900));
-        expect(desk.kept, isEmpty);
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 20));
         expect(desk.kept.single, containsPair('front', _after));
       });
       expect(desk.sent, isEmpty);
@@ -140,37 +138,29 @@ void main() {
     });
   }
 
-  testWidgets('the words are kept at once when the app goes away', (
-    tester,
-  ) async {
-    final desk = _Desk();
-    await desk.tour(tester, (tour) async {
-      await desk.open(tour, note: _note());
-      await tester.enterText(_field, _after);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      await tester.pump(const Duration(milliseconds: 20));
-      expect(desk.kept.single, containsPair('front', _after));
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    });
-  });
-
-  testWidgets('who writes on without a pause is kept every five seconds', (
-    tester,
-  ) async {
+  testWidgets('every letter is kept as it is written', (tester) async {
     final desk = _Desk();
     await desk.tour(tester, (tour) async {
       await desk.open(tour, note: _note());
       final field = tester.widget<TextField>(_field).controller!;
       for (var letter = 1; letter <= 24; letter++) {
-        field.text = '$_before ${'a' * letter}';
-        await tester.pump(const Duration(milliseconds: 500));
-        final kept = desk.kept.firstOrNull as Map?;
-        expect(kept?['front'], switch (letter) {
-          < 10 => null,
-          < 20 => '$_before ${'a' * 10}',
-          _ => '$_before ${'a' * 20}',
-        }, reason: 'after $letter letters');
+        final now = '$_before ${'a' * letter}';
+        field.text = now;
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(desk.kept.single, containsPair('front', now));
       }
+    });
+  });
+
+  testWidgets('a tap into the text alone keeps nothing', (tester) async {
+    final desk = _Desk();
+    await desk.tour(tester, (tour) async {
+      await desk.open(tour, note: _note());
+      await tester.tap(_field);
+      tester.widget<TextField>(_field).controller!.selection =
+          const TextSelection.collapsed(offset: 2);
+      await tester.pump(const Duration(seconds: 2));
+      expect(desk.kept, isEmpty);
     });
   });
 
@@ -197,7 +187,6 @@ void main() {
           tester.widget<TextField>(_field).controller!.text = text;
       field(_after);
       final save = tester.getCenter(find.text('Save').hitTestable());
-      expect(desk.kept, isEmpty);
       desk.slow = Completer();
       await tester.tapAt(save);
       expect(desk.kept.single, containsPair('front', _after));
