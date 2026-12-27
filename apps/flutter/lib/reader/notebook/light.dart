@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/drawn_by.dart'
+    if (dart.library.js_interop) '../../data/drawn_by_web.dart';
 import '../../kit.dart';
 import '../../ui/ground.dart';
 import '../../ui/paper_glow.dart';
@@ -45,7 +47,12 @@ class NotesLight extends StatelessWidget {
                           duration: motion(context, 500),
                           child: PaperGlow(colors),
                         )
-                      : SilkLight(colors, canvas: canvas, strength: strength),
+                      : SilkLight(
+                          colors,
+                          canvas: canvas,
+                          strength: strength,
+                          still: drawnByProcessor,
+                        ),
                 ),
         ),
       ),
