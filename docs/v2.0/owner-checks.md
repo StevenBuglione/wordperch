@@ -42,6 +42,8 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #409 (Watch films from folders on every device): Play a film, move 10 seconds each way, turn on subtitles and lock the phone. Check the lock screen pauses and resumes it, and that Continue Watching returns to the same place.
 - #409 (Watch films from folders on every device): In Library, open Films & Series and tap the clock. Check Watch History lists that film and a tap opens its page.
 - #432 (Search the library from the Library page on every display): With VoiceOver, open Library, double-tap "Search your library" and type part of a title. The number of books is said by itself. Swiping right from the field goes through authors and series, then the books, then "Look for … in books, notes and chats". Words that aren't there give "No matches for …", said once.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): With VoiceOver, open Library, then Authors. Back, the sort button and the title come first. Touch the letters at the right edge and swipe up: each letter is said and the list follows. In a series each book is said once, with its number, and a missing one at its own place.
+- #376 (Build the new Home, Library, Search, Authors and Series on the phone): On a server with [Robin's big library](../contributing/one-sitting.md#a-big-library-to-scroll-through), flick through All books and Authors and drag down the letters. It never stutters, and `one-sitting frames` gives the numbers.
 
 ## iPad
 

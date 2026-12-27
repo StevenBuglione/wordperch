@@ -541,7 +541,7 @@ class SeriesStacks extends StatelessWidget {
               PhoneText.body.size,
               room: wide,
               weight: FontWeight.w600,
-              lines: 2,
+              lines: largeText(context) ? 4 : 2,
               tracking: -.35,
             ),
             gap(2),

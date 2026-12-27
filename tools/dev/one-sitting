@@ -7,6 +7,8 @@
 
     tools/dev/one-sitting fill --machine "tools/dev/sitting-machine --folder FOLDER" --sign-in FOLDER/private/sign-in.json
     tools/dev/one-sitting asked --machine "…" --sign-in …      how often anything there has asked an AI
+    tools/dev/one-sitting many --machine "…" --sign-in …       add Robin, who has 6,001 books to scroll through
+    tools/dev/one-sitting frames --machine "…" --sign-in …     what each phone measured while scrolling
 
 `fill` puts the same content on the virtual machine that the owner uses with an iPhone and a TV. No WordPerch server that
 somebody reads with is ever touched. See docs/contributing/one-sitting.md.
@@ -19,7 +21,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from one_sitting import almanac, books, place, shelf, site, sounds  # noqa: E402
+from one_sitting import almanac, books, many, place, shelf, site, sounds  # noqa: E402
 
 
 def say(text):
@@ -75,7 +77,9 @@ def up(args):
     place.admin(folder, facts, "init-key")
     code = place.admin(folder, facts, "claim").split()[-1]
     place.start(folder, facts, box.answers)
-    shelf.fill(box, shelf.claim(box, code), folder / "made", say)
+    admin = shelf.claim(box, code)
+    box.stay(admin)
+    shelf.fill(box, admin, folder / "made", say)
     shutil.rmtree(folder / "made")
     say(f"Ready at http://127.0.0.1:{args.port}/reader/ (this computer only).\nThe sign-ins are in {box.kept}.")
 
@@ -90,6 +94,28 @@ def fill(args):
 
 def asked(args):
     say(f"AI requests so far: {shelf.ai_requests(site.Machine(args.machine, args.sign_in))}")
+
+
+def reached(args):
+    """The sitting-machine that was named, or the box."""
+    if args.machine and args.sign_in:
+        return site.Machine(args.machine, args.sign_in)
+    if args.machine or args.sign_in:
+        raise place.Refused("--machine and --sign-in belong together.")
+    folder, _ = held(args)
+    return site.Box(folder)
+
+
+def add_many(args):
+    there = reached(args)
+    with tempfile.TemporaryDirectory(prefix="one-sitting-", dir=args.room) as made:
+        say("Writing the books…")
+        many.write(Path(made) / "many")
+        many.add(there, there.signed_in(), Path(made) / "many", say)
+
+
+def frames(args):
+    say("\n".join(many.measured(reached(args))) or "No device of Robin’s has reported yet. A phone does so every three minutes, and when it goes to the Home Screen.")
 
 
 def held(args):
@@ -132,6 +158,14 @@ def main():
     for each in (two, three):
         each.add_argument("--machine", required=True, help="the sitting-machine command with its --folder, in quotes")
         each.add_argument("--sign-in", type=Path, required=True, help="its private/sign-in.json")
+    four = commands.add_parser("many", help="add Robin, a reader with 6,001 books by 2,301 authors, to a filled server")
+    four.add_argument("--room", type=Path, help="where to make the files first (default: the temporary folder)")
+    four.set_defaults(run=add_many)
+    five = commands.add_parser("frames", help="say how smoothly each phone drew each page, as the phones told the server")
+    five.set_defaults(run=frames)
+    for each in (four, five):
+        each.add_argument("--machine", help="the sitting-machine command with its --folder, in quotes (default: the box)")
+        each.add_argument("--sign-in", type=Path, help="its private/sign-in.json")
     commands.add_parser("status", help="say whether it runs, and where").set_defaults(run=status)
     commands.add_parser("down", help="stop it and delete everything it made").set_defaults(run=down)
     args = parser.parse_args()

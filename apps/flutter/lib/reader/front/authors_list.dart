@@ -277,6 +277,11 @@ class WriterRow extends StatelessWidget {
 
   static bool _large(TextScaler scaler) => scaler.scale(10) > 14;
   static bool _giant(TextScaler scaler) => scaler.scale(17) > 36;
+  static int _standingLines(TextScaler scaler) => _giant(scaler)
+      ? 4
+      : _large(scaler)
+      ? 2
+      : 1;
 
   static double extent(
     TextRuler ruler,
@@ -301,7 +306,7 @@ class WriterRow extends StatelessWidget {
           PhoneText.second.size,
           room: room,
           tracking: -.2,
-          lines: _giant(scaler) ? 2 : 1,
+          lines: _standingLines(scaler),
         );
     return words + 16.5 < 62 ? 62 : words + 16.5;
   }
@@ -345,7 +350,7 @@ class WriterRow extends StatelessWidget {
                   text(
                     line,
                     PhoneText.second.size,
-                    lines: giant ? 2 : 1,
+                    lines: _standingLines(MediaQuery.textScalerOf(context)),
                     color: quiet(context),
                     tracking: -.2,
                   ),
