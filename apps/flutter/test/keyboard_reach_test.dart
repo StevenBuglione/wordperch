@@ -1,7 +1,9 @@
 import 'dart:ui' show Size, Tristate;
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/wide/beside.dart';
 
 import 'support/phone_pages.dart';
 import 'support/phone_tour.dart';
@@ -13,6 +15,44 @@ const _elsewhere = {
   'Focus': 'Space starts and stops it: wide_keys_test',
   'Searching the notebook': 'A phone page. Wide windows search in the notebook',
 };
+
+final _wide = <String, Future<void> Function(PhoneTour tour)>{
+  'Books': (tour) => tour.visit(['library']),
+  'A book’s recap': _room('Recap'),
+  'Who’s who': _room('Who’s who'),
+  'A quiz': _room('Quiz'),
+  'A journal': _journal(const []),
+  'A finished book on one page': (tour) =>
+      _further(tour, 'This book on one page'),
+  'How your notes are kept': (tour) =>
+      _further(tour, 'How your notes are kept'),
+};
+
+Future<void> Function(PhoneTour tour) _room(String part) => (tour) async {
+  await tour.visit(['chats']);
+  await tour.steps(['A World of Tides', part]);
+};
+
+Future<void> Function(PhoneTour tour) _journal(List<String> then) =>
+    (tour) async {
+      await tour.visit(['notebook']);
+      await tour.tapStarting('The River Gate, 7 highlights');
+      await tour.steps(then);
+    };
+
+Future<void> _further(PhoneTour tour, String line) async {
+  await tour.visit(['notebook']);
+  final list = find.descendant(
+    of: find.byType(ListBeside),
+    matching: find.byType(Scrollable),
+  );
+  await tour.tester.scrollUntilVisible(
+    find.text(line),
+    120,
+    scrollable: list.first,
+  );
+  await tour.steps([line]);
+}
 
 List<String> _outOfReach(WidgetTester tester) {
   final missed = <String>[];
@@ -55,7 +95,7 @@ void main() {
       await PhoneTour.run(
         tester,
         (tour) async {
-          await page.open(tour);
+          await (_wide[page.name] ?? page.open)(tour);
           expect(_outOfReach(tester), isEmpty, reason: page.name);
         },
         screen: _screen,
