@@ -818,7 +818,11 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     session.takeHanded = (tv) =>
         unawaited(openHanded(context, session, tv, notesDoors()));
     session
-      ..playRecording = ((book) => unawaited(playRecording(book)))
+      ..playRecording = ((book) {
+        if (listening.saving || door.open) return false;
+        unawaited(playRecording(book));
+        return true;
+      })
       ..openListening = openListening
       ..followRecording = door.follow;
     session.catchUpOn = (book) => unawaited(catchUp(book));
@@ -1323,7 +1327,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     Rect? lifted,
     bool contents = false,
   }) async {
-    if (listening.saving || atBook) return;
+    if (listening.saving || door.open) return;
     bookOpened();
     final same = door.holds(book.id);
     if (listening.item != null && !same) {
@@ -1336,6 +1340,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       final shelved? => routes?.showingBook(shelved.id) ?? false,
       null => false,
     };
+    final within = atBook;
     atBook = true;
     final onward = await door.show(
       context,
@@ -1344,7 +1349,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
       lifted: from == null ? null : lifted,
       contents: contents,
     );
-    atBook = false;
+    atBook = within;
     if (!mounted) return;
     session.refresh();
     if (onward == null) return;
@@ -1390,6 +1395,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
     final departing = same ? listening.take(expanding: true) : null;
     var resume = departing?.voice;
     CatalogBook? current = book;
+    final within = atBook;
     while (mounted && current != null) {
       lastBook = current;
       atBook = true;
@@ -1450,7 +1456,7 @@ class _Workspace extends State<Workspace> implements WorkspaceControl {
           ),
         ),
       );
-      atBook = false;
+      atBook = within;
       resume = null;
       href = null;
       citation = null;

@@ -62,9 +62,7 @@ Display windowDisplay(
   if (width >= 600 && height >= 500 && !(phoneScreen && width < 1100)) {
     return Display('roomy', 'Window', width, height);
   }
-  final short = browser
-      ? width >= 520 && height < 540
-      : width > height && height < 500;
+  final short = width >= 520 && height < (browser ? 540 : 500);
   return Display(short ? 'landscape' : 'phone', 'Window', width, height);
 }
 
