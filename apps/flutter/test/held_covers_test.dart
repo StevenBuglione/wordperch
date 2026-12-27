@@ -77,6 +77,18 @@ void main() {
     expect(server.asked, ['a small', 'a whole']);
   });
 
+  test('two sizes that fail together never wait for each other', () async {
+    final server = _Server()..failing.addAll(CoverSize.values);
+    final small = server.held('a', 100);
+    await Future<void>.delayed(Duration.zero);
+    final both = await Future.wait([
+      small,
+      server.held('a', 900),
+    ]).timeout(const Duration(seconds: 2));
+    expect(both, [null, null]);
+    expect(server.asked, ['a small', 'a whole']);
+  });
+
   test('the cover seen longest ago makes room', () async {
     final server = _Server();
     for (final id in ['a', 'b', 'c', 'a', 'd', 'a', 'b']) {
