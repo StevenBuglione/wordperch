@@ -40,8 +40,9 @@ pub enum Screen {
 pub enum Change {
     Put { list: String, row: Row },
     Set { list: String, before: Row, after: Row },
-    Message(String),
+    Message { text: String, book: Option<String> },
     Join { keep: String, books: Vec<String> },
+    Shelve { shelf: String, book: String },
     Send { to: String, text: String },
 }
 
@@ -142,6 +143,8 @@ pub enum Around<'a> {
     First(&'a Creation),
     Before(&'a Creation),
     May(&'a Creation),
+    Waits(&'a Creation),
+    Found,
     Stopped,
 }
 

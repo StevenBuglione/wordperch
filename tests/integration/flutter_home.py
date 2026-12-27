@@ -12,7 +12,7 @@ import shutil
 
 from browser import expect, sync_playwright
 
-from flutter_reader import accessible, button, click, older_notes, reading_modes, reading_server
+from flutter_reader import NOTE, accessible, button, click, older_notes, reading_modes, reading_server
 
 SIZES = {
     "phone": (402, 874), "small": (360, 800), "landscape": (874, 402),
@@ -180,13 +180,13 @@ def inspect(browser, folder, *, phone, details, library, reader, search, noteboo
                     older_notes(page)
             if notebook:
                 expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
-                expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
+                expect(button(page, NOTE)).to_be_in_viewport()
                 expect(button(page, "Edit note")).to_have_count(0)
                 if not phone and width >= 845 and height >= 525:
                     # There is room for an open note beside the list.
-                    click(page, "Chapter 1 The Lantern")
+                    click(page, NOTE)
                     expect(button(page, "Edit note")).to_be_in_viewport()
-                    expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
+                    expect(button(page, NOTE)).to_be_in_viewport()
                 page.wait_for_timeout(600)
                 assert not errors, errors
                 page.screenshot(path=folder / f"{preset}.png")

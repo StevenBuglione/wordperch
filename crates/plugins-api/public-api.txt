@@ -65,6 +65,7 @@ host::trait Host< D : Db >::fn look_again (& self , id : & str) -> Result < () ,
 host::trait Host< D : Db >::fn looks_up (& self , id : & str) -> Vec < String >
 host::trait Host< D : Db >::fn music (& self , reader : & str) -> Vec < PluginPlayer >
 host::trait Host< D : Db >::fn next_change (& self , seen : Option < u64 >) -> NextChange
+host::trait Host< D : Db >::fn next_films (& self , seen : u64) -> NextChange
 host::trait Host< D : Db >::fn open (folder : PathBuf , services : Self :: Services) -> Result < Self , HostError < D :: Failure > >
 host::trait Host< D : Db >::fn plugin (& self , id : & str) -> Option < Arc < Self :: Running > >
 host::trait Host< D : Db >::fn reconcile (& self) -> impl Future < Output = Result < Vec < PluginInfo > , HostError < D :: Failure > > > + Send

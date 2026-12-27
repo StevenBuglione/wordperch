@@ -74,7 +74,7 @@ A place also names the `version` of the file list it was made from. If files wer
 
 It saves the place every 30 seconds while it plays, on pause, after a move and when it is closed. If the reply is lost, it repeats the same save under the same key.
 
-If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
+If another device is more than 30 seconds further on, the player says which device and when. It stays where it is and saves nothing until the reader chooses. A recording that plays on in the bar or the corner, with its page closed, doesn't ask. It keeps its own place. A device that was behind is saved over. When the app comes back to the front, a paused player asks the server for a further place.
 
 If the server answers `audiobook_changed`, the player loads the file list again. If the file being played is still in the same position, it goes on without a break. If it moved, it is loaded again at the same second. If it is gone, the player goes to the server's place.
 

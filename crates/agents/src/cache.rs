@@ -143,7 +143,7 @@ impl ProgramCache {
     async fn save(&self, pin: &Pin, partial: &Path, received: Received<'_>) -> Result<(), String> {
         let mut downloader = Downloader::new().map_err(|fault| fault.message())?;
         if self.addresses == Addresses::LoopbackForTests {
-            downloader = downloader.allowing_loopback_http_for_tests();
+            downloader = downloader.allowing_loopback_http();
         }
         let file = std::fs::OpenOptions::new()
             .write(true)

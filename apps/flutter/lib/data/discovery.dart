@@ -27,6 +27,10 @@ class Discovery {
       readerName = result.readerName,
       deviceName = result.deviceName,
       noLibrary = result.noLibrary ?? false,
+      lastReadAt = [result.featured, ...?result.reading]
+          .map((book) => book?.lastReadAt)
+          .nonNulls
+          .fold(null, (last, at) => last == null || at > last ? at : last),
       arriving = Arrival.of(
         result.arriving,
         result.arrivingFrom,
@@ -110,6 +114,7 @@ class Discovery {
 
   bool get hasBooks => featured != null || groups.isNotEmpty;
   final String readerName;
+  final int? lastReadAt;
   final String? deviceName;
   final bool canRead, offline, noLibrary;
   final Arrival? arriving;

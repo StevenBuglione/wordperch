@@ -14,7 +14,9 @@ class FilmServer {
   FilmServer({this.films = true, this.series = true, this.art});
   bool films, series;
   final String? art;
-  bool offTv = false;
+  bool offTv = false, remembers = false;
+  int? lastWatched;
+  String? _following;
   String? refuses;
   int refusesWith = 409;
   int _plays = 0;
@@ -316,9 +318,11 @@ class FilmServer {
       ),
       ['continue'] => _say({
         'works': [
+          if (_following case final work?) card(work),
           for (final work in ['lamp', 'brass-3', 'light'])
             if (places[work]?['going'] == true) card(work),
         ],
+        'lastWatchedAt': ?lastWatched,
       }),
       ['works', final work] => _say(_work(work)),
       ['works', final work, 'artwork', final picture] => _drawn(work, picture),
@@ -381,7 +385,25 @@ class FilmServer {
   http.Response _report(String play, Json sent) {
     if (forgotten.contains(play)) return http.Response('', 404);
     reports.add((play, sent));
+    if (remembers) _remember(play.split('-').sublist(1).reversed.skip(1), sent);
     return http.Response('', 204);
+  }
+
+  void _remember(Iterable<String> work, Json sent) {
+    final at = (sent['positionMs'] as int) ~/ _minute;
+    final whole = (sent['durationMs'] as int) ~/ _minute;
+    final over = at * 100 >= whole * 95;
+    places[work.toList().reversed.join('-')] = _place(
+      over ? 0 : at,
+      whole,
+      watched: over,
+      device: 'iPhone',
+    );
+    final number = int.tryParse(work.first);
+    _following = over && number != null ? 'brass-${number + 1}' : null;
+    lastWatched = over && _following == null
+        ? null
+        : DateTime.now().millisecondsSinceEpoch ~/ 1000;
   }
 
   http.Response _watched(String work, Json sent) {

@@ -13,6 +13,7 @@ import 'components.dart';
 import 'composer/book_chat.dart';
 import 'couch/side.dart';
 import 'couch/xray.dart';
+import 'first_met.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
@@ -182,10 +183,10 @@ class _GuideState extends State<_Guide> {
       return '$part · ${words.readerXrayLineSoFar(total, total)}';
     }
     final first = entry['firstChapter'] as int;
-    return switch (chapterCalled(widget.reader, first).number) {
-      final number? => words.readerXrayMentionsFirst(total, total, number),
-      null => words.readerXrayMentions(total, total),
-    };
+    final called = first > 0
+        ? chapterCalled(widget.reader, first).number
+        : null;
+    return metInBook(words, total, called);
   }
 
   @override

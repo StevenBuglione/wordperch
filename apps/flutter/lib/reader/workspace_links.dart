@@ -88,6 +88,16 @@ class WorkspaceLinks {
     return null;
   }
 
+  Future<CatalogBook> _pageOf(String id) async {
+    try {
+      return await session.catalog.book(id);
+    } on ApiFailure catch (missing) {
+      if (missing.status != 404) rethrow;
+      final known = await session.catalog.details(id);
+      return CatalogBook.fromJson(known['book'] as Json);
+    }
+  }
+
   Future<void> visit(
     ReaderLocation route, {
     String? scan,
@@ -167,7 +177,9 @@ class WorkspaceLinks {
         case 'reader':
         case 'listen':
           if (id == null) return;
-          final book = await session.catalog.book(id);
+          final book = route.key == 'book'
+              ? await _pageOf(id)
+              : await session.catalog.book(id);
           if (!active()) return;
           if (route.key == 'book') {
             open(book);

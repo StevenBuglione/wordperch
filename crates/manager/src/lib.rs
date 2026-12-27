@@ -15,6 +15,7 @@ mod layout;
 mod lock;
 mod operation;
 mod record;
+pub mod releases;
 mod remove;
 mod requests;
 mod rollback;
@@ -31,6 +32,7 @@ mod told;
 mod uninstall;
 mod units;
 mod update;
+pub mod web;
 
 use std::io;
 use std::path::PathBuf;

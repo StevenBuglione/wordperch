@@ -240,6 +240,32 @@ fn numbered<'a>(db: &Connection, edition: &str, sections: &'a [String], number: 
     })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Called {
+    Number(i32),
+    Name(String),
+    Later,
+}
+
+pub(super) fn called<C: crate::Config>(
+    db: &Connection,
+    reader: &str,
+    edition: &str,
+    place: &Place,
+) -> Result<Option<Called>> {
+    if let Some(number) = C::Printed::chapter_at(db, edition, &place.href, place.offset)? {
+        return Ok(Some(Called::Number(number)));
+    }
+    if ahead::<C>(db, reader, edition, place)? {
+        return Ok(Some(Called::Later));
+    }
+    let edition = edition.to_owned();
+    let mut stretches = C::Printed::stretches(db, std::slice::from_ref(&edition))?;
+    let mut within = stretches.remove(&edition).unwrap_or_default().into_iter();
+    let here = within.rfind(|one| one.href == place.href && one.offset <= place.offset);
+    Ok(here.and_then(|one| one.title).map(Called::Name))
+}
+
 pub(super) fn ahead<C: crate::Config>(db: &Connection, reader: &str, edition: &str, place: &Place) -> Result<bool> {
     let reach = C::Evidence::confirmed_reach(db, reader, edition)?;
     let hrefs = C::Position::section_hrefs(db, edition)?;

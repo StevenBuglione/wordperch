@@ -35,6 +35,40 @@ class FilmScreen extends StatelessWidget {
   };
 }
 
+class FilmFace extends StatelessWidget {
+  const FilmFace(this.player, {super.key});
+  final FilmPlayer player;
+
+  static double shapeOf(FilmPlayer player) => switch (player) {
+    InlineFilmPlayer(:final film?) when film.value.isInitialized =>
+      film.value.aspectRatio,
+    _ => 16 / 9,
+  };
+
+  @override
+  Widget build(BuildContext context) => switch (player) {
+    final InlineFilmPlayer inline => ListenableBuilder(
+      listenable: inline,
+      builder: (context, _) {
+        final film = inline.film;
+        if (film == null || !film.value.isInitialized) {
+          return const SizedBox.expand();
+        }
+        return FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: 1000 * film.value.aspectRatio,
+            height: 1000,
+            child: VideoPlayer(film),
+          ),
+        );
+      },
+    ),
+    _ => const CustomPaint(size: Size.infinite, painter: FilmOpening(1)),
+  };
+}
+
 class FilmLine extends StatelessWidget {
   const FilmLine(this.line, this.size, {super.key});
   final String line;

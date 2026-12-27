@@ -52,6 +52,12 @@ pub struct Listed {
     pub program: bool,
 }
 
+impl Database {
+    pub(crate) fn opens(self, database: Option<u64>) -> bool {
+        database.is_none_or(|version| (self.oldest..=self.newest).contains(&version))
+    }
+}
+
 #[derive(Deserialize)]
 struct Format {
     format: u32,
@@ -134,7 +140,7 @@ impl Manifest {
     }
 
     pub fn opens(&self, database: Option<u64>) -> bool {
-        database.is_none_or(|version| (self.database.oldest..=self.database.newest).contains(&version))
+        self.database.opens(database)
     }
 
     pub(crate) fn listed(&self, path: &str) -> Option<&Listed> {

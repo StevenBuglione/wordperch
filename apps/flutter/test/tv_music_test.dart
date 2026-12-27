@@ -3,8 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/reader/couch/music.dart';
 import 'package:wordperch_playground/reader/couch/talk_page.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/listening/heard_page.dart';
+import 'package:wordperch_playground/reader/music/reading_music.dart';
 import 'package:wordperch_playground/reader/tv/panel.dart';
+import 'package:wordperch_playground/reader/workspace.dart';
 
+import 'support/audiobook.dart';
 import 'support/couch.dart';
 import 'support/music.dart';
 import 'support/phone_tour.dart';
@@ -76,6 +81,44 @@ void main() {
     await sofa.tour.settle(10);
     expect(music.on, isFalse);
   });
+
+  testWidgets(
+    'More has the music that plays under a recording',
+    (tester) => TvSofa.run(tester, (sofa) async {
+      final session =
+          (tester.state(find.byType(Workspace)) as dynamic).session
+              as LibrarySession;
+      session.music.makeOutput = FakeOutput.new;
+      final (book, _) = await openRecording(AudiobookServer());
+      final music = ReadingMusic(
+        session,
+        book,
+        book.id,
+        words: (next: 'Next', play: 'Play', pause: 'Pause', heading: 'Music'),
+      );
+      session.playRecording!(book);
+      await sofa.tour.settle(40);
+      expect(find.byType(HeardPage), findsOneWidget);
+      expect(music.playing, isTrue);
+      if (book.playing) await sofa.press(ok);
+      await sofa.press(down);
+      await sofa.press(right, 2);
+      await sofa.press(down);
+      List<String> lit() => Couch(tester).lit;
+      for (var i = 0; i < 4 && lit().single != 'Music'; i++) {
+        await sofa.press(right);
+      }
+      expect(lit(), ['Music']);
+      await sofa.press(ok);
+      await sofa.tour.settle(20);
+      expect(find.byType(CouchMusic), findsOneWidget);
+      expect(lit(), ['Pause music']);
+      await sofa.press(ok);
+      expect(music.playing, isFalse);
+      tester.widget<HeardPage>(find.byType(HeardPage)).close();
+      await sofa.tour.settle(20);
+    }, music: RecordedMusic(step: 'on')),
+  );
 
   sofa('music is chosen for a book that has none', step: 'choose', (
     sofa,

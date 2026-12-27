@@ -15,6 +15,10 @@ The command, the server's admin pages and this page take their problems from one
 | `bundle_too_new` | The bundle uses a format this manager doesn't know. Use the manager that comes inside the bundle. |  | No | No | 3 |
 | `bundle_older` | The bundle is older than the version installed. An update only goes forward. | `wordperch rollback` | No | No | 3 |
 | `bundle_cant_open_data` | Your data was last used by a version whose database this bundle can't open. |  | No | No | 3 |
+| `version_blocked` | WordPerch's signed list of releases says not to use this version. Take a newer one. | `wordperch updates` | No | No | 3 |
+| `release_missing` | The list of releases names no such version for this computer. Without --version, the newest one is used. |  | No | No | 3 |
+| `release_list_refused` | The list isn't signed with a key this installation trusts, it was changed, or an older one was sent again. Nothing was installed. |  | Yes | Yes | 3 |
+| `releases_unreachable` | The page with the releases didn't answer, or the download stopped or doesn't match the signed list. Nothing was changed. |  | Yes | No | 4 |
 | `key_unreadable` | The key file isn't a cosign public key (ECDSA P-256). |  | No | No | 3 |
 | `not_installed` | WordPerch isn't installed in this folder. | `wordperch install --file <bundle>` | No | No | 4 |
 | `other_version_installed` | Another version is installed here already. Installing never replaces one. | `wordperch update --file <bundle>` | No | No | 4 |

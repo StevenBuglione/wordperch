@@ -10,6 +10,7 @@ use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::query::{Book, Brief, Query, View};
 use wordperch_library_api::catalog::states::{BookState, States as _};
 use wordperch_library_api::cover_checks::{CoverChecks as _, CoverState};
+use wordperch_library_api::events::{BOOK_ADDED, BOOK_FINISHED};
 use wordperch_library_api::highlights::Highlights as _;
 use wordperch_library_api::shelves::{Shelf, Shelves as _};
 use wordperch_store::{Connection, Error, Result};
@@ -89,6 +90,10 @@ fn narrowed(query: Query, only: &[Only], states: &States, pace: i64) -> Query {
             Value::Number(number) => number,
             Value::Text(_) | Value::Day(_) | Value::YesNo(_) | Value::Book(_) => 0,
         };
+        if let (Value::Book(book), "book", How::Is) = (&test.value, test.field.as_str(), test.how) {
+            query.only = Some(both(query.only.take(), std::slice::from_ref(book)));
+            continue;
+        }
         match (test.field.as_str(), test.how, said) {
             ("state", How::Is, "not-started") => query.except = Some(either(query.except.take(), &started)),
             ("state", How::Is, "reading") => query.only = Some(both(query.only.take(), &read.reading)),
@@ -125,6 +130,12 @@ fn number(row: &mut Row, name: &str, value: i64) {
 
 pub(super) const fn minutes(words: i64, pace: i64) -> i64 {
     (words + pace - 1) / pace
+}
+
+fn of_book(book: String) -> Row {
+    let mut row = Row::default();
+    row.values.insert("book".to_owned(), Value::Book(book));
+    row
 }
 
 fn book_row(book: &Book, state: Option<&BookState>, pace: i64) -> Row {
@@ -217,10 +228,23 @@ impl<'a, S: Services> Own<'a, S> {
         Ok(self.shelves.get_or_init(|| all))
     }
 
-    pub(super) fn collections(&self) -> Result<Vec<Collection>> {
+    fn holds(kind: ChoiceKind, shelf: &Shelf) -> bool {
+        match kind {
+            ChoiceKind::Collection => !shelf.smart(),
+            ChoiceKind::OwnCollection => shelf.mine && !shelf.smart(),
+            ChoiceKind::Shelf
+            | ChoiceKind::Book
+            | ChoiceKind::Connection
+            | ChoiceKind::Minutes
+            | ChoiceKind::Number
+            | ChoiceKind::Weekday => true,
+        }
+    }
+
+    pub(super) fn collections(&self, kind: ChoiceKind) -> Result<Vec<Collection>> {
         let read = &self.states()?.read;
         let mut all = Vec::new();
-        for shelf in self.shelves()? {
+        for shelf in self.shelves()?.iter().filter(|shelf| Self::holds(kind, shelf)) {
             let sorted = Query {
                 sort: "shelf".to_owned(),
                 ..Query::default()
@@ -277,9 +301,44 @@ impl<'a, S: Services> Own<'a, S> {
         Ok(all)
     }
 
+    pub(super) fn lately(&self, kind: &str, most: usize) -> Result<Vec<Row>> {
+        let ids: Vec<String> = match kind {
+            BOOK_FINISHED => {
+                let states = self.states()?;
+                let when = |book: &String| states.all.get(book).map_or(0, |state| state.recency);
+                let mut finished = states.read.finished.clone();
+                finished.sort_by_key(|book| std::cmp::Reverse(when(book)));
+                finished.truncate(most);
+                finished
+            }
+            BOOK_ADDED => {
+                let query = Query {
+                    limit: i64::try_from(most).unwrap_or(i64::MAX),
+                    ..Query::default()
+                };
+                let found = S::LibraryCatalogQuery::view_books(self.view, self.db, &query)?.rows;
+                found.into_iter().map(|book| book.id).collect()
+            }
+            _ => Vec::new(),
+        };
+        let known = self.named(&ids)?;
+        Ok(ids
+            .into_iter()
+            .filter(|id| known.contains_key(id))
+            .map(of_book)
+            .collect())
+    }
+
+    pub(super) fn happened(&self, kind: &str, book: &str) -> Result<Option<Row>> {
+        let book = book.to_owned();
+        let known = matches!(kind, BOOK_FINISHED | BOOK_ADDED) && !self.named(std::slice::from_ref(&book))?.is_empty();
+        Ok(known.then(|| of_book(book)))
+    }
+
     fn books(&self, asked: &Wanted<'_>) -> Result<Vec<Row>> {
         let states = self.states()?;
         let all = Query {
+            sort: if asked.shelf.is_some() { "shelf" } else { "added" }.to_owned(),
             limit: i64::try_from(limits::LOOKED).unwrap_or(i64::MAX),
             ..Query::default()
         };
@@ -289,8 +348,14 @@ impl<'a, S: Services> Own<'a, S> {
         };
         let query = narrowed(within, &asked.only, states, self.pace);
         let found = S::LibraryCatalogQuery::view_books(self.view, self.db, &query)?.rows;
-        let row = |book: &Book| book_row(book, states.all.get(&book.id), self.pace);
-        Ok(found.iter().map(row).collect())
+        let row = |(place, book): (i64, &Book)| {
+            let mut row = book_row(book, states.all.get(&book.id), self.pace);
+            if asked.shelf.is_some() {
+                number(&mut row, "shelf-place", place);
+            }
+            row
+        };
+        Ok((1..).zip(&found).map(row).collect())
     }
 
     pub(super) fn highlights(&self, most: usize) -> Result<Vec<Row>> {
@@ -341,8 +406,9 @@ impl<S: Services> Library for Own<'_, S> {
 
     fn still_there(&self, choice: ChoiceKind, chosen: &Value) -> bool {
         match (choice, chosen) {
-            (ChoiceKind::Shelf, Value::Text(id)) => {
-                let found = self.shelves().map(|all| all.iter().any(|shelf| shelf.id == *id));
+            (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection, Value::Text(id)) => {
+                let ours = |shelf: &Shelf| shelf.id == *id && Self::holds(choice, shelf);
+                let found = self.shelves().map(|all| all.iter().any(ours));
                 self.or_failed(found)
             }
             (ChoiceKind::Book, Value::Book(id)) => {
@@ -350,7 +416,14 @@ impl<S: Services> Library for Own<'_, S> {
                 self.or_failed(found.map(|found| found.contains_key(id)))
             }
             (ChoiceKind::Minutes | ChoiceKind::Number | ChoiceKind::Weekday, _) => true,
-            (ChoiceKind::Shelf | ChoiceKind::Book | ChoiceKind::Collection | ChoiceKind::Connection, _) => false,
+            (
+                ChoiceKind::Shelf
+                | ChoiceKind::Book
+                | ChoiceKind::Collection
+                | ChoiceKind::OwnCollection
+                | ChoiceKind::Connection,
+                _,
+            ) => false,
         }
     }
 }

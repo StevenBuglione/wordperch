@@ -1,16 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
-import '../ui/faded_picture.dart';
 import '../ui/menu_hold.dart';
 import '../ui/menu_look.dart';
 import '../ui/wp_glyph.dart';
-import 'facts.dart';
 import 'held_book.dart';
 import 'held_catch_up.dart';
+import 'held_parts.dart';
 import 'held_title.dart';
 import 'i18n/language.dart';
-import 'player_seat.dart';
 
 abstract final class HeldCardSize {
   static const corner = 31.0;
@@ -68,7 +66,7 @@ class HeldCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Arriving(
+        HeldArriving(
           shown,
           const Interval(.12, .55),
           from: (at) => settle(at) - Offset(across * (1 - at), 0),
@@ -77,7 +75,7 @@ class HeldCard extends StatelessWidget {
               ? _Head(facts, open, key: head)
               : HeldTitle(facts, open, key: head),
         ),
-        _Arriving(
+        HeldArriving(
           shown,
           const Interval(.2, .7),
           from: settle,
@@ -85,7 +83,7 @@ class HeldCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Rule(),
+                const HeldRule(),
                 if (!large && ways.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -103,7 +101,7 @@ class HeldCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const _Rule(),
+                  const HeldRule(),
                 ],
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
@@ -113,10 +111,11 @@ class HeldCard extends StatelessWidget {
                       if (facts.catchUp case final catchUp?)
                         CatchUpChoice(catchUp.about, () => leave(catchUp.open)),
                       for (final move in rows)
-                        _Row(
-                          move,
+                        HeldLine(
+                          _named(context.words, move),
+                          _mark(move),
+                          () => choose(move),
                           chosen: move.way == facts.way,
-                          run: () => choose(move),
                         ),
                     ],
                   ),
@@ -150,50 +149,6 @@ IconData _mark(HeldMove move) => switch (move) {
   HeldMove.tv => Icons.tv,
 };
 
-class _Arriving extends StatelessWidget {
-  const _Arriving(
-    this.shown,
-    this.part, {
-    required this.from,
-    required this.child,
-    this.picture = false,
-  });
-  final Animation<double> shown;
-  final Interval part;
-  final Offset Function(double shown) from;
-  final bool picture;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: shown,
-    child: child,
-    builder: (_, child) {
-      final seen = part.transform(shown.value.clamp(0, 1));
-      final moved = Transform.translate(
-        offset: from(shown.value),
-        child: child,
-      );
-      return picture
-          ? FadedPicture(seen, child: moved)
-          : Opacity(opacity: seen, child: moved);
-    },
-  );
-}
-
-class _Rule extends StatelessWidget {
-  const _Rule();
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: SizedBox(
-      height: .66,
-      child: ColoredBox(color: Tones.of(context).ink.withValues(alpha: .16)),
-    ),
-  );
-}
-
 class _Head extends StatelessWidget {
   const _Head(this.facts, this.open, {super.key});
   final HeldBook facts;
@@ -201,81 +156,19 @@ class _Head extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.words, large = MenuLook.of(context).large;
+    final w = context.words;
     return ListenableBuilder(
       listenable: facts.changes ?? kAlwaysDismissedAnimation,
-      builder: (context, _) {
-        final detail = facts.told(w).join(', ');
-        return Press(
-          '${w.readerHoldOpen(facts.book.title)}, $detail',
-          open,
-          Container(
-            constraints: const BoxConstraints(minHeight: HeldCardSize.head),
-            padding: EdgeInsetsDirectional.fromSTEB(
-              PlayerSeat.wordsOf(heard: facts.heard),
-              14,
-              14,
-              14,
-            ),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      text(
-                        facts.book.title,
-                        17,
-                        weight: FontWeight.w600,
-                        height: 1.2,
-                        tracking: -.32,
-                        lines: large ? 4 : 2,
-                      ),
-                      Facts(
-                        facts.detail?.call(w) ?? const [],
-                        15,
-                        height: 1.25,
-                        tracking: -.2,
-                        lines: large ? 4 : 2,
-                        color: GlassSurface.quiet(
-                          context,
-                          Tones.of(context).coverCaption,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                WpGlyph(
-                  Icons.keyboard_arrow_up,
-                  size: 24 * MenuLook.of(context).marks,
-                  color: GlassSurface.quiet(
-                    context,
-                    Tones.of(context).coverCaption,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          grow: false,
-          radius: HeldCardSize.corner,
-        );
-      },
+      builder: (context, _) => HeldHead(
+        facts.title,
+        facts.detail?.call(w) ?? const [],
+        spoken: '${w.readerHoldOpen(facts.title)}, ${facts.told(w).join(', ')}',
+        start: facts.seat.card.right + HeldCardSize.beside,
+        open: open,
+      ),
     );
   }
 }
-
-Decoration? _chosen(BuildContext context, {required bool chosen}) =>
-    chosen && Tones.of(context) == Tones.contrast
-    ? ShapeDecoration(
-        shape: RoundedSuperellipseBorder(
-          side: const BorderSide(color: Colors.white, width: 1.5),
-          borderRadius: BorderRadius.circular(MenuLook.round),
-        ),
-      )
-    : null;
 
 class _Way extends StatelessWidget {
   const _Way(this.move, {required this.chosen, required this.run});
@@ -295,7 +188,7 @@ class _Way extends StatelessWidget {
         run,
         child: Container(
           height: 64,
-          decoration: _chosen(context, chosen: chosen),
+          decoration: heldChoice(context, chosen: chosen),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: 5,
@@ -316,45 +209,4 @@ class _Way extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.move, {required this.chosen, required this.run});
-  final HeldMove move;
-  final bool chosen;
-  final VoidCallback run;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    selected: chosen,
-    child: MenuChoice(
-      _named(context.words, move),
-      run,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 46),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: _chosen(context, chosen: chosen),
-        child: Row(
-          spacing: 14,
-          children: [
-            WpGlyph(
-              _mark(move),
-              size: MenuLook.mark * MenuLook.of(context).marks,
-              color: chosen
-                  ? GlassSurface.selection(context)
-                  : Tones.of(context).ink,
-            ),
-            Expanded(
-              child: text(
-                _named(context.words, move),
-                MenuLook.words,
-                tracking: -.25,
-                color: chosen ? GlassSurface.selection(context) : white,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

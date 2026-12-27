@@ -166,6 +166,10 @@ impl wordperch_video_api::Watching<Sqlite> for Video {
         watching::going(db, viewer, most)
     }
     #[inline]
+    fn last_watched(db: &Connection, viewer: Viewer<'_>, first: &Card) -> Result<Option<i64>> {
+        watching::last_watched(db, viewer.reader, &first.work)
+    }
+    #[inline]
     fn after(db: &Connection, viewer: Viewer<'_>, episode: &str) -> Result<Option<Card>> {
         watching::after(db, viewer, episode)
     }

@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use rusqlite::types::Value;
-use rusqlite::{Connection, ErrorCode, params_from_iter};
+use rusqlite::{Connection, ErrorCode, Statement, params_from_iter};
 
 use super::WritesError;
 use super::query::{columns_of, joined};
@@ -38,17 +40,24 @@ const ADDED: [Added; 13] = [
 ];
 
 pub(super) fn carry(db: &Connection) -> Result<(), WritesError> {
-    db.execute_batch("CREATE TEMP TABLE known_series AS SELECT id FROM main.library_series")?;
+    let known: HashSet<String> = ids(db.prepare("SELECT id FROM library_series")?)?;
     for part in &ADDED {
         copy(db, part)?;
     }
-    db.execute_batch(
-        "DELETE FROM main.library_series WHERE id NOT IN (SELECT id FROM temp.known_series)
-           AND id NOT IN (SELECT work_id FROM main.library_copy)
-           AND id NOT IN (SELECT series_id FROM main.reading_edition);
-         DROP TABLE temp.known_series",
-    )?;
+    let empty: Vec<String> = ids(db.prepare(
+        "SELECT id FROM library_series WHERE id NOT IN (SELECT work_id FROM library_copy)
+           AND id NOT IN (SELECT series_id FROM reading_edition)",
+    )?)?;
+    let mut delete = db.prepare("DELETE FROM library_series WHERE id=?")?;
+    for series in empty.iter().filter(|id| !known.contains(*id)) {
+        delete.execute([series])?;
+    }
     Ok(())
+}
+
+fn ids<C: FromIterator<String>>(mut statement: Statement<'_>) -> Result<C, WritesError> {
+    let found = statement.query_map([], |row| row.get(0))?;
+    Ok(found.collect::<rusqlite::Result<C>>()?)
 }
 
 fn copy(db: &Connection, part: &Added) -> Result<(), WritesError> {

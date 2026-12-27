@@ -98,6 +98,7 @@ const THE_SERVERS_OWN: &[&str] = &[
     "the video plugins that were asked",
     "versions the owner turned down",
     "what each source said about a book",
+    "what a helper still has to be told",
 ];
 
 fn now() -> String {

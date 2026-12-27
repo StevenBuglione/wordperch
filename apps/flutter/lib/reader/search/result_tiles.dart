@@ -13,6 +13,7 @@ import '../book_year.dart';
 import '../components.dart';
 import '../cover_press.dart';
 import '../cover_slot.dart';
+import '../first_met.dart';
 import '../front/parts.dart' show readingGold;
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -308,14 +309,14 @@ class PersonMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, w = context.words;
-    final book = item['bookTitle'],
-        chapter = item['firstChapter'],
-        count = item['mentions'] ?? 1;
     return MatchTile(
       item['name'] as String,
-      count == 1
-          ? w.librarySearchPersonOnce(book, chapter)
-          : w.librarySearchPersonTimes(book, chapter, count),
+      metInSearch(
+        w,
+        item['bookTitle'] as String,
+        item['mentions'] as int? ?? 1,
+        item['firstChapter'],
+      ),
       CircleAvatar(
         radius: tv ? 30 : 20,
         backgroundColor: glass,

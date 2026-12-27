@@ -78,6 +78,45 @@ void main() {
     expect(tour.labels, contains('More to try'));
   });
 
+  _tour('a collection is asked for before it can be kept', (
+    tour,
+    helpers,
+  ) async {
+    await _list(tour);
+    await tour.tap('Read in order');
+    expect(tour.labels, contains('Which collection?'));
+    expect(tour.labels, isNot(contains('Keep')));
+    await tour.tap('Rainy days, 6 books');
+    expect(tour.labels, contains('Which collection: Rainy days'));
+    await tour.tap('Keep');
+    expect(find.byType(HelperPage), findsOneWidget);
+    await _back(tour);
+    expect(tour.labels, contains('Read in order, When you finish a book'));
+  });
+
+  _tour('a new book it would have noticed is shown first', (
+    tour,
+    helpers,
+  ) async {
+    await _list(tour);
+    await tour.tap('More by writers I like');
+    expect(find.text('It would have found'), findsOneWidget);
+    await tour.tap('Keep');
+    expect(find.byType(HelperPage), findsOneWidget);
+  });
+
+  _tour('a finished book put in a collection is taken back', (
+    tour,
+    helpers,
+  ) async {
+    helpers.keep('keep-finished');
+    await _list(tour);
+    await tour.tapStarting('Keep what I finish');
+    await tour.tap('Changes');
+    await tour.tap('Take it back');
+    expect(tour.labels, contains('Taken back'));
+  });
+
   _tour('a helper is pressed, taken back, paused and removed', (
     tour,
     helpers,
@@ -276,11 +315,18 @@ void main() {
       tour,
       helpers,
     ) async {
-      for (final one in ['sunday-pick', 'morning-line', 'nearly-done']) {
+      for (final one in SampleHelpers.all) {
         helpers.keep(one);
       }
       await _list(tour);
-      for (final name in ['Sunday pick', 'A line', 'Nearly done']) {
+      for (final name in [
+        'Sunday pick',
+        'A line',
+        'Nearly done',
+        'Read in order',
+        'More by writers',
+        'Keep what I finish',
+      ]) {
         await tour.tapStarting(name);
         await tour.tap('Changes');
         await _back(tour);

@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import 'data/agent_link.dart';
 import 'data/api.dart';
+import 'data/built_from.dart';
 import 'data/device_screen.dart';
 import 'data/location.dart';
 import 'data/reader_link.dart';
@@ -32,6 +33,7 @@ import 'ui/steady_semantics.dart';
 Future<void> main() => startReader();
 
 Future<void> startReader({Widget Function(Widget)? wrap}) async {
+  web.document.documentElement?.setAttribute('data-code', builtFrom);
   final here = Uri.base;
   final history = WebHistory();
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');

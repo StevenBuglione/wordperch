@@ -15,6 +15,7 @@ import '../../device_style.dart';
 import '../../i18n/language.dart';
 import '../../library_notice.dart';
 import '../../library_session.dart';
+import '../../loan_actions.dart';
 import '../../plugins/views.dart';
 import '../../shelves.dart';
 import '../../watch/couch_rows.dart';
@@ -189,10 +190,12 @@ class _CouchHomeState extends State<CouchHome> {
           ),
         for (final (:title, :books) in _all)
           if (books.length < _least)
-            for (final book in books) (book: book, reason: title),
+            for (final book in books)
+              (book: book, reason: borrowedLine(context, book) ?? title),
         for (final (:title, :books) in _all)
           if (books.length >= _least)
-            for (final book in books.take(2)) (book: book, reason: title),
+            for (final book in books.take(2))
+              (book: book, reason: borrowedLine(context, book) ?? title),
         for (final book in home.titles.take(HomeShelf.most))
           (book: book, reason: words.libraryInYourLibrary),
       ])

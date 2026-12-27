@@ -3,6 +3,7 @@
 mod changing;
 mod due;
 mod examples;
+mod noticing;
 mod private;
 mod running;
 
@@ -78,7 +79,10 @@ pub(crate) fn picked(book: &str) -> Outcome {
     let list = "picks".to_owned();
     Outcome::Ran(vec![
         Change::Put { list, row },
-        Change::Message(format!("Today: {book}.")),
+        Change::Message {
+            text: format!("Today: {book}."),
+            book: None,
+        },
     ])
 }
 

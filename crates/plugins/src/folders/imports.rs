@@ -170,6 +170,9 @@ impl wit::Host for State {
         if kept.map_err(failed)? > 0 && progress.waiting > 0 && problem.is_none() {
             self.env.unfinished.store(true, Ordering::Release);
         }
+        if let Some(films) = &self.env.films {
+            films.tell();
+        }
         Ok(())
     }
 }

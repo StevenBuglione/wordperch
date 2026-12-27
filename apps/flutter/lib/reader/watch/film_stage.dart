@@ -1,0 +1,105 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../ui/faded_glass.dart';
+import '../portrait_dock.dart';
+import 'film_route.dart';
+import 'film_seat.dart';
+
+class FilmStage extends StatelessWidget {
+  const FilmStage({
+    required this.shape,
+    required this.picture,
+    required this.still,
+    required this.touch,
+    required this.over,
+    super.key,
+  });
+  final double shape;
+  final Widget picture, still;
+  final Widget touch;
+  final List<Widget> over;
+
+  static const _ground = Interval(0, .7);
+  static const _controls = Interval(.6, 1);
+
+  static Rect _full(Size screen, double shape) => Alignment.center.inscribe(
+    applyBoxFit(BoxFit.contain, Size(shape, 1), screen).destination,
+    Offset.zero & screen,
+  );
+
+  static Rect _low(BuildContext context, Size screen) {
+    final size = FilmFrame.tall(PortraitDock.seat.height);
+    final floor = PortraitDock.floor(MediaQuery.paddingOf(context).bottom);
+    return Rect.fromCenter(
+      center: Offset(
+        screen.width / 2,
+        screen.height - floor - PortraitDock.expanded + PortraitDock.height / 2,
+      ),
+      width: size.width,
+      height: size.height,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = FilmRoute.of(context);
+    final screen = MediaQuery.sizeOf(context);
+    final full = _full(screen, shape);
+    return AnimatedBuilder(
+      animation: route?.animation ?? kAlwaysCompleteAnimation,
+      builder: (context, _) {
+        final flies = route != null && route.flies;
+        final shown = flies ? route.animation!.value.clamp(0.0, 1.0) : 1.0;
+        final seat = shown < 1 ? route!.seats.place : null;
+        final place = shown == 1
+            ? full
+            : Rect.lerp(seat ?? _low(context, screen), full, shown)!;
+        final corner =
+            math.min(place.height, FilmFrame.tall(56).height) *
+            FilmFrame.corner *
+            (1 - shown);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            BesideGlass(
+              Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: Colors.black.withValues(
+                      alpha: _ground.transform(shown),
+                    ),
+                  ),
+                  Positioned.fromRect(
+                    rect: place,
+                    child: Opacity(
+                      opacity: shown < 1 && seat == null ? shown : 1,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(corner),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            picture,
+                            if (shown < 1)
+                              Opacity(opacity: 1 - shown, child: still),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            touch,
+            FadedGlass(
+              _controls.transform(shown),
+              child: Stack(fit: StackFit.expand, children: over),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

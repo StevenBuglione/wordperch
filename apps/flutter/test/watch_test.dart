@@ -657,7 +657,7 @@ void main() {
 
     _visit('opens a series at the episode to watch', (scene) async {
       await scene.film('brass');
-      await scene.tour.tapStarting('Resume S1 E3');
+      await scene.tour.tapStarting('Resume S1, E3');
       expect(scene.player.opened.single.path, endsWith('brass-3.mp4'));
     });
 

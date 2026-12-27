@@ -2,6 +2,8 @@ use wordperch_core::db::Db;
 
 pub const CHAPTER_COMPLETED: &str = "chapter.completed";
 
+pub const BOOK_ADDED: &str = "book.added";
+
 pub const BOOK_FINISHED: &str = "book.finished";
 
 #[derive(Debug, Clone, Copy)]
