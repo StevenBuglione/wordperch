@@ -69,19 +69,31 @@ PhonePage _page(String name, [List<String> then = const []]) =>
       await tour.steps(['Details', 'Film or series', ...then]);
     }, replies: _linked);
 
-PhonePage _watch(String name, [List<String> then = const []]) =>
-    PhonePage(name, (tour) async {
-      await tour.visit(['library']);
-      await tour.tap('Films & Series');
-      for (final step in then) {
-        await tour.tapStarting(step);
-      }
-    }, replies: FilmServer().replies);
+PhonePage _watch(
+  String name, {
+  List<String> then = const [],
+  FilmServer? server,
+}) => PhonePage(name, (tour) async {
+  await tour.visit(['library']);
+  await tour.tap('Films & Series');
+  for (final step in then) {
+    await tour.tapStarting(step);
+  }
+  await tour.settle(20);
+}, replies: (server ?? FilmServer()).replies);
+
+FilmServer _watched() => FilmServer()
+  ..seen.addAll([
+    for (var day = 24; day > 12; day--)
+      (day.isEven ? 'lamp' : 'brass-3', DateTime(2026, 12, day, 20)),
+  ]);
 
 final filmPages = [
   _watch('Films and series'),
-  _watch('A film', ['The Lamp Room']),
-  _watch('A series', ['The Brass Hour']),
+  _watch('A film', then: ['The Lamp Room']),
+  _watch('A series', then: ['The Brass Hour']),
+  _watch('Watch history', then: ['Watch History'], server: _watched()),
+  _watch('Watch history with no film yet', then: ['Watch History']),
   _page('The film of a book'),
   _page('Find the film of a book', ['Choose another']),
   _page('Type in the film of a book', ['Choose another', 'Type it in']),
