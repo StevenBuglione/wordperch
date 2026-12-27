@@ -208,24 +208,6 @@ async fn a_message_is_answered_once_at_a_time() {
         .unwrap();
     assert_eq!(page.messages.len(), 2);
     assert_eq!(page.thread.preview.as_deref(), Some("Ask · By the river."));
-    let long = |letters: usize| Outgoing {
-        text: "é".repeat(letters),
-        operation_id: "11111111-2222-4333-8444-777777777777".into(),
-        ..send.clone()
-    };
-    assert!(matches!(
-        threads.send("ann", "t1", &long(12_001), &accounts, Arc::clone(&answerer)),
-        Err(Error::Failure("ai_message_too_long"))
-    ));
-    let sent = threads
-        .send("ann", "t1", &long(12_000), &accounts, Arc::clone(&answerer))
-        .unwrap();
-    assert_eq!(
-        sent.message.parts,
-        [Part::Text {
-            text: "é".repeat(12_000)
-        }]
-    );
     let bad = Outgoing {
         text: "  ".into(),
         ..send
@@ -234,4 +216,40 @@ async fn a_message_is_answered_once_at_a_time() {
         threads.send("ann", "t1", &bad, &accounts, answerer),
         Err(Error::Failure("invalid_question"))
     ));
+}
+
+#[tokio::test]
+async fn a_message_past_the_longest_is_refused_and_one_at_it_is_kept_whole() {
+    let (_dir, store) = store();
+    let threads = Arc::new(Threads::new(Tasks::new(Arc::clone(&store))));
+    let accounts = no_accounts();
+    let new = new_thread("ask", Some("account:openrouter"));
+    threads.create("ann", &new, None, "t1", accounts.as_ref()).unwrap();
+    let answerer: Answerer = Arc::new(|_question| {
+        Box::pin(async {
+            Ok(Answer {
+                parts: vec![Part::Text { text: "Read.".into() }],
+                scope: None,
+                line: None,
+                depends: None,
+            })
+        })
+    });
+    let post = |letters: usize| {
+        let message = Outgoing {
+            text: "é".repeat(letters),
+            operation_id: OP.into(),
+            context: vec![],
+            choice: Some(ModelChoice::account("account:openrouter")),
+        };
+        threads.send("ann", "t1", &message, &accounts, Arc::clone(&answerer))
+    };
+    assert!(matches!(post(12_001), Err(Error::Failure("ai_message_too_long"))));
+    let kept = post(12_000).unwrap();
+    assert_eq!(
+        kept.message.parts,
+        [Part::Text {
+            text: "é".repeat(12_000)
+        }]
+    );
 }

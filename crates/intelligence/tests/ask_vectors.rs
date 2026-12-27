@@ -379,7 +379,7 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
 fn quality() -> Vec<Value> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/assistant/ask-quality.json");
     let pack: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    pack["cases"].as_array().unwrap().clone()
+    pack.pointer("/cases").and_then(Value::as_array).unwrap().clone()
 }
 
 fn chapters_of(value: &Value) -> Vec<i64> {
@@ -441,7 +441,7 @@ fn judged(case: &Value, asked: &Asked) {
         "{name}: {whole}"
     );
     if let Some(least) = case["citesAtLeast"].as_u64() {
-        assert!(cited.len() as u64 >= least, "{name}: {cited:?}");
+        assert!(u64::try_from(cited.len()).unwrap() >= least, "{name}: {cited:?}");
         assert!(
             cited.iter().min() <= case["earliestBy"].as_i64().as_ref(),
             "{name}: {cited:?}"
