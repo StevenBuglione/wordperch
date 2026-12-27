@@ -554,7 +554,7 @@
         <item quantity="one">%1$s libro</item>
         <item quantity="other">%1$s libros</item>
     </plurals>
-    <string name="settings_delete_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus televisores vinculados. Se cierra tu sesión en todas partes. Tu cuenta de Kavita y todos los libros se quedan como están.</string>
+    <string name="settings_delete_profile_body">Se eliminan tus notas, tu historial de lectura, tus resúmenes privados, tus programaciones y tus televisores vinculados, y también lo que escribiste en este dispositivo y aún no se ha enviado. Se cierra tu sesión en todas partes. Tu cuenta de Kavita y todos los libros se quedan como están.</string>
     <plurals name="settings_import_notes">
         <item quantity="one">%1$s nota</item>
         <item quantity="other">%1$s notas</item>

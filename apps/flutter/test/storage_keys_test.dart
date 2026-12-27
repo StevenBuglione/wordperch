@@ -42,6 +42,7 @@ const _notKept = {
 const _startsOfKeys = {
   'cards.waiting',
   'notebook.unsent',
+  'notes.drafts',
   'places.left',
   'reader.mode',
   'reader.offered',

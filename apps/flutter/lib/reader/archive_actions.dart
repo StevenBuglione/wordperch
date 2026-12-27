@@ -83,7 +83,7 @@ class _ArchiveActions extends State<ArchiveActions> {
         widget.session.api,
         widget.session.reader.id,
         widget.session.downloads,
-      ).leave();
+      ).erase();
       if (mounted) SessionHost.finish(context);
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));

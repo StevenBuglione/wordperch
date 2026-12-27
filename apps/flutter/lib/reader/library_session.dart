@@ -26,6 +26,7 @@ import '../data/home_rest.dart';
 import '../data/kept_answers.dart';
 import '../data/last_film.dart';
 import '../data/music_shelf.dart';
+import '../data/note_drafts.dart';
 import '../data/notebook.dart';
 import '../data/notebook/page_desk.dart';
 import '../data/notebook/page_store.dart';
@@ -153,6 +154,7 @@ class LibrarySession extends ChangeNotifier {
     }
     unawaited(_connect(store));
     if (!api.isDisplay) {
+      notes.drafts = NoteDrafts(store, owner);
       notes.queue =
           NoteQueue(
               store,

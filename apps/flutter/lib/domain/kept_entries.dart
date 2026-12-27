@@ -4,6 +4,7 @@ import 'wire_values.dart' show Json;
 
 const _starts = [
   'notes.waiting',
+  'notes.drafts',
   'cards.waiting',
   'places.left',
   'reader.waiting.',

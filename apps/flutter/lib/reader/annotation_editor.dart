@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
+import '../data/note_drafts.dart';
 import '../data/notebook.dart';
 import '../data/notes.dart';
+import '../domain/note_draft.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
 import '../kit.dart';
@@ -26,6 +28,7 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'note_comparison.dart';
 import 'note_history.dart';
+import 'notes/draft_line.dart';
 import 'notes/writing.dart';
 import 'notes/writing_bar.dart';
 import 'study/entry_controls.dart';
@@ -79,7 +82,7 @@ class AnnotationEditor extends StatefulWidget {
 
 class _AnnotationEditor extends State<AnnotationEditor> {
   late final source = widget.original?.body ?? widget.draft?.body ?? '';
-  late final entry = StudyEntry.parse(source);
+  late StudyEntry entry = _left?.entry ?? StudyEntry.parse(source);
   late EntryFormat format = entry.format;
   late final prompt = TextEditingController(text: entry.front);
   late final field = TextEditingController(
@@ -100,6 +103,121 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       FocusManager.instance.addEarlyKeyEventHandler(_selectAll);
     }
     unawaited(loadPeople());
+    if (widget.notes.drafts case final drafts?) unawaited(_recall(drafts));
+  }
+
+  static const _pause = Duration(seconds: 1);
+  NoteDraft? _left;
+  late bool _ready = widget.notes.drafts == null;
+  bool _over = false;
+  Timer? _resting;
+  AppLifecycleListener? _life;
+  Annotation? get _noted => widget.original ?? widget.draft;
+  bool get _changedElsewhere =>
+      widget.original != null && (_left?.changedSince(source) ?? false);
+
+  NotePlace get _place => switch ((_noted, widget.passage)) {
+    (final note?, _) => (
+      book: note.bookId,
+      href: note.href,
+      start: note.start,
+      end: note.end,
+    ),
+    (_, final p) => (
+      book: p!.book,
+      href: p.href,
+      start: widget.sectionBase + p.start,
+      end: widget.sectionBase + p.end,
+    ),
+  };
+
+  Future<void> _recall(NoteDrafts drafts) async {
+    final note = _noted;
+    final found = await drafts.find(
+      note?.id,
+      orAt: note == null ? _place : null,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (found == null || !found.entry.changedFrom(source)) {
+        if (found != null) unawaited(drafts.drop(found.id));
+      } else {
+        _left = found;
+        if (note == null && found.isNew) id = found.id;
+      }
+      _ready = true;
+    });
+    prompt.addListener(_wrote);
+    field.addListener(_wrote);
+    _life = AppLifecycleListener(onInactive: () => unawaited(_leftAlone()));
+  }
+
+  void _wrote() {
+    if (_over) return;
+    _resting?.cancel();
+    _resting = Timer(_pause, _keepDraft);
+  }
+
+  Future<void> _leftAlone() async {
+    if (!accessible) await manuscript.lettersArrived();
+    if (mounted) _keepDraft();
+  }
+
+  void _keepDraft() {
+    _resting?.cancel();
+    final drafts = widget.notes.drafts;
+    if (drafts == null || !_ready || _over) return;
+    final note = _noted, p = widget.passage, left = _left;
+    unawaited(
+      drafts.keep(
+        NoteDraft(
+          id: note?.id ?? id,
+          place: _place,
+          quote: note?.quote ?? p!.text.substring(p.start, p.end),
+          source: note == null ? source : left?.source ?? source,
+          revision: note == null ? null : left?.revision ?? note.revision,
+          entry: current,
+        ),
+      ),
+    );
+    if (left != null && left.id != (note?.id ?? id)) {
+      unawaited(drafts.drop(left.id));
+    }
+  }
+
+  void _dropDraft() {
+    _resting?.cancel();
+    final drafts = widget.notes.drafts;
+    if (drafts == null) return;
+    for (final one in {_noted?.id ?? id, ?_left?.id}) {
+      unawaited(drafts.drop(one));
+    }
+  }
+
+  void _finished() {
+    _over = true;
+    _dropDraft();
+  }
+
+  Future<void> _discardLeft() async {
+    if (saving || !await _wordsArrived() || !mounted) return;
+    _dropDraft();
+    final before = StudyEntry.parse(source);
+    prompt.text = before.front;
+    field.text = before.format == EntryFormat.note ? before.front : before.back;
+    setState(() {
+      entry = before;
+      format = before.format;
+      keep = true;
+      _left = null;
+    });
+  }
+
+  Annotation get _startedFrom {
+    final note = widget.original!, left = _left;
+    return left == null || !_changedElsewhere
+        ? note
+        : note.at(left.revision ?? 1);
   }
 
   KeyEventResult _selectAll(KeyEvent event) {
@@ -136,6 +254,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     prompt.text = converted.front;
     field.text = next == EntryFormat.note ? converted.front : converted.back;
     setState(() => format = next);
+    if (widget.notes.drafts != null) _wrote();
   }
 
   final accessible = SemanticsBinding.instance.semanticsEnabled;
@@ -156,7 +275,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   late final manuscript = Manuscript(field);
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
-  final id = const Uuid().v4();
+  String id = const Uuid().v4();
   bool saving = false;
   bool _arriving = false;
 
@@ -173,6 +292,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   bool get dirty => current.changedFrom(source);
   @override
   void dispose() {
+    if (_resting?.isActive ?? false) _keepDraft();
+    _life?.dispose();
     FocusManager.instance.removeEarlyKeyEventHandler(_selectAll);
     history.dispose();
     promptHistory.dispose();
@@ -200,12 +321,13 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       return;
     }
     setState(() => saving = true);
+    _keepDraft();
     final p = widget.passage;
     try {
       final saved = widget.draft != null
           ? await Notebook(widget.notes).finish(widget.draft!, body)
           : p == null
-          ? await widget.notes.edit(widget.original!, body)
+          ? await widget.notes.edit(_startedFrom, body)
           : await widget.notes.create(
               p.book,
               href: p.href,
@@ -217,6 +339,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               body: body,
               id: id,
             );
+      if (saved.body == body || saved.body == body.trim()) _finished();
       if (!mounted) return;
       if (widget.notes.queue?.conflict(saved.id) != null) {
         setState(() => comparing = true);
@@ -236,6 +359,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Future<bool> canLeave() async {
+    final leaving = await _mayLeave();
+    if (leaving) _finished();
+    return leaving;
+  }
+
+  Future<bool> _mayLeave() async {
     if (saving || !await _wordsArrived() || !mounted) return false;
     if (!dirty) return true;
     if (phoneWriting(context)) {
@@ -301,6 +430,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       setState(() => saving = true);
       try {
         await Notebook(widget.notes).remove(widget.original!);
+        _finished();
         if (mounted) leavePage(context, true);
       } on Object catch (e) {
         if (mounted) {
@@ -374,6 +504,13 @@ class _AnnotationEditor extends State<AnnotationEditor> {
             lines: 3,
             height: 1.32,
           ),
+        if (_left != null)
+          DraftLine(
+            _changedElsewhere
+                ? context.words.notesDraftChangedElsewhere
+                : context.words.notesDraftKept,
+            discard: saving ? null : _discardLeft,
+          ),
         gap(16),
         if (!displayOf(context).short ||
             MediaQuery.viewInsetsOf(context).bottom == 0) ...[
@@ -410,6 +547,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   );
   @override
   Widget build(BuildContext context) {
+    if (!_ready) return ColoredBox(color: Tones.of(context).canvas);
     final p = widget.passage;
     final original = widget.original;
     final conflict = original == null
