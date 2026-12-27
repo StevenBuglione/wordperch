@@ -472,7 +472,7 @@ One gap is left: what OpenRouter's own record says of a stopped request. Only a 
 
 ### ChatGPT and Codex on the household server
 
-December 14, 2026 · [Issue 170](https://github.com/StevenBuglione/wordperch/issues/170) · [decision record](providers.md#chatgpt-and-codex-on-the-household-server). The checks below used stand-ins. Since then chats have run on a real ChatGPT plan, on December 22 and 26, 2026, and notes in a trial on December 23 and 24. The [support record](support.md#what-each-account-can-do) says which tasks that covers. No live voice call on the current server is on record.
+December 14, 2026 · [Issue 170](https://github.com/StevenBuglione/wordperch/issues/170) · [decision record](providers.md#chatgpt-and-codex-on-the-household-server). The checks below used stand-ins. Since then chats have run on a real ChatGPT plan, on December 22 and 26, 2026, and notes in a trial on December 23 and 24. The [support record](support.md#what-each-account-can-do) says which tasks that covers. The owner reported a live voice call on December 23, on build 247. None is on record with the current build.
 
 | Route | Terms | Qualification | Evidence so far |
 | --- | --- | --- | --- |
