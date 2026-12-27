@@ -42,6 +42,7 @@ pub enum Change {
     Set { list: String, before: Row, after: Row },
     Message { text: String, book: Option<String> },
     Join { keep: String, books: Vec<String> },
+    Shelve { shelf: String, book: String },
     Send { to: String, text: String },
 }
 

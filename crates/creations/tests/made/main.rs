@@ -67,6 +67,10 @@ pub(crate) const FILES: [(&str, &str); 12] = [
         "reading-order",
         include_str!("../../../../tests/fixtures/creations/reading-order.json"),
     ),
+    (
+        "keep-finished",
+        include_str!("../../../../tests/fixtures/creations/keep-finished.json"),
+    ),
 ];
 
 pub(crate) fn message(text: &str, book: Option<&str>) -> Change {

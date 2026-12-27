@@ -105,6 +105,18 @@ void main() {
     expect(find.byType(HelperPage), findsOneWidget);
   });
 
+  _tour('a finished book put in a collection is taken back', (
+    tour,
+    helpers,
+  ) async {
+    helpers.keep('keep-finished');
+    await _list(tour);
+    await tour.tapStarting('Keep what I finish');
+    await tour.tap('Changes');
+    await tour.tap('Take it back');
+    expect(tour.labels, contains('Taken back'));
+  });
+
   _tour('a helper is pressed, taken back, paused and removed', (
     tour,
     helpers,
@@ -313,6 +325,7 @@ void main() {
         'Nearly done',
         'Read in order',
         'More by writers',
+        'Keep what I finish',
       ]) {
         await tour.tapStarting(name);
         await tour.tap('Changes');

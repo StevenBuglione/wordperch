@@ -69,6 +69,8 @@
     {"type":"index","name":"helper_run_at","tbl_name":"helper_run","sql":"CREATE INDEX helper_run_at ON helper_run(helper_id, at)"},
     {"type":"index","name":"helper_run_book","tbl_name":"helper_run","sql":"CREATE INDEX helper_run_book ON helper_run(principal_id, book_id)"},
     {"type":"index","name":"helper_run_row_book","tbl_name":"helper_run_row","sql":"CREATE INDEX helper_run_row_book ON helper_run_row(principal_id, book_id)"},
+    {"type":"index","name":"helper_run_shelf_book","tbl_name":"helper_run_shelf","sql":"CREATE INDEX helper_run_shelf_book ON helper_run_shelf(principal_id, book_id)"},
+    {"type":"index","name":"helper_run_shelf_shelf","tbl_name":"helper_run_shelf","sql":"CREATE INDEX helper_run_shelf_shelf ON helper_run_shelf(shelf_id)"},
     {"type":"index","name":"helper_waits_kind","tbl_name":"helper_waits","sql":"CREATE INDEX helper_waits_kind ON helper_waits(kind, principal_id)"},
     {"type":"index","name":"library_copy_chapter","tbl_name":"library_copy","sql":"CREATE INDEX library_copy_chapter ON library_copy(upstream_chapter, connection_id)"},
     {"type":"index","name":"library_copy_edition_edition","tbl_name":"library_copy_edition","sql":"CREATE INDEX library_copy_edition_edition ON library_copy_edition(edition_id)"},
@@ -253,6 +255,7 @@
     {"type":"table","name":"helper_row","tbl_name":"helper_row","sql":"CREATE TABLE helper_row (\n    helper_id TEXT NOT NULL REFERENCES helper(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    list TEXT NOT NULL,\n    position INTEGER NOT NULL,\n    book_id TEXT,\n    value TEXT NOT NULL,\n    PRIMARY KEY (helper_id, list, position)\n) STRICT"},
     {"type":"table","name":"helper_run","tbl_name":"helper_run","sql":"CREATE TABLE helper_run (\n    id TEXT PRIMARY KEY,\n    helper_id TEXT NOT NULL REFERENCES helper(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    version INTEGER NOT NULL,\n    rule TEXT NOT NULL,\n    because TEXT NOT NULL CHECK (because IN ('time', 'press', 'event')),\n    operation TEXT NOT NULL,\n    day INTEGER NOT NULL,\n    at INTEGER NOT NULL,\n    took_ms INTEGER NOT NULL,\n    ended TEXT NOT NULL CHECK (ended IN ('done', 'nothing', 'missed', 'waiting', 'failed')),\n    message TEXT,\n    told INTEGER NOT NULL DEFAULT 0 CHECK (told IN (0, 1)),\n    book_id TEXT,\n    undone_at INTEGER,\n    UNIQUE (helper_id, operation)\n) STRICT"},
     {"type":"table","name":"helper_run_row","tbl_name":"helper_run_row","sql":"CREATE TABLE helper_run_row (\n    run_id TEXT NOT NULL REFERENCES helper_run(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    position INTEGER NOT NULL,\n    list TEXT NOT NULL,\n    book_id TEXT,\n    before TEXT,\n    after TEXT,\n    PRIMARY KEY (run_id, position)\n) STRICT"},
+    {"type":"table","name":"helper_run_shelf","tbl_name":"helper_run_shelf","sql":"CREATE TABLE helper_run_shelf (\n    run_id TEXT NOT NULL REFERENCES helper_run(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    shelf_id TEXT NOT NULL REFERENCES reader_shelf(id) ON DELETE CASCADE,\n    book_id TEXT NOT NULL,\n    PRIMARY KEY (run_id, shelf_id, book_id)\n) STRICT"},
     {"type":"table","name":"helper_server","tbl_name":"helper_server","sql":"CREATE TABLE helper_server (\n    id INTEGER PRIMARY KEY CHECK (id = 1),\n    off INTEGER NOT NULL DEFAULT 0 CHECK (off IN (0, 1))\n) STRICT"},
     {"type":"table","name":"helper_version","tbl_name":"helper_version","sql":"CREATE TABLE helper_version (\n    helper_id TEXT NOT NULL REFERENCES helper(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    version INTEGER NOT NULL,\n    file TEXT NOT NULL,\n    chosen TEXT NOT NULL,\n    made_at INTEGER NOT NULL,\n    PRIMARY KEY (helper_id, version)\n) STRICT"},
     {"type":"table","name":"helper_waits","tbl_name":"helper_waits","sql":"CREATE TABLE helper_waits (\n    helper_id TEXT NOT NULL REFERENCES helper(id) ON DELETE CASCADE,\n    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,\n    rule TEXT NOT NULL,\n    kind TEXT NOT NULL,\n    PRIMARY KEY (helper_id, rule, kind)\n) STRICT"},
@@ -618,6 +621,6 @@
     {"version":"148","sha256":"5409b38768375f22d1e3a98caceac885203246beaab5d4ae93ad7c18c13ce106"},
     {"version":"149","sha256":"17613ccbdb5bc030f55e6759b124de4b88098c713765bff11629e0fbd71ac742"},
     {"version":"150","sha256":"4e86c3a83c14fc79d78e65474c1cba1c8d9c091c99da49336b111ad1ff84208c"},
-    {"version":"151","sha256":"d18474c3ee9660ec7c66f3e923a3cb5e2934b4757a298765900090bb97caf566"}
+    {"version":"151","sha256":"647046c9e885508a1c47914c187732df39b9b3003d3d0577bfcf111ba250f2df"}
   ]
 }

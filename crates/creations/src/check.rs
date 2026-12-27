@@ -65,7 +65,7 @@ fn look(scope: &Scope<'_>, look: &Look, at: &str) -> Option<Shape> {
         scope.expect(chapter, Kind::Chapter, at);
     }
     if let Some(shelf) = &look.shelf {
-        chosen_is(scope, shelf, &[ChoiceKind::Shelf, ChoiceKind::Collection], at);
+        chosen_is(scope, shelf, &[ChoiceKind::Shelf, ChoiceKind::Collection, ChoiceKind::OwnCollection], at);
     }
     scope.tests(&fields, &look.tests, at);
     if let Some(sort) = &look.sort {
@@ -221,6 +221,10 @@ fn then(scope: &Scope<'_>, then: &Then, at: &str) {
                 scope.notes.add(at, "Only books can be joined.");
             }
             inner.expect(keep, Kind::Book, at);
+        }
+        Deed::Shelve { shelf, book } => {
+            chosen_is(scope, shelf, &[ChoiceKind::OwnCollection], at);
+            inner.expect(book, Kind::Book, at);
         }
         Deed::Send { to, text } => {
             chosen_is(scope, to, &[ChoiceKind::Connection], at);

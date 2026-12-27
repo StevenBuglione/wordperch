@@ -164,6 +164,11 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM helper_run_row ORDER BY run_id, position"),
     },
     Fact {
+        name: "the books a run put in a collection",
+        since: super::HELPER_EVENTS,
+        sql: Sql::Same("SELECT * FROM helper_run_shelf ORDER BY run_id, shelf_id, book_id"),
+    },
+    Fact {
         name: "where a reader's clock is",
         since: super::HELPERS,
         sql: Sql::Same("SELECT * FROM helper_reader ORDER BY principal_id"),

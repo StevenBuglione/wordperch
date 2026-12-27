@@ -132,7 +132,7 @@ fn of_choice(choice: &Choice, chosen: &BTreeMap<String, Value>, tongue: &dyn Ton
         ChoiceKind::Minutes => Turns::One(numbers(&allowed(&LENGTHS), &now, |minutes| tongue.minutes(minutes))),
         ChoiceKind::Number => Turns::One(numbers(&allowed(&COUNTS), &now, |count| tongue.few(count, None))),
         ChoiceKind::Weekday => Turns::One(days(tongue, false)),
-        ChoiceKind::Book | ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::Connection => {
+        ChoiceKind::Book | ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection | ChoiceKind::Connection => {
             Turns::Own(choice.kind)
         }
     };
@@ -196,7 +196,7 @@ fn choose(choice: &Choice, chosen: &mut BTreeMap<String, Value>, value: &str) ->
         }
         ChoiceKind::Weekday => DAYS.contains(&value).then(|| Value::Text(value.to_owned()))?,
         ChoiceKind::Book => Value::Book(value.to_owned()),
-        ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::Connection => Value::Text(value.to_owned()),
+        ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection | ChoiceKind::Connection => Value::Text(value.to_owned()),
     };
     chosen.insert(choice.id.clone(), value);
     Some(())

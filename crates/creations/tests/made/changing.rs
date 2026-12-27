@@ -206,7 +206,8 @@ fn a_pick_says_how_many_fit_and_which_others() {
 fn what_stands_around_the_sentence_is_said_plainly() {
     use wordperch_creations_api::run::Around;
     let (pick, line, close) = (made("sunday-pick"), made("morning-line"), made("nearly-done"));
-    let (asks, joins, order) = (made("suspects"), made("found-twice"), made("reading-order"));
+    let (asks, joins) = (made("suspects"), made("found-twice"));
+    let (order, keeps) = (made("reading-order"), made("keep-finished"));
     let today = SUNDAY;
     let moment = |day, minute| Around::Moment { day, today, minute };
     let all = [
@@ -229,6 +230,12 @@ fn what_stands_around_the_sentence_is_said_plainly() {
         (Around::Before(&line), "Before", "Antes"),
         (Around::Before(&order), "After that", "Después"),
         (Around::Before(&close), "Also", "También"),
+        (Around::Before(&keeps), "Before", "Antes"),
+        (
+            Around::May(&keeps),
+            "It can see your books and how far you are in them. It can put books in the collection you choose, and you can take that back. It doesn’t ask an AI.",
+            "Puede ver tus libros y por dónde vas en ellos. Puede poner libros en la colección que elijas, y puedes deshacerlo. No pregunta a una IA.",
+        ),
         (Around::Waits(&order), "When you finish a book", "Cuando terminas un libro"),
         (Around::Waits(&line), "", ""),
         (Around::Found, "It would have found", "Habría encontrado"),

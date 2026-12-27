@@ -35,3 +35,6 @@ found-twice
 reading-order
   Cuando terminas un libro de [¿Which collection?], elige [el siguiente] que no has empezado y te envía un mensaje.
   En Inicio ves hasta [doce] libros de [¿Which collection?] que no has terminado.
+keep-finished
+  Cuando terminas un libro, va a [¿Which collection?].
+  En Inicio ves hasta [doce] libros de [¿Which collection?].

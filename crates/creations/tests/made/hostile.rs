@@ -133,6 +133,22 @@ fn a_list_changes_only_through_its_own_things() {
 }
 
 #[test]
+fn a_book_goes_only_into_a_collection_the_reader_may_change() {
+    refused(
+        "keep-finished",
+        "\"own-collection\"",
+        "\"collection\"",
+        "is the wrong kind of choice here",
+    );
+    refused(
+        "keep-finished",
+        "\"choice\": \"shelf\"",
+        "\"choice\": \"other\"",
+        "There is no choice called",
+    );
+}
+
+#[test]
 fn kinds_have_to_match() {
     refused("word-cards", "\"gap\": 1,", "\"gap\": \"soon\",", "has to be a number");
     refused(

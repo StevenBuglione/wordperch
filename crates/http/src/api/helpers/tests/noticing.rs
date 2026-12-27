@@ -140,3 +140,61 @@ async fn a_new_book_by_a_writer_they_finished_is_noticed_and_shown_beforehand() 
     assert_eq!(shelves.count("helper_run"), 1);
     assert_eq!(shelves.count("helper_event"), 0);
 }
+
+impl Shelves {
+    fn on_it(&self) -> Vec<String> {
+        let db = &self.stocked.linked.house.db;
+        let mut found = db
+            .prepare("SELECT book_id FROM reader_shelf_book WHERE shelf_id=? ORDER BY position")
+            .unwrap();
+        let all = found.query_map([LIST], |row| row.get(0)).unwrap();
+        all.map(Result::unwrap).collect()
+    }
+}
+
+#[tokio::test]
+async fn a_finished_book_goes_into_the_collection_and_can_be_taken_back() {
+    let shelves = Shelves::with_a_list().await;
+    let page = shelves.keep("keep-finished", on_the_list(), 1).await;
+    assert_eq!(ids(&page["card"]), ["persuasion", "the-lifted-veil", "carmilla"]);
+    let own = format!("{PATH}/{}", page["id"].as_str().unwrap());
+    shelves.finishes("carmilla");
+    shelves.at(now()).await;
+    assert_eq!((shelves.count("helper_run"), shelves.on_it().len()), (0, 3));
+    shelves.finishes("middlemarch");
+    shelves.at(now()).await;
+    shelves.at(now()).await;
+    assert_eq!(shelves.on_it(), ["carmilla", "the-lifted-veil", "persuasion", "middlemarch"]);
+    assert_eq!(shelves.messages().await.len(), 0);
+    let history = shelves.done("GET", &format!("{own}/history"), Value::Null).await;
+    let run = &history["runs"][0];
+    assert_eq!((&run["undo"], ids(run)), (&json!("possible"), vec!["middlemarch"]));
+    let undo = format!("{own}/runs/{}/undo", run["id"].as_str().unwrap());
+    let page = shelves.done("POST", &undo, json!({})).await;
+    assert_eq!(ids(&page["card"]), ["persuasion", "the-lifted-veil", "carmilla"]);
+    shelves.done("POST", &undo, json!({})).await;
+    assert_eq!(shelves.on_it(), ["carmilla", "the-lifted-veil", "persuasion"]);
+}
+
+#[tokio::test]
+async fn a_collection_someone_shares_is_read_and_never_written_to() {
+    let shelves = Shelves::with_a_list().await;
+    shelves.stocked.run(
+        "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+         SELECT 'someone-else',connection_id,upstream_id+900,'Mae',key_ciphertext,1 FROM library_reader WHERE id=?",
+        [&shelves.stocked.ada],
+    );
+    shelves.stocked.run(
+        "INSERT INTO reader_shelf(id,principal_id,kind,name,shared,position,created_at,updated_at)
+         VALUES('maes-books','someone-else','collection','Mae',1,1,1,1)",
+        [],
+    );
+    let offered = async |example: &str| {
+        let preview = shelves.preview(example, json!([])).await;
+        turned(&preview, "choices.shelf")["options"].as_array().unwrap().len()
+    };
+    assert_eq!((offered("reading-order").await, offered("keep-finished").await), (2, 1));
+    let theirs = json!([{ "place": "choices.shelf", "value": "maes-books" }]);
+    let preview = shelves.preview("keep-finished", theirs).await;
+    assert_eq!(turned(&preview, "choices.shelf")["lost"], true);
+}

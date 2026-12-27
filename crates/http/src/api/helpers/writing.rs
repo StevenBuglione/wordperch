@@ -256,7 +256,7 @@ pub(super) async fn press<S: Services>(
                 now: now(),
             };
             store
-                .write(|tx| S::Helpers::settle(tx, &settle))?
+                .write(|tx| shelving::settle::<S>(tx, settle))?
                 .map_err(|refused| refusal(&refused))?;
             Ok((opened, id))
         })
@@ -276,8 +276,9 @@ pub(super) async fn undo<S: Services>(
         .db(move |store| {
             store.write(|tx| {
                 opened.check::<S>(tx)?;
-                let undone = S::Helpers::undo(tx, &opened.reader.grant.id, &id, &run, now())?;
-                undone.map_err(|refused| refusal(&refused))
+                let (reader, now) = (&opened.reader.grant.id, now());
+                let undone = S::Helpers::undo(tx, reader, &id, &run, now)?.map_err(|refused| refusal(&refused))?;
+                shelving::take_out::<S>(tx, reader, undone.shelved, now)
             })?;
             Ok((opened, id))
         })

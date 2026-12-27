@@ -29,6 +29,7 @@ class HelperPicture extends StatelessWidget {
     'nearly-done': (Color(0xff4b6a9b), Color(0xff22334f)),
     'reading-order': (Color(0xff3f9c8a), Color(0xff1d4f52)),
     'writers-i-like': (Color(0xffc75b7a), Color(0xff6b2747)),
+    'keep-finished': (Color(0xff7f9a48), Color(0xff3b4f26)),
   };
   static const _plain = (Color(0xff6c6f7c), Color(0xff33353f));
 
@@ -63,6 +64,7 @@ class HelperPicture extends StatelessWidget {
               'nearly-done' => const _Mark(Icons.schedule),
               'reading-order' => const _Mark(Icons.library_books_outlined),
               'writers-i-like' => const _Mark(Icons.person_outline),
+              'keep-finished' => const _Mark(Icons.bookmark_border),
               _ => const _Mark(Icons.lightbulb_outline),
             },
           ),

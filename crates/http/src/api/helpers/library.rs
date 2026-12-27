@@ -229,7 +229,16 @@ impl<'a, S: Services> Own<'a, S> {
     }
 
     fn holds(kind: ChoiceKind, shelf: &Shelf) -> bool {
-        kind == ChoiceKind::Shelf || !shelf.smart()
+        match kind {
+            ChoiceKind::Collection => !shelf.smart(),
+            ChoiceKind::OwnCollection => shelf.mine && !shelf.smart(),
+            ChoiceKind::Shelf
+            | ChoiceKind::Book
+            | ChoiceKind::Connection
+            | ChoiceKind::Minutes
+            | ChoiceKind::Number
+            | ChoiceKind::Weekday => true,
+        }
     }
 
     pub(super) fn collections(&self, kind: ChoiceKind) -> Result<Vec<Collection>> {
@@ -393,7 +402,7 @@ impl<S: Services> Library for Own<'_, S> {
 
     fn still_there(&self, choice: ChoiceKind, chosen: &Value) -> bool {
         match (choice, chosen) {
-            (ChoiceKind::Shelf | ChoiceKind::Collection, Value::Text(id)) => {
+            (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection, Value::Text(id)) => {
                 let ours = |shelf: &Shelf| shelf.id == *id && Self::holds(choice, shelf);
                 let found = self.shelves().map(|all| all.iter().any(ours));
                 self.or_failed(found)
@@ -403,7 +412,14 @@ impl<S: Services> Library for Own<'_, S> {
                 self.or_failed(found.map(|found| found.contains_key(id)))
             }
             (ChoiceKind::Minutes | ChoiceKind::Number | ChoiceKind::Weekday, _) => true,
-            (ChoiceKind::Shelf | ChoiceKind::Book | ChoiceKind::Collection | ChoiceKind::Connection, _) => false,
+            (
+                ChoiceKind::Shelf
+                | ChoiceKind::Book
+                | ChoiceKind::Collection
+                | ChoiceKind::OwnCollection
+                | ChoiceKind::Connection,
+                _,
+            ) => false,
         }
     }
 }

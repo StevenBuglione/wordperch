@@ -197,7 +197,7 @@ impl<'a, S: Services> Here<'a, S> {
         let mut words = S::Creations::chosen_words(said.creation, said.chosen, lost, self.language);
         for choice in &said.creation.choices {
             let known = match (choice.kind, said.chosen.get(&choice.id)) {
-                (ChoiceKind::Shelf | ChoiceKind::Collection, Some(Value::Text(id))) => {
+                (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection, Some(Value::Text(id))) => {
                     let mut all = self.own.shelves()?.iter();
                     all.find(|one| one.id == *id).map(|one| one.name.clone())
                 }
@@ -245,7 +245,7 @@ impl<'a, S: Services> Here<'a, S> {
                 (t::HelperTurnKind::One, options)
             }
             Turns::Clock => (t::HelperTurnKind::Clock, Vec::new()),
-            Turns::Own(chosen @ (ChoiceKind::Shelf | ChoiceKind::Collection)) => {
+            Turns::Own(chosen @ (ChoiceKind::Shelf | ChoiceKind::Collection | ChoiceKind::OwnCollection)) => {
                 let mut options = Vec::new();
                 for one in self.own.collections(chosen)? {
                     options.push(t::HelperOption {

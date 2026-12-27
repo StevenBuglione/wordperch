@@ -43,6 +43,7 @@ fn what_each_may_do_is_worked_out_from_its_parts() {
     assert_eq!(needs("journey"), [Need::Passages]);
     assert_eq!(needs("found-twice"), [Need::Books, Need::ChangeBooks]);
     assert_eq!(needs("reading-order"), [Need::Books, Need::Reading, Need::Message]);
+    assert_eq!(needs("keep-finished"), [Need::Books, Need::Reading, Need::Shelve]);
 }
 
 #[test]
@@ -225,6 +226,25 @@ fn the_next_book_follows_only_a_book_from_the_list() {
         [message("Next in your collection: The Turn of the Screw.", Some("b3"))]
     );
     assert_eq!(finish("b2"), []);
+}
+
+#[test]
+fn a_finished_book_goes_into_the_collection_that_was_chosen() {
+    let creation = made("keep-finished");
+    let mut library = MadeUp::evening();
+    library.shelves.insert("Ghosts".to_owned(), Vec::new());
+    let kept = Kept::new();
+    let event = || Because::Event(row(&[("book", Value::Book("b4".to_owned()))], &[]));
+    let run =
+        |chosen: &BTreeMap<_, _>| Made::run(&creation, "keep", &asked(chosen, &kept, event()), &library, NOBODY);
+    let chosen = BTreeMap::from([("shelf".to_owned(), text("Ghosts"))]);
+    let put = Change::Shelve {
+        shelf: "Ghosts".to_owned(),
+        book: "b4".to_owned(),
+    };
+    assert_eq!(run(&chosen).unwrap().changes, [put]);
+    let gone = BTreeMap::from([("shelf".to_owned(), text("Letters"))]);
+    assert_eq!(run(&gone), Err(Stopped::ChooseAgain("shelf".to_owned())));
 }
 
 #[test]

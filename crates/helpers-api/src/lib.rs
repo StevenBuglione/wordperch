@@ -165,6 +165,18 @@ pub struct Settle<'a> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shelved {
+    pub shelf: String,
+    pub book: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Undone {
+    pub left: Vec<String>,
+    pub shelved: Vec<Shelved>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub title: String,
     pub body: String,
@@ -303,7 +315,7 @@ pub trait Helpers<D: Db> {
 
     fn versions(db: &D::Conn, principal: &str, id: &str) -> Result<Vec<Version>, D::Failure>;
 
-    fn undo(db: &D::Conn, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Vec<String>>, D::Failure>;
+    fn undo(db: &D::Conn, principal: &str, id: &str, run: &str, now: i64) -> Result<Allowed<Undone>, D::Failure>;
 
     fn usage(db: &D::Conn, since: i64) -> Result<Usage, D::Failure>;
 

@@ -69,6 +69,10 @@ fn deed(env: &Env<'_>, does: &Deed) -> Result<Option<Change>, Stopped> {
             let books = joined(env, books, &keep);
             (!books.is_empty()).then_some(Change::Join { keep, books })
         }
+        Deed::Shelve { shelf, book } => Some(Change::Shelve {
+            shelf: env.asked.chosen.get(shelf).map_or_default(raw),
+            book: env.text(book)?,
+        }),
         Deed::Send { to, text } => Some(Change::Send {
             to: env.asked.chosen.get(to).map_or_default(raw),
             text: env.text(text)?,

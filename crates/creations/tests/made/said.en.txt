@@ -35,3 +35,6 @@ found-twice
 reading-order
   When you finish a book from [Which collection?], it picks [the next one] you haven’t started and sends you a message.
   On Home, you see up to [twelve] books from [Which collection?] you haven’t finished.
+keep-finished
+  When you finish a book, it goes into [Which collection?].
+  On Home, you see up to [twelve] books from [Which collection?].

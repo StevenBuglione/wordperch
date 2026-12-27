@@ -20,6 +20,7 @@ class SampleHelpers {
     'nearly-done': 'Nearly done',
     'reading-order': 'Read in order',
     'writers-i-like': 'More by writers I like',
+    'keep-finished': 'Keep what I finish',
   };
   static Iterable<String> get all => _names.keys;
 
@@ -50,7 +51,8 @@ class SampleHelpers {
       'choices.evening': '180',
       'choices.shelf': '',
       if (example == 'morning-line') 'time': '07:30',
-      if (example == 'reading-order') 'choices.shelf': 'collection-rainy',
+      if (example case 'reading-order' || 'keep-finished')
+        'choices.shelf': 'collection-rainy',
       ...chosen,
     }, example == 'sunday-pick' ? 1 : 0);
     return _kept[kept.id] = kept;
@@ -217,7 +219,7 @@ class SampleHelpers {
       'books': <Json>[],
       'quote': {'text': quote, 'book': _book(1)},
     },
-    'reading-order' => {
+    'reading-order' || 'keep-finished' => {
       'books': [
         if (!_asks(one))
           for (var i = 2; i < 7; i++) _book(i),
@@ -316,6 +318,13 @@ class SampleHelpers {
           _orderShelf(one),
           _says(' you haven’t finished.'),
         ],
+        'keep-finished' => [
+          _says('On Home, you see up to '),
+          _count(one, 'latest', const {'12': 'twelve', '6': 'six'}),
+          _says(' books from '),
+          _orderShelf(one),
+          _says('.'),
+        ],
         _ => [
           _says('On Home, you see up to '),
           _count(one, 'latest', _seen),
@@ -336,22 +345,31 @@ class SampleHelpers {
     },
   ];
 
-  List<Json> _noticed(_Kept one) => one.example == 'writers-i-like'
-      ? [
-          _says(
-            'When a book is added by the same author as one you’ve finished, it sends you a message.',
-          ),
-        ]
-      : [
-          _says('When you finish a book from '),
-          _orderShelf(one),
-          _says(', it picks '),
-          _count(one, 'next', const {'1': 'the next one', '2': 'the next two'}),
-          _says(' you haven’t started and sends you a message.'),
-        ];
+  List<Json> _noticed(_Kept one) => switch (one.example) {
+    'writers-i-like' => [
+      _says(
+        'When a book is added by the same author as one you’ve finished, it sends you a message.',
+      ),
+    ],
+    'keep-finished' => [
+      _says('When you finish a book, it goes into '),
+      _orderShelf(one),
+      _says('.'),
+    ],
+    _ => [
+      _says('When you finish a book from '),
+      _orderShelf(one),
+      _says(', it picks '),
+      _count(one, 'next', const {'1': 'the next one', '2': 'the next two'}),
+      _says(' you haven’t started and sends you a message.'),
+    ],
+  };
+
+  static bool _collects(String example) =>
+      example == 'reading-order' || example == 'keep-finished';
 
   bool _asks(_Kept one) =>
-      one.example == 'reading-order' && one.chosen['choices.shelf']!.isEmpty;
+      _collects(one.example) && one.chosen['choices.shelf']!.isEmpty;
 
   Json _orderShelf(_Kept one) => _word(
     _asks(one) ? 'Which collection?' : _shelf(one.chosen['choices.shelf']!),
@@ -364,7 +382,7 @@ class SampleHelpers {
   );
 
   List<Json> _sentences(_Kept one) => [
-    if (one.example case 'reading-order' || 'writers-i-like')
+    if (one.example case 'reading-order' || 'writers-i-like' || 'keep-finished')
       {'words': _noticed(one)}
     else if (one.example != 'nearly-done')
       {
@@ -474,7 +492,8 @@ class SampleHelpers {
               : one.example == 'sunday-pick'
               ? 'Next one Sunday at 4 pm'
               : switch (one.example) {
-                  'reading-order' => 'When you finish a book',
+                  'reading-order' ||
+                  'keep-finished' => 'When you finish a book',
                   'writers-i-like' => 'This Sunday',
                   _ => 'On your Home',
                 },
@@ -497,7 +516,7 @@ class SampleHelpers {
   List<Object?> _pictured(_Kept one) => switch (one.example) {
     'sunday-pick' => [for (var i = 0; i < 3; i++) _book(one.picked + 1 + i)],
     'nearly-done' => [_book(0, place: true)],
-    'reading-order' => [
+    'reading-order' || 'keep-finished' => [
       if (one.id.isNotEmpty)
         for (var i = 2; i < 5; i++) _book(i),
     ],
@@ -517,9 +536,13 @@ class SampleHelpers {
   static const _seesBooks =
       'It can see your books and how far you are in them. It can’t change anything, and it doesn’t ask an AI.';
 
-  static String _may(String example) => example == 'morning-line'
-      ? 'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.'
-      : _seesBooks;
+  static String _may(String example) => switch (example) {
+    'morning-line' =>
+      'It can see your highlights and notes. It can’t change anything, and it doesn’t ask an AI.',
+    'keep-finished' =>
+      'It can see your books and how far you are in them. It can put books in the collection you choose, and you can take that back. It doesn’t ask an AI.',
+    _ => _seesBooks,
+  };
 
   Json _preview(String example, Map<String, String> chosen) {
     final one = _Kept('', example, {
@@ -562,7 +585,7 @@ class SampleHelpers {
     'icon': 'moon',
     'state': _state(one),
     'onTv': one.onTv,
-    if (one.example != 'nearly-done' && one.example != 'morning-line')
+    if (one.example case 'sunday-pick' || 'reading-order' || 'writers-i-like')
       'messages': one.messages,
     'sentences': _sentences(one),
     'also': _also(one),
@@ -590,6 +613,16 @@ class SampleHelpers {
             'told': i == 1,
             'undo': one.undone.contains(i) ? 'done' : 'possible',
           },
+      if (one.example == 'keep-finished')
+        {
+          'id': 'run-1',
+          'when': _when.first,
+          'pressed': false,
+          'ended': 'done',
+          'books': [_book(2)],
+          'told': false,
+          'undo': one.undone.contains(1) ? 'done' : 'possible',
+        },
     ],
     'versions': [
       for (final (i, chosen) in [one.chosen, ...one.versions.reversed].indexed)

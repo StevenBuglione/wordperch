@@ -25,3 +25,14 @@ CREATE TABLE helper_event (
 ) STRICT;
 CREATE INDEX helper_event_look ON helper_event(look_at);
 CREATE INDEX helper_event_book ON helper_event(principal_id, book_id);
+
+-- The books a run put in a reader's own collection, for taking them out again. Books that were already there aren't here.
+CREATE TABLE helper_run_shelf (
+    run_id TEXT NOT NULL REFERENCES helper_run(id) ON DELETE CASCADE,
+    principal_id TEXT NOT NULL REFERENCES library_reader(id) ON DELETE CASCADE,
+    shelf_id TEXT NOT NULL REFERENCES reader_shelf(id) ON DELETE CASCADE,
+    book_id TEXT NOT NULL,
+    PRIMARY KEY (run_id, shelf_id, book_id)
+) STRICT;
+CREATE INDEX helper_run_shelf_book ON helper_run_shelf(principal_id, book_id);
+CREATE INDEX helper_run_shelf_shelf ON helper_run_shelf(shelf_id);

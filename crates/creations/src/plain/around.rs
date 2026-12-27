@@ -70,12 +70,13 @@ fn beside(creation: &Creation, language: Language) -> Option<&'static str> {
         return None;
     }
     let mut sorts = creation.shows.iter().flat_map(|show| &show.look);
-    let in_order = sorts.any(|look| look.sort.as_ref().is_some_and(|sort| sort.by == "shelf-place"));
-    Some(match (in_order, language) {
-        (true, Language::English) => "After that",
-        (true, Language::Spanish) => "Después",
-        (false, Language::English) => "Also",
-        (false, Language::Spanish) => "También",
+    let placed = sorts.find_map(|look| look.sort.as_ref().filter(|sort| sort.by == "shelf-place"));
+    Some(match (placed.map(|sort| sort.down), language) {
+        (Some(true), _) => return None,
+        (Some(false), Language::English) => "After that",
+        (Some(false), Language::Spanish) => "Después",
+        (None, Language::English) => "Also",
+        (None, Language::Spanish) => "También",
     })
 }
 
@@ -117,7 +118,14 @@ fn may(creation: &Creation, language: Language) -> String {
     let needs = needs(creation);
     let books = needs.contains(&Need::Books);
     let all: Vec<&str> = needs.iter().filter_map(|need| sees(*need, books, language)).collect();
-    let never = match (needs.contains(&Need::ChangeBooks), needs.contains(&Need::Ask), language) {
+    let shelves = needs.contains(&Need::Shelve);
+    let puts = match language {
+        _ if !shelves => "",
+        Language::English => "It can put books in the collection you choose, and you can take that back. ",
+        Language::Spanish => "Puede poner libros en la colección que elijas, y puedes deshacerlo. ",
+    };
+    let changes = shelves || needs.contains(&Need::ChangeBooks);
+    let never = match (changes, needs.contains(&Need::Ask), language) {
         (false, false, Language::English) => "It can’t change anything, and it doesn’t ask an AI.",
         (false, false, Language::Spanish) => "No puede cambiar nada ni pregunta a una IA.",
         (false, true, Language::English) => "It can’t change anything.",
@@ -135,7 +143,7 @@ fn may(creation: &Creation, language: Language) -> String {
         [one] => format!("{can} {one}. "),
         [rest @ .., last] => format!("{can} {}{and}{last}. ", rest.join(", ")),
     };
-    format!("{list}{never}").trim_end().to_owned()
+    format!("{list}{puts}{never}").trim_end().to_owned()
 }
 
 pub(crate) fn around(around: Around<'_>, language: Language) -> String {

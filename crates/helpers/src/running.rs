@@ -4,14 +4,15 @@ use rusqlite::{Connection, OptionalExtension as _, Row as Found, params};
 use wordperch_creations_api::Creations;
 use wordperch_creations_api::run::{Before, Change};
 use wordperch_helpers_api::{
-    Allowed, Because, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, State, Undo, Usage,
+    Allowed, Because, Cause, Due, Ended, Fate, Helper, Message, Outcome, Refused, Run, Settle, Settled, Shelved, State, Undo,
+    Undone, Usage,
     limits,
 };
 use wordperch_store::{CachedReads as _, Result, uuid};
 
 use crate::keeping::{self, one, reader};
 use crate::schedule::{self, DAY};
-use crate::{events, lists, stored};
+use crate::{events, lists, shelving, stored};
 
 fn read_due(row: &Found<'_>) -> rusqlite::Result<Due> {
     Ok(Due {
@@ -84,6 +85,7 @@ struct Written {
     told: bool,
     about: Option<String>,
     before: Before,
+    shelved: Vec<Shelved>,
 }
 
 const fn ended_name(ended: Ended) -> &'static str {
@@ -99,7 +101,11 @@ const fn ended_name(ended: Ended) -> &'static str {
 fn said(changes: &[Change]) -> (Option<String>, Option<String>) {
     let messages = changes.iter().filter_map(|change| match change {
         Change::Message { text, book } => Some((text.as_str(), book.as_ref())),
-        Change::Put { .. } | Change::Set { .. } | Change::Join { .. } | Change::Send { .. } => None,
+        Change::Put { .. }
+        | Change::Set { .. }
+        | Change::Join { .. }
+        | Change::Shelve { .. }
+        | Change::Send { .. } => None,
     });
     let (texts, books): (Vec<&str>, Vec<Option<&String>>) = messages.unzip();
     let text = texts.join("\n");
@@ -130,6 +136,7 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, 
         told: false,
         about: None,
         before: Before::default(),
+        shelved: Vec::new(),
     };
     let pressed = matches!(settle.cause, Cause::Press { .. });
     let changes = match &settle.outcome {
@@ -152,13 +159,18 @@ fn written<C: Creations>(db: &Connection, helper: &Helper, settle: &Settle<'_>, 
     let before = C::keep(&keeping::read::<C>(helper)?, &mut kept, changes);
     lists::write_changed(db, &helper.id, &helper.principal, &kept, &touched(&before))?;
     let (message, about) = said(changes);
+    let shelved = shelving::shelved(changes);
     let told = !pressed && message.is_some() && told_on(db, &helper.id, day)? < helper.messages;
     Ok(Written {
         ended: Ended::Done,
         message,
         told,
-        about: book(&before).map(str::to_owned).or(about),
+        about: book(&before)
+            .map(str::to_owned)
+            .or(about)
+            .or_else(|| shelved.first().map(|one| one.book.clone())),
         before,
+        shelved,
     })
 }
 
@@ -282,6 +294,7 @@ pub(crate) fn settle<C: Creations>(db: &Connection, settle: &Settle<'_>) -> Resu
         ],
     )?;
     lists::remember(db, &run, &helper.principal, &written.before)?;
+    shelving::remember(db, &run, &helper.principal, &written.shelved)?;
     if let Cause::Time(due) = settle.cause {
         advance::<C>(db, &helper, due, settle.now)?;
     }
@@ -338,6 +351,7 @@ pub(crate) fn runs(db: &Connection, principal: &str, helper: &str) -> Result<Vec
     let mut found = db.prepare_cached(
         "SELECT id, version, rule, because, day, at, ended, message, told, undone_at IS NOT NULL,
             EXISTS(SELECT 1 FROM helper_run_row w WHERE w.run_id=helper_run.id)
+                OR EXISTS(SELECT 1 FROM helper_run_shelf s WHERE s.run_id=helper_run.id)
          FROM helper_run WHERE helper_id=? AND principal_id=? ORDER BY at DESC, rowid DESC",
     )?;
     let all = found.query_map([helper, principal], read_run)?;
@@ -349,6 +363,11 @@ pub(crate) fn runs(db: &Connection, principal: &str, helper: &str) -> Result<Vec
     for run in &mut all {
         let found = books.query_map([&run.id], |row| row.get(0))?;
         run.books = found.collect::<rusqlite::Result<_>>()?;
+        for one in shelving::remembered(db, &run.id)? {
+            if !run.books.contains(&one.book) {
+                run.books.push(one.book);
+            }
+        }
     }
     Ok(all)
 }
@@ -359,12 +378,12 @@ pub(crate) fn undo<C: Creations>(
     helper: &str,
     run: &str,
     now: i64,
-) -> Result<Allowed<Vec<String>>> {
+) -> Result<Allowed<Undone>> {
     let sql = "SELECT undone_at IS NOT NULL FROM helper_run WHERE id=? AND helper_id=? AND principal_id=?";
     let undone = db.query_row_cached(sql, [run, helper, principal], |row| row.get::<_, bool>(0));
     match undone.optional()? {
         None => return Ok(Err(Refused::Gone)),
-        Some(true) => return Ok(Ok(Vec::new())),
+        Some(true) => return Ok(Ok(Undone::default())),
         Some(false) => {}
     }
     let before = lists::remembered(db, run)?;
@@ -373,7 +392,10 @@ pub(crate) fn undo<C: Creations>(
     let left = C::undo(&mut kept, before);
     lists::write_changed(db, helper, principal, &kept, &changed)?;
     db.execute("UPDATE helper_run SET undone_at=? WHERE id=?", params![now, run])?;
-    Ok(Ok(left))
+    Ok(Ok(Undone {
+        left,
+        shelved: shelving::remembered(db, run)?,
+    }))
 }
 
 pub(crate) fn usage(db: &Connection, since: i64) -> Result<Usage> {

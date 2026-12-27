@@ -11,6 +11,7 @@ use wordperch_store::{Connection, Result, Store, now};
 
 use super::Opened;
 use super::pages::{Made, zone};
+use super::shelving;
 use crate::Services;
 use crate::api::account::Stop;
 use crate::api::browse::DEFAULT_WPM;
@@ -218,7 +219,7 @@ fn turn<S: Services>(store: &Store, opened: &Opened, cause: &Cause, now: i64) ->
         took_ms: turn.took_ms,
         now,
     };
-    store.write(|tx| match S::Helpers::settle(tx, &settle)? {
+    store.write(|tx| match shelving::settle::<S>(tx, settle)? {
         Ok(Settled::Now {
             message: Some(message), ..
         }) => tell::<S>(tx, causing.helper, causing.principal, &message, now),

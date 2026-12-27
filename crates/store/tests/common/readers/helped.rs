@@ -17,6 +17,7 @@ pub(crate) const HELPED: &[(u64, &[&str])] = &[
         &[
             "INSERT INTO helper_waits VALUES('helper-1','alice','next','book.finished')",
             "INSERT INTO helper_event VALUES(1,'helper-1','alice','next','book.finished','harbor@1700008000','harbor',1700008000,1700008000)",
+            "INSERT INTO helper_run_shelf VALUES('run-1','alice','shelf-aaaaaaaaaaaaaaaa','harbor')",
         ],
     ),
 ];

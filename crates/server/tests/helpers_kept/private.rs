@@ -35,6 +35,7 @@ fn it_goes_when_its_reader_goes() {
         "helper_row",
         "helper_run",
         "helper_run_row",
+        "helper_run_shelf",
     ] {
         let left: i64 = db
             .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0))

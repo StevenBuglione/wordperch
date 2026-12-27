@@ -282,6 +282,10 @@ impl Teller<'_> {
                 let (look, tests) = start_of(rule, books, at)?;
                 self.fill(Phrase::Joins, &[&self.things(look, &tests, None, at)])
             }
+            Deed::Shelve { shelf, .. } => {
+                let phrase = if then.each.is_some() { Phrase::AddsThem } else { Phrase::AddsIt };
+                self.fill(phrase, &[&self.choice(shelf, None)])
+            }
             Deed::Send { to, .. } => self.fill(Phrase::Sends, &[&self.choice(to, None)]),
         })
     }
