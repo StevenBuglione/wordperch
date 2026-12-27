@@ -25,7 +25,8 @@ class _GoalsForm extends State<GoalsForm> {
   );
   final form = GlobalKey<FormState>();
   bool busy = false;
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     minutes.dispose();
@@ -37,7 +38,7 @@ class _GoalsForm extends State<GoalsForm> {
     if (busy || !form.currentState!.validate()) return;
     setState(() {
       busy = true;
-      error = null;
+      errorSaid = null;
     });
     try {
       await holdPage(
@@ -53,7 +54,7 @@ class _GoalsForm extends State<GoalsForm> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = humanError(e);
+          errorSaid = (_) => humanError(e);
         });
       }
     }

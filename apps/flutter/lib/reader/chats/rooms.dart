@@ -96,7 +96,9 @@ class ChatRooms extends ChangeNotifier {
   );
   final _unread = <String>{};
   String? watching;
-  String? problem, notice;
+  String? notice;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool fromList = false;
   SavedChat? arriving, removed;
   ChatRoom? room;
@@ -280,10 +282,10 @@ class ChatRooms extends ChangeNotifier {
       final next = savedChats(rows);
       _compare(next);
       _loaded = next;
-      problem = null;
+      problemSaid = null;
     } on Object catch (error) {
       if (_closed || turn != _asked) return;
-      problem = humanError(error);
+      problemSaid = (_) => humanError(error);
     }
     _publish();
   }
@@ -474,6 +476,15 @@ class ChatRooms extends ChangeNotifier {
     desk.focus.unfocus();
     unawaited(settle());
     desk.writing.value = false;
+    _publish();
+  }
+
+  void follow() {
+    if (room == null) return;
+    room = null;
+    from = null;
+    memory.watching = null;
+    through = false;
     _publish();
   }
 

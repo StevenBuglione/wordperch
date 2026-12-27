@@ -109,7 +109,8 @@ class _DaySheetState extends State<_DaySheet> {
   late SpecialDay _day = widget.day ?? _today();
   late bool _yearly = _day.yearly;
   bool _choosing = false, _busy = false;
-  String? _problem;
+  Retold? _problemSaid;
+  String? get _problem => _problemSaid?.call(shownWords);
 
   static SpecialDay _today() {
     final now = DateTime.now();
@@ -127,7 +128,7 @@ class _DaySheetState extends State<_DaySheet> {
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
-      _problem = null;
+      _problemSaid = null;
     });
     try {
       await holdPage(context, work);
@@ -136,7 +137,7 @@ class _DaySheetState extends State<_DaySheet> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _problem = humanError(error);
+        _problemSaid = (_) => humanError(error);
       });
     }
   }

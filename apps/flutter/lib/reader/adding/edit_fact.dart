@@ -34,7 +34,8 @@ class _EditFactState extends State<_EditFact> {
   late final value = TextEditingController(text: before);
   late final number = TextEditingController(text: numberBefore);
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   String get field => widget.fact.field;
   bool get series => field == 'series';
@@ -58,7 +59,7 @@ class _EditFactState extends State<_EditFact> {
     if (changes.isEmpty) return Navigator.pop(context);
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     BookFacts? after;
     final wrong = await problemIn(
@@ -70,7 +71,7 @@ class _EditFactState extends State<_EditFact> {
     if (wrong == null) return leavePage(context, after);
     setState(() {
       busy = false;
-      problem = context.words.addingNotSaved(wrong);
+      problemSaid = (ReaderStrings w) => w.addingNotSaved(wrong(w));
     });
   }
 

@@ -8,6 +8,7 @@ import '../../data/wordperch_accounts.dart';
 import '../../domain/account_rules.dart';
 import '../../ui/readable_text.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'decision.dart';
@@ -138,7 +139,7 @@ Future<void> openPermissions(BuildContext context, Api api, Json reader) {
   if (MediaQuery.sizeOf(context).width < 680) {
     return showPanel<void>(context, child);
   }
-  return showDialog<void>(
+  return showSpokenDialog<void>(
     context: context,
     builder: (_) => Dialog(
       alignment: Alignment.centerRight,

@@ -54,7 +54,7 @@ trait Notebook< D : Db >::fn forget_diary < P : Ports < D > > (db : & D :: Conn 
 trait Notebook< D : Db >::fn forget_tidied < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , now : i64 ,) -> Result < Vec < (String , i64) > , D :: Failure >
 trait Notebook< D : Db >::fn has_room_for_a_page (db : & D :: Conn , reader : & str) -> Result < bool , D :: Failure >
 trait Notebook< D : Db >::fn history (db : & D :: Conn , reader : & str , page : & str , before : Option < i64 >) -> Result < NotePageHistory , D :: Failure >
-trait Notebook< D : Db >::fn home < P : Ports < D > > (db : & D :: Conn , reader : & str , now : i64) -> Result < NotebookHome , D :: Failure >
+trait Notebook< D : Db >::fn home < P : Ports < D > > (db : & D :: Conn , reader : & str , now : i64 , language : Language) -> Result < NotebookHome , D :: Failure >
 trait Notebook< D : Db >::fn journal < P : Ports < D > > (db : & D :: Conn , reader : & str , book : & str , before : Option < & str > ,) -> Result < BookJournal , D :: Failure >
 trait Notebook< D : Db >::fn judged (packet : & Packet , answer : & Value) -> Result < Option < Tidying > , & 'static str >
 trait Notebook< D : Db >::fn judged_trial (trying : & Trying , answer : & Value) -> Result < Vec < Reworked > , & 'static str >

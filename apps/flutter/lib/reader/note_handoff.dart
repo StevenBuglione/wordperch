@@ -6,6 +6,7 @@ import '../data/notes.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
+import '../ui/spoken_barrier.dart';
 import 'annotation_editor.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -141,7 +142,7 @@ Future<void> handOff(
   bool speak = false,
   ValueChanged<String>? handed,
 }) async {
-  final reply = await showDialog<String>(
+  final reply = await showSpokenDialog<String>(
     context: context,
     barrierDismissible: false,
     builder: (_) => TvNote(

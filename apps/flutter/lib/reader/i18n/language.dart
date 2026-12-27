@@ -32,10 +32,14 @@ class ReaderStringsDelegate extends LocalizationsDelegate<ReaderStrings> {
 }
 
 typedef Worded = String Function(ReaderStrings w);
+typedef Retold = String? Function(ReaderStrings w);
 
 extension SourceLanguage on ReaderStrings {
   bool get asWritten => _language == 'en';
   String figures(String written) => figuresIn(_language, written);
+  String get keyboardLetters => _language == 'es'
+      ? 'abcdefghijklmnñopqrstuvwxyz'
+      : 'abcdefghijklmnopqrstuvwxyz';
 }
 
 extension ReaderCopy on BuildContext {

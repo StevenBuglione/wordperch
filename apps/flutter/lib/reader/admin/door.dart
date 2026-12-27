@@ -43,7 +43,8 @@ class _AdminEntrance extends State<AdminEntrance> {
   AdminAccess? access;
   BiometricKind kind = BiometricKind.none;
   Timer? next;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool loading = true, busy = false;
   late bool code = widget.byCode;
   String? waiting, reader;
@@ -87,22 +88,22 @@ class _AdminEntrance extends State<AdminEntrance> {
     }
   }
 
-  Future<void> run(Future<String?> Function() work) async {
+  Future<void> run(Future<Retold?> Function() work) async {
     if (busy || !mounted) return;
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? failure;
+    Retold? failure;
     try {
       failure = await work();
     } on Object catch (e) {
-      failure = humanError(e);
+      failure = (_) => humanError(e);
     }
     if (!mounted) return;
     setState(() {
       busy = false;
-      problem = failure;
+      problemSaid = failure;
     });
   }
 
@@ -117,17 +118,16 @@ class _AdminEntrance extends State<AdminEntrance> {
     if (result == DoorResult.needsPassword && held.password) {
       return _withPassword();
     }
-    return doorProblem(w, result);
+    return doorSaid(result);
   });
 
   Future<void> usePassword() => run(_withPassword);
 
-  Future<String?> _withPassword() async {
+  Future<Retold?> _withPassword() async {
     if (!mounted) return null;
-    final w = context.words;
     final opened = await adminPassword(
       context,
-      (password) async => doorProblem(w, await door.openWithPassword(password)),
+      (password) async => doorSaid(await door.openWithPassword(password)),
     );
     if (opened) enter();
     return null;
@@ -194,7 +194,6 @@ class _AdminEntrance extends State<AdminEntrance> {
   Future<void> poll() async {
     final id = waiting;
     if (id == null || !mounted) return;
-    final w = context.words;
     AdminAccess? latest;
     try {
       latest = await door.access();
@@ -212,7 +211,7 @@ class _AdminEntrance extends State<AdminEntrance> {
       setState(() {
         waiting = null;
         access = latest;
-        problem = approval == null || approval.id != id
+        problemSaid = (w) => approval == null || approval.id != id
             ? w.adminApprovalOver
             : w.adminApprovalRefused;
       });
@@ -224,8 +223,8 @@ class _AdminEntrance extends State<AdminEntrance> {
       } on ApiFailure catch (e) {
         waiting = null;
         return e.code == 'admin_needs_password'
-            ? w.adminLinkNeedsPassword
-            : w.adminApprovalOver;
+            ? (ReaderStrings w) => w.adminLinkNeedsPassword
+            : (ReaderStrings w) => w.adminApprovalOver;
       }
       waiting = null;
       access = await door.access();

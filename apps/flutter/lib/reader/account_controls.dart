@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../kit.dart';
 import '../ui/dialog_choice.dart';
+import '../ui/spoken_barrier.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -275,7 +276,7 @@ Future<bool> confirmChange(
         ) ??
         false;
   }
-  return await showDialog<bool>(
+  return await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(title(c.words)),

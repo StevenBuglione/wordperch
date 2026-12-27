@@ -17,6 +17,7 @@ import '../kit.dart';
 import '../speech/dictation.dart';
 import '../ui/ground.dart';
 import '../ui/leave_page.dart';
+import '../ui/spoken_barrier.dart';
 import 'annotation_editor.dart';
 import 'awake.dart';
 import 'book_search.dart';
@@ -934,7 +935,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     } on Object catch (e) {
       if (!mounted) return;
       restorePull();
-      final leave = await showDialog<bool>(
+      final leave = await showSpokenDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(c.words.clientCouldnTSaveThisPlace),

@@ -23,7 +23,8 @@ class PasskeySettings extends StatefulWidget {
 
 class _PasskeySettingsState extends State<PasskeySettings> {
   final password = TextEditingController();
-  String? notice;
+  Retold? noticeSaid;
+  String? get notice => noticeSaid?.call(shownWords);
   bool busy = false;
   bool remove = false;
 
@@ -38,14 +39,14 @@ class _PasskeySettingsState extends State<PasskeySettings> {
     if (busy) return;
     final value = password.text;
     if (value.isEmpty) {
-      setState(() => notice = context.words.settingsPasskeyPasswordNeeded);
+      setState(() => noticeSaid = (w) => w.settingsPasskeyPasswordNeeded);
       return;
     }
     FocusScope.of(context).unfocus();
     password.clear();
     setState(() {
       busy = true;
-      notice = null;
+      noticeSaid = null;
     });
     try {
       final accounts = WordPerchAccounts(widget.api);
@@ -66,9 +67,9 @@ class _PasskeySettingsState extends State<PasskeySettings> {
     } on Object catch (error) {
       if (mounted) {
         setState(
-          () => notice = error is ApiFailure && error.status == 429
-              ? context.words.settingsPasskeyWait
-              : context.words.settingsPasskeyFailed,
+          () => noticeSaid = (w) => error is ApiFailure && error.status == 429
+              ? w.settingsPasskeyWait
+              : w.settingsPasskeyFailed,
         );
       }
     } finally {
@@ -131,7 +132,7 @@ class _PasskeySettingsState extends State<PasskeySettings> {
             ? null
             : () => setState(() {
                 remove = !remove;
-                notice = null;
+                noticeSaid = null;
                 password.clear();
               }),
         child: Text(

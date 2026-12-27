@@ -489,4 +489,45 @@
     </plurals>
     <string name="ai_job_translate">⟦Ţŕåñšļåţé “%1$s” ŏñé⟧</string>
     <string name="ai_job_define">⟦Đéƒîñé “%1$s” ŏñé⟧</string>
+    <string name="ai_job_tidy">⟦Ţîđý ñöţéš öñ %1$s ŏñé⟧</string>
+    <string name="ai_job_one_page">⟦Öñé þåĝé ƒöŕ %1$s ŏñé⟧</string>
+    <string name="ai_job_rule">⟦Ţŕýîñĝ å ŕûļé öñ %1$s ŏñé ţ⟧</string>
+    <string name="ai_job_layout">⟦Ţŕýîñĝ å ļåýöûţ öñ %1$s ŏñé ţŵ⟧</string>
+    <string name="ai_job_catch_up">⟦Çåţçĥ ûþ öñ %1$s ŏñé⟧</string>
+    <string name="ai_job_test_me">⟦Ţéšţ ɱé öñ %1$s ŏñé⟧</string>
+    <string name="ai_job_place">⟦Ƒîñđîñĝ ţĥé þļåçé öƒ “%1$s” ŏñé ţŵŏ⟧</string>
+    <string name="ai_job_which">⟦Ƒîñđîñĝ öûţ ŵĥîçĥ ƀööķ “%1$s” îš ŏñé ţŵŏ⟧</string>
+    <string name="ai_act_back">⟦Ĝö ƀåçķ ŏñ⟧</string>
+    <string name="ai_act_forward">⟦Ĝö ƒöŕŵåŕđ ŏñé⟧</string>
+    <string name="ai_act_chapter">⟦Ĝö ţö å çĥåþţéŕ ŏñé⟧</string>
+    <string name="ai_act_return">⟦Ĝö ƀåçķ ţö ýöûŕ þļåçé ŏñé ţŵ⟧</string>
+    <string name="ai_act_pause">⟦Þåûšé ŕéåđîñĝ åļöûđ ŏñé ţŵ⟧</string>
+    <string name="ai_act_aloud">⟦Ŕéåđ åļöûđ ŏñé⟧</string>
+    <string name="ai_act_bookmark">⟦Ɓööķɱåŕķ ţĥîš þåššåĝé ŏñé ţŵ⟧</string>
+    <string name="ai_act_note">⟦Ŵŕîţé å ñöţé ŏñé⟧</string>
+    <string name="ai_act_undo">⟦Ûñđö ŏ⟧</string>
+    <string name="ai_act_asked">⟦Åšķéđ ýöû ƒîŕšţ ŏñé⟧</string>
+    <string name="ai_act_sent">⟦Ñöţ çöñƒîŕɱéđ ýéţ ŏñé ţ⟧</string>
+    <string name="ai_act_saved">⟦Šåʋéđ ŏñ⟧</string>
+    <string name="ai_act_already">⟦Åļŕéåđý ţĥéŕé ŏñé⟧</string>
+    <string name="ai_act_edge">⟦Ñöŵĥéŕé ƒûŕţĥéŕ ţö ĝö ŏñé ţŵ⟧</string>
+    <string name="ai_act_done">⟦Đöñé ŏ⟧</string>
+    <string name="ai_act_done_chapter">⟦Đöñé, îñ çĥåþţéŕ %1$s ŏñé ţ⟧</string>
+    <string name="ai_act_done_in">⟦Đöñé, îñ %1$s ŏñé⟧</string>
+    <string name="ai_look_outline">⟦Îţš öûţļîñé ŏñé⟧</string>
+    <string name="ai_look_outline_of">⟦Öûţļîñé öƒ %1$s ŏñé⟧</string>
+    <string name="ai_look_outline_chapter">⟦Öûţļîñé öƒ çĥåþţéŕ %1$s ŏñé ţŵ⟧</string>
+    <string name="ai_look_chapters_range">⟦Çĥåþţéŕš %1$s–%2$s ŏñé⟧</string>
+    <plurals name="ai_look_parts">
+        <item quantity="one">⟦%1$d þåŕţ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d þåŕţš ŏñ⟧</item>
+    </plurals>
+    <plurals name="ai_look_parts_read">
+        <item quantity="one">⟦%1$d þåŕţ ŕéåđ ŏñé⟧</item>
+        <item quantity="other">⟦%1$d þåŕţš ŕéåđ ŏñé⟧</item>
+    </plurals>
+    <plurals name="ai_look_words">
+        <item quantity="one">⟦%1$d ŵöŕđ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d ŵöŕđš ŏñ⟧</item>
+    </plurals>
 </resources>

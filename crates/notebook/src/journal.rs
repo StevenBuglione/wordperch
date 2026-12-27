@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::params;
 use wordperch_contract::types::{BookJournal, NoteQuestion, NoteScrap, NotebookBook, NotebookHome, NotebookInsight};
+use wordperch_core::language::Language;
 use wordperch_core::utf16;
 use wordperch_library_api::notes::Note;
 use wordperch_notebook_api::{Asked, Ports};
@@ -10,6 +11,7 @@ use wordperch_store::{Connection, Error, Result, Sqlite};
 use crate::model::{clip, written};
 use crate::printed::{self, OF_BLOCK, OF_PAGE, TITLE_OF_BLOCK, TITLE_OF_PAGE};
 use crate::read::{self, Only, after, cursor};
+use crate::telling;
 
 const RECENT: usize = 12;
 const BOOKS: usize = 100;
@@ -17,11 +19,16 @@ const LISTED: usize = 60;
 const SAID: usize = 200;
 const WORTH: i64 = 14 * 24 * 60 * 60 * 1_000;
 
-pub(crate) fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64) -> Result<NotebookHome> {
+pub(crate) fn home<P: Ports<Sqlite>>(
+    db: &Connection,
+    reader: &str,
+    now: i64,
+    language: Language,
+) -> Result<NotebookHome> {
     Ok(NotebookHome {
         recent: read::listed(db, reader, &Only::default(), RECENT)?.pages,
         books: books::<P>(db, reader)?,
-        worth_knowing: worth_knowing(db, reader, now)?,
+        worth_knowing: worth_knowing(db, reader, now, language)?,
         resting: None,
     })
 }
@@ -61,7 +68,7 @@ fn books<P: Ports<Sqlite>>(db: &Connection, reader: &str) -> Result<Vec<Notebook
     Ok(books)
 }
 
-fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<NotebookInsight>> {
+fn worth_knowing(db: &Connection, reader: &str, now: i64, language: Language) -> Result<Option<NotebookInsight>> {
     let mut statement = db.prepare_cached(
         "SELECT c.notice, c.id, p.id, c.origin='tidy' AND NOT EXISTS (SELECT 1 FROM notebook_change e
             WHERE e.principal_id=c.principal_id AND e.origin='tidy' AND e.id<>c.id AND e.created_at<=c.created_at
@@ -73,7 +80,7 @@ fn worth_knowing(db: &Connection, reader: &str, now: i64) -> Result<Option<Noteb
     )?;
     let mut found = statement.query_map(params![reader, now - WORTH], |r| {
         Ok(NotebookInsight {
-            text: r.get(0)?,
+            text: telling::told(r.get(0)?, language),
             change: r.get(1)?,
             page: r.get(2)?,
             first: r.get(3)?,

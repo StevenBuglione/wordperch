@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui/adaptive.dart';
 import '../../ui/dialog_choice.dart';
+import '../../ui/spoken_barrier.dart';
 import '../i18n/language.dart';
 
 Future<bool?> ownerReceipt(
@@ -69,7 +70,7 @@ Future<bool?> ownerReceipt(
       builder: build,
     );
   }
-  return showDialog<bool>(
+  return showSpokenDialog<bool>(
     context: context,
     barrierDismissible: dismissible,
     builder: build,

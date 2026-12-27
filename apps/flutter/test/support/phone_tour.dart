@@ -272,13 +272,19 @@ class PhoneTour {
 
   Future<void> steps(List<String> names) async {
     for (final name in names) {
-      await tap(name);
+      if (name.startsWith('?')) {
+        if (_shows(name.substring(1))) await tap(name.substring(1));
+      } else {
+        await tap(name.split('|').firstWhere(_shows, orElse: () => name));
+      }
     }
   }
 
+  bool _shows(String name) => labels.contains(name);
+
   Future<void> allBooks() async {
     await tap('Library');
-    await tapStarting('All ');
+    if (!displayOf(context).roomy) await tapStarting('All ');
   }
 
   Future<void> visit(List<String> path) async {

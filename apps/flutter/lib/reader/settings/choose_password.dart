@@ -51,7 +51,9 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
   final current = TextEditingController(), password = TextEditingController();
   AdminAccess? standing;
   BiometricKind kind = BiometricKind.none;
-  String? problem, recovery;
+  String? recovery;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool loading = true, busy = false, here = false, proven = false;
 
   @override
@@ -92,22 +94,22 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
     final w = context.words;
     if (busy || recovery != null) return;
     if (!longEnoughPassword(password.text)) {
-      return setState(() => problem = w.setupPhonePasswordShort);
+      return setState(() => problemSaid = (w) => w.setupPhonePasswordShort);
     }
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     final withDevice = here;
     NewPassword? result;
-    String? failure;
+    Object? failure;
     try {
       result = withDevice
           ? await door.choosePasswordHere(password.text, w.choosePasswordTitle)
           : await door.changePassword(current.text, password.text);
     } on Object catch (error) {
-      failure = setupProblem(w, error);
+      failure = error;
     }
     if (!mounted) return;
     final unproven =
@@ -126,8 +128,8 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
       busy = false;
       recovery = result?.code;
       if (unproven) here = false;
-      problem = switch (result?.outcome) {
-        null => failure,
+      problemSaid = (w) => switch (result?.outcome) {
+        null => failure == null ? null : setupProblem(w, failure),
         _ when unproven => w.choosePasswordUnproven,
         DoorResult.needsPassword => null,
         final outcome => doorProblem(w, outcome),
@@ -170,7 +172,7 @@ class _ChoosePasswordPageState extends State<ChoosePasswordPage> {
         password.text.isNotEmpty &&
         (here || current.text.isNotEmpty);
     final takesKeyboard = !busy && !largeText(context);
-    void typed(String _) => setState(() => problem = null);
+    void typed(String _) => setState(() => problemSaid = null);
     return SetupStepPage(
       title: w.choosePasswordTitle,
       about: w.choosePasswordAbout,

@@ -21,3 +21,22 @@ pub(super) fn summary(made: usize, added_to: usize, answered: usize, told: bool)
         format!("WordPerch {} and {last}.", parts.join(", "))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use wordperch_core::language::Language;
+
+    use super::summary;
+    use crate::telling;
+
+    #[test]
+    fn every_summary_can_be_told_in_spanish() {
+        for at in 0..54 {
+            let (made, added_to, answered) = (at % 3, at / 3 % 3, at / 9 % 3);
+            let english = summary(made, added_to, answered, at >= 27);
+            let spanish = telling::told(english.clone(), Language::Spanish);
+            assert_ne!(spanish, english);
+            assert!(!spanish.contains(" and "), "{spanish}");
+        }
+    }
+}

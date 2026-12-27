@@ -34,6 +34,7 @@ use wordperch_contract::types::{
     NotebookHome, NotebookWay,
 };
 use wordperch_core::db::Db;
+use wordperch_core::language::Language;
 
 pub const CHANGED: &str = "notebook_changed";
 pub const PAGE_LINK: &str = "wordperch:page/";
@@ -60,7 +61,7 @@ pub struct Restored {
 }
 
 pub trait Notebook<D: Db> {
-    fn home<P: Ports<D>>(db: &D::Conn, reader: &str, now: i64) -> Result<NotebookHome, D::Failure>;
+    fn home<P: Ports<D>>(db: &D::Conn, reader: &str, now: i64, language: Language) -> Result<NotebookHome, D::Failure>;
     fn pages<P: Ports<D>>(db: &D::Conn, reader: &str, search: &Search) -> Result<NotePages, D::Failure>;
     fn page(db: &D::Conn, reader: &str, page: &str) -> Result<NotePage, D::Failure>;
     fn history(db: &D::Conn, reader: &str, page: &str, before: Option<i64>) -> Result<NotePageHistory, D::Failure>;

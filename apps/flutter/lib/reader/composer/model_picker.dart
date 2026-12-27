@@ -35,7 +35,6 @@ Future<PickedModel?> pickModel(
     current,
     thinking,
     reduced: motion(context, 1),
-    close: context.words.composerCloseAdd,
   );
   void leave() {
     if (route.isActive) navigator.removeRoute(route);
@@ -88,20 +87,26 @@ class _PickerRoute extends PopupRoute<PickedModel> {
     this.current,
     this.thinking, {
     required this.reduced,
-    required this.close,
   });
   final ChatModels models;
   final ModelId? current;
   final ValueNotifier<ThinkingLevel>? thinking;
   final Duration reduced;
-  final String close;
+  String _close = '';
 
   @override
   Color? get barrierColor => const Color(0x38000000);
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => close;
+  String get barrierLabel => _close;
+  @override
+  Widget buildModalBarrier() => Builder(
+    builder: (context) {
+      _close = context.words.composerCloseAdd;
+      return super.buildModalBarrier();
+    },
+  );
   @override
   Duration get transitionDuration =>
       reduced == Duration.zero ? reduced : const Duration(milliseconds: 340);

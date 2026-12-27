@@ -169,7 +169,9 @@ class _UnderFloatingState extends State<UnderFloating> {
         extendBodyBehindAppBar: true,
         resizeToAvoidBottomInset: false,
         appBar: PreferredSize(
-          preferredSize: Size.fromHeight(MediaQuery.sizeOf(context).height / 2),
+          preferredSize: Size.fromHeight(
+            MediaQuery.sizeOf(context).height * 2 / 3,
+          ),
           child: SpokenTurn(0, child: widget.header),
         ),
         body: Builder(

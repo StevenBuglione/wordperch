@@ -17,6 +17,7 @@ mod quiet;
 mod read;
 mod recall;
 mod record;
+mod telling;
 mod tidy;
 mod undo;
 mod way;
@@ -28,6 +29,7 @@ use wordperch_contract::types::{
     BookJournal, NotePage, NotePageChanged, NotePageHistory, NotePageUndone, NotePages, NotePair, NoteScrap,
     NotebookHome, NotebookWay,
 };
+use wordperch_core::language::Language;
 use wordperch_notebook_api::{
     Applied, Asking, Diary, DiaryWish, Edits, Eyes, Goal, Keeper, Markdown, Offered, Outcome, Packet, Ports, Recall,
     Recalled, Restored, Reworked, RuleWish, Search, Tidied, Tidying, Trying, Whole, Writing,
@@ -39,8 +41,8 @@ pub struct Notebook;
 
 impl wordperch_notebook_api::Notebook<Sqlite> for Notebook {
     #[inline]
-    fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64) -> Result<NotebookHome> {
-        journal::home::<P>(db, reader, now)
+    fn home<P: Ports<Sqlite>>(db: &Connection, reader: &str, now: i64, language: Language) -> Result<NotebookHome> {
+        journal::home::<P>(db, reader, now, language)
     }
 
     #[inline]

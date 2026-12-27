@@ -56,7 +56,9 @@ class AgentChoices extends StatefulWidget {
 class _AgentsState extends State<AgentChoices> {
   late Future<VoiceAgents> found = widget.desk.refresh();
   final picked = <String, String?>{};
-  String? shown, message;
+  String? shown;
+  Retold? messageSaid;
+  String? get message => messageSaid?.call(shownWords);
   bool busy = false;
   Future<void> _kept = Future.value();
   late final sampler = VoiceSampler(widget.desk, () => voiceAudio(context));
@@ -71,7 +73,7 @@ class _AgentsState extends State<AgentChoices> {
     if (busy) return;
     setState(() {
       busy = true;
-      message = null;
+      messageSaid = null;
     });
     try {
       final now = await work();
@@ -85,7 +87,7 @@ class _AgentsState extends State<AgentChoices> {
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        message = humanError(e);
+        messageSaid = (_) => humanError(e);
         found = widget.desk.refresh();
       });
     } finally {
@@ -123,12 +125,12 @@ class _AgentsState extends State<AgentChoices> {
       if (!mounted) return;
       setState(() {
         shown = agent.id;
-        message = null;
+        messageSaid = null;
         found = SynchronousFuture(now);
       });
       widget.changed?.call();
     } on Object catch (e) {
-      if (mounted) setState(() => message = humanError(e));
+      if (mounted) setState(() => messageSaid = (_) => humanError(e));
     } finally {
       done.complete();
     }
@@ -169,7 +171,7 @@ class _AgentsState extends State<AgentChoices> {
         (check) async => mounted && await adminPassword(context, check),
       );
       on = done.on;
-      message = done.problem;
+      messageSaid = done.problem;
       return widget.desk.refresh();
     });
     if (on && mounted) await answer(agent);
@@ -181,7 +183,7 @@ class _AgentsState extends State<AgentChoices> {
     final account = (await remote.list()).find(agent.account ?? '');
     if (!mounted) return null;
     if (account == null || !account.canStart) {
-      message = context.words.talkAccountMissing;
+      messageSaid = (w) => w.talkAccountMissing;
       return null;
     }
     if (!await connectAccount(context, remote, account, reader.name)) {

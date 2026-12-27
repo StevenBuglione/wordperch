@@ -93,7 +93,11 @@ class ChatStageState extends State<ChatStage> {
   }
 
   void _sent() {
-    if (widget.history) widget.toggleHistory(false);
+    if (widget.history) {
+      widget.toggleHistory(false);
+    } else if (WideChats.fits(context)) {
+      rooms.follow();
+    }
   }
 
   void _fresh({bool anew = false}) {

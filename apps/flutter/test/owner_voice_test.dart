@@ -70,7 +70,7 @@ void main() {
       _voice,
       (check) async => password != null && await check(password) == null,
     );
-    return (on: done.on, problem: done.problem, sent: sent);
+    return (on: done.on, problem: done.problem?.call(w), sent: sent);
   }, zoneValues: {Biometrics: const NoBiometrics()});
 
   const put = 'admin/voice/owner/far {"on":true,"agreed":"v7"}';

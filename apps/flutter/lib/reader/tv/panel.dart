@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../kit.dart';
 import '../../ui/couch/glass.dart';
 import '../../ui/couch/standing.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/wp_glyph.dart';
 
 const tvPanelWidth = 880.0;
@@ -14,9 +15,8 @@ Future<T?> showTvPanel<T>(
   bool dims = true,
 }) {
   final flat = FlatGlass.at(context);
-  return showGeneralDialog<T>(
+  return showSpokenPanel<T>(
     context: context,
-    barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Color(dims ? 0x66000000 : 0x00000000),
     transitionDuration: motion(context, 260),

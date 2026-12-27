@@ -41,7 +41,8 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
   final entry = GlobalKey<PasswordEntryState>();
   late final wait = PasswordWait(keeper);
   bool typing = false, leaving = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -80,13 +81,12 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
   }
 
   Future<void> biometrics() async {
-    setState(() => problem = null);
+    setState(() => problemSaid = null);
     await keeper.unlockWithBiometrics(context.words.lockOpenReason);
   }
 
   Future<void> open(String password) async {
-    final w = context.words;
-    setState(() => problem = null);
+    setState(() => problemSaid = null);
     final answer = await keeper.unlock(password);
     if (!mounted || answer == LockAnswer.opened) return;
     if (answer == LockAnswer.wrong) Haptics.warning();
@@ -94,7 +94,7 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
     await wait.check();
     if (!mounted) return;
     setState(
-      () => problem = switch (answer) {
+      () => problemSaid = (w) => switch (answer) {
         LockAnswer.wrong => w.lockWrong,
         LockAnswer.unavailable => w.lockFailed,
         _ => null,
@@ -132,14 +132,14 @@ class _LockScreen extends State<LockScreen> with WidgetsBindingObserver {
     }
     setState(() {
       leaving = true;
-      problem = null;
+      problemSaid = null;
     });
     try {
       await widget.startOver();
     } on Object catch (_) {
       if (!mounted) return;
       setState(
-        () => problem = displayOf(context).roomy
+        () => problemSaid = (w) => displayOf(context).roomy
             ? w.wideLockSignOutFailed
             : w.lockSignOutFailed,
       );

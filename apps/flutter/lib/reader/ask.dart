@@ -8,6 +8,7 @@ import '../data/conversations.dart';
 import '../data/free_models.dart';
 import '../domain/reading_question.dart';
 import '../kit.dart';
+import '../ui/spoken_barrier.dart';
 import 'artwork.dart';
 import 'ask_controller.dart';
 import 'chat/chat_words.dart';
@@ -147,7 +148,7 @@ class AskPageState extends State<AskPage> {
           return;
         }
         final body = IntelligenceAccounts(widget.session, fromChat: true);
-        await showDialog<void>(
+        await showSpokenDialog<void>(
           context: context,
           builder: (c) => Dialog(
             backgroundColor: Tones.of(c).raised,

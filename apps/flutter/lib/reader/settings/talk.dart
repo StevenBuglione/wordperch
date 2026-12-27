@@ -30,7 +30,8 @@ class _TalkSettingsState extends State<TalkSettings> {
   );
   VoiceAgents? offer;
   bool owner = false, busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -54,11 +55,11 @@ class _TalkSettingsState extends State<TalkSettings> {
       if (mounted) {
         setState(() {
           offer = now;
-          problem = null;
+          problemSaid = null;
         });
       }
     } on Object catch (e) {
-      if (mounted) setState(() => problem = humanError(e));
+      if (mounted) setState(() => problemSaid = (_) => humanError(e));
     } finally {
       busy = false;
     }

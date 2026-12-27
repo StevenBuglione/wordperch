@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/api.dart';
 import '../../data/vault.dart';
 import '../../ui/leave_page.dart';
+import '../../ui/spoken_barrier.dart';
 import '../../ui/takes_keyboard.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -19,7 +20,7 @@ Future<bool> openKavitaForm(
   final form = KavitaForm(vault, list);
   return await (displayOf(context).mobile
           ? showPhoneForm(context, form)
-          : showDialog<bool>(context: context, builder: (_) => form)) ==
+          : showSpokenDialog<bool>(context: context, builder: (_) => form)) ==
       true;
 }
 
@@ -34,7 +35,8 @@ class KavitaForm extends StatefulWidget {
 class _KavitaFormState extends State<KavitaForm> {
   final name = TextEditingController(), secret = TextEditingController();
   bool busy = false, byKey = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   bool get ready =>
       secret.text.trim().isNotEmpty && (byKey || name.text.trim().isNotEmpty);
@@ -51,7 +53,7 @@ class _KavitaFormState extends State<KavitaForm> {
   void swap() => setState(() {
     byKey = !byKey;
     secret.clear();
-    problem = null;
+    problemSaid = null;
   });
 
   Future<void> save() async {
@@ -59,7 +61,7 @@ class _KavitaFormState extends State<KavitaForm> {
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     try {
       await widget.vault.linkKavita(
@@ -72,10 +74,9 @@ class _KavitaFormState extends State<KavitaForm> {
       leavePage(context, true);
     } on Object catch (e) {
       if (!mounted) return;
-      final w = context.words;
       setState(() {
         busy = false;
-        problem = switch (e) {
+        problemSaid = (w) => switch (e) {
           ApiFailure(code: 'invalid_credential') => w.kavitaRefused,
           ApiFailure(code: 'upstream_identity_changed') => w.kavitaOtherAccount,
           ApiFailure(code: 'library_account_in_use') => w.kavitaInUse,
@@ -87,7 +88,7 @@ class _KavitaFormState extends State<KavitaForm> {
 
   List<Widget> _fields(InputDecoration Function(String) look) {
     final w = context.words;
-    void typed(String _) => setState(() => problem = null);
+    void typed(String _) => setState(() => problemSaid = null);
     return [
       if (!byKey)
         TakesKeyboard(

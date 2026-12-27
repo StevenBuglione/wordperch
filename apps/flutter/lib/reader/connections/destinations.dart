@@ -38,7 +38,8 @@ class _DestinationsState extends State<Destinations> {
   final name = TextEditingController(), detail = TextEditingController();
   Json? chosen;
   Set<String> events = {'highlight.created', 'note.created'};
-  String? error;
+  Retold? errorSaid;
+  String? get error => errorSaid?.call(shownWords);
   @override
   void dispose() {
     name.dispose();
@@ -71,7 +72,7 @@ class _DestinationsState extends State<Destinations> {
   void select(Json? target) {
     detail.clear();
     chosen = target;
-    error = null;
+    errorSaid = null;
     if (target != null) {
       final available = (target['events'] as List).cast<String>();
       events = events.where(available.contains).toSet();
@@ -84,7 +85,7 @@ class _DestinationsState extends State<Destinations> {
         ? target['label'] as String
         : name.text.trim();
     final value = detail.text.trim(), store = widget.store;
-    setState(() => error = null);
+    setState(() => errorSaid = null);
     await widget.change(() async {
       String? secret;
       try {
@@ -92,12 +93,12 @@ class _DestinationsState extends State<Destinations> {
       } on ApiFailure catch (e) {
         if (!mounted) rethrow;
         setState(
-          () => error = switch (e.code) {
-            'automation_limit' => context.words.settingsAutomationLimit,
+          () => errorSaid = (w) => switch (e.code) {
+            'automation_limit' => w.settingsAutomationLimit,
             'invalid_automation' => switch (target['target']) {
-              'webhook' => context.words.settingsAutomationBadUrl,
-              'markdown' => context.words.settingsAutomationBadFolder,
-              _ => context.words.settingsAutomationBadOther,
+              'webhook' => w.settingsAutomationBadUrl,
+              'markdown' => w.settingsAutomationBadFolder,
+              _ => w.settingsAutomationBadOther,
             },
             _ => humanError(e),
           },

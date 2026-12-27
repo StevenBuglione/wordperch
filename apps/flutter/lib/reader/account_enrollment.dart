@@ -55,7 +55,9 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
   final name = TextEditingController(), password = TextEditingController();
   late final code = TextEditingController(text: widget.invitation);
   late final accounts = WordPerchAccounts(widget.access.api);
-  String? problem, recovery;
+  String? recovery;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
   bool busy = false, proven = false;
   bool get recovering => widget.kind == EnrollmentKind.recover;
   bool get owner => widget.kind == EnrollmentKind.owner;
@@ -69,24 +71,23 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
     super.dispose();
   }
 
-  String? _refusal(ReaderStrings w) => !validUsername(name.text.trim())
-      ? w.setupPhoneNameRule
+  Retold? _refusal() => !validUsername(name.text.trim())
+      ? (w) => w.setupPhoneNameRule
       : !owner && code.text.trim().isEmpty
-      ? (recovering ? w.resetCodeMissing : w.joinCodeMissing)
+      ? (w) => recovering ? w.resetCodeMissing : w.joinCodeMissing
       : !longEnoughPassword(password.text)
-      ? w.setupPhonePasswordShort
+      ? (w) => w.setupPhonePasswordShort
       : null;
 
   Future<void> submit() async {
     if (busy || recovery != null) return;
-    final w = context.words;
-    if (_refusal(w) case final refusal?) {
-      return setState(() => problem = refusal);
+    if (_refusal() case final refusal?) {
+      return setState(() => problemSaid = refusal);
     }
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
     final username = name.text.trim();
     try {
@@ -101,7 +102,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
       code.clear();
       setState(() => recovery = made);
     } on Object catch (error) {
-      if (mounted) setState(() => problem = _problem(w, error));
+      if (mounted) setState(() => problemSaid = (w) => _problem(w, error));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -160,7 +161,7 @@ class _AccountEnrollmentState extends State<AccountEnrollment> {
         name.text.trim().isNotEmpty &&
         password.text.isNotEmpty &&
         (owner || code.text.trim().isNotEmpty);
-    void typed(String _) => setState(() => problem = null);
+    void typed(String _) => setState(() => problemSaid = null);
     return SetupStepPage(
       title: title,
       about: about,

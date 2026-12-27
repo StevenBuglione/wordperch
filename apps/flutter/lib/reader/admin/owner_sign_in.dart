@@ -32,7 +32,8 @@ class _OwnerSignInState extends State<OwnerSignIn> {
   final focus = FocusNode();
   late bool remember = !widget.access.browser && displayOf(context).mobile;
   bool busy = false;
-  String? problem;
+  Retold? problemSaid;
+  String? get problem => problemSaid?.call(shownWords);
 
   @override
   void initState() {
@@ -60,7 +61,7 @@ class _OwnerSignInState extends State<OwnerSignIn> {
       }
       setState(() {
         code.text = serverCode(entry) ?? entry;
-        problem = null;
+        problemSaid = null;
       });
     } on Object catch (_) {
       if (mounted) focus.requestFocus();
@@ -69,31 +70,30 @@ class _OwnerSignInState extends State<OwnerSignIn> {
 
   Future<void> submit() async {
     if (busy) return;
-    final w = context.words;
     final entry = serverCode(code.text);
     if (entry == null) {
-      setState(() => problem = w.ownerCodeShape);
+      setState(() => problemSaid = (w) => w.ownerCodeShape);
       return;
     }
     focus.unfocus();
     setState(() {
       busy = true;
-      problem = null;
+      problemSaid = null;
     });
-    String? failure;
+    Retold? failure;
     try {
       failure = switch (await widget.access.recover(
         entry,
         remember: remember,
       )) {
         OwnerEntry.entered => null,
-        OwnerEntry.refused => w.ownerCodeWrong,
-        OwnerEntry.unissued => w.ownerCodeNone,
-        OwnerEntry.limited => w.ownerCodeLimit,
-        OwnerEntry.malformed => w.ownerCodeShape,
+        OwnerEntry.refused => (w) => w.ownerCodeWrong,
+        OwnerEntry.unissued => (w) => w.ownerCodeNone,
+        OwnerEntry.limited => (w) => w.ownerCodeLimit,
+        OwnerEntry.malformed => (w) => w.ownerCodeShape,
       };
     } on Object catch (e) {
-      failure = humanError(e);
+      failure = (_) => humanError(e);
     }
     if (!mounted) return;
     if (failure == null) {
@@ -104,7 +104,7 @@ class _OwnerSignInState extends State<OwnerSignIn> {
     }
     setState(() {
       busy = false;
-      problem = failure;
+      problemSaid = failure;
     });
   }
 
@@ -195,7 +195,7 @@ class _OwnerSignInState extends State<OwnerSignIn> {
             autofillHints: null,
             style: type(17, color: Tones.of(context).ink),
             decoration: preferenceInput(context, context.words.ownerCodeHint),
-            onChanged: (_) => setState(() => problem = null),
+            onChanged: (_) => setState(() => problemSaid = null),
             onSubmitted: (_) => submit(),
           ),
         ),
