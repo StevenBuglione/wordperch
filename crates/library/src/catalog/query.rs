@@ -396,6 +396,11 @@ pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[Stri
     })
 }
 
+const CLOSEST_FIRST: &str = r"CASE WHEN lower(b.title)=? OR b.sort_title=? THEN 0
+    WHEN lower(b.title) LIKE ? ESCAPE '\' OR b.sort_title LIKE ? ESCAPE '\' THEN 1
+    WHEN lower(b.title) LIKE ? ESCAPE '\' THEN 2
+    WHEN lower(s.name) LIKE ? ESCAPE '\' OR s.sort_name LIKE ? ESCAPE '\' THEN 3 ELSE 4 END";
+
 fn rank_of(query: &Query) -> Option<Part> {
     let text = query
         .text
@@ -403,11 +408,13 @@ fn rank_of(query: &Query) -> Option<Part> {
         .map(utf16::trim)
         .filter(|t| !t.is_empty())?
         .to_lowercase();
-    let prefix = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_") + "%";
+    let words = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_") + "%";
+    let inside = format!("% {words}");
+    let args = [&text, &text, &words, &words, &inside, &words, &words];
     Some(Part {
-        sql: "CASE WHEN lower(b.title)=? THEN 0 WHEN lower(b.title) LIKE ? ESCAPE '\\' THEN 1 WHEN lower(s.name) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END".into(),
+        sql: CLOSEST_FIRST.into(),
         direction: Direction::Up,
-        args: vec![Key::Text(text), Key::Text(prefix.clone()), Key::Text(prefix)],
+        args: args.map(|a| Key::Text(a.clone())).to_vec(),
     })
 }
 
